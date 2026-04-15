@@ -4,7 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/pantry_provider.dart';
 
 class AddIngredientCard extends ConsumerStatefulWidget {
-  const AddIngredientCard({super.key});
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const AddIngredientCard({
+    super.key,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   ConsumerState<AddIngredientCard> createState() =>
@@ -15,7 +22,6 @@ class _AddIngredientCardState
     extends ConsumerState<AddIngredientCard>
     with SingleTickerProviderStateMixin {
   final controller = TextEditingController();
-  bool expanded = false;
 
   void submit() {
     final text = controller.text.trim();
@@ -24,13 +30,13 @@ class _AddIngredientCardState
     ref.read(pantryProvider.notifier).add(text);
     controller.clear();
 
-    setState(() => expanded = false);
+    widget.onToggle();
   }
 
   void quickAdd(String value) {
     ref.read(pantryProvider.notifier).add(value);
 
-    setState(() => expanded = false);
+    widget.onToggle();
   }
 
   @override
@@ -57,7 +63,7 @@ class _AddIngredientCardState
         children: [
           /// 🧠 HEADER TEXT (Emotion)
           Text(
-            expanded
+            widget.expanded
                 ? "What do you have?"
                 : "Add something to your kitchen",
             style: theme.textTheme.titleLarge,
@@ -66,7 +72,7 @@ class _AddIngredientCardState
           const SizedBox(height: 6),
 
           Text(
-            expanded
+            widget.expanded
                 ? "We’ll turn it into something you can cook"
                 : "Start with one ingredient",
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -79,7 +85,7 @@ class _AddIngredientCardState
           /// ✨ INPUT AREA
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
-            child: expanded ? _buildInput(theme, context) : _buildCollapsed(theme),
+            child: widget.expanded ? _buildInput(theme, context) : _buildCollapsed(theme),
           ),
         ],
       ),
@@ -88,7 +94,7 @@ class _AddIngredientCardState
 
   Widget _buildCollapsed(ThemeData theme) {
     return GestureDetector(
-      onTap: () => setState(() => expanded = true),
+      onTap: widget.onToggle,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
         decoration: BoxDecoration(
@@ -177,7 +183,6 @@ class _AddIngredientCardState
                 _quickChip("Rice"),
                 _quickChip("Chicken"),
                 _quickChip("Onion"),
-                _quickChip("Garlic"),
               ],
             ),
           ),
