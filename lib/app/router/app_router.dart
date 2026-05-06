@@ -17,7 +17,6 @@ import 'package:bumbu/features/profile/presentation/pages/profile_menu_page.dart
 import 'package:bumbu/features/profile/presentation/pages/profile_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/user_profile_detail_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/social_user_list_page.dart';
-import 'package:bumbu/features/profile/presentation/providers/social_provider.dart';
 import 'package:bumbu/features/profile/domain/entities/user_profile.dart';
 import 'package:bumbu/features/search/presentation/pages/search_page.dart';
 import 'package:bumbu/features/splash/presentation/pages/splash_page.dart';
@@ -35,7 +34,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: RouteNames.splash,
     refreshListenable: routerNotifier,
     redirect: (context, state) {
-      final user = ref.read(authStateProvider);
+      final authState = ref.read(authStateProvider);
+      
+      // If we are still loading the initial auth state, stay on splash
+      if (authState.isLoading) return null;
+
+      final user = authState.value;
       final isLoggedIn = user != null;
       final location = state.matchedLocation;
 
@@ -43,19 +47,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isLanding = location == RouteNames.landing;
       final isAuth = location.startsWith(RouteNames.auth);
 
-      // Don't redirect if we're already on a valid social path
-      final isSocialPath = location.startsWith('/profile/followers/') || 
-                          location.startsWith('/profile/following/');
-
       if (!isLoggedIn) {
+        // Guest pages are Landing and Auth
         if (isLanding || isAuth) return null;
+        // Redirect anything else (like Home or Splash) to Landing
         return RouteNames.landing;
       }
 
+      // If logged in, don't allow guest pages
       if (isSplash || isLanding || isAuth) {
         return RouteNames.home;
       }
-
+      
       return null;
     },
     routes: [
@@ -94,7 +97,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final title = state.uri.queryParameters['title'] ?? '';
           return SocialUserListPage(
             title: title,
-            usersAsync: ref.watch(followersProvider(userId)),
+            userId: userId,
+            type: SocialListType.followers,
           );
         },
       ),
@@ -105,8 +109,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final title = state.uri.queryParameters['title'] ?? '';
           return SocialUserListPage(
             title: title,
-            usersAsync: ref.watch(followingProvider(userId)),
+            userId: userId,
+            type: SocialListType.following,
           );
+        },
+      ),
+      GoRoute(
+        path: '/profile/:userId',
+        builder: (context, state) {
+          final userId = state.pathParameters['userId']!;
+          final profile = state.extra is UserProfile ? state.extra as UserProfile : null;
+          return UserProfileDetailPage(userId: userId, profile: profile);
         },
       ),
       GoRoute(
@@ -117,7 +130,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'user-profile',
             builder: (context, state) {
               final profile = state.extra as UserProfile;
-              return UserProfileDetailPage(profile: profile);
+              return UserProfileDetailPage(userId: profile.id, profile: profile);
             },
           ),
         ],

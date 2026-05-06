@@ -19,7 +19,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Feed'), findsOneWidget);
+    expect(find.text('Feed'), findsAtLeast(1));
     expect(find.text('Coming soon'), findsOneWidget);
   });
 }

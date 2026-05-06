@@ -117,6 +117,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           slivers: [
             SliverAppBar.large(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: theme.colorScheme.surface,
+              scrolledUnderElevation: 3.0,
               title: Text(t.home),
               actions: [
                 IconButton(

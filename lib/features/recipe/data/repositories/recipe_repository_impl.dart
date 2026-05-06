@@ -47,4 +47,9 @@ class RecipeRepositoryImpl implements RecipeRepository {
   Future<Recipe> getRecipe(String id) async {
     return await remote.getRecipe(id);
   }
+
+  @override
+  Future<void> deleteRecipe(String id) async {
+    await remote.deleteRecipe(id);
+  }
 }

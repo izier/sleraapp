@@ -1,3 +1,4 @@
+import 'package:bumbu/features/auth/presentation/providers/auth_provider.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,33 +46,63 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final state = ref.watch(recipeControllerProvider);
+    final authState = ref.watch(authStateProvider);
+    final currentUser = authState.value;
     final recipe = state.maybeWhen(
       data: (recipe) => recipe,
       orElse: () => null,
     );
-    final canEditRecipe = recipe != null && recipe.id == widget.id;
+
+    final canEditRecipe = recipe != null && currentUser?.id == recipe.authorId;
 
     return Scaffold(
       body: state.when(
-        loading: () => Scaffold(
-          appBar: AppBar(title: Text(t.recipe)),
-          body: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
-        ),
-        error: (e, _) => Scaffold(
-          appBar: AppBar(title: Text(t.recipe)),
-          body: Center(
-            child: AppStatePanel(
-              icon: CupertinoIcons.exclamationmark_triangle,
-              title: t.couldNotLoadRecipes,
-              message: e.toString(),
+        loading: () => CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: theme.colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.recipe),
             ),
-          ),
+            SliverFillRemaining(
+              child: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
+            ),
+          ],
+        ),
+        error: (e, _) => CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: theme.colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.recipe),
+            ),
+            SliverFillRemaining(
+              child: Center(
+                child: AppStatePanel(
+                  icon: CupertinoIcons.exclamationmark_triangle,
+                  title: t.couldNotLoadRecipes,
+                  message: e.toString(),
+                ),
+              ),
+            ),
+          ],
         ),
         data: (recipe) {
           if (recipe == null || recipe.id != widget.id) {
-            return Scaffold(
-              appBar: AppBar(title: Text(t.recipe)),
-              body: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
+            return CustomScrollView(
+              slivers: [
+                SliverAppBar.large(
+                  backgroundColor: theme.scaffoldBackgroundColor,
+                  surfaceTintColor: theme.colorScheme.surface,
+                  scrolledUnderElevation: 3.0,
+                  title: Text(t.recipe),
+                ),
+                SliverFillRemaining(
+                  child: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
+                ),
+              ],
             );
           }
 
@@ -80,15 +111,81 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [
-              SliverAppBar.medium(
+              SliverAppBar.large(
+                backgroundColor: theme.scaffoldBackgroundColor,
+                surfaceTintColor: theme.colorScheme.surface,
+                scrolledUnderElevation: 3.0,
                 title: Text(recipe.title),
                 actions: [
                   if (canEditRecipe)
-                    IconButton(
-                      tooltip: t.editRecipe,
-                      onPressed: () =>
-                          context.push(RouteNames.recipeEditor, extra: recipe),
-                      icon: const Icon(CupertinoIcons.pencil),
+                    PopupMenuButton<String>(
+                      onSelected: (value) async {
+                        if (value == 'edit') {
+                          context.push(RouteNames.recipeEditor, extra: recipe);
+                        } else if (value == 'delete') {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: Text(t.deleteRecipe),
+                              content: Text(t.deleteRecipeConfirmation),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, false),
+                                  child: Text(t.cancel),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: theme.colorScheme.error,
+                                  ),
+                                  child: Text(t.delete),
+                                ),
+                              ],
+                            ),
+                          );
+
+                          if (confirmed == true && mounted) {
+                            await ref
+                                .read(recipeControllerProvider.notifier)
+                                .delete(recipe.id);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(t.recipeDeleted)),
+                              );
+                              context.pop();
+                            }
+                          }
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              const Icon(CupertinoIcons.pencil, size: 20),
+                              const SizedBox(width: 12),
+                              Text(t.editRecipe),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.trash,
+                                size: 20,
+                                color: theme.colorScheme.error,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                t.deleteRecipe,
+                                style: TextStyle(color: theme.colorScheme.error),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),

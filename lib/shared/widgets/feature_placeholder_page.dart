@@ -24,11 +24,11 @@ class FeaturePlaceholderPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
+          SliverAppBar.large(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
+            scrolledUnderElevation: 3.0,
             title: Text(title),
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            floating: true,
           ),
           SliverFillRemaining(
             hasScrollBody: false,

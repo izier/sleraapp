@@ -197,51 +197,82 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final user = ref.watch(authStateProvider);
+    final authState = ref.watch(authStateProvider);
+    final user = authState.value;
     final isSaving = ref.watch(
       recipeControllerProvider.select((s) => s.isLoading),
     );
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.createRecipe)),
-        body: Center(child: Text(t.notAuthenticated)),
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.createRecipe),
+            ),
+            SliverFillRemaining(
+              child: Center(
+                child: authState.isLoading
+                    ? const CircularProgressIndicator()
+                    : Text(t.notAuthenticated),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
-        actions: [
-          TextButton(
-            onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-            child: isSaving
-                ? const SizedBox.square(
-                    dimension: AppSpacing.lg,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(t.saveRecipe),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.large(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            surfaceTintColor: Theme.of(context).colorScheme.surface,
+            scrolledUnderElevation: 3.0,
+            title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
+                child: isSaving
+                    ? const SizedBox.square(
+                        dimension: AppSpacing.lg,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(t.saveRecipe),
+              ),
+            ],
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding,
+              AppSpacing.base,
+              AppSpacing.screenPadding,
+              AppSpacing.huge,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: RecipeEditorBody(
+                formKey: _formKey,
+                titleController: _title,
+                descController: _desc,
+                servings: _servings,
+                ingredients: ingredients,
+                steps: steps,
+                isSaving: isSaving,
+                unitOptions: _unitOptions,
+                onServingsChanged: (v) => setState(() => _servings = v),
+                onAddIngredient: () => _openIngredientSheet(t),
+                onAddStep: () => _openStepSheet(t),
+                onRemoveIngredient: _removeIngredient,
+                onRemoveStep: _removeStep,
+                onEditIngredient: (index) => _openIngredientSheet(t, index),
+                onEditStep: (index) => _openStepSheet(t, index),
+              ),
+            ),
           ),
         ],
-      ),
-      body: SafeArea(
-        child: RecipeEditorBody(
-          formKey: _formKey,
-          titleController: _title,
-          descController: _desc,
-          servings: _servings,
-          ingredients: ingredients,
-          steps: steps,
-          isSaving: isSaving,
-          unitOptions: _unitOptions,
-          onServingsChanged: (v) => setState(() => _servings = v),
-          onAddIngredient: () => _openIngredientSheet(t),
-          onAddStep: () => _openStepSheet(t),
-          onRemoveIngredient: _removeIngredient,
-          onRemoveStep: _removeStep,
-          onEditIngredient: (index) => _openIngredientSheet(t, index),
-          onEditStep: (index) => _openStepSheet(t, index),
-        ),
       ),
     );
   }

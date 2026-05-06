@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
@@ -42,6 +43,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
   late final TabController _tabController;
   final _searchController = TextEditingController();
   final _recipeScrollController = ScrollController();
+  final _nestedScrollController = ScrollController();
+  var _appBarCollapsed = false;
 
   final List<Recipe> _recipes = [];
   DocumentSnapshot<Map<String, dynamic>>? _lastRecipeDoc;
@@ -57,6 +60,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _recipeScrollController.addListener(_onRecipeScroll);
+    _nestedScrollController.addListener(_onNestedScroll);
     _loadMoreRecipes();
   }
 
@@ -66,6 +70,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _tabController.dispose();
     _searchController.dispose();
     _recipeScrollController.dispose();
+    _nestedScrollController.dispose();
     super.dispose();
   }
 
@@ -73,6 +78,18 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (_tabController.index != 1) return;
     if (_recipeScrollController.position.extentAfter > 360) return;
     _loadMoreRecipes();
+  }
+
+  void _onNestedScroll() {
+    // SliverAppBar.large expands to ~152px; treat it as collapsed once
+    // the outer scroll position passes that threshold.
+    const collapseThreshold = 100.0;
+    final isCollapsed =
+        _nestedScrollController.hasClients &&
+            _nestedScrollController.offset >= collapseThreshold;
+    if (isCollapsed != _appBarCollapsed) {
+      setState(() => _appBarCollapsed = isCollapsed);
+    }
   }
 
   Future<void> _loadMoreRecipes() async {
@@ -101,7 +118,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
       setState(() {
         _recipes.addAll(batch);
         _lastRecipeDoc =
-            snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
+        snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
@@ -116,9 +133,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (q.isEmpty) return const [];
     return _recipes.where((recipe) {
       final haystack =
-          '${recipe.title} ${recipe.description} '
-                  '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
-              .toLowerCase();
+      '${recipe.title} ${recipe.description} '
+          '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
+          .toLowerCase();
       return haystack.contains(q);
     }).toList();
   }
@@ -137,14 +154,21 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final profilesAsync = ref.watch(userProfilesProvider);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final appBarBg = _appBarCollapsed
+        ? (isDark ? AppColors.surfaceDark : AppColors.surfaceLight)
+        : (isDark ? AppColors.bgDark : AppColors.bgLight);
 
     return Scaffold(
       body: NestedScrollView(
+        controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar.large(
+            backgroundColor: appBarBg,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 3.0,
             title: Text(t.searchTitle),
-            floating: true,
-            snap: true,
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
@@ -174,13 +198,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
                   _searchDebounce?.cancel();
                   _searchDebounce =
                       Timer(const Duration(milliseconds: 600), () {
-                    if (mounted) {
-                      setState(() {
-                        _query = value;
-                        _isDebouncing = false;
+                        if (mounted) {
+                          setState(() {
+                            _query = value;
+                            _isDebouncing = false;
+                          });
+                        }
                       });
-                    }
-                  });
                 },
                 trailing: [
                   if (_isDebouncing)
@@ -216,7 +240,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
             pinned: true,
             delegate: _SliverTabBarDelegate(
               child: Container(
-                color: theme.colorScheme.surface,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: theme.colorScheme.outlineVariant,
+                      width: 0.5,
+                    ),
+                  ),
+                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                   vertical: AppSpacing.xs,
@@ -442,15 +474,15 @@ class _SearchUserTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider);
+    final currentUser = ref.watch(authStateProvider).value;
     final socialService = ref.read(socialServiceProvider);
     final canFollow = currentUser != null && currentUser.id != profile.id;
 
     final followState = canFollow
         ? ref.watch(isFollowingProvider((
-            followerId: currentUser.id,
-            followingId: profile.id,
-          )))
+    followerId: currentUser.id,
+    followingId: profile.id,
+    )))
         : null;
 
     return Card(
@@ -462,21 +494,21 @@ class _SearchUserTile extends ConsumerWidget {
         subtitle: Text('@${profile.username}'),
         trailing: canFollow
             ? followState?.when(
-                data: (isFollowing) => FilledButton.tonal(
-                  onPressed: () => socialService.toggleFollow(
-                    followerId: currentUser.id,
-                    followingId: profile.id,
-                    currentlyFollowing: isFollowing,
-                  ),
-                  child: Text(isFollowing ? t.following : t.follow),
-                ),
-                error: (_, _) => Icon(CupertinoIcons.clear, size: 16),
-                loading: () => const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
+          data: (isFollowing) => FilledButton.tonal(
+            onPressed: () => socialService.toggleFollow(
+              followerId: currentUser.id,
+              followingId: profile.id,
+              currentlyFollowing: isFollowing,
+            ),
+            child: Text(isFollowing ? t.following : t.follow),
+          ),
+          error: (_, _) => Icon(CupertinoIcons.clear, size: 16),
+          loading: () => const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        )
             : null,
       ),
     );

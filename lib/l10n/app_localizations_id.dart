@@ -129,6 +129,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get editRecipe => 'Edit Resep';
 
   @override
+  String get deleteRecipe => 'Delete recipe';
+
+  @override
+  String get deleteRecipeConfirmation => 'Are you sure you want to delete this recipe?';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get recipeDeleted => 'Recipe deleted';
+
+  @override
   String get openRecipeDetail => 'Buka detail resep';
 
   @override

@@ -34,7 +34,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final user = ref.watch(authStateProvider);
+    final authState = ref.watch(authStateProvider);
+    final user = authState.value;
 
     if (!_seededFields && user != null) {
       _seededFields = true;
@@ -45,8 +46,23 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.editProfile)),
-        body: Center(child: Text(t.notAuthenticated)),
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.medium(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.editProfile),
+            ),
+            SliverFillRemaining(
+              child: Center(
+                child: authState.isLoading
+                    ? const CircularProgressIndicator()
+                    : Text(t.notAuthenticated),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -54,6 +70,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar.medium(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            surfaceTintColor: Theme.of(context).colorScheme.surface,
+            scrolledUnderElevation: 3.0,
             title: Text(t.editProfile),
             actions: [
               TextButton(

@@ -70,232 +70,213 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: context.canPop()
-            ? IconButton(
-                onPressed: () => context.pop(),
-                icon: Icon(CupertinoIcons.back),
-              )
-            : null,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      extendBodyBehindAppBar: true,
       body: Stack(
         children: [
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
-                AppSpacing.md,
-                AppSpacing.screenPadding,
-                AppSpacing.screenPadding,
+          CustomScrollView(
+            slivers: [
+              SliverAppBar.large(
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Theme.of(context).colorScheme.surface,
+                scrolledUnderElevation: 3.0,
+                leading: context.canPop()
+                    ? IconButton(
+                        onPressed: () => context.pop(),
+                        icon: const Icon(CupertinoIcons.back),
+                      )
+                    : null,
+                title: Text(
+                  _isLogin ? t.logInToYourAccount : t.createANewAccount,
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    _isLogin ? t.logInToYourAccount : t.createANewAccount,
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSpacing.sectionSpacing),
-
-
-                  TextField(
-                    controller: _emailController,
-                    autofocus: _isLogin,
-                    keyboardType: _isLogin
-                        ? TextInputType.text
-                        : TextInputType.emailAddress,
-                    onChanged: (_) {
-                      if (_emailError != null) {
-                        setState(() => _emailError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText:
-                          _isLogin ? t.emailOrUsernameLogin : t.email,
-                      errorText: _emailError,
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSpacing.base),
-
-                  if (!_isLogin) ...[
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenPadding,
+                  AppSpacing.md,
+                  AppSpacing.screenPadding,
+                  AppSpacing.huge,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
                     TextField(
-                      controller: _usernameController,
-                      autofocus: true,
-                      textInputAction: TextInputAction.next,
+                      controller: _emailController,
+                      autofocus: _isLogin,
+                      keyboardType: _isLogin
+                          ? TextInputType.text
+                          : TextInputType.emailAddress,
                       onChanged: (_) {
-                        if (_usernameError != null) {
-                          setState(() => _usernameError = null);
+                        if (_emailError != null) {
+                          setState(() => _emailError = null);
                         }
                       },
                       decoration: InputDecoration(
-                        labelText: t.username,
-                        errorText: _usernameError,
+                        labelText: _isLogin ? t.emailOrUsernameLogin : t.email,
+                        errorText: _emailError,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.base),
-                    TextField(
-                      controller: _displayNameController,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: t.displayName,
+                    if (!_isLogin) ...[
+                      TextField(
+                        controller: _usernameController,
+                        autofocus: true,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) {
+                          if (_usernameError != null) {
+                            setState(() => _usernameError = null);
+                          }
+                        },
+                        decoration: InputDecoration(
+                          labelText: t.username,
+                          errorText: _usernameError,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.base),
-                  ],
-
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    onChanged: (_) {
-                      if (_passwordError != null) {
-                        setState(() => _passwordError = null);
-                      }
-                      if (_passwordConfirmError != null) {
-                        setState(() => _passwordConfirmError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: t.password,
-                      errorText: _passwordError,
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSpacing.base),
-
-                  if (!_isLogin) ...[
+                      const SizedBox(height: AppSpacing.base),
+                      TextField(
+                        controller: _displayNameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: t.displayName,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.base),
+                    ],
                     TextField(
-                      controller: _passwordConfirmController,
+                      controller: _passwordController,
                       obscureText: true,
                       onChanged: (_) {
+                        if (_passwordError != null) {
+                          setState(() => _passwordError = null);
+                        }
                         if (_passwordConfirmError != null) {
                           setState(() => _passwordConfirmError = null);
                         }
                       },
                       decoration: InputDecoration(
-                        labelText: t.confirmPassword,
-                        errorText: _passwordConfirmError,
+                        labelText: t.password,
+                        errorText: _passwordError,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.base),
-                  ],
-
-                  if (serverError != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
+                    if (!_isLogin) ...[
+                      TextField(
+                        controller: _passwordConfirmController,
+                        obscureText: true,
+                        onChanged: (_) {
+                          if (_passwordConfirmError != null) {
+                            setState(() => _passwordConfirmError = null);
+                          }
+                        },
+                        decoration: InputDecoration(
+                          labelText: t.confirmPassword,
+                          errorText: _passwordConfirmError,
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .error
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(AppSpacing.sm),
-                        border: Border.all(
+                      const SizedBox(height: AppSpacing.base),
+                    ],
+                    if (serverError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
                           color: Theme.of(context)
                               .colorScheme
                               .error
-                              .withValues(alpha: 0.2),
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(AppSpacing.sm),
+                          border: Border.all(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .error
+                                .withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.exclamationmark_circle,
+                              color: Theme.of(context).colorScheme.error,
+                              size: 20,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                serverError,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            CupertinoIcons.exclamationmark_circle,
-                            color: Theme.of(context).colorScheme.error,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              serverError,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                      const SizedBox(height: AppSpacing.base),
+                    ],
+                    ElevatedButton(
+                      onPressed: isLoading ? null : _submit,
+                      child: Text(_isLogin ? t.login : t.createAccount),
+                    ),
+                    const SizedBox(height: AppSpacing.huge),
+                    Center(child: Text(t.orContinueWith)),
+                    const SizedBox(height: AppSpacing.base),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isLoading ? null : notifier.signInGoogle,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Image.asset(AppConstants.google, width: 24),
+                                const SizedBox(width: AppSpacing.base),
+                                Text(t.brandGoogle),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: AppSpacing.base),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isLoading ? null : notifier.signInApple,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Image.asset(
+                                  isDarkMode
+                                      ? AppConstants.appleDark
+                                      : AppConstants.appleLight,
+                                  width: 24,
+                                ),
+                                const SizedBox(width: AppSpacing.base),
+                                Text(t.brandApple),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.base),
-                  ],
-
-                  ElevatedButton(
-                    onPressed: isLoading ? null : _submit,
-                    child: Text(_isLogin ? t.login : t.createAccount),
-                  ),
-
-                  const SizedBox(height: AppSpacing.huge),
-
-                  Center(child: Text(t.orContinueWith)),
-
-                  const SizedBox(height: AppSpacing.base),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: isLoading ? null : notifier.signInGoogle,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Image.asset(AppConstants.google, width: 24),
-                              const SizedBox(width: AppSpacing.base),
-                              Text(t.brandGoogle),
-                            ],
-                          ),
-                        ),
+                    TextButton(
+                      onPressed: isLoading
+                          ? null
+                          : () {
+                              notifier.clearError();
+                              _passwordConfirmController.clear();
+                              setState(() => _isLogin = !_isLogin);
+                            },
+                      child: Text(
+                        _isLogin ? t.dontHaveAnAccount : t.alreadyHaveAnAccount,
                       ),
-                      const SizedBox(width: AppSpacing.base),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: isLoading ? null : notifier.signInApple,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Image.asset(
-                                isDarkMode
-                                    ? AppConstants.appleDark
-                                    : AppConstants.appleLight,
-                                width: 24,
-                              ),
-                              const SizedBox(width: AppSpacing.base),
-                              Text(t.brandApple),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: AppSpacing.base),
-
-                  TextButton(
-                    onPressed: isLoading
-                        ? null
-                        : () {
-                            notifier.clearError();
-                            _passwordConfirmController.clear();
-                            setState(() => _isLogin = !_isLogin);
-                          },
-                    child: Text(
-                      _isLogin ? t.dontHaveAnAccount : t.alreadyHaveAnAccount,
                     ),
-                  ),
-                ],
+                  ]),
+                ),
               ),
-            ),
+            ],
           ),
 
           if (isLoading) ...[

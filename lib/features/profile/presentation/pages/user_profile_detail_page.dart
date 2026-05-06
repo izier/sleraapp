@@ -16,29 +16,119 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 
 class UserProfileDetailPage extends ConsumerWidget {
-  final UserProfile profile;
+  final String userId;
+  final UserProfile? profile;
 
-  const UserProfileDetailPage({super.key, required this.profile});
+  const UserProfileDetailPage({
+    super.key,
+    required this.userId,
+    this.profile,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final currentUser = ref.watch(authStateProvider);
-    final isMe = currentUser?.id == profile.id;
+    final currentUser = ref.watch(authStateProvider).value;
+    final isMe = currentUser?.id == userId;
 
-    final recipesAsync = ref.watch(userRecipesProvider(profile.id));
+    if (profile != null) {
+      return _ProfileDetailContent(
+        profile: profile!,
+        isMe: isMe,
+        t: t,
+      );
+    }
 
-    return Scaffold(
-      body: recipesAsync.when(
-        data: (recipes) => CustomScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
+    final profileAsync = ref.watch(userProfileProvider(userId));
+
+    return profileAsync.when(
+      data: (profile) {
+        if (profile == null) {
+          return Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                SliverAppBar.medium(
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  surfaceTintColor: Theme.of(context).colorScheme.surface,
+                  scrolledUnderElevation: 3.0,
+                ),
+                SliverFillRemaining(
+                  child: AppStatePanel(
+                    icon: CupertinoIcons.person_crop_circle_badge_exclam,
+                    title: t.errorSomethingWentWrong,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return _ProfileDetailContent(
+          profile: profile,
+          isMe: isMe,
+          t: t,
+        );
+      },
+      loading: () => Scaffold(
+        body: CustomScrollView(
           slivers: [
             SliverAppBar.medium(
-              title: Text(profile.displayName),
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
             ),
-            SliverPadding(
+            const SliverFillRemaining(
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+        ),
+      ),
+      error: (err, _) => Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            const SliverAppBar.medium(),
+            SliverFillRemaining(
+              child: AppStatePanel.error(
+                title: t.errorSomethingWentWrong,
+                message: err.toString(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileDetailContent extends ConsumerWidget {
+  final UserProfile profile;
+  final bool isMe;
+  final AppLocalizations t;
+
+  const _ProfileDetailContent({
+    required this.profile,
+    required this.isMe,
+    required this.t,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recipesAsync = ref.watch(userRecipesProvider(profile.id));
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          SliverAppBar.large(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
+            scrolledUnderElevation: 3.0,
+            title: Text(profile.displayName),
+          ),
+          recipesAsync.when(
+            data: (recipes) => SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.screenPadding,
                 AppSpacing.base,
@@ -63,9 +153,13 @@ class UserProfileDetailPage extends ConsumerWidget {
                       if (recipes.isEmpty) {
                         return AppStatePanel(
                           icon: CupertinoIcons.doc_text,
-                          title: isMe ? t.profileNoRecipesYetTitle : t.publicProfileNoRecipes,
-                          message: isMe ? t.profileNoRecipesYetBody : t.publicProfileNoRecipesDetail,
-                          compact: true,
+                          title: isMe
+                              ? t.profileNoRecipesYetTitle
+                              : t.publicProfileNoRecipes,
+                          message: isMe
+                              ? t.profileNoRecipesYetBody
+                              : t.publicProfileNoRecipesDetail,
+                          compact: false,
                         );
                       }
                       return const SizedBox.shrink();
@@ -85,13 +179,17 @@ class UserProfileDetailPage extends ConsumerWidget {
                 ),
               ),
             ),
-          ],
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => AppStatePanel.error(
-          title: t.errorSomethingWentWrong,
-          message: err.toString(),
-        ),
+            loading: () => const SliverFillRemaining(
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (err, stack) => SliverFillRemaining(
+              child: AppStatePanel.error(
+                title: t.errorSomethingWentWrong,
+                message: err.toString(),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -112,10 +210,10 @@ class _PublicProfileHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final currentUser = ref.watch(authStateProvider);
-    
+    final currentUser = ref.watch(authStateProvider).value;
+
     final statsAsync = ref.watch(userStatsProvider(profile.id));
-    
+
     AsyncValue<bool>? isFollowingAsync;
     if (!isMe && currentUser != null) {
       isFollowingAsync = ref.watch(isFollowingProvider((
@@ -194,7 +292,8 @@ class _PublicProfileHeader extends ConsumerWidget {
               child: FilledButton(
                 style: isFollowing
                     ? FilledButton.styleFrom(
-                        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
                         foregroundColor: theme.colorScheme.onSurfaceVariant,
                       )
                     : null,

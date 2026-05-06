@@ -14,12 +14,13 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
 import '../../domain/entities/app_user.dart';
 
-final authStateProvider = StateNotifierProvider<AuthNotifier, AppUser?>((ref) {
+final authStateProvider =
+    StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
   return AuthNotifier(ref);
 });
 
-class AuthNotifier extends StateNotifier<AppUser?> {
-  AuthNotifier(this._ref) : super(null) {
+class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
+  AuthNotifier(this._ref) : super(const AsyncLoading()) {
     _init();
   }
 
@@ -37,17 +38,17 @@ class AuthNotifier extends StateNotifier<AppUser?> {
 
       try {
         if (kIsWeb) await Future.delayed(const Duration(milliseconds: 500));
-        
+
         // Wait for any existing refresh/sync task to complete
         if (_syncTask != null) await _syncTask!.future;
         _syncTask = Completer<void>();
 
         if (user == null) {
-          state = null;
+          state = const AsyncData(null);
         } else {
           final docRef = _firestore.collection('users').doc(user.uid);
           final doc = await docRef.get();
-          
+
           Map<String, dynamic>? data;
           if (!doc.exists) {
             data = await _createInitialUserDocument(user);
@@ -57,16 +58,19 @@ class AuthNotifier extends StateNotifier<AppUser?> {
 
           if (!mounted) return;
 
-          state = AppUser(
+          final appUser = AppUser(
             id: user.uid,
             email: user.email ?? '',
             username: data?['username']?.toString() ?? '',
-            displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
+            displayName:
+                data?['displayName']?.toString() ?? user.displayName ?? '',
           );
+          state = AsyncData(appUser);
           unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
         }
       } catch (e, st) {
         Logger.error('Auth state change error', e, st);
+        state = AsyncError(e, st);
       } finally {
         _syncTask?.complete();
         _syncTask = null;
@@ -117,13 +121,16 @@ class AuthNotifier extends StateNotifier<AppUser?> {
         data = doc.data();
       }
 
-      state = AppUser(
+      final appUser = AppUser(
         id: user.uid,
         email: user.email ?? '',
         username: data?['username']?.toString() ?? '',
         displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
       );
+      state = AsyncData(appUser);
       unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
+    } catch (e, st) {
+      state = AsyncError(e, st);
     } finally {
       _syncTask?.complete();
       _syncTask = null;

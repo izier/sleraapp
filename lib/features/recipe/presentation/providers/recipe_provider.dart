@@ -5,6 +5,7 @@ import '../../domain/entities/recipe.dart';
 import '../../domain/usecases/create_recipe.dart';
 import '../../domain/usecases/get_recipe.dart';
 import '../../domain/usecases/update_recipe.dart';
+import '../../domain/usecases/delete_recipe.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
@@ -28,12 +29,17 @@ final getRecipeProvider = Provider((ref) {
   return GetRecipe(ref.read(recipeRepositoryProvider));
 });
 
+final deleteRecipeProvider = Provider((ref) {
+  return DeleteRecipe(ref.read(recipeRepositoryProvider));
+});
+
 final recipeControllerProvider =
 StateNotifierProvider<RecipeController, AsyncValue<Recipe?>>((ref) {
   return RecipeController(
     ref.read(createRecipeProvider),
     ref.read(updateRecipeProvider),
     ref.read(getRecipeProvider),
+    ref.read(deleteRecipeProvider),
   );
 });
 
@@ -41,9 +47,14 @@ class RecipeController extends StateNotifier<AsyncValue<Recipe?>> {
   final CreateRecipe createRecipe;
   final UpdateRecipe updateRecipe;
   final GetRecipe getRecipe;
+  final DeleteRecipe deleteRecipe;
 
-  RecipeController(this.createRecipe, this.updateRecipe, this.getRecipe)
-      : super(const AsyncData(null));
+  RecipeController(
+    this.createRecipe,
+    this.updateRecipe,
+    this.getRecipe,
+    this.deleteRecipe,
+  ) : super(const AsyncData(null));
 
   Future<void> load(String id) async {
     state = const AsyncLoading();
@@ -74,6 +85,16 @@ class RecipeController extends StateNotifier<AsyncValue<Recipe?>> {
     try {
       await updateRecipe(recipe);
       state = AsyncData(recipe);
+    } catch (e, st) {
+      state = AsyncError(e, st);
+    }
+  }
+
+  Future<void> delete(String id) async {
+    state = const AsyncLoading();
+    try {
+      await deleteRecipe.execute(id);
+      state = const AsyncData(null);
     } catch (e, st) {
       state = AsyncError(e, st);
     }

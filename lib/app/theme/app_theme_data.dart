@@ -60,14 +60,13 @@ ThemeData get appLightTheme {
     scaffoldBackgroundColor: AppColors.bgLight,
 
     // ── App Bar ───────────────────────────────────────────────────────────
-    appBarTheme: AppBarTheme(
-      backgroundColor: Colors.transparent,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.bgLight,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
-      scrolledUnderElevation: 0, // iOS uses blur, not shadow on scroll
-      shadowColor: Colors.transparent,
-      // iOS style nav: centered title in standard height bars
-      centerTitle: true,
+      scrolledUnderElevation: 3.0,
+      surfaceTintColor: AppColors.surfaceLight,
+      centerTitle: false,
       titleSpacing: AppSpacing.screenPadding,
       titleTextStyle: TextStyle(
         fontFamily: AppTypography.displayFont,
@@ -734,13 +733,13 @@ ThemeData get appDarkTheme {
       inversePrimary: AppColors.primaryDark,
     ),
 
-    appBarTheme: AppBarTheme(
-      backgroundColor: Colors.transparent,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.bgDark,
       foregroundColor: AppColors.textPrimaryDark,
       elevation: 0,
-      scrolledUnderElevation: 0,
-      shadowColor: Colors.transparent,
-      centerTitle: true,
+      scrolledUnderElevation: 3.0,
+      surfaceTintColor: AppColors.surfaceDark,
+      centerTitle: false,
       titleSpacing: AppSpacing.screenPadding,
       titleTextStyle: TextStyle(
         fontFamily: AppTypography.displayFont,
@@ -1048,7 +1047,7 @@ ThemeData get appDarkTheme {
         fontWeight: FontWeight.w500,
       ),
       labelPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      overlayColor: WidgetStateProperty.all(const Color(0x0AFF383C)),
+      // overlayColor: WidgetStateProperty.all(const Color(0x0AFF383C)),
     ),
 
     textTheme: TextTheme(

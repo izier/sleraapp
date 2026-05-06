@@ -6,6 +6,7 @@ abstract class RecipeRemoteDataSource {
   Future<String> createRecipe(RecipeModel recipe);
   Future<void> updateRecipe(RecipeModel recipe);
   Future<RecipeModel> getRecipe(String id);
+  Future<void> deleteRecipe(String id);
 }
 
 class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
@@ -42,5 +43,10 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
     }
 
     return RecipeModel.fromMap(doc.id, doc.data()!);
+  }
+
+  @override
+  Future<void> deleteRecipe(String id) async {
+    await firestore.collection('recipes').doc(id).delete();
   }
 }

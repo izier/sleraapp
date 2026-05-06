@@ -49,13 +49,8 @@ class RecipeEditorBody extends StatelessWidget {
 
     return Form(
       key: formKey,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenPadding,
-          AppSpacing.base,
-          AppSpacing.screenPadding,
-          AppSpacing.huge,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           EditorSectionHeader(title: t.recipeBasics),
           const SizedBox(height: AppSpacing.base),

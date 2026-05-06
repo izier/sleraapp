@@ -335,6 +335,30 @@ abstract class AppLocalizations {
   /// **'Edit recipe'**
   String get editRecipe;
 
+  /// No description provided for @deleteRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete recipe'**
+  String get deleteRecipe;
+
+  /// No description provided for @deleteRecipeConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this recipe?'**
+  String get deleteRecipeConfirmation;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @recipeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe deleted'**
+  String get recipeDeleted;
+
   /// No description provided for @openRecipeDetail.
   ///
   /// In en, this message translates to:

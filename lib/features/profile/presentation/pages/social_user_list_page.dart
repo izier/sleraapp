@@ -7,21 +7,29 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
-import '../../domain/entities/user_profile.dart';
+import '../providers/social_provider.dart';
+
+enum SocialListType { followers, following }
 
 class SocialUserListPage extends ConsumerWidget {
   final String title;
-  final AsyncValue<List<UserProfile>> usersAsync;
+  final String userId;
+  final SocialListType type;
 
   const SocialUserListPage({
     super.key,
     required this.title,
-    required this.usersAsync,
+    required this.userId,
+    required this.type,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final usersAsync = type == SocialListType.followers
+        ? ref.watch(followersProvider(userId))
+        : ref.watch(followingProvider(userId));
 
     return Scaffold(
       body: CustomScrollView(
@@ -29,7 +37,10 @@ class SocialUserListPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.medium(
+          SliverAppBar.large(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
+            scrolledUnderElevation: 3.0,
             title: Text(title),
           ),
           SliverPadding(

@@ -16,7 +16,7 @@ class ProfileMenuPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final user = ref.watch(authStateProvider);
+    final user = ref.watch(authStateProvider).value;
     final notifier = ref.read(authStateProvider.notifier);
     final locale = ref.watch(localeProvider);
     final themeMode = ref.watch(themeModeProvider);
@@ -29,6 +29,9 @@ class ProfileMenuPage extends ConsumerWidget {
         ),
         slivers: [
           SliverAppBar.large(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
+            scrolledUnderElevation: 3.0,
             title: Text(t.settings),
           ),
           SliverPadding(

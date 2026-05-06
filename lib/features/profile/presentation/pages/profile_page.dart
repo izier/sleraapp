@@ -20,16 +20,30 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final user = ref.watch(authStateProvider);
+    final authState = ref.watch(authStateProvider);
+    final user = authState.value;
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.profile)),
-        body: Center(
-          child: AppStatePanel(
-            icon: CupertinoIcons.person_crop_circle_badge_exclam,
-            title: t.notAuthenticated,
-          ),
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.profile),
+            ),
+            SliverFillRemaining(
+              child: Center(
+                child: authState.isLoading
+                    ? const CircularProgressIndicator()
+                    : AppStatePanel(
+                        icon: CupertinoIcons.person_crop_circle_badge_exclam,
+                        title: t.notAuthenticated,
+                      ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -47,6 +61,9 @@ class ProfilePage extends ConsumerWidget {
             ),
             slivers: [
               SliverAppBar.large(
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Theme.of(context).colorScheme.surface,
+                scrolledUnderElevation: 3.0,
                 title: Text(t.profile),
                 actions: [
                   IconButton(
@@ -115,14 +132,36 @@ class ProfilePage extends ConsumerWidget {
           ),
         ),
         loading: () => Scaffold(
-          appBar: AppBar(title: Text(t.profile)),
-          body: const Center(child: CircularProgressIndicator()),
+          body: CustomScrollView(
+            slivers: [
+              SliverAppBar.large(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.profile),
+            ),
+              const SliverFillRemaining(
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
+          ),
         ),
         error: (err, stack) => Scaffold(
-          appBar: AppBar(title: Text(t.profile)),
-          body: AppStatePanel.error(
-            title: t.errorSomethingWentWrong,
-            message: err.toString(),
+          body: CustomScrollView(
+            slivers: [
+              SliverAppBar.large(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.profile),
+            ),
+              SliverFillRemaining(
+                child: AppStatePanel.error(
+                  title: t.errorSomethingWentWrong,
+                  message: err.toString(),
+                ),
+              ),
+            ],
           ),
         ),
       ),
