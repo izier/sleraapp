@@ -1,17 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 
 class RecipeCard extends StatelessWidget {
+  const RecipeCard({super.key, required this.recipe, this.onTap});
   final Recipe recipe;
   final VoidCallback? onTap;
-
-  const RecipeCard({super.key, required this.recipe, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +22,11 @@ class RecipeCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      elevation: 0,
       child: InkWell(
         onTap: onTap,
+        borderRadius: AppRadius.cardRadius,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
@@ -52,7 +53,10 @@ class RecipeCard extends StatelessWidget {
                       recipe.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
+                      style: AppTypography.h4.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -61,7 +65,7 @@ class RecipeCard extends StatelessWidget {
                           : recipe.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: AppTypography.bodySmall.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -86,9 +90,17 @@ class RecipeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Icon(
-                CupertinoIcons.chevron_forward,
-                color: AppColors.textTertiary,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Icon(
+                  CupertinoIcons.chevron_forward,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                  size: 16,
+                ),
               ),
             ],
           ),
@@ -133,8 +145,9 @@ String friendlyDurationLabel(AppLocalizations t, Duration duration) {
   final remainingHours = hours % 24;
   final d = days == 1 ? t.dayCountOne : t.dayCountOther(days);
   if (remainingHours == 0) return d;
-  final rh =
-      remainingHours == 1 ? t.hourCountOne : t.hourCountOther(remainingHours);
+  final rh = remainingHours == 1
+      ? t.hourCountOne
+      : t.hourCountOther(remainingHours);
   return '$d $rh';
 }
 
@@ -163,10 +176,9 @@ Color _accentFor(String seed) {
 }
 
 class _Metric extends StatelessWidget {
+  const _Metric({required this.icon, required this.label});
   final IconData icon;
   final String label;
-
-  const _Metric({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +187,14 @@ class _Metric extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: AppSpacing.xs),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        Text(
+          label,
+          style: AppTypography.labelSmall.copyWith(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
       ],
     );
   }

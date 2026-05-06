@@ -29,7 +29,6 @@ ThemeData get appLightTheme {
     primarySwatch: primarySwatch,
     useMaterial3: true,
     brightness: Brightness.light,
-    fontFamily: AppTypography.bodyFont,
 
     // ── Color Scheme ──────────────────────────────────────────────────────
     colorScheme: const ColorScheme.light(
@@ -69,7 +68,6 @@ ThemeData get appLightTheme {
       centerTitle: false,
       titleSpacing: AppSpacing.screenPadding,
       titleTextStyle: TextStyle(
-        fontFamily: AppTypography.displayFont,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimary,
@@ -94,11 +92,7 @@ ThemeData get appLightTheme {
       showUnselectedLabels: false,
       selectedIconTheme: IconThemeData(size: 26),
       unselectedIconTheme: IconThemeData(size: 24),
-      selectedLabelStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-      ),
+      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
     ),
 
     // ── Navigation Bar (Material 3) ────────────────────────────────────────
@@ -114,14 +108,12 @@ ThemeData get appLightTheme {
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return const TextStyle(
-            fontFamily: AppTypography.bodyFont,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: AppColors.navActive,
           );
         }
         return const TextStyle(
-          fontFamily: AppTypography.bodyFont,
           fontSize: 11,
           fontWeight: FontWeight.w400,
           color: AppColors.navInactive,
@@ -132,15 +124,18 @@ ThemeData get appLightTheme {
     ),
 
     // ── Cards ─────────────────────────────────────────────────────────────
-    // iOS 26: flat cards with a hairline inner stroke for depth
+    // Apple-inspired cards with subtle shadows and clean borders
     cardTheme: CardThemeData(
       color: AppColors.cardLight,
-      elevation: 0,
-      shadowColor: Colors.transparent,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.08),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.cardRadius,
-        side: const BorderSide(color: Color(0x0F000000), width: 0.5),
+        side: BorderSide(
+          color: AppColors.dividerLight.withValues(alpha: 0.3),
+          width: 0.5,
+        ),
       ),
     ),
 
@@ -164,7 +159,7 @@ ThemeData get appLightTheme {
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
         shape: WidgetStateProperty.all(
-          RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
         ),
         textStyle: WidgetStateProperty.all(AppTypography.buttonLarge),
         animationDuration: AppAnimations.fast,
@@ -191,7 +186,7 @@ ThemeData get appLightTheme {
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
         shape: WidgetStateProperty.all(
-          RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
         ),
         textStyle: WidgetStateProperty.all(
           AppTypography.buttonLarge.copyWith(color: AppColors.primary),
@@ -209,11 +204,7 @@ ThemeData get appLightTheme {
           const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
         textStyle: WidgetStateProperty.all(
-          const TextStyle(
-            fontFamily: AppTypography.bodyFont,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
     ),
@@ -222,7 +213,7 @@ ThemeData get appLightTheme {
     dropdownMenuTheme: DropdownMenuThemeData(
       textStyle: const TextStyle(color: AppColors.textPrimary),
       menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.surfaceLight),
+        backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceLight),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(4),
         shape: WidgetStatePropertyAll(
@@ -253,7 +244,6 @@ ThemeData get appLightTheme {
       highlightElevation: 6,
       shape: CircleBorder(),
       extendedTextStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.2,
@@ -276,10 +266,10 @@ ThemeData get appLightTheme {
 
     // ── Input / Text Field ────────────────────────────────────────────────
     // iOS 26: softer fill, no border at rest, tighter padding
-    inputDecorationTheme: InputDecorationTheme(
+    inputDecorationTheme: const InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surfaceAlt,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide.none,
@@ -290,36 +280,32 @@ ThemeData get appLightTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
-      hintStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      hintStyle: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w400,
         color: AppColors.textTertiary,
       ),
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      labelStyle: TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: AppColors.textSecondary,
       ),
-      floatingLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      floatingLabelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.primary,
       ),
-      errorStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      errorStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w400,
         color: AppColors.error,
@@ -329,24 +315,22 @@ ThemeData get appLightTheme {
     ),
 
     // ── Chips ─────────────────────────────────────────────────────────────
-    chipTheme: ChipThemeData(
+    chipTheme: const ChipThemeData(
       backgroundColor: AppColors.surfaceAlt,
       selectedColor: AppColors.primaryLighter,
-      disabledColor: const Color(0xFFF0F0F0),
+      disabledColor: Color(0xFFF0F0F0),
       deleteIconColor: AppColors.textSecondary,
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      labelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimary,
       ),
-      secondaryLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      secondaryLabelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.primary,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
       side: BorderSide.none,
       elevation: 0,
@@ -368,13 +352,11 @@ ThemeData get appLightTheme {
       iconColor: AppColors.textSecondary,
       textColor: AppColors.textPrimary,
       titleTextStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimary,
       ),
       subtitleTextStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondary,
@@ -399,7 +381,7 @@ ThemeData get appLightTheme {
     ),
 
     // ── Dialog ────────────────────────────────────────────────────────────
-    dialogTheme: DialogThemeData(
+    dialogTheme: const DialogThemeData(
       backgroundColor: AppColors.surfaceLight,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -410,10 +392,9 @@ ThemeData get appLightTheme {
     ),
 
     // ── Snack Bar ─────────────────────────────────────────────────────────
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: const Color(0xFF1A1A1A),
-      contentTextStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: Color(0xFF1A1A1A),
+      contentTextStyle: TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w400,
         color: Colors.white,
@@ -433,16 +414,15 @@ ThemeData get appLightTheme {
     ),
 
     // ── Slider ────────────────────────────────────────────────────────────
-    sliderTheme: SliderThemeData(
+    sliderTheme: const SliderThemeData(
       activeTrackColor: AppColors.primary,
       inactiveTrackColor: AppColors.primaryLighter,
       thumbColor: AppColors.primary,
-      overlayColor: const Color(0x20FF383C),
+      overlayColor: Color(0x20FF383C),
       valueIndicatorColor: AppColors.primaryDark,
-      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+      thumbShape: RoundSliderThumbShape(enabledThumbRadius: 10),
       trackHeight: 4,
-      valueIndicatorTextStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      valueIndicatorTextStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: Colors.white,
@@ -495,13 +475,8 @@ ThemeData get appLightTheme {
         color: AppColors.primaryLighter,
         borderRadius: BorderRadius.circular(20),
       ),
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-      ),
+      labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       unselectedLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),
@@ -515,11 +490,7 @@ ThemeData get appLightTheme {
         color: const Color(0xEE1A1A1A),
         borderRadius: BorderRadius.circular(8),
       ),
-      textStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 12,
-        color: Colors.white,
-      ),
+      textStyle: const TextStyle(fontSize: 12, color: Colors.white),
       waitDuration: const Duration(milliseconds: 600),
     ),
 
@@ -527,11 +498,7 @@ ThemeData get appLightTheme {
     badgeTheme: const BadgeThemeData(
       backgroundColor: AppColors.primary,
       textColor: Colors.white,
-      textStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-      ),
+      textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       largeSize: 20,
       smallSize: 8,
@@ -542,21 +509,13 @@ ThemeData get appLightTheme {
       backgroundColor: WidgetStateProperty.all(AppColors.surfaceAlt),
       elevation: WidgetStateProperty.all(0),
       hintStyle: WidgetStateProperty.all(
-        const TextStyle(
-          fontFamily: AppTypography.bodyFont,
-          fontSize: 15,
-          color: AppColors.textTertiary,
-        ),
+        const TextStyle(fontSize: 15, color: AppColors.textTertiary),
       ),
       textStyle: WidgetStateProperty.all(
-        const TextStyle(
-          fontFamily: AppTypography.bodyFont,
-          fontSize: 15,
-          color: AppColors.textPrimary,
-        ),
+        const TextStyle(fontSize: 15, color: AppColors.textPrimary),
       ),
       shape: WidgetStateProperty.all(
-        RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
+        const RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
       ),
       padding: WidgetStateProperty.all(
         const EdgeInsets.symmetric(horizontal: 18),
@@ -564,10 +523,10 @@ ThemeData get appLightTheme {
     ),
 
     // ── Popup Menu ────────────────────────────────────────────────────────
-    popupMenuTheme: PopupMenuThemeData(
+    popupMenuTheme: const PopupMenuThemeData(
       color: AppColors.surfaceLight,
       elevation: 8,
-      shadowColor: const Color(0x20000000),
+      shadowColor: Color(0x20000000),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
       textStyle: AppTypography.bodyMedium,
     ),
@@ -588,11 +547,11 @@ ThemeData get appLightTheme {
         if (states.contains(WidgetState.selected)) return Colors.white;
         return AppColors.textPrimary;
       }),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
     ),
 
     // ── Time Picker ───────────────────────────────────────────────────────
-    timePickerTheme: TimePickerThemeData(
+    timePickerTheme: const TimePickerThemeData(
       backgroundColor: AppColors.surfaceLight,
       dialBackgroundColor: AppColors.surfaceAlt,
       dialHandColor: AppColors.primary,
@@ -642,6 +601,7 @@ ThemeData get appLightTheme {
     hoverColor: const Color(0x05FF383C),
     focusColor: const Color(0x0FFF383C),
     splashFactory: InkSparkle.splashFactory,
+    platform: TargetPlatform.iOS, // Force iOS-like behavior (bouncing scrolls)
 
     // ── Page Transitions ──────────────────────────────────────────────────
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -667,12 +627,12 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-      PageRoute<T> route,
-      BuildContext context,
-      Animation<double> animation,
-      Animation<double> secondaryAnimation,
-      Widget child,
-      ) {
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
@@ -742,7 +702,6 @@ ThemeData get appDarkTheme {
       centerTitle: false,
       titleSpacing: AppSpacing.screenPadding,
       titleTextStyle: TextStyle(
-        fontFamily: AppTypography.displayFont,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryDark,
@@ -757,20 +716,20 @@ ThemeData get appDarkTheme {
     ),
 
     // ── Cards (Dark) ──────────────────────────────────────────────────────
-    cardTheme: CardThemeData(
+    cardTheme: const CardThemeData(
       color: AppColors.cardDark,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.cardRadius,
-        side: const BorderSide(color: Color(0x1AFFFFFF), width: 0.5),
+        side: BorderSide(color: Color(0x1AFFFFFF), width: 0.5),
       ),
     ),
 
-    inputDecorationTheme: InputDecorationTheme(
+    inputDecorationTheme: const InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surfaceAltDark,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide.none,
@@ -781,37 +740,24 @@ ThemeData get appDarkTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
-      hintStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 15,
-        color: AppColors.textTertiaryDark,
-      ),
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 14,
-        color: AppColors.textSecondaryDark,
-      ),
-      floatingLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      hintStyle: TextStyle(fontSize: 15, color: AppColors.textTertiaryDark),
+      labelStyle: TextStyle(fontSize: 14, color: AppColors.textSecondaryDark),
+      floatingLabelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.primary,
       ),
-      errorStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 12,
-        color: AppColors.error,
-      ),
+      errorStyle: TextStyle(fontSize: 12, color: AppColors.error),
       prefixIconColor: AppColors.textTertiaryDark,
       suffixIconColor: AppColors.textTertiaryDark,
     ),
@@ -836,7 +782,10 @@ ThemeData get appDarkTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceAltDark,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -850,13 +799,11 @@ ThemeData get appDarkTheme {
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
         hintStyle: const TextStyle(
-          fontFamily: AppTypography.bodyFont,
           fontSize: 15,
           color: AppColors.textTertiaryDark,
         ),
         // ✅ FIX 1: Add these missing dark-mode colors
         labelStyle: const TextStyle(
-          fontFamily: AppTypography.bodyFont,
           fontSize: 14,
           color: AppColors.textSecondaryDark,
         ),
@@ -870,21 +817,13 @@ ThemeData get appDarkTheme {
       backgroundColor: WidgetStateProperty.all(AppColors.surfaceAltDark),
       elevation: WidgetStateProperty.all(0),
       hintStyle: WidgetStateProperty.all(
-        const TextStyle(
-          fontFamily: AppTypography.bodyFont,
-          fontSize: 15,
-          color: AppColors.textTertiaryDark,
-        ),
+        const TextStyle(fontSize: 15, color: AppColors.textTertiaryDark),
       ),
       textStyle: WidgetStateProperty.all(
-        const TextStyle(
-          fontFamily: AppTypography.bodyFont,
-          fontSize: 15,
-          color: AppColors.textPrimaryDark,
-        ),
+        const TextStyle(fontSize: 15, color: AppColors.textPrimaryDark),
       ),
       shape: WidgetStateProperty.all(
-        RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
+        const RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
       ),
       padding: WidgetStateProperty.all(
         const EdgeInsets.symmetric(horizontal: 18),
@@ -902,11 +841,7 @@ ThemeData get appDarkTheme {
       showUnselectedLabels: false,
       selectedIconTheme: IconThemeData(size: 26),
       unselectedIconTheme: IconThemeData(size: 24),
-      selectedLabelStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-      ),
+      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
     ),
 
     // ── Navigation Bar (Dark) ─────────────────────────────────────────────
@@ -922,14 +857,12 @@ ThemeData get appDarkTheme {
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return const TextStyle(
-            fontFamily: AppTypography.bodyFont,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: AppColors.navActive,
           );
         }
         return const TextStyle(
-          fontFamily: AppTypography.bodyFont,
           fontSize: 11,
           fontWeight: FontWeight.w400,
           color: AppColors.navInactive,
@@ -957,7 +890,7 @@ ThemeData get appDarkTheme {
       backgroundColor: AppColors.surfaceDark,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
       titleTextStyle: AppTypography.h3.copyWith(
         color: AppColors.textPrimaryDark,
       ),
@@ -985,13 +918,11 @@ ThemeData get appDarkTheme {
       iconColor: AppColors.textSecondaryDark,
       textColor: AppColors.textPrimaryDark,
       titleTextStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryDark,
       ),
       subtitleTextStyle: TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondaryDark,
@@ -1000,24 +931,22 @@ ThemeData get appDarkTheme {
     ),
 
     // ── Chips (Dark) ──────────────────────────────────────────────────────
-    chipTheme: ChipThemeData(
+    chipTheme: const ChipThemeData(
       backgroundColor: AppColors.surfaceAltDark,
       selectedColor: AppColors.primaryDarker,
-      disabledColor: const Color(0xFF2A2A2A),
+      disabledColor: Color(0xFF2A2A2A),
       deleteIconColor: AppColors.textSecondaryDark,
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      labelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryDark,
       ),
-      secondaryLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
+      secondaryLabelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.primary,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
       side: BorderSide.none,
       elevation: 0,
@@ -1036,13 +965,8 @@ ThemeData get appDarkTheme {
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(20),
       ),
-      labelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-      ),
+      labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       unselectedLabelStyle: const TextStyle(
-        fontFamily: AppTypography.bodyFont,
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),

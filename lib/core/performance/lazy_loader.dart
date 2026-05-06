@@ -1,8 +1,7 @@
 class LazyLoader<T> {
+  LazyLoader(this.builder);
   T? _value;
   final T Function() builder;
-
-  LazyLoader(this.builder);
 
   T get value {
     _value ??= builder();

@@ -2,9 +2,9 @@ import 'dart:isolate';
 
 class IsolateRunner {
   static Future<R> run<Q, R>(
-      Future<R> Function(Q message) function,
-      Q message,
-      ) async {
+    Future<R> Function(Q message) function,
+    Q message,
+  ) async {
     final response = ReceivePort();
     await Isolate.spawn<_IsolateMessage<Q>>(
       _isolateEntry,
@@ -20,9 +20,8 @@ class IsolateRunner {
 }
 
 class _IsolateMessage<Q> {
+  _IsolateMessage(this.function, this.message, this.sendPort);
   final Future<dynamic> Function(Q) function;
   final Q message;
   final SendPort sendPort;
-
-  _IsolateMessage(this.function, this.message, this.sendPort);
 }

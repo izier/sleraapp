@@ -1,9 +1,8 @@
 import 'cache_ds.dart';
 
 class RecipeLocalDataSource {
-  final CacheDataSource cache;
-
   RecipeLocalDataSource(this.cache);
+  final CacheDataSource cache;
 
   static const _box = 'recipes';
 

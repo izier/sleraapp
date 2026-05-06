@@ -85,34 +85,32 @@ class KitchenPage extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final item = items[index];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            theme.colorScheme.primary.withValues(alpha: 0.1),
-                        child: Icon(
-                          CupertinoIcons.cube_box,
-                          color: theme.colorScheme.primary,
-                        ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final item = items[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: theme.colorScheme.primary.withValues(
+                        alpha: 0.1,
                       ),
-                      title: Text(item.name),
-                      subtitle: Text('${item.amount} ${item.unit}'),
-                      trailing: item.confidence == ConfidenceLevel.medium
-                          ? Icon(
-                              CupertinoIcons.question_circle,
-                              color: theme.colorScheme.tertiary,
-                              size: 20,
-                            )
-                          : null,
+                      child: Icon(
+                        CupertinoIcons.cube_box,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
-                  );
-                },
-                childCount: items.length,
-              ),
+                    title: Text(item.name),
+                    subtitle: Text('${item.amount} ${item.unit}'),
+                    trailing: item.confidence == ConfidenceLevel.medium
+                        ? Icon(
+                            CupertinoIcons.question_circle,
+                            color: theme.colorScheme.tertiary,
+                            size: 20,
+                          )
+                        : null,
+                  ),
+                );
+              }, childCount: items.length),
             ),
           ),
           SliverToBoxAdapter(

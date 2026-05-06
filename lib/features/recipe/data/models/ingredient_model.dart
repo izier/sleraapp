@@ -17,7 +17,7 @@ class IngredientModel extends Ingredient {
       displayName: map['displayName'] ?? '',
       quantity: (map['quantity'] ?? 0).toDouble(),
       unit: map['unit'] ?? '',
-      note: map['note'],
+      note: map['note'] as String?,
     );
   }
 

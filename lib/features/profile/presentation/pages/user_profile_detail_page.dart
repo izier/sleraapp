@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
@@ -16,14 +17,9 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 
 class UserProfileDetailPage extends ConsumerWidget {
+  const UserProfileDetailPage({super.key, required this.userId, this.profile});
   final String userId;
   final UserProfile? profile;
-
-  const UserProfileDetailPage({
-    super.key,
-    required this.userId,
-    this.profile,
-  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,11 +28,7 @@ class UserProfileDetailPage extends ConsumerWidget {
     final isMe = currentUser?.id == userId;
 
     if (profile != null) {
-      return _ProfileDetailContent(
-        profile: profile!,
-        isMe: isMe,
-        t: t,
-      );
+      return _ProfileDetailContent(profile: profile!, isMe: isMe, t: t);
     }
 
     final profileAsync = ref.watch(userProfileProvider(userId));
@@ -62,11 +54,7 @@ class UserProfileDetailPage extends ConsumerWidget {
             ),
           );
         }
-        return _ProfileDetailContent(
-          profile: profile,
-          isMe: isMe,
-          t: t,
-        );
+        return _ProfileDetailContent(profile: profile, isMe: isMe, t: t);
       },
       loading: () => Scaffold(
         body: CustomScrollView(
@@ -77,7 +65,7 @@ class UserProfileDetailPage extends ConsumerWidget {
               scrolledUnderElevation: 3.0,
             ),
             const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppleLoadingIndicator()),
             ),
           ],
         ),
@@ -100,15 +88,14 @@ class UserProfileDetailPage extends ConsumerWidget {
 }
 
 class _ProfileDetailContent extends ConsumerWidget {
-  final UserProfile profile;
-  final bool isMe;
-  final AppLocalizations t;
-
   const _ProfileDetailContent({
     required this.profile,
     required this.isMe,
     required this.t,
   });
+  final UserProfile profile;
+  final bool isMe;
+  final AppLocalizations t;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -136,51 +123,48 @@ class _ProfileDetailContent extends ConsumerWidget {
                 AppSpacing.huge + MediaQuery.of(context).padding.bottom,
               ),
               sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    if (index == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: _PublicProfileHeader(
-                          profile: profile,
-                          recipeCount: recipes.length,
-                          isMe: isMe,
-                        ),
-                      );
-                    }
-
-                    if (index == 1) {
-                      if (recipes.isEmpty) {
-                        return AppStatePanel(
-                          icon: CupertinoIcons.doc_text,
-                          title: isMe
-                              ? t.profileNoRecipesYetTitle
-                              : t.publicProfileNoRecipes,
-                          message: isMe
-                              ? t.profileNoRecipesYetBody
-                              : t.publicProfileNoRecipesDetail,
-                          compact: false,
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    }
-
-                    final recipe = recipes[index - 2];
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  if (index == 0) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: RecipeCard(
-                        recipe: recipe,
-                        onTap: () => context
-                            .push(RouteNames.recipeDetailPath(recipe.id)),
+                      child: _PublicProfileHeader(
+                        profile: profile,
+                        recipeCount: recipes.length,
+                        isMe: isMe,
                       ),
                     );
-                  },
-                  childCount: recipes.length + 2,
-                ),
+                  }
+
+                  if (index == 1) {
+                    if (recipes.isEmpty) {
+                      return AppStatePanel(
+                        icon: CupertinoIcons.doc_text,
+                        title: isMe
+                            ? t.profileNoRecipesYetTitle
+                            : t.publicProfileNoRecipes,
+                        message: isMe
+                            ? t.profileNoRecipesYetBody
+                            : t.publicProfileNoRecipesDetail,
+                        compact: false,
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }
+
+                  final recipe = recipes[index - 2];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: RecipeCard(
+                      recipe: recipe,
+                      onTap: () =>
+                          context.push(RouteNames.recipeDetailPath(recipe.id)),
+                    ),
+                  );
+                }, childCount: recipes.length + 2),
               ),
             ),
             loading: () => const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppleLoadingIndicator()),
             ),
             error: (err, stack) => SliverFillRemaining(
               child: AppStatePanel.error(
@@ -196,15 +180,14 @@ class _ProfileDetailContent extends ConsumerWidget {
 }
 
 class _PublicProfileHeader extends ConsumerWidget {
-  final UserProfile profile;
-  final int recipeCount;
-  final bool isMe;
-
   const _PublicProfileHeader({
     required this.profile,
     required this.recipeCount,
     required this.isMe,
   });
+  final UserProfile profile;
+  final int recipeCount;
+  final bool isMe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -216,10 +199,12 @@ class _PublicProfileHeader extends ConsumerWidget {
 
     AsyncValue<bool>? isFollowingAsync;
     if (!isMe && currentUser != null) {
-      isFollowingAsync = ref.watch(isFollowingProvider((
-        followerId: currentUser.id,
-        followingId: profile.id,
-      )));
+      isFollowingAsync = ref.watch(
+        isFollowingProvider((
+          followerId: currentUser.id,
+          followingId: profile.id,
+        )),
+      );
     }
 
     return Column(
@@ -275,7 +260,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      loading: () => const LinearProgressIndicator(),
+                      loading: () => const AppleLinearProgressIndicator(),
                       error: (_, _) => const SizedBox.shrink(),
                     ),
                   ],
@@ -297,7 +282,9 @@ class _PublicProfileHeader extends ConsumerWidget {
                         foregroundColor: theme.colorScheme.onSurfaceVariant,
                       )
                     : null,
-                onPressed: () => ref.read(socialServiceProvider).toggleFollow(
+                onPressed: () => ref
+                    .read(socialServiceProvider)
+                    .toggleFollow(
                       followerId: currentUser.id,
                       followingId: profile.id,
                       currentlyFollowing: isFollowing,
@@ -315,15 +302,10 @@ class _PublicProfileHeader extends ConsumerWidget {
 }
 
 class _StatItem extends StatelessWidget {
+  const _StatItem({required this.label, required this.value, this.onTap});
   final String label;
   final int value;
   final VoidCallback? onTap;
-
-  const _StatItem({
-    required this.label,
-    required this.value,
-    this.onTap,
-  });
 
   @override
   Widget build(BuildContext context) {

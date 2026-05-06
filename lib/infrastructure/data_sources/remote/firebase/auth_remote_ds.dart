@@ -1,9 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthRemoteDataSource {
-  final FirebaseAuth auth;
-
   AuthRemoteDataSource(this.auth);
+  final FirebaseAuth auth;
 
   Future<User?> signIn(String email, String password) async {
     final result = await auth.signInWithEmailAndPassword(

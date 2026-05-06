@@ -7,16 +7,15 @@ import '../../domain/entities/ingredient.dart';
 import 'unit_label.dart';
 
 class IngredientSheet extends StatefulWidget {
-  final AppLocalizations t;
-  final List<String> unitOptions;
-  final Ingredient? ingredient;
-
   const IngredientSheet({
     super.key,
     required this.t,
     required this.unitOptions,
     this.ingredient,
   });
+  final AppLocalizations t;
+  final List<String> unitOptions;
+  final Ingredient? ingredient;
 
   @override
   State<IngredientSheet> createState() => _IngredientSheetState();

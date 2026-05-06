@@ -7,14 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('renders title and localized coming soon', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
+      const MaterialApp(
+        localizationsDelegates: [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
         ],
-        supportedLocales: const [Locale('en')],
-        home: const FeaturePlaceholderPage(title: 'Feed'),
+        supportedLocales: [Locale('en')],
+        home: FeaturePlaceholderPage(title: 'Feed'),
       ),
     );
     await tester.pumpAndSettle();

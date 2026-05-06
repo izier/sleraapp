@@ -10,9 +10,8 @@ abstract class RecipeRemoteDataSource {
 }
 
 class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
-  final FirebaseFirestore firestore;
-
   RecipeRemoteDataSourceImpl(this.firestore);
+  final FirebaseFirestore firestore;
 
   @override
   Future<String> createRecipe(RecipeModel recipe) async {
@@ -28,10 +27,7 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<void> updateRecipe(RecipeModel recipe) async {
-    await firestore
-        .collection('recipes')
-        .doc(recipe.id)
-        .update(recipe.toMap());
+    await firestore.collection('recipes').doc(recipe.id).update(recipe.toMap());
   }
 
   @override

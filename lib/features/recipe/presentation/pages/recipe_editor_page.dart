@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -16,9 +17,8 @@ import '../widgets/step_sheet.dart';
 import '../widgets/unit_label.dart';
 
 class RecipeEditorPage extends ConsumerStatefulWidget {
-  final Recipe? recipe;
-
   const RecipeEditorPage({super.key, this.recipe});
+  final Recipe? recipe;
 
   @override
   ConsumerState<RecipeEditorPage> createState() => _RecipeEditorPageState();
@@ -157,7 +157,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       return;
     }
 
-    await controller.update(recipe);
+    await controller.updateRecipe(recipe);
     if (!mounted) return;
 
     final failed = ref
@@ -216,7 +216,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             SliverFillRemaining(
               child: Center(
                 child: authState.isLoading
-                    ? const CircularProgressIndicator()
+                    ? const AppleLoadingIndicator()
                     : Text(t.notAuthenticated),
               ),
             ),
@@ -238,9 +238,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
                 child: isSaving
                     ? const SizedBox.square(
-                        dimension: AppSpacing.lg,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                  dimension: AppSpacing.lg,
+                  child: AppleSmallLoadingIndicator(),
+                )
                     : Text(t.saveRecipe),
               ),
             ],

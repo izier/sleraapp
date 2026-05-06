@@ -5,6 +5,7 @@ import '../tokens/app_radius.dart';
 
 import '../app_decorations.dart';
 import '../tokens/app_animations.dart';
+import '../../../shared/widgets/loading/loading_widgets.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_gradients.dart';
 import '../tokens/app_shadows.dart';
@@ -156,7 +157,6 @@ class AppNavItem extends StatelessWidget {
                   duration: AppAnimations.fast,
                   curve: AppAnimations.standard,
                   style: TextStyle(
-                    fontFamily: AppTypography.bodyFont,
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: color,
@@ -249,10 +249,7 @@ class _AppAnimatedButtonState extends State<AppAnimatedButton>
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
+                      child: AppleSmallLoadingIndicator(),
                     )
                   : Row(
                       key: const ValueKey('label'),

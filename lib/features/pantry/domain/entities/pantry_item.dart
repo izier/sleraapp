@@ -2,13 +2,6 @@ import '../../../../core/base/entity.dart';
 import 'confidence_level.dart';
 
 class PantryItem extends Entity {
-  final String id;
-  final String name;
-  final double amount;
-  final String unit;
-  final ConfidenceLevel confidence;
-  final DateTime updatedAt;
-
   const PantryItem({
     required this.id,
     required this.name,
@@ -17,6 +10,12 @@ class PantryItem extends Entity {
     this.confidence = ConfidenceLevel.high,
     required this.updatedAt,
   });
+  final String id;
+  final String name;
+  final double amount;
+  final String unit;
+  final ConfidenceLevel confidence;
+  final DateTime updatedAt;
 
   PantryItem copyWith({
     String? name,

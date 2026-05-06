@@ -4,9 +4,8 @@ import '../entities/app_user.dart';
 import '../repositories/auth_repository.dart';
 
 class SignUp implements UseCase<AppUser?, SignUpParams> {
-  final AuthRepository repository;
-
   SignUp(this.repository);
+  final AuthRepository repository;
 
   @override
   Future<AppUser?> call(SignUpParams params) {
@@ -15,11 +14,7 @@ class SignUp implements UseCase<AppUser?, SignUpParams> {
 }
 
 class SignUpParams {
+  SignUpParams({required this.email, required this.password});
   final String email;
   final String password;
-
-  SignUpParams({
-    required this.email,
-    required this.password,
-  });
 }

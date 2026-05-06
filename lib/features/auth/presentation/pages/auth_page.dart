@@ -7,7 +7,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
@@ -133,9 +133,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       TextField(
                         controller: _displayNameController,
                         textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: t.displayName,
-                        ),
+                        decoration: InputDecoration(labelText: t.displayName),
                       ),
                       const SizedBox(height: AppSpacing.base),
                     ],
@@ -179,16 +177,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                           vertical: AppSpacing.sm,
                         ),
                         decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .error
-                              .withValues(alpha: 0.1),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.error.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(AppSpacing.sm),
                           border: Border.all(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .error
-                                .withValues(alpha: 0.2),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.error.withValues(alpha: 0.2),
                           ),
                         ),
                         child: Row(
@@ -202,12 +198,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                             Expanded(
                               child: Text(
                                 serverError,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
-                                      color:
-                                          Theme.of(context).colorScheme.error,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
                                       fontWeight: FontWeight.w500,
                                     ),
                               ),
@@ -281,9 +276,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
           if (isLoading) ...[
             const ModalBarrier(dismissible: false, color: Colors.black38),
-            Center(
-              child: AppStatePanel.loading(title: t.loading),
-            ),
+            Center(child: AppleLoadingOverlay(message: t.loading)),
           ],
         ],
       ),

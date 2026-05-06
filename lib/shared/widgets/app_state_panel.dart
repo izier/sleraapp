@@ -5,14 +5,6 @@ import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 
 class AppStatePanel extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? message;
-  final Widget? action;
-  final bool compact;
-  final Color? color;
-  final Color? iconColor;
-
   const AppStatePanel({
     super.key,
     required this.icon,
@@ -43,6 +35,13 @@ class AppStatePanel extends StatelessWidget {
        action = null,
        color = null,
        iconColor = null;
+  final IconData icon;
+  final String title;
+  final String? message;
+  final Widget? action;
+  final bool compact;
+  final Color? color;
+  final Color? iconColor;
 
   bool get _isLoading => icon == CupertinoIcons.hourglass;
 
@@ -60,8 +59,9 @@ class AppStatePanel extends StatelessWidget {
         padding: EdgeInsets.all(compact ? AppSpacing.base : AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment:
-              alignStart ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          crossAxisAlignment: alignStart
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             if (_isLoading)
               const CupertinoActivityIndicator()

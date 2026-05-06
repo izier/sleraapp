@@ -1,9 +1,4 @@
 class UserProfile {
-  final String id;
-  final String email;
-  final String username;
-  final String displayName;
-
   const UserProfile({
     required this.id,
     required this.email,
@@ -23,4 +18,8 @@ class UserProfile {
           : username,
     );
   }
+  final String id;
+  final String email;
+  final String username;
+  final String displayName;
 }

@@ -4,9 +4,8 @@ import '../datasources/recipe_remote_datasource.dart';
 import '../models/recipe_model.dart';
 
 class RecipeRepositoryImpl implements RecipeRepository {
-  final RecipeRemoteDataSource remote;
-
   RecipeRepositoryImpl(this.remote);
+  final RecipeRemoteDataSource remote;
 
   @override
   Future<String> createRecipe(Recipe recipe) async {

@@ -7,6 +7,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -76,7 +77,10 @@ class ProfilePage extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.all(AppSpacing.screenPadding),
                 sliver: SliverToBoxAdapter(
-                  child: _ProfileHeader(user: user, recipeCount: recipes.length),
+                  child: _ProfileHeader(
+                    user: user,
+                    recipeCount: recipes.length,
+                  ),
                 ),
               ),
               SliverPadding(
@@ -117,16 +121,17 @@ class ProfilePage extends ConsumerWidget {
                           final recipe = recipes[index];
                           return RecipeCard(
                             recipe: recipe,
-                            onTap: () => context
-                                .push(RouteNames.recipeDetailPath(recipe.id)),
+                            onTap: () => context.push(
+                              RouteNames.recipeDetailPath(recipe.id),
+                            ),
                           );
                         },
                       ),
               ),
               SliverToBoxAdapter(
                 child: SizedBox(
-                    height: MediaQuery.of(context).padding.bottom +
-                        AppSpacing.md),
+                  height: MediaQuery.of(context).padding.bottom + AppSpacing.md,
+                ),
               ),
             ],
           ),
@@ -135,11 +140,11 @@ class ProfilePage extends ConsumerWidget {
           body: CustomScrollView(
             slivers: [
               SliverAppBar.large(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
-              title: Text(t.profile),
-            ),
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Theme.of(context).colorScheme.surface,
+                scrolledUnderElevation: 3.0,
+                title: Text(t.profile),
+              ),
               const SliverFillRemaining(
                 child: Center(child: CircularProgressIndicator()),
               ),
@@ -150,11 +155,11 @@ class ProfilePage extends ConsumerWidget {
           body: CustomScrollView(
             slivers: [
               SliverAppBar.large(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Theme.of(context).colorScheme.surface,
-              scrolledUnderElevation: 3.0,
-              title: Text(t.profile),
-            ),
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Theme.of(context).colorScheme.surface,
+                scrolledUnderElevation: 3.0,
+                title: Text(t.profile),
+              ),
               SliverFillRemaining(
                 child: AppStatePanel.error(
                   title: t.errorSomethingWentWrong,
@@ -170,13 +175,9 @@ class ProfilePage extends ConsumerWidget {
 }
 
 class _ProfileHeader extends ConsumerWidget {
+  const _ProfileHeader({required this.user, required this.recipeCount});
   final AppUser user;
   final int recipeCount;
-
-  const _ProfileHeader({
-    required this.user,
-    required this.recipeCount,
-  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -216,10 +217,7 @@ class _ProfileHeader extends ConsumerWidget {
                   data: (stats) => Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _StatItem(
-                        label: t.statRecipes,
-                        value: recipeCount,
-                      ),
+                      _StatItem(label: t.statRecipes, value: recipeCount),
                       _StatItem(
                         label: t.statFollowers,
                         value: stats.followers,
@@ -236,7 +234,7 @@ class _ProfileHeader extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  loading: () => const LinearProgressIndicator(),
+                  loading: () => const AppleLinearProgressIndicator(),
                   error: (_, _) => const SizedBox.shrink(),
                 ),
               ],
@@ -249,15 +247,10 @@ class _ProfileHeader extends ConsumerWidget {
 }
 
 class _StatItem extends StatelessWidget {
+  const _StatItem({required this.label, required this.value, this.onTap});
   final String label;
   final int value;
   final VoidCallback? onTap;
-
-  const _StatItem({
-    required this.label,
-    required this.value,
-    this.onTap,
-  });
 
   @override
   Widget build(BuildContext context) {

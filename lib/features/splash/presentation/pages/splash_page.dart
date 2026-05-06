@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bumbu/app/theme/tokens/app_spacing.dart';
+import 'package:bumbu/shared/widgets/loading/loading_widgets.dart';
 import 'package:bumbu/l10n/app_localizations.dart';
 
 class SplashPage extends StatelessWidget {
@@ -13,7 +14,7 @@ class SplashPage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
+            const AppleLoadingIndicator(),
             const SizedBox(height: AppSpacing.base),
             Text(
               t.loadingApp,

@@ -65,8 +65,10 @@ class ProfileMenuPage extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(CupertinoIcons.pencil),
                     title: Text(t.editProfile),
-                    trailing:
-                        const Icon(CupertinoIcons.chevron_forward, size: 18),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 18,
+                    ),
                     onTap: user == null
                         ? null
                         : () => context.push(RouteNames.editProfile),
@@ -143,15 +145,13 @@ class ProfileMenuPage extends ConsumerWidget {
         ],
       ),
     );
-
   }
 }
 
 class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({required this.title, required this.child});
   final String title;
   final Widget child;
-
-  const _SettingsSection({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {

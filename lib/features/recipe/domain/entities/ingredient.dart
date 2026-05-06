@@ -1,11 +1,4 @@
 class Ingredient {
-  final String id;
-  final String name;
-  final String displayName;
-  final double quantity;
-  final String unit;
-  final String? note;
-
   const Ingredient({
     required this.id,
     required this.name,
@@ -14,4 +7,10 @@ class Ingredient {
     required this.unit,
     this.note,
   });
+  final String id;
+  final String name;
+  final String displayName;
+  final double quantity;
+  final String unit;
+  final String? note;
 }

@@ -51,80 +51,82 @@ class ActivityPage extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final item = activities[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Stack(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                              child: Text(item.user[0]),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final item = activities[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                            child: Text(item.user[0]),
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: theme.scaffoldBackgroundColor,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                item.icon,
+                                size: 12,
+                                color: item.iconColor,
+                              ),
                             ),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: theme.scaffoldBackgroundColor,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  item.icon,
-                                  size: 12,
-                                  color: item.iconColor,
-                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RichText(
+                              text: TextSpan(
+                                style: theme.textTheme.bodyMedium,
+                                children: [
+                                  TextSpan(
+                                    text: item.user,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' '),
+                                  TextSpan(text: item.action),
+                                  if (item.target != null) ...[
+                                    const TextSpan(text: ' '),
+                                    TextSpan(
+                                      text: item.target,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              item.time,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              RichText(
-                                text: TextSpan(
-                                  style: theme.textTheme.bodyMedium,
-                                  children: [
-                                    TextSpan(
-                                      text: item.user,
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                    const TextSpan(text: ' '),
-                                    TextSpan(text: item.action),
-                                    if (item.target != null) ...[
-                                      const TextSpan(text: ' '),
-                                      TextSpan(
-                                        text: item.target,
-                                        style: const TextStyle(fontWeight: FontWeight.bold),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                item.time,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-                childCount: activities.length,
-              ),
+                      ),
+                    ],
+                  ),
+                );
+              }, childCount: activities.length),
             ),
           ),
         ],
@@ -134,13 +136,6 @@ class ActivityPage extends StatelessWidget {
 }
 
 class _ActivityItem {
-  final String user;
-  final String action;
-  final String? target;
-  final String time;
-  final IconData icon;
-  final Color iconColor;
-
   _ActivityItem({
     required this.user,
     required this.action,
@@ -149,4 +144,10 @@ class _ActivityItem {
     required this.icon,
     required this.iconColor,
   });
+  final String user;
+  final String action;
+  final String? target;
+  final String time;
+  final IconData icon;
+  final Color iconColor;
 }

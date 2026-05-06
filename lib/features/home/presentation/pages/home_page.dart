@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../widgets/recipe_card.dart';
@@ -234,12 +235,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 class _LoadMoreFooter extends StatelessWidget {
-  final bool isLoading;
-  final bool hasMore;
-  final Object? error;
-  final VoidCallback onLoadMore;
-  final AppLocalizations t;
-
   const _LoadMoreFooter({
     required this.isLoading,
     required this.hasMore,
@@ -247,15 +242,18 @@ class _LoadMoreFooter extends StatelessWidget {
     required this.onLoadMore,
     required this.t,
   });
+  final bool isLoading;
+  final bool hasMore;
+  final Object? error;
+  final VoidCallback onLoadMore;
+  final AppLocalizations t;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     if (isLoading) {
-      return Center(
-        child: AppStatePanel.loading(title: t.loadingRecipes, compact: true),
-      );
+      return Center(child: AppleLoadingOverlay(message: t.loadingRecipes));
     }
 
     if (error != null) {

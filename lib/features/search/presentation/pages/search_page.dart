@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../profile/domain/entities/user_profile.dart';
@@ -86,7 +87,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     const collapseThreshold = 100.0;
     final isCollapsed =
         _nestedScrollController.hasClients &&
-            _nestedScrollController.offset >= collapseThreshold;
+        _nestedScrollController.offset >= collapseThreshold;
     if (isCollapsed != _appBarCollapsed) {
       setState(() => _appBarCollapsed = isCollapsed);
     }
@@ -117,8 +118,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
       if (!mounted) return;
       setState(() {
         _recipes.addAll(batch);
-        _lastRecipeDoc =
-        snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
+        _lastRecipeDoc = snapshot.docs.isEmpty
+            ? _lastRecipeDoc
+            : snapshot.docs.last;
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
@@ -133,9 +135,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (q.isEmpty) return const [];
     return _recipes.where((recipe) {
       final haystack =
-      '${recipe.title} ${recipe.description} '
-          '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
-          .toLowerCase();
+          '${recipe.title} ${recipe.description} '
+                  '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
+              .toLowerCase();
       return haystack.contains(q);
     }).toList();
   }
@@ -144,7 +146,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return const [];
     return profiles.where((profile) {
-      final haystack = '${profile.username} ${profile.displayName}'.toLowerCase();
+      final haystack = '${profile.username} ${profile.displayName}'
+          .toLowerCase();
       return haystack.contains(q);
     }).toList();
   }
@@ -196,15 +199,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
                   }
                   setState(() => _isDebouncing = true);
                   _searchDebounce?.cancel();
-                  _searchDebounce =
-                      Timer(const Duration(milliseconds: 600), () {
-                        if (mounted) {
-                          setState(() {
-                            _query = value;
-                            _isDebouncing = false;
-                          });
-                        }
-                      });
+                  _searchDebounce = Timer(
+                    const Duration(milliseconds: 600),
+                    () {
+                      if (mounted) {
+                        setState(() {
+                          _query = value;
+                          _isDebouncing = false;
+                        });
+                      }
+                    },
+                  );
                 },
                 trailing: [
                   if (_isDebouncing)
@@ -213,7 +218,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                       child: SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AppleSmallLoadingIndicator(),
                       ),
                     ),
                   if (_query.isNotEmpty || _searchController.text.isNotEmpty)
@@ -291,9 +296,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
 }
 
 class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
-  final Widget child;
-
   _SliverTabBarDelegate({required this.child});
+  final Widget child;
 
   @override
   double get minExtent => 52;
@@ -302,7 +306,10 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     return child;
   }
 
@@ -311,24 +318,22 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
 }
 
 class _AccountsTabBody extends StatelessWidget {
-  final String query;
-  final AsyncValue<List<UserProfile>> profilesAsync;
-  final List<UserProfile> Function(List<UserProfile>) filter;
-  final AppLocalizations t;
-
   const _AccountsTabBody({
     required this.query,
     required this.profilesAsync,
     required this.filter,
     required this.t,
   });
+  final String query;
+  final AsyncValue<List<UserProfile>> profilesAsync;
+  final List<UserProfile> Function(List<UserProfile>) filter;
+  final AppLocalizations t;
 
   @override
   Widget build(BuildContext context) {
     return profilesAsync.when(
-      loading: () => _searchMessageShell(
-        child: AppStatePanel.loading(title: t.loading),
-      ),
+      loading: () =>
+          _searchMessageShell(child: AppleLoadingOverlay(message: t.loading)),
       error: (e, _) => _searchMessageShell(
         child: AppStatePanel(
           icon: CupertinoIcons.exclamationmark_triangle,
@@ -381,15 +386,6 @@ class _AccountsTabBody extends StatelessWidget {
 }
 
 class _RecipesTabBody extends StatelessWidget {
-  final String query;
-  final List<Recipe> recipes;
-  final bool isLoading;
-  final Object? error;
-  final bool hasBaseList;
-  final VoidCallback onRetry;
-  final ScrollController scrollController;
-  final AppLocalizations t;
-
   const _RecipesTabBody({
     required this.query,
     required this.recipes,
@@ -400,6 +396,14 @@ class _RecipesTabBody extends StatelessWidget {
     required this.scrollController,
     required this.t,
   });
+  final String query;
+  final List<Recipe> recipes;
+  final bool isLoading;
+  final Object? error;
+  final bool hasBaseList;
+  final VoidCallback onRetry;
+  final ScrollController scrollController;
+  final AppLocalizations t;
 
   @override
   Widget build(BuildContext context) {
@@ -419,10 +423,7 @@ class _RecipesTabBody extends StatelessWidget {
         child: AppStatePanel(
           icon: CupertinoIcons.exclamationmark_triangle,
           title: t.couldNotLoadRecipes,
-          action: OutlinedButton(
-            onPressed: onRetry,
-            child: Text(t.tryAgain),
-          ),
+          action: OutlinedButton(onPressed: onRetry, child: Text(t.tryAgain)),
         ),
       );
     }
@@ -452,7 +453,7 @@ class _RecipesTabBody extends StatelessWidget {
         if (index >= recipes.length) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: AppStatePanel.loading(title: t.loadingRecipes, compact: true),
+            child: AppleLoadingOverlay(message: t.loadingRecipes),
           );
         }
         final recipe = recipes[index];
@@ -466,10 +467,9 @@ class _RecipesTabBody extends StatelessWidget {
 }
 
 class _SearchUserTile extends ConsumerWidget {
+  const _SearchUserTile({required this.profile, required this.onTap});
   final UserProfile profile;
   final VoidCallback onTap;
-
-  const _SearchUserTile({required this.profile, required this.onTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -479,10 +479,12 @@ class _SearchUserTile extends ConsumerWidget {
     final canFollow = currentUser != null && currentUser.id != profile.id;
 
     final followState = canFollow
-        ? ref.watch(isFollowingProvider((
-    followerId: currentUser.id,
-    followingId: profile.id,
-    )))
+        ? ref.watch(
+            isFollowingProvider((
+              followerId: currentUser.id,
+              followingId: profile.id,
+            )),
+          )
         : null;
 
     return Card(
@@ -494,21 +496,21 @@ class _SearchUserTile extends ConsumerWidget {
         subtitle: Text('@${profile.username}'),
         trailing: canFollow
             ? followState?.when(
-          data: (isFollowing) => FilledButton.tonal(
-            onPressed: () => socialService.toggleFollow(
-              followerId: currentUser.id,
-              followingId: profile.id,
-              currentlyFollowing: isFollowing,
-            ),
-            child: Text(isFollowing ? t.following : t.follow),
-          ),
-          error: (_, _) => Icon(CupertinoIcons.clear, size: 16),
-          loading: () => const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        )
+                data: (isFollowing) => FilledButton.tonal(
+                  onPressed: () => socialService.toggleFollow(
+                    followerId: currentUser.id,
+                    followingId: profile.id,
+                    currentlyFollowing: isFollowing,
+                  ),
+                  child: Text(isFollowing ? t.following : t.follow),
+                ),
+                error: (_, _) => const Icon(CupertinoIcons.clear, size: 16),
+                loading: () => const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
             : null,
       ),
     );

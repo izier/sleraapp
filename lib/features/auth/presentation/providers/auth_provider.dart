@@ -16,8 +16,8 @@ import '../../domain/entities/app_user.dart';
 
 final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
-  return AuthNotifier(ref);
-});
+      return AuthNotifier(ref);
+    });
 
 class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   AuthNotifier(this._ref) : super(const AsyncLoading()) {
@@ -218,8 +218,9 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
       }
 
       final trimmedDisplay = displayName.trim();
-      final resolvedDisplay =
-          trimmedDisplay.isEmpty ? normalizedUsername : trimmedDisplay;
+      final resolvedDisplay = trimmedDisplay.isEmpty
+          ? normalizedUsername
+          : trimmedDisplay;
       await createdUser.updateDisplayName(resolvedDisplay);
       final privateUser = {
         'email': email,
@@ -227,7 +228,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         'displayName': resolvedDisplay,
         'createdAt': FieldValue.serverTimestamp(),
       };
-      await _firestore.collection('users').doc(createdUser.uid).set(privateUser);
+      await _firestore
+          .collection('users')
+          .doc(createdUser.uid)
+          .set(privateUser);
       await UsersPublicSync.mergeFromPrivateMap(createdUser.uid, privateUser);
       state = const AsyncData(null);
     } on AuthException catch (e, st) {

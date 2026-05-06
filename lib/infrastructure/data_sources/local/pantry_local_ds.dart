@@ -1,13 +1,15 @@
 import 'cache_ds.dart';
 
 class PantryLocalDataSource {
-  final CacheDataSource cache;
-
   PantryLocalDataSource(this.cache);
+  final CacheDataSource cache;
 
   static const _box = 'pantry';
 
-  Future<void> savePantry(String userId, List<Map<String, dynamic>> items) async {
+  Future<void> savePantry(
+    String userId,
+    List<Map<String, dynamic>> items,
+  ) async {
     await cache.write(_box, userId, items);
   }
 

@@ -1,15 +1,14 @@
 class EnvConfig {
-  final String environment;
-  final String apiBaseUrl;
-  final bool enableLogging;
-  final bool enableAnalytics;
-
   const EnvConfig({
     required this.environment,
     required this.apiBaseUrl,
     required this.enableLogging,
     required this.enableAnalytics,
   });
+  final String environment;
+  final String apiBaseUrl;
+  final bool enableLogging;
+  final bool enableAnalytics;
 
   static EnvConfig dev() => const EnvConfig(
     environment: 'dev',

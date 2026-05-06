@@ -5,7 +5,7 @@ class AppSpacing {
   AppSpacing._();
 
   static const double unit = 4.0;
-  
+
   static const double xs = 4.0;
   static const double sm = 8.0;
   static const double base = 12.0;

@@ -6,11 +6,10 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../domain/entities/step.dart';
 
 class StepSheet extends StatefulWidget {
+  const StepSheet({super.key, required this.t, required this.index, this.step});
   final AppLocalizations t;
   final int index;
   final Step? step;
-
-  const StepSheet({super.key, required this.t, required this.index, this.step});
 
   @override
   State<StepSheet> createState() => _StepSheetState();
@@ -203,17 +202,16 @@ class _StepSheetState extends State<StepSheet> {
 }
 
 class _TimerColumn extends StatelessWidget {
-  final FixedExtentScrollController controller;
-  final int itemCount;
-  final String label;
-  final ValueChanged<int> onSelectedItemChanged;
-
   const _TimerColumn({
     required this.controller,
     required this.itemCount,
     required this.label,
     required this.onSelectedItemChanged,
   });
+  final FixedExtentScrollController controller;
+  final int itemCount;
+  final String label;
+  final ValueChanged<int> onSelectedItemChanged;
 
   @override
   Widget build(BuildContext context) {

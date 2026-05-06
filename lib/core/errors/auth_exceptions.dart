@@ -13,6 +13,6 @@ enum AuthErrorType {
 }
 
 class AuthException implements Exception {
-  final AuthErrorType type;
   const AuthException(this.type);
+  final AuthErrorType type;
 }

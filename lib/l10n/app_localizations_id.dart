@@ -54,7 +54,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get getStarted => 'Mulai';
 
   @override
-  String get createANewAccount => 'Bergabunglah dengan komunitas pecinta makanan kami.';
+  String get createANewAccount =>
+      'Bergabunglah dengan komunitas pecinta makanan kami.';
 
   @override
   String get logInToYourAccount => 'Selamat datang kembali! Yuk mulai memasak.';
@@ -87,7 +88,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorWrongPassword => 'Kata sandi yang Anda masukkan salah.';
 
   @override
-  String get errorUserNotFound => 'Kami tidak menemukan akun dengan email atau username tersebut.';
+  String get errorUserNotFound =>
+      'Kami tidak menemukan akun dengan email atau username tersebut.';
 
   @override
   String get errorEmailAlreadyUsed => 'Email ini sudah digunakan.';
@@ -132,7 +134,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get deleteRecipe => 'Delete recipe';
 
   @override
-  String get deleteRecipeConfirmation => 'Are you sure you want to delete this recipe?';
+  String get deleteRecipeConfirmation =>
+      'Are you sure you want to delete this recipe?';
 
   @override
   String get delete => 'Delete';
@@ -282,13 +285,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get indonesian => 'Indonesia';
 
   @override
-  String get searchLoadedRecipes => 'Jelajahi berbagai rasa dengan mencari resep.';
+  String get searchLoadedRecipes =>
+      'Jelajahi berbagai rasa dengan mencari resep.';
 
   @override
-  String get noRecipesFound => 'Tidak ada resep yang cocok dengan pencarian Anda.';
+  String get noRecipesFound =>
+      'Tidak ada resep yang cocok dengan pencarian Anda.';
 
   @override
-  String get tryAnotherSearchOrAddRecipe => 'Coba kata kunci lain atau buat resep Anda sendiri!';
+  String get tryAnotherSearchOrAddRecipe =>
+      'Coba kata kunci lain atau buat resep Anda sendiri!';
 
   @override
   String get couldNotLoadRecipes => 'Tidak dapat memuat resep saat ini.';
@@ -309,13 +315,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get allCaughtUp => 'Anda sudah melihat semua yang terbaru!';
 
   @override
-  String get yourRecipesWillAppearHere => 'Karya masakan Anda akan muncul di sini.';
+  String get yourRecipesWillAppearHere =>
+      'Karya masakan Anda akan muncul di sini.';
 
   @override
   String get profileNoRecipesYetTitle => 'Siap membagikan resep pertama Anda?';
 
   @override
-  String get profileNoRecipesYetBody => 'Anda belum membagikan resep. Mulai dengan membuat resep pertama!';
+  String get profileNoRecipesYetBody =>
+      'Anda belum membagikan resep. Mulai dengan membuat resep pertama!';
 
   @override
   String get loadingRecipes => 'Memuat resep';
@@ -386,13 +394,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorInvalidQuantity => 'Masukkan jumlah yang valid.';
 
   @override
-  String get errorEmptyInstruction => 'Jangan lupa instruksi untuk langkah ini!';
+  String get errorEmptyInstruction =>
+      'Jangan lupa instruksi untuk langkah ini!';
 
   @override
   String get errorInvalidDuration => 'Berapa lama langkah ini?';
 
   @override
-  String get errorEmptyIngredients => 'Resep harus memiliki setidaknya satu bahan.';
+  String get errorEmptyIngredients =>
+      'Resep harus memiliki setidaknya satu bahan.';
 
   @override
   String get errorEmptySteps => 'Resep harus memiliki setidaknya satu langkah.';
@@ -476,14 +486,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get noSearchResults => 'Tidak ada kreator ditemukan.';
 
   @override
-  String get publicProfileNoRecipes => 'Kreator ini belum membagikan resep apa pun.';
+  String get publicProfileNoRecipes =>
+      'Kreator ini belum membagikan resep apa pun.';
 
   @override
-  String get publicProfileNoRecipesDetail => 'Ikuti mereka untuk mendapatkan pembaruan saat mereka mengunggah karya pertama!';
+  String get publicProfileNoRecipesDetail =>
+      'Ikuti mereka untuk mendapatkan pembaruan saat mereka mengunggah karya pertama!';
 
   @override
-  String get searchCreatorsEngage => 'Temukan kreator baru dan pecinta makanan lainnya.';
+  String get searchCreatorsEngage =>
+      'Temukan kreator baru dan pecinta makanan lainnya.';
 
   @override
-  String get searchRecipesEngage => 'Temukan hidangan favorit berikutnya atau jelajahi tren rasa.';
+  String get searchRecipesEngage =>
+      'Temukan hidangan favorit berikutnya atau jelajahi tren rasa.';
 }

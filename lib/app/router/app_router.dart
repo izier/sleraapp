@@ -35,7 +35,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: routerNotifier,
     redirect: (context, state) {
       final authState = ref.read(authStateProvider);
-      
+
       // If we are still loading the initial auth state, stay on splash
       if (authState.isLoading) return null;
 
@@ -58,7 +58,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isSplash || isLanding || isAuth) {
         return RouteNames.home;
       }
-      
+
       return null;
     },
     routes: [
@@ -118,7 +118,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile/:userId',
         builder: (context, state) {
           final userId = state.pathParameters['userId']!;
-          final profile = state.extra is UserProfile ? state.extra as UserProfile : null;
+          final profile = state.extra is UserProfile
+              ? state.extra as UserProfile
+              : null;
           return UserProfileDetailPage(userId: userId, profile: profile);
         },
       ),
@@ -130,7 +132,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'user-profile',
             builder: (context, state) {
               final profile = state.extra as UserProfile;
-              return UserProfileDetailPage(userId: profile.id, profile: profile);
+              return UserProfileDetailPage(
+                userId: profile.id,
+                profile: profile,
+              );
             },
           ),
         ],

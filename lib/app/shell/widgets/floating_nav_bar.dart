@@ -2,6 +2,13 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class FloatingNavBar extends StatelessWidget {
+  const FloatingNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    required this.items,
+  });
+
   /// The total vertical space the floating bar occupies.
   /// Use this to pad scrollable content so nothing hides behind it.
   static double totalHeight(BuildContext context) =>
@@ -9,13 +16,6 @@ class FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<BottomNavigationBarItem> items;
-
-  const FloatingNavBar({
-    super.key,
-    required this.currentIndex,
-    required this.onTap,
-    required this.items,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,9 @@ class FloatingNavBar extends StatelessWidget {
         ? theme.colorScheme.outlineVariant.withValues(alpha: 0.15)
         : theme.colorScheme.outlineVariant.withValues(alpha: 0.90);
 
-    final shadowColor = theme.colorScheme.shadow.withValues(alpha: isDark ? 0.40 : 0.08);
+    final shadowColor = theme.colorScheme.shadow.withValues(
+      alpha: isDark ? 0.40 : 0.08,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(left: 32, right: 32, bottom: 24),

@@ -7,13 +7,13 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../providers/recipe_provider.dart';
 
 class RecipeDetailPage extends ConsumerStatefulWidget {
-  final String id;
-
   const RecipeDetailPage({super.key, required this.id});
+  final String id;
 
   @override
   ConsumerState<RecipeDetailPage> createState() => _RecipeDetailPageState();
@@ -66,7 +66,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
               title: Text(t.recipe),
             ),
             SliverFillRemaining(
-              child: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
+              child: Center(
+                child: AppleLoadingOverlay(message: t.loadingRecipes),
+              ),
             ),
           ],
         ),
@@ -100,7 +102,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   title: Text(t.recipe),
                 ),
                 SliverFillRemaining(
-                  child: Center(child: AppStatePanel.loading(title: t.loadingRecipes)),
+                  child: Center(
+                    child: AppleLoadingOverlay(message: t.loadingRecipes),
+                  ),
                 ),
               ],
             );
@@ -130,7 +134,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               content: Text(t.deleteRecipeConfirmation),
                               actions: [
                                 TextButton(
-                                  onPressed: () => Navigator.pop(context, false),
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
                                   child: Text(t.cancel),
                                 ),
                                 TextButton(
@@ -144,17 +149,20 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                             ),
                           );
 
-                          if (confirmed == true && mounted) {
-                            await ref
-                                .read(recipeControllerProvider.notifier)
-                                .delete(recipe.id);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(t.recipeDeleted)),
-                              );
-                              context.pop();
-                            }
-                          }
+                          if (confirmed != true) return;
+                          if (!context.mounted) return;
+
+                          final messenger = ScaffoldMessenger.of(context);
+                          final router = GoRouter.of(context);
+                          await ref
+                              .read(recipeControllerProvider.notifier)
+                              .delete(recipe.id);
+                          if (!context.mounted) return;
+
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(t.recipeDeleted)),
+                          );
+                          router.pop();
                         }
                       },
                       itemBuilder: (context) => [
@@ -180,7 +188,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               const SizedBox(width: 12),
                               Text(
                                 t.deleteRecipe,
-                                style: TextStyle(color: theme.colorScheme.error),
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
                               ),
                             ],
                           ),
@@ -215,10 +225,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        t.ingredients,
-                        style: theme.textTheme.titleLarge,
-                      ),
+                      Text(t.ingredients, style: theme.textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.sm),
                     ],
                   ),
@@ -229,24 +236,21 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   horizontal: AppSpacing.screenPadding,
                 ),
                 sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final ingredient = recipe.ingredients[index];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: ListTile(
-                          dense: true,
-                          title: Text(ingredient.displayName),
-                        ),
-                      );
-                    },
-                    childCount: recipe.ingredients.length,
-                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final ingredient = recipe.ingredients[index];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ListTile(
+                        dense: true,
+                        title: Text(ingredient.displayName),
+                      ),
+                    );
+                  }, childCount: recipe.ingredients.length),
                 ),
               ),
               SliverPadding(
@@ -258,10 +262,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        t.steps,
-                        style: theme.textTheme.titleLarge,
-                      ),
+                      Text(t.steps, style: theme.textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.sm),
                     ],
                   ),
@@ -272,79 +273,78 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   horizontal: AppSpacing.screenPadding,
                 ),
                 sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final step = recipe.steps[index];
-                      final duration = step.duration == null
-                          ? null
-                          : friendlyDurationLabel(
-                              t, Duration(seconds: step.duration!));
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final step = recipe.steps[index];
+                    final duration = step.duration == null
+                        ? null
+                        : friendlyDurationLabel(
+                            t,
+                            Duration(seconds: step.duration!),
+                          );
 
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                shape: BoxShape.circle,
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${index + 1}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onPrimary,
                               ),
-                              child: Text(
-                                '${index + 1}',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: theme.colorScheme.onPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  step.instruction,
+                                  style: theme.textTheme.bodyMedium,
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    step.instruction,
-                                    style: theme.textTheme.bodyMedium,
+                                if (duration != null) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        CupertinoIcons.timer,
+                                        size: 14,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        duration,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ],
                                   ),
-                                  if (duration != null) ...[
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          CupertinoIcons.timer,
-                                          size: 14,
-                                          color: theme.colorScheme.primary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          duration,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            color: theme.colorScheme.primary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
                                 ],
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                    childCount: recipe.steps.length,
-                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }, childCount: recipe.steps.length),
                 ),
               ),
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: AppSpacing.huge +
-                      MediaQuery.of(context).padding.bottom,
+                  height:
+                      AppSpacing.huge + MediaQuery.of(context).padding.bottom,
                 ),
               ),
             ],

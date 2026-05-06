@@ -2,15 +2,7 @@ import 'ingredient.dart';
 import 'step.dart';
 
 class Recipe {
-  final String id;
-  final String title;
-  final String description;
-  final List<Ingredient> ingredients;
-  final List<Step> steps;
-  final String authorId;
-  final DateTime createdAt;
-  final int servings;
-  final String sourceType; // manual | imported
+  // manual | imported
 
   const Recipe({
     required this.id,
@@ -23,6 +15,15 @@ class Recipe {
     required this.servings,
     required this.sourceType,
   });
+  final String id;
+  final String title;
+  final String description;
+  final List<Ingredient> ingredients;
+  final List<Step> steps;
+  final String authorId;
+  final DateTime createdAt;
+  final int servings;
+  final String sourceType;
 
   Recipe copyWith({
     String? id,

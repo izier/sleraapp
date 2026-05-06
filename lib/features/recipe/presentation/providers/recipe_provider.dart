@@ -1,5 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/recipe.dart';
 import '../../domain/usecases/create_recipe.dart';
@@ -9,7 +10,6 @@ import '../../domain/usecases/delete_recipe.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 final recipeRepositoryProvider = Provider((ref) {
   return RecipeRepositoryImpl(
@@ -34,74 +34,55 @@ final deleteRecipeProvider = Provider((ref) {
 });
 
 final recipeControllerProvider =
-StateNotifierProvider<RecipeController, AsyncValue<Recipe?>>((ref) {
-  return RecipeController(
-    ref.read(createRecipeProvider),
-    ref.read(updateRecipeProvider),
-    ref.read(getRecipeProvider),
-    ref.read(deleteRecipeProvider),
-  );
+AsyncNotifierProvider<RecipeController, Recipe?>(() {
+  return RecipeController();
 });
 
-class RecipeController extends StateNotifier<AsyncValue<Recipe?>> {
-  final CreateRecipe createRecipe;
-  final UpdateRecipe updateRecipe;
-  final GetRecipe getRecipe;
-  final DeleteRecipe deleteRecipe;
-
-  RecipeController(
-    this.createRecipe,
-    this.updateRecipe,
-    this.getRecipe,
-    this.deleteRecipe,
-  ) : super(const AsyncData(null));
+class RecipeController extends AsyncNotifier<Recipe?> {
+  @override
+  FutureOr<Recipe?> build() {
+    return null;
+  }
 
   Future<void> load(String id) async {
     state = const AsyncLoading();
-    try {
-      final recipe = await getRecipe(id);
-      state = AsyncData(recipe);
-    } catch (e, st) {
-      state = AsyncError(e, st);
-    }
+    state = await AsyncValue.guard(() async {
+      return await ref.read(getRecipeProvider)(id);
+    });
   }
 
   Future<String?> create(Recipe recipe) async {
     state = const AsyncLoading();
-    try {
-      final id = await createRecipe(recipe);
-      final newRecipe = recipe.copyWith(id: id);
-
-      state = AsyncData(newRecipe);
-      return id; // ✅ RETURN ID
-    } catch (e, st) {
-      state = AsyncError(e, st);
-      return null;
-    }
+    String? createdId;
+    state = await AsyncValue.guard(() async {
+      final id = await ref.read(createRecipeProvider)(recipe);
+      createdId = id;
+      return recipe.copyWith(id: id);
+    });
+    return createdId;
   }
 
-  Future<void> update(Recipe recipe) async {
+  Future<void> updateRecipe(Recipe cb) async {
     state = const AsyncLoading();
-    try {
-      await updateRecipe(recipe);
-      state = AsyncData(recipe);
-    } catch (e, st) {
-      state = AsyncError(e, st);
-    }
+    state = await AsyncValue.guard(() async {
+      await ref.read(updateRecipeProvider)(cb);
+      return cb;
+    });
   }
 
   Future<void> delete(String id) async {
     state = const AsyncLoading();
-    try {
-      await deleteRecipe.execute(id);
-      state = const AsyncData(null);
-    } catch (e, st) {
-      state = AsyncError(e, st);
-    }
+    state = await AsyncValue.guard(() async {
+      await ref.read(deleteRecipeProvider)(id);
+      return null;
+    });
   }
 }
 
-final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((ref, userId) {
+final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
+    ref,
+    userId,
+    ) {
   return FirebaseFirestore.instance
       .collection('recipes')
       .where('authorId', isEqualTo: userId)

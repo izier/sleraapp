@@ -1,11 +1,4 @@
 class FeatureFlags {
-  final bool enableAIParsing;
-  final bool enableSocialFeed;
-  final bool enablePantry;
-  final bool enableShopping;
-  final bool enableCookingMode;
-  final bool enablePersonalization;
-
   const FeatureFlags({
     required this.enableAIParsing,
     required this.enableSocialFeed,
@@ -25,4 +18,10 @@ class FeatureFlags {
       enablePersonalization: true,
     );
   }
+  final bool enableAIParsing;
+  final bool enableSocialFeed;
+  final bool enablePantry;
+  final bool enableShopping;
+  final bool enableCookingMode;
+  final bool enablePersonalization;
 }

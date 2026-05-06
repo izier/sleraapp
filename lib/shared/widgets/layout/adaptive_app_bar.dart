@@ -1,0 +1,73 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../../app/theme/tokens/app_typography.dart';
+
+class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const AdaptiveAppBar({
+    super.key,
+    required this.title,
+    this.actions,
+    this.leading,
+    this.centerTitle = true,
+    this.elevation = 0,
+    this.backgroundColor,
+  });
+  final String title;
+  final List<Widget>? actions;
+  final Widget? leading;
+  final bool centerTitle;
+  final double elevation;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final isIOS = !kIsWeb && Platform.isIOS;
+    final theme = Theme.of(context);
+
+    if (isIOS) {
+      return CupertinoNavigationBar(
+        middle: Text(
+          title,
+          style: AppTypography.h4.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        trailing: actions != null
+            ? Row(mainAxisSize: MainAxisSize.min, children: actions!)
+            : null,
+        leading: leading,
+        backgroundColor:
+            backgroundColor ?? theme.colorScheme.surface.withValues(alpha: 0.8),
+        border: Border(
+          bottom: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+            width: 0.0, // One physical pixel.
+          ),
+        ),
+      );
+    }
+
+    return AppBar(
+      title: Text(
+        title,
+        style: AppTypography.h4.copyWith(
+          color: theme.colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      actions: actions,
+      leading: leading,
+      centerTitle: centerTitle,
+      elevation: elevation,
+      backgroundColor: backgroundColor,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}

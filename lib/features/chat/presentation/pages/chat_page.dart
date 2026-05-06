@@ -50,80 +50,78 @@ class ChatPage extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final chat = chats[index];
-                  return Column(
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          radius: 28,
-                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                          child: Text(chat.name[0]),
-                        ),
-                        title: Row(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final chat = chats[index];
+                return Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 28,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        child: Text(chat.name[0]),
+                      ),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              chat.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            chat.time,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
                           children: [
                             Expanded(
                               child: Text(
-                                chat.name,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                                chat.lastMessage,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
-                            Text(
-                              chat.time,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            if (chat.unreadCount > 0)
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${chat.unreadCount}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
-                            ),
                           ],
                         ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  chat.lastMessage,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                              if (chat.unreadCount > 0)
-                                Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    '${chat.unreadCount}',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onPrimary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        onTap: () {},
                       ),
-                      if (index < chats.length - 1)
-                        Divider(
-                          indent: 72,
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                    ],
-                  );
-                },
-                childCount: chats.length,
-              ),
+                      onTap: () {},
+                    ),
+                    if (index < chats.length - 1)
+                      Divider(
+                        indent: 72,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                  ],
+                );
+              }, childCount: chats.length),
             ),
           ),
         ],
@@ -133,15 +131,14 @@ class ChatPage extends StatelessWidget {
 }
 
 class _ChatItem {
-  final String name;
-  final String lastMessage;
-  final String time;
-  final int unreadCount;
-
   _ChatItem({
     required this.name,
     required this.lastMessage,
     required this.time,
     this.unreadCount = 0,
   });
+  final String name;
+  final String lastMessage;
+  final String time;
+  final int unreadCount;
 }

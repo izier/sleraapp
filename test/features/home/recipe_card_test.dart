@@ -12,7 +12,7 @@ void main() {
       title: 'Recipe',
       description: '',
       ingredients: [
-        Ingredient(
+        const Ingredient(
           id: 'i1',
           name: 'Salt',
           displayName: '1 tsp Salt',
@@ -21,8 +21,8 @@ void main() {
         ),
       ],
       steps: [
-        Step(index: 0, instruction: 'Prep', duration: 120),
-        Step(index: 1, instruction: 'Cook', duration: 240),
+        const Step(index: 0, instruction: 'Prep', duration: 120),
+        const Step(index: 1, instruction: 'Cook', duration: 240),
       ],
       authorId: 'u1',
       createdAt: nullDate,

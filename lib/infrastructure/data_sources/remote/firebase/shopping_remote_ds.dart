@@ -1,9 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ShoppingRemoteDataSource {
-  final FirebaseFirestore firestore;
-
   ShoppingRemoteDataSource(this.firestore);
+  final FirebaseFirestore firestore;
 
   Future<List<Map<String, dynamic>>> getShoppingList(String userId) async {
     final snapshot = await firestore

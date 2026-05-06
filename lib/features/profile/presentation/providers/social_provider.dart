@@ -19,7 +19,10 @@ final userProfilesProvider = FutureProvider<List<UserProfile>>((ref) async {
       .toList();
 });
 
-final userProfileProvider = FutureProvider.family<UserProfile?, String>((ref, userId) async {
+final userProfileProvider = FutureProvider.family<UserProfile?, String>((
+  ref,
+  userId,
+) async {
   final doc = await FirebaseFirestore.instance
       .collection(UsersPublicSync.collection)
       .doc(userId)
@@ -76,8 +79,10 @@ class SocialService {
 
     if (snapshot.docs.isEmpty) return [];
 
-    final userIds = snapshot.docs.map((doc) => doc.get('followerId') as String).toList();
-    
+    final userIds = snapshot.docs
+        .map((doc) => doc.get('followerId') as String)
+        .toList();
+
     // Firestore "in" query limited to 30 items. For a full app, we'd batch this or use a different sync strategy.
     final usersSnapshot = await FirebaseFirestore.instance
         .collection(UsersPublicSync.collection)
@@ -98,8 +103,10 @@ class SocialService {
 
     if (snapshot.docs.isEmpty) return [];
 
-    final userIds = snapshot.docs.map((doc) => doc.get('followingId') as String).toList();
-    
+    final userIds = snapshot.docs
+        .map((doc) => doc.get('followingId') as String)
+        .toList();
+
     final usersSnapshot = await FirebaseFirestore.instance
         .collection(UsersPublicSync.collection)
         .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
@@ -113,14 +120,23 @@ class SocialService {
 
 final socialServiceProvider = Provider((ref) => const SocialService());
 
-final isFollowingProvider = StreamProvider.family<bool, ({String followerId, String followingId})>((ref, arg) {
-  return ref.watch(socialServiceProvider).isFollowing(
-    followerId: arg.followerId,
-    followingId: arg.followingId,
-  );
-});
+final isFollowingProvider =
+    StreamProvider.family<bool, ({String followerId, String followingId})>((
+      ref,
+      arg,
+    ) {
+      return ref
+          .watch(socialServiceProvider)
+          .isFollowing(
+            followerId: arg.followerId,
+            followingId: arg.followingId,
+          );
+    });
 
-final followersCountProvider = StreamProvider.family<int, String>((ref, userId) {
+final followersCountProvider = StreamProvider.family<int, String>((
+  ref,
+  userId,
+) {
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followingId', isEqualTo: userId)
@@ -128,7 +144,10 @@ final followersCountProvider = StreamProvider.family<int, String>((ref, userId) 
       .map((s) => s.docs.length);
 });
 
-final followingCountProvider = StreamProvider.family<int, String>((ref, userId) {
+final followingCountProvider = StreamProvider.family<int, String>((
+  ref,
+  userId,
+) {
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followerId', isEqualTo: userId)
@@ -136,61 +155,73 @@ final followingCountProvider = StreamProvider.family<int, String>((ref, userId) 
       .map((s) => s.docs.length);
 });
 
-final userStatsProvider = Provider.family<AsyncValue<({int followers, int following})>, String>((ref, userId) {
-  final followers = ref.watch(followersCountProvider(userId));
-  final following = ref.watch(followingCountProvider(userId));
+final userStatsProvider =
+    Provider.family<AsyncValue<({int followers, int following})>, String>((
+      ref,
+      userId,
+    ) {
+      final followers = ref.watch(followersCountProvider(userId));
+      final following = ref.watch(followingCountProvider(userId));
 
-  return followers.when(
-    data: (f) => following.when(
-      data: (i) => AsyncData((followers: f, following: i)),
-      loading: () => const AsyncLoading(),
-      error: (e, s) => AsyncError(e, s),
-    ),
-    loading: () => const AsyncLoading(),
-    error: (e, s) => AsyncError(e, s),
-  );
-});
+      return followers.when(
+        data: (f) => following.when(
+          data: (i) => AsyncData((followers: f, following: i)),
+          loading: () => const AsyncLoading(),
+          error: (e, s) => AsyncError(e, s),
+        ),
+        loading: () => const AsyncLoading(),
+        error: (e, s) => AsyncError(e, s),
+      );
+    });
 
-final followersProvider = StreamProvider.family<List<UserProfile>, String>((ref, userId) {
+final followersProvider = StreamProvider.family<List<UserProfile>, String>((
+  ref,
+  userId,
+) {
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followingId', isEqualTo: userId)
       .snapshots()
       .asyncMap((snapshot) async {
-    if (snapshot.docs.isEmpty) return [];
+        if (snapshot.docs.isEmpty) return [];
 
-    final userIds =
-        snapshot.docs.map((doc) => doc.get('followerId') as String).toList();
+        final userIds = snapshot.docs
+            .map((doc) => doc.get('followerId') as String)
+            .toList();
 
-    final usersSnapshot = await FirebaseFirestore.instance
-        .collection(UsersPublicSync.collection)
-        .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-        .get();
+        final usersSnapshot = await FirebaseFirestore.instance
+            .collection(UsersPublicSync.collection)
+            .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
+            .get();
 
-    return usersSnapshot.docs
-        .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
-        .toList();
-  });
+        return usersSnapshot.docs
+            .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+            .toList();
+      });
 });
 
-final followingProvider = StreamProvider.family<List<UserProfile>, String>((ref, userId) {
+final followingProvider = StreamProvider.family<List<UserProfile>, String>((
+  ref,
+  userId,
+) {
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followerId', isEqualTo: userId)
       .snapshots()
       .asyncMap((snapshot) async {
-    if (snapshot.docs.isEmpty) return [];
+        if (snapshot.docs.isEmpty) return [];
 
-    final userIds =
-        snapshot.docs.map((doc) => doc.get('followingId') as String).toList();
+        final userIds = snapshot.docs
+            .map((doc) => doc.get('followingId') as String)
+            .toList();
 
-    final usersSnapshot = await FirebaseFirestore.instance
-        .collection(UsersPublicSync.collection)
-        .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-        .get();
+        final usersSnapshot = await FirebaseFirestore.instance
+            .collection(UsersPublicSync.collection)
+            .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
+            .get();
 
-    return usersSnapshot.docs
-        .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
-        .toList();
-  });
+        return usersSnapshot.docs
+            .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+            .toList();
+      });
 });

@@ -1,9 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PersonalizationRemoteDataSource {
-  final FirebaseFirestore firestore;
-
   PersonalizationRemoteDataSource(this.firestore);
+  final FirebaseFirestore firestore;
 
   Future<Map<String, dynamic>?> getPreferences(String userId) async {
     final doc = await firestore.collection('preferences').doc(userId).get();

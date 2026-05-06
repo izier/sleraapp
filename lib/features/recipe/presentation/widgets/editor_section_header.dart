@@ -4,11 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 
 class EditorSectionHeader extends StatelessWidget {
-  final String title;
-  final int? count;
-  final String? tooltip;
-  final VoidCallback? onAdd;
-
   const EditorSectionHeader({
     super.key,
     required this.title,
@@ -16,6 +11,10 @@ class EditorSectionHeader extends StatelessWidget {
     this.tooltip,
     this.onAdd,
   });
+  final String title;
+  final int? count;
+  final String? tooltip;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {

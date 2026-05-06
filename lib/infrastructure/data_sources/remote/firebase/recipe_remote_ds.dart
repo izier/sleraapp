@@ -1,9 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class RecipeRemoteDataSource {
-  final FirebaseFirestore firestore;
-
   RecipeRemoteDataSource(this.firestore);
+  final FirebaseFirestore firestore;
 
   Future<Map<String, dynamic>?> getRecipe(String id) async {
     final doc = await firestore.collection('recipes').doc(id).get();

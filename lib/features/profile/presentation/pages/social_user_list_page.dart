@@ -7,21 +7,21 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/social_provider.dart';
 
 enum SocialListType { followers, following }
 
 class SocialUserListPage extends ConsumerWidget {
-  final String title;
-  final String userId;
-  final SocialListType type;
-
   const SocialUserListPage({
     super.key,
     required this.title,
     required this.userId,
     required this.type,
   });
+  final String title;
+  final String userId;
+  final SocialListType type;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,7 +75,10 @@ class SocialUserListPage extends ConsumerWidget {
                       ),
                       title: Text(user.displayName),
                       subtitle: Text('@${user.username}'),
-                      trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 16,
+                      ),
                       onTap: () => context.push(
                         RouteNames.userProfilePath(user.id),
                         extra: user,
@@ -85,7 +88,7 @@ class SocialUserListPage extends ConsumerWidget {
                 );
               },
               loading: () => const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: AppleLoadingIndicator()),
               ),
               error: (err, _) => SliverFillRemaining(
                 child: AppStatePanel.error(

@@ -11,5 +11,4 @@ class StorageService {
 
     return await ref.getDownloadURL();
   }
-
 }

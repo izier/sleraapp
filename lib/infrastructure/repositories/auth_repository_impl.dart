@@ -5,9 +5,8 @@ import '../../features/auth/data/models/app_user_model.dart';
 import '../data_sources/remote/firebase/auth_remote_ds.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  final AuthRemoteDataSource remote;
-
   AuthRepositoryImpl(this.remote);
+  final AuthRemoteDataSource remote;
 
   @override
   Future<AppUser?> signIn(String email, String password) async {

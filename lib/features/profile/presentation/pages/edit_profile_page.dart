@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -40,8 +41,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     if (!_seededFields && user != null) {
       _seededFields = true;
       _usernameController.text = user.username;
-      _displayNameController.text =
-          user.displayName.isNotEmpty ? user.displayName : user.username;
+      _displayNameController.text = user.displayName.isNotEmpty
+          ? user.displayName
+          : user.username;
     }
 
     if (user == null) {
@@ -57,7 +59,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             SliverFillRemaining(
               child: Center(
                 child: authState.isLoading
-                    ? const CircularProgressIndicator()
+                    ? const AppleLoadingIndicator()
                     : Text(t.notAuthenticated),
               ),
             ),
@@ -93,9 +95,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 TextField(
                   controller: _displayNameController,
                   textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: t.displayName,
-                  ),
+                  decoration: InputDecoration(labelText: t.displayName),
                 ),
                 const SizedBox(height: AppSpacing.base),
                 TextField(
@@ -149,8 +149,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         return;
       }
 
-      final resolvedDisplay =
-          displayName.isEmpty ? username : displayName;
+      final resolvedDisplay = displayName.isEmpty ? username : displayName;
 
       await FirebaseFirestore.instance.collection('users').doc(uid).update({
         'username': username,

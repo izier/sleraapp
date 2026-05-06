@@ -7,4 +7,3 @@ class AppConstants {
   static const appleLight = 'assets/icons/apple_light.png';
   static const appleDark = 'assets/icons/apple_dark.png';
 }
-

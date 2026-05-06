@@ -8,22 +8,6 @@ import 'editor_list_items.dart';
 import 'editor_section_header.dart';
 
 class RecipeEditorBody extends StatelessWidget {
-  final GlobalKey<FormState> formKey;
-  final TextEditingController titleController;
-  final TextEditingController descController;
-  final int servings;
-  final List<Ingredient> ingredients;
-  final List<Step> steps;
-  final bool isSaving;
-  final List<String> unitOptions;
-  final ValueChanged<int> onServingsChanged;
-  final VoidCallback onAddIngredient;
-  final VoidCallback onAddStep;
-  final ValueChanged<int> onRemoveIngredient;
-  final ValueChanged<int> onRemoveStep;
-  final ValueChanged<int> onEditIngredient;
-  final ValueChanged<int> onEditStep;
-
   const RecipeEditorBody({
     super.key,
     required this.formKey,
@@ -42,6 +26,21 @@ class RecipeEditorBody extends StatelessWidget {
     required this.onEditIngredient,
     required this.onEditStep,
   });
+  final GlobalKey<FormState> formKey;
+  final TextEditingController titleController;
+  final TextEditingController descController;
+  final int servings;
+  final List<Ingredient> ingredients;
+  final List<Step> steps;
+  final bool isSaving;
+  final List<String> unitOptions;
+  final ValueChanged<int> onServingsChanged;
+  final VoidCallback onAddIngredient;
+  final VoidCallback onAddStep;
+  final ValueChanged<int> onRemoveIngredient;
+  final ValueChanged<int> onRemoveStep;
+  final ValueChanged<int> onEditIngredient;
+  final ValueChanged<int> onEditStep;
 
   @override
   Widget build(BuildContext context) {

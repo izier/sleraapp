@@ -1,5 +1,1 @@
-enum ConfidenceLevel {
-  low,
-  medium,
-  high,
-}
+enum ConfidenceLevel { low, medium, high }

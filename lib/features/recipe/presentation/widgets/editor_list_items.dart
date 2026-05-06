@@ -64,12 +64,6 @@ List<Widget> buildStepTiles({
 // ── EditorTile ───────────────────────────────────────────────────────────────
 
 class EditorTile extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final String tooltip;
-  final VoidCallback onRemove;
-  final VoidCallback? onTap;
-
   const EditorTile({
     super.key,
     required this.title,
@@ -78,6 +72,11 @@ class EditorTile extends StatelessWidget {
     this.onTap,
     this.subtitle,
   });
+  final String title;
+  final String? subtitle;
+  final String tooltip;
+  final VoidCallback onRemove;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -103,9 +102,8 @@ class EditorTile extends StatelessWidget {
 // ── EditorEmptyState ─────────────────────────────────────────────────────────
 
 class EditorEmptyState extends StatelessWidget {
-  final String label;
-
   const EditorEmptyState({super.key, required this.label});
+  final String label;
 
   @override
   Widget build(BuildContext context) {
