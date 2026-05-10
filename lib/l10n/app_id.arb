@@ -154,5 +154,14 @@
   "publicProfileNoRecipes": "Kreator ini belum membagikan resep apa pun.",
   "publicProfileNoRecipesDetail": "Ikuti mereka untuk mendapatkan pembaruan saat mereka mengunggah karya pertama!",
   "searchCreatorsEngage": "Temukan kreator baru dan pecinta makanan lainnya.",
-  "searchRecipesEngage": "Temukan hidangan favorit berikutnya atau jelajahi tren rasa."
+  "searchRecipesEngage": "Temukan hidangan favorit berikutnya atau jelajahi tren rasa.",
+
+  "pantryInStock": "Tersedia",
+  "pantryMightBeOut": "Mungkin habis",
+  "pantrySmartAddHint": "mis. 500 g yogurt, 2 cup tepung…",
+  "pantryAddSheetTitle": "Tambah ke persediaan",
+  "pantryItemAdded": "Ditambahkan ke persediaan",
+  "pantryScanComingSoon": "Pemindaian segera hadir",
+  "pantryEmptyInStock": "Tambahkan di atas untuk melacak stok di dapur.",
+  "pantryEmptyUncertain": "Jika kami kurang yakin, item akan muncul di sini."
 }

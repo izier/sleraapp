@@ -91,6 +91,32 @@ class AppDecorations {
     );
   }
 
+  // ── Probabilistic Glass (Bumbu 2026) ──────────────────────────────────────
+  static BoxDecoration glass(BuildContext context, {double opacity = 0.1}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: (isDark ? Colors.white : Colors.black).withValues(alpha: opacity),
+      borderRadius: AppRadius.cardRadius,
+      border: Border.all(
+        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        width: 0.5,
+      ),
+    );
+  }
+
+  static BoxDecoration probabilistic(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: isDark ? AppColors.surfaceAltDark.withValues(alpha: 0.5) : AppColors.surfaceAlt.withValues(alpha: 0.5),
+      borderRadius: AppRadius.cardRadius,
+      border: Border.all(
+        color: AppColors.probabilisticBorder,
+        width: 1,
+        style: BorderStyle.solid, // Note: Flutter doesn't natively support dashed borders in BoxDecoration easily without a custom painter
+      ),
+    );
+  }
+
   // ── Order Status Badge ────────────────────────────────────────────────────
   static BoxDecoration statusBadge(Color color) => BoxDecoration(
     color: color.withValues(alpha: 0.12),

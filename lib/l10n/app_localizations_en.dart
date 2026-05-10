@@ -81,23 +81,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dontHaveAnAccount => 'New here? Create an account';
 
   @override
-  String get errorInvalidEmail =>
-      'That doesn\'t look like a valid email address.';
+  String get errorInvalidEmail => 'That doesn\'t look like a valid email address.';
 
   @override
   String get errorWrongPassword => 'The password you entered is incorrect.';
 
   @override
-  String get errorUserNotFound =>
-      'We couldn\'t find an account with that email or username.';
+  String get errorUserNotFound => 'We couldn\'t find an account with that email or username.';
 
   @override
-  String get errorEmailAlreadyUsed =>
-      'An account with this email already exists.';
+  String get errorEmailAlreadyUsed => 'An account with this email already exists.';
 
   @override
-  String get errorWeakPassword =>
-      'Your password should be at least 6 characters long.';
+  String get errorWeakPassword => 'Your password should be at least 6 characters long.';
 
   @override
   String get errorNetwork => 'Connection error. Please check your internet.';
@@ -109,8 +105,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPopupClosed => 'The sign-in window was closed.';
 
   @override
-  String get errorUnknown =>
-      'Something went wrong on our end. Please try again.';
+  String get errorUnknown => 'Something went wrong on our end. Please try again.';
 
   @override
   String get errorEmailEmpty => 'Please enter your email.';
@@ -119,8 +114,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPasswordEmpty => 'Please enter your password.';
 
   @override
-  String get errorInvalidCredential =>
-      'The email or password you entered is incorrect.';
+  String get errorInvalidCredential => 'The email or password you entered is incorrect.';
 
   @override
   String get recipeTitle => 'Recipe Title';
@@ -138,8 +132,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteRecipe => 'Delete recipe';
 
   @override
-  String get deleteRecipeConfirmation =>
-      'Are you sure you want to delete this recipe?';
+  String get deleteRecipeConfirmation => 'Are you sure you want to delete this recipe?';
 
   @override
   String get delete => 'Delete';
@@ -289,15 +282,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indonesian => 'Indonesian';
 
   @override
-  String get searchLoadedRecipes =>
-      'Explore a world of flavors by searching recipes.';
+  String get searchLoadedRecipes => 'Explore a world of flavors by searching recipes.';
 
   @override
   String get noRecipesFound => 'No recipes found matching your search.';
 
   @override
-  String get tryAnotherSearchOrAddRecipe =>
-      'Try a different keyword or create your own recipe to share!';
+  String get tryAnotherSearchOrAddRecipe => 'Try a different keyword or create your own recipe to share!';
 
   @override
   String get couldNotLoadRecipes => 'We couldn\'t fetch recipes right now.';
@@ -318,15 +309,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allCaughtUp => 'You\'re all caught up on the latest!';
 
   @override
-  String get yourRecipesWillAppearHere =>
-      'Your culinary masterpieces will show up here.';
+  String get yourRecipesWillAppearHere => 'Your culinary masterpieces will show up here.';
 
   @override
   String get profileNoRecipesYetTitle => 'Ready to share your first recipe?';
 
   @override
-  String get profileNoRecipesYetBody =>
-      'You haven\'t shared any recipes yet. Start your journey by adding your first creation!';
+  String get profileNoRecipesYetBody => 'You haven\'t shared any recipes yet. Start your journey by adding your first creation!';
 
   @override
   String get loadingRecipes => 'Loading recipes';
@@ -397,15 +386,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorInvalidQuantity => 'Please enter a valid amount.';
 
   @override
-  String get errorEmptyInstruction =>
-      'Don\'t forget the instructions for this step!';
+  String get errorEmptyInstruction => 'Don\'t forget the instructions for this step!';
 
   @override
   String get errorInvalidDuration => 'How long does this step take?';
 
   @override
-  String get errorEmptyIngredients =>
-      'Your recipe needs at least one ingredient.';
+  String get errorEmptyIngredients => 'Your recipe needs at least one ingredient.';
 
   @override
   String get errorEmptySteps => 'Your recipe needs at least one step.';
@@ -432,8 +419,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPasswordMismatch => 'Passwords do not match.';
 
   @override
-  String get errorUsernameMinLength =>
-      'Username must be at least 3 characters.';
+  String get errorUsernameMinLength => 'Username must be at least 3 characters.';
 
   @override
   String get errorUsernameAlreadyUsed => 'That username is already taken.';
@@ -490,18 +476,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSearchResults => 'No creators found.';
 
   @override
-  String get publicProfileNoRecipes =>
-      'This creator hasn\'t shared any recipes yet.';
+  String get publicProfileNoRecipes => 'This creator hasn\'t shared any recipes yet.';
 
   @override
-  String get publicProfileNoRecipesDetail =>
-      'Follow them to stay updated when they post their first masterpiece!';
+  String get publicProfileNoRecipesDetail => 'Follow them to stay updated when they post their first masterpiece!';
 
   @override
-  String get searchCreatorsEngage =>
-      'Discover new creators and fellow foodies.';
+  String get searchCreatorsEngage => 'Discover new creators and fellow foodies.';
 
   @override
-  String get searchRecipesEngage =>
-      'Find your next favorite meal or explore trending flavors.';
+  String get searchRecipesEngage => 'Find your next favorite meal or explore trending flavors.';
+
+  @override
+  String get pantryInStock => 'In stock';
+
+  @override
+  String get pantryMightBeOut => 'Might be out';
+
+  @override
+  String get pantrySmartAddHint => 'e.g. 500 g yogurt, 2 cups flour…';
+
+  @override
+  String get pantryAddSheetTitle => 'Add to pantry';
+
+  @override
+  String get pantryItemAdded => 'Added to pantry';
+
+  @override
+  String get pantryScanComingSoon => 'Scanning is coming soon';
+
+  @override
+  String get pantryEmptyInStock => 'Add something above to track what you have on hand.';
+
+  @override
+  String get pantryEmptyUncertain => 'When we are less sure, items will show up here.';
 }

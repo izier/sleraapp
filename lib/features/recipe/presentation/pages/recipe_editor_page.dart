@@ -1,12 +1,15 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../services/ai/recipe_parser_ai.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
@@ -39,6 +42,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
+
+  bool _isProcessing = false;
 
   var _servings = 1;
   List<Ingredient> ingredients = [];
@@ -194,6 +199,49 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     setState(() => steps = normalizedSteps(updated));
   }
 
+  Future<void> _handleSmartParse(String text) async {
+    setState(() => _isProcessing = true);
+    try {
+      final parser = RecipeParserAI();
+      final result = await parser.process(text);
+
+      setState(() {
+        if (result['title'] != null && _title.text.isEmpty) {
+          _title.text = result['title'] as String;
+        }
+        if (result['description'] != null && _desc.text.isEmpty) {
+          _desc.text = result['description'] as String;
+        }
+
+        final List<dynamic> parsedIngredients = result['ingredients'] ?? [];
+        for (final item in parsedIngredients) {
+          final qty = double.tryParse(item['quantity']?.toString() ?? '1') ?? 1.0;
+          final unit = item['unit']?.toString() ?? '';
+          final name = item['name']?.toString() ?? '';
+          
+          ingredients.add(Ingredient(
+            id: DateTime.now().microsecondsSinceEpoch.toString() + ingredients.length.toString(),
+            name: name,
+            displayName: '$qty $unit $name'.trim(),
+            quantity: qty,
+            unit: unit,
+          ));
+        }
+
+        final List<dynamic> parsedSteps = result['steps'] ?? [];
+        for (final stepText in parsedSteps) {
+          steps.add(Step(
+            index: steps.length,
+            instruction: stepText.toString(),
+          ));
+        }
+        steps = normalizedSteps(steps);
+      });
+    } finally {
+      setState(() => _isProcessing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -232,16 +280,30 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             surfaceTintColor: Theme.of(context).colorScheme.surface,
             scrolledUnderElevation: 3.0,
+            leading: IconButton(
+              icon: const Icon(CupertinoIcons.xmark),
+              onPressed: () => context.pop(),
+            ),
             title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
             actions: [
-              TextButton(
-                onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
-                child: isSaving
-                    ? const SizedBox.square(
-                  dimension: AppSpacing.lg,
-                  child: AppleSmallLoadingIndicator(),
-                )
-                    : Text(t.saveRecipe),
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
+                  child: isSaving
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(t.saveRecipe),
+                ),
               ),
             ],
           ),
@@ -261,6 +323,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 ingredients: ingredients,
                 steps: steps,
                 isSaving: isSaving,
+                isProcessing: _isProcessing,
                 unitOptions: _unitOptions,
                 onServingsChanged: (v) => setState(() => _servings = v),
                 onAddIngredient: () => _openIngredientSheet(t),
@@ -269,6 +332,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 onRemoveStep: _removeStep,
                 onEditIngredient: (index) => _openIngredientSheet(t, index),
                 onEditStep: (index) => _openStepSheet(t, index),
+                onSmartParse: _handleSmartParse,
               ),
             ),
           ),

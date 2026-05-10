@@ -25,6 +25,15 @@ service cloud.firestore {
       allow read, write: if request.auth.uid == userId;
     }
 
+    // Per-user pantry projection + event log (client P0; tighten for prod Functions-only writes on lines if needed)
+    match /users/{userId}/pantry_lines/{lineId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+    match /users/{userId}/pantry_events/{eventId} {
+      allow read, create, update: if request.auth.uid == userId;
+      allow delete: if false;
+    }
+
     // --------------------
     // Shopping list (per user)
     // --------------------

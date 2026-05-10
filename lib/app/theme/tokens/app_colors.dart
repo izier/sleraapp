@@ -82,6 +82,12 @@ class AppColors {
   static const Color navBgLight = Color(0xFFFFFFFF); // light mode
   static const Color navActive = Color(0xFFFF383C);
   static const Color navInactive = Color(0xFF6B6460);
+
+  // ── AI & Probabilistic (New for Bumbu 2026 UX) ──────────────────────────
+  static const Color aiProcessing = Color(0xFF8E8E93);
+  static const Color aiMagic = Color(0xFF5856D6); // iOS Purple for "Magic"
+  static const Color aiGlass = Color(0x1AFFFFFF);
+  static const Color probabilisticBorder = Color(0x4D8E8E93); // Dashed/faded look
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

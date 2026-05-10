@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
@@ -81,18 +82,23 @@ class EditorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
+      ),
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.base,
+          horizontal: AppSpacing.md,
           vertical: AppSpacing.xs,
         ),
-        title: Text(title),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
         subtitle: subtitle == null ? null : Text(subtitle!),
         trailing: IconButton(
           tooltip: tooltip,
           onPressed: onRemove,
-          icon: const Icon(CupertinoIcons.delete),
+          icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.primary),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
 enum ScreenType { mobile, tablet, desktop }
@@ -13,7 +14,10 @@ class AppScaffold extends StatelessWidget {
     this.drawer,
     this.secondaryPanel,
     this.maxWidth = true,
+    this.extendBodyBehindAppBar = true,
+    this.statusBarBrightness,
   });
+
   final Widget body;
   final Widget? appBar;
   final Widget? floatingActionButton;
@@ -21,6 +25,8 @@ class AppScaffold extends StatelessWidget {
   final Widget? drawer;
   final Widget? secondaryPanel;
   final bool maxWidth;
+  final bool extendBodyBehindAppBar;
+  final Brightness? statusBarBrightness;
 
   static ScreenType getScreenType(BuildContext context) {
     double width = MediaQuery.of(context).size.width;
@@ -33,52 +39,71 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenType = getScreenType(context);
     final isDesktop = screenType == ScreenType.desktop;
+    final theme = Theme.of(context);
 
-    return Scaffold(
-      drawer: drawer,
-      bottomNavigationBar: !isDesktop ? bottomNavigationBar : null,
-      floatingActionButton: floatingActionButton,
-      body: Row(
-        children: [
-          if (isDesktop && drawer != null) drawer!,
-          Expanded(
-            child: Column(
-              children: [
-                appBar ?? const SizedBox.shrink(),
-                if (appBar != null)
-                  const SizedBox.shrink(), // Dummy to keep structure if needed, but appBar is usually handled by Scaffold
-                // Actually, AdaptiveAppBar is a PreferredSizeWidget, but here it's used in a Column.
-                // If appBar is provided, we just show it.
-                ?appBar,
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: maxWidth ? 1200 : double.infinity,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 3, child: body),
-                          if (isDesktop && secondaryPanel != null)
-                            Expanded(
-                              flex: 1,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.lg,
+    // Ensure status bar is transparent and icons adapt to brightness
+    final systemOverlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: statusBarBrightness == Brightness.dark 
+          ? Brightness.light 
+          : Brightness.dark,
+      statusBarBrightness: statusBarBrightness ?? (theme.brightness == Brightness.dark ? Brightness.dark : Brightness.light),
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemOverlayStyle,
+      child: Scaffold(
+        drawer: drawer,
+        bottomNavigationBar: !isDesktop ? bottomNavigationBar : null,
+        floatingActionButton: floatingActionButton,
+        extendBodyBehindAppBar: extendBodyBehindAppBar,
+        extendBody: true, // Allows bottom nav to be glass/transparent
+        body: Row(
+          children: [
+            if (isDesktop && drawer != null) drawer!,
+            Expanded(
+              child: Stack(
+                children: [
+                  // Main Content
+                  Positioned.fill(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: maxWidth ? 1200 : double.infinity,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 3, child: body),
+                            if (isDesktop && secondaryPanel != null)
+                              Expanded(
+                                flex: 1,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: AppSpacing.lg,
+                                  ),
+                                  child: secondaryPanel!,
                                 ),
-                                child: secondaryPanel!,
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  
+                  // Adaptive AppBar Overlay
+                  if (appBar != null)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: appBar!,
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
