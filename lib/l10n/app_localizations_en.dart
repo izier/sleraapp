@@ -552,13 +552,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingDone => 'Done';
 
   @override
-  String shoppingRemainingCount(Object count) => '$count left to buy';
+  String shoppingRemainingCount(Object count) {
+    return '$count left to buy';
+  }
 
   @override
   String get shoppingStatusToBuy => 'To buy';
 
   @override
   String get shoppingStatusBought => 'Bought';
+
+  @override
+  String get shoppingPutAwayBought => 'Put away bought';
+
+  @override
+  String get shoppingPutAwayHint =>
+      'Bought items go to your pantry only when you put them away.';
+
+  @override
+  String shoppingBoughtClearedToPantry(Object count) {
+    return '$count bought items moved to pantry.';
+  }
 
   @override
   String get pantryInStock => 'In stock';
@@ -590,7 +604,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryConfirmAvailability => 'Confirm availability';
 
   @override
-  String pantrySummary(Object total, Object ready, Object unsure) {
+  String pantrySummary(Object ready, Object total, Object unsure) {
     return '$total pantry items - $ready ready - $unsure unsure';
   }
 
@@ -650,6 +664,155 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personalizationStartCooking => 'Start cooking';
+
+  @override
+  String get recipeParser => 'Recipe Parser';
+
+  @override
+  String get magicAiParser => 'Magic AI Parser';
+
+  @override
+  String get pasteLinkOrText => 'Paste TikTok/IG link or recipe text...';
+
+  @override
+  String get aiParsedResult => 'AI Parsed Result';
+
+  @override
+  String get importToCommunity => 'Import to Bumbu Community';
+
+  @override
+  String get recipeImported => 'Recipe imported to community collection';
+
+  @override
+  String get failedToParse => 'Failed to parse recipe';
+
+  @override
+  String get minimize => 'Minimize';
+
+  @override
+  String get openRecipe => 'Open recipe';
+
+  @override
+  String get recipeImportHint =>
+      'BUMBU checks existing source links first, then parses in the background.';
+
+  @override
+  String get checkingExistingRecipe =>
+      'Checking whether this recipe is already in BUMBU...';
+
+  @override
+  String get parsingInBackground =>
+      'Parsing in the background. You can minimize this and keep using BUMBU.';
+
+  @override
+  String get existingRecipeFound => 'This source was already imported';
+
+  @override
+  String get translateRecipe => 'Translate recipe';
+
+  @override
+  String get showOriginalRecipe => 'Show original';
+
+  @override
+  String get translatingRecipe => 'Translating recipe...';
+
+  @override
+  String byAuthor(Object author) {
+    return 'by $author';
+  }
+
+  @override
+  String get personalizationSubtitle => 'Preferences, prohibitions, allergies';
+
+  @override
+  String get dietaryBalanced => 'Balanced';
+
+  @override
+  String get dietaryVegetarian => 'Vegetarian';
+
+  @override
+  String get dietaryVegan => 'Vegan';
+
+  @override
+  String get dietaryHighProtein => 'High protein';
+
+  @override
+  String get dietaryLowCarb => 'Low carb';
+
+  @override
+  String get dietaryHalal => 'Halal';
+
+  @override
+  String get prohibitionPork => 'Pork';
+
+  @override
+  String get prohibitionAlcohol => 'Alcohol';
+
+  @override
+  String get prohibitionBeef => 'Beef';
+
+  @override
+  String get prohibitionShellfish => 'Shellfish';
+
+  @override
+  String get prohibitionDairy => 'Dairy';
+
+  @override
+  String get prohibitionGluten => 'Gluten';
+
+  @override
+  String get allergyPeanuts => 'Peanuts';
+
+  @override
+  String get allergyTreeNuts => 'Tree nuts';
+
+  @override
+  String get allergyEgg => 'Egg';
+
+  @override
+  String get allergySoy => 'Soy';
+
+  @override
+  String get allergySeafood => 'Seafood';
+
+  @override
+  String get allergySesame => 'Sesame';
+
+  @override
+  String get cuisineIndonesian => 'Indonesian';
+
+  @override
+  String get cuisineJapanese => 'Japanese';
+
+  @override
+  String get cuisineKorean => 'Korean';
+
+  @override
+  String get cuisineItalian => 'Italian';
+
+  @override
+  String get cuisineMiddleEastern => 'Middle Eastern';
+
+  @override
+  String get cuisineQuickMeals => 'Quick meals';
+
+  @override
+  String get skillBeginner => 'Beginner';
+
+  @override
+  String get skillComfortable => 'Comfortable';
+
+  @override
+  String get skillAdvanced => 'Advanced';
+
+  @override
+  String get budgetBudget => 'Budget';
+
+  @override
+  String get budgetFlexible => 'Flexible';
+
+  @override
+  String get budgetPremium => 'Premium';
 
   @override
   String get retry => 'Retry';

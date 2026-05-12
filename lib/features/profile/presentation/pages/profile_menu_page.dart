@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/router/route_names.dart';
@@ -21,6 +22,7 @@ class ProfileMenuPage extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final themeMode = ref.watch(themeModeProvider);
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return Scaffold(
       body: CustomScrollView(
@@ -46,7 +48,7 @@ class ProfileMenuPage extends ConsumerWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: AppRadius.cardRadius,
-                    color: theme.colorScheme.surfaceContainerHighest,
+                    color: appTheme.cardColor,
                   ),
                   child: ListTile(
                     leading: const CircleAvatar(
@@ -60,7 +62,7 @@ class ProfileMenuPage extends ConsumerWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: AppRadius.cardRadius,
-                    color: theme.colorScheme.surfaceContainerHighest,
+                    color: appTheme.cardColor,
                   ),
                   child: ListTile(
                     leading: const Icon(CupertinoIcons.pencil),
@@ -78,14 +80,12 @@ class ProfileMenuPage extends ConsumerWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: AppRadius.cardRadius,
-                    color: theme.colorScheme.surfaceContainerHighest,
+                    color: appTheme.cardColor,
                   ),
                   child: ListTile(
                     leading: const Icon(CupertinoIcons.slider_horizontal_3),
                     title: Text(t.personalization),
-                    subtitle: const Text(
-                      'Preferences, prohibitions, allergies',
-                    ),
+                    subtitle: Text(t.personalizationSubtitle),
                     trailing: const Icon(
                       CupertinoIcons.chevron_forward,
                       size: 18,
@@ -179,11 +179,12 @@ class _SettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: AppRadius.cardRadius,
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: appTheme.cardColor,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.cardPadding),

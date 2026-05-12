@@ -19,6 +19,9 @@ class RecipeRepositoryImpl implements RecipeRepository {
       createdAt: recipe.createdAt,
       servings: recipe.servings,
       sourceType: recipe.sourceType,
+      sourceUrl: recipe.sourceUrl,
+      sourceAuthor: recipe.sourceAuthor,
+      originalLanguage: recipe.originalLanguage,
     );
 
     final id = await remote.createRecipe(model); // ✅ MUST assign
@@ -37,6 +40,9 @@ class RecipeRepositoryImpl implements RecipeRepository {
       createdAt: recipe.createdAt,
       servings: recipe.servings,
       sourceType: recipe.sourceType,
+      sourceUrl: recipe.sourceUrl,
+      sourceAuthor: recipe.sourceAuthor,
+      originalLanguage: recipe.originalLanguage,
     );
 
     await remote.updateRecipe(model);
@@ -45,6 +51,11 @@ class RecipeRepositoryImpl implements RecipeRepository {
   @override
   Future<Recipe> getRecipe(String id) async {
     return await remote.getRecipe(id);
+  }
+
+  @override
+  Future<Recipe?> findByUrl(String url) async {
+    return await remote.findByUrl(url);
   }
 
   @override

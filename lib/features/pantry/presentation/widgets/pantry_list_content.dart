@@ -4,7 +4,6 @@ import 'package:bumbu/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
@@ -40,43 +39,49 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: AppSpacing.md,
-            right: AppSpacing.md,
-            top: AppSpacing.sm,
-            bottom:
-                MediaQuery.viewInsetsOf(sheetContext).bottom +
-                FloatingNavBar.totalHeight(context),
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.46,
           ),
-          child: _PantryAddSheetBody(
-            title: t.pantryAddSheetTitle,
-            hintText: t.pantrySmartAddHint,
-            onSubmit: (text) async {
-              await Future<void>.delayed(const Duration(milliseconds: 320));
-              final saved = await _persistParsed(ref, text);
-              if (!sheetContext.mounted) return;
-              if (!saved) {
-                final user = ref.read(authStateProvider).asData?.value;
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      user == null
-                          ? t.notAuthenticated
-                          : t.errorSomethingWentWrong,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              MediaQuery.viewInsetsOf(sheetContext).bottom +
+                  AppSpacing.lg +
+                  MediaQuery.paddingOf(sheetContext).bottom,
+            ),
+            child: _PantryAddSheetBody(
+              title: t.pantryAddSheetTitle,
+              hintText: t.pantrySmartAddHint,
+              onSubmit: (text) async {
+                await Future<void>.delayed(const Duration(milliseconds: 320));
+                final saved = await _persistParsed(ref, text);
+                if (!sheetContext.mounted) return;
+                if (!saved) {
+                  final user = ref.read(authStateProvider).asData?.value;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        user == null
+                            ? t.notAuthenticated
+                            : t.errorSomethingWentWrong,
+                      ),
                     ),
-                  ),
+                  );
+                  return;
+                }
+                Navigator.of(sheetContext).pop();
+                messenger.showSnackBar(
+                  SnackBar(content: Text(t.pantryItemAdded)),
                 );
-                return;
-              }
-              Navigator.of(sheetContext).pop();
-              messenger.showSnackBar(
-                SnackBar(content: Text(t.pantryItemAdded)),
-              );
-            },
+              },
+            ),
           ),
         );
       },
@@ -142,13 +147,15 @@ class PantryListContent extends ConsumerStatefulWidget {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
             bottom:
                 MediaQuery.viewInsetsOf(context).bottom +
-                FloatingNavBar.totalHeight(context),
+                AppSpacing.lg +
+                MediaQuery.paddingOf(context).bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -350,9 +357,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 }
 
 class _PantrySummaryCard extends StatelessWidget {
-  const _PantrySummaryCard({
-    required this.label,
-  });
+  const _PantrySummaryCard({required this.label});
 
   final String label;
 
@@ -407,6 +412,7 @@ class _PantrySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -414,14 +420,14 @@ class _PantrySection extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
-            if (trailing != null) trailing!,
+            trailing ?? const SizedBox.shrink(),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         if (childCount == 0)
           DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
+              color: appTheme.cardColor,
               borderRadius: AppRadius.cardRadius,
             ),
             child: Padding(

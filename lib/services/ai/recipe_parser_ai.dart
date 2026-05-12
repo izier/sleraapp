@@ -2,7 +2,7 @@ import 'ai_service.dart';
 
 class RecipeParserAI implements AIService {
   @override
-  Future<Map<String, dynamic>> process(String input) async {
+  Future<Map<String, dynamic>> process(String input, {String? locale}) async {
     // Simulated AI latency
     await Future.delayed(const Duration(seconds: 2));
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../loading/loading_widgets.dart';
@@ -31,10 +32,11 @@ class KitchenQuickAddCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: appTheme.cardColor,
         borderRadius: AppRadius.cardRadius,
       ),
       child: Padding(

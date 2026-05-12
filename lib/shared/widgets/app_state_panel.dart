@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_theme_extension.dart';
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import 'loading/loading_widgets.dart';
@@ -49,12 +50,13 @@ class AppStatePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
     final alignStart = compact && !_isLoading;
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: AppRadius.cardRadius,
-        color: color ?? theme.colorScheme.surfaceContainerHighest,
+        color: color ?? appTheme.cardColor,
       ),
       child: Padding(
         padding: EdgeInsets.all(compact ? AppSpacing.base : AppSpacing.xl),

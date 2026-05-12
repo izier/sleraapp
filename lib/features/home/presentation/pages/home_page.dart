@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -123,6 +124,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               scrolledUnderElevation: 3.0,
               title: Text(t.home),
               actions: [
+                IconButton(
+                  tooltip: t.magicAiParser,
+                  onPressed: () => showRecipeImportSheet(context),
+                  icon: const Icon(CupertinoIcons.sparkles),
+                ),
                 IconButton(
                   tooltip: t.searchTitle,
                   onPressed: () => context.push(RouteNames.search),

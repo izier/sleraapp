@@ -28,6 +28,7 @@ void main() {
       createdAt: nullDate,
       servings: 1,
       sourceType: 'manual',
+      originalLanguage: 'en',
     );
 
     expect(recipeTotalDurationLabel(AppLocalizationsEn(), recipe), '6 min');

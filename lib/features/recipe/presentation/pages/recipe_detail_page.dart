@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/ai/ai_providers.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -25,6 +26,9 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
 
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   var _isAddingIngredients = false;
+  var _isTranslating = false;
+  var _showTranslated = false;
+  Recipe? _translatedRecipe;
 
   @override
   void initState() {
@@ -36,6 +40,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   void didUpdateWidget(covariant RecipeDetailPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.id != widget.id) {
+      _translatedRecipe = null;
+      _showTranslated = false;
       _loadRecipe();
     }
   }
@@ -116,6 +122,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
             );
           }
 
+          final locale = Localizations.localeOf(context).languageCode;
+          final canTranslate = recipe.originalLanguage != locale;
+          final displayRecipe = _showTranslated && _translatedRecipe != null
+              ? _translatedRecipe!
+              : recipe;
+
           return CustomScrollView(
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
@@ -125,13 +137,32 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 surfaceTintColor: theme.colorScheme.surface,
                 scrolledUnderElevation: 3.0,
-                title: Text(recipe.title),
+                title: Text(displayRecipe.title),
                 actions: [
+                  if (canTranslate)
+                    IconButton(
+                      tooltip: _showTranslated
+                          ? t.showOriginalRecipe
+                          : t.translateRecipe,
+                      onPressed: _isTranslating
+                          ? null
+                          : () => _toggleTranslation(recipe, locale),
+                      icon: _isTranslating
+                          ? const AppleLoadingIndicator(
+                              size: AppSpacing.lg,
+                              strokeWidth: 2,
+                            )
+                          : Icon(
+                              _showTranslated
+                                  ? CupertinoIcons.textformat
+                                  : CupertinoIcons.globe,
+                            ),
+                    ),
                   IconButton(
                     tooltip: t.addMissingToShoppingTooltip,
                     onPressed: _isAddingIngredients
                         ? null
-                        : () => _addMissingIngredients(recipe),
+                        : () => _addMissingIngredients(displayRecipe),
                     icon: _isAddingIngredients
                         ? const AppleLoadingIndicator(
                             size: AppSpacing.lg,
@@ -226,8 +257,39 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (_isTranslating) ...[
+                        AppleLoadingOverlay(message: t.translatingRecipe),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      if (recipe.sourceAuthor != null) ...[
+                        Text(
+                          t.byAuthor(recipe.sourceAuthor!),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                      ],
+                      if (recipe.sourceUrl != null) ...[
+                        InkWell(
+                          onTap: () {
+                            // TODO: Open URL
+                          },
+                          child: Text(
+                            recipe.sourceUrl!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              decoration: TextDecoration.underline,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
                       Text(
-                        recipe.description,
+                        displayRecipe.description,
                         style: theme.textTheme.bodyLarge,
                       ),
                     ],
@@ -255,7 +317,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
-                    final ingredient = recipe.ingredients[index];
+                    final ingredient = displayRecipe.ingredients[index];
                     return Container(
                       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
                       decoration: BoxDecoration(
@@ -268,7 +330,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         title: Text(ingredient.displayName),
                       ),
                     );
-                  }, childCount: recipe.ingredients.length),
+                  }, childCount: displayRecipe.ingredients.length),
                 ),
               ),
               SliverPadding(
@@ -292,7 +354,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
-                    final step = recipe.steps[index];
+                    final step = displayRecipe.steps[index];
                     final duration = step.duration == null
                         ? null
                         : friendlyDurationLabel(
@@ -356,7 +418,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         ],
                       ),
                     );
-                  }, childCount: recipe.steps.length),
+                  }, childCount: displayRecipe.steps.length),
                 ),
               ),
               SliverToBoxAdapter(
@@ -408,6 +470,40 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
       );
     } finally {
       if (mounted) setState(() => _isAddingIngredients = false);
+    }
+  }
+
+  Future<void> _toggleTranslation(Recipe recipe, String locale) async {
+    if (_showTranslated) {
+      setState(() => _showTranslated = false);
+      return;
+    }
+
+    if (_translatedRecipe != null) {
+      setState(() => _showTranslated = true);
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isTranslating = true);
+    try {
+      final translated = await ref
+          .read(recipeTranslationServiceProvider)
+          .translateRecipe(recipe, locale);
+      if (!mounted) return;
+      setState(() {
+        _translatedRecipe = translated;
+        _showTranslated = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.errorSomethingWentWrong),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isTranslating = false);
     }
   }
 }

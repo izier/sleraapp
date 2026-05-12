@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
+import '../../../../../app/theme/app_theme_extension.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
@@ -113,10 +114,14 @@ class EditorEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
+
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: appTheme.cardColor,
         borderRadius: BorderRadius.circular(AppSpacing.md),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.cardPadding),

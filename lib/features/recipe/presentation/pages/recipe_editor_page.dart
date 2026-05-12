@@ -9,7 +9,6 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../../services/ai/recipe_parser_ai.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
@@ -17,7 +16,6 @@ import '../providers/recipe_provider.dart';
 import '../widgets/ingredient_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
 import '../widgets/step_sheet.dart';
-import '../widgets/unit_label.dart';
 
 class RecipeEditorPage extends ConsumerStatefulWidget {
   const RecipeEditorPage({super.key, this.recipe});
@@ -42,8 +40,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
-
-  bool _isProcessing = false;
 
   var _servings = 1;
   List<Ingredient> ingredients = [];
@@ -144,6 +140,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       createdAt: existing?.createdAt ?? DateTime.now(),
       servings: _servings,
       sourceType: existing?.sourceType ?? 'manual',
+      sourceUrl: existing?.sourceUrl,
+      sourceAuthor: existing?.sourceAuthor,
+      originalLanguage:
+          existing?.originalLanguage ??
+          Localizations.localeOf(context).languageCode,
     );
 
     final controller = ref.read(recipeControllerProvider.notifier);
@@ -197,53 +198,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   void _removeStep(int index) {
     final updated = [...steps]..removeAt(index);
     setState(() => steps = normalizedSteps(updated));
-  }
-
-  Future<void> _handleSmartParse(String text) async {
-    setState(() => _isProcessing = true);
-    try {
-      final parser = RecipeParserAI();
-      final result = await parser.process(text);
-
-      setState(() {
-        if (result['title'] != null && _title.text.isEmpty) {
-          _title.text = result['title'] as String;
-        }
-        if (result['description'] != null && _desc.text.isEmpty) {
-          _desc.text = result['description'] as String;
-        }
-
-        final List<dynamic> parsedIngredients = result['ingredients'] ?? [];
-        for (final item in parsedIngredients) {
-          final qty =
-              double.tryParse(item['quantity']?.toString() ?? '1') ?? 1.0;
-          final unit = item['unit']?.toString() ?? '';
-          final name = item['name']?.toString() ?? '';
-
-          ingredients.add(
-            Ingredient(
-              id:
-                  DateTime.now().microsecondsSinceEpoch.toString() +
-                  ingredients.length.toString(),
-              name: name,
-              displayName: '$qty $unit $name'.trim(),
-              quantity: qty,
-              unit: unit,
-            ),
-          );
-        }
-
-        final List<dynamic> parsedSteps = result['steps'] ?? [];
-        for (final stepText in parsedSteps) {
-          steps.add(
-            Step(index: steps.length, instruction: stepText.toString()),
-          );
-        }
-        steps = normalizedSteps(steps);
-      });
-    } finally {
-      setState(() => _isProcessing = false);
-    }
   }
 
   @override
@@ -329,7 +283,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 ingredients: ingredients,
                 steps: steps,
                 isSaving: isSaving,
-                isProcessing: _isProcessing,
                 unitOptions: _unitOptions,
                 onServingsChanged: (v) => setState(() => _servings = v),
                 onAddIngredient: () => _openIngredientSheet(t),
@@ -338,7 +291,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 onRemoveStep: _removeStep,
                 onEditIngredient: (index) => _openIngredientSheet(t, index),
                 onEditStep: (index) => _openStepSheet(t, index),
-                onSmartParse: _handleSmartParse,
               ),
             ),
           ),

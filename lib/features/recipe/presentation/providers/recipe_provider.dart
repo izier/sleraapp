@@ -7,6 +7,7 @@ import '../../domain/usecases/create_recipe.dart';
 import '../../domain/usecases/get_recipe.dart';
 import '../../domain/usecases/update_recipe.dart';
 import '../../domain/usecases/delete_recipe.dart';
+import '../../domain/usecases/find_recipe_by_url.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
@@ -31,6 +32,10 @@ final getRecipeProvider = Provider((ref) {
 
 final deleteRecipeProvider = Provider((ref) {
   return DeleteRecipe(ref.read(recipeRepositoryProvider));
+});
+
+final findRecipeByUrlProvider = Provider((ref) {
+  return FindRecipeByUrl(ref.read(recipeRepositoryProvider));
 });
 
 final recipeControllerProvider =

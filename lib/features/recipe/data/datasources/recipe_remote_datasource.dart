@@ -6,6 +6,7 @@ abstract class RecipeRemoteDataSource {
   Future<String> createRecipe(RecipeModel recipe);
   Future<void> updateRecipe(RecipeModel recipe);
   Future<RecipeModel> getRecipe(String id);
+  Future<RecipeModel?> findByUrl(String url);
   Future<void> deleteRecipe(String id);
 }
 
@@ -39,6 +40,20 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
     }
 
     return RecipeModel.fromMap(doc.id, doc.data()!);
+  }
+
+  @override
+  Future<RecipeModel?> findByUrl(String url) async {
+    final snapshot = await firestore
+        .collection('recipes')
+        .where('sourceUrl', isEqualTo: url)
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isEmpty) return null;
+
+    final doc = snapshot.docs.first;
+    return RecipeModel.fromMap(doc.id, doc.data());
   }
 
   @override

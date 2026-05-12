@@ -17,6 +17,9 @@ class RecipeModel extends Recipe {
     required super.createdAt,
     required super.servings,
     required super.sourceType,
+    super.sourceUrl,
+    super.sourceAuthor,
+    required super.originalLanguage,
   });
 
   factory RecipeModel.fromMap(String id, Map<String, dynamic> map) {
@@ -34,6 +37,9 @@ class RecipeModel extends Recipe {
       createdAt: _dateTimeFromMap(map['createdAt']),
       servings: (map['servings'] as num?)?.toInt() ?? 1,
       sourceType: map['sourceType'] ?? 'manual',
+      sourceUrl: map['sourceUrl'],
+      sourceAuthor: map['sourceAuthor'],
+      originalLanguage: map['originalLanguage'] ?? 'en',
     );
   }
 
@@ -47,6 +53,9 @@ class RecipeModel extends Recipe {
       'createdAt': Timestamp.fromDate(createdAt),
       'servings': servings,
       'sourceType': sourceType,
+      'sourceUrl': sourceUrl,
+      'sourceAuthor': sourceAuthor,
+      'originalLanguage': originalLanguage,
     };
   }
 

@@ -14,6 +14,9 @@ class Recipe {
     required this.createdAt,
     required this.servings,
     required this.sourceType,
+    this.sourceUrl,
+    this.sourceAuthor,
+    required this.originalLanguage,
   });
   final String id;
   final String title;
@@ -24,6 +27,9 @@ class Recipe {
   final DateTime createdAt;
   final int servings;
   final String sourceType;
+  final String? sourceUrl;
+  final String? sourceAuthor;
+  final String originalLanguage;
 
   Recipe copyWith({
     String? id,
@@ -35,6 +41,9 @@ class Recipe {
     DateTime? createdAt,
     int? servings,
     String? sourceType,
+    String? sourceUrl,
+    String? sourceAuthor,
+    String? originalLanguage,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -46,6 +55,9 @@ class Recipe {
       createdAt: createdAt ?? this.createdAt,
       servings: servings ?? this.servings,
       sourceType: sourceType ?? this.sourceType,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      sourceAuthor: sourceAuthor ?? this.sourceAuthor,
+      originalLanguage: originalLanguage ?? this.originalLanguage,
     );
   }
 }

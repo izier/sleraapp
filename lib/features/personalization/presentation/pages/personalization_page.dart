@@ -75,6 +75,54 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
+    final Map<String, String> dietaryLabels = {
+      'Balanced': t.dietaryBalanced,
+      'Vegetarian': t.dietaryVegetarian,
+      'Vegan': t.dietaryVegan,
+      'High protein': t.dietaryHighProtein,
+      'Low carb': t.dietaryLowCarb,
+      'Halal': t.dietaryHalal,
+    };
+
+    final Map<String, String> prohibitionLabels = {
+      'Pork': t.prohibitionPork,
+      'Alcohol': t.prohibitionAlcohol,
+      'Beef': t.prohibitionBeef,
+      'Shellfish': t.prohibitionShellfish,
+      'Dairy': t.prohibitionDairy,
+      'Gluten': t.prohibitionGluten,
+    };
+
+    final Map<String, String> allergyLabels = {
+      'Peanuts': t.allergyPeanuts,
+      'Tree nuts': t.allergyTreeNuts,
+      'Egg': t.allergyEgg,
+      'Soy': t.allergySoy,
+      'Seafood': t.allergySeafood,
+      'Sesame': t.allergySesame,
+    };
+
+    final Map<String, String> cuisineLabels = {
+      'Indonesian': t.cuisineIndonesian,
+      'Japanese': t.cuisineJapanese,
+      'Korean': t.cuisineKorean,
+      'Italian': t.cuisineItalian,
+      'Middle Eastern': t.cuisineMiddleEastern,
+      'Quick meals': t.cuisineQuickMeals,
+    };
+
+    final Map<String, String> skillLabels = {
+      'Beginner': t.skillBeginner,
+      'Comfortable': t.skillComfortable,
+      'Advanced': t.skillAdvanced,
+    };
+
+    final Map<String, String> budgetLabels = {
+      'Budget': t.budgetBudget,
+      'Flexible': t.budgetFlexible,
+      'Premium': t.budgetPremium,
+    };
+
     return Scaffold(
       body: personalization.when(
         loading: () => const Center(child: AppleLoadingIndicator()),
@@ -127,6 +175,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _ChoiceSection(
                       title: t.personalizationEatingStyle,
                       values: _dietaryOptions,
+                      labels: dietaryLabels,
                       selected: _dietary,
                       onChanged: () => setState(() {}),
                     ),
@@ -134,6 +183,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _ChoiceSection(
                       title: t.personalizationFoodProhibitions,
                       values: _prohibitionOptions,
+                      labels: prohibitionLabels,
                       selected: _prohibitions,
                       onChanged: () => setState(() {}),
                     ),
@@ -141,6 +191,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _ChoiceSection(
                       title: t.personalizationAllergies,
                       values: _allergyOptions,
+                      labels: allergyLabels,
                       selected: _allergies,
                       onChanged: () => setState(() {}),
                     ),
@@ -148,6 +199,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _ChoiceSection(
                       title: t.personalizationFavoriteLanes,
                       values: _cuisineOptions,
+                      labels: cuisineLabels,
                       selected: _cuisines,
                       onChanged: () => setState(() {}),
                     ),
@@ -155,6 +207,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _SingleChoiceSection(
                       title: t.personalizationCookingConfidence,
                       values: _skillOptions,
+                      labels: skillLabels,
                       selected: _skill,
                       onSelected: (value) => setState(() => _skill = value),
                     ),
@@ -162,6 +215,7 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                     _SingleChoiceSection(
                       title: t.personalizationShoppingBudget,
                       values: _budgetOptions,
+                      labels: budgetLabels,
                       selected: _budget,
                       onSelected: (value) => setState(() => _budget = value),
                     ),
@@ -234,12 +288,14 @@ class _ChoiceSection extends StatelessWidget {
   const _ChoiceSection({
     required this.title,
     required this.values,
+    required this.labels,
     required this.selected,
     required this.onChanged,
   });
 
   final String title;
   final List<String> values;
+  final Map<String, String> labels;
   final Set<String> selected;
   final VoidCallback onChanged;
 
@@ -266,7 +322,7 @@ class _ChoiceSection extends StatelessWidget {
               children: values.map((value) {
                 final isSelected = selected.contains(value);
                 return FilterChip(
-                  label: Text(value),
+                  label: Text(labels[value] ?? value),
                   selected: isSelected,
                   onSelected: (_) {
                     isSelected ? selected.remove(value) : selected.add(value);
@@ -286,12 +342,14 @@ class _SingleChoiceSection extends StatelessWidget {
   const _SingleChoiceSection({
     required this.title,
     required this.values,
+    required this.labels,
     required this.selected,
     required this.onSelected,
   });
 
   final String title;
   final List<String> values;
+  final Map<String, String> labels;
   final String selected;
   final ValueChanged<String> onSelected;
 
@@ -317,7 +375,7 @@ class _SingleChoiceSection extends StatelessWidget {
               runSpacing: AppSpacing.sm,
               children: values.map((value) {
                 return ChoiceChip(
-                  label: Text(value),
+                  label: Text(labels[value] ?? value),
                   selected: selected == value,
                   onSelected: (_) => onSelected(value),
                 );

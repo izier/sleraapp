@@ -22,6 +22,7 @@ class RouteNames {
   // Home
   static const recipeDetail = '/recipe';
   static const recipeEditor = '/recipe-editor';
+  static const recipeParser = '/recipe-parser';
   static String recipeDetailPath(String id) =>
       '$recipeDetail/${Uri.encodeComponent(id)}';
 

@@ -4,7 +4,6 @@ import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
-import '../../../../../shared/widgets/inputs/smart_parser_field.dart';
 import 'editor_list_items.dart';
 import 'editor_section_header.dart';
 
@@ -26,8 +25,6 @@ class RecipeEditorBody extends StatelessWidget {
     required this.onRemoveStep,
     required this.onEditIngredient,
     required this.onEditStep,
-    required this.onSmartParse,
-    required this.isProcessing,
   });
   final GlobalKey<FormState> formKey;
   final TextEditingController titleController;
@@ -44,8 +41,6 @@ class RecipeEditorBody extends StatelessWidget {
   final ValueChanged<int> onRemoveStep;
   final ValueChanged<int> onEditIngredient;
   final ValueChanged<int> onEditStep;
-  final ValueChanged<String> onSmartParse;
-  final bool isProcessing;
 
   @override
   Widget build(BuildContext context) {
@@ -56,12 +51,6 @@ class RecipeEditorBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SmartParserField(
-            hintText: 'Paste recipe text or link here...',
-            onParsed: onSmartParse,
-            isProcessing: isProcessing,
-          ),
-          const SizedBox(height: AppSpacing.xl),
           EditorSectionHeader(title: t.recipeBasics),
           const SizedBox(height: AppSpacing.md),
           TextFormField(

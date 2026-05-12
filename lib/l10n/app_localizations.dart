@@ -1052,18 +1052,95 @@ abstract class AppLocalizations {
   /// **'{name} is stocked in your pantry now.'**
   String shoppingBoughtAddedToPantry(Object name);
 
+  /// No description provided for @shoppingQuickAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick add'**
   String get shoppingQuickAddTitle;
+
+  /// No description provided for @shoppingItemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredient'**
   String get shoppingItemHint;
+
+  /// No description provided for @shoppingQuantityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Qty'**
   String get shoppingQuantityHint;
+
+  /// No description provided for @shoppingAddItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add item'**
   String get shoppingAddItem;
+
+  /// No description provided for @shoppingEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a grocery run'**
   String get shoppingEmptyTitle;
+
+  /// No description provided for @shoppingEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add items manually or seed a simple essentials list for the next cook.'**
   String get shoppingEmptyMessage;
+
+  /// No description provided for @shoppingAddEssentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Add essentials'**
   String get shoppingAddEssentials;
+
+  /// No description provided for @shoppingToBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'To buy'**
   String get shoppingToBuy;
+
+  /// No description provided for @shoppingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
   String get shoppingDone;
+
+  /// No description provided for @shoppingRemainingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} left to buy'**
   String shoppingRemainingCount(Object count);
+
+  /// No description provided for @shoppingStatusToBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'To buy'**
   String get shoppingStatusToBuy;
+
+  /// No description provided for @shoppingStatusBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought'**
   String get shoppingStatusBought;
+
+  /// No description provided for @shoppingPutAwayBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Put away bought'**
+  String get shoppingPutAwayBought;
+
+  /// No description provided for @shoppingPutAwayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought items go to your pantry only when you put them away.'**
+  String get shoppingPutAwayHint;
+
+  /// No description provided for @shoppingBoughtClearedToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} bought items moved to pantry.'**
+  String shoppingBoughtClearedToPantry(Object count);
 
   /// No description provided for @pantryInStock.
   ///
@@ -1083,13 +1160,47 @@ abstract class AppLocalizations {
   /// **'e.g. 500 g yogurt, 2 cups flour…'**
   String get pantrySmartAddHint;
 
+  /// No description provided for @pantryQuickAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick add'**
   String get pantryQuickAddTitle;
+
+  /// No description provided for @pantryAddItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to pantry'**
   String get pantryAddItem;
+
+  /// No description provided for @pantryStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
   String get pantryStatusReady;
+
+  /// No description provided for @pantryStatusPrediction.
+  ///
+  /// In en, this message translates to:
+  /// **'Prediction'**
   String get pantryStatusPrediction;
+
+  /// No description provided for @pantryPredictionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Might be in stock ({amount})'**
   String pantryPredictionSubtitle(Object amount);
+
+  /// No description provided for @pantryConfirmAvailability.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm availability'**
   String get pantryConfirmAvailability;
-  String pantrySummary(Object total, Object ready, Object unsure);
+
+  /// No description provided for @pantrySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} pantry items - {ready} ready - {unsure} unsure'**
+  String pantrySummary(Object ready, Object total, Object unsure);
 
   /// No description provided for @pantryAddSheetTitle.
   ///
@@ -1121,19 +1232,376 @@ abstract class AppLocalizations {
   /// **'When we are less sure, items will show up here.'**
   String get pantryEmptyUncertain;
 
+  /// No description provided for @personalizationLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your kitchen profile.'**
   String get personalizationLoadError;
+
+  /// No description provided for @personalizationTitleSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalization'**
   String get personalizationTitleSettings;
+
+  /// No description provided for @personalizationTitleOnboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Make BUMBU yours'**
   String get personalizationTitleOnboarding;
+
+  /// No description provided for @personalizationSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
   String get personalizationSkip;
+
+  /// No description provided for @personalizationIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell BUMBU what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.'**
   String get personalizationIntro;
+
+  /// No description provided for @personalizationEatingStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Eating style'**
   String get personalizationEatingStyle;
+
+  /// No description provided for @personalizationFoodProhibitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Food prohibitions'**
   String get personalizationFoodProhibitions;
+
+  /// No description provided for @personalizationAllergies.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergies'**
   String get personalizationAllergies;
+
+  /// No description provided for @personalizationFavoriteLanes.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite lanes'**
   String get personalizationFavoriteLanes;
+
+  /// No description provided for @personalizationCookingConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking confidence'**
   String get personalizationCookingConfidence;
+
+  /// No description provided for @personalizationShoppingBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping budget'**
   String get personalizationShoppingBudget;
+
+  /// No description provided for @personalizationSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
   String get personalizationSaveChanges;
+
+  /// No description provided for @personalizationStartCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Start cooking'**
   String get personalizationStartCooking;
+
+  /// No description provided for @recipeParser.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe Parser'**
+  String get recipeParser;
+
+  /// No description provided for @magicAiParser.
+  ///
+  /// In en, this message translates to:
+  /// **'Magic AI Parser'**
+  String get magicAiParser;
+
+  /// No description provided for @pasteLinkOrText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste TikTok/IG link or recipe text...'**
+  String get pasteLinkOrText;
+
+  /// No description provided for @aiParsedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Parsed Result'**
+  String get aiParsedResult;
+
+  /// No description provided for @importToCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Bumbu Community'**
+  String get importToCommunity;
+
+  /// No description provided for @recipeImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe imported to community collection'**
+  String get recipeImported;
+
+  /// No description provided for @failedToParse.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to parse recipe'**
+  String get failedToParse;
+
+  /// No description provided for @minimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get minimize;
+
+  /// No description provided for @openRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Open recipe'**
+  String get openRecipe;
+
+  /// No description provided for @recipeImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'BUMBU checks existing source links first, then parses in the background.'**
+  String get recipeImportHint;
+
+  /// No description provided for @checkingExistingRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking whether this recipe is already in BUMBU...'**
+  String get checkingExistingRecipe;
+
+  /// No description provided for @parsingInBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing in the background. You can minimize this and keep using BUMBU.'**
+  String get parsingInBackground;
+
+  /// No description provided for @existingRecipeFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This source was already imported'**
+  String get existingRecipeFound;
+
+  /// No description provided for @translateRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate recipe'**
+  String get translateRecipe;
+
+  /// No description provided for @showOriginalRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Show original'**
+  String get showOriginalRecipe;
+
+  /// No description provided for @translatingRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating recipe...'**
+  String get translatingRecipe;
+
+  /// No description provided for @byAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'by {author}'**
+  String byAuthor(Object author);
+
+  /// No description provided for @personalizationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences, prohibitions, allergies'**
+  String get personalizationSubtitle;
+
+  /// No description provided for @dietaryBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get dietaryBalanced;
+
+  /// No description provided for @dietaryVegetarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegetarian'**
+  String get dietaryVegetarian;
+
+  /// No description provided for @dietaryVegan.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegan'**
+  String get dietaryVegan;
+
+  /// No description provided for @dietaryHighProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'High protein'**
+  String get dietaryHighProtein;
+
+  /// No description provided for @dietaryLowCarb.
+  ///
+  /// In en, this message translates to:
+  /// **'Low carb'**
+  String get dietaryLowCarb;
+
+  /// No description provided for @dietaryHalal.
+  ///
+  /// In en, this message translates to:
+  /// **'Halal'**
+  String get dietaryHalal;
+
+  /// No description provided for @prohibitionPork.
+  ///
+  /// In en, this message translates to:
+  /// **'Pork'**
+  String get prohibitionPork;
+
+  /// No description provided for @prohibitionAlcohol.
+  ///
+  /// In en, this message translates to:
+  /// **'Alcohol'**
+  String get prohibitionAlcohol;
+
+  /// No description provided for @prohibitionBeef.
+  ///
+  /// In en, this message translates to:
+  /// **'Beef'**
+  String get prohibitionBeef;
+
+  /// No description provided for @prohibitionShellfish.
+  ///
+  /// In en, this message translates to:
+  /// **'Shellfish'**
+  String get prohibitionShellfish;
+
+  /// No description provided for @prohibitionDairy.
+  ///
+  /// In en, this message translates to:
+  /// **'Dairy'**
+  String get prohibitionDairy;
+
+  /// No description provided for @prohibitionGluten.
+  ///
+  /// In en, this message translates to:
+  /// **'Gluten'**
+  String get prohibitionGluten;
+
+  /// No description provided for @allergyPeanuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Peanuts'**
+  String get allergyPeanuts;
+
+  /// No description provided for @allergyTreeNuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree nuts'**
+  String get allergyTreeNuts;
+
+  /// No description provided for @allergyEgg.
+  ///
+  /// In en, this message translates to:
+  /// **'Egg'**
+  String get allergyEgg;
+
+  /// No description provided for @allergySoy.
+  ///
+  /// In en, this message translates to:
+  /// **'Soy'**
+  String get allergySoy;
+
+  /// No description provided for @allergySeafood.
+  ///
+  /// In en, this message translates to:
+  /// **'Seafood'**
+  String get allergySeafood;
+
+  /// No description provided for @allergySesame.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesame'**
+  String get allergySesame;
+
+  /// No description provided for @cuisineIndonesian.
+  ///
+  /// In en, this message translates to:
+  /// **'Indonesian'**
+  String get cuisineIndonesian;
+
+  /// No description provided for @cuisineJapanese.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese'**
+  String get cuisineJapanese;
+
+  /// No description provided for @cuisineKorean.
+  ///
+  /// In en, this message translates to:
+  /// **'Korean'**
+  String get cuisineKorean;
+
+  /// No description provided for @cuisineItalian.
+  ///
+  /// In en, this message translates to:
+  /// **'Italian'**
+  String get cuisineItalian;
+
+  /// No description provided for @cuisineMiddleEastern.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle Eastern'**
+  String get cuisineMiddleEastern;
+
+  /// No description provided for @cuisineQuickMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick meals'**
+  String get cuisineQuickMeals;
+
+  /// No description provided for @skillBeginner.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginner'**
+  String get skillBeginner;
+
+  /// No description provided for @skillComfortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable'**
+  String get skillComfortable;
+
+  /// No description provided for @skillAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get skillAdvanced;
+
+  /// No description provided for @budgetBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget'**
+  String get budgetBudget;
+
+  /// No description provided for @budgetFlexible.
+  ///
+  /// In en, this message translates to:
+  /// **'Flexible'**
+  String get budgetFlexible;
+
+  /// No description provided for @budgetPremium.
+  ///
+  /// In en, this message translates to:
+  /// **'Premium'**
+  String get budgetPremium;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
   String get retry;
 }
 

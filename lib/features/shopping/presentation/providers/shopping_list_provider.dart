@@ -159,7 +159,7 @@ class ShoppingListController {
         ShoppingListItem(
           id: '${now + added}',
           name: integrated.name,
-          quantity: integrated.quantityLabel,
+          quantity: _purchaseQuantityFor(integrated),
           category: _inferCategory(integrated.name),
           isChecked: false,
           pantrySynced: false,
@@ -176,30 +176,27 @@ class ShoppingListController {
 
   Future<bool> toggleItem(String id, bool isChecked) async {
     final items = await _currentItems();
-    ShoppingListItem? target;
-    for (final item in items) {
-      if (item.id == id) {
-        target = item;
-        break;
-      }
-    }
-    var addedToPantry = false;
-    if (isChecked &&
-        target != null &&
-        !target.isChecked &&
-        !target.pantrySynced) {
-      addedToPantry = await _addBoughtItemToPantry(target);
-    }
-
     final next = items.map((item) {
       if (item.id != id) return item;
-      return item.copyWith(
-        isChecked: isChecked,
-        pantrySynced: item.pantrySynced || addedToPantry,
-      );
+      return item.copyWith(isChecked: isChecked);
     }).toList();
     await _writeItems(next);
-    return addedToPantry;
+    return false;
+  }
+
+  Future<int> clearBoughtItemsToPantry() async {
+    final items = await _currentItems();
+    final bought = items
+        .where((item) => item.isChecked && !item.pantrySynced)
+        .toList();
+
+    var added = 0;
+    for (final item in bought) {
+      if (await _addBoughtItemToPantry(item)) added++;
+    }
+
+    await _writeItems(items.where((item) => !item.isChecked).toList());
+    return added;
   }
 
   Future<void> deleteItem(String id) async {
@@ -289,6 +286,34 @@ class ShoppingListController {
       return 'Dairy';
     }
     return 'Produce';
+  }
+
+  String _purchaseQuantityFor(IntegratedIngredient ingredient) {
+    final unit = ingredient.unit.toLowerCase().trim();
+    final name = ingredient.name.toLowerCase();
+
+    if (unit == 'tbsp' || unit == 'tsp') {
+      if (name.contains('ketchup') ||
+          name.contains('sauce') ||
+          name.contains('mayonnaise') ||
+          name.contains('mustard') ||
+          name.contains('vinegar')) {
+        return '1 bottle';
+      }
+      if (name.contains('salt') ||
+          name.contains('pepper') ||
+          name.contains('spice') ||
+          name.contains('powder') ||
+          name.contains('oregano') ||
+          name.contains('cumin') ||
+          name.contains('paprika')) {
+        return '1 jar';
+      }
+      return '1 pack';
+    }
+
+    if (ingredient.quantityLabel.isNotEmpty) return ingredient.quantityLabel;
+    return '1 pack';
   }
 
   Future<bool> _addBoughtItemToPantry(ShoppingListItem item) async {

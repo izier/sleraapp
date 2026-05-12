@@ -17,20 +17,28 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
     final t = AppLocalizations.of(context)!;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          MediaQuery.viewInsetsOf(sheetContext).bottom + AppSpacing.lg,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.46,
         ),
-        child: _ShoppingAddSheetBody(
-          title: t.shoppingQuickAddTitle,
-          itemHint: t.shoppingItemHint,
-          quantityHint: t.shoppingQuantityHint,
-          buttonLabel: t.shoppingAddItem,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            MediaQuery.viewInsetsOf(sheetContext).bottom +
+                AppSpacing.lg +
+                MediaQuery.paddingOf(sheetContext).bottom,
+          ),
+          child: _ShoppingAddSheetBody(
+            title: t.shoppingQuickAddTitle,
+            itemHint: t.shoppingItemHint,
+            quantityHint: t.shoppingQuantityHint,
+            buttonLabel: t.shoppingAddItem,
+          ),
         ),
       ),
     );
@@ -120,9 +128,29 @@ class _ShoppingListTabContentState
               ],
               if (checked.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t.shoppingDone,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _clearBought(t),
+                      icon: const Icon(CupertinoIcons.tray_arrow_down),
+                      label: Text(t.shoppingPutAwayBought),
+                    ),
+                  ],
+                ),
                 Text(
-                  t.shoppingDone,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  t.shoppingPutAwayHint,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -174,6 +202,24 @@ class _ShoppingListTabContentState
       return 'Dairy';
     }
     return 'Produce';
+  }
+
+  Future<void> _clearBought(AppLocalizations t) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final added = await ref
+          .read(shoppingListControllerProvider)
+          .clearBoughtItemsToPantry();
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.shoppingBoughtClearedToPantry(added))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
+    }
   }
 }
 
@@ -230,51 +276,29 @@ class _ShoppingItemTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
     final statusColor = item.isChecked ? AppColors.success : AppColors.warning;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Dismissible(
-        key: ValueKey(item.id),
-        direction: DismissDirection.endToStart,
-        background: DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.errorContainer,
-            borderRadius: AppRadius.cardRadius,
-          ),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: Icon(
-                CupertinoIcons.delete,
-                color: theme.colorScheme.onErrorContainer,
-              ),
-            ),
-          ),
-        ),
-        onDismissed: (_) =>
-            ref.read(shoppingListControllerProvider).deleteItem(item.id),
-        child: IngredientStatusCard(
-          title: item.name,
-          subtitle: [
-            if (item.quantity.isNotEmpty) item.quantity,
-            item.category,
-          ].join(' - '),
-          icon: item.isChecked
-              ? CupertinoIcons.check_mark_circled
-              : CupertinoIcons.cart,
-          statusLabel: item.isChecked
-              ? t.shoppingStatusBought
-              : t.shoppingStatusToBuy,
-          statusColor: statusColor,
-          titleDecoration: item.isChecked ? TextDecoration.lineThrough : null,
-          trailing: Checkbox.adaptive(
-            value: item.isChecked,
-            onChanged: (value) => _toggle(context, ref, t, value ?? false),
-          ),
+      child: IngredientStatusCard(
+        title: item.name,
+        subtitle: [
+          if (item.quantity.isNotEmpty) item.quantity,
+          item.category,
+        ].join(' - '),
+        icon: item.isChecked
+            ? CupertinoIcons.check_mark_circled
+            : CupertinoIcons.cart,
+        statusLabel: item.isChecked
+            ? t.shoppingStatusBought
+            : t.shoppingStatusToBuy,
+        statusColor: statusColor,
+        titleDecoration: item.isChecked ? TextDecoration.lineThrough : null,
+        onTap: () => _showOptions(context, ref, t),
+        trailing: Checkbox.adaptive(
+          value: item.isChecked,
+          onChanged: (value) => _toggle(context, ref, t, value ?? false),
         ),
       ),
     );
@@ -301,6 +325,61 @@ class _ShoppingItemTile extends ConsumerWidget {
         SnackBar(content: Text(t.errorSomethingWentWrong)),
       );
     }
+  }
+
+  void _showOptions(BuildContext context, WidgetRef ref, AppLocalizations t) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.viewInsetsOf(sheetContext).bottom +
+                AppSpacing.lg +
+                MediaQuery.paddingOf(sheetContext).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(
+                  item.isChecked
+                      ? CupertinoIcons.circle
+                      : CupertinoIcons.check_mark_circled,
+                ),
+                title: Text(
+                  item.isChecked
+                      ? t.shoppingStatusToBuy
+                      : t.shoppingStatusBought,
+                ),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  await _toggle(context, ref, t, !item.isChecked);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  CupertinoIcons.delete,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: Text(
+                  t.delete,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                onTap: () async {
+                  await ref
+                      .read(shoppingListControllerProvider)
+                      .deleteItem(item.id);
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -353,7 +432,9 @@ class _ShoppingAddSheetBodyState extends ConsumerState<_ShoppingAddSheetBody> {
     if (_isAdding) return;
     setState(() => _isAdding = true);
     try {
-      await ref.read(shoppingListControllerProvider).addItem(
+      await ref
+          .read(shoppingListControllerProvider)
+          .addItem(
             name: _itemController.text,
             quantity: _quantityController.text,
           );
