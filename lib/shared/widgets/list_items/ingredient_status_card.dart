@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
+
+class IngredientStatusCard extends StatelessWidget {
+  const IngredientStatusCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.statusLabel,
+    required this.statusColor,
+    this.onTap,
+    this.trailing,
+    this.titleDecoration,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String statusLabel;
+  final Color statusColor;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final TextDecoration? titleDecoration;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final statusContainer = Color.alphaBlend(
+      statusColor.withValues(alpha: 0.14),
+      theme.colorScheme.surface,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: AppRadius.cardRadius,
+          border: Border.all(color: statusColor.withValues(alpha: 0.22)),
+        ),
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          leading: Container(
+            width: AppSpacing.xxl,
+            height: AppSpacing.xxl,
+            decoration: BoxDecoration(
+              color: statusContainer,
+              borderRadius: AppRadius.buttonRadius,
+            ),
+            child: Icon(icon, color: statusColor),
+          ),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    decoration: titleDecoration,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: statusContainer,
+                  borderRadius: AppRadius.chipRadius,
+                ),
+                child: Text(
+                  statusLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          subtitle: Text(
+            subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          trailing: trailing,
+        ),
+      ),
+    );
+  }
+}

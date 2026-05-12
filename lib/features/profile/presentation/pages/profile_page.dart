@@ -37,7 +37,7 @@ class ProfilePage extends ConsumerWidget {
             SliverFillRemaining(
               child: Center(
                 child: authState.isLoading
-                    ? const CircularProgressIndicator()
+                    ? const AppleLoadingIndicator()
                     : AppStatePanel(
                         icon: CupertinoIcons.person_crop_circle_badge_exclam,
                         title: t.notAuthenticated,
@@ -146,7 +146,7 @@ class ProfilePage extends ConsumerWidget {
                 title: Text(t.profile),
               ),
               const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: AppleLoadingIndicator()),
               ),
             ],
           ),

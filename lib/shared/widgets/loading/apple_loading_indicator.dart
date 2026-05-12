@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
-/// Unified Apple-style loading indicator
-/// Uses consistent design across the entire app
+/// Unified adaptive loading indicator.
+/// Uses native-feeling progress affordances on each platform.
 class AppleLoadingIndicator extends StatelessWidget {
   const AppleLoadingIndicator({
     super.key,
@@ -22,7 +22,7 @@ class AppleLoadingIndicator extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CircularProgressIndicator(
+      child: CircularProgressIndicator.adaptive(
         strokeWidth: strokeWidth,
         valueColor: AlwaysStoppedAnimation<Color>(color),
         backgroundColor: color.withValues(alpha: 0.1),
@@ -31,7 +31,7 @@ class AppleLoadingIndicator extends StatelessWidget {
   }
 }
 
-/// Apple-style linear progress indicator
+/// Adaptive linear progress indicator
 /// Used for horizontal loading bars
 class AppleLinearProgressIndicator extends StatelessWidget {
   const AppleLinearProgressIndicator({
@@ -62,7 +62,7 @@ class AppleLinearProgressIndicator extends StatelessWidget {
   }
 }
 
-/// Full-screen loading overlay with Apple-style spinner
+/// Full-screen loading overlay with adaptive spinner
 class AppleLoadingOverlay extends StatelessWidget {
   const AppleLoadingOverlay({super.key, this.message, this.backgroundColor});
 
@@ -71,6 +71,8 @@ class AppleLoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Container(
       color: backgroundColor,
       child: Center(
@@ -82,9 +84,8 @@ class AppleLoadingOverlay extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               Text(
                 message!,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 ),
                 textAlign: TextAlign.center,

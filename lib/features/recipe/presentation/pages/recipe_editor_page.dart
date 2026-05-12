@@ -215,25 +215,29 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
         final List<dynamic> parsedIngredients = result['ingredients'] ?? [];
         for (final item in parsedIngredients) {
-          final qty = double.tryParse(item['quantity']?.toString() ?? '1') ?? 1.0;
+          final qty =
+              double.tryParse(item['quantity']?.toString() ?? '1') ?? 1.0;
           final unit = item['unit']?.toString() ?? '';
           final name = item['name']?.toString() ?? '';
-          
-          ingredients.add(Ingredient(
-            id: DateTime.now().microsecondsSinceEpoch.toString() + ingredients.length.toString(),
-            name: name,
-            displayName: '$qty $unit $name'.trim(),
-            quantity: qty,
-            unit: unit,
-          ));
+
+          ingredients.add(
+            Ingredient(
+              id:
+                  DateTime.now().microsecondsSinceEpoch.toString() +
+                  ingredients.length.toString(),
+              name: name,
+              displayName: '$qty $unit $name'.trim(),
+              quantity: qty,
+              unit: unit,
+            ),
+          );
         }
 
         final List<dynamic> parsedSteps = result['steps'] ?? [];
         for (final stepText in parsedSteps) {
-          steps.add(Step(
-            index: steps.length,
-            instruction: stepText.toString(),
-          ));
+          steps.add(
+            Step(index: steps.length, instruction: stepText.toString()),
+          );
         }
         steps = normalizedSteps(steps);
       });
@@ -296,10 +300,12 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
                   child: isSaving
                       ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
+                          dimension: AppSpacing.lg,
+                          child: CircularProgressIndicator.adaptive(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       : Text(t.saveRecipe),

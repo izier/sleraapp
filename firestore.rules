@@ -11,41 +11,46 @@ service cloud.firestore {
     }
 
     // --------------------
-    // Public user profile (for search)
+    // Public user profile (for search and stats)
     // --------------------
     match /users_public/{userId} {
       allow read: if true;
-      allow write: if request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
-    // Private user data
+    // Private user data & Subcollections
     // --------------------
     match /users/{userId} {
-      allow read, write: if request.auth.uid == userId;
+      // Allow access to the user document itself
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // ALLOW ALL SUBCOLLECTIONS (pantry_lines, pantry_events, shopping_lists, etc.)
+      // The {allPaths=**} is a recursive wildcard that applies to any depth.
+      match /{allPaths=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
-    // Per-user pantry projection + event log (client P0; tighten for prod Functions-only writes on lines if needed)
-    match /users/{userId}/pantry_lines/{lineId} {
-      allow read, write: if request.auth.uid == userId;
-    }
-    match /users/{userId}/pantry_events/{eventId} {
-      allow read, create, update: if request.auth.uid == userId;
-      allow delete: if false;
+    // --------------------
+    // Personalization preferences (per user)
+    // --------------------
+    match /preferences/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Shopping list (per user)
     // --------------------
     match /shopping_lists/{userId} {
-      allow read, write: if request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Pantry (per user)
     // --------------------
     match /pantry/{userId} {
-      allow read, write: if request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
@@ -75,11 +80,18 @@ service cloud.firestore {
     // Follows (Social)
     // --------------------
     match /follows/{followId} {
-      allow read: if request.auth != null;
+      // Allow public read so follower/following counts and lists
+      // can be displayed on public profiles.
+      allow read: if true;
+
+      // Users can only create a follow record where they are the follower
       allow create: if request.auth != null
         && request.resource.data.followerId == request.auth.uid;
+
+      // Users can only delete their own follow records
       allow delete: if request.auth != null
         && resource.data.followerId == request.auth.uid;
+
       allow update: if false;
     }
   }

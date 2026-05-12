@@ -75,6 +75,29 @@ class ProfileMenuPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.cardRadius,
+                    color: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                  child: ListTile(
+                    leading: const Icon(CupertinoIcons.slider_horizontal_3),
+                    title: Text(t.personalization),
+                    subtitle: const Text(
+                      'Preferences, prohibitions, allergies',
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 18,
+                    ),
+                    onTap: user == null
+                        ? null
+                        : () => context.push(
+                            '${RouteNames.personalization}?source=settings',
+                          ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 _SettingsSection(
                   title: t.language,
                   child: CupertinoSlidingSegmentedControl<Locale>(

@@ -1,0 +1,315 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../shared/models/integrated_ingredient.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../pantry/domain/entities/confidence_level.dart';
+import '../../../pantry/domain/entities/pantry_line.dart';
+import '../../../pantry/domain/services/pantry_quick_parser.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../recipe/domain/entities/ingredient.dart';
+
+class ShoppingListItem {
+  const ShoppingListItem({
+    required this.id,
+    required this.name,
+    required this.quantity,
+    required this.category,
+    required this.isChecked,
+    required this.pantrySynced,
+    required this.createdAt,
+  });
+
+  factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
+    return ShoppingListItem(
+      id: data['id']?.toString() ?? '',
+      name: data['name']?.toString() ?? '',
+      quantity: data['quantity']?.toString() ?? '',
+      category: data['category']?.toString() ?? 'Other',
+      isChecked: data['isChecked'] == true,
+      pantrySynced: data['pantrySynced'] == true,
+      createdAt: data['createdAt'] is int ? data['createdAt'] as int : 0,
+    );
+  }
+
+  final String id;
+  final String name;
+  final String quantity;
+  final String category;
+  final bool isChecked;
+  final bool pantrySynced;
+  final int createdAt;
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'quantity': quantity,
+      'category': category,
+      'isChecked': isChecked,
+      'pantrySynced': pantrySynced,
+      'createdAt': createdAt,
+    };
+  }
+
+  ShoppingListItem copyWith({bool? isChecked, bool? pantrySynced}) {
+    return ShoppingListItem(
+      id: id,
+      name: name,
+      quantity: quantity,
+      category: category,
+      isChecked: isChecked ?? this.isChecked,
+      pantrySynced: pantrySynced ?? this.pantrySynced,
+      createdAt: createdAt,
+    );
+  }
+}
+
+final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const []);
+
+  return FirebaseFirestore.instance
+      .collection('shopping_lists')
+      .doc(user.id)
+      .snapshots()
+      .map((doc) {
+        final rawItems = doc.data()?['items'];
+        if (rawItems is! List) return const <ShoppingListItem>[];
+
+        final items = rawItems
+            .whereType<Map>()
+            .map((item) {
+              return ShoppingListItem.fromMap(
+                item.map((key, value) => MapEntry(key.toString(), value)),
+              );
+            })
+            .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
+            .toList();
+        items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        return items;
+      });
+});
+
+final shoppingListControllerProvider = Provider<ShoppingListController>((ref) {
+  return ShoppingListController(ref);
+});
+
+class ShoppingListController {
+  const ShoppingListController(this._ref);
+
+  final Ref _ref;
+
+  Future<void> addItem({
+    required String name,
+    String quantity = '',
+    String category = 'Other',
+  }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) return;
+
+    final items = await _currentItems();
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final next = [
+      ...items,
+      ShoppingListItem(
+        id: now.toString(),
+        name: trimmedName,
+        quantity: quantity.trim(),
+        category: category.trim().isEmpty ? 'Other' : category.trim(),
+        isChecked: false,
+        pantrySynced: false,
+        createdAt: now,
+      ),
+    ];
+    await _writeItems(next);
+  }
+
+  Future<int> addMissingRecipeIngredients({
+    required List<Ingredient> recipeIngredients,
+    required List<PantryLine> pantryLines,
+  }) async {
+    final currentItems = await _currentItems();
+    final shoppingNames = currentItems
+        .map(
+          (item) => IntegratedIngredient.fromShoppingFields(
+            name: item.name,
+            quantity: item.quantity,
+          ).normalizedName,
+        )
+        .toSet();
+    final pantryNames = pantryLines
+        .where(
+          (line) => line.quantityValue > 0 && line.identityConfidence >= 0.85,
+        )
+        .map((line) => IntegratedIngredient.fromPantryLine(line).normalizedName)
+        .toSet();
+
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final nextItems = [...currentItems];
+    var added = 0;
+
+    for (final ingredient in recipeIngredients) {
+      final integrated = IntegratedIngredient.fromRecipeIngredient(ingredient);
+      if (integrated.normalizedName.isEmpty) continue;
+      if (pantryNames.contains(integrated.normalizedName)) continue;
+      if (shoppingNames.contains(integrated.normalizedName)) continue;
+
+      nextItems.add(
+        ShoppingListItem(
+          id: '${now + added}',
+          name: integrated.name,
+          quantity: integrated.quantityLabel,
+          category: _inferCategory(integrated.name),
+          isChecked: false,
+          pantrySynced: false,
+          createdAt: now + added,
+        ),
+      );
+      shoppingNames.add(integrated.normalizedName);
+      added++;
+    }
+
+    if (added > 0) await _writeItems(nextItems);
+    return added;
+  }
+
+  Future<bool> toggleItem(String id, bool isChecked) async {
+    final items = await _currentItems();
+    ShoppingListItem? target;
+    for (final item in items) {
+      if (item.id == id) {
+        target = item;
+        break;
+      }
+    }
+    var addedToPantry = false;
+    if (isChecked &&
+        target != null &&
+        !target.isChecked &&
+        !target.pantrySynced) {
+      addedToPantry = await _addBoughtItemToPantry(target);
+    }
+
+    final next = items.map((item) {
+      if (item.id != id) return item;
+      return item.copyWith(
+        isChecked: isChecked,
+        pantrySynced: item.pantrySynced || addedToPantry,
+      );
+    }).toList();
+    await _writeItems(next);
+    return addedToPantry;
+  }
+
+  Future<void> deleteItem(String id) async {
+    final items = await _currentItems();
+    await _writeItems(items.where((item) => item.id != id).toList());
+  }
+
+  Future<void> seedEssentials() async {
+    final items = await _currentItems();
+    if (items.isNotEmpty) return;
+
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final seeds = [
+      const ('Eggs', '6 pcs', 'Protein'),
+      const ('Rice', '1 kg', 'Pantry'),
+      const ('Garlic', '1 bulb', 'Produce'),
+      const ('Chicken', '500 g', 'Protein'),
+      const ('Spinach', '1 bunch', 'Produce'),
+    ];
+
+    await _writeItems([
+      for (var i = 0; i < seeds.length; i++)
+        ShoppingListItem(
+          id: '${now + i}',
+          name: seeds[i].$1,
+          quantity: seeds[i].$2,
+          category: seeds[i].$3,
+          isChecked: false,
+          pantrySynced: false,
+          createdAt: now + i,
+        ),
+    ]);
+  }
+
+  Future<List<ShoppingListItem>> _currentItems() async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return const [];
+
+    final doc = await FirebaseFirestore.instance
+        .collection('shopping_lists')
+        .doc(user.id)
+        .get();
+    final rawItems = doc.data()?['items'];
+    if (rawItems is! List) return const [];
+
+    return rawItems
+        .whereType<Map>()
+        .map((item) {
+          return ShoppingListItem.fromMap(
+            item.map((key, value) => MapEntry(key.toString(), value)),
+          );
+        })
+        .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
+        .toList();
+  }
+
+  Future<void> _writeItems(List<ShoppingListItem> items) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('shopping_lists')
+        .doc(user.id)
+        .set({
+          'items': items.map((item) => item.toMap()).toList(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+  }
+
+  String _inferCategory(String value) {
+    final item = value.toLowerCase();
+    if (item.contains('chicken') ||
+        item.contains('beef') ||
+        item.contains('fish') ||
+        item.contains('egg')) {
+      return 'Protein';
+    }
+    if (item.contains('rice') ||
+        item.contains('oil') ||
+        item.contains('flour') ||
+        item.contains('pasta')) {
+      return 'Pantry';
+    }
+    if (item.contains('milk') ||
+        item.contains('cheese') ||
+        item.contains('yogurt')) {
+      return 'Dairy';
+    }
+    return 'Produce';
+  }
+
+  Future<bool> _addBoughtItemToPantry(ShoppingListItem item) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return false;
+
+    final parsed = IntegratedIngredient.parseQuantity(item.quantity);
+    final PantryQuickDraft draft = (
+      name: item.name,
+      amount: parsed.quantity > 0 ? parsed.quantity : 1.0,
+      unit: parsed.unit,
+      confidence: ConfidenceLevel.high,
+    );
+
+    await _ref
+        .read(pantryRepositoryProvider)
+        .appendSmartParseAdd(
+          userId: user.id,
+          actorUserId: user.id,
+          draft: draft,
+        );
+    return true;
+  }
+}

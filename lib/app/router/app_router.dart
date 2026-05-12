@@ -23,6 +23,7 @@ import 'package:bumbu/features/splash/presentation/pages/splash_page.dart';
 import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
 import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:bumbu/features/personalization/presentation/pages/personalization_page.dart';
 
 import 'package:bumbu/app/shell/pages/app_shell.dart';
 import 'package:bumbu/app/router/route_names.dart';
@@ -89,6 +90,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.editProfile,
         builder: (context, state) => const EditProfilePage(),
+      ),
+      GoRoute(
+        path: RouteNames.personalization,
+        builder: (context, state) {
+          final fromSettings =
+              state.uri.queryParameters['source'] == 'settings';
+          return PersonalizationPage(fromSettings: fromSettings);
+        },
       ),
       GoRoute(
         path: '/profile/followers/:userId',

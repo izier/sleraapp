@@ -1,11 +1,15 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../router/route_names.dart';
 import '../widgets/floating_nav_bar.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
@@ -18,8 +22,18 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final personalization = ref.watch(personalizationProvider);
+    final dismissedUserId = ref.watch(personalizationDismissedUserProvider);
+
+    personalization.whenData((data) {
+      final userId = ref.read(authStateProvider).value?.id;
+      if (!data.needsOnboarding || dismissedUserId == userId) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go(RouteNames.personalization);
+      });
+    });
 
     return Scaffold(
       extendBody: true,

@@ -22,13 +22,19 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_handleTabChanged);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleTabChanged);
     _tabController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _handleTabChanged() {
+    if (!_tabController.indexIsChanging) setState(() {});
   }
 
   @override
@@ -46,8 +52,21 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             surfaceTintColor: Colors.transparent,
             actions: [
               IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: () => PantryListContent.showAddSheet(context, ref),
+                tooltip: _tabController.index == 0
+                    ? t.pantryAddSheetTitle
+                    : t.shoppingAddItem,
+                icon: Icon(
+                  _tabController.index == 0
+                      ? Icons.inventory_2_outlined
+                      : Icons.add_shopping_cart,
+                ),
+                onPressed: () {
+                  if (_tabController.index == 0) {
+                    PantryListContent.showAddSheet(context, ref);
+                  } else {
+                    ShoppingListTabContent.showAddSheet(context, ref);
+                  }
+                },
               ),
             ],
           ),

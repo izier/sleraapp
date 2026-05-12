@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
+import 'loading/loading_widgets.dart';
 
 class AppStatePanel extends StatelessWidget {
   const AppStatePanel({
@@ -64,7 +65,7 @@ class AppStatePanel extends StatelessWidget {
               : CrossAxisAlignment.center,
           children: [
             if (_isLoading)
-              const CupertinoActivityIndicator()
+              const AppleLoadingIndicator()
             else
               Icon(
                 icon,

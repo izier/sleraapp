@@ -1,8 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/ios_empty_state.dart';
+import '../widgets/shopping_list_tab_content.dart';
 
 class ShoppingPage extends StatelessWidget {
   const ShoppingPage({super.key});
@@ -21,14 +20,7 @@ class ShoppingPage extends StatelessWidget {
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
           ),
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: IosEmptyState(
-              icon: CupertinoIcons.cart,
-              title: 'No Shopping Lists',
-              message: 'Create a list to plan your next grocery trip.',
-            ),
-          ),
+          const SliverFillRemaining(child: ShoppingListTabContent()),
         ],
       ),
     );

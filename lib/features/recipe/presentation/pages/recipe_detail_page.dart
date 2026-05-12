@@ -8,7 +8,11 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../pantry/domain/entities/pantry_line.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
+import '../../domain/entities/recipe.dart';
 import '../providers/recipe_provider.dart';
 
 class RecipeDetailPage extends ConsumerStatefulWidget {
@@ -20,6 +24,8 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
 }
 
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
+  var _isAddingIngredients = false;
+
   @override
   void initState() {
     super.initState();
@@ -121,6 +127,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 scrolledUnderElevation: 3.0,
                 title: Text(recipe.title),
                 actions: [
+                  IconButton(
+                    tooltip: t.addMissingToShoppingTooltip,
+                    onPressed: _isAddingIngredients
+                        ? null
+                        : () => _addMissingIngredients(recipe),
+                    icon: _isAddingIngredients
+                        ? const AppleLoadingIndicator(
+                            size: AppSpacing.lg,
+                            strokeWidth: 2,
+                          )
+                        : const Icon(CupertinoIcons.cart_badge_plus),
+                  ),
                   if (canEditRecipe)
                     PopupMenuButton<String>(
                       onSelected: (value) async {
@@ -352,5 +370,44 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
         },
       ),
     );
+  }
+
+  Future<void> _addMissingIngredients(Recipe recipe) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isAddingIngredients = true);
+
+    try {
+      final pantryLines = ref
+          .read(pantryLinesProvider)
+          .maybeWhen<List<PantryLine>>(
+            data: (lines) => lines,
+            orElse: () => const <PantryLine>[],
+          );
+      final added = await ref
+          .read(shoppingListControllerProvider)
+          .addMissingRecipeIngredients(
+            recipeIngredients: recipe.ingredients,
+            pantryLines: pantryLines,
+          );
+      if (!mounted) return;
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            added == 0
+                ? t.shoppingRecipeAlreadyCovered
+                : t.shoppingRecipeIngredientsAdded(added),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
+    } finally {
+      if (mounted) setState(() => _isAddingIngredients = false);
+    }
   }
 }

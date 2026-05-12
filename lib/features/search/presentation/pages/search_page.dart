@@ -87,7 +87,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     const collapseThreshold = 100.0;
     final isCollapsed =
         _nestedScrollController.hasClients &&
-            _nestedScrollController.offset >= collapseThreshold;
+        _nestedScrollController.offset >= collapseThreshold;
     if (isCollapsed != _appBarCollapsed) {
       setState(() => _appBarCollapsed = isCollapsed);
     }
@@ -116,8 +116,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
       if (!mounted) return;
       setState(() {
         _recipes.addAll(batch);
-        _lastRecipeDoc =
-        snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
+        _lastRecipeDoc = snapshot.docs.isEmpty
+            ? _lastRecipeDoc
+            : snapshot.docs.last;
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
@@ -132,9 +133,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
     if (q.isEmpty) return const [];
     return _recipes.where((recipe) {
       final haystack =
-      '${recipe.title} ${recipe.description} '
-          '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
-          .toLowerCase();
+          '${recipe.title} ${recipe.description} '
+                  '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
+              .toLowerCase();
       return haystack.contains(q);
     }).toList();
   }
@@ -145,7 +146,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return profiles
         .where(
           (p) => '${p.username} ${p.displayName}'.toLowerCase().contains(q),
-    )
+        )
         .toList();
   }
 
@@ -169,7 +170,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
               AppSpacing.screenPadding,
               AppSpacing.md,
               AppSpacing.screenPadding,
-              AppSpacing.sm,
+              AppSpacing.md,
             ),
             sliver: SliverToBoxAdapter(
               child: SearchBar(
@@ -192,7 +193,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                   _searchDebounce?.cancel();
                   _searchDebounce = Timer(
                     const Duration(milliseconds: 600),
-                        () {
+                    () {
                       if (mounted) {
                         setState(() {
                           _query = value;
@@ -443,11 +444,11 @@ class _SearchUserTile extends ConsumerWidget {
 
     final followState = canFollow
         ? ref.watch(
-      isFollowingProvider((
-      followerId: currentUser.id,
-      followingId: profile.id,
-      )),
-    )
+            isFollowingProvider((
+              followerId: currentUser.id,
+              followingId: profile.id,
+            )),
+          )
         : null;
 
     return Card(
@@ -459,22 +460,21 @@ class _SearchUserTile extends ConsumerWidget {
         subtitle: Text('@${profile.username}'),
         trailing: canFollow
             ? followState?.when(
-          data: (isFollowing) => FilledButton.tonal(
-            onPressed: () => socialService.toggleFollow(
-              followerId: currentUser.id,
-              followingId: profile.id,
-              currentlyFollowing: isFollowing,
-            ),
-            child: Text(isFollowing ? t.following : t.follow),
-          ),
-          error: (_, _) =>
-          const Icon(CupertinoIcons.clear, size: 16),
-          loading: () => const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        )
+                data: (isFollowing) => FilledButton.tonal(
+                  onPressed: () => socialService.toggleFollow(
+                    followerId: currentUser.id,
+                    followingId: profile.id,
+                    currentlyFollowing: isFollowing,
+                  ),
+                  child: Text(isFollowing ? t.following : t.follow),
+                ),
+                error: (_, _) => const Icon(CupertinoIcons.clear, size: 16),
+                loading: () => const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: AppleSmallLoadingIndicator(),
+                ),
+              )
             : null,
       ),
     );

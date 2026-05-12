@@ -50,9 +50,9 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
         controller: tabController,
         dividerColor: Colors.transparent,
         indicatorColor: AppColors.primary,
-        indicatorSize: TabBarIndicatorSize.label,
-        indicatorPadding: const EdgeInsets.symmetric(horizontal: -AppSpacing.sm),
-        labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        indicatorSize: TabBarIndicatorSize.tab,
+        // indicatorPadding: const EdgeInsets.symmetric(horizontal: -AppSpacing.xl),
+        // labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         labelStyle: AppTypography.h4.copyWith(
           fontWeight: FontWeight.bold,
           letterSpacing: -0.02,

@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,17 +84,18 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id')
+    Locale('id'),
   ];
 
   /// No description provided for @appName.
@@ -1025,6 +1028,43 @@ abstract class AppLocalizations {
   /// **'Find your next favorite meal or explore trending flavors.'**
   String get searchRecipesEngage;
 
+  /// No description provided for @addMissingToShoppingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add missing ingredients to shopping'**
+  String get addMissingToShoppingTooltip;
+
+  /// No description provided for @shoppingRecipeAlreadyCovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice, your pantry and shopping list already cover this recipe.'**
+  String get shoppingRecipeAlreadyCovered;
+
+  /// No description provided for @shoppingRecipeIngredientsAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} missing ingredients to your shopping list.'**
+  String shoppingRecipeIngredientsAdded(Object count);
+
+  /// No description provided for @shoppingBoughtAddedToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is stocked in your pantry now.'**
+  String shoppingBoughtAddedToPantry(Object name);
+
+  String get shoppingQuickAddTitle;
+  String get shoppingItemHint;
+  String get shoppingQuantityHint;
+  String get shoppingAddItem;
+  String get shoppingEmptyTitle;
+  String get shoppingEmptyMessage;
+  String get shoppingAddEssentials;
+  String get shoppingToBuy;
+  String get shoppingDone;
+  String shoppingRemainingCount(Object count);
+  String get shoppingStatusToBuy;
+  String get shoppingStatusBought;
+
   /// No description provided for @pantryInStock.
   ///
   /// In en, this message translates to:
@@ -1042,6 +1082,14 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'e.g. 500 g yogurt, 2 cups flour…'**
   String get pantrySmartAddHint;
+
+  String get pantryQuickAddTitle;
+  String get pantryAddItem;
+  String get pantryStatusReady;
+  String get pantryStatusPrediction;
+  String pantryPredictionSubtitle(Object amount);
+  String get pantryConfirmAvailability;
+  String pantrySummary(Object total, Object ready, Object unsure);
 
   /// No description provided for @pantryAddSheetTitle.
   ///
@@ -1072,9 +1120,25 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When we are less sure, items will show up here.'**
   String get pantryEmptyUncertain;
+
+  String get personalizationLoadError;
+  String get personalizationTitleSettings;
+  String get personalizationTitleOnboarding;
+  String get personalizationSkip;
+  String get personalizationIntro;
+  String get personalizationEatingStyle;
+  String get personalizationFoodProhibitions;
+  String get personalizationAllergies;
+  String get personalizationFavoriteLanes;
+  String get personalizationCookingConfidence;
+  String get personalizationShoppingBudget;
+  String get personalizationSaveChanges;
+  String get personalizationStartCooking;
+  String get retry;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -1083,25 +1147,26 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

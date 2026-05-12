@@ -292,7 +292,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                 child: Text(isFollowing ? t.following : t.follow),
               ),
             ),
-            loading: () => const Center(child: CupertinoActivityIndicator()),
+            loading: () => const Center(child: AppleLoadingIndicator()),
             error: (_, _) => const SizedBox.shrink(),
           ),
         ],
