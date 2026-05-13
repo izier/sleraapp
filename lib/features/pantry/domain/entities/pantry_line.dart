@@ -19,6 +19,9 @@ class PantryLine extends Equatable {
     this.expirationSource = '',
     this.locationType = 'unknown',
     this.locationLabel,
+    this.category = 'Other',
+    this.storageType = 'Pantry',
+    this.shelfLifeDays = 30,
     required this.lastEventAt,
     required this.lastUpdatedAt,
     this.schemaVersion = 1,
@@ -45,6 +48,9 @@ class PantryLine extends Equatable {
       expirationSource: exp['source'] as String? ?? '',
       locationType: loc['type'] as String? ?? 'unknown',
       locationLabel: loc['label'] as String?,
+      category: map['category'] as String? ?? 'Other',
+      storageType: map['storageType'] as String? ?? 'Pantry',
+      shelfLifeDays: (map['shelfLifeDays'] as num?)?.toInt() ?? 30,
       lastEventAt: DateTime.parse(map['lastEventAt'] as String).toLocal(),
       lastUpdatedAt: DateTime.parse(map['lastUpdatedAt'] as String).toLocal(),
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
@@ -65,9 +71,24 @@ class PantryLine extends Equatable {
   final String expirationSource;
   final String locationType;
   final String? locationLabel;
+  final String category;
+  final String storageType;
+  final int shelfLifeDays;
   final DateTime lastEventAt;
   final DateTime lastUpdatedAt;
   final int schemaVersion;
+
+  double get effectiveConfidence {
+    if (quantityConfidence < 0.9) return quantityConfidence; // Manually or previously low
+
+    final age = DateTime.now().difference(lastUpdatedAt).inDays;
+    if (age >= shelfLifeDays) {
+      return 0.5; // "Might be out"
+    } else if (age >= shelfLifeDays * 0.7) {
+      return 0.8; // "Confidence dropping"
+    }
+    return quantityConfidence;
+  }
 
   PantryLine copyWith({
     String? displayName,
@@ -81,6 +102,9 @@ class PantryLine extends Equatable {
     String? expirationSource,
     String? locationType,
     String? locationLabel,
+    String? category,
+    String? storageType,
+    int? shelfLifeDays,
     DateTime? lastEventAt,
     DateTime? lastUpdatedAt,
   }) {
@@ -99,6 +123,9 @@ class PantryLine extends Equatable {
       expirationSource: expirationSource ?? this.expirationSource,
       locationType: locationType ?? this.locationType,
       locationLabel: locationLabel ?? this.locationLabel,
+      category: category ?? this.category,
+      storageType: storageType ?? this.storageType,
+      shelfLifeDays: shelfLifeDays ?? this.shelfLifeDays,
       lastEventAt: lastEventAt ?? this.lastEventAt,
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
       schemaVersion: schemaVersion,
@@ -126,6 +153,9 @@ class PantryLine extends Equatable {
           'type': locationType,
           'label': locationLabel,
         },
+        'category': category,
+        'storageType': storageType,
+        'shelfLifeDays': shelfLifeDays,
         'lastEventAt': lastEventAt.toUtc().toIso8601String(),
         'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
         'schemaVersion': schemaVersion,

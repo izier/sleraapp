@@ -1,57 +1,63 @@
-# AI Recipe Parsing with Google Gemini (Zero-Cost & Secure)
+# Kitchen, Recipe Parser, and Personalization Enhancements
 
-This plan integrates **Google Gemini 1.5 Flash** using the **Vertex AI for Firebase** SDK. This meets the requirement for a free tier (up to 1,500 requests per day) and high security (via Firebase App Check).
+This plan addresses a suite of UI/UX improvements across the Kitchen, Recipe Parser, and Personalization features, focusing on better visibility, usability, and AI accuracy.
 
 ## User Review Required
 
-- **Firebase Config**: Have you enabled **Vertex AI** in your Firebase Project (Build > Vertex AI in the Firebase Console)?
-- **App Check**: Are you willing to set up **Firebase App Check** (using Play Integrity for Android / DeviceCheck for iOS)? This is the "best security" to prevent others from stealing your API quota.
-- **Dependency Update**: I will add `firebase_vertexai` to your `pubspec.yaml`.
+- **"Secukupnya" Logic**: I'll treat "secukupnya" as a quantity of `0.0` with a specific unit or note, rather than a hardcoded `1.0`. Is `0.0` a safe internal representation, or would you prefer a boolean flag `isAsNeeded`?
+- **Pantry Expiration**: I'll implement a simple time-based decay for confidence if `expirationExpected` is near. Does this align with your "probabilistic" vision?
 
 ## Proposed Changes
 
-### Configuration & Dependencies
+### AI Recipe Parser
 
-#### [pubspec.yaml](file:///C:/Users/ASUS/StudioProjects/bumbu/pubspec.yaml)
-- Add `firebase_vertexai: ^1.1.0`
-- Add `flutter_dotenv: ^6.0.1` (if not already used, for local dev config)
+#### [gemini_recipe_parser.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/services/ai/gemini_recipe_parser.dart)
+- Update the system prompt to explicitly handle "secukupnya" (as needed).
+- Instruct the AI to set quantity to `null` or a specific string for "as needed" ingredients.
 
----
-
-### AI Service Implementation
-
-#### [NEW] [gemini_recipe_parser.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/services/ai/gemini_recipe_parser.dart)
-- Implements `AIService`.
-- Uses `VertexAI.instance.generativeModel(model: 'gemini-1.5-flash')`.
-- Includes a robust **System Prompt** that:
-    - Enforces JSON output format.
-    - Normalizes units (e.g., standardizing "tbsp", "g", "ml").
-    - Extracts `servings` and `prep_time`.
-    - Handles raw text, URLs (via content extraction), or informal notes.
-
-#### [ai_providers.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/services/ai/ai_providers.dart)
-- Provide the `GeminiRecipeParser` via Riverpod.
+#### [recipe_parser_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe_parser/presentation/providers/recipe_parser_provider.dart)
+- Update `_recipeFromResult` to handle null/string quantities for "secukupnya."
 
 ---
 
-### Integration into Features
+### Recipe Detail
 
-#### [recipe_editor_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/pages/recipe_editor_page.dart)
-- Refactor `_handleSmartParse` to use the `aiServiceProvider`.
-- Add a "Magic" animation/loading state during AI processing.
+#### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
+- Add `url_launcher` logic to open `sourceUrl`.
+- Display only the domain name (e.g., "Cookpad") using a URI helper.
 
-#### [recipe_editor_body.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/recipe_editor_body.dart)
-- Ensure the "Smart Parse" input field is prominent and supports multi-line text/URLs.
+---
+
+### Kitchen & Pantry
+
+#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
+- Redesign `_PantrySummaryCard` to be more visually engaging (better padding, icons, and layout).
+- Update `_showEditMenu` to include status change options (e.g., manually setting confidence to low/medium/high).
+
+#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
+- Redesign `_ShoppingSummary` to match the new Pantry summary style.
+- Adjust list padding and spacing to match the Pantry list.
+
+#### [ingredient_status_card.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/list_items/ingredient_status_card.dart)
+- Make the `Checkbox` bigger by wrapping it in a `Transform.scale` or using a larger `SizedBox`.
+
+---
+
+### Personalization
+
+#### [personalization_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/personalization/presentation/pages/personalization_page.dart)
+- Wrap the `SliverList` content or the `Column` in a way that minimizes extra vertical space (ensure no `SliverFillRemaining` is causing stretching).
+- Adjust the theme/color for `ChoiceChip` to ensure consistent font color when selected.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
-- `flutter test test/services/ai/gemini_parser_test.dart`
-- Mock the Gemini response to test parsing logic without consuming quota.
+- `flutter test test/services/ai/gemini_parser_test.dart` (ensure "secukupnya" parses correctly).
 
 ### Manual Verification
-1. **Plain Text**: Paste "2 eggs, 100g flour, bake at 200C for 20 mins".
-2. **URL**: Paste a link to a recipe blog (Gemini can often "read" the context if the text is provided).
-3. **App Check**: Verify that requests fail if App Check is disabled/invalid (optional but recommended for security testing).
+1. **Parser**: Paste "minyak goreng secukupnya" and verify it doesn't show as "1 minyak goreng".
+2. **Links**: Open a recipe, click "Cookpad," and ensure it launches the browser.
+3. **Kitchen**: Compare Pantry and Shopping list spacing; verify summary card looks.
+4. **Personalization**: Check selected chip text color in both light and dark modes.

@@ -4,17 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../services/ai/ai_providers.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../shared/utils/uri_helper.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/recipe.dart';
 import '../providers/recipe_provider.dart';
+import '../providers/recipe_translation_provider.dart';
 
 class RecipeDetailPage extends ConsumerStatefulWidget {
   const RecipeDetailPage({super.key, required this.id});
@@ -26,9 +29,7 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
 
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   var _isAddingIngredients = false;
-  var _isTranslating = false;
   var _showTranslated = false;
-  Recipe? _translatedRecipe;
 
   @override
   void initState() {
@@ -40,7 +41,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   void didUpdateWidget(covariant RecipeDetailPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.id != widget.id) {
-      _translatedRecipe = null;
       _showTranslated = false;
       _loadRecipe();
     }
@@ -65,6 +65,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
       orElse: () => null,
     );
 
+    final translationState = ref.watch(recipeTranslationProvider(widget.id));
     final canEditRecipe = recipe != null && currentUser?.id == recipe.authorId;
 
     return Scaffold(
@@ -124,8 +125,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
 
           final locale = Localizations.localeOf(context).languageCode;
           final canTranslate = recipe.originalLanguage != locale;
-          final displayRecipe = _showTranslated && _translatedRecipe != null
-              ? _translatedRecipe!
+          final displayRecipe = _showTranslated &&
+                  translationState.translatedRecipe != null
+              ? translationState.translatedRecipe!
               : recipe;
 
           return CustomScrollView(
@@ -144,10 +146,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       tooltip: _showTranslated
                           ? t.showOriginalRecipe
                           : t.translateRecipe,
-                      onPressed: _isTranslating
+                      onPressed: translationState.isTranslating
                           ? null
                           : () => _toggleTranslation(recipe, locale),
-                      icon: _isTranslating
+                      icon: translationState.isTranslating
                           ? const AppleLoadingIndicator(
                               size: AppSpacing.lg,
                               strokeWidth: 2,
@@ -257,7 +259,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_isTranslating) ...[
+                      if (translationState.isTranslating) ...[
                         AppleLoadingOverlay(message: t.translatingRecipe),
                         const SizedBox(height: AppSpacing.md),
                       ],
@@ -273,17 +275,30 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       ],
                       if (recipe.sourceUrl != null) ...[
                         InkWell(
-                          onTap: () {
-                            // TODO: Open URL
+                          onTap: () async {
+                            final uri = Uri.tryParse(recipe.sourceUrl!);
+                            if (uri != null && await canLaunchUrl(uri)) {
+                              await launchUrl(uri);
+                            }
                           },
-                          child: Text(
-                            recipe.sourceUrl!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.primary,
-                              decoration: TextDecoration.underline,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.link,
+                                size: 14,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                UriHelper.getDomainName(recipe.sourceUrl!),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -423,8 +438,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
               ),
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height:
-                      AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                  height: FloatingNavBar.totalHeight(context),
                 ),
               ),
             ],
@@ -479,31 +493,26 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
       return;
     }
 
-    if (_translatedRecipe != null) {
+    final translationController =
+        ref.read(recipeTranslationProvider(widget.id).notifier);
+
+    if (ref.read(recipeTranslationProvider(widget.id)).translatedRecipe !=
+        null) {
       setState(() => _showTranslated = true);
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _isTranslating = true);
-    try {
-      final translated = await ref
-          .read(recipeTranslationServiceProvider)
-          .translateRecipe(recipe, locale);
-      if (!mounted) return;
-      setState(() {
-        _translatedRecipe = translated;
-        _showTranslated = true;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      messenger.showSnackBar(
+    await translationController.translate(recipe, locale);
+    if (!mounted) return;
+
+    if (ref.read(recipeTranslationProvider(widget.id)).error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.errorSomethingWentWrong),
         ),
       );
-    } finally {
-      if (mounted) setState(() => _isTranslating = false);
+    } else {
+      setState(() => _showTranslated = true);
     }
   }
 }

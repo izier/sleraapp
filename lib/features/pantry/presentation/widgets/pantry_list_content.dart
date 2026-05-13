@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bumbu/app/theme/app_theme.dart';
+import 'package:bumbu/app/shell/widgets/floating_nav_bar.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +11,8 @@ import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../domain/entities/pantry_item.dart';
+import '../../domain/entities/pantry_line.dart';
 import '../../domain/extensions/pantry_item_ui.dart';
 import '../../domain/mappers/pantry_line_ui_mapper.dart';
 import '../../domain/services/pantry_quick_parser.dart';
@@ -142,7 +146,7 @@ class PantryListContent extends ConsumerStatefulWidget {
   static void _showEditMenu(
     BuildContext context,
     WidgetRef ref,
-    dynamic item, // PantryItem
+    PantryItem item, // Explicit type for clarity
     AppLocalizations t,
   ) {
     showModalBottomSheet<void>(
@@ -161,8 +165,16 @@ class PantryListContent extends ConsumerStatefulWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
+                leading: const Icon(CupertinoIcons.pencil),
+                title: Text(t.editRecipe.split(' ').first), // "Edit"
+                onTap: () {
+                  Navigator.pop(context);
+                  _showManualEditSheet(context, ref, item, t);
+                },
+              ),
+              ListTile(
                 leading: const Icon(
-                  Icons.delete_outline,
+                  CupertinoIcons.trash,
                   color: AppColors.error,
                 ),
                 title: Text(
@@ -186,15 +198,247 @@ class PantryListContent extends ConsumerStatefulWidget {
       ),
     );
   }
+
+  static void _showManualEditSheet(
+    BuildContext context,
+    WidgetRef ref,
+    PantryItem item,
+    AppLocalizations t,
+  ) {
+    final lines = ref.read(pantryLinesProvider).value ?? [];
+    final line = lines.firstWhere((l) => l.id == item.id);
+
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _PantryManualEditSheet(
+        line: line,
+        t: t,
+        onSave: (updatedLine) async {
+          final user = ref.read(authStateProvider).value;
+          if (user == null) return;
+          await ref
+              .read(pantryRepositoryProvider)
+              .updateLine(userId: user.id, line: updatedLine);
+        },
+      ),
+    );
+  }
+}
+
+class _PantryManualEditSheet extends StatefulWidget {
+  const _PantryManualEditSheet({
+    required this.line,
+    required this.t,
+    required this.onSave,
+  });
+
+  final PantryLine line;
+  final AppLocalizations t;
+  final Future<void> Function(PantryLine) onSave;
+
+  @override
+  State<_PantryManualEditSheet> createState() => _PantryManualEditSheetState();
+}
+
+class _PantryManualEditSheetState extends State<_PantryManualEditSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _qtyController;
+  late final TextEditingController _unitController;
+  late String _category;
+  late String _storage;
+  late double _confidence;
+  late final TextEditingController _shelfLifeController;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.line.displayName);
+    _qtyController =
+        TextEditingController(text: widget.line.quantityValue.toString());
+    _unitController = TextEditingController(text: widget.line.quantityUnit);
+    _category = widget.line.category;
+    _storage = widget.line.storageType;
+    _confidence = widget.line.quantityConfidence;
+    _shelfLifeController =
+        TextEditingController(text: widget.line.shelfLifeDays.toString());
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _qtyController.dispose();
+    _unitController.dispose();
+    _shelfLifeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        MediaQuery.viewInsetsOf(context).bottom +
+            AppSpacing.lg +
+            MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.t.editRecipe.split(' ').first, // "Edit"
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _nameController,
+            decoration: InputDecoration(labelText: widget.t.ingredientName),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _qtyController,
+                  decoration: InputDecoration(labelText: widget.t.quantity),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _unitController,
+                  decoration: InputDecoration(labelText: widget.t.unit),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            decoration: InputDecoration(labelText: widget.t.pantryGroupCategory),
+            items: [
+              'Produce',
+              'Protein',
+              'Pantry',
+              'Dairy',
+              'Frozen',
+              'Beverages',
+              'Other'
+            ]
+                .map((c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(switch (c) {
+                        'Produce' => widget.t.categoryProduce,
+                        'Protein' => widget.t.categoryProtein,
+                        'Pantry' => widget.t.categoryPantry,
+                        'Dairy' => widget.t.categoryDairy,
+                        'Frozen' => widget.t.categoryFrozen,
+                        'Beverages' => widget.t.categoryBeverages,
+                        _ => widget.t.categoryOther,
+                      }),
+                    ))
+                .toList(),
+            onChanged: (v) => setState(() => _category = v!),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<String>(
+            initialValue: _storage,
+            decoration: InputDecoration(labelText: widget.t.pantryGroupStorage),
+            items: ['Pantry', 'Fridge', 'Frozen', 'Dry', 'Other']
+                .map((s) => DropdownMenuItem(
+                      value: s,
+                      child: Text(switch (s) {
+                        'Pantry' => widget.t.storagePantry,
+                        'Fridge' => widget.t.storageFridge,
+                        'Frozen' => widget.t.storageFrozen,
+                        'Dry' => widget.t.storageDry,
+                        _ => widget.t.storageOther,
+                      }),
+                    ))
+                .toList(),
+            onChanged: (v) => setState(() => _storage = v!),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<double>(
+            initialValue:
+                _confidence >= 0.9 ? 1.0 : (_confidence >= 0.5 ? 0.5 : 0.0),
+            decoration: const InputDecoration(labelText: 'Status'),
+            items: [
+              DropdownMenuItem(
+                  value: 1.0, child: Text(widget.t.pantryStatusReady)),
+              DropdownMenuItem(
+                  value: 0.5, child: Text(widget.t.pantryStatusUnsure)),
+              DropdownMenuItem(
+                  value: 0.0, child: Text(widget.t.pantryStatusOut)),
+            ],
+            onChanged: (v) => setState(() => _confidence = v!),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _shelfLifeController,
+            decoration: InputDecoration(
+              labelText: widget.t.pantryShelfLifeDays,
+              hintText: widget.t.pantryShelfLifeHint,
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            child: _busy
+                ? const AppleLoadingIndicator(size: 20, strokeWidth: 2)
+                : Text(widget.t.save),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      final updated = widget.line.copyWith(
+        displayName: _nameController.text,
+        quantityValue: double.tryParse(_qtyController.text) ?? 0,
+        quantityUnit: _unitController.text,
+        category: _category,
+        storageType: _storage,
+        quantityConfidence: _confidence,
+        identityConfidence: _confidence,
+        shelfLifeDays: int.tryParse(_shelfLifeController.text) ?? 30,
+        lastUpdatedAt: DateTime.now(),
+      );
+      await widget.onSave(updated);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 }
 
 class _PantryListContentState extends ConsumerState<PantryListContent> {
   final _pantryController = TextEditingController();
+  final _searchController = TextEditingController();
   var _isParsingInline = false;
+  String _searchQuery = '';
+  String _groupBy = 'Category'; // 'Category', 'Storage', 'Status'
 
   @override
   void dispose() {
     _pantryController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -203,16 +447,76 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     final t = AppLocalizations.of(context)!;
     final linesAsync = ref.watch(pantryLinesProvider);
 
+    String getLabel(String key) {
+      return switch (key) {
+        'Status' => t.pantryGroupStatus,
+        'Category' => t.pantryGroupCategory,
+        'Storage' => t.pantryGroupStorage,
+        'Produce' => t.categoryProduce,
+        'Protein' => t.categoryProtein,
+        'Pantry' => t.categoryPantry,
+        'Dairy' => t.categoryDairy,
+        'Frozen' => t.categoryFrozen,
+        'Beverages' => t.categoryBeverages,
+        'Fridge' => t.storageFridge,
+        'Dry' => t.storageDry,
+        _ => t.categoryOther,
+      };
+    }
+
     return linesAsync.when(
       data: (lines) {
-        final items = lines.map((e) => e.toPantryItem()).toList();
-        final inStock = items.where((e) => !e.isProbabilisticUi).toList();
-        final uncertain = items.where((e) => e.isProbabilisticUi).toList();
+        final filteredLines = _searchQuery.isEmpty
+            ? lines
+            : lines
+                .where((e) => e.displayName
+                    .toLowerCase()
+                    .contains(_searchQuery.toLowerCase()))
+                .toList();
 
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             SizedBox(height: widget.topSpacerHeight),
+            Row(
+              children: [
+                Expanded(
+                  child: SearchBar(
+                    controller: _searchController,
+                    hintText: t.searchTitle,
+                    leading: const Icon(Icons.search),
+                    elevation: const WidgetStatePropertyAll(0),
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    trailing: [
+                      if (_searchQuery.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                PopupMenuButton<String>(
+                  initialValue: _groupBy,
+                  icon: const Icon(CupertinoIcons.slider_horizontal_3),
+                  tooltip: t.pantryGroupBy,
+                  onSelected: (v) => setState(() => _groupBy = v),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                        value: 'Category', child: Text(t.pantryGroupCategory)),
+                    PopupMenuItem(
+                        value: 'Storage', child: Text(t.pantryGroupStorage)),
+                    PopupMenuItem(
+                        value: 'Status', child: Text(t.pantryGroupStatus)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
             if (widget.showInlineActions)
               Align(
                 alignment: Alignment.centerRight,
@@ -220,7 +524,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.qr_code_scanner),
+                      icon: const Icon(CupertinoIcons.barcode_viewfinder),
                       tooltip: t.pantryScanComingSoon,
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -229,7 +533,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       },
                     ),
                     IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
+                      icon: const Icon(CupertinoIcons.add_circled),
                       tooltip: t.pantryAddSheetTitle,
                       onPressed: () =>
                           PantryListContent.showAddSheet(context, ref),
@@ -249,52 +553,85 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             ),
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(
-              label: t.pantrySummary(
-                items.length,
-                inStock.length,
-                uncertain.length,
-              ),
+              total: lines.length,
+              ready: lines.where((e) => e.effectiveConfidence >= 0.9).length,
+              uncertain: lines.where((e) => e.effectiveConfidence < 0.9).length,
             ),
             const SizedBox(height: AppSpacing.lg),
-            _PantrySection(
-              title: t.pantryInStock,
-              emptyMessage: t.pantryEmptyInStock,
-              childCount: inStock.length,
-              itemBuilder: (_, itemIndex) {
-                final item = inStock[itemIndex];
-                return ProbabilisticPantryTile(
-                  name: item.name,
-                  amount: item.displayAmountLabel,
-                  confidence: item.confidence01,
-                  onTap: () =>
-                      PantryListContent._showEditMenu(context, ref, item, t),
-                );
-              },
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _PantrySection(
-              title: t.pantryMightBeOut,
-              emptyMessage: t.pantryEmptyUncertain,
-              childCount: uncertain.length,
-              trailing: Icon(
-                Icons.auto_awesome,
-                size: AppSpacing.md,
-                color: Theme.of(context).colorScheme.primary,
+            if (_groupBy == 'Status') ...[
+              _PantrySection(
+                title: t.pantryInStock,
+                emptyMessage: t.pantryEmptyInStock,
+                childCount:
+                    filteredLines.where((e) => e.effectiveConfidence >= 0.9).length,
+                itemBuilder: (_, index) {
+                  final line = filteredLines
+                      .where((e) => e.effectiveConfidence >= 0.9)
+                      .toList()[index];
+                  final item = line.toPantryItem();
+                  return ProbabilisticPantryTile(
+                    name: item.name,
+                    amount: item.displayAmountLabel,
+                    confidence: item.confidence01,
+                    onTap: () =>
+                        PantryListContent._showEditMenu(context, ref, item, t),
+                  );
+                },
               ),
-              itemBuilder: (_, itemIndex) {
-                final item = uncertain[itemIndex];
-                return ProbabilisticPantryTile(
-                  name: item.name,
-                  amount: item.displayAmountLabel,
-                  confidence: item.confidence01,
-                  onTap: () =>
-                      PantryListContent._showEditMenu(context, ref, item, t),
-                  onConfirm: () =>
-                      PantryListContent._confirm(ref, context, item.id, t),
-                );
-              },
-            ),
-            if (items.isEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _PantrySection(
+                title: t.pantryMightBeOut,
+                emptyMessage: t.pantryEmptyUncertain,
+                childCount:
+                    filteredLines.where((e) => e.effectiveConfidence < 0.9).length,
+                trailing: Icon(
+                  CupertinoIcons.sparkles,
+                  size: AppSpacing.md,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                itemBuilder: (_, index) {
+                  final line = filteredLines
+                      .where((e) => e.effectiveConfidence < 0.9)
+                      .toList()[index];
+                  final item = line.toPantryItem();
+                  return ProbabilisticPantryTile(
+                    name: item.name,
+                    amount: item.displayAmountLabel,
+                    confidence: item.confidence01,
+                    onTap: () =>
+                        PantryListContent._showEditMenu(context, ref, item, t),
+                    onConfirm: () =>
+                        PantryListContent._confirm(ref, context, item.id, t),
+                  );
+                },
+              ),
+            ] else ...[
+              for (final group in _getGroups(filteredLines))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: _PantrySection(
+                    title: getLabel(group.key),
+                    emptyMessage: '',
+                    childCount: group.value.length,
+                    itemBuilder: (_, index) {
+                      final line = group.value[index];
+                      final item = line.toPantryItem();
+                      return ProbabilisticPantryTile(
+                        name: item.name,
+                        amount: item.displayAmountLabel,
+                        confidence: item.confidence01,
+                        onTap: () =>
+                            PantryListContent._showEditMenu(context, ref, item, t),
+                        onConfirm: item.isProbabilisticUi
+                            ? () => PantryListContent._confirm(
+                                ref, context, item.id, t)
+                            : null,
+                      );
+                    },
+                  ),
+                ),
+            ],
+            if (lines.isEmpty) ...[
               const SizedBox(height: AppSpacing.lg),
               AppStatePanel(
                 icon: Icons.inventory_2_outlined,
@@ -303,7 +640,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 compact: false,
               ),
             ],
-            const SizedBox(height: AppSpacing.huge),
+            SizedBox(height: FloatingNavBar.totalHeight(context)),
           ],
         );
       },
@@ -354,42 +691,125 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       if (mounted) setState(() => _isParsingInline = false);
     }
   }
+
+  List<MapEntry<String, List<PantryLine>>> _getGroups(List<PantryLine> lines) {
+    final groups = <String, List<PantryLine>>{};
+    for (final line in lines) {
+      final key = _groupBy == 'Category' ? line.category : line.storageType;
+      groups.putIfAbsent(key, () => []).add(line);
+    }
+    final sortedEntries = groups.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return sortedEntries;
+  }
 }
 
 class _PantrySummaryCard extends StatelessWidget {
-  const _PantrySummaryCard({required this.label});
+  const _PantrySummaryCard({
+    required this.total,
+    required this.ready,
+    required this.uncertain,
+  });
 
-  final String label;
+  final int total;
+  final int ready;
+  final int uncertain;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
-    return DecoratedBox(
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
+        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
         borderRadius: AppRadius.cardRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Row(
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              color: theme.colorScheme.onPrimaryContainer,
-            ),
-            const SizedBox(width: AppSpacing.base),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-          ],
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.1),
         ),
       ),
+      child: Row(
+        children: [
+          _SummaryStat(
+            icon: CupertinoIcons.archivebox,
+            count: total,
+            label: t.pantry,
+            color: theme.colorScheme.primary,
+          ),
+          const _SummaryVerticalDivider(),
+          _SummaryStat(
+            icon: CupertinoIcons.check_mark_circled,
+            count: ready,
+            label: t.pantryStatusReady,
+            color: AppColors.success,
+          ),
+          const _SummaryVerticalDivider(),
+          _SummaryStat(
+            icon: CupertinoIcons.question_circle,
+            count: uncertain,
+            label: t.pantryStatusUnsure,
+            color: AppColors.warning,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryStat extends StatelessWidget {
+  const _SummaryStat({
+    required this.icon,
+    required this.count,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final int count;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(height: 4),
+          Text(
+            count.toString(),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryVerticalDivider extends StatelessWidget {
+  const _SummaryVerticalDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 32,
+      width: 1,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -479,7 +899,7 @@ class _PantryAddSheetBodyState extends State<_PantryAddSheetBody> {
       primaryController: _controller,
       primaryHint: widget.hintText,
       buttonLabel: AppLocalizations.of(context)!.pantryAddItem,
-      buttonIcon: Icons.inventory_2_outlined,
+      buttonIcon: CupertinoIcons.archivebox,
       isAdding: _busy,
       onAdd: () => unawaited(_runSubmit(_controller.text)),
     );

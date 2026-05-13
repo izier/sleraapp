@@ -98,6 +98,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    if (!kIsWeb) {
+      try {
+        final googleSignIn = GoogleSignIn.instance;
+        await googleSignIn.initialize();
+        await googleSignIn.signOut();
+      } catch (e) {
+        Logger.error('Google sign out failed during logout', e);
+      }
+    }
     await _auth.signOut();
     _ref.invalidate(signInStateProvider);
   }
@@ -281,10 +290,17 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       if (kIsWeb) {
         final provider = GoogleAuthProvider();
+        // Force account selection on Web
+        provider.setCustomParameters({'prompt': 'select_account'});
         await _auth.signInWithPopup(provider);
       } else {
         final googleSignIn = GoogleSignIn.instance;
         await googleSignIn.initialize();
+
+        // Force sign out first to ensure the account picker is shown
+        try {
+          await googleSignIn.signOut();
+        } catch (_) {}
 
         try {
           final account = await googleSignIn.authenticate();

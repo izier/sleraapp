@@ -196,30 +196,30 @@ Avoid:
 
 ## Current Development Completeness
 
-Status as of 2026-05-12.
+Status as of 2026-05-15.
 
 Build health:
 - `dart analyze lib test` is expected to be run after major edits.
-- Before the latest parser-provider cleanup, the main blocker was Riverpod 3 incompatibility in `recipe_parser_provider.dart`.
+- Riverpod 3 patterns are being adopted across providers.
 - Test coverage is still thin for the product surface.
 
 | Module | Estimated Progress | Notes |
 | :--- | :--- | :--- |
-| Foundation, Routing, Theme, Localization | 80-85% | Strong app shell, generated localization, theme tokens, and GoRouter structure. |
-| Auth & Profiles | 70-80% | Firebase Auth and profile UI exist; social graph depth varies by screen. |
+| Foundation, Routing, Theme, Localization | 85-90% | Strong app shell, generated localization, theme tokens, and GoRouter structure. |
+| Auth & Profiles | 75-85% | Firebase Auth and profile UI exist; social graph depth varies by screen. |
 | Personalization | 70-80% | Onboarding/settings flow exists; recommendation outputs are still shallow. |
-| Recipe CRUD, Editor, Detail | 70-75% | Structured model, source metadata, original language, Firestore CRUD, shopping integration. |
-| AI Recipe Import | 45-55% | Gemini text/link parser, duplicate link check, async provider state, modal UI, shared-link listener. Media extraction and parse cache hardening pending. |
+| Recipe CRUD, Editor, Detail | 80-85% | Structured model, source metadata, original language, Firestore CRUD, shopping integration, and live translation. |
+| AI Recipe Import | 55-65% | Gemini text/link parser, duplicate link check, web extraction evidence, async provider state, modal UI. Media extraction pending. |
 | Smart Pantry | 60-70% | Smart add, confidence projection, Firestore stream, UI states. Scan/receipt/barcode pending. |
-| Shopping List | 60-70% | Firestore list, quick add, recipe missing ingredients, pantry sync. Collaboration/product matching pending. |
+| Shopping List | 75-80% | Firestore list, quick add, pantry-aware recipe ingredient filtering, and pantry sync when items are bought. |
 | Social Feed | 35-45% | Recipe list exists; not yet ranked short-form media feed. |
 | Activity & Chat | 20-30% | Mostly mock UI. |
 | Cooking Mode | 10-15% | Placeholder route; widgets exist but not integrated into a real flow. |
 | Tests & Release Readiness | 15-25% | A few widget/unit tests; needs broad coverage, platform checks, and Firebase rules validation. |
 
 Overall completeness:
-- MVP app shell/product prototype: about 55-60%.
-- Full BUMBU product vision: about 35-45%.
+- MVP app shell/product prototype: about 65-70%.
+- Full BUMBU product vision: about 45-50%.
 
 ## Recommended Next Work
 

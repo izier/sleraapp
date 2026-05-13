@@ -5,10 +5,10 @@ import '../entities/pantry_line.dart';
 extension PantryLineUiMapper on PantryLine {
   /// Maps continuous scores to legacy [PantryItem] for existing tiles.
   PantryItem toPantryItem() {
-    final avg = (quantityConfidence + identityConfidence) / 2;
-    final tier = avg >= 0.85
+    final conf = effectiveConfidence;
+    final tier = conf >= 0.85
         ? ConfidenceLevel.high
-        : avg >= 0.55
+        : conf >= 0.55
             ? ConfidenceLevel.medium
             : ConfidenceLevel.low;
 

@@ -56,7 +56,7 @@ class IngredientStatusCard extends StatelessWidget {
               color: statusContainer,
               borderRadius: AppRadius.buttonRadius,
             ),
-            child: Icon(icon, color: statusColor),
+            child: Icon(icon, color: statusColor, size: 20),
           ),
           title: Row(
             children: [

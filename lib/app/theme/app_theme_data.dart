@@ -327,10 +327,11 @@ ThemeData get appLightTheme {
       ),
       secondaryLabelStyle: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.primary,
+        fontWeight: FontWeight.w500,
+        color: AppColors.primaryDarker,
       ),
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+      labelPadding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
       side: BorderSide.none,
       elevation: 0,
@@ -627,12 +628,12 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
+      PageRoute<T> route,
+      BuildContext context,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      Widget child,
+      ) {
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
@@ -943,10 +944,11 @@ ThemeData get appDarkTheme {
       ),
       secondaryLabelStyle: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.primary,
+        fontWeight: FontWeight.w500,
+        color: AppColors.textOnPrimary,
       ),
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+      labelPadding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
       side: BorderSide.none,
       elevation: 0,

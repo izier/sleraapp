@@ -318,7 +318,7 @@ class _ChoiceSection extends StatelessWidget {
             const SizedBox(height: AppSpacing.base),
             Wrap(
               spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: values.map((value) {
                 final isSelected = selected.contains(value);
                 return FilterChip(
@@ -372,7 +372,7 @@ class _SingleChoiceSection extends StatelessWidget {
             const SizedBox(height: AppSpacing.base),
             Wrap(
               spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: values.map((value) {
                 return ChoiceChip(
                   label: Text(labels[value] ?? value),

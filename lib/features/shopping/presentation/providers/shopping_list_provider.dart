@@ -8,6 +8,7 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_quick_parser.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
+import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
 
 class ShoppingListItem {
   const ShoppingListItem({
@@ -15,6 +16,7 @@ class ShoppingListItem {
     required this.name,
     required this.quantity,
     required this.category,
+    this.storageType = 'Pantry',
     required this.isChecked,
     required this.pantrySynced,
     required this.createdAt,
@@ -26,6 +28,7 @@ class ShoppingListItem {
       name: data['name']?.toString() ?? '',
       quantity: data['quantity']?.toString() ?? '',
       category: data['category']?.toString() ?? 'Other',
+      storageType: data['storageType']?.toString() ?? 'Pantry',
       isChecked: data['isChecked'] == true,
       pantrySynced: data['pantrySynced'] == true,
       createdAt: data['createdAt'] is int ? data['createdAt'] as int : 0,
@@ -36,6 +39,7 @@ class ShoppingListItem {
   final String name;
   final String quantity;
   final String category;
+  final String storageType;
   final bool isChecked;
   final bool pantrySynced;
   final int createdAt;
@@ -46,18 +50,27 @@ class ShoppingListItem {
       'name': name,
       'quantity': quantity,
       'category': category,
+      'storageType': storageType,
       'isChecked': isChecked,
       'pantrySynced': pantrySynced,
       'createdAt': createdAt,
     };
   }
 
-  ShoppingListItem copyWith({bool? isChecked, bool? pantrySynced}) {
+  ShoppingListItem copyWith({
+    String? name,
+    String? quantity,
+    String? category,
+    String? storageType,
+    bool? isChecked,
+    bool? pantrySynced,
+  }) {
     return ShoppingListItem(
       id: id,
-      name: name,
-      quantity: quantity,
-      category: category,
+      name: name ?? this.name,
+      quantity: quantity ?? this.quantity,
+      category: category ?? this.category,
+      storageType: storageType ?? this.storageType,
       isChecked: isChecked ?? this.isChecked,
       pantrySynced: pantrySynced ?? this.pantrySynced,
       createdAt: createdAt,
@@ -103,11 +116,13 @@ class ShoppingListController {
   Future<void> addItem({
     required String name,
     String quantity = '',
-    String category = 'Other',
+    String? category,
+    String? storageType,
   }) async {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) return;
 
+    final analysis = IngredientAnalyzer.analyze(trimmedName);
     final items = await _currentItems();
     final now = DateTime.now().microsecondsSinceEpoch;
     final next = [
@@ -116,7 +131,8 @@ class ShoppingListController {
         id: now.toString(),
         name: trimmedName,
         quantity: quantity.trim(),
-        category: category.trim().isEmpty ? 'Other' : category.trim(),
+        category: category ?? analysis.category,
+        storageType: storageType ?? analysis.storageType,
         isChecked: false,
         pantrySynced: false,
         createdAt: now,
@@ -172,6 +188,15 @@ class ShoppingListController {
 
     if (added > 0) await _writeItems(nextItems);
     return added;
+  }
+
+  Future<void> updateItem(ShoppingListItem item) async {
+    final items = await _currentItems();
+    final index = items.indexWhere((i) => i.id == item.id);
+    if (index == -1) return;
+
+    items[index] = item;
+    await _writeItems(items);
   }
 
   Future<bool> toggleItem(String id, bool isChecked) async {
@@ -292,12 +317,14 @@ class ShoppingListController {
     final unit = ingredient.unit.toLowerCase().trim();
     final name = ingredient.name.toLowerCase();
 
-    if (unit == 'tbsp' || unit == 'tsp') {
+    if (ingredient.isAsNeeded || unit == 'tbsp' || unit == 'tsp') {
       if (name.contains('ketchup') ||
           name.contains('sauce') ||
           name.contains('mayonnaise') ||
           name.contains('mustard') ||
-          name.contains('vinegar')) {
+          name.contains('vinegar') ||
+          name.contains('minyak') ||
+          name.contains('oil')) {
         return '1 bottle';
       }
       if (name.contains('salt') ||

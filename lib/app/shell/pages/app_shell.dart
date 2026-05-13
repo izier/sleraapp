@@ -7,7 +7,9 @@ import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../router/route_names.dart';
-import '../widgets/floating_nav_bar.dart';
+import '../../shell/widgets/floating_nav_bar.dart';
+import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
+import '../../../shared/providers/shared_intent_provider.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -27,6 +29,22 @@ class AppShell extends ConsumerWidget {
     final personalization = ref.watch(personalizationProvider);
     final dismissedUserId = ref.watch(personalizationDismissedUserProvider);
 
+    // Listen for shared links
+    ref.listen(sharedIntentProvider, (previous, next) {
+      final url = next.value;
+      if (url != null && url.isNotEmpty) {
+        RecipeImportSheet.show(context, initialInput: url);
+      }
+    });
+
+    // Listen for initial shared link (app cold start)
+    ref.listen(initialSharedIntentProvider, (previous, next) {
+      final url = next.value;
+      if (url != null && url.isNotEmpty) {
+        RecipeImportSheet.show(context, initialInput: url);
+      }
+    });
+
     personalization.whenData((data) {
       final userId = ref.read(authStateProvider).value?.id;
       if (!data.needsOnboarding || dismissedUserId == userId) return;
@@ -37,44 +55,36 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       extendBody: true,
-      body: Stack(
-        children: [
-          Positioned.fill(child: navigationShell),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: FloatingNavBar(
-              currentIndex: navigationShell.currentIndex,
-              onTap: _onTap,
-              items: [
-                BottomNavigationBarItem(
-                  icon: const Icon(CupertinoIcons.house),
-                  activeIcon: const Icon(CupertinoIcons.house_fill),
-                  label: t.home,
-                ),
-                BottomNavigationBarItem(
-                  icon: const Icon(CupertinoIcons.archivebox),
-                  activeIcon: const Icon(CupertinoIcons.archivebox_fill),
-                  label: t.kitchen,
-                ),
-                BottomNavigationBarItem(
-                  icon: const Icon(CupertinoIcons.rectangle_stack),
-                  activeIcon: const Icon(CupertinoIcons.rectangle_stack_fill),
-                  label: t.activity,
-                ),
-                BottomNavigationBarItem(
-                  icon: const Icon(CupertinoIcons.chat_bubble),
-                  activeIcon: const Icon(CupertinoIcons.chat_bubble_fill),
-                  label: t.chat,
-                ),
-                BottomNavigationBarItem(
-                  icon: const Icon(CupertinoIcons.person),
-                  activeIcon: const Icon(CupertinoIcons.person_fill),
-                  label: t.profile,
-                ),
-              ],
-            ),
+      resizeToAvoidBottomInset: false,
+      body: navigationShell,
+      bottomNavigationBar: FloatingNavBar(
+        currentIndex: navigationShell.currentIndex,
+        onTap: _onTap,
+        items: [
+          BottomNavigationBarItem(
+            icon: const Icon(CupertinoIcons.house),
+            activeIcon: const Icon(CupertinoIcons.house_fill),
+            label: t.home,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(CupertinoIcons.archivebox),
+            activeIcon: const Icon(CupertinoIcons.archivebox_fill),
+            label: t.kitchen,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(CupertinoIcons.rectangle_stack),
+            activeIcon: const Icon(CupertinoIcons.rectangle_stack_fill),
+            label: t.activity,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(CupertinoIcons.chat_bubble),
+            activeIcon: const Icon(CupertinoIcons.chat_bubble_fill),
+            label: t.chat,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(CupertinoIcons.person),
+            activeIcon: const Icon(CupertinoIcons.person_fill),
+            label: t.profile,
           ),
         ],
       ),

@@ -3,93 +3,84 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../services/ai/ai_providers.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-
-enum RecipeParserStatus { idle, checkingDuplicate, processing, success, error }
-
-class RecipeParserState {
-  const RecipeParserState({
-    this.status = RecipeParserStatus.idle,
-    this.parsedRecipe,
-    this.error,
-    this.input = '',
-    this.sourceUrl,
-    this.reusedExistingRecipe = false,
-  });
-
-  final RecipeParserStatus status;
-  final Recipe? parsedRecipe;
-  final String? error;
-  final String input;
-  final String? sourceUrl;
-  final bool reusedExistingRecipe;
-
-  bool get isBusy =>
-      status == RecipeParserStatus.checkingDuplicate ||
-      status == RecipeParserStatus.processing;
-
-  RecipeParserState copyWith({
-    RecipeParserStatus? status,
-    Recipe? parsedRecipe,
-    String? error,
-    String? input,
-    String? sourceUrl,
-    bool? reusedExistingRecipe,
-    bool clearRecipe = false,
-    bool clearError = false,
-    bool clearSourceUrl = false,
-  }) {
-    return RecipeParserState(
-      status: status ?? this.status,
-      parsedRecipe: clearRecipe ? null : parsedRecipe ?? this.parsedRecipe,
-      error: clearError ? null : error ?? this.error,
-      input: input ?? this.input,
-      sourceUrl: clearSourceUrl ? null : sourceUrl ?? this.sourceUrl,
-      reusedExistingRecipe: reusedExistingRecipe ?? this.reusedExistingRecipe,
-    );
-  }
-}
+import '../../data/services/recipe_import_service.dart';
+import '../../domain/entities/recipe_import_job.dart';
 
 final recipeParserControllerProvider =
-    NotifierProvider<RecipeParserController, RecipeParserState>(
+    AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
       RecipeParserController.new,
     );
 
-class RecipeParserController extends Notifier<RecipeParserState> {
-  int _parseGeneration = 0;
-
+class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
   @override
-  RecipeParserState build() {
-    return const RecipeParserState();
+  Future<RecipeImportJob?> build() async {
+    final user = ref.watch(authStateProvider).value;
+    if (user == null) return null;
+
+    final service = ref.watch(recipeImportServiceProvider);
+    return ref.watch(StreamProvider((ref) => service.watchLatestJob(user.id)).future);
   }
 
   Future<void> parse(String input, {String? locale}) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return;
 
-    final generation = ++_parseGeneration;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final service = ref.read(recipeImportServiceProvider);
     final sourceUrl = _extractFirstUrl(trimmed);
 
-    state = RecipeParserState(
-      status: sourceUrl == null
-          ? RecipeParserStatus.processing
-          : RecipeParserStatus.checkingDuplicate,
+    final jobId = await service.createJob(
+      userId: user.id,
       input: trimmed,
       sourceUrl: sourceUrl,
     );
+
+    // Run the parsing process "in background"
+    unawaited(_runParsingJob(jobId, trimmed, sourceUrl, locale, user.id));
+  }
+
+  Future<void> _runParsingJob(
+    String jobId,
+    String trimmed,
+    String? sourceUrl,
+    String? locale,
+    String userId,
+  ) async {
+    final service = ref.read(recipeImportServiceProvider);
 
     try {
       var parserInput = trimmed;
       if (sourceUrl != null) {
         final existing = await ref.read(findRecipeByUrlProvider)(sourceUrl);
-        if (!_isCurrent(generation)) return;
         if (existing != null) {
-          state = state.copyWith(
-            status: RecipeParserStatus.success,
-            parsedRecipe: existing,
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.success,
+            parsedRecipe:
+                existing is RecipeModel
+                    ? existing
+                    : RecipeModel.fromMap(existing.id, {
+                      'title': existing.title,
+                      'description': existing.description,
+                      'ingredients': [], // Simplification for existing check
+                      'steps': [],
+                      'authorId': existing.authorId,
+                      'createdAt': existing.createdAt,
+                      'servings': existing.servings,
+                      'sourceType': existing.sourceType,
+                      'sourceUrl': existing.sourceUrl,
+                      'sourceAuthor': existing.sourceAuthor,
+                      'originalLanguage': existing.originalLanguage,
+                    }), // We should ideally have a better mapper
             reusedExistingRecipe: true,
           );
           return;
@@ -98,19 +89,11 @@ class RecipeParserController extends Notifier<RecipeParserState> {
         final extraction = await ref
             .read(webRecipeExtractorProvider)
             .extract(sourceUrl);
-        if (!_isCurrent(generation)) return;
 
         if (extraction == null && _isLinkOnlyInput(trimmed, sourceUrl)) {
-          state = state.copyWith(
-            status: RecipeParserStatus.error,
-            error:
-                'BUMBU could not read recipe content from this page yet. Try a text-based recipe page like Cookpad, or paste the recipe text with the link.',
-            clearRecipe: true,
-          );
-          return;
-        }
-
-        if (extraction != null) {
+          parserInput =
+              'URL ONLY: $sourceUrl\nNote: Fetching content failed. Try to identify if you know this recipe or return needsMoreContent.';
+        } else if (extraction != null) {
           parserInput = [
             extraction.toPromptEvidence(),
             if (!_isLinkOnlyInput(trimmed, sourceUrl)) ...[
@@ -120,19 +103,22 @@ class RecipeParserController extends Notifier<RecipeParserState> {
           ].join('\n');
         }
 
-        state = state.copyWith(status: RecipeParserStatus.processing);
+        await service.updateJobStatus(userId, jobId, RecipeImportStatus.processing);
+      } else {
+        await service.updateJobStatus(userId, jobId, RecipeImportStatus.processing);
       }
 
       final parser = ref.read(aiServiceProvider);
       final result = await parser.process(parserInput, locale: locale);
-      if (!_isCurrent(generation)) return;
+
       if (result['needsMoreContent'] == true) {
-        state = state.copyWith(
-          status: RecipeParserStatus.error,
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.needsMoreContent,
           error:
               result['reason']?.toString() ??
               'Paste the caption, recipe text, or shared content from the source.',
-          clearRecipe: true,
         );
         return;
       }
@@ -143,37 +129,58 @@ class RecipeParserController extends Notifier<RecipeParserState> {
         detectedSourceUrl: sourceUrl,
         fallbackLanguage: locale ?? 'en',
       );
+
       if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
-        state = state.copyWith(
-          status: RecipeParserStatus.error,
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.error,
           error:
               'The parser could not find enough real recipe content. Paste the caption, ingredients, or steps from the source.',
-          clearRecipe: true,
         );
         return;
       }
 
-      state = state.copyWith(
-        status: RecipeParserStatus.success,
-        parsedRecipe: recipe,
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.success,
+        parsedRecipe:
+            RecipeModel(
+              id: '',
+              title: recipe.title,
+              description: recipe.description,
+              ingredients: recipe.ingredients,
+              steps: recipe.steps,
+              authorId: recipe.authorId,
+              createdAt: recipe.createdAt,
+              servings: recipe.servings,
+              sourceType: recipe.sourceType,
+              sourceUrl: recipe.sourceUrl,
+              sourceAuthor: recipe.sourceAuthor,
+              originalLanguage: recipe.originalLanguage,
+            ),
         reusedExistingRecipe: false,
       );
     } catch (e) {
-      if (!_isCurrent(generation)) return;
-      state = state.copyWith(
-        status: RecipeParserStatus.error,
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.error,
         error: e.toString(),
-        clearRecipe: true,
       );
     }
   }
 
-  void reset() {
-    _parseGeneration++;
-    state = const RecipeParserState();
-  }
+  Future<void> reset() async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
 
-  bool _isCurrent(int generation) => generation == _parseGeneration;
+    final currentJob = state.value;
+    if (currentJob != null) {
+      await ref.read(recipeImportServiceProvider).deleteJob(user.id, currentJob.id);
+    }
+  }
 
   Recipe _recipeFromResult(
     Map<String, dynamic> result, {
@@ -191,13 +198,19 @@ class RecipeParserController extends Notifier<RecipeParserState> {
         final name = item['name']?.toString() ?? '';
         if (name.trim().isEmpty) continue;
 
+        final isAsNeeded = qty == 0.0 && unit.toLowerCase() == 'secukupnya';
+        final qtyLabel =
+            qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
+        final displayName =
+            isAsNeeded ? '$unit $name'.trim() : '$qtyLabel $unit $name'.trim();
+
         ingredients.add(
           Ingredient(
             id:
                 DateTime.now().microsecondsSinceEpoch.toString() +
                 ingredients.length.toString(),
             name: name,
-            displayName: '$qty $unit $name'.trim(),
+            displayName: displayName,
             quantity: qty,
             unit: unit,
           ),

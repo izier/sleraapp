@@ -13,4 +13,6 @@ class Ingredient {
   final double quantity;
   final String unit;
   final String? note;
+
+  bool get isAsNeeded => quantity == 0.0 && unit.toLowerCase() == 'secukupnya';
 }

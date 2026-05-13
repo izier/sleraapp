@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -11,6 +12,7 @@ import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -107,6 +109,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final parserState = ref.watch(recipeParserControllerProvider);
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -124,10 +127,30 @@ class _HomePageState extends ConsumerState<HomePage> {
               scrolledUnderElevation: 3.0,
               title: Text(t.home),
               actions: [
-                IconButton(
-                  tooltip: t.magicAiParser,
-                  onPressed: () => showRecipeImportSheet(context),
-                  icon: const Icon(CupertinoIcons.sparkles),
+                parserState.when(
+                  data: (job) => job != null && job.isBusy
+                      ? IconButton(
+                          tooltip: 'Parsing in background...',
+                          onPressed: () => RecipeImportSheet.show(context),
+                          icon: const AppleLoadingIndicator(
+                            size: 20,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: t.magicAiParser,
+                          onPressed: () => RecipeImportSheet.show(context),
+                          icon: const Icon(CupertinoIcons.sparkles),
+                        ),
+                  loading: () => const IconButton(
+                    onPressed: null,
+                    icon: AppleLoadingIndicator(size: 20, strokeWidth: 2),
+                  ),
+                  error: (_, _) => IconButton(
+                    tooltip: t.magicAiParser,
+                    onPressed: () => RecipeImportSheet.show(context),
+                    icon: const Icon(CupertinoIcons.sparkles),
+                  ),
                 ),
                 IconButton(
                   tooltip: t.searchTitle,
@@ -221,7 +244,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 AppSpacing.screenPadding,
                 _recipes.isEmpty ? 0 : AppSpacing.sm,
                 AppSpacing.screenPadding,
-                AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                FloatingNavBar.totalHeight(context),
               ),
               sliver: SliverToBoxAdapter(
                 child: _LoadMoreFooter(

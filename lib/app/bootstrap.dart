@@ -12,7 +12,7 @@ import 'app.dart';
 
 Future<void> bootstrap() async {
   runZonedGuarded(
-        () async {
+    () async {
       WidgetsFlutterBinding.ensureInitialized();
 
       FlutterError.onError = (details) {

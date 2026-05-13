@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class WebRecipeExtraction {
   const WebRecipeExtraction({
@@ -62,44 +63,63 @@ class WebRecipeExtractor {
   final Dio _dio;
 
   Future<WebRecipeExtraction?> extract(String url) async {
-    final response = await _dio.get<String>(
-      url,
-      options: Options(
-        followRedirects: true,
-        responseType: ResponseType.plain,
-        headers: const {
-          'accept':
-              'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'user-agent':
-              'Mozilla/5.0 (compatible; BUMBURecipeBot/0.1; +https://bumbu.app)',
-        },
-      ),
-    );
+    String finalUrl = url;
 
-    final html = response.data;
-    if (html == null || html.trim().isEmpty) return null;
+    // Use a more reliable CORS proxy for Web development.
+    // direct fetch to most recipe sites is blocked by CORS in the browser.
+    if (kIsWeb) {
+      finalUrl = 'https://corsproxy.io/?${Uri.encodeComponent(url)}';
+    }
 
-    final title = _firstNonEmpty([
-      _metaContent(html, 'og:title'),
-      _tagText(html, 'title'),
-    ]);
-    final author = _firstNonEmpty([
-      _metaContent(html, 'article:author'),
-      _metaNameContent(html, 'author'),
-      _metaNameContent(html, 'parsely-author'),
-    ]);
-    final recipeJson = _extractRecipeJsonLd(html);
-    final pageText = _visibleText(html);
+    try {
+      final response = await _dio.get<String>(
+        finalUrl,
+        options: Options(
+          followRedirects: true,
+          responseType: ResponseType.plain,
+          // Browsers enforce CORS and forbid some headers in direct cross-origin calls.
+          // When using a proxy, we want to keep it simple.
+          headers: kIsWeb
+              ? null
+              : const {
+                  'accept':
+                      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                  'user-agent':
+                      'Mozilla/5.0 (compatible; BUMBURecipeBot/0.1; +https://bumbu.app)',
+                },
+        ),
+      );
 
-    final extraction = WebRecipeExtraction(
-      sourceUrl: response.realUri.toString(),
-      title: title,
-      author: author,
-      recipeJson: recipeJson,
-      pageText: pageText,
-    );
+      final html = response.data;
+      if (html == null || html.trim().isEmpty) return null;
 
-    return extraction.hasRecipeEvidence ? extraction : null;
+      final title = _firstNonEmpty([
+        _metaContent(html, 'og:title'),
+        _tagText(html, 'title'),
+      ]);
+      final author = _firstNonEmpty([
+        _metaContent(html, 'article:author'),
+        _metaNameContent(html, 'author'),
+        _metaNameContent(html, 'parsely-author'),
+      ]);
+      final recipeJson = _extractRecipeJsonLd(html);
+      final pageText = _visibleText(html);
+
+      final extraction = WebRecipeExtraction(
+        sourceUrl: url,
+        title: title,
+        author: author,
+        recipeJson: recipeJson,
+        pageText: pageText,
+      );
+
+      return extraction.hasRecipeEvidence ? extraction : null;
+    } catch (e) {
+      debugPrint('WebRecipeExtractor: Fetch failed via proxy - $e');
+      // If proxy fails, we return null to allow the AI to try parsing the URL directly
+      // based on its internal training data (common for popular sites).
+      return null;
+    }
   }
 
   Map<String, dynamic>? _extractRecipeJsonLd(String html) {

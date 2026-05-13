@@ -62,7 +62,7 @@ class _SharedRecipeIntentListenerState
         if (!mounted) return;
         _isShowingImportSheet = true;
         ref.read(sharedRecipeIntentProvider.notifier).consume();
-        await showRecipeImportSheet(context, initialInput: input);
+        await RecipeImportSheet.show(context, initialInput: input);
         if (mounted) _isShowingImportSheet = false;
       });
     });

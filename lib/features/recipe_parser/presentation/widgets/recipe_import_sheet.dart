@@ -14,26 +14,24 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../recipe/presentation/widgets/editor_list_items.dart';
 import '../../../recipe/presentation/widgets/editor_section_header.dart';
+import '../../domain/entities/recipe_import_job.dart';
 import '../providers/recipe_parser_provider.dart';
-
-Future<void> showRecipeImportSheet(
-  BuildContext context, {
-  String? initialInput,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (context) => RecipeImportSheet(initialInput: initialInput),
-  );
-}
 
 class RecipeImportSheet extends ConsumerStatefulWidget {
   const RecipeImportSheet({super.key, this.initialInput});
 
   final String? initialInput;
+
+  static Future<void> show(BuildContext context, {String? initialInput}) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => RecipeImportSheet(initialInput: initialInput),
+    );
+  }
 
   @override
   ConsumerState<RecipeImportSheet> createState() => _RecipeImportSheetState();
@@ -92,11 +90,16 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                       ),
                     ),
                   ),
-                  if (state.isBusy)
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(t.minimize),
-                    ),
+                  state.when(
+                    data: (job) => job != null && job.isBusy
+                        ? TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: Text(t.minimize),
+                          )
+                        : const SizedBox.shrink(),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
+                  ),
                   IconButton(
                     tooltip: t.cancel,
                     onPressed: () => Navigator.of(context).pop(),
@@ -106,39 +109,49 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
               ),
             ),
             Flexible(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
-                  0,
-                  AppSpacing.screenPadding,
-                  AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                ),
-                shrinkWrap: true,
-                children: [
-                  SmartParserField(
-                    hintText: t.pasteLinkOrText,
-                    isProcessing: state.isBusy,
-                    onParsed: (input) {
-                      ref
-                          .read(recipeParserControllerProvider.notifier)
-                          .parse(
-                            input,
-                            locale: Localizations.localeOf(
-                              context,
-                            ).languageCode,
-                          );
-                    },
+              child: state.when(
+                data: (job) => ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenPadding,
+                    0,
+                    AppSpacing.screenPadding,
+                    AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  _ImportStatus(state: state, t: t),
-                  if (state.parsedRecipe != null) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    _ParsedRecipePreview(
-                      recipe: state.parsedRecipe!,
-                      reusedExistingRecipe: state.reusedExistingRecipe,
+                  shrinkWrap: true,
+                  children: [
+                    SmartParserField(
+                      hintText: t.pasteLinkOrText,
+                      isProcessing: job?.isBusy ?? false,
+                      onParsed: (input) {
+                        ref
+                            .read(recipeParserControllerProvider.notifier)
+                            .parse(
+                              input,
+                              locale: Localizations.localeOf(
+                                context,
+                              ).languageCode,
+                            );
+                      },
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    _ImportStatus(job: job, t: t),
+                    if (job?.parsedRecipe != null) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _ParsedRecipePreview(
+                        recipe: job!.parsedRecipe!,
+                        reusedExistingRecipe: job.reusedExistingRecipe,
+                      ),
+                    ],
                   ],
-                ],
+                ),
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                  child: Center(child: AppleLoadingIndicator()),
+                ),
+                error: (err, _) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                  child: Center(child: Text(err.toString())),
+                ),
               ),
             ),
           ],
@@ -149,16 +162,16 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
 }
 
 class _ImportStatus extends StatelessWidget {
-  const _ImportStatus({required this.state, required this.t});
+  const _ImportStatus({required this.job, required this.t});
 
-  final RecipeParserState state;
+  final RecipeImportJob? job;
   final AppLocalizations t;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    if (state.status == RecipeParserStatus.idle) {
+    if (job == null || job!.status == RecipeImportStatus.idle) {
       return Text(
         t.recipeImportHint,
         style: theme.textTheme.bodySmall?.copyWith(
@@ -167,24 +180,24 @@ class _ImportStatus extends StatelessWidget {
       );
     }
 
-    if (state.status == RecipeParserStatus.checkingDuplicate) {
+    if (job!.status == RecipeImportStatus.checkingDuplicate) {
       return _StatusRow(text: t.checkingExistingRecipe);
     }
 
-    if (state.status == RecipeParserStatus.processing) {
+    if (job!.status == RecipeImportStatus.processing) {
       return _StatusRow(text: t.parsingInBackground);
     }
 
-    if (state.status == RecipeParserStatus.error) {
+    if (job!.status == RecipeImportStatus.error || job!.status == RecipeImportStatus.needsMoreContent) {
       return Text(
-        '${t.failedToParse}: ${state.error}',
+        '${t.failedToParse}: ${job!.error ?? ''}',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.error,
         ),
       );
     }
 
-    if (state.reusedExistingRecipe) {
+    if (job!.reusedExistingRecipe) {
       return Text(
         t.existingRecipeFound,
         style: theme.textTheme.bodySmall?.copyWith(
@@ -330,7 +343,9 @@ class _ParsedRecipePreview extends ConsumerWidget {
                         return;
                       }
 
-                      ref.read(recipeParserControllerProvider.notifier).reset();
+                      await ref.read(recipeParserControllerProvider.notifier).reset();
+                      if (!context.mounted) return;
+
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(
                         context,

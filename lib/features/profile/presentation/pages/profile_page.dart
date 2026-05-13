@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
@@ -99,11 +100,11 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.screenPadding,
                   0,
                   AppSpacing.screenPadding,
-                  AppSpacing.huge,
+                  FloatingNavBar.totalHeight(context),
                 ),
                 sliver: recipes.isEmpty
                     ? SliverToBoxAdapter(
@@ -127,11 +128,6 @@ class ProfilePage extends ConsumerWidget {
                           );
                         },
                       ),
-              ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: MediaQuery.of(context).padding.bottom + AppSpacing.md,
-                ),
               ),
             ],
           ),

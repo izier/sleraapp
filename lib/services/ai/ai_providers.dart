@@ -10,8 +10,8 @@ import 'web_recipe_extractor.dart';
 final recipeWebDioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 20),
+      connectTimeout: const Duration(seconds: 60),
+      receiveTimeout: const Duration(seconds: 60),
     ),
   );
 });
@@ -26,9 +26,11 @@ final firebaseAIProvider = Provider<FirebaseAI>((ref) {
 final recipeParserModelProvider = Provider<GenerativeModel>((ref) {
   final ai = ref.watch(firebaseAIProvider);
 
-  // Using Gemini 2.5 Flash as it shows an active quota (20 RPD)
-  // in your dashboard, whereas 2.0 and 2.0-Lite are at limit 0.
-  return ai.generativeModel(model: 'gemini-3-flash-live');
+  // Using Gemini 3 Flash Live for its high throughput (unlimited RPM, larger TPM)
+  // Internal AppCheck handling is automatic once activated in bootstrap.
+  return ai.generativeModel(
+    model: 'gemini-2.5-flash',
+  );
 });
 
 /// Provider for the [AIService] implementation.

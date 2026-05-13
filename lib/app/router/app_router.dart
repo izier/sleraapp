@@ -11,7 +11,6 @@ import 'package:bumbu/features/pantry/presentation/pages/pantry_page.dart';
 import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
 import 'package:bumbu/features/recipe/presentation/pages/recipe_detail_page.dart';
 import 'package:bumbu/features/recipe/presentation/pages/recipe_editor_page.dart';
-import 'package:bumbu/features/recipe_parser/presentation/pages/recipe_parser_page.dart';
 import 'package:bumbu/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/profile_menu_page.dart';
@@ -83,10 +82,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final recipe = state.extra is Recipe ? state.extra! as Recipe : null;
           return RecipeEditorPage(recipe: recipe);
         },
-      ),
-      GoRoute(
-        path: RouteNames.recipeParser,
-        builder: (context, state) => const RecipeParserPage(),
       ),
       GoRoute(
         path: RouteNames.profileMenu,

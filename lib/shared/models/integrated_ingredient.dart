@@ -53,7 +53,10 @@ class IntegratedIngredient {
   final String unit;
   final IngredientSource source;
 
+  bool get isAsNeeded => quantity == 0.0 && unit.toLowerCase() == 'secukupnya';
+
   String get quantityLabel {
+    if (isAsNeeded) return 'secukupnya';
     if (quantity <= 0) return '';
     final amount = quantity == quantity.roundToDouble()
         ? quantity.round().toString()

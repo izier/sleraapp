@@ -1,3 +1,4 @@
+import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
 import '../entities/confidence_level.dart';
 import '../entities/pantry_line.dart';
 import '../entities/unit_family.dart';
@@ -42,6 +43,7 @@ class PantryProjectionService {
     final canonical = PantryCanonicalIds.localFromDisplayName(nameLower);
     final scores = scoresFromParserTier(draft.confidence);
     final unitFamily = inferUnitFamily(draft.unit);
+    final analysis = IngredientAnalyzer.analyze(draft.name);
 
     if (existing == null) {
       return PantryLine(
@@ -54,6 +56,9 @@ class PantryProjectionService {
         unitFamily: unitFamily,
         quantityConfidence: scores.quantity,
         identityConfidence: scores.identity,
+        category: analysis.category,
+        storageType: analysis.storageType,
+        shelfLifeDays: analysis.shelfLifeDays,
         lastEventAt: now,
         lastUpdatedAt: now,
       );
@@ -96,6 +101,9 @@ class PantryProjectionService {
       unitFamily: newFamily,
       quantityConfidence: qConf,
       identityConfidence: iConf,
+      category: analysis.category,
+      storageType: analysis.storageType,
+      shelfLifeDays: analysis.shelfLifeDays,
       lastEventAt: now,
       lastUpdatedAt: now,
     );

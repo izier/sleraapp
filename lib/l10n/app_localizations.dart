@@ -62,8 +62,7 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id'),
+    Locale('id')
   ];
 
   /// No description provided for @appName.
@@ -1178,23 +1175,137 @@ abstract class AppLocalizations {
   /// **'Ready'**
   String get pantryStatusReady;
 
-  /// No description provided for @pantryStatusPrediction.
+  /// No description provided for @pantryStatusUnsure.
   ///
   /// In en, this message translates to:
-  /// **'Prediction'**
-  String get pantryStatusPrediction;
+  /// **'Unsure'**
+  String get pantryStatusUnsure;
 
-  /// No description provided for @pantryPredictionSubtitle.
+  /// No description provided for @pantryStatusOut.
   ///
   /// In en, this message translates to:
-  /// **'Might be in stock ({amount})'**
-  String pantryPredictionSubtitle(Object amount);
+  /// **'Out'**
+  String get pantryStatusOut;
 
   /// No description provided for @pantryConfirmAvailability.
   ///
   /// In en, this message translates to:
   /// **'Confirm availability'**
   String get pantryConfirmAvailability;
+
+  /// No description provided for @pantryUnsureSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Might be in stock ({amount})'**
+  String pantryUnsureSubtitle(Object amount);
+
+  /// No description provided for @pantryShelfLifeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf Life (Days)'**
+  String get pantryShelfLifeDays;
+
+  /// No description provided for @pantryShelfLifeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 7'**
+  String get pantryShelfLifeHint;
+
+  /// No description provided for @pantryGroupBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by'**
+  String get pantryGroupBy;
+
+  /// No description provided for @pantryGroupStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get pantryGroupStatus;
+
+  /// No description provided for @pantryGroupCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get pantryGroupCategory;
+
+  /// No description provided for @pantryGroupStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get pantryGroupStorage;
+
+  /// No description provided for @categoryProduce.
+  ///
+  /// In en, this message translates to:
+  /// **'Produce'**
+  String get categoryProduce;
+
+  /// No description provided for @categoryProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein'**
+  String get categoryProtein;
+
+  /// No description provided for @categoryPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry'**
+  String get categoryPantry;
+
+  /// No description provided for @categoryDairy.
+  ///
+  /// In en, this message translates to:
+  /// **'Dairy'**
+  String get categoryDairy;
+
+  /// No description provided for @categoryFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen'**
+  String get categoryFrozen;
+
+  /// No description provided for @categoryBeverages.
+  ///
+  /// In en, this message translates to:
+  /// **'Beverages'**
+  String get categoryBeverages;
+
+  /// No description provided for @categoryOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get categoryOther;
+
+  /// No description provided for @storagePantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry'**
+  String get storagePantry;
+
+  /// No description provided for @storageFridge.
+  ///
+  /// In en, this message translates to:
+  /// **'Fridge'**
+  String get storageFridge;
+
+  /// No description provided for @storageFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen'**
+  String get storageFrozen;
+
+  /// No description provided for @storageDry.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry'**
+  String get storageDry;
+
+  /// No description provided for @storageOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get storageOther;
 
   /// No description provided for @pantrySummary.
   ///
@@ -1605,8 +1716,7 @@ abstract class AppLocalizations {
   String get retry;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -1615,26 +1725,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
@@ -34,31 +35,22 @@ class ProbabilisticPantryTile extends StatelessWidget {
     return IngredientStatusCard(
       title: _capitalize(name),
       subtitle: isProbabilistic
-          ? t.pantryPredictionSubtitle(amount)
+          ? t.pantryUnsureSubtitle(amount)
           : amount,
       icon: isProbabilistic
-          ? Icons.auto_awesome_outlined
-          : Icons.inventory_2_outlined,
+          ? CupertinoIcons.question_circle
+          : CupertinoIcons.archivebox,
       statusLabel: isProbabilistic
-          ? t.pantryStatusPrediction
+          ? t.pantryStatusUnsure
           : t.pantryStatusReady,
       statusColor: statusColor,
       onTap: onTap,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isProbabilistic)
-            IconButton(
-              icon: const Icon(
-                Icons.check_circle_outline,
-                color: AppColors.success,
-              ),
-              onPressed: onConfirm,
-              tooltip: t.pantryConfirmAvailability,
-            ),
           if (onTap != null)
             Icon(
-              Icons.chevron_right,
+              CupertinoIcons.chevron_right,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
         ],
