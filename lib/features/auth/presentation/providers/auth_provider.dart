@@ -58,12 +58,32 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
           if (!mounted) return;
 
+          final rawReset = data?['lastQuotaReset'];
+          final lastReset = _dateTimeFromAny(rawReset);
+          var usage = data?['dailyAiUsage'] is int ? data!['dailyAiUsage'] as int : 0;
+
+          // Daily Reset Logic
+          final now = DateTime.now();
+          if (lastReset == null || 
+              lastReset.year != now.year || 
+              lastReset.month != now.month || 
+              lastReset.day != now.day) {
+            usage = 0;
+            unawaited(docRef.update({
+              'dailyAiUsage': 0,
+              'lastQuotaReset': FieldValue.serverTimestamp(),
+            }));
+          }
+
           final appUser = AppUser(
             id: user.uid,
             email: user.email ?? '',
             username: data?['username']?.toString() ?? '',
             displayName:
                 data?['displayName']?.toString() ?? user.displayName ?? '',
+            avatarUrl: data?['avatarUrl']?.toString() ?? user.photoURL,
+            dailyAiUsage: usage,
+            lastQuotaReset: lastReset,
           );
           state = AsyncData(appUser);
           unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
@@ -91,6 +111,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       'username': fallbackUsername.toLowerCase(),
       'displayName': user.displayName ?? fallbackUsername,
       'createdAt': FieldValue.serverTimestamp(),
+      'dailyAiUsage': 0,
+      'lastQuotaReset': FieldValue.serverTimestamp(),
     };
 
     await doc.set(payload);
@@ -135,6 +157,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         email: user.email ?? '',
         username: data?['username']?.toString() ?? '',
         displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
+        avatarUrl: data?['avatarUrl']?.toString() ?? user.photoURL,
+        dailyAiUsage: data?['dailyAiUsage'] is int ? data!['dailyAiUsage'] as int : 0,
+        lastQuotaReset: _dateTimeFromAny(data?['lastQuotaReset']),
       );
       state = AsyncData(appUser);
       unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
@@ -144,6 +169,61 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       _syncTask?.complete();
       _syncTask = null;
     }
+  }
+
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    state = const AsyncLoading();
+    try {
+      final uid = user.uid;
+
+      // 1. Delete Firestore data
+      await _firestore.collection('users').doc(uid).delete();
+      await _firestore.collection('users_public').doc(uid).delete();
+      await _firestore.collection('preferences').doc(uid).delete();
+      await _firestore.collection('shopping_lists').doc(uid).delete();
+      await _firestore.collection('pantry').doc(uid).delete();
+
+      // 2. Delete Auth account
+      await user.delete();
+
+      state = const AsyncData(null);
+    } catch (e, st) {
+      Logger.error('Account deletion error', e, st);
+      state = AsyncError(e, st);
+      rethrow;
+    }
+  }
+
+  DateTime? _dateTimeFromAny(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
+
+  Future<void> incrementAiUsage() async {
+    final user = state.value;
+    if (user == null) return;
+
+    final nextUsage = user.dailyAiUsage + 1;
+    await _firestore.collection('users').doc(user.id).update({
+      'dailyAiUsage': nextUsage,
+    });
+    
+    // Update local state for immediate feedback
+    state = AsyncData(AppUser(
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      dailyAiUsage: nextUsage,
+      lastQuotaReset: user.lastQuotaReset,
+    ));
   }
 
   @override

@@ -10,6 +10,7 @@ import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../providers/shopping_list_provider.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 
 class ShoppingListTabContent extends ConsumerStatefulWidget {
   const ShoppingListTabContent({super.key});
@@ -126,13 +127,20 @@ class _ShoppingListTabContentState
                   child: SearchBar(
                     controller: _searchController,
                     hintText: t.searchTitle,
-                    leading: const Icon(Icons.search),
+                    leading: Icon(
+                      CupertinoIcons.search,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     elevation: const WidgetStatePropertyAll(0),
                     onChanged: (value) => setState(() => _searchQuery = value),
                     trailing: [
                       if (_searchQuery.isNotEmpty)
                         IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
@@ -144,7 +152,10 @@ class _ShoppingListTabContentState
                 const SizedBox(width: AppSpacing.sm),
                 PopupMenuButton<String>(
                   initialValue: _groupBy,
-                  icon: const Icon(CupertinoIcons.slider_horizontal_3),
+                  icon: Icon(
+                    CupertinoIcons.slider_horizontal_3,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                   tooltip: t.pantryGroupBy,
                   onSelected: (v) => setState(() => _groupBy = v),
                   itemBuilder: (context) => [
@@ -297,6 +308,37 @@ class _ShoppingListTabContentState
   }
 }
 
+class _ShoppingBadge extends StatelessWidget {
+  const _ShoppingBadge({
+    required this.label,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ShoppingSummary extends StatelessWidget {
   const _ShoppingSummary({required this.items});
 
@@ -445,6 +487,7 @@ class _ShoppingItemTile extends ConsumerWidget {
       statusColor: statusColor,
       titleDecoration: item.isChecked ? TextDecoration.lineThrough : null,
       onTap: () => _showOptions(context, ref, t),
+      badge: _buildBadge(context, ref, t, item),
       trailing: Transform.scale(
         scale: 1.2,
         child: Checkbox.adaptive(
@@ -561,6 +604,35 @@ class _ShoppingItemTile extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  Widget? _buildBadge(BuildContext context, WidgetRef ref, AppLocalizations t, ShoppingListItem item) {
+    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+    final name = item.name.toLowerCase();
+
+    // Check for allergens
+    for (final allergy in personalization.allergies) {
+      if (name.contains(allergy.toLowerCase())) {
+        return _ShoppingBadge(
+          label: t.shoppingAllergenWarning(allergy),
+          color: Theme.of(context).colorScheme.error,
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+        );
+      }
+    }
+
+    // Check for essentials (based on cuisine)
+    for (final cuisine in personalization.cuisinePreferences) {
+      if (cuisine == 'Indonesian' && (name.contains('rice') || name.contains('shallot') || name.contains('chili'))) {
+        return _ShoppingBadge(
+          label: t.shoppingPersonalizedEssential,
+          color: Theme.of(context).colorScheme.primary,
+          icon: CupertinoIcons.sparkles,
+        );
+      }
+    }
+
+    return null;
   }
 }
 

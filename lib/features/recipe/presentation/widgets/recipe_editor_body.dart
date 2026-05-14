@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
 import 'editor_list_items.dart';
@@ -18,6 +20,8 @@ class RecipeEditorBody extends StatelessWidget {
     required this.steps,
     required this.isSaving,
     required this.unitOptions,
+    required this.imageUrls,
+    required this.tags,
     required this.onServingsChanged,
     required this.onAddIngredient,
     required this.onAddStep,
@@ -25,6 +29,10 @@ class RecipeEditorBody extends StatelessWidget {
     required this.onRemoveStep,
     required this.onEditIngredient,
     required this.onEditStep,
+    required this.onAddImage,
+    required this.onRemoveImage,
+    required this.onAddTag,
+    required this.onRemoveTag,
   });
   final GlobalKey<FormState> formKey;
   final TextEditingController titleController;
@@ -32,6 +40,8 @@ class RecipeEditorBody extends StatelessWidget {
   final int servings;
   final List<Ingredient> ingredients;
   final List<Step> steps;
+  final List<String> imageUrls;
+  final List<String> tags;
   final bool isSaving;
   final List<String> unitOptions;
   final ValueChanged<int> onServingsChanged;
@@ -41,6 +51,10 @@ class RecipeEditorBody extends StatelessWidget {
   final ValueChanged<int> onRemoveStep;
   final ValueChanged<int> onEditIngredient;
   final ValueChanged<int> onEditStep;
+  final VoidCallback onAddImage;
+  final ValueChanged<int> onRemoveImage;
+  final VoidCallback onAddTag;
+  final ValueChanged<int> onRemoveTag;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +67,13 @@ class RecipeEditorBody extends StatelessWidget {
         children: [
           EditorSectionHeader(title: t.recipeBasics),
           const SizedBox(height: AppSpacing.md),
+          _ImagePickerSection(
+            imageUrls: imageUrls,
+            onAdd: onAddImage,
+            onRemove: onRemoveImage,
+            t: t,
+          ),
+          const SizedBox(height: AppSpacing.lg),
           TextFormField(
             controller: titleController,
             textInputAction: TextInputAction.next,
@@ -89,6 +110,15 @@ class RecipeEditorBody extends StatelessWidget {
                     onServingsChanged(value);
                   },
           ),
+          const SizedBox(height: AppSpacing.md),
+          const EditorSectionHeader(title: 'Tags & Categories'),
+          const SizedBox(height: AppSpacing.base),
+          _TagsSection(
+            tags: tags,
+            onAdd: onAddTag,
+            onRemove: onRemoveTag,
+            t: t,
+          ),
           const SizedBox(height: AppSpacing.sectionSpacing),
           EditorSectionHeader(
             title: t.ingredients,
@@ -121,6 +151,145 @@ class RecipeEditorBody extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ImagePickerSection extends StatelessWidget {
+  const _ImagePickerSection({
+    required this.imageUrls,
+    required this.onAdd,
+    required this.onRemove,
+    required this.t,
+  });
+
+  final List<String> imageUrls;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+  final AppLocalizations t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ...imageUrls.asMap().entries.map((entry) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: Stack(
+                    children: [
+                      RecipeImage(
+                        url: entry.value,
+                        width: 100,
+                        height: 100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: GestureDetector(
+                          onTap: () => onRemove(entry.key),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.xmark,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              InkWell(
+                onTap: onAdd,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: theme.colorScheme.outlineVariant,
+                      style: BorderStyle.solid,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        CupertinoIcons.camera,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.saveIngredient.split(' ').first, // "Add"
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TagsSection extends StatelessWidget {
+  const _TagsSection({
+    required this.tags,
+    required this.onAdd,
+    required this.onRemove,
+    required this.t,
+  });
+
+  final List<String> tags;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+  final AppLocalizations t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            ...tags.asMap().entries.map((entry) => InputChip(
+                  label: Text(entry.value),
+                  onDeleted: () => onRemove(entry.key),
+                  deleteIconColor: theme.colorScheme.error,
+                )),
+            ActionChip(
+              avatar: const Icon(CupertinoIcons.add, size: 14),
+              label: Text(t.personalizationTitleSettings.split(' ').first), // "Tag"
+              onPressed: onAdd,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

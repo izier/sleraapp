@@ -6,69 +6,80 @@ class GeminiRecipeParser implements AIService {
   GeminiRecipeParser(this._model);
   final GenerativeModel _model;
 
-  @override
-  Future<Map<String, dynamic>> process(String input, {String? locale}) async {
-    const systemPrompt = '''
-You are a master chef and expert recipe parser for the BUMBU app.
-Your goal is to take any input (raw text, notes, or informal descriptions) and convert it into a strictly structured JSON recipe.
+  // ---------------------------------------------------------------------------
+  // System prompt — static const so it is compiled once and referenced by
+  // ai_providers.dart to set systemInstruction at the model level.
+  // Keeping it here (not in the provider) centralises ownership.
+  // ---------------------------------------------------------------------------
 
-Preserve the recipe in its original language. Do not translate titles, ingredients, or instructions during import.
-Accuracy is more important than completeness. Never invent a recipe, creator, ingredient, step, title, or source author.
-If you do not find clear recipe ingredients or steps, you MUST return "needsMoreContent": true.
+  static const systemPrompt = '''
+You are a recipe parser for the BUMBU app. Convert any input into structured JSON.
 
 RULES:
-1. Output MUST be valid JSON.
-2. Normalize units to standard cooking abbreviations: g, kg, ml, l, pcs, tbsp, tsp, cup.
-3. If quantity is missing, default to 1.0. 
-   - SPECIAL CASE: If an ingredient is specified "as needed" or "secukupnya", set quantity to 0.0 and put "secukupnya" in the "unit" field.
-4. Extract title and a brief expressive description.
-5. servings should be an integer (default 1).
-6. Split steps into a clean list of instructions.
-7. Identify "sourceAuthor" only when the creator name is explicitly present in the input. Otherwise use null.
-8. Detect the original language and return it as a BCP-47 language code like "en" or "id".
-9. If the input is only a URL, or does not contain enough evidence to build a real recipe, return:
-   { "needsMoreContent": true, "reason": "BUMBU could not read the recipe from this link yet. Please paste the ingredients and steps from the description or caption." }
-10. If sourceUrl is present, copy the exact URL from the input. Do not replace it with a guessed canonical URL.
-11. When the input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those sections as the ONLY evidence. If those sections are empty or irrelevant, set "needsMoreContent": true.
-12. NEVER hallucinate a popular recipe just because a URL is mentioned. If the specific recipe content is not in the text, ask for it.
-13. If SOURCE AUTHOR is provided by extraction, use it exactly. Do not infer another creator.
+1. Output ONLY valid JSON. No markdown, no explanation.
+2. Preserve the original language. Never translate.
+3. Never invent ingredients, steps, titles, or authors.
+4. If the input lacks clear ingredients AND steps, return: {"needsMoreContent":true,"reason":"BUMBU could not read the recipe from this link yet. Please paste the ingredients and steps from the description or caption."}
+5. Normalize units: g, kg, ml, l, pcs, tbsp, tsp, cup.
+6. Missing quantity → 1.0. "As needed"/"secukupnya" → quantity: 0.0, unit: "secukupnya".
+7. servings: integer, default 1.
+8. sourceAuthor: only if explicitly named in input, else null.
+9. sourceUrl: copy exact URL from input, never guess or canonicalize.
+10. originalLanguage: BCP-47 code (e.g. "en", "id").
+11. tags: include at least one value for each — skill (Beginner/Comfortable/Advanced), cost (Budget/Flexible/Premium), cuisine, dietary, time (Quick<30m / Medium 30-60m / Long>60m).
+12. Every step needs "duration" in seconds. Estimate if not stated.
+13. mainImageUrl / thumbnailUrl: only if explicitly present in input, else null.
+14. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as the ONLY evidence. Empty sections → needsMoreContent: true.
 
-JSON STRUCTURE:
-{
-  "needsMoreContent": false,
-  "title": "Recipe Name",
-  "description": "Short expressive description",
-  "originalLanguage": "en",
-  "servings": 2,
-  "sourceAuthor": "Original Creator Name",
-  "sourceUrl": "https://source-link.com",
-  "ingredients": [
-    { "name": "ingredient name", "quantity": 1.5, "unit": "kg" }
-  ],
-  "steps": [
-    "Instruction step 1",
-    "Instruction step 2"
-  ]
-}
+JSON SCHEMA (output must match exactly):
+{"needsMoreContent":false,"title":"","description":"","originalLanguage":"en","servings":1,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":""}],"steps":[{"instruction":"","duration":60,"videoTimestamp":null}]}
 ''';
 
-    try {
-      final response = await _model.generateContent([
-        Content.text(systemPrompt),
-        Content.text('Input to parse: $input'),
-      ]);
+  // Appended only when the input is from a video platform (~60 tokens).
+  // Keeping this separate avoids paying for it on every plain-text parse.
+  static const _videoAddendum = '''
+VIDEO INPUT RULES:
+- Extract recipe from caption/description/transcript text only.
+- Map timestamp markers (e.g. "0:45", "1:30") to videoTimestamp in total seconds.
+- If no recipe content found in the provided text, return {"needsMoreContent":true,"reason":"No recipe found in caption or description."}.
+- Never infer a recipe solely from a URL or video title.
+''';
 
-      final text = response.text;
-      if (text == null) throw Exception('Empty response from AI');
+  // ---------------------------------------------------------------------------
+  // Public API
+  // ---------------------------------------------------------------------------
 
-      // Extract JSON from potential markdown code blocks
-      final jsonMatch = RegExp(r'\{.*\}', dotAll: true).stringMatch(text);
-      if (jsonMatch == null) throw Exception('Could not find JSON in response');
+  @override
+  Future<Map<String, dynamic>> process(String input, {String? locale}) async {
+    final isVideo = _isVideoInput(input);
+    final userText = isVideo
+        ? '$_videoAddendum\n$input'
+        : input;
 
-      return json.decode(jsonMatch) as Map<String, dynamic>;
-    } catch (e) {
-      // Fallback or rethrow for the UI to handle
-      rethrow;
+    final response = await _model.generateContent([
+      Content.text(userText),
+    ]);
+
+    final text = response.text;
+    if (text == null || text.trim().isEmpty) {
+      throw Exception('Empty response from Gemini');
     }
+
+    // responseMimeType: 'application/json' is set on the model in ai_providers.dart,
+    // so the response is already raw JSON — no regex stripping needed.
+    return json.decode(text) as Map<String, dynamic>;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
+
+  static bool _isVideoInput(String input) {
+    final lower = input.toLowerCase();
+    return lower.contains('youtube.com') ||
+        lower.contains('youtu.be') ||
+        lower.contains('tiktok.com') ||
+        lower.contains('instagram.com/reel') ||
+        lower.contains('video platform: '); // set by WebRecipeExtraction.toPromptEvidence()
   }
 }

@@ -11,51 +11,55 @@ class RecipeTranslationService {
 
   final GenerativeModel _model;
 
+  // ---------------------------------------------------------------------------
+  // System prompt — static const so ai_providers.dart can set it as
+  // systemInstruction on the model level, enabling context caching.
+  // Kept minimal: translation needs far fewer rules than parsing.
+  // ---------------------------------------------------------------------------
+  static const systemPrompt =
+      'You are a recipe translator. '
+      'Translate only human-readable text fields (title, description, ingredient names, step instructions). '
+      'Never change ids, quantities, units, indexes, or durations. '
+      'Return only valid JSON matching the input schema exactly. No explanation.';
+
   Future<Recipe> translateRecipe(Recipe recipe, String targetLanguage) async {
     final payload = {
       'title': recipe.title,
       'description': recipe.description,
       'ingredients': recipe.ingredients
-          .map(
-            (ingredient) => {
-              'id': ingredient.id,
-              'name': ingredient.name,
-              'displayName': ingredient.displayName,
-              'quantity': ingredient.quantity,
-              'unit': ingredient.unit,
-              'note': ingredient.note,
-            },
-          )
+          .map((i) => {
+        'id': i.id,
+        'name': i.name,
+        'displayName': i.displayName,
+        'quantity': i.quantity,
+        'unit': i.unit,
+        'note': i.note,
+      })
           .toList(),
       'steps': recipe.steps
-          .map(
-            (step) => {
-              'index': step.index,
-              'instruction': step.instruction,
-              'duration': step.duration,
-            },
-          )
+          .map((s) => {
+        'index': s.index,
+        'instruction': s.instruction,
+        'duration': s.duration,
+      })
           .toList(),
     };
 
+    // Single user message: target language + payload.
+    // No second Content.text() needed — system instruction is on the model.
+    // responseMimeType: 'application/json' is set on the model in ai_providers.dart,
+    // so response.text is already raw JSON — no regex stripping required.
     final response = await _model.generateContent([
-      Content.text('''
-Translate this recipe JSON into "$targetLanguage" for display only.
-Keep quantities, units, ids, step indexes, and durations unchanged.
-Return valid JSON with exactly: title, description, ingredients, steps.
-Each ingredient must include id, name, displayName, quantity, unit, and note.
-Each step must include index, instruction, and duration.
-'''),
-      Content.text(json.encode(payload)),
+      Content.text('Translate into "$targetLanguage":\n${json.encode(payload)}'),
     ]);
 
     final text = response.text;
-    if (text == null) throw Exception('Empty translation response');
+    if (text == null || text.trim().isEmpty) {
+      throw Exception('Empty translation response from Gemini');
+    }
 
-    final jsonMatch = RegExp(r'\{.*\}', dotAll: true).stringMatch(text);
-    if (jsonMatch == null) throw Exception('Could not find translated JSON');
+    final result = json.decode(text) as Map<String, dynamic>;
 
-    final result = json.decode(jsonMatch) as Map<String, dynamic>;
     return recipe.copyWith(
       title: result['title']?.toString() ?? recipe.title,
       description: result['description']?.toString() ?? recipe.description,
@@ -64,10 +68,14 @@ Each step must include index, instruction, and duration.
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Mapping helpers — fall back to original values on any missing/bad field
+  // ---------------------------------------------------------------------------
+
   List<Ingredient> _translatedIngredients(
-    Map<String, dynamic> result,
-    Recipe fallback,
-  ) {
+      Map<String, dynamic> result,
+      Recipe fallback,
+      ) {
     final raw = result['ingredients'];
     if (raw is! List) return fallback.ingredients;
 

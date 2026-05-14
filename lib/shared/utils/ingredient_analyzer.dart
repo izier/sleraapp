@@ -18,7 +18,10 @@ class IngredientAnalyzer {
     if (_matches(lower, [
       'chicken', 'beef', 'pork', 'fish', 'salmon', 'tuna', 'shrimp', 'prawn',
       'meat', 'steak', 'egg', 'egg white', 'egg yolk', 'lamb', 'mutton',
-      'ayam', 'daging', 'sapi', 'ikan', 'telur', 'udang'
+      'turkey', 'duck', 'scallop', 'mussel', 'crab', 'lobster', 'tofu', 'tempeh',
+      'seitan', 'legume', 'lentil', 'chickpea', 'bean',
+      'ayam', 'daging', 'sapi', 'ikan', 'telur', 'udang', 'kambing', 'bebek',
+      'kepiting', 'cumi', 'tahu', 'tempe', 'kacang'
     ])) {
       return const IngredientAnalysis(
         category: 'Protein',
@@ -32,7 +35,11 @@ class IngredientAnalyzer {
       'tomato', 'onion', 'garlic', 'spinach', 'broccoli', 'carrot', 'potato',
       'apple', 'banana', 'orange', 'lemon', 'lime', 'berry', 'strawberry',
       'lettuce', 'cucumber', 'pepper', 'chili', 'ginger', 'herb', 'parsley',
-      'bawang', 'tomat', 'wortel', 'bayam', 'jeruk', 'cabai', 'jahe', 'sayur'
+      'cilantro', 'basil', 'mint', 'rosemary', 'thyme', 'kale', 'cabbage',
+      'cauliflower', 'eggplant', 'zucchini', 'mushroom', 'avocado', 'mango',
+      'pineapple', 'grape', 'watermelon', 'melon', 'pear', 'peach', 'plum',
+      'bawang', 'tomat', 'wortel', 'bayam', 'jeruk', 'cabai', 'jahe', 'sayur',
+      'kentang', 'timun', 'terong', 'jamur', 'mangga', 'nanas', 'anggur', 'semangka'
     ])) {
       return const IngredientAnalysis(
         category: 'Produce',
@@ -41,10 +48,12 @@ class IngredientAnalyzer {
       );
     }
 
-    // 3. Dairy
+    // 3. Dairy & Alternatives
     if (_matches(lower, [
-      'milk', 'cheese', 'yogurt', 'butter', 'cream', 'sour cream',
-      'susu', 'keju', 'mentega', 'krim'
+      'milk', 'cheese', 'yogurt', 'butter', 'cream', 'sour cream', 'mayonnaise',
+      'parmesan', 'mozzarella', 'cheddar', 'feta', 'ricotta', 'margarine',
+      'almond milk', 'soy milk', 'oat milk', 'coconut milk', 'tofu', 'tempeh',
+      'susu', 'keju', 'mentega', 'krim', 'mayones', 'margarin', 'tahu', 'tempe', 'santan'
     ])) {
       return const IngredientAnalysis(
         category: 'Dairy',
@@ -53,17 +62,46 @@ class IngredientAnalyzer {
       );
     }
 
-    // 4. Pantry (Dry Goods, Oils, Spices)
+    // 4. Pantry (Dry Goods, Grains, Oils)
     if (_matches(lower, [
       'rice', 'flour', 'sugar', 'salt', 'pepper', 'oil', 'vinegar', 'honey',
-      'pasta', 'noodle', 'soy sauce', 'sauce', 'ketchup', 'spice', 'powder',
-      'oregano', 'cumin', 'cinnamon', 'basil', 'coffee', 'tea',
-      'beras', 'tepung', 'gula', 'garam', 'minyak', 'cuka', 'madu', 'mie', 'kopi', 'teh'
+      'pasta', 'noodle', 'soy sauce', 'sauce', 'ketchup', 'wheat', 'corn',
+      'oat', 'quinoa', 'couscous', 'bread', 'tortilla', 'cracker', 'chip',
+      'nut', 'seed', 'almond', 'walnut', 'cashew',
+      'beras', 'tepung', 'gula', 'garam', 'minyak', 'cuka', 'madu', 'mie', 
+      'gandum', 'jagung', 'roti', 'kerupuk', 'kacang', 'kecap', 'saus'
     ])) {
       return const IngredientAnalysis(
         category: 'Pantry',
         storageType: 'Dry',
         shelfLifeDays: 365,
+      );
+    }
+
+    // 5. Spices & Seasonings (Bumbu)
+    if (_matches(lower, [
+      'spice', 'powder', 'oregano', 'cumin', 'cinnamon', 'basil', 'mustard', 
+      'paprika', 'turmeric', 'coriander', 'cardamom', 'clove', 'nutmeg', 
+      'star anise', 'vanilla', 'yeast', 'baking soda', 'baking powder',
+      'kunyit', 'ketumbar', 'cengkeh', 'pala', 'lengkuas', 'jahe', 'kemiri', 
+      'terasi', 'penyedap', 'garam', 'merica', 'ketumbar', 'jinten', 'kayu manis'
+    ])) {
+      return const IngredientAnalysis(
+        category: 'Pantry',
+        storageType: 'Dry',
+        shelfLifeDays: 730,
+      );
+    }
+
+    // 6. Beverages
+    if (_matches(lower, [
+      'coffee', 'tea', 'juice', 'soda', 'water', 'wine', 'beer', 'syrup',
+      'kopi', 'teh', 'jus', 'air', 'sirup'
+    ])) {
+      return const IngredientAnalysis(
+        category: 'Beverages',
+        storageType: 'Pantry',
+        shelfLifeDays: 180,
       );
     }
 

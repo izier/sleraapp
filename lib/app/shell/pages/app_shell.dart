@@ -9,7 +9,9 @@ import '../../../l10n/app_localizations.dart';
 import '../../router/route_names.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
 import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
+import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../shared/providers/shared_intent_provider.dart';
+import '../../../services/firebase/notification_service.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -23,17 +25,27 @@ class AppShell extends ConsumerWidget {
     );
   }
 
+  void _showImportSheet(BuildContext context, WidgetRef ref, String url) {
+    if (ref.read(isImportSheetVisibleProvider)) return;
+
+    ref.read(isImportSheetVisibleProvider.notifier).state = true;
+    RecipeImportSheet.show(context, initialInput: url).then((_) {
+      ref.read(isImportSheetVisibleProvider.notifier).state = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider);
     final dismissedUserId = ref.watch(personalizationDismissedUserProvider);
+    final notificationCount = ref.watch(notificationCountProvider);
 
     // Listen for shared links
     ref.listen(sharedIntentProvider, (previous, next) {
       final url = next.value;
       if (url != null && url.isNotEmpty) {
-        RecipeImportSheet.show(context, initialInput: url);
+        _showImportSheet(context, ref, url);
       }
     });
 
@@ -41,7 +53,7 @@ class AppShell extends ConsumerWidget {
     ref.listen(initialSharedIntentProvider, (previous, next) {
       final url = next.value;
       if (url != null && url.isNotEmpty) {
-        RecipeImportSheet.show(context, initialInput: url);
+        _showImportSheet(context, ref, url);
       }
     });
 
@@ -72,8 +84,16 @@ class AppShell extends ConsumerWidget {
             label: t.kitchen,
           ),
           BottomNavigationBarItem(
-            icon: const Icon(CupertinoIcons.rectangle_stack),
-            activeIcon: const Icon(CupertinoIcons.rectangle_stack_fill),
+            icon: Badge.count(
+              count: notificationCount,
+              isLabelVisible: notificationCount > 0,
+              child: const Icon(CupertinoIcons.rectangle_stack),
+            ),
+            activeIcon: Badge.count(
+              count: notificationCount,
+              isLabelVisible: notificationCount > 0,
+              child: const Icon(CupertinoIcons.rectangle_stack_fill),
+            ),
             label: t.activity,
           ),
           BottomNavigationBarItem(

@@ -6,9 +6,15 @@ class AppUser extends Entity {
     required this.email,
     this.username = '',
     this.displayName = '',
+    this.avatarUrl,
+    this.dailyAiUsage = 0,
+    this.lastQuotaReset,
   });
   final String id;
   final String email;
   final String username;
   final String displayName;
+  final String? avatarUrl;
+  final int dailyAiUsage;
+  final DateTime? lastQuotaReset;
 }

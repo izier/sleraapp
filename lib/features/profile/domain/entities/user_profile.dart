@@ -4,6 +4,7 @@ class UserProfile {
     required this.email,
     required this.username,
     required this.displayName,
+    this.avatarUrl,
   });
 
   factory UserProfile.fromMap(String id, Map<String, dynamic> map) {
@@ -16,10 +17,12 @@ class UserProfile {
       displayName: map['displayName']?.toString().trim().isNotEmpty == true
           ? map['displayName'].toString()
           : username,
+      avatarUrl: map['avatarUrl']?.toString(),
     );
   }
   final String id;
   final String email;
   final String username;
   final String displayName;
+  final String? avatarUrl;
 }

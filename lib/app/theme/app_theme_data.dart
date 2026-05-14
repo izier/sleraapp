@@ -694,6 +694,8 @@ ThemeData get appDarkTheme {
       inversePrimary: AppColors.primaryDark,
     ),
 
+    iconTheme: const IconThemeData(color: AppColors.textPrimaryDark, size: 24),
+
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.bgDark,
       foregroundColor: AppColors.textPrimaryDark,
@@ -813,7 +815,6 @@ ThemeData get appDarkTheme {
       ),
     ),
 
-    // ── Search Bar (Dark) ─────────────────────────────────────────────────
     searchBarTheme: SearchBarThemeData(
       backgroundColor: WidgetStateProperty.all(AppColors.surfaceAltDark),
       elevation: WidgetStateProperty.all(0),
@@ -828,6 +829,17 @@ ThemeData get appDarkTheme {
       ),
       padding: WidgetStateProperty.all(
         const EdgeInsets.symmetric(horizontal: 18),
+      ),
+    ),
+
+    // ── Popup Menu (Dark) ─────────────────────────────────────────────────
+    popupMenuTheme: PopupMenuThemeData(
+      color: AppColors.surfaceAltDark,
+      elevation: 8,
+      shadowColor: Colors.black,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      textStyle: AppTypography.bodyMedium.copyWith(
+        color: AppColors.textPrimaryDark,
       ),
     ),
 

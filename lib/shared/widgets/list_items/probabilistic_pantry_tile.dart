@@ -13,6 +13,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
     this.confidence = 1.0,
     this.onTap,
     this.onConfirm,
+    this.badge,
   });
 
   final String name;
@@ -20,6 +21,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
   final double confidence;
   final VoidCallback? onTap;
   final VoidCallback? onConfirm;
+  final Widget? badge;
 
   String _capitalize(String value) {
     if (value.isEmpty) return value;
@@ -45,6 +47,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
           : t.pantryStatusReady,
       statusColor: statusColor,
       onTap: onTap,
+      badge: badge,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

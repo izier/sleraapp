@@ -17,6 +17,12 @@ class Recipe {
     this.sourceUrl,
     this.sourceAuthor,
     required this.originalLanguage,
+    this.tags = const [],
+    this.imageUrls = const [],
+    this.videoUrl,
+    this.mainImageUrl,
+    this.thumbnailUrl,
+    this.translations = const {},
   });
   final String id;
   final String title;
@@ -30,6 +36,12 @@ class Recipe {
   final String? sourceUrl;
   final String? sourceAuthor;
   final String originalLanguage;
+  final List<String> tags;
+  final List<String> imageUrls;
+  final String? videoUrl;
+  final String? mainImageUrl;
+  final String? thumbnailUrl;
+  final Map<String, dynamic> translations;
 
   Recipe copyWith({
     String? id,
@@ -44,6 +56,12 @@ class Recipe {
     String? sourceUrl,
     String? sourceAuthor,
     String? originalLanguage,
+    List<String>? tags,
+    List<String>? imageUrls,
+    String? videoUrl,
+    String? mainImageUrl,
+    String? thumbnailUrl,
+    Map<String, dynamic>? translations,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -58,6 +76,12 @@ class Recipe {
       sourceUrl: sourceUrl ?? this.sourceUrl,
       sourceAuthor: sourceAuthor ?? this.sourceAuthor,
       originalLanguage: originalLanguage ?? this.originalLanguage,
+      tags: tags ?? this.tags,
+      imageUrls: imageUrls ?? this.imageUrls,
+      videoUrl: videoUrl ?? this.videoUrl,
+      mainImageUrl: mainImageUrl ?? this.mainImageUrl,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      translations: translations ?? this.translations,
     );
   }
 }

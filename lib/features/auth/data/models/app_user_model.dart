@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/app_user.dart';
 
 class AppUserModel extends AppUser {
@@ -6,6 +7,9 @@ class AppUserModel extends AppUser {
     required super.email,
     super.username,
     super.displayName,
+    super.avatarUrl,
+    super.dailyAiUsage = 0,
+    super.lastQuotaReset,
   });
 
   factory AppUserModel.fromFirebaseUser(dynamic user) {
@@ -14,6 +18,9 @@ class AppUserModel extends AppUser {
       email: user.email ?? '',
       username: '',
       displayName: user.displayName ?? '',
+      avatarUrl: user.photoURL,
+      dailyAiUsage: 0,
+      lastQuotaReset: DateTime.now(),
     );
   }
 
@@ -23,6 +30,19 @@ class AppUserModel extends AppUser {
       email: map['email']?.toString() ?? '',
       username: map['username']?.toString() ?? '',
       displayName: map['displayName']?.toString() ?? '',
+      avatarUrl: map['avatarUrl']?.toString(),
+      dailyAiUsage: map['dailyAiUsage'] is int ? map['dailyAiUsage'] as int : 0,
+      lastQuotaReset: _dateTimeFromMap(map['lastQuotaReset']),
     );
+  }
+
+  static DateTime? _dateTimeFromMap(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is Timestamp) return value.toDate();
+    if (value is String) {
+      return DateTime.tryParse(value);
+    }
+    return null;
   }
 }

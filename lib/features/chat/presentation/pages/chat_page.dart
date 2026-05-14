@@ -1,37 +1,23 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../providers/chat_provider.dart';
 
-class ChatPage extends StatelessWidget {
+class ChatPage extends ConsumerWidget {
   const ChatPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-
-    // Mock chats
-    final chats = [
-      _ChatItem(
-        name: 'Chef Gordon',
-        lastMessage: 'Your risotto technique is improving!',
-        time: '9:41 AM',
-        unreadCount: 1,
-      ),
-      _ChatItem(
-        name: 'Jamie Oliver',
-        lastMessage: 'A lovely bit of olive oil will do.',
-        time: 'Yesterday',
-      ),
-      _ChatItem(
-        name: 'Nigella Lawson',
-        lastMessage: 'The chocolate cake was divine.',
-        time: 'Monday',
-      ),
-    ];
+    final roomsAsync = ref.watch(chatRoomsProvider);
+    final currentUser = ref.watch(authStateProvider).value;
 
     return Scaffold(
       body: CustomScrollView(
@@ -44,107 +30,99 @@ class ChatPage extends StatelessWidget {
             actions: [
               IconButton(
                 icon: const Icon(CupertinoIcons.square_pencil),
-                onPressed: () {},
+                onPressed: () {
+                  // TODO: New Chat
+                },
               ),
             ],
           ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.lg,
-              FloatingNavBar.totalHeight(context),
-            ),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final chat = chats[index];
-                return Column(
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        radius: 28,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
-                        child: Text(chat.name[0]),
-                      ),
-                      title: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              chat.name,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            chat.time,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
+          roomsAsync.when(
+            data: (rooms) => SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                FloatingNavBar.totalHeight(context),
+              ),
+              sliver: rooms.isEmpty
+                  ? const SliverFillRemaining(
+                      child: Center(child: Text('No messages yet.')),
+                    )
+                  : SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final room = rooms[index];
+                        final otherParticipantId = room.participantIds.firstWhere(
+                          (id) => id != currentUser?.id,
+                          orElse: () => '',
+                        );
+                        final otherParticipantName = room.participantNames[otherParticipantId] ?? 'Unknown';
+
+                        return Column(
                           children: [
-                            Expanded(
-                              child: Text(
-                                chat.lastMessage,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                radius: 28,
+                                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                                child: Text(otherParticipantName[0]),
                               ),
-                            ),
-                            if (chat.unreadCount > 0)
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      otherParticipantName,
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  if (room.lastMessageTime != null)
+                                    Text(
+                                      _formatTime(room.lastMessageTime!),
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  '${chat.unreadCount}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onPrimary,
-                                    fontWeight: FontWeight.bold,
+                                  room.lastMessage ?? 'No messages yet',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
+                              onTap: () {
+                                // TODO: Go to room
+                              },
+                            ),
+                            if (index < rooms.length - 1)
+                              Divider(
+                                indent: 72,
+                                color: theme.colorScheme.outlineVariant,
+                              ),
                           ],
-                        ),
-                      ),
-                      onTap: () {},
+                        );
+                      }, childCount: rooms.length),
                     ),
-                    if (index < chats.length - 1)
-                      Divider(
-                        indent: 72,
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                  ],
-                );
-              }, childCount: chats.length),
+            ),
+            loading: () => const SliverFillRemaining(
+              child: Center(child: AppleLoadingIndicator()),
+            ),
+            error: (e, _) => SliverFillRemaining(
+              child: Center(child: Text(e.toString())),
             ),
           ),
         ],
       ),
     );
   }
-}
 
-class _ChatItem {
-  _ChatItem({
-    required this.name,
-    required this.lastMessage,
-    required this.time,
-    this.unreadCount = 0,
-  });
-  final String name;
-  final String lastMessage;
-  final String time;
-  final int unreadCount;
+  String _formatTime(DateTime dt) {
+    return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+  }
 }

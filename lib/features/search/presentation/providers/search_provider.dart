@@ -6,6 +6,7 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 
 /// Current search query - using StateProvider (Legacy)
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -55,10 +56,10 @@ final filteredUsersProvider = Provider<AsyncValue<List<UserProfile>>>((ref) {
 /// Recipe search results provider
 final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
   final query = ref.watch(debouncedQueryProvider).toLowerCase().trim();
+  final personalizationAsync = ref.watch(personalizationProvider);
+
   if (query.isEmpty) return [];
 
-  // In a real production app, you'd use a dedicated search service.
-  // For this demonstration, we query Firestore.
   final snapshot = await FirebaseFirestore.instance
       .collection('recipes')
       .orderBy('createdAt', descending: true)
@@ -69,11 +70,56 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
       .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
       .toList();
 
-  return allRecipes.where((recipe) {
-    final haystack =
-        '${recipe.title} ${recipe.description} '
-                '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
-            .toLowerCase();
-    return haystack.contains(query);
-  }).toList();
+  final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+
+  // Filter and score recipes based on personalization
+  final scoredRecipes = allRecipes.map((recipe) {
+    var score = 0.0;
+    var isFiltered = false;
+
+    final title = recipe.title.toLowerCase();
+    final description = recipe.description.toLowerCase();
+    final ingredients = recipe.ingredients.map((e) => e.name.toLowerCase()).join(' ');
+    final haystack = '$title $description $ingredients';
+
+    // Check for allergens and prohibitions (Filtering)
+    for (final allergy in personalization.allergies) {
+      if (haystack.contains(allergy.toLowerCase())) {
+        isFiltered = true;
+        break;
+      }
+    }
+
+    if (!isFiltered) {
+      for (final prohibition in personalization.foodProhibitions) {
+        if (haystack.contains(prohibition.toLowerCase())) {
+          isFiltered = true;
+          break;
+        }
+      }
+    }
+
+    if (isFiltered) return (recipe: recipe, score: -1.0);
+
+    // Scoring based on cuisine preferences
+    for (final cuisine in personalization.cuisinePreferences) {
+      if (haystack.contains(cuisine.toLowerCase())) {
+        score += 10.0;
+      }
+    }
+
+    // Keyword match score (basic relevance)
+    if (query.isNotEmpty) {
+      if (title.contains(query)) score += 5.0;
+      if (description.contains(query)) score += 2.0;
+      if (ingredients.contains(query)) score += 1.0;
+    }
+
+    return (recipe: recipe, score: score);
+  }).where((r) => r.score >= 0).toList();
+
+  // Sort by score descending
+  scoredRecipes.sort((a, b) => b.score.compareTo(a.score));
+
+  return scoredRecipes.map((r) => r.recipe).toList();
 });

@@ -22,10 +22,15 @@ class RecipeRepositoryImpl implements RecipeRepository {
       sourceUrl: recipe.sourceUrl,
       sourceAuthor: recipe.sourceAuthor,
       originalLanguage: recipe.originalLanguage,
+      tags: recipe.tags,
+      imageUrls: recipe.imageUrls,
+      videoUrl: recipe.videoUrl,
+      mainImageUrl: recipe.mainImageUrl,
+      thumbnailUrl: recipe.thumbnailUrl,
     );
 
-    final id = await remote.createRecipe(model); // ✅ MUST assign
-    return id; // ✅ MUST return
+    final id = await remote.createRecipe(model);
+    return id;
   }
 
   @override
@@ -43,6 +48,11 @@ class RecipeRepositoryImpl implements RecipeRepository {
       sourceUrl: recipe.sourceUrl,
       sourceAuthor: recipe.sourceAuthor,
       originalLanguage: recipe.originalLanguage,
+      tags: recipe.tags,
+      imageUrls: recipe.imageUrls,
+      videoUrl: recipe.videoUrl,
+      mainImageUrl: recipe.mainImageUrl,
+      thumbnailUrl: recipe.thumbnailUrl,
     );
 
     await remote.updateRecipe(model);

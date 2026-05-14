@@ -772,6 +772,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dietaryHalal => 'Halal';
 
   @override
+  String get dietaryKeto => 'Keto';
+
+  @override
+  String get dietaryPaleo => 'Paleo';
+
+  @override
+  String get dietaryMediterranean => 'Mediterranean';
+
+  @override
+  String get dietaryKosher => 'Kosher';
+
+  @override
+  String get dietaryJain => 'Jain';
+
+  @override
+  String get dietaryPescetarian => 'Pescetarian';
+
+  @override
   String get prohibitionPork => 'Pork';
 
   @override
@@ -788,6 +806,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prohibitionGluten => 'Gluten';
+
+  @override
+  String get prohibitionMeat => 'Meat';
+
+  @override
+  String get prohibitionPoultry => 'Poultry';
+
+  @override
+  String get prohibitionSugar => 'Added Sugar';
 
   @override
   String get allergyPeanuts => 'Peanuts';
@@ -808,6 +835,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allergySesame => 'Sesame';
 
   @override
+  String get allergyMustard => 'Mustard';
+
+  @override
+  String get allergyCelery => 'Celery';
+
+  @override
+  String get allergyLupin => 'Lupin';
+
+  @override
+  String get allergySulphites => 'Sulphites';
+
+  @override
   String get cuisineIndonesian => 'Indonesian';
 
   @override
@@ -821,6 +860,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cuisineMiddleEastern => 'Middle Eastern';
+
+  @override
+  String get cuisineMexican => 'Mexican';
+
+  @override
+  String get cuisineIndian => 'Indian';
+
+  @override
+  String get cuisineFrench => 'French';
+
+  @override
+  String get cuisineChinese => 'Chinese';
+
+  @override
+  String get cuisineThai => 'Thai';
+
+  @override
+  String get cuisineVietnamese => 'Vietnamese';
+
+  @override
+  String get cuisineMediterranean => 'Mediterranean';
+
+  @override
+  String get cuisineAfrican => 'African';
+
+  @override
+  String get cuisineAmerican => 'American';
 
   @override
   String get cuisineQuickMeals => 'Quick meals';
@@ -845,4 +911,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
+
+  @override
+  String get personalizationWarningTitle => 'Personalization Alert';
+
+  @override
+  String containsAllergen(Object allergens) {
+    return 'This recipe may contain ingredients you are allergic to: $allergens';
+  }
+
+  @override
+  String containsProhibition(Object prohibitions) {
+    return 'This recipe may contain prohibited ingredients: $prohibitions';
+  }
+
+  @override
+  String pantryAllergenWarning(Object name) {
+    return 'Allergy Alert: $name';
+  }
+
+  @override
+  String get pantryPersonalizedStaple => 'Your kitchen staple';
+
+  @override
+  String get shoppingPersonalizedEssential => 'Recommended essential based on your preferences';
+
+  @override
+  String shoppingAllergenWarning(Object name) {
+    return 'Warning: $name matches your allergies';
+  }
+
+  @override
+  String get deleteAccount => 'Delete Account';
+
+  @override
+  String get deleteAccountConfirmation => 'Are you sure you want to delete your account? This action is permanent and all your data (recipes, pantry, history) will be lost forever.';
+
+  @override
+  String get deleteAccountSuccess => 'Your account has been successfully deleted.';
 }

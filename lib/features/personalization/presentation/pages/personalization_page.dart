@@ -37,6 +37,12 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     'High protein',
     'Low carb',
     'Halal',
+    'Keto',
+    'Paleo',
+    'Mediterranean',
+    'Kosher',
+    'Jain',
+    'Pescetarian',
   ];
 
   static const _prohibitionOptions = [
@@ -46,6 +52,9 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     'Shellfish',
     'Dairy',
     'Gluten',
+    'Meat',
+    'Poultry',
+    'Added Sugar',
   ];
 
   static const _allergyOptions = [
@@ -55,6 +64,10 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     'Soy',
     'Seafood',
     'Sesame',
+    'Mustard',
+    'Celery',
+    'Lupin',
+    'Sulphites',
   ];
 
   static const _cuisineOptions = [
@@ -63,6 +76,15 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     'Korean',
     'Italian',
     'Middle Eastern',
+    'Mexican',
+    'Indian',
+    'French',
+    'Chinese',
+    'Thai',
+    'Vietnamese',
+    'Mediterranean',
+    'African',
+    'American',
     'Quick meals',
   ];
 
@@ -82,6 +104,12 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
       'High protein': t.dietaryHighProtein,
       'Low carb': t.dietaryLowCarb,
       'Halal': t.dietaryHalal,
+      'Keto': t.dietaryKeto,
+      'Paleo': t.dietaryPaleo,
+      'Mediterranean': t.dietaryMediterranean,
+      'Kosher': t.dietaryKosher,
+      'Jain': t.dietaryJain,
+      'Pescetarian': t.dietaryPescetarian,
     };
 
     final Map<String, String> prohibitionLabels = {
@@ -91,6 +119,9 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
       'Shellfish': t.prohibitionShellfish,
       'Dairy': t.prohibitionDairy,
       'Gluten': t.prohibitionGluten,
+      'Meat': t.prohibitionMeat,
+      'Poultry': t.prohibitionPoultry,
+      'Added Sugar': t.prohibitionSugar,
     };
 
     final Map<String, String> allergyLabels = {
@@ -100,6 +131,10 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
       'Soy': t.allergySoy,
       'Seafood': t.allergySeafood,
       'Sesame': t.allergySesame,
+      'Mustard': t.allergyMustard,
+      'Celery': t.allergyCelery,
+      'Lupin': t.allergyLupin,
+      'Sulphites': t.allergySulphites,
     };
 
     final Map<String, String> cuisineLabels = {
@@ -108,6 +143,15 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
       'Korean': t.cuisineKorean,
       'Italian': t.cuisineItalian,
       'Middle Eastern': t.cuisineMiddleEastern,
+      'Mexican': t.cuisineMexican,
+      'Indian': t.cuisineIndian,
+      'French': t.cuisineFrench,
+      'Chinese': t.cuisineChinese,
+      'Thai': t.cuisineThai,
+      'Vietnamese': t.cuisineVietnamese,
+      'Mediterranean': t.cuisineMediterranean,
+      'African': t.cuisineAfrican,
+      'American': t.cuisineAmerican,
       'Quick meals': t.cuisineQuickMeals,
     };
 

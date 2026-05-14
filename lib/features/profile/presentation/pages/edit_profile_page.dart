@@ -1,13 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
@@ -20,6 +24,8 @@ class EditProfilePage extends ConsumerStatefulWidget {
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   final _usernameController = TextEditingController();
   final _displayNameController = TextEditingController();
+  final _picker = ImagePicker();
+  String? _localAvatarPath;
 
   String? _usernameError;
   var _saving = false;
@@ -78,7 +84,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             title: Text(t.editProfile),
             actions: [
               TextButton(
-                onPressed: _saving ? null : () => _save(context, user.id),
+                onPressed: _saving ? null : () => _save(context, user.id, user.avatarUrl),
                 child: Text(t.save),
               ),
             ],
@@ -92,6 +98,33 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
+                Center(
+                  child: Stack(
+                    children: [
+                      UserAvatar(url: _localAvatarPath ?? user.avatarUrl, radius: 50),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: InkWell(
+                          onTap: _pickAvatar,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.camera_fill,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: _displayNameController,
                   textInputAction: TextInputAction.next,
@@ -120,7 +153,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     );
   }
 
-  Future<void> _save(BuildContext context, String uid) async {
+  Future<void> _pickAvatar() async {
+    final image = await _picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      setState(() => _localAvatarPath = image.path);
+    }
+  }
+
+  Future<void> _save(BuildContext context, String uid, String? currentAvatarUrl) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final username = _usernameController.text.trim().toLowerCase();
@@ -149,16 +189,28 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         return;
       }
 
+      String? avatarUrl = currentAvatarUrl;
+      if (_localAvatarPath != null) {
+        avatarUrl = await ref.read(storageServiceProvider).uploadAvatar(
+          userId: uid,
+          filePath: _localAvatarPath!,
+        );
+      }
+
       final resolvedDisplay = displayName.isEmpty ? username : displayName;
 
       await FirebaseFirestore.instance.collection('users').doc(uid).update({
         'username': username,
         'displayName': resolvedDisplay,
+        'avatarUrl': avatarUrl,
       });
 
       final authUser = FirebaseAuth.instance.currentUser;
       if (authUser != null) {
         await authUser.updateDisplayName(resolvedDisplay);
+        if (avatarUrl != null) {
+          await authUser.updatePhotoURL(avatarUrl);
+        }
       }
 
       await UsersPublicSync.mergeFields(
@@ -166,6 +218,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         username: username,
         displayName: resolvedDisplay,
         email: authUser?.email ?? '',
+        avatarUrl: avatarUrl,
       );
 
       await ref.read(authStateProvider.notifier).refreshProfile();

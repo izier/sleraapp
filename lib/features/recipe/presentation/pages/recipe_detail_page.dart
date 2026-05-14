@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/utils/uri_helper.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -18,6 +19,9 @@ import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/recipe.dart';
 import '../providers/recipe_provider.dart';
 import '../providers/recipe_translation_provider.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 
 class RecipeDetailPage extends ConsumerStatefulWidget {
   const RecipeDetailPage({super.key, required this.id});
@@ -25,6 +29,72 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<RecipeDetailPage> createState() => _RecipeDetailPageState();
+}
+
+class _DetailTagChip extends StatelessWidget {
+  const _DetailTagChip({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.secondary.withValues(alpha: 0.1)),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _PersonalizationWarning extends StatelessWidget {
+  const _PersonalizationWarning({
+    required this.icon,
+    required this.color,
+    required this.message,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
@@ -66,7 +136,27 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     );
 
     final translationState = ref.watch(recipeTranslationProvider(widget.id));
+    final personalizationAsync = ref.watch(personalizationProvider);
+    final authorAsync = recipe != null ? ref.watch(userProfileProvider(recipe.authorId)) : const AsyncValue.loading();
     final canEditRecipe = recipe != null && currentUser?.id == recipe.authorId;
+
+    final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+    final List<String> matchedAllergens = [];
+    final List<String> matchedProhibitions = [];
+
+    if (recipe != null) {
+      final haystack = '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'.toLowerCase();
+      for (final allergy in personalization.allergies) {
+        if (haystack.contains(allergy.toLowerCase())) {
+          matchedAllergens.add(allergy);
+        }
+      }
+      for (final prohibition in personalization.foodProhibitions) {
+        if (haystack.contains(prohibition.toLowerCase())) {
+          matchedProhibitions.add(prohibition);
+        }
+      }
+    }
 
     return Scaffold(
       body: state.when(
@@ -139,6 +229,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 surfaceTintColor: theme.colorScheme.surface,
                 scrolledUnderElevation: 3.0,
+                expandedHeight: 280,
+                flexibleSpace: FlexibleSpaceBar(
+                  background: recipe.mainImageUrl != null || recipe.imageUrls.isNotEmpty
+                      ? RecipeImage(
+                          url: recipe.mainImageUrl ?? recipe.imageUrls.first,
+                          borderRadius: BorderRadius.zero,
+                        )
+                      : null,
+                ),
                 title: Text(displayRecipe.title),
                 actions: [
                   if (canTranslate)
@@ -248,6 +347,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         ),
                       ],
                     ),
+                  IconButton(
+                    tooltip: t.cookingMode,
+                    onPressed: () => context.push(RouteNames.cooking, extra: recipe),
+                    icon: const Icon(CupertinoIcons.flame),
+                  ),
                 ],
               ),
               SliverToBoxAdapter(
@@ -259,6 +363,22 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (matchedAllergens.isNotEmpty) ...[
+                        _PersonalizationWarning(
+                          icon: CupertinoIcons.exclamationmark_octagon_fill,
+                          color: theme.colorScheme.error,
+                          message: t.containsAllergen(matchedAllergens.join(', ')),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (matchedProhibitions.isNotEmpty) ...[
+                        _PersonalizationWarning(
+                          icon: CupertinoIcons.info_circle_fill,
+                          color: theme.colorScheme.tertiary,
+                          message: t.containsProhibition(matchedProhibitions.join(', ')),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       if (translationState.isTranslating) ...[
                         AppleLoadingOverlay(message: t.translatingRecipe),
                         const SizedBox(height: AppSpacing.md),
@@ -272,6 +392,37 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
+                      ] else if (recipe.authorId != 'external_source') ...[
+                        authorAsync.when(
+                          data: (author) => author != null
+                              ? Padding(
+                                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                  child: InkWell(
+                                    onTap: () => context.push(RouteNames.userProfilePath(author.id)),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          UserAvatar(url: author.avatarUrl, radius: 12),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            t.byAuthor(author.displayName),
+                                            style: theme.textTheme.titleSmall?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                          loading: () => const SizedBox.shrink(),
+                          error: (_, _) => const SizedBox.shrink(),
+                        ),
                       ],
                       if (recipe.sourceUrl != null) ...[
                         InkWell(
@@ -300,6 +451,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               ),
                             ],
                           ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (recipe.tags.isNotEmpty) ...[
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: recipe.tags.map((tag) => _DetailTagChip(label: tag)).toList(),
                         ),
                         const SizedBox(height: AppSpacing.sm),
                       ],

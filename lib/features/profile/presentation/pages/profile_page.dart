@@ -14,6 +14,7 @@ import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../providers/social_provider.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -185,10 +186,7 @@ class _ProfileHeader extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Row(
         children: [
-          const CircleAvatar(
-            radius: 36,
-            child: Icon(CupertinoIcons.person_fill, size: 34),
-          ),
+          UserAvatar(url: user.avatarUrl, radius: 36),
           const SizedBox(width: AppSpacing.base),
           Expanded(
             child: Column(

@@ -15,6 +15,7 @@ class IngredientStatusCard extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.titleDecoration,
+    this.badge,
   });
 
   final String title;
@@ -25,6 +26,7 @@ class IngredientStatusCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
   final TextDecoration? titleDecoration;
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -37,66 +39,76 @@ class IngredientStatusCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: appTheme.cardColor,
-          borderRadius: AppRadius.cardRadius,
-          border: Border.all(color: statusColor.withValues(alpha: 0.22)),
-        ),
-        child: ListTile(
-          onTap: onTap,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          leading: Container(
-            width: AppSpacing.xxl,
-            height: AppSpacing.xxl,
-            decoration: BoxDecoration(
-              color: statusContainer,
-              borderRadius: AppRadius.buttonRadius,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (badge != null)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm, bottom: 4),
+              child: badge!,
             ),
-            child: Icon(icon, color: statusColor, size: 20),
-          ),
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    decoration: titleDecoration,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: appTheme.cardColor,
+              borderRadius: AppRadius.cardRadius,
+              border: Border.all(color: statusColor.withValues(alpha: 0.22)),
+            ),
+            child: ListTile(
+              onTap: onTap,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
+              leading: Container(
+                width: AppSpacing.xxl,
+                height: AppSpacing.xxl,
                 decoration: BoxDecoration(
                   color: statusContainer,
-                  borderRadius: AppRadius.chipRadius,
+                  borderRadius: AppRadius.buttonRadius,
                 ),
-                child: Text(
-                  statusLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
+                child: Icon(icon, color: statusColor, size: 20),
+              ),
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        decoration: titleDecoration,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusContainer,
+                      borderRadius: AppRadius.chipRadius,
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ],
-          ),
-          subtitle: Text(
-            subtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              trailing: trailing,
             ),
           ),
-          trailing: trailing,
-        ),
+        ],
       ),
     );
   }

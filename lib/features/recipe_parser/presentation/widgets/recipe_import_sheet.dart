@@ -92,9 +92,29 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                   ),
                   state.when(
                     data: (job) => job != null && job.isBusy
-                        ? TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: Text(t.minimize),
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () {
+                                  ref
+                                      .read(
+                                        recipeParserControllerProvider.notifier,
+                                      )
+                                      .stop();
+                                },
+                                child: Text(
+                                  t.cancel,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: Text(t.minimize),
+                              ),
+                            ],
                           )
                         : const SizedBox.shrink(),
                     loading: () => const SizedBox.shrink(),
@@ -109,49 +129,59 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
               ),
             ),
             Flexible(
-              child: state.when(
-                data: (job) => ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    0,
-                    AppSpacing.screenPadding,
-                    AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  shrinkWrap: true,
-                  children: [
-                    SmartParserField(
-                      hintText: t.pasteLinkOrText,
-                      isProcessing: job?.isBusy ?? false,
-                      onParsed: (input) {
-                        ref
-                            .read(recipeParserControllerProvider.notifier)
-                            .parse(
-                              input,
-                              locale: Localizations.localeOf(
-                                context,
-                              ).languageCode,
-                            );
-                      },
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screenPadding,
+                  0,
+                  AppSpacing.screenPadding,
+                  AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                ),
+                shrinkWrap: true,
+                children: [
+                  SmartParserField(
+                    hintText: t.pasteLinkOrText,
+                    isProcessing: state.maybeWhen(
+                      data: (job) => job?.isBusy ?? false,
+                      orElse: () => false,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    _ImportStatus(job: job, t: t),
-                    if (job?.parsedRecipe != null) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      _ParsedRecipePreview(
-                        recipe: job!.parsedRecipe!,
-                        reusedExistingRecipe: job.reusedExistingRecipe,
+                    onParsed: (input) {
+                      ref
+                          .read(recipeParserControllerProvider.notifier)
+                          .parse(
+                            input,
+                            locale: Localizations.localeOf(
+                              context,
+                            ).languageCode,
+                          );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  state.when(
+                    data: (job) => _ImportStatus(job: job, t: t),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                      child: _StatusRow(text: 'Loading import status...'),
+                    ),
+                    error: (err, _) => Text(
+                      err.toString(),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
                       ),
-                    ],
-                  ],
-                ),
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Center(child: AppleLoadingIndicator()),
-                ),
-                error: (err, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Center(child: Text(err.toString())),
-                ),
+                    ),
+                  ),
+                  state.maybeWhen(
+                    data: (job) => job?.parsedRecipe != null
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.lg),
+                            child: _ParsedRecipePreview(
+                              recipe: job!.parsedRecipe!,
+                              reusedExistingRecipe: job.reusedExistingRecipe,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                    orElse: () => const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
           ],
@@ -188,12 +218,26 @@ class _ImportStatus extends StatelessWidget {
       return _StatusRow(text: t.parsingInBackground);
     }
 
-    if (job!.status == RecipeImportStatus.error || job!.status == RecipeImportStatus.needsMoreContent) {
-      return Text(
-        '${t.failedToParse}: ${job!.error ?? ''}',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
+    if (job!.status == RecipeImportStatus.error ||
+        job!.status == RecipeImportStatus.needsMoreContent) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            CupertinoIcons.exclamationmark_circle,
+            color: theme.colorScheme.error,
+            size: 16,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              job!.error ?? t.failedToParse,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -311,6 +355,7 @@ class _ParsedRecipePreview extends ConsumerWidget {
               ingredients: recipe.ingredients,
               onRemove: (_) {},
               onEdit: (_) {},
+              showRemoveButton: false,
             ).map((e) => IgnorePointer(child: e)),
             const SizedBox(height: AppSpacing.lg),
             EditorSectionHeader(title: t.steps, count: recipe.steps.length),
@@ -320,6 +365,7 @@ class _ParsedRecipePreview extends ConsumerWidget {
               steps: recipe.steps,
               onRemove: (_) {},
               onEdit: (_) {},
+              showRemoveButton: false,
             ).map((e) => IgnorePointer(child: e)),
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(

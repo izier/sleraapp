@@ -20,6 +20,12 @@ class RecipeModel extends Recipe {
     super.sourceUrl,
     super.sourceAuthor,
     required super.originalLanguage,
+    super.tags = const [],
+    super.imageUrls = const [],
+    super.videoUrl,
+    super.mainImageUrl,
+    super.thumbnailUrl,
+    super.translations = const {},
   });
 
   factory RecipeModel.fromMap(String id, Map<String, dynamic> map) {
@@ -40,6 +46,16 @@ class RecipeModel extends Recipe {
       sourceUrl: map['sourceUrl'],
       sourceAuthor: map['sourceAuthor'],
       originalLanguage: map['originalLanguage'] ?? 'en',
+      tags: (map['tags'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      imageUrls: (map['imageUrls'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      videoUrl: map['videoUrl'],
+      mainImageUrl: map['mainImageUrl'],
+      thumbnailUrl: map['thumbnailUrl'],
+      translations: Map<String, dynamic>.from(map['translations'] ?? {}),
     );
   }
 
@@ -56,6 +72,12 @@ class RecipeModel extends Recipe {
       'sourceUrl': sourceUrl,
       'sourceAuthor': sourceAuthor,
       'originalLanguage': originalLanguage,
+      'tags': tags,
+      'imageUrls': imageUrls,
+      'videoUrl': videoUrl,
+      'mainImageUrl': mainImageUrl,
+      'thumbnailUrl': thumbnailUrl,
+      'translations': translations,
     };
   }
 
@@ -83,6 +105,9 @@ class RecipeModel extends Recipe {
       'index': step.index,
       'instruction': step.instruction,
       'duration': step.duration,
+      'videoTimestamp': step.videoTimestamp,
+      'imageUrl': step.imageUrl,
+      'videoUrl': step.videoUrl,
     };
   }
 

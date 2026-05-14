@@ -218,7 +218,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.cooking,
-        builder: (context, state) => const CookingPage(),
+        builder: (context, state) {
+          final recipe = state.extra as Recipe;
+          return CookingPage(recipe: recipe);
+        },
       ),
     ],
   );

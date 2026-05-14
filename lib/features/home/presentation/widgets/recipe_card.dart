@@ -1,23 +1,29 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
 
-class RecipeCard extends StatelessWidget {
+class RecipeCard extends ConsumerWidget {
   const RecipeCard({super.key, required this.recipe, this.onTap});
   final Recipe recipe;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final accentColor = _accentFor(recipe.id);
     final duration = recipeTotalDurationLabel(t, recipe);
+    final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
+
+    final missingCount = _countMissing(recipe.ingredients, pantryLines);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -31,18 +37,11 @@ class RecipeCard extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
             children: [
-              Container(
+              RecipeImage(
+                url: recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null,
                 width: 76,
                 height: 76,
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                child: Icon(
-                  CupertinoIcons.flame_fill,
-                  color: accentColor,
-                  size: 30,
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               const SizedBox(width: AppSpacing.base),
               Expanded(
@@ -68,6 +67,19 @@ class RecipeCard extends StatelessWidget {
                       style: AppTypography.bodySmall.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (missingCount > 0)
+                          _TagBadge(
+                            label: '$missingCount items missing',
+                            color: theme.colorScheme.error,
+                          ),
+                        ...recipe.tags.take(3).map((tag) => _TagBadge(label: tag)),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
@@ -108,6 +120,21 @@ class RecipeCard extends StatelessWidget {
       ),
     );
   }
+
+  int _countMissing(List<dynamic> recipeIngredients, List<dynamic> pantry) {
+    if (pantry.isEmpty) return recipeIngredients.length;
+
+    int missing = 0;
+    final pantryNames = pantry.map((e) => e.displayName.toLowerCase()).toSet();
+
+    for (final ing in recipeIngredients) {
+      final name = ing.name.toLowerCase();
+      if (!pantryNames.any((p) => p.contains(name) || name.contains(p))) {
+        missing++;
+      }
+    }
+    return missing;
+  }
 }
 
 String? recipeTotalDurationLabel(AppLocalizations t, Recipe recipe) {
@@ -132,23 +159,14 @@ String friendlyDurationLabel(AppLocalizations t, Duration duration) {
 
   final hours = minutes ~/ 60;
   final remainingMinutes = minutes % 60;
-  if (hours < 24) {
-    final h = hours == 1 ? t.hourCountOne : t.hourCountOther(hours);
-    if (remainingMinutes == 0) return h;
-    final m = remainingMinutes == 1
-        ? t.minuteCountOne
-        : t.minuteCountOther(remainingMinutes);
-    return '$h $m';
-  }
-
-  final days = hours ~/ 24;
-  final remainingHours = hours % 24;
-  final d = days == 1 ? t.dayCountOne : t.dayCountOther(days);
-  if (remainingHours == 0) return d;
-  final rh = remainingHours == 1
-      ? t.hourCountOne
-      : t.hourCountOther(remainingHours);
-  return '$d $rh';
+  // Max cap at 23:59:59 - remove days
+  final displayHours = hours > 23 ? 23 : hours;
+  final h = displayHours == 1 ? t.hourCountOne : t.hourCountOther(displayHours);
+  if (remainingMinutes == 0) return h;
+  final m = remainingMinutes == 1
+      ? t.minuteCountOne
+      : t.minuteCountOther(remainingMinutes);
+  return '$h $m';
 }
 
 String _ingredientCountLabel(AppLocalizations t, int n) =>
@@ -159,21 +177,6 @@ String _servingCountLabel(AppLocalizations t, int n) =>
 
 String _itemCountLabel(AppLocalizations t, int n) =>
     n == 1 ? t.itemCountOne : t.itemCountOther(n);
-
-Color _accentFor(String seed) {
-  const colors = [
-    Color(0xFFFFB84D),
-    Color(0xFF2DB66B),
-    Color(0xFF3B82F6),
-    Color(0xFFFF383C),
-    Color(0xFF8B5CF6),
-    Color(0xFF06B6D4),
-  ];
-
-  final codeUnits = seed.isEmpty ? [0] : seed.codeUnits;
-  final hash = codeUnits.fold<int>(0, (value, unit) => value + unit);
-  return colors[hash % colors.length];
-}
 
 class _Metric extends StatelessWidget {
   const _Metric({required this.icon, required this.label});
@@ -196,6 +199,35 @@ class _Metric extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TagBadge extends StatelessWidget {
+  const _TagBadge({required this.label, this.color});
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bgColor = color ?? theme.colorScheme.secondaryContainer;
+    final textColor = color != null ? Colors.white : theme.colorScheme.onSecondaryContainer;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: bgColor.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: textColor,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 }

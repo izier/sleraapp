@@ -1565,6 +1565,42 @@ abstract class AppLocalizations {
   /// **'Halal'**
   String get dietaryHalal;
 
+  /// No description provided for @dietaryKeto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keto'**
+  String get dietaryKeto;
+
+  /// No description provided for @dietaryPaleo.
+  ///
+  /// In en, this message translates to:
+  /// **'Paleo'**
+  String get dietaryPaleo;
+
+  /// No description provided for @dietaryMediterranean.
+  ///
+  /// In en, this message translates to:
+  /// **'Mediterranean'**
+  String get dietaryMediterranean;
+
+  /// No description provided for @dietaryKosher.
+  ///
+  /// In en, this message translates to:
+  /// **'Kosher'**
+  String get dietaryKosher;
+
+  /// No description provided for @dietaryJain.
+  ///
+  /// In en, this message translates to:
+  /// **'Jain'**
+  String get dietaryJain;
+
+  /// No description provided for @dietaryPescetarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Pescetarian'**
+  String get dietaryPescetarian;
+
   /// No description provided for @prohibitionPork.
   ///
   /// In en, this message translates to:
@@ -1600,6 +1636,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gluten'**
   String get prohibitionGluten;
+
+  /// No description provided for @prohibitionMeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Meat'**
+  String get prohibitionMeat;
+
+  /// No description provided for @prohibitionPoultry.
+  ///
+  /// In en, this message translates to:
+  /// **'Poultry'**
+  String get prohibitionPoultry;
+
+  /// No description provided for @prohibitionSugar.
+  ///
+  /// In en, this message translates to:
+  /// **'Added Sugar'**
+  String get prohibitionSugar;
 
   /// No description provided for @allergyPeanuts.
   ///
@@ -1637,6 +1691,30 @@ abstract class AppLocalizations {
   /// **'Sesame'**
   String get allergySesame;
 
+  /// No description provided for @allergyMustard.
+  ///
+  /// In en, this message translates to:
+  /// **'Mustard'**
+  String get allergyMustard;
+
+  /// No description provided for @allergyCelery.
+  ///
+  /// In en, this message translates to:
+  /// **'Celery'**
+  String get allergyCelery;
+
+  /// No description provided for @allergyLupin.
+  ///
+  /// In en, this message translates to:
+  /// **'Lupin'**
+  String get allergyLupin;
+
+  /// No description provided for @allergySulphites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sulphites'**
+  String get allergySulphites;
+
   /// No description provided for @cuisineIndonesian.
   ///
   /// In en, this message translates to:
@@ -1666,6 +1744,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Middle Eastern'**
   String get cuisineMiddleEastern;
+
+  /// No description provided for @cuisineMexican.
+  ///
+  /// In en, this message translates to:
+  /// **'Mexican'**
+  String get cuisineMexican;
+
+  /// No description provided for @cuisineIndian.
+  ///
+  /// In en, this message translates to:
+  /// **'Indian'**
+  String get cuisineIndian;
+
+  /// No description provided for @cuisineFrench.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get cuisineFrench;
+
+  /// No description provided for @cuisineChinese.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese'**
+  String get cuisineChinese;
+
+  /// No description provided for @cuisineThai.
+  ///
+  /// In en, this message translates to:
+  /// **'Thai'**
+  String get cuisineThai;
+
+  /// No description provided for @cuisineVietnamese.
+  ///
+  /// In en, this message translates to:
+  /// **'Vietnamese'**
+  String get cuisineVietnamese;
+
+  /// No description provided for @cuisineMediterranean.
+  ///
+  /// In en, this message translates to:
+  /// **'Mediterranean'**
+  String get cuisineMediterranean;
+
+  /// No description provided for @cuisineAfrican.
+  ///
+  /// In en, this message translates to:
+  /// **'African'**
+  String get cuisineAfrican;
+
+  /// No description provided for @cuisineAmerican.
+  ///
+  /// In en, this message translates to:
+  /// **'American'**
+  String get cuisineAmerican;
 
   /// No description provided for @cuisineQuickMeals.
   ///
@@ -1714,6 +1846,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get retry;
+
+  /// No description provided for @personalizationWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalization Alert'**
+  String get personalizationWarningTitle;
+
+  /// No description provided for @containsAllergen.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipe may contain ingredients you are allergic to: {allergens}'**
+  String containsAllergen(Object allergens);
+
+  /// No description provided for @containsProhibition.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipe may contain prohibited ingredients: {prohibitions}'**
+  String containsProhibition(Object prohibitions);
+
+  /// No description provided for @pantryAllergenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergy Alert: {name}'**
+  String pantryAllergenWarning(Object name);
+
+  /// No description provided for @pantryPersonalizedStaple.
+  ///
+  /// In en, this message translates to:
+  /// **'Your kitchen staple'**
+  String get pantryPersonalizedStaple;
+
+  /// No description provided for @shoppingPersonalizedEssential.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended essential based on your preferences'**
+  String get shoppingPersonalizedEssential;
+
+  /// No description provided for @shoppingAllergenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: {name} matches your allergies'**
+  String shoppingAllergenWarning(Object name);
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete your account? This action is permanent and all your data (recipes, pantry, history) will be lost forever.'**
+  String get deleteAccountConfirmation;
+
+  /// No description provided for @deleteAccountSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been successfully deleted.'**
+  String get deleteAccountSuccess;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -10,6 +10,8 @@ class WebRecipeExtraction {
     this.author,
     this.recipeJson,
     this.pageText,
+    this.videoPlatform,
+    this.videoId,
   });
 
   final String sourceUrl;
@@ -17,12 +19,17 @@ class WebRecipeExtraction {
   final String? author;
   final Map<String, dynamic>? recipeJson;
   final String? pageText;
+  final String? videoPlatform; // youtube, tiktok, instagram
+  final String? videoId;
 
   bool get hasRecipeEvidence {
-    final json = recipeJson;
-    if (json != null) {
-      final ingredients = json['recipeIngredient'];
-      final instructions = json['recipeInstructions'];
+    // Video platforms are always forwarded — the AI decides if content is there.
+    if (videoPlatform != null) return true;
+
+    final j = recipeJson;
+    if (j != null) {
+      final ingredients = j['recipeIngredient'];
+      final instructions = j['recipeInstructions'];
       if (ingredients is List && ingredients.isNotEmpty) return true;
       if (instructions is List && instructions.isNotEmpty) return true;
     }
@@ -35,21 +42,31 @@ class WebRecipeExtraction {
         ).hasMatch(text);
   }
 
+  /// Builds the evidence block that is passed verbatim to the AI prompt.
+  /// Keeping this method here (not in the parser) means the parser never needs
+  /// to know about HTML extraction details.
   String toPromptEvidence() {
     final buffer = StringBuffer()
       ..writeln('SOURCE URL: $sourceUrl')
       ..writeln('EXTRACTION RULE: Parse only facts present below.');
 
+    if (videoPlatform != null) {
+      buffer.writeln('VIDEO PLATFORM: $videoPlatform');
+      if (videoId != null) buffer.writeln('VIDEO ID: $videoId');
+    }
+
     if (title != null) buffer.writeln('PAGE TITLE: $title');
     if (author != null) buffer.writeln('SOURCE AUTHOR: $author');
+
     if (recipeJson != null) {
       buffer
         ..writeln('STRUCTURED RECIPE JSON-LD:')
         ..writeln(json.encode(recipeJson));
     }
+
     if (pageText != null) {
       buffer
-        ..writeln('VISIBLE PAGE TEXT EXCERPT:')
+        ..writeln('VISIBLE PAGE TEXT / CAPTION EXCERPT:')
         ..writeln(pageText);
     }
 
@@ -62,31 +79,37 @@ class WebRecipeExtractor {
 
   final Dio _dio;
 
-  Future<WebRecipeExtraction?> extract(String url) async {
-    String finalUrl = url;
+  // Maximum characters of visible page text forwarded to the AI.
+  // 4 000 chars ≈ ~1 000 tokens — enough for any recipe description while
+  // halving the token cost vs the previous 8 000-char limit.
+  static const _maxPageTextLength = 4000;
 
-    // Use a more reliable CORS proxy for Web development.
-    // direct fetch to most recipe sites is blocked by CORS in the browser.
+  Future<WebRecipeExtraction?> extract(String url) async {
+    String fetchUrl = url;
     if (kIsWeb) {
-      finalUrl = 'https://corsproxy.io/?${Uri.encodeComponent(url)}';
+      // CORS proxy required for browser environments.
+      fetchUrl = 'https://corsproxy.io/?${Uri.encodeComponent(url)}';
     }
 
     try {
+      final platform = _detectPlatform(url);
+      final videoId = platform == 'youtube' ? _extractYouTubeId(url) : null;
+
       final response = await _dio.get<String>(
-        finalUrl,
+        fetchUrl,
         options: Options(
           followRedirects: true,
           responseType: ResponseType.plain,
-          // Browsers enforce CORS and forbid some headers in direct cross-origin calls.
-          // When using a proxy, we want to keep it simple.
           headers: kIsWeb
               ? null
               : const {
-                  'accept':
-                      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                  'user-agent':
-                      'Mozilla/5.0 (compatible; BUMBURecipeBot/0.1; +https://bumbu.app)',
-                },
+            'accept':
+            'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'user-agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                'AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/120.0.0.0 Safari/537.36',
+          },
         ),
       );
 
@@ -111,16 +134,51 @@ class WebRecipeExtractor {
         author: author,
         recipeJson: recipeJson,
         pageText: pageText,
+        videoPlatform: platform,
+        videoId: videoId,
       );
 
       return extraction.hasRecipeEvidence ? extraction : null;
     } catch (e) {
-      debugPrint('WebRecipeExtractor: Fetch failed via proxy - $e');
-      // If proxy fails, we return null to allow the AI to try parsing the URL directly
-      // based on its internal training data (common for popular sites).
+      debugPrint('WebRecipeExtractor: fetch failed — $e');
+
+      // Even if the fetch fails, provide platform context so the AI can
+      // return a proper needsMoreContent response instead of an error.
+      final platform = _detectPlatform(url);
+      if (platform != null) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          videoPlatform: platform,
+          videoId: platform == 'youtube' ? _extractYouTubeId(url) : null,
+        );
+      }
       return null;
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Platform detection
+  // ---------------------------------------------------------------------------
+
+  String? _detectPlatform(String url) {
+    final lower = url.toLowerCase();
+    if (lower.contains('youtube.com') || lower.contains('youtu.be')) return 'youtube';
+    if (lower.contains('tiktok.com')) return 'tiktok';
+    if (lower.contains('instagram.com')) return 'instagram';
+    return null;
+  }
+
+  String? _extractYouTubeId(String url) {
+    final match = RegExp(
+      r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
+      caseSensitive: false,
+    ).firstMatch(url);
+    return match?.group(1);
+  }
+
+  // ---------------------------------------------------------------------------
+  // HTML parsing
+  // ---------------------------------------------------------------------------
 
   Map<String, dynamic>? _extractRecipeJsonLd(String html) {
     final matches = RegExp(
@@ -132,7 +190,6 @@ class WebRecipeExtractor {
     for (final match in matches) {
       final raw = _decodeHtml(match.group(1) ?? '').trim();
       if (raw.isEmpty) continue;
-
       try {
         final decoded = json.decode(raw);
         final recipe = _findRecipeNode(decoded);
@@ -141,7 +198,6 @@ class WebRecipeExtractor {
         continue;
       }
     }
-
     return null;
   }
 
@@ -153,42 +209,39 @@ class WebRecipeExtractor {
       }
       return null;
     }
-
     if (value is Map) {
-      final map = value.map((key, value) => MapEntry(key.toString(), value));
+      final map = value.map((k, v) => MapEntry(k.toString(), v));
       if (_isRecipeType(map['@type'])) return map;
-
       final graph = map['@graph'];
-      if (graph != null) {
-        final recipe = _findRecipeNode(graph);
-        if (recipe != null) return recipe;
-      }
+      if (graph != null) return _findRecipeNode(graph);
     }
-
     return null;
   }
 
   bool _isRecipeType(dynamic type) {
     if (type is String) return type.toLowerCase() == 'recipe';
-    if (type is List) {
-      return type.any((item) => item.toString().toLowerCase() == 'recipe');
-    }
+    if (type is List) return type.any((t) => t.toString().toLowerCase() == 'recipe');
     return false;
   }
 
+  /// Strips scripts, styles, and HTML tags, then trims to [_maxPageTextLength].
+  /// Trimming here (not in toPromptEvidence) keeps the object lightweight in memory.
   String? _visibleText(String html) {
     var text = html
         .replaceAll(RegExp(r'<script[\s\S]*?<\/script>', caseSensitive: false), ' ')
         .replaceAll(RegExp(r'<style[\s\S]*?<\/style>', caseSensitive: false), ' ')
         .replaceAll(RegExp(r'<noscript[\s\S]*?<\/noscript>', caseSensitive: false), ' ')
         .replaceAll(RegExp(r'<[^>]+>'), ' ');
-    text = _decodeHtml(text)
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-
+    text = _decodeHtml(text).replaceAll(RegExp(r'\s+'), ' ').trim();
     if (text.isEmpty) return null;
-    return text.length > 8000 ? text.substring(0, 8000) : text;
+    return text.length > _maxPageTextLength
+        ? text.substring(0, _maxPageTextLength)
+        : text;
   }
+
+  // ---------------------------------------------------------------------------
+  // Meta / tag helpers
+  // ---------------------------------------------------------------------------
 
   String? _tagText(String html, String tagName) {
     final match = RegExp(
@@ -228,14 +281,12 @@ class WebRecipeExtractor {
     return text.isEmpty ? null : text;
   }
 
-  String _decodeHtml(String value) {
-    return value
-        .replaceAll('&amp;', '&')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#x27;', "'")
-        .replaceAll('&#39;', "'")
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&nbsp;', ' ');
-  }
+  String _decodeHtml(String value) => value
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#x27;', "'")
+      .replaceAll('&#39;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&nbsp;', ' ');
 }

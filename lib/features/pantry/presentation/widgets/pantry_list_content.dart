@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/pantry_item.dart';
 import '../../domain/entities/pantry_line.dart';
 import '../../domain/extensions/pantry_item_ui.dart';
@@ -446,6 +447,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final linesAsync = ref.watch(pantryLinesProvider);
+    final personalizationAsync = ref.watch(personalizationProvider);
 
     String getLabel(String key) {
       return switch (key) {
@@ -466,6 +468,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
     return linesAsync.when(
       data: (lines) {
+        final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+
         final filteredLines = _searchQuery.isEmpty
             ? lines
             : lines
@@ -484,13 +488,20 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   child: SearchBar(
                     controller: _searchController,
                     hintText: t.searchTitle,
-                    leading: const Icon(Icons.search),
+                    leading: Icon(
+                      CupertinoIcons.search,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     elevation: const WidgetStatePropertyAll(0),
                     onChanged: (value) => setState(() => _searchQuery = value),
                     trailing: [
                       if (_searchQuery.isNotEmpty)
                         IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
@@ -502,7 +513,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 const SizedBox(width: AppSpacing.sm),
                 PopupMenuButton<String>(
                   initialValue: _groupBy,
-                  icon: const Icon(CupertinoIcons.slider_horizontal_3),
+                  icon: Icon(
+                    CupertinoIcons.slider_horizontal_3,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                   tooltip: t.pantryGroupBy,
                   onSelected: (v) => setState(() => _groupBy = v),
                   itemBuilder: (context) => [
@@ -575,6 +589,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     confidence: item.confidence01,
                     onTap: () =>
                         PantryListContent._showEditMenu(context, ref, item, t),
+                    badge: _buildBadge(line, personalization, t),
                   );
                 },
               ),
@@ -602,6 +617,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         PantryListContent._showEditMenu(context, ref, item, t),
                     onConfirm: () =>
                         PantryListContent._confirm(ref, context, item.id, t),
+                    badge: _buildBadge(line, personalization, t),
                   );
                 },
               ),
@@ -626,6 +642,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                             ? () => PantryListContent._confirm(
                                 ref, context, item.id, t)
                             : null,
+                        badge: _buildBadge(line, personalization, t),
                       );
                     },
                   ),
@@ -690,6 +707,42 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     } finally {
       if (mounted) setState(() => _isParsingInline = false);
     }
+  }
+
+  Widget? _buildBadge(PantryLine line, UserPersonalization personalization, AppLocalizations t) {
+    final name = line.displayName.toLowerCase();
+    
+    // Check for allergens
+    for (final allergy in personalization.allergies) {
+      if (name.contains(allergy.toLowerCase())) {
+        return _PantryBadge(
+          label: t.pantryAllergenWarning(allergy),
+          color: Theme.of(context).colorScheme.error,
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+        );
+      }
+    }
+
+    // Check for staples (based on cuisine)
+    for (final cuisine in personalization.cuisinePreferences) {
+      // Very simple mapping for demo
+      if (cuisine == 'Indonesian' && (name.contains('nasi') || name.contains('rice') || name.contains('bawang'))) {
+        return _PantryBadge(
+          label: t.pantryPersonalizedStaple,
+          color: Theme.of(context).colorScheme.primary,
+          icon: CupertinoIcons.star_fill,
+        );
+      }
+      if (cuisine == 'Japanese' && (name.contains('miso') || name.contains('soy') || name.contains('rice'))) {
+        return _PantryBadge(
+          label: t.pantryPersonalizedStaple,
+          color: Theme.of(context).colorScheme.primary,
+          icon: CupertinoIcons.star_fill,
+        );
+      }
+    }
+
+    return null;
   }
 
   List<MapEntry<String, List<PantryLine>>> _getGroups(List<PantryLine> lines) {
@@ -862,6 +915,37 @@ class _PantrySection extends StatelessWidget {
           )
         else
           for (var i = 0; i < childCount; i++) itemBuilder(context, i),
+      ],
+    );
+  }
+}
+
+class _PantryBadge extends StatelessWidget {
+  const _PantryBadge({
+    required this.label,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ],
     );
   }

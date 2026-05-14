@@ -59,7 +59,7 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
         ),
         unselectedLabelStyle: AppTypography.h4.copyWith(
           fontWeight: FontWeight.normal,
-          color: AppColors.textSecondary,
+          color: theme.colorScheme.onSurfaceVariant,
           letterSpacing: -0.02,
         ),
         tabs: tabs,

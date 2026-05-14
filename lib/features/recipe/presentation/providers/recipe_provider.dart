@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/recipe.dart';
+import '../../domain/entities/step.dart';
 import '../../domain/usecases/create_recipe.dart';
 import '../../domain/usecases/get_recipe.dart';
 import '../../domain/usecases/update_recipe.dart';
@@ -11,6 +13,8 @@ import '../../domain/usecases/find_recipe_by_url.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
+import '../../../../services/firebase/storage_service.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 final recipeRepositoryProvider = Provider((ref) {
   return RecipeRepositoryImpl(
@@ -52,7 +56,15 @@ class RecipeController extends AsyncNotifier<Recipe?> {
   Future<void> load(String id) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      return await ref.read(getRecipeProvider)(id);
+      try {
+        return await ref.read(getRecipeProvider)(id);
+      } catch (e, st) {
+        if (kDebugMode) {
+          print('FIRESTORE ERROR: $e');
+          print('STACKTRACE: $st');
+        }
+        rethrow;
+      }
     });
   }
 
@@ -60,19 +72,91 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = const AsyncLoading();
     String? createdId;
     state = await AsyncValue.guard(() async {
-      final id = await ref.read(createRecipeProvider)(recipe);
-      createdId = id;
-      return recipe.copyWith(id: id);
+      try {
+        final uploadedRecipe = await _uploadMedia(recipe);
+        final id = await ref.read(createRecipeProvider)(uploadedRecipe);
+        createdId = id;
+        return uploadedRecipe.copyWith(id: id);
+      } catch (e, st) {
+        if (kDebugMode) {
+          print('UPLOAD/CREATE ERROR: $e');
+          print(st);
+        }
+        rethrow;
+      }
     });
     return createdId;
   }
 
-  Future<void> updateRecipe(Recipe cb) async {
+  Future<void> updateRecipe(Recipe recipe) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(updateRecipeProvider)(cb);
-      return cb;
+      try {
+        final uploadedRecipe = await _uploadMedia(recipe);
+        await ref.read(updateRecipeProvider)(uploadedRecipe);
+        return uploadedRecipe;
+      } catch (e, st) {
+        if (kDebugMode) {
+          print('UPLOAD/UPDATE ERROR: $e');
+          print(st);
+        }
+        rethrow;
+      }
     });
+  }
+
+  Future<Recipe> _uploadMedia(Recipe recipe) async {
+    final storage = ref.read(storageServiceProvider);
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return recipe;
+
+    // 1. Upload main imageUrls
+    final nextImageUrls = <String>[];
+    for (final url in recipe.imageUrls) {
+      if (_isLocalPath(url)) {
+        final uploaded = await storage.uploadRecipeImage(
+          userId: user.id,
+          filePath: url,
+        );
+        nextImageUrls.add(uploaded);
+      } else {
+        nextImageUrls.add(url);
+      }
+    }
+
+    // 2. Upload step images
+    final nextSteps = <Step>[];
+    for (final step in recipe.steps) {
+      if (step.imageUrl != null && _isLocalPath(step.imageUrl!)) {
+        final uploaded = await storage.uploadRecipeImage(
+          userId: user.id,
+          filePath: step.imageUrl!,
+        );
+        nextSteps.add(Step(
+          index: step.index,
+          instruction: step.instruction,
+          duration: step.duration,
+          videoTimestamp: step.videoTimestamp,
+          imageUrl: uploaded,
+          videoUrl: step.videoUrl,
+        ));
+      } else {
+        nextSteps.add(step);
+      }
+    }
+
+    return recipe.copyWith(
+      imageUrls: nextImageUrls,
+      steps: nextSteps,
+      // Handle mainImageUrl if it's local (though it's usually just the first of imageUrls)
+      mainImageUrl: recipe.mainImageUrl != null && _isLocalPath(recipe.mainImageUrl!)
+          ? await storage.uploadRecipeImage(userId: user.id, filePath: recipe.mainImageUrl!)
+          : recipe.mainImageUrl,
+    );
+  }
+
+  bool _isLocalPath(String path) {
+    return !path.startsWith('http') && !path.startsWith('gs://');
   }
 
   Future<void> delete(String id) async {

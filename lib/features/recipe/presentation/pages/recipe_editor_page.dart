@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -16,6 +17,7 @@ import '../providers/recipe_provider.dart';
 import '../widgets/ingredient_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
 import '../widgets/step_sheet.dart';
+import '../providers/recipe_draft_provider.dart';
 
 class RecipeEditorPage extends ConsumerStatefulWidget {
   const RecipeEditorPage({super.key, this.recipe});
@@ -40,22 +42,64 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
+  final _picker = ImagePicker();
 
   var _servings = 1;
   List<Ingredient> ingredients = [];
   List<Step> steps = [];
+  List<String> imageUrls = [];
+  List<String> tags = [];
 
   @override
   void initState() {
     super.initState();
-    final r = widget.recipe;
+    _title.addListener(_updateDraft);
+    _desc.addListener(_updateDraft);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeData();
+    });
+  }
+
+  void _initializeData() {
+    final r = widget.recipe ?? ref.read(recipeDraftProvider);
     if (r != null) {
-      _title.text = r.title;
-      _desc.text = r.description;
-      _servings = r.servings;
-      ingredients = List.from(r.ingredients);
-      steps = normalizedSteps(r.steps);
+      setState(() {
+        _title.text = r.title;
+        _desc.text = r.description;
+        _servings = r.servings;
+        ingredients = List.from(r.ingredients);
+        steps = normalizedSteps(r.steps);
+        imageUrls = List.from(r.imageUrls);
+        tags = List.from(r.tags);
+      });
     }
+  }
+
+  void _updateDraft() {
+    if (widget.recipe != null) return; // Don't draft if editing existing
+
+    final draft = _buildRecipe(authorId: ref.read(authStateProvider).value?.id ?? '');
+    ref.read(recipeDraftProvider.notifier).updateDraft(draft);
+  }
+
+  Recipe _buildRecipe({required String authorId, String id = ''}) {
+    return Recipe(
+      id: id,
+      title: _title.text.trim(),
+      description: _desc.text.trim(),
+      ingredients: List.unmodifiable(ingredients),
+      steps: List.unmodifiable(normalizedSteps(steps)),
+      authorId: authorId,
+      createdAt: widget.recipe?.createdAt ?? DateTime.now(),
+      servings: _servings,
+      sourceType: widget.recipe?.sourceType ?? 'manual',
+      sourceUrl: widget.recipe?.sourceUrl,
+      sourceAuthor: widget.recipe?.sourceAuthor,
+      originalLanguage: widget.recipe?.originalLanguage ??
+          Localizations.localeOf(context).languageCode,
+      imageUrls: List.unmodifiable(imageUrls),
+      tags: List.unmodifiable(tags),
+    );
   }
 
   @override
@@ -88,6 +132,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       }
       ingredients = updated;
     });
+    _updateDraft();
   }
 
   Future<void> _openStepSheet(AppLocalizations t, [int? index]) async {
@@ -113,6 +158,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       }
       steps = normalizedSteps(updated);
     });
+    _updateDraft();
   }
 
   Future<void> _saveRecipe(AppLocalizations t, String authorId) async {
@@ -128,23 +174,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
     final existing = widget.recipe;
     final existingAuthorId = existing?.authorId;
-    final recipe = Recipe(
-      id: existing?.id ?? '',
-      title: _title.text.trim(),
-      description: _desc.text.trim(),
-      ingredients: List.unmodifiable(ingredients),
-      steps: List.unmodifiable(normalizedSteps(steps)),
+    final recipe = _buildRecipe(
       authorId: existingAuthorId != null && existingAuthorId.isNotEmpty
           ? existingAuthorId
           : authorId,
-      createdAt: existing?.createdAt ?? DateTime.now(),
-      servings: _servings,
-      sourceType: existing?.sourceType ?? 'manual',
-      sourceUrl: existing?.sourceUrl,
-      sourceAuthor: existing?.sourceAuthor,
-      originalLanguage:
-          existing?.originalLanguage ??
-          Localizations.localeOf(context).languageCode,
+      id: existing?.id ?? '',
     );
 
     final controller = ref.read(recipeControllerProvider.notifier);
@@ -154,10 +188,12 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       if (!mounted) return;
 
       if (id == null) {
-        _showSnackBar(t.errorSomethingWentWrong);
+        final error = ref.read(recipeControllerProvider).error;
+        _showSnackBar(error?.toString() ?? t.errorSomethingWentWrong);
         return;
       }
 
+      ref.read(recipeDraftProvider.notifier).clearDraft();
       _showSnackBar(t.recipeSaved);
       context.pushReplacement(RouteNames.recipeDetailPath(id));
       return;
@@ -166,11 +202,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     await controller.updateRecipe(recipe);
     if (!mounted) return;
 
-    final failed = ref
-        .read(recipeControllerProvider)
-        .maybeWhen(error: (_, _) => true, orElse: () => false);
-    if (failed) {
-      _showSnackBar(t.errorSomethingWentWrong);
+    final state = ref.read(recipeControllerProvider);
+    if (state.hasError) {
+      _showSnackBar(state.error?.toString() ?? t.errorSomethingWentWrong);
       return;
     }
 
@@ -244,6 +278,23 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             ),
             title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
             actions: [
+              if (widget.recipe == null && ref.watch(recipeDraftProvider) != null)
+                IconButton(
+                  tooltip: 'Clear Draft',
+                  onPressed: () {
+                    ref.read(recipeDraftProvider.notifier).clearDraft();
+                    setState(() {
+                      _title.clear();
+                      _desc.clear();
+                      _servings = 1;
+                      ingredients = [];
+                      steps = [];
+                      imageUrls = [];
+                      tags = [];
+                    });
+                  },
+                  icon: const Icon(CupertinoIcons.trash),
+                ),
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.md),
                 child: FilledButton(
@@ -282,6 +333,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 servings: _servings,
                 ingredients: ingredients,
                 steps: steps,
+                imageUrls: imageUrls,
+                tags: tags,
                 isSaving: isSaving,
                 unitOptions: _unitOptions,
                 onServingsChanged: (v) => setState(() => _servings = v),
@@ -291,8 +344,64 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 onRemoveStep: _removeStep,
                 onEditIngredient: (index) => _openIngredientSheet(t, index),
                 onEditStep: (index) => _openStepSheet(t, index),
+                onAddImage: () => _pickImage(),
+                onRemoveImage: (index) {
+                  setState(() => imageUrls = [...imageUrls]..removeAt(index));
+                  _updateDraft();
+                },
+                onAddTag: () {
+                  _showTagPicker();
+                },
+                onRemoveTag: (index) {
+                  setState(() => tags = [...tags]..removeAt(index));
+                  _updateDraft();
+                },
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickImage() async {
+    final image = await _picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      setState(() => imageUrls = [...imageUrls, image.path]);
+      _updateDraft();
+    }
+  }
+
+  void _showTagPicker() {
+    final t = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add Tag'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'e.g. Budget, Quick'),
+          onSubmitted: (val) {
+             if (val.trim().isNotEmpty) {
+                setState(() => tags = [...tags, val.trim()]);
+                _updateDraft();
+              }
+              Navigator.pop(context);
+          },
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                setState(() => tags = [...tags, controller.text.trim()]);
+                _updateDraft();
+              }
+              Navigator.pop(context);
+            },
+            child: Text(t.save),
           ),
         ],
       ),

@@ -772,6 +772,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get dietaryHalal => 'Halal';
 
   @override
+  String get dietaryKeto => 'Keto';
+
+  @override
+  String get dietaryPaleo => 'Paleo';
+
+  @override
+  String get dietaryMediterranean => 'Mediterania';
+
+  @override
+  String get dietaryKosher => 'Kosher';
+
+  @override
+  String get dietaryJain => 'Jain';
+
+  @override
+  String get dietaryPescetarian => 'Pesketarian';
+
+  @override
   String get prohibitionPork => 'Babi';
 
   @override
@@ -788,6 +806,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get prohibitionGluten => 'Gluten';
+
+  @override
+  String get prohibitionMeat => 'Daging';
+
+  @override
+  String get prohibitionPoultry => 'Unggas';
+
+  @override
+  String get prohibitionSugar => 'Gula tambahan';
 
   @override
   String get allergyPeanuts => 'Kacang tanah';
@@ -808,6 +835,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get allergySesame => 'Wijen';
 
   @override
+  String get allergyMustard => 'Mustard';
+
+  @override
+  String get allergyCelery => 'Seledri';
+
+  @override
+  String get allergyLupin => 'Lupin';
+
+  @override
+  String get allergySulphites => 'Sulfit';
+
+  @override
   String get cuisineIndonesian => 'Indonesia';
 
   @override
@@ -821,6 +860,33 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cuisineMiddleEastern => 'Timur Tengah';
+
+  @override
+  String get cuisineMexican => 'Meksiko';
+
+  @override
+  String get cuisineIndian => 'India';
+
+  @override
+  String get cuisineFrench => 'Prancis';
+
+  @override
+  String get cuisineChinese => 'Tionghoa';
+
+  @override
+  String get cuisineThai => 'Thailand';
+
+  @override
+  String get cuisineVietnamese => 'Vietnam';
+
+  @override
+  String get cuisineMediterranean => 'Mediterania';
+
+  @override
+  String get cuisineAfrican => 'Afrika';
+
+  @override
+  String get cuisineAmerican => 'Amerika';
 
   @override
   String get cuisineQuickMeals => 'Masak cepat';
@@ -845,4 +911,42 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get retry => 'Coba lagi';
+
+  @override
+  String get personalizationWarningTitle => 'Peringatan Personalisasi';
+
+  @override
+  String containsAllergen(Object allergens) {
+    return 'Resep ini mungkin mengandung bahan yang kamu alergi: $allergens';
+  }
+
+  @override
+  String containsProhibition(Object prohibitions) {
+    return 'Resep ini mungkin mengandung bahan yang kamu hindari: $prohibitions';
+  }
+
+  @override
+  String pantryAllergenWarning(Object name) {
+    return 'Peringatan Alergi: $name';
+  }
+
+  @override
+  String get pantryPersonalizedStaple => 'Bahan dapur andalanmu';
+
+  @override
+  String get shoppingPersonalizedEssential => 'Bahan penting sesuai preferensimu';
+
+  @override
+  String shoppingAllergenWarning(Object name) {
+    return 'Perhatian: $name termasuk dalam daftar alergimu';
+  }
+
+  @override
+  String get deleteAccount => 'Hapus Akun';
+
+  @override
+  String get deleteAccountConfirmation => 'Apakah Anda yakin ingin menghapus akun Anda? Tindakan ini permanen dan semua data Anda (resep, stok dapur, riwayat) akan hilang selamanya.';
+
+  @override
+  String get deleteAccountSuccess => 'Akun Anda telah berhasil dihapus.';
 }

@@ -8,6 +8,7 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_quick_parser.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
 
 class ShoppingListItem {
@@ -233,22 +234,75 @@ class ShoppingListController {
     final items = await _currentItems();
     if (items.isNotEmpty) return;
 
+    final personalization = _ref.read(personalizationProvider).asData?.value ?? UserPersonalization.empty();
     final now = DateTime.now().microsecondsSinceEpoch;
-    final seeds = [
-      const ('Eggs', '6 pcs', 'Protein'),
-      const ('Rice', '1 kg', 'Pantry'),
-      const ('Garlic', '1 bulb', 'Produce'),
-      const ('Chicken', '500 g', 'Protein'),
-      const ('Spinach', '1 bunch', 'Produce'),
+    
+    final commonSeeds = [
+      ('Eggs', '6 pcs', 'Protein'),
+      ('Milk', '1 l', 'Dairy'),
+      ('Bread', '1 loaf', 'Pantry'),
+      ('Garlic', '1 bulb', 'Produce'),
+      ('Onion', '2 pcs', 'Produce'),
     ];
 
+    final Map<String, List<(String, String, String)>> cuisineSeeds = {
+      'Indonesian': [
+        ('Rice', '1 kg', 'Pantry'),
+        ('Shallots', '100 g', 'Produce'),
+        ('Chili', '50 g', 'Produce'),
+        ('Cooking Oil', '1 l', 'Pantry'),
+      ],
+      'Japanese': [
+        ('Miso Paste', '200 g', 'Pantry'),
+        ('Soy Sauce', '250 ml', 'Pantry'),
+        ('Mirin', '250 ml', 'Pantry'),
+        ('Sushi Rice', '1 kg', 'Pantry'),
+      ],
+      'Italian': [
+        ('Pasta', '500 g', 'Pantry'),
+        ('Olive Oil', '500 ml', 'Pantry'),
+        ('Parmesan', '100 g', 'Dairy'),
+        ('Canned Tomatoes', '400 g', 'Pantry'),
+      ],
+      'Mexican': [
+        ('Tortillas', '1 pack', 'Pantry'),
+        ('Black Beans', '1 can', 'Pantry'),
+        ('Avocado', '2 pcs', 'Produce'),
+        ('Lime', '3 pcs', 'Produce'),
+      ],
+      'Indian': [
+        ('Basmati Rice', '1 kg', 'Pantry'),
+        ('Lentils', '500 g', 'Protein'),
+        ('Ginger', '50 g', 'Produce'),
+        ('Cumin', '50 g', 'Pantry'),
+      ],
+    };
+
+    final Set<(String, String, String)> nextSeeds = {...commonSeeds};
+    for (final cuisine in personalization.cuisinePreferences) {
+      if (cuisineSeeds.containsKey(cuisine)) {
+        nextSeeds.addAll(cuisineSeeds[cuisine]!);
+      }
+    }
+
+    // Filter out based on dietary/prohibitions (simplified)
+    final filteredSeeds = nextSeeds.where((seed) {
+      final name = seed.$1.toLowerCase();
+      if (personalization.dietaryPreferences.contains('Vegan') && seed.$3 == 'Protein' && (name.contains('egg') || name.contains('meat'))) return false;
+      if (personalization.dietaryPreferences.contains('Vegan') && seed.$3 == 'Dairy') return false;
+      for (final prohibition in personalization.foodProhibitions) {
+        if (name.contains(prohibition.toLowerCase())) return false;
+      }
+      return true;
+    }).toList();
+
     await _writeItems([
-      for (var i = 0; i < seeds.length; i++)
+      for (var i = 0; i < filteredSeeds.length; i++)
         ShoppingListItem(
           id: '${now + i}',
-          name: seeds[i].$1,
-          quantity: seeds[i].$2,
-          category: seeds[i].$3,
+          name: filteredSeeds[i].$1,
+          quantity: filteredSeeds[i].$2,
+          category: filteredSeeds[i].$3,
           isChecked: false,
           pantrySynced: false,
           createdAt: now + i,

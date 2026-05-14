@@ -17,6 +17,7 @@ List<Widget> buildIngredientTiles({
   required List<Ingredient> ingredients,
   required ValueChanged<int> onRemove,
   required ValueChanged<int> onEdit,
+  bool showRemoveButton = true,
 }) {
   if (ingredients.isEmpty) return [EditorEmptyState(label: t.noIngredients)];
 
@@ -29,6 +30,7 @@ List<Widget> buildIngredientTiles({
         tooltip: t.removeIngredient,
         onRemove: () => onRemove(i),
         onTap: () => onEdit(i),
+        showRemoveButton: showRemoveButton,
       ),
     );
   }
@@ -41,6 +43,7 @@ List<Widget> buildStepTiles({
   required List<Step> steps,
   required ValueChanged<int> onRemove,
   required ValueChanged<int> onEdit,
+  bool showRemoveButton = true,
 }) {
   if (steps.isEmpty) return [EditorEmptyState(label: t.noSteps)];
 
@@ -57,6 +60,7 @@ List<Widget> buildStepTiles({
         tooltip: t.removeStep,
         onRemove: () => onRemove(i),
         onTap: () => onEdit(i),
+        showRemoveButton: showRemoveButton,
       ),
     );
   }
@@ -73,12 +77,14 @@ class EditorTile extends StatelessWidget {
     required this.onRemove,
     this.onTap,
     this.subtitle,
+    this.showRemoveButton = true,
   });
   final String title;
   final String? subtitle;
   final String tooltip;
   final VoidCallback onRemove;
   final VoidCallback? onTap;
+  final bool showRemoveButton;
 
   @override
   Widget build(BuildContext context) {
@@ -96,11 +102,13 @@ class EditorTile extends StatelessWidget {
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
         subtitle: subtitle == null ? null : Text(subtitle!),
-        trailing: IconButton(
-          tooltip: tooltip,
-          onPressed: onRemove,
-          icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.primary),
-        ),
+        trailing: showRemoveButton
+            ? IconButton(
+                tooltip: tooltip,
+                onPressed: onRemove,
+                icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.primary),
+              )
+            : null,
       ),
     );
   }

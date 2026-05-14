@@ -10,26 +10,35 @@ import 'web_recipe_extractor.dart';
 final recipeWebDioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 60),
-      receiveTimeout: const Duration(seconds: 60),
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 15),
     ),
   );
 });
 
 /// Provider for the [FirebaseAI] instance, configured with App Check.
 final firebaseAIProvider = Provider<FirebaseAI>((ref) {
-  // Use .googleAI() or .vertexAI() instead of .instance
   return FirebaseAI.googleAI();
 });
 
-/// Provider for the Gemini Model used for recipe parsing.
+/// Provider for the Gemini model used for recipe parsing.
+///
+/// Uses gemini-2.5-flash-lite — the lowest-cost stable model as of May 2026.
+/// systemInstruction is set here at the model level so it is sent once and
+/// eligible for Firebase's context caching, saving tokens on every call.
+/// responseMimeType forces raw JSON output; no markdown fences to strip.
+/// temperature: 0.0 keeps output deterministic, reducing wasted output tokens.
+/// maxOutputTokens: 1024 is enough for any realistic recipe (~600-800 tokens).
 final recipeParserModelProvider = Provider<GenerativeModel>((ref) {
   final ai = ref.watch(firebaseAIProvider);
-
-  // Using Gemini 3 Flash Live for its high throughput (unlimited RPM, larger TPM)
-  // Internal AppCheck handling is automatic once activated in bootstrap.
   return ai.generativeModel(
-    model: 'gemini-2.5-flash',
+    model: 'gemini-2.5-flash-lite',
+    systemInstruction: Content.system(GeminiRecipeParser.systemPrompt),
+    generationConfig: GenerationConfig(
+      responseMimeType: 'application/json',
+      maxOutputTokens: 1024,
+      temperature: 0.0,
+    ),
   );
 });
 
@@ -39,10 +48,26 @@ final aiServiceProvider = Provider<AIService>((ref) {
   return GeminiRecipeParser(model);
 });
 
-final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((
-  ref,
-) {
-  final model = ref.watch(recipeParserModelProvider);
+/// Dedicated model for translation — separate from the parser model because:
+/// - It has its own system instruction (no recipe-parsing rules needed).
+/// - maxOutputTokens is 2048: translated text can be longer than the source,
+///   especially in verbose languages (Indonesian, German). The parser cap of
+///   1024 would silently truncate large recipes and break JSON decoding.
+final recipeTranslationModelProvider = Provider<GenerativeModel>((ref) {
+  final ai = ref.watch(firebaseAIProvider);
+  return ai.generativeModel(
+    model: 'gemini-2.5-flash-lite',
+    systemInstruction: Content.system(RecipeTranslationService.systemPrompt),
+    generationConfig: GenerationConfig(
+      responseMimeType: 'application/json',
+      maxOutputTokens: 2048,
+      temperature: 0.0,
+    ),
+  );
+});
+
+final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((ref) {
+  final model = ref.watch(recipeTranslationModelProvider);
   return RecipeTranslationService(model);
 });
 

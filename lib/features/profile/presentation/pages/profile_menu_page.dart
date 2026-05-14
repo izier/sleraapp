@@ -162,6 +162,57 @@ class ProfileMenuPage extends ConsumerWidget {
                   icon: const Icon(CupertinoIcons.square_arrow_right),
                   label: Text(t.logout),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                const Divider(),
+                const SizedBox(height: AppSpacing.md),
+                TextButton.icon(
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: Text(t.deleteAccount),
+                        content: Text(t.deleteAccountConfirmation),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: Text(t.cancel),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            style: TextButton.styleFrom(
+                              foregroundColor: theme.colorScheme.error,
+                            ),
+                            child: Text(t.delete),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (confirmed != true) return;
+                    if (!context.mounted) return;
+
+                    try {
+                      await notifier.deleteAccount();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(t.deleteAccountSuccess)),
+                        );
+                        context.go('/');
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(t.errorSomethingWentWrong)),
+                        );
+                      }
+                    }
+                  },
+                  icon: Icon(CupertinoIcons.person_badge_minus, color: theme.colorScheme.error),
+                  label: Text(
+                    t.deleteAccount,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
               ]),
             ),
           ),
