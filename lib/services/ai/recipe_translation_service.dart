@@ -18,7 +18,7 @@ class RecipeTranslationService {
   // ---------------------------------------------------------------------------
   static const systemPrompt =
       'You are a recipe translator. '
-      'Translate only human-readable text fields (title, description, ingredient names, step instructions). '
+      'Translate only human-readable text fields (title, description, name, displayName, instruction). '
       'Never change ids, quantities, units, indexes, or durations. '
       'Return only valid JSON matching the input schema exactly. No explanation.';
 
@@ -40,7 +40,7 @@ class RecipeTranslationService {
           .map((s) => {
         'index': s.index,
         'instruction': s.instruction,
-        'duration': s.duration,
+        'timers': s.timers,
       })
           .toList(),
     };
@@ -53,12 +53,40 @@ class RecipeTranslationService {
       Content.text('Translate into "$targetLanguage":\n${json.encode(payload)}'),
     ]);
 
-    final text = response.text;
+    var text = response.text;
     if (text == null || text.trim().isEmpty) {
       throw Exception('Empty translation response from Gemini');
     }
 
-    final result = json.decode(text) as Map<String, dynamic>;
+    // Defensive JSON cleaning
+    text = text.trim();
+    if (text.contains('```')) {
+      final match = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(text);
+      if (match != null) {
+        text = match.group(1)!;
+      }
+    }
+
+    Map<String, dynamic> result;
+    try {
+      result = json.decode(text) as Map<String, dynamic>;
+    } catch (e) {
+      if (e is FormatException && text.length > 100) {
+        // Attempt recovery for truncation
+        Map<String, dynamic>? recovered;
+        try { recovered = json.decode('$text"}'); } catch (_) {}
+        if (recovered == null) {
+          try { recovered = json.decode('$text"]}'); } catch (_) {}
+        }
+        if (recovered != null) {
+          result = recovered;
+        } else {
+          rethrow;
+        }
+      } else {
+        rethrow;
+      }
+    }
 
     return recipe.copyWith(
       title: result['title']?.toString() ?? recipe.title,
@@ -120,9 +148,10 @@ class RecipeTranslationService {
           ? (raw['index'] as num).toInt()
           : fallback.index,
       instruction: raw['instruction']?.toString() ?? fallback.instruction,
-      duration: raw['duration'] is num
-          ? (raw['duration'] as num).toInt()
-          : fallback.duration,
+      timers: fallback.timers,
+      imageUrls: fallback.imageUrls,
+      videoUrl: fallback.videoUrl,
+      videoTimestamp: fallback.videoTimestamp,
     );
   }
 }

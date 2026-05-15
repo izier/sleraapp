@@ -104,10 +104,10 @@ class RecipeModel extends Recipe {
     return {
       'index': step.index,
       'instruction': step.instruction,
-      'duration': step.duration,
-      'videoTimestamp': step.videoTimestamp,
-      'imageUrl': step.imageUrl,
+      'timers': step.timers,
+      'imageUrls': step.imageUrls,
       'videoUrl': step.videoUrl,
+      'videoTimestamp': step.videoTimestamp,
     };
   }
 

@@ -44,7 +44,7 @@ class RecipeTranslationController extends StateNotifier<RecipeTranslationState> 
   Future<void> translate(Recipe recipe, String targetLanguage) async {
     if (state.isTranslating) return;
 
-    // Check Firestore Cache First
+    // 1. Check local object cache
     if (recipe.translations.containsKey(targetLanguage)) {
       final cached = recipe.translations[targetLanguage] as Map<String, dynamic>;
       final translated = _mapFromCache(cached, recipe);
@@ -55,23 +55,42 @@ class RecipeTranslationController extends StateNotifier<RecipeTranslationState> 
     state = state.copyWith(isTranslating: true, error: null);
 
     try {
+      // 2. Double-check Firestore directly (in case another user translated it recently)
+      final doc = await FirebaseFirestore.instance.collection('recipes').doc(recipe.id).get();
+      final freshData = doc.data();
+      if (freshData != null) {
+        final translations = Map<String, dynamic>.from(freshData['translations'] ?? {});
+        if (translations.containsKey(targetLanguage)) {
+          final cached = translations[targetLanguage] as Map<String, dynamic>;
+          final translated = _mapFromCache(cached, recipe);
+          
+          // Update local state and the global recipe controller
+          state = state.copyWith(translatedRecipe: translated, isTranslating: false);
+          ref.read(recipeControllerProvider.notifier).updateRecipe(
+            recipe.copyWith(translations: translations),
+          );
+          return;
+        }
+      }
+
+      // 3. Request AI translation
       final service = ref.read(recipeTranslationServiceProvider);
       final translated = await service.translateRecipe(recipe, targetLanguage);
       
-      // Save to Firestore
+      // 4. Save to Firestore using dot notation to avoid overwriting other languages
       final cacheData = _mapToCache(translated);
-      final updatedTranslations = Map<String, dynamic>.from(recipe.translations);
-      updatedTranslations[targetLanguage] = cacheData;
-      
       await FirebaseFirestore.instance.collection('recipes').doc(recipe.id).update({
-        'translations': updatedTranslations,
+        'translations.$targetLanguage': cacheData,
       });
       
       state = state.copyWith(translatedRecipe: translated, isTranslating: false);
       
-      // Update local recipe controller state to avoid re-fetch
-      final controller = ref.read(recipeControllerProvider.notifier);
-      controller.updateRecipe(recipe.copyWith(translations: updatedTranslations));
+      // Update local recipe controller state to reflect the new translation
+      final updatedTranslations = Map<String, dynamic>.from(recipe.translations);
+      updatedTranslations[targetLanguage] = cacheData;
+      ref.read(recipeControllerProvider.notifier).updateRecipe(
+        recipe.copyWith(translations: updatedTranslations),
+      );
       
     } catch (e) {
       state = state.copyWith(isTranslating: false, error: e.toString());
@@ -85,25 +104,28 @@ class RecipeTranslationController extends StateNotifier<RecipeTranslationState> 
       ingredients: (data['ingredients'] as List? ?? []).asMap().entries.map((e) {
         final i = e.key;
         final val = e.value as Map;
+        if (i >= original.ingredients.length) return original.ingredients.last; // Should not happen
         final fallback = original.ingredients[i];
         return Ingredient(
           id: fallback.id,
-          name: val['name'] ?? fallback.name,
-          displayName: val['displayName'] ?? fallback.displayName,
+          name: val['name']?.toString() ?? fallback.name,
+          displayName: val['displayName']?.toString() ?? fallback.displayName,
           quantity: fallback.quantity,
           unit: fallback.unit,
+          note: val['note']?.toString() ?? fallback.note,
         );
       }).toList(),
       steps: (data['steps'] as List? ?? []).asMap().entries.map((e) {
         final i = e.key;
         final val = e.value as Map;
+        if (i >= original.steps.length) return original.steps.last; // Should not happen
         final fallback = original.steps[i];
         return Step(
           index: i,
-          instruction: val['instruction'] ?? fallback.instruction,
-          duration: fallback.duration,
+          instruction: val['instruction']?.toString() ?? fallback.instruction,
+          timers: fallback.timers,
           videoTimestamp: fallback.videoTimestamp,
-          imageUrl: fallback.imageUrl,
+          imageUrls: fallback.imageUrls,
           videoUrl: fallback.videoUrl,
         );
       }).toList(),
@@ -117,6 +139,7 @@ class RecipeTranslationController extends StateNotifier<RecipeTranslationState> 
       'ingredients': recipe.ingredients.map((i) => {
         'name': i.name,
         'displayName': i.displayName,
+        'note': i.note,
       }).toList(),
       'steps': recipe.steps.map((s) => {
         'instruction': s.instruction,

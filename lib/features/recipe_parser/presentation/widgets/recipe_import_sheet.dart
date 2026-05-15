@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../recipe/presentation/widgets/editor_list_items.dart';
@@ -85,37 +86,35 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                   Expanded(
                     child: Text(
                       t.recipeParser,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
                   state.when(
                     data: (job) => job != null && job.isBusy
                         ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton(
-                                onPressed: () {
-                                  ref
-                                      .read(
-                                        recipeParserControllerProvider.notifier,
-                                      )
-                                      .stop();
-                                },
-                                child: Text(
-                                  t.cancel,
-                                  style: TextStyle(
-                                    color: theme.colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                child: Text(t.minimize),
-                              ),
-                            ],
-                          )
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () {
+                            ref
+                                .read(
+                              recipeParserControllerProvider.notifier,
+                            )
+                                .stop();
+                          },
+                          child: Text(
+                            t.cancel,
+                            style: TextStyle(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(t.minimize),
+                        ),
+                      ],
+                    )
                         : const SizedBox.shrink(),
                     loading: () => const SizedBox.shrink(),
                     error: (_, _) => const SizedBox.shrink(),
@@ -148,11 +147,11 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                       ref
                           .read(recipeParserControllerProvider.notifier)
                           .parse(
-                            input,
-                            locale: Localizations.localeOf(
-                              context,
-                            ).languageCode,
-                          );
+                        input,
+                        locale: Localizations.localeOf(
+                          context,
+                        ).languageCode,
+                      );
                     },
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -172,12 +171,12 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                   state.maybeWhen(
                     data: (job) => job?.parsedRecipe != null
                         ? Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.lg),
-                            child: _ParsedRecipePreview(
-                              recipe: job!.parsedRecipe!,
-                              reusedExistingRecipe: job.reusedExistingRecipe,
-                            ),
-                          )
+                      padding: const EdgeInsets.only(top: AppSpacing.lg),
+                      child: _ParsedRecipePreview(
+                        recipe: job!.parsedRecipe!,
+                        reusedExistingRecipe: job.reusedExistingRecipe,
+                      ),
+                    )
                         : const SizedBox.shrink(),
                     orElse: () => const SizedBox.shrink(),
                   ),
@@ -331,6 +330,16 @@ class _ParsedRecipePreview extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            if (recipe.mainImageUrl != null || recipe.imageUrls.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: RecipeImage(
+                  url: recipe.mainImageUrl ?? recipe.imageUrls.first,
+                  width: double.infinity,
+                  height: 180,
+                  borderRadius: AppRadius.cardRadius,
+                ),
+              ),
             Text(recipe.title, style: theme.textTheme.headlineSmall),
             if (recipe.sourceAuthor != null) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -338,7 +347,6 @@ class _ParsedRecipePreview extends ConsumerWidget {
                 t.byAuthor(recipe.sourceAuthor!),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -349,14 +357,24 @@ class _ParsedRecipePreview extends ConsumerWidget {
               title: t.ingredients,
               count: recipe.ingredients.length,
             ),
-            ...buildIngredientTiles(
-              context: context,
-              t: t,
-              ingredients: recipe.ingredients,
-              onRemove: (_) {},
-              onEdit: (_) {},
-              showRemoveButton: false,
-            ).map((e) => IgnorePointer(child: e)),
+            ListTileTheme(
+              data: const ListTileThemeData(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.zero,
+                minVerticalPadding: 0,
+              ),
+              child: Column(
+                children: buildIngredientTiles(
+                  context: context,
+                  t: t,
+                  ingredients: recipe.ingredients,
+                  onRemove: (_) {},
+                  onEdit: (_) {},
+                  showRemoveButton: false,
+                ).map((e) => IgnorePointer(child: e)).toList(),
+              ),
+            ),
             const SizedBox(height: AppSpacing.lg),
             EditorSectionHeader(title: t.steps, count: recipe.steps.length),
             ...buildStepTiles(
@@ -366,45 +384,48 @@ class _ParsedRecipePreview extends ConsumerWidget {
               onRemove: (_) {},
               onEdit: (_) {},
               showRemoveButton: false,
-            ).map((e) => IgnorePointer(child: e)),
+            ).map((tile) {
+              // Add extra padding or logic if needed
+              return IgnorePointer(child: tile);
+            }),
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(
               onPressed: isSaving
                   ? null
                   : () async {
-                      if (reusedExistingRecipe) {
-                        Navigator.of(context).pop();
-                        context.push(RouteNames.recipeDetailPath(recipe.id));
-                        return;
-                      }
+                if (reusedExistingRecipe) {
+                  Navigator.of(context).pop();
+                  context.push(RouteNames.recipeDetailPath(recipe.id));
+                  return;
+                }
 
-                      final id = await ref
-                          .read(recipeControllerProvider.notifier)
-                          .create(recipe);
-                      if (!context.mounted) return;
-                      if (id == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.errorSomethingWentWrong)),
-                        );
-                        return;
-                      }
+                final id = await ref
+                    .read(recipeControllerProvider.notifier)
+                    .create(recipe);
+                if (!context.mounted) return;
+                if (id == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t.errorSomethingWentWrong)),
+                  );
+                  return;
+                }
 
-                      await ref.read(recipeParserControllerProvider.notifier).reset();
-                      if (!context.mounted) return;
+                await ref.read(recipeParserControllerProvider.notifier).reset();
+                if (!context.mounted) return;
 
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(t.recipeImported)));
-                      context.push(RouteNames.recipeDetailPath(id));
-                    },
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(t.recipeImported)));
+                context.push(RouteNames.recipeDetailPath(id));
+              },
               icon: isSaving
                   ? const AppleLoadingIndicator(size: 18, strokeWidth: 2)
                   : Icon(
-                      reusedExistingRecipe
-                          ? CupertinoIcons.arrow_right_circle
-                          : CupertinoIcons.cloud_download,
-                    ),
+                reusedExistingRecipe
+                    ? CupertinoIcons.arrow_right_circle
+                    : CupertinoIcons.cloud_download,
+              ),
               label: Text(
                 reusedExistingRecipe ? t.openRecipe : t.importToCommunity,
               ),

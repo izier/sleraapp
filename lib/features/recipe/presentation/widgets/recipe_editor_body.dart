@@ -236,7 +236,7 @@ class _ImagePickerSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        t.saveIngredient.split(' ').first, // "Add"
+                        'Upload',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.primary,
                         ),

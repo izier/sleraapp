@@ -10,6 +10,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 
 class RecipeCard extends ConsumerWidget {
   const RecipeCard({super.key, required this.recipe, this.onTap});
@@ -22,8 +23,10 @@ class RecipeCard extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final duration = recipeTotalDurationLabel(t, recipe);
     final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
+    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
 
     final missingCount = _countMissing(recipe.ingredients, pantryLines);
+    final sortedTags = _sortTags(recipe.tags, personalization);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -38,7 +41,7 @@ class RecipeCard extends ConsumerWidget {
           child: Row(
             children: [
               RecipeImage(
-                url: recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null,
+                url: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
                 width: 76,
                 height: 76,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -78,7 +81,7 @@ class RecipeCard extends ConsumerWidget {
                             label: '$missingCount items missing',
                             color: theme.colorScheme.error,
                           ),
-                        ...recipe.tags.take(3).map((tag) => _TagBadge(label: tag)),
+                        ...sortedTags.take(3).map((tag) => _TagBadge(label: tag)),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -135,12 +138,25 @@ class RecipeCard extends ConsumerWidget {
     }
     return missing;
   }
+
+  List<String> _sortTags(List<String> tags, UserPersonalization prefs) {
+    final sorted = List<String>.from(tags);
+    // Prioritize tags that match user's cuisine preferences
+    sorted.sort((a, b) {
+      final aMatch = prefs.cuisinePreferences.contains(a);
+      final bMatch = prefs.cuisinePreferences.contains(b);
+      if (aMatch && !bMatch) return -1;
+      if (!aMatch && bMatch) return 1;
+      return 0;
+    });
+    return sorted;
+  }
 }
 
 String? recipeTotalDurationLabel(AppLocalizations t, Recipe recipe) {
   final seconds = recipe.steps.fold<int>(
     0,
-    (total, step) => total + (step.duration ?? 0),
+    (total, step) => total + step.timers.fold(0, (sum, t) => sum + t),
   );
   if (seconds <= 0) return null;
   return friendlyDurationLabel(t, Duration(seconds: seconds));

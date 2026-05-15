@@ -16,16 +16,25 @@ Future<void> bootstrap() async {
       WidgetsFlutterBinding.ensureInitialized();
 
       FlutterError.onError = (details) {
-        FlutterError.presentError(details);
+        // Create a copy with a sanitized exception to prevent LegacyJavaScriptObject crash
+        final sanitizedDetails = FlutterErrorDetails(
+          exception: kIsWeb ? details.exception.toString() : details.exception,
+          stack: details.stack,
+          library: details.library,
+          context: details.context,
+        );
+        
+        FlutterError.presentError(sanitizedDetails);
         Logger.error(
           'Uncaught Flutter error',
-          details.exception,
-          details.stack,
+          sanitizedDetails.exception,
+          sanitizedDetails.stack,
         );
       };
 
       PlatformDispatcher.instance.onError = (error, stack) {
-        Logger.error('Uncaught platform error', error, stack);
+        final sanitizedError = kIsWeb ? error.toString() : error;
+        Logger.error('Uncaught platform error', sanitizedError, stack);
         return true;
       };
 

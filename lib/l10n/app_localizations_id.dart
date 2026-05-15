@@ -45,7 +45,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shopping => 'Belanja';
 
   @override
-  String get cookingMode => 'Mode Memasak';
+  String get cooking => 'Masak';
 
   @override
   String get personalization => 'Personalisasi';

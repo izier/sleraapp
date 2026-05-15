@@ -6,37 +6,37 @@ class GeminiRecipeParser implements AIService {
   GeminiRecipeParser(this._model);
   final GenerativeModel _model;
 
-  // ---------------------------------------------------------------------------
-  // System prompt — static const so it is compiled once and referenced by
-  // ai_providers.dart to set systemInstruction at the model level.
-  // Keeping it here (not in the provider) centralises ownership.
-  // ---------------------------------------------------------------------------
-
   static const systemPrompt = '''
 You are a recipe parser for the BUMBU app. Convert any input into structured JSON.
 
 RULES:
 1. Output ONLY valid JSON. No markdown, no explanation.
-2. Preserve the original language. Never translate.
+2. Preserve the original language. Never translate content.
 3. Never invent ingredients, steps, titles, or authors.
 4. If the input lacks clear ingredients AND steps, return: {"needsMoreContent":true,"reason":"BUMBU could not read the recipe from this link yet. Please paste the ingredients and steps from the description or caption."}
 5. Normalize units: g, kg, ml, l, pcs, tbsp, tsp, cup.
-6. Missing quantity → 1.0. "As needed"/"secukupnya" → quantity: 0.0, unit: "secukupnya".
+6. Missing quantity → 0.0 (meaning "as needed"). Never default to 1.0 if not specified.
 7. servings: integer, default 1.
 8. sourceAuthor: only if explicitly named in input, else null.
 9. sourceUrl: copy exact URL from input, never guess or canonicalize.
 10. originalLanguage: BCP-47 code (e.g. "en", "id").
 11. tags: include at least one value for each — skill (Beginner/Comfortable/Advanced), cost (Budget/Flexible/Premium), cuisine, dietary, time (Quick<30m / Medium 30-60m / Long>60m).
-12. Every step needs "duration" in seconds. Estimate if not stated.
-13. mainImageUrl / thumbnailUrl: only if explicitly present in input, else null.
-14. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as the ONLY evidence. Empty sections → needsMoreContent: true.
+    - NEVER include technical tags like "Imported" or "JSON-LD".
+12. TIMERS (HIGH PRECISION): Every step MUST have a "timers" array (integers in seconds). 
+    - You MUST detect time keywords in both English (hours, mins, sec) and Indonesian (jam, menit, detik).
+    - Example: "Boil 2 hours" or "Rebus 2 jam" → [7200]
+    - Example: "Rest 15 mins" or "Diamkan 15 menit" → [900]
+    - Example: "Wait 2-3 mins" → [120] (use the lower bound)
+    - If a step mentions multiple durations, include all.
+    - If no duration is mentioned, return an empty array [].
+13. IMAGES: Find every single image URL for the main dish and every individual step.
+14. STEP IMAGES: Identify ALL step-specific images and put them in the "imageUrls" array for that step.
+15. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as the ONLY evidence.
 
 JSON SCHEMA (output must match exactly):
-{"needsMoreContent":false,"title":"","description":"","originalLanguage":"en","servings":1,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":""}],"steps":[{"instruction":"","duration":60,"videoTimestamp":null}]}
+{"needsMoreContent":false,"title":"","description":"","originalLanguage":"en","servings":1,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoTimestamp":null}]}
 ''';
 
-  // Appended only when the input is from a video platform (~60 tokens).
-  // Keeping this separate avoids paying for it on every plain-text parse.
   static const _videoAddendum = '''
 VIDEO INPUT RULES:
 - Extract recipe from caption/description/transcript text only.
@@ -44,10 +44,6 @@ VIDEO INPUT RULES:
 - If no recipe content found in the provided text, return {"needsMoreContent":true,"reason":"No recipe found in caption or description."}.
 - Never infer a recipe solely from a URL or video title.
 ''';
-
-  // ---------------------------------------------------------------------------
-  // Public API
-  // ---------------------------------------------------------------------------
 
   @override
   Future<Map<String, dynamic>> process(String input, {String? locale}) async {
@@ -60,19 +56,68 @@ VIDEO INPUT RULES:
       Content.text(userText),
     ]);
 
-    final text = response.text;
+    var text = response.text;
     if (text == null || text.trim().isEmpty) {
       throw Exception('Empty response from Gemini');
     }
 
-    // responseMimeType: 'application/json' is set on the model in ai_providers.dart,
-    // so the response is already raw JSON — no regex stripping needed.
-    return json.decode(text) as Map<String, dynamic>;
+    // Defensive JSON cleaning
+    text = text.trim();
+    if (text.contains('```')) {
+      final match = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(text);
+      if (match != null) {
+        text = match.group(1)!;
+      }
+    }
+
+    try {
+      return json.decode(text) as Map<String, dynamic>;
+    } catch (e) {
+      // If still failing, maybe it's unterminated? Try to close it if it ends abruptly
+      if (e is FormatException && text.length > 100) {
+        try {
+          return json.decode('$text"}') as Map<String, dynamic>;
+        } catch (_) {}
+        try {
+          return json.decode('$text"]}') as Map<String, dynamic>;
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
-  // ---------------------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------------------
+  @override
+  Future<List<String>> generateTags(String title, String description) async {
+    final userText = '''
+Generate short, expressive tags for this recipe. 
+Title: $title
+Description: $description
+
+Include tags for:
+- Skill: Beginner, Comfortable, or Advanced
+- Cost: Budget, Flexible, or Premium
+- Cuisine type (e.g. Indonesian, Italian, Mexican)
+- Dietary fit (e.g. Vegan, Keto, Halal)
+- Cooking time (e.g. Quick, Slow)
+
+Return ONLY a JSON array of strings.
+Example: ["Beginner", "Budget", "Indonesian", "Quick"]
+''';
+
+    final response = await _model.generateContent([
+      Content.text(userText),
+    ]);
+
+    final text = response.text;
+    if (text == null || text.trim().isEmpty) return const [];
+
+    try {
+      final List decoded = json.decode(text);
+      return decoded.map((e) => e.toString()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
 
   static bool _isVideoInput(String input) {
     final lower = input.toLowerCase();
@@ -80,6 +125,6 @@ VIDEO INPUT RULES:
         lower.contains('youtu.be') ||
         lower.contains('tiktok.com') ||
         lower.contains('instagram.com/reel') ||
-        lower.contains('video platform: '); // set by WebRecipeExtraction.toPromptEvidence()
+        lower.contains('video platform: ');
   }
 }

@@ -167,11 +167,11 @@ abstract class AppLocalizations {
   /// **'Shopping'**
   String get shopping;
 
-  /// No description provided for @cookingMode.
+  /// No description provided for @cooking.
   ///
   /// In en, this message translates to:
-  /// **'Cooking Mode'**
-  String get cookingMode;
+  /// **'Cooking'**
+  String get cooking;
 
   /// No description provided for @personalization.
   ///

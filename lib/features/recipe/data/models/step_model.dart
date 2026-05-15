@@ -4,28 +4,42 @@ class StepModel extends Step {
   const StepModel({
     required super.index,
     required super.instruction,
-    super.duration,
-    super.videoTimestamp,
-    super.imageUrl,
+    super.timers = const [],
+    super.imageUrls = const [],
     super.videoUrl,
+    super.videoTimestamp,
   });
 
   factory StepModel.fromMap(Map<String, dynamic> map) {
-    final index = map['index'];
-    final duration = map['duration'];
-    final videoTimestamp = map['videoTimestamp'];
+    final index = map['index'] is num ? (map['index'] as num).toInt() : 0;
+    
+    // Support migration from single duration to timers list
+    final List<int> timers = (map['timers'] as List<dynamic>? ?? [])
+        .map((e) => (e as num).toInt())
+        .toList();
+    
+    if (timers.isEmpty && map['duration'] != null) {
+      final legacyDur = (map['duration'] as num).toInt();
+      if (legacyDur > 0) timers.add(legacyDur);
+    }
+
+    // Support migration from single imageUrl to images list
+    final List<String> imageUrls = (map['imageUrls'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList();
+        
+    if (imageUrls.isEmpty && map['imageUrl'] != null) {
+      final legacyUrl = map['imageUrl'].toString();
+      if (legacyUrl.isNotEmpty) imageUrls.add(legacyUrl);
+    }
 
     return StepModel(
-      index: index is num ? index.toInt() : 0,
+      index: index,
       instruction: map['instruction'] ?? '',
-      duration: duration is num
-          ? duration.toInt()
-          : int.tryParse(duration?.toString() ?? ''),
-      videoTimestamp: videoTimestamp is num
-          ? videoTimestamp.toInt()
-          : int.tryParse(videoTimestamp?.toString() ?? ''),
-      imageUrl: map['imageUrl']?.toString(),
+      timers: timers,
+      imageUrls: imageUrls,
       videoUrl: map['videoUrl']?.toString(),
+      videoTimestamp: map['videoTimestamp'] is num ? (map['videoTimestamp'] as num).toInt() : null,
     );
   }
 
@@ -33,10 +47,10 @@ class StepModel extends Step {
     return {
       'index': index,
       'instruction': instruction,
-      'duration': duration,
-      'videoTimestamp': videoTimestamp,
-      'imageUrl': imageUrl,
+      'timers': timers,
+      'imageUrls': imageUrls,
       'videoUrl': videoUrl,
+      'videoTimestamp': videoTimestamp,
     };
   }
 }

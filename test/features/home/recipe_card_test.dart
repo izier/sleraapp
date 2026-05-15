@@ -21,8 +21,8 @@ void main() {
         ),
       ],
       steps: [
-        const Step(index: 0, instruction: 'Prep', duration: 120),
-        const Step(index: 1, instruction: 'Cook', duration: 240),
+        const Step(index: 0, instruction: 'Prep', timers: [120]),
+        const Step(index: 1, instruction: 'Cook', timers: [240]),
       ],
       authorId: 'u1',
       createdAt: nullDate,

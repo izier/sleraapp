@@ -25,8 +25,9 @@ class _StepSheetState extends State<StepSheet> {
   late final FixedExtentScrollController _hourController;
   late final FixedExtentScrollController _minuteController;
   late final FixedExtentScrollController _secondController;
-  Duration _duration = Duration.zero;
-  String? _imageUrl;
+  Duration _currentPickerDuration = Duration.zero;
+  List<int> _timers = [];
+  List<String> _imageUrls = [];
   String? _videoUrl;
   final _picker = ImagePicker();
 
@@ -36,21 +37,17 @@ class _StepSheetState extends State<StepSheet> {
     final step = widget.step;
     if (step != null) {
       _instruction.text = step.instruction;
-      _duration = Duration(seconds: step.duration ?? 0);
-      if (_duration > _maxDuration) _duration = _maxDuration;
-      _imageUrl = step.imageUrl;
+      _timers = List.from(step.timers);
+      _imageUrls = List.from(step.imageUrls);
       _videoUrl = step.videoUrl;
     }
     _initPickerControllers();
   }
 
   void _initPickerControllers() {
-    final hours = _duration.inHours;
-    final minutes = _duration.inMinutes % 60;
-    final seconds = _duration.inSeconds % 60;
-    _hourController = FixedExtentScrollController(initialItem: hours);
-    _minuteController = FixedExtentScrollController(initialItem: minutes);
-    _secondController = FixedExtentScrollController(initialItem: seconds);
+    _hourController = FixedExtentScrollController(initialItem: 0);
+    _minuteController = FixedExtentScrollController(initialItem: 0);
+    _secondController = FixedExtentScrollController(initialItem: 0);
   }
 
   @override
@@ -62,10 +59,10 @@ class _StepSheetState extends State<StepSheet> {
     super.dispose();
   }
 
-  void _setDuration({int? hours, int? minutes, int? seconds}) {
-    final currentHours = hours ?? _duration.inHours;
-    final currentMinutes = minutes ?? _duration.inMinutes % 60;
-    final currentSeconds = seconds ?? _duration.inSeconds % 60;
+  void _setPickerDuration({int? hours, int? minutes, int? seconds}) {
+    final currentHours = hours ?? _currentPickerDuration.inHours;
+    final currentMinutes = minutes ?? _currentPickerDuration.inMinutes % 60;
+    final currentSeconds = seconds ?? _currentPickerDuration.inSeconds % 60;
     var next = Duration(
       hours: currentHours,
       minutes: currentMinutes,
@@ -74,13 +71,25 @@ class _StepSheetState extends State<StepSheet> {
 
     if (next > _maxDuration) next = _maxDuration;
 
-    setState(() => _duration = next);
+    setState(() => _currentPickerDuration = next);
+  }
+
+  void _addTimer() {
+    if (_currentPickerDuration.inSeconds > 0) {
+      setState(() {
+        _timers = [..._timers, _currentPickerDuration.inSeconds];
+        _currentPickerDuration = Duration.zero;
+        _hourController.jumpToItem(0);
+        _minuteController.jumpToItem(0);
+        _secondController.jumpToItem(0);
+      });
+    }
   }
 
   Future<void> _pickImage() async {
     final image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
-      setState(() => _imageUrl = image.path);
+      setState(() => _imageUrls = [..._imageUrls, image.path]);
     }
   }
 
@@ -91,8 +100,8 @@ class _StepSheetState extends State<StepSheet> {
       Step(
         index: widget.index,
         instruction: _instruction.text.trim(),
-        duration: _duration.inSeconds == 0 ? null : _duration.inSeconds,
-        imageUrl: _imageUrl,
+        timers: List.unmodifiable(_timers),
+        imageUrls: List.unmodifiable(_imageUrls),
         videoUrl: _videoUrl,
       ),
     );
@@ -123,36 +132,46 @@ class _StepSheetState extends State<StepSheet> {
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: AppSpacing.base),
-              if (_imageUrl != null) ...[
-                Center(
-                  child: Stack(
-                    children: [
-                      RecipeImage(
-                        url: _imageUrl,
-                        width: 160,
-                        height: 120,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setState(() => _imageUrl = null),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
+              if (_imageUrls.isNotEmpty) ...[
+                SizedBox(
+                  height: 100,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _imageUrls.length,
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: Stack(
+                          children: [
+                            RecipeImage(
+                              url: _imageUrls[index],
+                              width: 100,
+                              height: 100,
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
-                              CupertinoIcons.xmark,
-                              size: 12,
-                              color: Colors.white,
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _imageUrls = [..._imageUrls]..removeAt(index)),
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    CupertinoIcons.xmark,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -171,7 +190,7 @@ class _StepSheetState extends State<StepSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      t.durationSeconds,
+                      t.steps, // Using 'Steps' or another relevant label since it's plural timers now
                       style: theme.textTheme.labelLarge,
                     ),
                   ),
@@ -180,6 +199,7 @@ class _StepSheetState extends State<StepSheet> {
                     icon: const Icon(CupertinoIcons.camera),
                     tooltip: 'Add Image',
                   ),
+                  const SizedBox(width: AppSpacing.sm), // Added space between buttons
                   IconButton.filledTonal(
                     onPressed: _showVideoUrlPrompt,
                     icon: const Icon(CupertinoIcons.video_camera),
@@ -187,39 +207,72 @@ class _StepSheetState extends State<StepSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
+              if (_timers.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: _timers.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final seconds = entry.value;
+                    final duration = Duration(seconds: seconds);
+                    final label = [
+                      if (duration.inHours > 0) '${duration.inHours}h',
+                      if (duration.inMinutes % 60 > 0) '${duration.inMinutes % 60}m',
+                      if (duration.inSeconds % 60 > 0) '${duration.inSeconds % 60}s',
+                    ].join(' ');
+
+                    return Chip(
+                      label: Text(label),
+                      deleteIcon: const Icon(CupertinoIcons.xmark, size: 14),
+                      onDeleted: () => setState(() => _timers = [..._timers]..removeAt(index)),
+                      visualDensity: VisualDensity.compact,
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(AppSpacing.md),
                 ),
-                child: SizedBox(
-                  height: 120,
-                  child: Row(
-                    children: [
-                      _TimerColumn(
-                        controller: _hourController,
-                        itemCount: 24,
-                        label: 'h',
-                        onSelectedItemChanged: (value) =>
-                            _setDuration(hours: value),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 120,
+                      child: Row(
+                        children: [
+                          _TimerColumn(
+                            controller: _hourController,
+                            itemCount: 24,
+                            label: 'h',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(hours: value),
+                          ),
+                          _TimerColumn(
+                            controller: _minuteController,
+                            itemCount: 60,
+                            label: 'm',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(minutes: value),
+                          ),
+                          _TimerColumn(
+                            controller: _secondController,
+                            itemCount: 60,
+                            label: 's',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(seconds: value),
+                          ),
+                        ],
                       ),
-                      _TimerColumn(
-                        controller: _minuteController,
-                        itemCount: 60,
-                        label: 'm',
-                        onSelectedItemChanged: (value) =>
-                            _setDuration(minutes: value),
-                      ),
-                      _TimerColumn(
-                        controller: _secondController,
-                        itemCount: 60,
-                        label: 's',
-                        onSelectedItemChanged: (value) =>
-                            _setDuration(seconds: value),
-                      ),
-                    ],
-                  ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _addTimer,
+                      icon: const Icon(CupertinoIcons.add),
+                      label: const Text('Add Timer'),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),

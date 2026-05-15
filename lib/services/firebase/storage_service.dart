@@ -1,4 +1,5 @@
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -11,25 +12,20 @@ class StorageService {
     required String userId,
     required String filePath,
   }) async {
+    if (filePath.isEmpty) {
+      throw Exception('Cannot upload recipe image: filePath is empty');
+    }
+
     final xFile = XFile(filePath);
     final bytes = await xFile.readAsBytes();
-    
-    // Determine extension safely
-    String extension = 'jpg';
-    if (filePath.contains('.')) {
-      extension = filePath.split('.').last.split('?').first.toLowerCase();
-    }
-    
-    // Normalize common extensions
-    if (extension == 'jpeg') extension = 'jpg';
-    if (extension.length > 4 || extension.isEmpty) extension = 'jpg';
 
-    final fileName = '${const Uuid().v4()}.$extension';
+    final info = _resolveFileInfo(filePath);
+    final fileName = '${const Uuid().v4()}.${info.extension}';
     final ref = _storage.ref().child('recipes/$userId/$fileName');
 
-    final metadata = SettableMetadata(contentType: 'image/$extension');
+    final metadata = SettableMetadata(contentType: info.mimeType);
     await ref.putData(bytes, metadata);
-    
+
     return await ref.getDownloadURL();
   }
 
@@ -37,18 +33,67 @@ class StorageService {
     required String userId,
     required String filePath,
   }) async {
-    final extension = filePath.split('.').last.split('?').first;
-    final fileName = 'avatar.$extension';
-    final ref = _storage.ref().child('avatars/$userId/$fileName');
+    if (filePath.isEmpty) {
+      throw Exception('Cannot upload avatar: filePath is empty');
+    }
 
     final xFile = XFile(filePath);
     final bytes = await xFile.readAsBytes();
 
-    final metadata = SettableMetadata(contentType: 'image/$extension');
+    final info = _resolveFileInfo(filePath);
+    final fileName = 'avatar.${info.extension}';
+    final ref = _storage.ref().child('avatars/$userId/$fileName');
+
+    final metadata = SettableMetadata(contentType: info.mimeType);
     await ref.putData(bytes, metadata);
 
     return await ref.getDownloadURL();
   }
+
+  Future<void> deleteFile(String url) async {
+    try {
+      final ref = _storage.refFromURL(url);
+      await ref.delete();
+    } catch (e) {
+      if (kDebugMode) {
+        print('[StorageService] Error deleting file: $e');
+      }
+    }
+  }
+
+  Future<void> deleteFiles(List<String> urls) async {
+    for (final url in urls) {
+      await deleteFile(url);
+    }
+  }
+
+  _FileInfo _resolveFileInfo(String path) {
+    // 1. Get extension from path
+    String ext = 'jpg';
+    if (path.contains('.')) {
+      ext = path.split('.').last.split('?').first.toLowerCase();
+    }
+
+    // 2. Normalize common extensions and determine MIME
+    switch (ext) {
+      case 'png':
+        return const _FileInfo(extension: 'png', mimeType: 'image/png');
+      case 'webp':
+        return const _FileInfo(extension: 'webp', mimeType: 'image/webp');
+      case 'gif':
+        return const _FileInfo(extension: 'gif', mimeType: 'image/gif');
+      case 'jpg':
+      case 'jpeg':
+      default:
+        return const _FileInfo(extension: 'jpg', mimeType: 'image/jpeg');
+    }
+  }
+}
+
+class _FileInfo {
+  const _FileInfo({required this.extension, required this.mimeType});
+  final String extension;
+  final String mimeType;
 }
 
 final storageServiceProvider = Provider<StorageService>((ref) {

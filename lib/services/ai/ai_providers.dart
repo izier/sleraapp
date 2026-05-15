@@ -36,8 +36,8 @@ final recipeParserModelProvider = Provider<GenerativeModel>((ref) {
     systemInstruction: Content.system(GeminiRecipeParser.systemPrompt),
     generationConfig: GenerationConfig(
       responseMimeType: 'application/json',
-      maxOutputTokens: 1024,
-      temperature: 0.0,
+      maxOutputTokens: 8192,
+      temperature: 0.1,
     ),
   );
 });
@@ -60,8 +60,8 @@ final recipeTranslationModelProvider = Provider<GenerativeModel>((ref) {
     systemInstruction: Content.system(RecipeTranslationService.systemPrompt),
     generationConfig: GenerationConfig(
       responseMimeType: 'application/json',
-      maxOutputTokens: 2048,
-      temperature: 0.0,
+      maxOutputTokens: 8192,
+      temperature: 0.1,
     ),
   );
 });

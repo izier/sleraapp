@@ -1,5 +1,4 @@
 import '../../../../../l10n/app_localizations.dart';
-import '../../domain/entities/step.dart';
 
 String unitLabel(AppLocalizations t, String unit) {
   switch (unit) {
@@ -22,15 +21,4 @@ String unitLabel(AppLocalizations t, String unit) {
     default:
       return unit;
   }
-}
-
-List<Step> normalizedSteps(List<Step> source) {
-  return [
-    for (var i = 0; i < source.length; i++)
-      Step(
-        index: i,
-        instruction: source[i].instruction,
-        duration: source[i].duration,
-      ),
-  ];
 }

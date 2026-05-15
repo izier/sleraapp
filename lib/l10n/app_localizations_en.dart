@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shopping => 'Shopping';
 
   @override
-  String get cookingMode => 'Cooking Mode';
+  String get cooking => 'Cooking';
 
   @override
   String get personalization => 'Personalization';

@@ -120,18 +120,32 @@ class ShoppingListController {
     String? category,
     String? storageType,
   }) async {
-    final trimmedName = name.trim();
-    if (trimmedName.isEmpty) return;
+    var finalName = name.trim();
+    var finalQuantity = quantity.trim();
+    if (finalName.isEmpty) return;
 
-    final analysis = IngredientAnalyzer.analyze(trimmedName);
+    // If quantity is empty, try to extract it from the name
+    if (finalQuantity.isEmpty) {
+      final parsed = IntegratedIngredient.parseQuantity(finalName);
+      if (parsed.quantity > 0) {
+        // Find where the quantity/unit ends in the name
+        final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([^\d\s]*)?\s*(.*)$').firstMatch(finalName);
+        if (match != null && match.group(3)!.isNotEmpty) {
+          finalName = match.group(3)!.trim();
+          finalQuantity = '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}';
+        }
+      }
+    }
+
+    final analysis = IngredientAnalyzer.analyze(finalName);
     final items = await _currentItems();
     final now = DateTime.now().microsecondsSinceEpoch;
     final next = [
       ...items,
       ShoppingListItem(
         id: now.toString(),
-        name: trimmedName,
-        quantity: quantity.trim(),
+        name: finalName,
+        quantity: finalQuantity,
         category: category ?? analysis.category,
         storageType: storageType ?? analysis.storageType,
         isChecked: false,
@@ -371,14 +385,23 @@ class ShoppingListController {
     final unit = ingredient.unit.toLowerCase().trim();
     final name = ingredient.name.toLowerCase();
 
-    if (ingredient.isAsNeeded || unit == 'tbsp' || unit == 'tsp') {
+    final isSmallCookingUnit = [
+      'tbsp', 'tsp', 'sdm', 'sdt', 'sendok', 'pinch', 'cubit', 'secukupnya', 'siung', 'clove'
+    ].any((u) => unit.contains(u));
+
+    // If it's a tiny amount or "as needed", suggest a standard purchase size
+    if (ingredient.isAsNeeded || isSmallCookingUnit || (unit == 'g' && ingredient.quantity < 50) || (unit == 'ml' && ingredient.quantity < 50)) {
       if (name.contains('ketchup') ||
           name.contains('sauce') ||
           name.contains('mayonnaise') ||
           name.contains('mustard') ||
           name.contains('vinegar') ||
           name.contains('minyak') ||
-          name.contains('oil')) {
+          name.contains('oil') ||
+          name.contains('kecap') ||
+          name.contains('saus') ||
+          name.contains('sirup') ||
+          name.contains('syrup')) {
         return '1 bottle';
       }
       if (name.contains('salt') ||
@@ -387,8 +410,20 @@ class ShoppingListController {
           name.contains('powder') ||
           name.contains('oregano') ||
           name.contains('cumin') ||
-          name.contains('paprika')) {
+          name.contains('paprika') ||
+          name.contains('garam') ||
+          name.contains('merica') ||
+          name.contains('ketumbar') ||
+          name.contains('kunyit') ||
+          name.contains('kaldu') ||
+          name.contains('bumbu')) {
         return '1 jar';
+      }
+      if (name.contains('garlic') || name.contains('bawang putih')) {
+        return '1 bulb';
+      }
+      if (name.contains('egg') || name.contains('telur')) {
+        return '1 pack';
       }
       return '1 pack';
     }

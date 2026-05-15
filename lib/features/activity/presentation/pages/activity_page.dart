@@ -49,7 +49,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
             delegate: SliverTabBarDelegate(
               tabController: _tabController,
               tabs: [
-                Tab(text: t.cookingMode),
+                Tab(text: t.cooking),
                 Tab(text: t.shopping),
                 Tab(text: t.social),
               ],

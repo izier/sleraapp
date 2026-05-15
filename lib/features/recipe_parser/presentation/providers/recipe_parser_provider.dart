@@ -10,16 +10,15 @@ import '../../../../services/ai/ai_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
-import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
 
 final recipeParserControllerProvider =
-    AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
-      RecipeParserController.new,
-    );
+AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
+  RecipeParserController.new,
+);
 
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
@@ -40,7 +39,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    // Quota Check
     if (user.dailyAiUsage >= 20) {
       final jobId = await ref.read(recipeImportServiceProvider).createJob(
         userId: user.id,
@@ -57,11 +55,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     }
 
     final currentJob = state.value;
-    if (currentJob != null && currentJob.isBusy) return; // Prevent concurrent parsing
+    if (currentJob != null && currentJob.isBusy) return;
 
     final sourceUrl = _extractFirstUrl(trimmed);
 
-    // URL Cache Guard (check BEFORE extraction or AI)
     if (sourceUrl != null) {
       final existing = await ref.read(findRecipeByUrlProvider)(sourceUrl);
       if (existing != null) {
@@ -77,8 +74,21 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           parsedRecipe: existing is RecipeModel ? existing : RecipeModel.fromMap(existing.id, {
             'title': existing.title,
             'description': existing.description,
-            'ingredients': existing.ingredients,
-            'steps': existing.steps,
+            'ingredients': existing.ingredients.map((e) => {
+              'id': e.id,
+              'name': e.name,
+              'displayName': e.displayName,
+              'quantity': e.quantity,
+              'unit': e.unit,
+            }).toList(),
+            'steps': existing.steps.map((e) => {
+              'index': e.index,
+              'instruction': e.instruction,
+              'timers': e.timers,
+              'imageUrls': e.imageUrls,
+              'videoUrl': e.videoUrl,
+              'videoTimestamp': e.videoTimestamp,
+            }).toList(),
             'authorId': existing.authorId,
             'createdAt': existing.createdAt,
             'servings': existing.servings,
@@ -91,6 +101,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             'videoUrl': existing.videoUrl,
             'mainImageUrl': existing.mainImageUrl,
             'thumbnailUrl': existing.thumbnailUrl,
+            'translations': existing.translations,
           }),
           reusedExistingRecipe: true,
         );
@@ -98,10 +109,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
     }
 
-    // Text Hashing Deduplication
     final inputHash = sha256.convert(utf8.encode(trimmed.toLowerCase().substring(0, trimmed.length > 500 ? 500 : trimmed.length))).toString();
     final cachedDoc = await FirebaseFirestore.instance.collection('parsed_cache').doc(inputHash).get();
-    
+
     if (cachedDoc.exists) {
       final data = cachedDoc.data()!;
       final jobId = await ref.read(recipeImportServiceProvider).createJob(
@@ -119,7 +129,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    // Set initial loading state manually to prevent flickering before Firestore sync
     state = const AsyncLoading();
 
     final jobId = await ref.read(recipeImportServiceProvider).createJob(
@@ -128,18 +137,17 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       sourceUrl: sourceUrl,
     );
 
-    // Run the parsing process "in background"
     unawaited(_runParsingJob(jobId, trimmed, sourceUrl, locale, user.id, inputHash));
   }
 
   Future<void> _runParsingJob(
-    String jobId,
-    String trimmed,
-    String? sourceUrl,
-    String? locale,
-    String userId,
-    String inputHash,
-  ) async {
+      String jobId,
+      String trimmed,
+      String? sourceUrl,
+      String? locale,
+      String userId,
+      String inputHash,
+      ) async {
     final service = ref.read(recipeImportServiceProvider);
 
     try {
@@ -153,7 +161,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
         if (extraction == null && _isLinkOnlyInput(trimmed, sourceUrl)) {
           parserInput =
-              'URL ONLY: $sourceUrl\nNote: Fetching content failed. Try to identify if you know this recipe or return needsMoreContent.';
+          'URL ONLY: $sourceUrl\nNote: Fetching content failed. Try to identify if you know this recipe or return needsMoreContent.';
         } else if (extraction != null) {
           jsonLd = extraction.recipeJson;
           parserInput = [
@@ -172,14 +180,30 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       Map<String, dynamic> result;
 
-      // JSON-LD Short-circuit
-      if (jsonLd != null && 
-          jsonLd['recipeIngredient'] is List && 
+      if (jsonLd != null &&
+          jsonLd['recipeIngredient'] is List &&
           jsonLd['recipeInstructions'] is List) {
-        // Map directly from JSON-LD if complete
-        result = _mapJsonLdToBumbu(jsonLd, sourceUrl);
+        // Instead of bypass, we use AI to refine the JSON-LD content,
+        // specifically to extract timers and normalize ingredients which JSON-LD often misses.
+        await ref.read(authStateProvider.notifier).incrementAiUsage();
+        final parser = ref.read(aiServiceProvider);
+        
+        final refinedInput = '''
+JSON-LD Evidence:
+${json.encode(jsonLd)}
+
+Please parse this recipe. Use the JSON-LD as primary evidence for title/ingredients/steps, 
+but ensure you extract all timers/durations from the step instructions and normalize the quantities.
+''';
+        result = await parser.process(refinedInput, locale: locale);
+        
+        try {
+          final tags = await parser.generateTags(result['title'], result['description']);
+          if (tags.isNotEmpty) {
+            result['tags'] = tags;
+          }
+        } catch (_) {}
       } else {
-        // Call AI and increment usage
         await ref.read(authStateProvider.notifier).incrementAiUsage();
         final parser = ref.read(aiServiceProvider);
         result = await parser.process(parserInput, locale: locale);
@@ -187,9 +211,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       if (result['needsMoreContent'] == true) {
         var reason = result['reason']?.toString() ??
-              'Paste the caption, recipe text, or shared content from the source.';
-        
-        // Enhance reason for specific platforms
+            'Paste the caption, recipe text, or shared content from the source.';
+
         final lowerInput = trimmed.toLowerCase();
         if (lowerInput.contains('tiktok.com') || lowerInput.contains('instagram.com')) {
           reason = 'BUMBU could not automatically read the caption from this video. Please copy and paste the ingredients/steps from the video description here.';
@@ -219,44 +242,43 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           jobId,
           RecipeImportStatus.error,
           error:
-              'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.',
+          'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.',
         );
         return;
       }
+
+      final model = RecipeModel(
+        id: '',
+        title: recipe.title,
+        description: recipe.description,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        authorId: recipe.authorId,
+        createdAt: recipe.createdAt,
+        servings: recipe.servings,
+        sourceType: recipe.sourceType,
+        sourceUrl: recipe.sourceUrl,
+        sourceAuthor: recipe.sourceAuthor,
+        originalLanguage: recipe.originalLanguage,
+        tags: recipe.tags,
+        imageUrls: recipe.imageUrls,
+        videoUrl: recipe.videoUrl,
+        mainImageUrl: recipe.mainImageUrl,
+        thumbnailUrl: recipe.thumbnailUrl,
+      );
 
       await service.updateJobStatus(
         userId,
         jobId,
         RecipeImportStatus.success,
-        parsedRecipe:
-            RecipeModel(
-              id: '',
-              title: recipe.title,
-              description: recipe.description,
-              ingredients: recipe.ingredients,
-              steps: recipe.steps,
-              authorId: recipe.authorId,
-              createdAt: recipe.createdAt,
-              servings: recipe.servings,
-              sourceType: recipe.sourceType,
-              sourceUrl: recipe.sourceUrl,
-              sourceAuthor: recipe.sourceAuthor,
-              originalLanguage: recipe.originalLanguage,
-              tags: recipe.tags,
-              imageUrls: recipe.imageUrls,
-              videoUrl: recipe.videoUrl,
-              mainImageUrl: recipe.mainImageUrl,
-              thumbnailUrl: recipe.thumbnailUrl,
-            ),
+        parsedRecipe: model,
         reusedExistingRecipe: false,
       );
 
-      // Cache the result globally
       unawaited(FirebaseFirestore.instance.collection('parsed_cache').doc(inputHash).set(
-        (recipe as RecipeModel).toMap()..remove('createdAt')..remove('authorId')..remove('id')
+          model.toMap()..remove('createdAt')..remove('authorId')..remove('id')
       ));
     } catch (e) {
-      // Safely handle any exception, ensuring we don't pass raw JS objects to Firebase or UI
       final errorMessage = e.toString();
       try {
         await service.updateJobStatus(
@@ -266,7 +288,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           error: errorMessage,
         );
       } catch (firestoreError) {
-        // If updating Firestore fails too, log both to console
         if (kDebugMode) {
           print('CRITICAL PARSING ERROR: $errorMessage');
           print('FIRESTORE UPDATE FAILED: $firestoreError');
@@ -297,32 +318,32 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     }
   }
 
-  Recipe _recipeFromResult(
-    Map<String, dynamic> result, {
-    required String input,
-    required String? detectedSourceUrl,
-    required String fallbackLanguage,
-  }) {
+  RecipeModel _recipeFromResult(
+      Map<String, dynamic> result, {
+        required String input,
+        required String? detectedSourceUrl,
+        required String fallbackLanguage,
+      }) {
     final ingredients = <Ingredient>[];
     final parsedIngredients = result['ingredients'];
     if (parsedIngredients is List) {
       for (final item in parsedIngredients) {
         if (item is! Map) continue;
-        final qty = double.tryParse(item['quantity']?.toString() ?? '1') ?? 1.0;
+        final qty = (item['quantity'] as num?)?.toDouble() ?? 0.0;
         final unit = item['unit']?.toString() ?? '';
         final name = item['name']?.toString() ?? '';
         if (name.trim().isEmpty) continue;
 
-        final isAsNeeded = qty == 0.0 && unit.toLowerCase() == 'secukupnya';
+        final isAsNeeded = qty == 0.0;
         final qtyLabel =
-            qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
+        qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
         final displayName =
-            isAsNeeded ? '$unit $name'.trim() : '$qtyLabel $unit $name'.trim();
+        isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
 
         ingredients.add(
           Ingredient(
             id:
-                DateTime.now().microsecondsSinceEpoch.toString() +
+            DateTime.now().microsecondsSinceEpoch.toString() +
                 ingredients.length.toString(),
             name: name,
             displayName: displayName,
@@ -341,11 +362,26 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         if (stepData is Map) {
           final instruction = stepData['instruction']?.toString().trim() ?? '';
           if (instruction.isEmpty) continue;
-          
+
+          final List<int> timers = [];
+          if (stepData['timers'] is List) {
+            timers.addAll((stepData['timers'] as List).map((e) => (e as num).toInt()));
+          } else if (stepData['duration'] is num) {
+            timers.add((stepData['duration'] as num).toInt());
+          }
+
+          final List<String> stepImages = [];
+          if (stepData['imageUrls'] is List) {
+            stepImages.addAll((stepData['imageUrls'] as List).map((e) => e.toString()));
+          } else if (stepData['imageUrl'] != null) {
+            stepImages.add(stepData['imageUrl'].toString());
+          }
+
           steps.add(Step(
             index: steps.length,
             instruction: instruction,
-            duration: (stepData['duration'] as num?)?.toInt(),
+            timers: timers,
+            imageUrls: stepImages,
             videoTimestamp: (stepData['videoTimestamp'] as num?)?.toInt(),
           ));
         } else {
@@ -358,7 +394,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
     final sourceUrl = detectedSourceUrl;
     final originalLanguage =
-        result['originalLanguage']?.toString().trim().isNotEmpty == true
+    result['originalLanguage']?.toString().trim().isNotEmpty == true
         ? result['originalLanguage'].toString().trim()
         : fallbackLanguage;
 
@@ -366,13 +402,13 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         .map((e) => e.toString().trim())
         .where((e) => e.isNotEmpty)
         .toList();
-        
+
     final imageUrls = (result['imageUrls'] as List? ?? [])
         .map((e) => e.toString().trim())
         .where((e) => e.isNotEmpty)
         .toList();
 
-    return Recipe(
+    return RecipeModel(
       id: '',
       title: result['title']?.toString() ?? 'Untitled Recipe',
       description: result['description']?.toString() ?? '',
@@ -401,56 +437,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
   bool _isLinkOnlyInput(String input, String sourceUrl) {
     final withoutUrl = input.replaceFirst(sourceUrl, '').trim();
     return withoutUrl.isEmpty;
-  }
-
-  Map<String, dynamic> _mapJsonLdToBumbu(Map<String, dynamic> json, String? url) {
-    // Map standard JSON-LD (Schema.org) to Bumbu JSON format
-    return {
-      'title': json['name']?.toString() ?? 'Untitled Recipe',
-      'description': json['description']?.toString() ?? '',
-      'originalLanguage': 'en', // Default, AI can refine later if needed
-      'servings': _parseServings(json['recipeYield']),
-      'sourceAuthor': _parseAuthor(json['author']),
-      'sourceUrl': url,
-      'tags': ['Imported', 'JSON-LD'],
-      'mainImageUrl': _parseImage(json['image']),
-      'ingredients': (json['recipeIngredient'] as List? ?? []).map((e) => {
-        'name': e.toString(),
-        'quantity': 1.0, // Needs AI for real parsing, but this is Rp 0
-        'unit': 'pcs',
-      }).toList(),
-      'steps': (json['recipeInstructions'] as List? ?? []).map((e) => {
-        'instruction': _parseInstruction(e),
-      }).toList(),
-    };
-  }
-
-  int _parseServings(dynamic yield) {
-    if (yield is num) return yield.toInt();
-    if (yield is String) {
-      return int.tryParse(RegExp(r'\d+').firstMatch(yield)?.group(0) ?? '1') ?? 1;
-    }
-    return 1;
-  }
-
-  String? _parseAuthor(dynamic author) {
-    if (author is String) return author;
-    if (author is Map) return author['name']?.toString();
-    if (author is List && author.isNotEmpty) return _parseAuthor(author.first);
-    return null;
-  }
-
-  String? _parseImage(dynamic image) {
-    if (image is String) return image;
-    if (image is Map) return image['url']?.toString();
-    if (image is List && image.isNotEmpty) return _parseImage(image.first);
-    return null;
-  }
-
-  String _parseInstruction(dynamic instr) {
-    if (instr is String) return instr;
-    if (instr is Map) return instr['text']?.toString() ?? '';
-    return '';
   }
 
   String? _cleanNullableText(dynamic value) {

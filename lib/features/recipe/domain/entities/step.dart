@@ -2,17 +2,17 @@ class Step {
   const Step({
     required this.index,
     required this.instruction,
-    this.duration,
-    this.videoTimestamp,
-    this.imageUrl,
+    this.timers = const [],
+    this.imageUrls = const [],
     this.videoUrl,
+    this.videoTimestamp,
   });
   final int index;
   final String instruction;
-  final int? duration;
-  final int? videoTimestamp;
-  final String? imageUrl;
+  final List<int> timers;
+  final List<String> imageUrls;
   final String? videoUrl;
+  final int? videoTimestamp;
 }
 
 List<Step> normalizedSteps(List<Step> steps) {
@@ -22,10 +22,10 @@ List<Step> normalizedSteps(List<Step> steps) {
     return Step(
       index: i,
       instruction: s.instruction,
-      duration: s.duration,
-      videoTimestamp: s.videoTimestamp,
-      imageUrl: s.imageUrl,
+      timers: List.from(s.timers),
+      imageUrls: List.from(s.imageUrls),
       videoUrl: s.videoUrl,
+      videoTimestamp: s.videoTimestamp,
     );
   }).toList();
 }

@@ -152,7 +152,7 @@ class LandingPage extends ConsumerWidget {
                   _buildFeatureChip(context, t.recipes),
                   _buildFeatureChip(context, t.pantry),
                   _buildFeatureChip(context, t.shopping),
-                  _buildFeatureChip(context, t.cookingMode),
+                  _buildFeatureChip(context, t.cooking),
                   _buildFeatureChip(context, t.personalization),
                 ],
               ),

@@ -11,14 +11,35 @@ class IntegratedIngredient {
   });
 
   factory IntegratedIngredient.fromRecipeIngredient(Ingredient ingredient) {
-    final name = ingredient.name.isEmpty
-        ? ingredient.displayName
-        : ingredient.name;
+    var name = ingredient.name.isEmpty ? ingredient.displayName : ingredient.name;
+    var quantity = ingredient.quantity;
+    var unit = ingredient.unit;
+
+    // Heuristic: if name starts with quantity/unit that matches the parsed fields, strip it.
+    // Or if name contains quantity and fields are empty, extract them.
+    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(name);
+    if (match != null) {
+      final parsedQty = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 0;
+      final parsedUnit = match.group(2) ?? '';
+      final remainder = match.group(3)!.trim();
+
+      if (remainder.isNotEmpty) {
+        if (quantity <= 0) {
+          name = remainder;
+          quantity = parsedQty;
+          unit = parsedUnit;
+        } else if ((quantity - parsedQty).abs() < 0.01) {
+          // It's the same quantity, just redundant in name
+          name = remainder;
+        }
+      }
+    }
+
     return IntegratedIngredient(
       name: name,
       normalizedName: normalizeName(name),
-      quantity: ingredient.quantity,
-      unit: ingredient.unit,
+      quantity: quantity,
+      unit: unit,
       source: IngredientSource.recipe,
     );
   }
@@ -74,11 +95,11 @@ class IntegratedIngredient {
 
   static ({double quantity, String unit}) parseQuantity(String value) {
     final match = RegExp(
-      r'^(\d+(?:\.\d+)?)\s*([^\d\s]+)?',
+      r'^(\d+(?:[\.,]\d+)?)\s*([^\d\s]+)?',
     ).firstMatch(value.trim());
     if (match == null) return (quantity: 0, unit: '');
     return (
-      quantity: double.tryParse(match.group(1) ?? '') ?? 0,
+      quantity: double.tryParse(match.group(1)?.replaceAll(',', '.') ?? '') ?? 0,
       unit: match.group(2) ?? '',
     );
   }

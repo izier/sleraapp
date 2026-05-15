@@ -13,9 +13,13 @@ class Logger {
   static void error(String message, [Object? error, StackTrace? stackTrace]) {
     if (!enabled) return;
 
+    // On Web, raw JS objects (LegacyJavaScriptObject) can crash Flutter's 
+    // diagnostic system. We stringify them immediately to keep them safe.
+    final sanitizedError = kIsWeb && error != null ? error.toString() : error;
+
     debugPrint('[ERROR] $message');
-    if (error != null) {
-      debugPrint('$error');
+    if (sanitizedError != null) {
+      debugPrint('$sanitizedError');
     }
     if (stackTrace != null) {
       debugPrintStack(stackTrace: stackTrace);

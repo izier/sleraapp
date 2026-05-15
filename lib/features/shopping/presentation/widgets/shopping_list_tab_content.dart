@@ -270,8 +270,10 @@ class _ShoppingListTabContentState
             name: _itemController.text,
             quantity: _quantityController.text,
           );
-      _itemController.clear();
-      _quantityController.clear();
+      if (mounted) {
+        _itemController.clear();
+        _quantityController.clear();
+      }
     } finally {
       if (mounted) setState(() => _isAdding = false);
     }
@@ -571,10 +573,13 @@ class _ShoppingItemTile extends ConsumerWidget {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
                 onTap: () async {
+                  final navigator = Navigator.of(sheetContext);
                   await ref
                       .read(shoppingListControllerProvider)
                       .deleteItem(item.id);
-                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  if (sheetContext.mounted && navigator.canPop()) {
+                    navigator.pop();
+                  }
                 },
               ),
             ],
@@ -774,7 +779,7 @@ class _ShoppingManualEditSheetState extends State<_ShoppingManualEditSheet> {
         storageType: _storage,
       );
       await widget.onSave(updated);
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -838,6 +843,7 @@ class _ShoppingAddSheetBodyState extends ConsumerState<_ShoppingAddSheetBody> {
           );
       if (mounted) Navigator.of(context).pop();
     } finally {
+      // Avoid setState if we've already popped and are being disposed
       if (mounted) setState(() => _isAdding = false);
     }
   }
