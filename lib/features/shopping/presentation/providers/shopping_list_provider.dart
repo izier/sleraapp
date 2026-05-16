@@ -7,9 +7,11 @@ import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_quick_parser.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
-import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
+import 'package:bumbu/shared/utils/unit_converter.dart';
+
+import '../../../recipe/domain/entities/recipe.dart';
 
 class ShoppingListItem {
   const ShoppingListItem({
@@ -21,6 +23,8 @@ class ShoppingListItem {
     required this.isChecked,
     required this.pantrySynced,
     required this.createdAt,
+    this.recipeId,
+    this.recipeTitle,
   });
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
@@ -33,6 +37,8 @@ class ShoppingListItem {
       isChecked: data['isChecked'] == true,
       pantrySynced: data['pantrySynced'] == true,
       createdAt: data['createdAt'] is int ? data['createdAt'] as int : 0,
+      recipeId: data['recipeId']?.toString(),
+      recipeTitle: data['recipeTitle']?.toString(),
     );
   }
 
@@ -44,6 +50,8 @@ class ShoppingListItem {
   final bool isChecked;
   final bool pantrySynced;
   final int createdAt;
+  final String? recipeId;
+  final String? recipeTitle;
 
   Map<String, dynamic> toMap() {
     return {
@@ -55,6 +63,8 @@ class ShoppingListItem {
       'isChecked': isChecked,
       'pantrySynced': pantrySynced,
       'createdAt': createdAt,
+      'recipeId': recipeId,
+      'recipeTitle': recipeTitle,
     };
   }
 
@@ -65,6 +75,8 @@ class ShoppingListItem {
     String? storageType,
     bool? isChecked,
     bool? pantrySynced,
+    String? recipeId,
+    String? recipeTitle,
   }) {
     return ShoppingListItem(
       id: id,
@@ -75,6 +87,8 @@ class ShoppingListItem {
       isChecked: isChecked ?? this.isChecked,
       pantrySynced: pantrySynced ?? this.pantrySynced,
       createdAt: createdAt,
+      recipeId: recipeId ?? this.recipeId,
+      recipeTitle: recipeTitle ?? this.recipeTitle,
     );
   }
 }
@@ -120,32 +134,46 @@ class ShoppingListController {
     String? category,
     String? storageType,
   }) async {
-    var finalName = name.trim();
-    var finalQuantity = quantity.trim();
-    if (finalName.isEmpty) return;
+    final input = quantity.isEmpty ? name : '$quantity $name';
+    final parsed = UnitConverter.parseSmart(input);
+    if (parsed.name.isEmpty) return;
 
-    // If quantity is empty, try to extract it from the name
-    if (finalQuantity.isEmpty) {
-      final parsed = IntegratedIngredient.parseQuantity(finalName);
-      if (parsed.quantity > 0) {
-        // Find where the quantity/unit ends in the name
-        final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([^\d\s]*)?\s*(.*)$').firstMatch(finalName);
-        if (match != null && match.group(3)!.isNotEmpty) {
-          finalName = match.group(3)!.trim();
-          finalQuantity = '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}';
-        }
-      }
+    final analysis = IngredientAnalyzer.analyze(parsed.name);
+    final items = await _currentItems();
+    
+    // Check for existing item to merge
+    final existingIndex = items.indexWhere((i) => i.name.toLowerCase() == parsed.name.toLowerCase() && !i.isChecked);
+    
+    if (existingIndex != -1) {
+      final existing = items[existingIndex];
+      final existingParsed = IntegratedIngredient.parseQuantity(existing.quantity);
+      final merged = UnitConverter.add(
+        existingParsed.quantity,
+        existingParsed.unit,
+        parsed.quantity,
+        parsed.unit,
+      );
+      
+      final qtyLabel = merged.quantity == merged.quantity.toInt() 
+          ? '${merged.quantity.toInt()}${merged.unit.isNotEmpty ? ' ${merged.unit}' : ''}'
+          : '${merged.quantity}${merged.unit.isNotEmpty ? ' ${merged.unit}' : ''}';
+
+      items[existingIndex] = existing.copyWith(quantity: qtyLabel);
+      await _writeItems(items);
+      return;
     }
 
-    final analysis = IngredientAnalyzer.analyze(finalName);
-    final items = await _currentItems();
     final now = DateTime.now().microsecondsSinceEpoch;
+    final qtyLabel = parsed.quantity == parsed.quantity.toInt()
+        ? '${parsed.quantity.toInt()}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}'
+        : '${parsed.quantity}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}';
+
     final next = [
       ...items,
       ShoppingListItem(
         id: now.toString(),
-        name: finalName,
-        quantity: finalQuantity,
+        name: parsed.name,
+        quantity: qtyLabel,
         category: category ?? analysis.category,
         storageType: storageType ?? analysis.storageType,
         isChecked: false,
@@ -157,9 +185,10 @@ class ShoppingListController {
   }
 
   Future<int> addMissingRecipeIngredients({
-    required List<Ingredient> recipeIngredients,
+    required Recipe recipe,
     required List<PantryLine> pantryLines,
   }) async {
+    final recipeIngredients = recipe.ingredients;
     final currentItems = await _currentItems();
     final shoppingNames = currentItems
         .map(
@@ -195,6 +224,8 @@ class ShoppingListController {
           isChecked: false,
           pantrySynced: false,
           createdAt: now + added,
+          recipeId: recipe.id,
+          recipeTitle: recipe.title,
         ),
       );
       shoppingNames.add(integrated.normalizedName);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
@@ -15,6 +16,8 @@ class RecipeEditorBody extends StatelessWidget {
     required this.formKey,
     required this.titleController,
     required this.descController,
+    required this.notesController,
+    required this.portionSizeController,
     required this.servings,
     required this.ingredients,
     required this.steps,
@@ -37,6 +40,8 @@ class RecipeEditorBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController titleController;
   final TextEditingController descController;
+  final TextEditingController notesController;
+  final TextEditingController portionSizeController;
   final int servings;
   final List<Ingredient> ingredients;
   final List<Step> steps;
@@ -59,6 +64,7 @@ class RecipeEditorBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return Form(
       key: formKey,
@@ -79,7 +85,7 @@ class RecipeEditorBody extends StatelessWidget {
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: t.recipeTitle,
-              hintText: "e.g. Grandma's Secret Pasta",
+              hintText: t.recipeTitleHint,
             ),
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyTitle
@@ -91,27 +97,77 @@ class RecipeEditorBody extends StatelessWidget {
             maxLines: 2,
             decoration: InputDecoration(
               labelText: t.description,
-              hintText: 'A short story or tip about this dish...',
+              hintText: t.descriptionHint,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<int>(
-            initialValue: servings,
-            decoration: InputDecoration(labelText: t.servings),
-            dropdownColor: Theme.of(context).colorScheme.surface,
-            items: [
-              for (var i = 1; i <= 12; i++)
-                DropdownMenuItem(value: i, child: Text(i.toString())),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.servings, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    PopupMenuButton<int>(
+                      initialValue: servings,
+                      onSelected: isSaving ? null : onServingsChanged,
+                      itemBuilder: (context) => [
+                        for (var i = 1; i <= 24; i++)
+                          PopupMenuItem(value: i, child: Text(i.toString())),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: theme.colorScheme.outlineVariant),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(servings.toString()),
+                            const Icon(CupertinoIcons.chevron_down, size: 14),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.portionSize, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      controller: portionSizeController,
+                      decoration: InputDecoration(
+                        hintText: t.portionSizeHint,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-            onChanged: isSaving
-                ? null
-                : (value) {
-                    if (value == null) return;
-                    onServingsChanged(value);
-                  },
           ),
           const SizedBox(height: AppSpacing.md),
-          const EditorSectionHeader(title: 'Tags & Categories'),
+          TextFormField(
+            controller: notesController,
+            maxLines: 2,
+            decoration: InputDecoration(
+              labelText: t.recipeNotes,
+              hintText: t.recipeNotesHint,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          EditorSectionHeader(title: t.tagsAndCategories),
           const SizedBox(height: AppSpacing.base),
           _TagsSection(
             tags: tags,
@@ -236,7 +292,7 @@ class _ImagePickerSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Upload',
+                        t.upload,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.primary,
                         ),
@@ -284,7 +340,7 @@ class _TagsSection extends StatelessWidget {
                 )),
             ActionChip(
               avatar: const Icon(CupertinoIcons.add, size: 14),
-              label: Text(t.personalizationTitleSettings.split(' ').first), // "Tag"
+              label: Text(t.addTag),
               onPressed: onAdd,
             ),
           ],

@@ -22,6 +22,7 @@ Core UX priorities:
 - Fast interactions
 - Personalization
 - Modern mobile UX
+- Use design tokens only (no hardcoded distinct styling)
 
 ## Core Product Rules
 

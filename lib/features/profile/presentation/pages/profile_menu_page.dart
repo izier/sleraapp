@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class ProfileMenuPage extends ConsumerWidget {
@@ -34,6 +35,10 @@ class ProfileMenuPage extends ConsumerWidget {
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
+            leading: IconButton(
+              icon: const Icon(CupertinoIcons.back),
+              onPressed: () => context.pop(),
+            ),
             title: Text(t.settings),
           ),
           SliverPadding(
@@ -51,10 +56,8 @@ class ProfileMenuPage extends ConsumerWidget {
                     color: appTheme.cardColor,
                   ),
                   child: ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(CupertinoIcons.person_fill),
-                    ),
-                    title: Text(user?.email ?? t.notAuthenticated),
+                    leading: UserAvatar(url: user?.avatarUrl, radius: 24),
+                    title: Text((user?.displayName != null && user!.displayName.isNotEmpty) ? user.displayName : (user?.username ?? t.notAuthenticated)),
                     subtitle: Text(t.profile),
                   ),
                 ),

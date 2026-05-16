@@ -167,7 +167,7 @@ class _CookingPageState extends ConsumerState<CookingPage> {
                                 curve: Curves.easeInOut,
                               );
                             },
-                            child: const Text('Back'),
+                            child: Text(t.back),
                           ),
                         ),
                       if (state.currentStepIndex > 0) const SizedBox(width: AppSpacing.md),
@@ -188,12 +188,12 @@ class _CookingPageState extends ConsumerState<CookingPage> {
                             } else {
                               context.pop();
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Enjoy your meal!')),
+                                SnackBar(content: Text(t.enjoyYourMeal)),
                               );
                             }
                           },
                           child: Text(
-                            state.currentStepIndex < steps.length - 1 ? 'Next Step' : 'Finish',
+                            state.currentStepIndex < steps.length - 1 ? t.nextStep : t.finish,
                           ),
                         ),
                       ),

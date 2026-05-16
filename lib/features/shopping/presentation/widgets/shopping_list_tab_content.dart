@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/unit_converter.dart';
+import '../../../../shared/utils/string_utils.dart';
+import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
+import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../providers/shopping_list_provider.dart';
@@ -15,34 +19,24 @@ import '../../../personalization/presentation/providers/personalization_provider
 class ShoppingListTabContent extends ConsumerStatefulWidget {
   const ShoppingListTabContent({super.key});
 
-  static void showAddSheet(BuildContext context, WidgetRef ref) {
+  static void showAddSheet(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.46,
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            MediaQuery.viewInsetsOf(sheetContext).bottom +
-                AppSpacing.lg +
-                MediaQuery.paddingOf(sheetContext).bottom,
-          ),
-          child: _ShoppingAddSheetBody(
-            title: t.shoppingQuickAddTitle,
-            itemHint: t.shoppingItemHint,
-            quantityHint: t.shoppingQuantityHint,
-            buttonLabel: t.shoppingAddItem,
-          ),
-        ),
-      ),
+    final data = await UnifiedItemSheet.show(
+      context,
+      title: t.shoppingQuickAddTitle,
+      unitOptions: const [
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
+        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
+        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
+        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+      ],
+    );
+
+    if (data == null) return;
+
+    await ref.read(shoppingListControllerProvider).addItem(
+      name: data.name.toLowerCase(),
+      quantity: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
     );
   }
 
@@ -57,7 +51,7 @@ class _ShoppingListTabContentState
   final _quantityController = TextEditingController();
   final _searchController = TextEditingController();
   var _isAdding = false;
-  String _groupBy = 'Status'; // 'Status', 'Category', 'Storage'
+  String _groupBy = 'Status'; // 'Status', 'Category', 'Storage', 'Recipe'
   String _searchQuery = '';
 
   @override
@@ -78,6 +72,7 @@ class _ShoppingListTabContentState
         'Status' => t.pantryGroupStatus,
         'Category' => t.pantryGroupCategory,
         'Storage' => t.pantryGroupStorage,
+        'Recipe' => t.groupByRecipe,
         'Produce' => t.categoryProduce,
         'Protein' => t.categoryProtein,
         'Pantry' => t.categoryPantry,
@@ -86,7 +81,7 @@ class _ShoppingListTabContentState
         'Beverages' => t.categoryBeverages,
         'Fridge' => t.storageFridge,
         'Dry' => t.storageDry,
-        _ => t.categoryOther,
+        _ => key,
       };
     }
 
@@ -164,6 +159,7 @@ class _ShoppingListTabContentState
                     PopupMenuItem(
                         value: 'Storage', child: Text(t.pantryGroupStorage)),
                     PopupMenuItem(value: 'Status', child: Text(t.pantryGroupStatus)),
+                    PopupMenuItem(value: 'Recipe', child: Text(t.groupByRecipe)),
                   ],
                 ),
               ],
@@ -172,9 +168,7 @@ class _ShoppingListTabContentState
             KitchenQuickAddCard(
               title: t.shoppingQuickAddTitle,
               primaryController: _itemController,
-              primaryHint: t.shoppingItemHint,
-              secondaryController: _quantityController,
-              secondaryHint: t.shoppingQuantityHint,
+              primaryHint: t.pantrySmartAddHint,
               isAdding: _isAdding,
               buttonLabel: t.shoppingAddItem,
               buttonIcon: CupertinoIcons.cart_badge_plus,
@@ -196,60 +190,38 @@ class _ShoppingListTabContentState
               )
             else ...[
               _ShoppingSummary(items: items),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               if (_groupBy == 'Status') ...[
                 if (unchecked.isNotEmpty) ...[
-                  Text(
-                    t.shoppingToBuy,
-                    style: Theme.of(context).textTheme.titleMedium,
+                  _ShoppingSection(
+                    title: t.shoppingToBuy,
+                    childCount: unchecked.length,
+                    itemBuilder: (context, index) => _ShoppingItemTile(item: unchecked[index]),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  ...unchecked.map((item) => _ShoppingItemTile(item: item)),
                 ],
                 if (checked.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t.shoppingDone,
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _clearBought(t),
-                        icon: const Icon(CupertinoIcons.tray_arrow_down),
-                        label: Text(t.shoppingPutAwayBought),
-                      ),
-                    ],
+                  _ShoppingSection(
+                    title: t.shoppingDone,
+                    initiallyExpanded: false,
+                    childCount: checked.length,
+                    trailing: TextButton.icon(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: () => _clearBought(t),
+                      icon: const Icon(CupertinoIcons.tray_arrow_down, size: 16),
+                      label: Text(t.shoppingPutAwayBought, style: const TextStyle(fontSize: 12)),
+                    ),
+                    itemBuilder: (context, index) => _ShoppingItemTile(item: checked[index]),
                   ),
-                  Text(
-                    t.shoppingPutAwayHint,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  ...checked.map((item) => _ShoppingItemTile(item: item)),
                 ],
               ] else ...[
                 for (final group in _getGroups(filteredItems))
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(getLabel(group.key),
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: AppSpacing.sm),
-                        ...group.value
-                            .map((item) => _ShoppingItemTile(item: item)),
-                      ],
+                    child: _ShoppingSection(
+                      title: getLabel(group.key),
+                      childCount: group.value.length,
+                      itemBuilder: (context, index) => _ShoppingItemTile(item: group.value[index]),
                     ),
                   ),
               ],
@@ -262,17 +234,20 @@ class _ShoppingListTabContentState
 
   Future<void> _addItem() async {
     if (_isAdding) return;
+    final input = _itemController.text.trim();
+    if (input.isEmpty) return;
+
     setState(() => _isAdding = true);
     try {
+      final parsed = UnitConverter.parseSmart(input);
       await ref
           .read(shoppingListControllerProvider)
           .addItem(
-            name: _itemController.text,
-            quantity: _quantityController.text,
+            name: parsed.name.toLowerCase(),
+            quantity: parsed.unit.isNotEmpty ? '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity} ${parsed.unit}' : '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}',
           );
       if (mounted) {
         _itemController.clear();
-        _quantityController.clear();
       }
     } finally {
       if (mounted) setState(() => _isAdding = false);
@@ -301,7 +276,16 @@ class _ShoppingListTabContentState
       List<ShoppingListItem> items) {
     final groups = <String, List<ShoppingListItem>>{};
     for (final item in items) {
-      final key = _groupBy == 'Category' ? item.category : item.storageType;
+      String key;
+      if (_groupBy == 'Category') {
+        key = item.category;
+      } else if (_groupBy == 'Storage') {
+        key = item.storageType;
+      } else if (_groupBy == 'Recipe') {
+        key = item.recipeTitle ?? 'Manual';
+      } else {
+        key = item.isChecked ? 'Done' : 'To buy';
+      }
       groups.putIfAbsent(key, () => []).add(item);
     }
     final sortedEntries = groups.entries.toList()
@@ -341,51 +325,89 @@ class _ShoppingBadge extends StatelessWidget {
   }
 }
 
-class _ShoppingSummary extends StatelessWidget {
-  const _ShoppingSummary({required this.items});
+class _ShoppingSection extends StatefulWidget {
+  const _ShoppingSection({
+    required this.title,
+    required this.childCount,
+    required this.itemBuilder,
+    this.trailing,
+    this.initiallyExpanded = true,
+  });
 
-  final List<ShoppingListItem> items;
+  final String title;
+  final int childCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final Widget? trailing;
+  final bool initiallyExpanded;
+
+  @override
+  State<_ShoppingSection> createState() => _ShoppingSectionState();
+}
+
+class _ShoppingSectionState extends State<_ShoppingSection> {
+  late bool _isExpanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _isExpanded = widget.initiallyExpanded;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final remaining = items.where((item) => !item.isChecked).length;
-    final done = items.length - remaining;
     final theme = Theme.of(context);
-    final t = AppLocalizations.of(context)!;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.1),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _isExpanded = !_isExpanded),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                Icon(
+                  _isExpanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                  size: 14,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                if (widget.trailing != null) widget.trailing!,
+                if (!_isExpanded && widget.childCount > 0)
+                  Container(
+                    margin: const EdgeInsets.only(left: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: Text(
+                      '${widget.childCount}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          _SummaryStat(
-            icon: CupertinoIcons.bag,
-            count: items.length,
-            label: t.shopping,
-            color: theme.colorScheme.primary,
-          ),
-          const _SummaryVerticalDivider(),
-          _SummaryStat(
-            icon: CupertinoIcons.cart,
-            count: remaining,
-            label: t.shoppingStatusToBuy,
-            color: AppColors.warning,
-          ),
-          const _SummaryVerticalDivider(),
-          _SummaryStat(
-            icon: CupertinoIcons.check_mark_circled,
-            count: done,
-            label: t.shoppingStatusBought,
-            color: AppColors.success,
-          ),
-        ],
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        if (_isExpanded)
+          for (var i = 0; i < widget.childCount; i++) widget.itemBuilder(context, i),
+      ],
     );
   }
 }
@@ -475,7 +497,7 @@ class _ShoppingItemTile extends ConsumerWidget {
     }
 
     return IngredientStatusCard(
-      title: item.name,
+      title: item.name.capitalizeAll(),
       subtitle: [
         if (item.quantity.isNotEmpty) item.quantity,
         getLabel(item.category),
@@ -541,7 +563,7 @@ class _ShoppingItemTile extends ConsumerWidget {
             children: [
               ListTile(
                 leading: const Icon(CupertinoIcons.pencil),
-                title: Text(t.editRecipe.split(' ').first),
+                title: Text(t.detailed),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   _showManualEditSheet(context, ref, t);
@@ -593,22 +615,31 @@ class _ShoppingItemTile extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AppLocalizations t,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => _ShoppingManualEditSheet(
-        item: item,
-        t: t,
-        onSave: (updated) async {
-          await ref
-              .read(shoppingListControllerProvider)
-              .updateItem(updated);
-        },
-      ),
+  ) async {
+    final parsed = IntegratedIngredient.parseQuantity(item.quantity);
+    final data = await UnifiedItemSheet.show(
+      context,
+      title: t.editRecipe.split(' ').first,
+      initialName: item.name,
+      initialQuantity: parsed.quantity,
+      initialUnit: parsed.unit,
+      unitOptions: const [
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
+        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
+        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
+        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+      ],
+      isEditing: true,
     );
+
+    if (data == null) return;
+
+    final updated = item.copyWith(
+      name: data.name.toLowerCase(),
+      quantity: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
+    );
+
+    await ref.read(shoppingListControllerProvider).updateItem(updated);
   }
 
   Widget? _buildBadge(BuildContext context, WidgetRef ref, AppLocalizations t, ShoppingListItem item) {
@@ -641,210 +672,51 @@ class _ShoppingItemTile extends ConsumerWidget {
   }
 }
 
-class _ShoppingManualEditSheet extends StatefulWidget {
-  const _ShoppingManualEditSheet({
-    required this.item,
-    required this.t,
-    required this.onSave,
-  });
+class _ShoppingSummary extends StatelessWidget {
+  const _ShoppingSummary({required this.items});
 
-  final ShoppingListItem item;
-  final AppLocalizations t;
-  final Future<void> Function(ShoppingListItem) onSave;
-
-  @override
-  State<_ShoppingManualEditSheet> createState() =>
-      _ShoppingManualEditSheetState();
-}
-
-class _ShoppingManualEditSheetState extends State<_ShoppingManualEditSheet> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _qtyController;
-  late String _category;
-  late String _storage;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.item.name);
-    _qtyController = TextEditingController(text: widget.item.quantity);
-    _category = widget.item.category;
-    _storage = widget.item.storageType;
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _qtyController.dispose();
-    super.dispose();
-  }
+  final List<ShoppingListItem> items;
 
   @override
   Widget build(BuildContext context) {
+    final remaining = items.where((item) => !item.isChecked).length;
+    final done = items.length - remaining;
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        MediaQuery.viewInsetsOf(context).bottom +
-            AppSpacing.lg +
-            MediaQuery.paddingOf(context).bottom,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.1),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Text(
-            widget.t.editRecipe.split(' ').first,
-            style: theme.textTheme.headlineSmall,
+          _SummaryStat(
+            icon: CupertinoIcons.bag,
+            count: items.length,
+            label: t.shopping,
+            color: theme.colorScheme.primary,
           ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _nameController,
-            decoration: InputDecoration(labelText: widget.t.ingredientName),
+          const _SummaryVerticalDivider(),
+          _SummaryStat(
+            icon: CupertinoIcons.cart,
+            count: remaining,
+            label: t.shoppingStatusToBuy,
+            color: AppColors.warning,
           ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _qtyController,
-            decoration: InputDecoration(labelText: widget.t.quantity),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            initialValue: _category,
-            decoration: InputDecoration(labelText: widget.t.pantryGroupCategory),
-            items: [
-              'Produce',
-              'Protein',
-              'Pantry',
-              'Dairy',
-              'Frozen',
-              'Beverages',
-              'Other'
-            ]
-                .map((c) => DropdownMenuItem(
-                      value: c,
-                      child: Text(switch (c) {
-                        'Produce' => widget.t.categoryProduce,
-                        'Protein' => widget.t.categoryProtein,
-                        'Pantry' => widget.t.categoryPantry,
-                        'Dairy' => widget.t.categoryDairy,
-                        'Frozen' => widget.t.categoryFrozen,
-                        'Beverages' => widget.t.categoryBeverages,
-                        _ => widget.t.categoryOther,
-                      }),
-                    ))
-                .toList(),
-            onChanged: (v) => setState(() => _category = v!),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            initialValue: _storage,
-            decoration: InputDecoration(labelText: widget.t.pantryGroupStorage),
-            items: ['Pantry', 'Fridge', 'Frozen', 'Dry', 'Other']
-                .map((s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(switch (s) {
-                        'Pantry' => widget.t.storagePantry,
-                        'Fridge' => widget.t.storageFridge,
-                        'Frozen' => widget.t.storageFrozen,
-                        'Dry' => widget.t.storageDry,
-                        _ => widget.t.storageOther,
-                      }),
-                    ))
-                .toList(),
-            onChanged: (v) => setState(() => _storage = v!),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: _busy
-                ? const AppleLoadingIndicator(size: 20, strokeWidth: 2)
-                : Text(widget.t.save),
+          const _SummaryVerticalDivider(),
+          _SummaryStat(
+            icon: CupertinoIcons.check_mark_circled,
+            count: done,
+            label: t.shoppingStatusBought,
+            color: AppColors.success,
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _save() async {
-    setState(() => _busy = true);
-    try {
-      final updated = widget.item.copyWith(
-        name: _nameController.text,
-        quantity: _qtyController.text,
-        category: _category,
-        storageType: _storage,
-      );
-      await widget.onSave(updated);
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-}
-
-class _ShoppingAddSheetBody extends ConsumerStatefulWidget {
-  const _ShoppingAddSheetBody({
-    required this.title,
-    required this.itemHint,
-    required this.quantityHint,
-    required this.buttonLabel,
-  });
-
-  final String title;
-  final String itemHint;
-  final String quantityHint;
-  final String buttonLabel;
-
-  @override
-  ConsumerState<_ShoppingAddSheetBody> createState() =>
-      _ShoppingAddSheetBodyState();
-}
-
-class _ShoppingAddSheetBodyState extends ConsumerState<_ShoppingAddSheetBody> {
-  final _itemController = TextEditingController();
-  final _quantityController = TextEditingController();
-  var _isAdding = false;
-
-  @override
-  void dispose() {
-    _itemController.dispose();
-    _quantityController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return KitchenQuickAddCard(
-      title: widget.title,
-      primaryController: _itemController,
-      primaryHint: widget.itemHint,
-      secondaryController: _quantityController,
-      secondaryHint: widget.quantityHint,
-      buttonLabel: widget.buttonLabel,
-      buttonIcon: CupertinoIcons.cart_badge_plus,
-      isAdding: _isAdding,
-      onAdd: _addItem,
-    );
-  }
-
-  Future<void> _addItem() async {
-    if (_isAdding) return;
-    setState(() => _isAdding = true);
-    try {
-      await ref
-          .read(shoppingListControllerProvider)
-          .addItem(
-            name: _itemController.text,
-            quantity: _quantityController.text,
-          );
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      // Avoid setState if we've already popped and are being disposed
-      if (mounted) setState(() => _isAdding = false);
-    }
   }
 }

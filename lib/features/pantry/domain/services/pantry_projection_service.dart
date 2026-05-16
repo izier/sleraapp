@@ -1,4 +1,5 @@
 import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
+import 'package:bumbu/shared/utils/unit_converter.dart';
 import '../entities/confidence_level.dart';
 import '../entities/pantry_line.dart';
 import '../entities/unit_family.dart';
@@ -46,13 +47,14 @@ class PantryProjectionService {
     final analysis = IngredientAnalyzer.analyze(draft.name);
 
     if (existing == null) {
+      final norm = UnitConverter.normalize(draft.amount, draft.unit);
       return PantryLine(
         id: canonical,
         householdId: userId,
         canonicalIngredientId: canonical,
         displayName: nameLower,
-        quantityValue: draft.amount,
-        quantityUnit: draft.unit,
+        quantityValue: norm.quantity,
+        quantityUnit: norm.unit,
         unitFamily: unitFamily,
         quantityConfidence: scores.quantity,
         identityConfidence: scores.identity,
@@ -64,41 +66,21 @@ class PantryProjectionService {
       );
     }
 
-    final sameUnit = existing.quantityUnit == draft.unit ||
-        (existing.quantityUnit.isEmpty && draft.unit.isEmpty);
-
-    double newQty;
-    String newUnit = existing.quantityUnit;
-    UnitFamily newFamily = existing.unitFamily;
-
-    if (sameUnit) {
-      newQty = existing.quantityValue + draft.amount;
-    } else if (unitFamily == existing.unitFamily && unitFamily != UnitFamily.count) {
-      // Basic conversion within same family
-      final converted = _convert(draft.amount, draft.unit, existing.quantityUnit);
-      if (converted != null) {
-        newQty = existing.quantityValue + converted;
-      } else {
-        // Fallback: use the new unit if conversion fails
-        newQty = draft.amount;
-        newUnit = draft.unit;
-        newFamily = unitFamily;
-      }
-    } else {
-      // Different family or count: overwrite with new
-      newQty = draft.amount;
-      newUnit = draft.unit;
-      newFamily = unitFamily;
-    }
+    final merged = UnitConverter.add(
+      existing.quantityValue,
+      existing.quantityUnit,
+      draft.amount,
+      draft.unit,
+    );
 
     final qConf = _mergeConfidence(existing.quantityConfidence, scores.quantity);
     final iConf = _mergeConfidence(existing.identityConfidence, scores.identity);
 
     return existing.copyWith(
       displayName: draft.name,
-      quantityValue: newQty,
-      quantityUnit: newUnit,
-      unitFamily: newFamily,
+      quantityValue: merged.quantity,
+      quantityUnit: merged.unit,
+      unitFamily: inferUnitFamily(merged.unit),
       quantityConfidence: qConf,
       identityConfidence: iConf,
       category: analysis.category,
@@ -107,34 +89,6 @@ class PantryProjectionService {
       lastEventAt: now,
       lastUpdatedAt: now,
     );
-  }
-
-  double? _convert(double value, String from, String to) {
-    final f = from.toLowerCase();
-    final t = to.toLowerCase();
-    if (f == t) return value;
-
-    // Mass
-    final massMap = {'g': 1.0, 'kg': 1000.0, 'mg': 0.001, 'lb': 453.592, 'oz': 28.3495};
-    if (massMap.containsKey(f) && massMap.containsKey(t)) {
-      return value * (massMap[f]! / massMap[t]!);
-    }
-
-    // Volume
-    final volMap = {
-      'ml': 1.0,
-      'l': 1000.0,
-      'liter': 1000.0,
-      'cup': 236.588,
-      'cups': 236.588,
-      'tbsp': 14.7868,
-      'tsp': 4.92892,
-    };
-    if (volMap.containsKey(f) && volMap.containsKey(t)) {
-      return value * (volMap[f]! / volMap[t]!);
-    }
-
-    return null;
   }
 
   PantryLine applyConfirmInStock({

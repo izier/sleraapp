@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../providers/activity_provider.dart';
+import '../../../home/presentation/widgets/recipe_card.dart';
+import 'package:go_router/go_router.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -74,27 +78,37 @@ class _CookingActivityList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final activitiesAsync = ref.watch(activityProvider);
-    final theme = Theme.of(context);
+    final plansAsync = ref.watch(cookingPlansProvider);
+    final t = AppLocalizations.of(context)!;
 
-    return activitiesAsync.when(
-      data: (activities) {
-        if (activities.isEmpty) {
-          return const Center(child: Text('No cooking activity yet.'));
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: activities.length,
-          itemBuilder: (context, index) {
-            final item = activities[index];
-            return ListTile(
-              leading: const CircleAvatar(child: Icon(CupertinoIcons.flame)),
-              title: Text(item.title),
-              subtitle: Text(item.subtitle),
-              trailing: Text(
-                _formatDate(item.timestamp),
-                style: theme.textTheme.labelSmall,
+    return plansAsync.when(
+      data: (recipes) {
+        if (recipes.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.flame, size: 64, color: Theme.of(context).colorScheme.outlineVariant),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(t.cookingPlans, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  const Text('Recipes you plan to cook will appear here.', textAlign: TextAlign.center),
+                ],
               ),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          itemCount: recipes.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (context, index) {
+            final recipe = recipes[index];
+            return RecipeCard(
+              recipe: recipe,
+              onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
             );
           },
         );
@@ -102,10 +116,6 @@ class _CookingActivityList extends ConsumerWidget {
       loading: () => const Center(child: AppleLoadingIndicator()),
       error: (e, _) => Center(child: Text(e.toString())),
     );
-  }
-
-  String _formatDate(DateTime dt) {
-    return '${dt.day}/${dt.month}';
   }
 }
 

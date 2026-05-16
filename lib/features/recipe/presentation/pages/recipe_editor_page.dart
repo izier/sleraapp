@@ -14,7 +14,7 @@ import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
 import '../providers/recipe_provider.dart';
-import '../widgets/ingredient_sheet.dart';
+import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
 import '../widgets/step_sheet.dart';
 import '../providers/recipe_draft_provider.dart';
@@ -29,19 +29,17 @@ class RecipeEditorPage extends ConsumerStatefulWidget {
 
 class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   static const _unitOptions = [
-    'g',
-    'kg',
-    'ml',
-    'l',
-    'pcs',
-    'tbsp',
-    'tsp',
-    'cup',
+    'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
+    'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
+    'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
+    'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
   ];
 
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
+  final _notes = TextEditingController();
+  final _portionSize = TextEditingController();
   final _picker = ImagePicker();
 
   var _servings = 1;
@@ -55,6 +53,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     super.initState();
     _title.addListener(_updateDraft);
     _desc.addListener(_updateDraft);
+    _notes.addListener(_updateDraft);
+    _portionSize.addListener(_updateDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeData();
     });
@@ -66,6 +66,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       setState(() {
         _title.text = r.title;
         _desc.text = r.description;
+        _notes.text = r.notes ?? '';
+        _portionSize.text = r.portionSize ?? '';
         _servings = r.servings;
         ingredients = List.from(r.ingredients);
         steps = normalizedSteps(r.steps);
@@ -87,6 +89,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       id: id,
       title: _title.text.trim(),
       description: _desc.text.trim(),
+      notes: _notes.text.trim(),
+      portionSize: _portionSize.text.trim(),
       ingredients: List.unmodifiable(ingredients),
       steps: List.unmodifiable(normalizedSteps(steps)),
       authorId: authorId,
@@ -108,25 +112,35 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   void dispose() {
     _title.dispose();
     _desc.dispose();
+    _notes.dispose();
+    _portionSize.dispose();
     super.dispose();
   }
 
   Future<void> _openIngredientSheet(AppLocalizations t, [int? index]) async {
-    final ingredient = await showModalBottomSheet<Ingredient>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => IngredientSheet(
-        t: t,
-        unitOptions: _unitOptions,
-        ingredient: index == null ? null : ingredients[index],
-      ),
+    final existing = index == null ? null : ingredients[index];
+    final data = await UnifiedItemSheet.show(
+      context,
+      title: index == null ? t.addIngredient : t.editIngredient,
+      initialName: existing?.name,
+      initialQuantity: existing?.quantity,
+      initialUnit: existing?.unit,
+      initialNote: existing?.note,
+      unitOptions: _unitOptions,
+      isEditing: index != null,
     );
 
-    if (!mounted || ingredient == null) return;
+    if (!mounted || data == null) return;
     setState(() {
       final updated = [...ingredients];
+      final ingredient = Ingredient(
+        id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        name: data.name.toLowerCase(),
+        displayName: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit} ${data.name}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.name}',
+        quantity: data.quantity,
+        unit: data.unit,
+        note: data.note,
+      );
       if (index == null) {
         updated.add(ingredient);
       } else {
@@ -282,12 +296,14 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             actions: [
               if (widget.recipe == null && ref.watch(recipeDraftProvider) != null)
                 IconButton(
-                  tooltip: 'Clear Draft',
+                  tooltip: t.clearDraft,
                   onPressed: () {
                     ref.read(recipeDraftProvider.notifier).clearDraft();
                     setState(() {
                       _title.clear();
                       _desc.clear();
+                      _notes.clear();
+                      _portionSize.clear();
                       _servings = 1;
                       ingredients = [];
                       steps = [];
@@ -332,6 +348,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 formKey: _formKey,
                 titleController: _title,
                 descController: _desc,
+                notesController: _notes,
+                portionSizeController: _portionSize,
                 servings: _servings,
                 ingredients: ingredients,
                 steps: steps,
@@ -380,11 +398,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add Tag'),
+        title: Text(t.addTag),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'e.g. Budget, Quick'),
+          decoration: InputDecoration(hintText: t.tagHint),
           onSubmitted: (val) {
              if (val.trim().isNotEmpty) {
                 setState(() => tags = [...tags, val.trim()]);

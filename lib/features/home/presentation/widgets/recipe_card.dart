@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -9,13 +8,16 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 
 class RecipeCard extends ConsumerWidget {
-  const RecipeCard({super.key, required this.recipe, this.onTap});
+  const RecipeCard({super.key, required this.recipe, this.onTap, this.expanded = false});
   final Recipe recipe;
   final VoidCallback? onTap;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +29,131 @@ class RecipeCard extends ConsumerWidget {
 
     final missingCount = _countMissing(recipe.ingredients, pantryLines);
     final sortedTags = _sortTags(recipe.tags, personalization);
+    final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
+
+    if (expanded) {
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+        elevation: 0,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.cardRadius,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: RecipeImage(
+                      url: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
+                      borderRadius: BorderRadius.zero,
+                    ),
+                  ),
+                  if (missingCount == 0 && recipe.ingredients.isNotEmpty)
+                    Positioned(
+                      top: AppSpacing.sm,
+                      right: AppSpacing.sm,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.green,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(CupertinoIcons.checkmark_circle_fill, color: Colors.white, size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              t.readyToCook,
+                              style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            recipe.title,
+                            style: AppTypography.h4.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ),
+                        if (duration != null)
+                          _Metric(icon: CupertinoIcons.timer, label: duration),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    authorAsync.when(
+                      data: (author) => author != null
+                          ? Row(
+                              children: [
+                                UserAvatar(url: author.avatarUrl, radius: 10),
+                                const SizedBox(width: 6),
+                                Text(
+                                  author.displayName,
+                                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (recipe.description.isNotEmpty) ...[
+                      Text(
+                        recipe.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (missingCount > 0)
+                          _TagBadge(
+                            label: '${t.shoppingRecipeIngredientsAdded(missingCount).split(' ').take(2).join(' ')} missing',
+                            color: theme.colorScheme.error,
+                          )
+                        else if (recipe.ingredients.isNotEmpty)
+                          _TagBadge(
+                            label: t.allIngredientsInStock,
+                            color: Colors.green,
+                          ),
+                        ...sortedTags.take(3).map((tag) => _TagBadge(label: tag)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Card(
       margin: EdgeInsets.zero,
@@ -42,8 +169,8 @@ class RecipeCard extends ConsumerWidget {
             children: [
               RecipeImage(
                 url: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
-                width: 76,
-                height: 76,
+                width: 84,
+                height: 84,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               const SizedBox(width: AppSpacing.base),
@@ -58,64 +185,72 @@ class RecipeCard extends ConsumerWidget {
                       style: AppTypography.h4.copyWith(
                         color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
+                        fontSize: 16,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    authorAsync.when(
+                      data: (author) => author != null
+                          ? Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                author.displayName,
+                                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontSize: 11),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
+                    ),
+                    if (recipe.description.isNotEmpty)
+                      Text(
+                        recipe.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      recipe.description.isEmpty
-                          ? _ingredientCountLabel(t, recipe.ingredients.length)
-                          : recipe.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
                       spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
+                      runSpacing: 2,
                       children: [
                         if (missingCount > 0)
                           _TagBadge(
-                            label: '$missingCount items missing',
+                            label: '$missingCount missing',
                             color: theme.colorScheme.error,
+                          )
+                        else if (recipe.ingredients.isNotEmpty)
+                          _TagBadge(
+                            label: t.readyToCook,
+                            color: Colors.green,
                           ),
-                        ...sortedTags.take(3).map((tag) => _TagBadge(label: tag)),
+                        ...sortedTags.take(2).map((tag) => _TagBadge(label: tag)),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
                       children: [
-                        if (duration != null)
+                        if (duration != null) ...[
                           _Metric(icon: CupertinoIcons.timer, label: duration),
+                          const SizedBox(width: AppSpacing.md),
+                        ],
                         _Metric(
                           icon: CupertinoIcons.person_2,
                           label: _servingCountLabel(t, recipe.servings),
-                        ),
-                        _Metric(
-                          icon: CupertinoIcons.square_list,
-                          label: _itemCountLabel(t, recipe.ingredients.length),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.xs),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  CupertinoIcons.chevron_forward,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                  size: 16,
-                ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                CupertinoIcons.chevron_forward,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                size: 14,
               ),
             ],
           ),
@@ -141,7 +276,6 @@ class RecipeCard extends ConsumerWidget {
 
   List<String> _sortTags(List<String> tags, UserPersonalization prefs) {
     final sorted = List<String>.from(tags);
-    // Prioritize tags that match user's cuisine preferences
     sorted.sort((a, b) {
       final aMatch = prefs.cuisinePreferences.contains(a);
       final bMatch = prefs.cuisinePreferences.contains(b);
@@ -175,7 +309,6 @@ String friendlyDurationLabel(AppLocalizations t, Duration duration) {
 
   final hours = minutes ~/ 60;
   final remainingMinutes = minutes % 60;
-  // Max cap at 23:59:59 - remove days
   final displayHours = hours > 23 ? 23 : hours;
   final h = displayHours == 1 ? t.hourCountOne : t.hourCountOther(displayHours);
   if (remainingMinutes == 0) return h;
@@ -185,14 +318,8 @@ String friendlyDurationLabel(AppLocalizations t, Duration duration) {
   return '$h $m';
 }
 
-String _ingredientCountLabel(AppLocalizations t, int n) =>
-    n == 1 ? t.ingredientCountOne : t.ingredientCountOther(n);
-
 String _servingCountLabel(AppLocalizations t, int n) =>
     n == 1 ? t.servingCountOne : t.servingCountOther(n);
-
-String _itemCountLabel(AppLocalizations t, int n) =>
-    n == 1 ? t.itemCountOne : t.itemCountOther(n);
 
 class _Metric extends StatelessWidget {
   const _Metric({required this.icon, required this.label});
@@ -201,17 +328,17 @@ class _Metric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: AppSpacing.xs),
+        Icon(icon, size: 12, color: theme.colorScheme.primary),
+        const SizedBox(width: 4),
         Text(
           label,
-          style: AppTypography.labelSmall.copyWith(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.7),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 11,
           ),
         ),
       ],
@@ -233,15 +360,15 @@ class _TagBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: bgColor.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(4),
+        color: bgColor.withValues(alpha: color != null ? 0.8 : 0.6),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
         label,
         style: theme.textTheme.labelSmall?.copyWith(
           color: textColor,
           fontSize: 10,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

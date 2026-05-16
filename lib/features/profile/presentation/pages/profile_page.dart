@@ -4,17 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../providers/social_provider.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -53,120 +54,142 @@ class ProfilePage extends ConsumerWidget {
 
     final recipesAsync = ref.watch(userRecipesProvider(user.id));
 
-    return Scaffold(
-      body: recipesAsync.when(
-        data: (recipes) => RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(userRecipesProvider(user.id)),
-          edgeOffset: MediaQuery.of(context).padding.top + 56,
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverAppBar.large(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(t.profile),
+              actions: [
+                IconButton(
+                  tooltip: t.settings,
+                  onPressed: () => context.push(RouteNames.profileMenu),
+                  icon: const Icon(CupertinoIcons.line_horizontal_3),
+                ),
+              ],
             ),
-            slivers: [
-              SliverAppBar.large(
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                surfaceTintColor: Theme.of(context).colorScheme.surface,
-                scrolledUnderElevation: 3.0,
-                title: Text(t.profile),
-                actions: [
-                  IconButton(
-                    tooltip: t.settings,
-                    onPressed: () => context.push(RouteNames.profileMenu),
-                    icon: const Icon(CupertinoIcons.line_horizontal_3),
-                  ),
+            SliverPadding(
+              padding: const EdgeInsets.all(AppSpacing.screenPadding),
+              sliver: SliverToBoxAdapter(
+                child: _ProfileHeader(
+                  user: user,
+                  recipeCount: recipesAsync.value?.length ?? 0,
+                ),
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: SliverTabBarDelegate(
+                tabController: null, // DefaultTabController handles it
+                tabs: [
+                  Tab(text: t.statRecipes),
+                  Tab(text: t.savedRecipes),
                 ],
               ),
-              SliverPadding(
-                padding: const EdgeInsets.all(AppSpacing.screenPadding),
-                sliver: SliverToBoxAdapter(
-                  child: _ProfileHeader(
-                    user: user,
-                    recipeCount: recipes.length,
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: FilledButton.icon(
-                      onPressed: () => context.push(RouteNames.recipeEditor),
-                      icon: const Icon(CupertinoIcons.pencil),
-                      label: Text(t.createRecipe),
-                    ),
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
-                  0,
-                  AppSpacing.screenPadding,
-                  FloatingNavBar.totalHeight(context),
-                ),
-                sliver: recipes.isEmpty
-                    ? SliverToBoxAdapter(
-                        child: AppStatePanel(
-                          icon: CupertinoIcons.doc_text,
-                          title: t.profileNoRecipesYetTitle,
-                          message: t.profileNoRecipesYetBody,
-                        ),
-                      )
-                    : SliverList.separated(
-                        itemCount: recipes.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.md),
-                        itemBuilder: (context, index) {
-                          final recipe = recipes[index];
-                          return RecipeCard(
-                            recipe: recipe,
-                            onTap: () => context.push(
-                              RouteNames.recipeDetailPath(recipe.id),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        ),
-        loading: () => Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              SliverAppBar.large(
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                surfaceTintColor: Theme.of(context).colorScheme.surface,
-                scrolledUnderElevation: 3.0,
-                title: Text(t.profile),
-              ),
-              const SliverFillRemaining(
-                child: Center(child: AppleLoadingIndicator()),
-              ),
-            ],
-          ),
-        ),
-        error: (err, stack) => Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              SliverAppBar.large(
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                surfaceTintColor: Theme.of(context).colorScheme.surface,
-                scrolledUnderElevation: 3.0,
-                title: Text(t.profile),
-              ),
-              SliverFillRemaining(
-                child: AppStatePanel.error(
-                  title: t.errorSomethingWentWrong,
-                  message: err.toString(),
-                ),
-              ),
+            ),
+          ],
+          body: TabBarView(
+            children: [
+              _UserRecipeList(userId: user.id),
+              _SavedRecipeList(),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _UserRecipeList extends ConsumerWidget {
+  const _UserRecipeList({required this.userId});
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recipesAsync = ref.watch(userRecipesProvider(userId));
+    final t = AppLocalizations.of(context)!;
+
+    return recipesAsync.when(
+      data: (recipes) => RefreshIndicator.adaptive(
+        onRefresh: () async => ref.refresh(userRecipesProvider(userId)),
+        child: recipes.isEmpty
+            ? SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.huge),
+                  child: AppStatePanel(
+                    icon: CupertinoIcons.doc_text,
+                    title: t.profileNoRecipesYetTitle,
+                    message: t.profileNoRecipesYetBody,
+                  ),
+                ),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                itemCount: recipes.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return FilledButton.icon(
+                      onPressed: () => context.push(RouteNames.recipeEditor),
+                      icon: const Icon(CupertinoIcons.pencil),
+                      label: Text(t.createRecipe),
+                    );
+                  }
+                  final recipe = recipes[index - 1];
+                  return RecipeCard(
+                    recipe: recipe,
+                    onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+                  );
+                },
+              ),
+      ),
+      loading: () => const Center(child: AppleLoadingIndicator()),
+      error: (e, _) => Center(child: Text(e.toString())),
+    );
+  }
+}
+
+class _SavedRecipeList extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final savedAsync = ref.watch(savedRecipesProvider);
+    final t = AppLocalizations.of(context)!;
+
+    return savedAsync.when(
+      data: (recipes) => RefreshIndicator.adaptive(
+        onRefresh: () async => ref.refresh(savedRecipesProvider),
+        child: recipes.isEmpty
+            ? SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.huge),
+                  child: AppStatePanel(
+                    icon: CupertinoIcons.bookmark,
+                    title: t.savedRecipes,
+                    message: t.yourRecipesWillAppearHere, // or something similar
+                  ),
+                ),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                itemCount: recipes.length,
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  final recipe = recipes[index];
+                  return RecipeCard(
+                    recipe: recipe,
+                    onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+                  );
+                },
+              ),
+      ),
+      loading: () => const Center(child: AppleLoadingIndicator()),
+      error: (e, _) => Center(child: Text(e.toString())),
     );
   }
 }

@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
@@ -109,8 +111,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
       if (last != null) q = q.startAfterDocument(last);
 
       final snapshot = await q.get();
+      final user = ref.read(authStateProvider).value;
       final batch = snapshot.docs
-          .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
+          .map((doc) => RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id))
           .toList();
 
       if (!mounted) return;
@@ -438,6 +441,7 @@ class _SearchUserTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final socialService = ref.read(socialServiceProvider);
     final canFollow = currentUser != null && currentUser.id != profile.id;
@@ -453,14 +457,43 @@ class _SearchUserTile extends ConsumerWidget {
 
     return Card(
       margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
       child: ListTile(
         onTap: onTap,
-        leading: const CircleAvatar(child: Icon(CupertinoIcons.person_fill)),
-        title: Text(profile.displayName),
-        subtitle: Text('@${profile.username}'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        leading: UserAvatar(url: profile.avatarUrl, radius: 24),
+        title: Text(
+          profile.displayName,
+          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Row(
+          children: [
+            Text(
+              '@${profile.username}',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            ref.watch(followersCountProvider(profile.id)).when(
+                  data: (followerCount) => Text(
+                    '• $followerCount ${t.statFollowers}',
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary),
+                  ),
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                ),
+          ],
+        ),
         trailing: canFollow
             ? followState?.when(
                 data: (isFollowing) => FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  ),
                   onPressed: () => socialService.toggleFollow(
                     followerId: currentUser.id,
                     followingId: profile.id,
@@ -475,7 +508,11 @@ class _SearchUserTile extends ConsumerWidget {
                   child: AppleSmallLoadingIndicator(),
                 ),
               )
-            : null,
+            : Icon(
+                CupertinoIcons.chevron_forward,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
       ),
     );
   }

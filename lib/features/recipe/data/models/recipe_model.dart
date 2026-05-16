@@ -25,10 +25,21 @@ class RecipeModel extends Recipe {
     super.videoUrl,
     super.mainImageUrl,
     super.thumbnailUrl,
+    super.notes,
+    super.portionSize,
+    super.likesCount = 0,
+    super.commentsCount = 0,
+    super.isLikedByMe = false,
+    super.isSavedByMe = false,
+    super.isPlanned = false,
     super.translations = const {},
   });
 
-  factory RecipeModel.fromMap(String id, Map<String, dynamic> map) {
+  factory RecipeModel.fromMap(String id, Map<String, dynamic> map, {String? currentUserId}) {
+    final likes = (map['likes'] as Map? ?? {});
+    final saves = (map['saves'] as Map? ?? {});
+    final plans = (map['plans'] as Map? ?? {});
+
     return RecipeModel(
       id: id,
       title: map['title'] ?? '',
@@ -55,6 +66,13 @@ class RecipeModel extends Recipe {
       videoUrl: map['videoUrl'],
       mainImageUrl: map['mainImageUrl'],
       thumbnailUrl: map['thumbnailUrl'],
+      notes: map['notes'],
+      portionSize: map['portionSize'],
+      likesCount: (map['likesCount'] as num?)?.toInt() ?? 0,
+      commentsCount: (map['commentsCount'] as num?)?.toInt() ?? 0,
+      isLikedByMe: currentUserId != null && likes[currentUserId] == true,
+      isSavedByMe: currentUserId != null && saves[currentUserId] == true,
+      isPlanned: currentUserId != null && plans[currentUserId] == true,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
     );
   }
@@ -77,6 +95,10 @@ class RecipeModel extends Recipe {
       'videoUrl': videoUrl,
       'mainImageUrl': mainImageUrl,
       'thumbnailUrl': thumbnailUrl,
+      'notes': notes,
+      'portionSize': portionSize,
+      'likesCount': likesCount,
+      'commentsCount': commentsCount,
       'translations': translations,
     };
   }

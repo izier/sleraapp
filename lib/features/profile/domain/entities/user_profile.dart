@@ -17,7 +17,9 @@ class UserProfile {
       displayName: map['displayName']?.toString().trim().isNotEmpty == true
           ? map['displayName'].toString()
           : username,
-      avatarUrl: map['avatarUrl']?.toString(),
+      avatarUrl: (map['avatarUrl']?.toString().isNotEmpty == true)
+          ? map['avatarUrl'].toString()
+          : null,
     );
   }
   final String id;

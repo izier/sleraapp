@@ -120,6 +120,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get recipeTitle => 'Judul Resep';
 
   @override
+  String get recipeTitleHint => 'cth. Pasta Rahasia Nenek';
+
+  @override
   String get recipe => 'Resep';
 
   @override
@@ -147,10 +150,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get recipeId => 'ID Resep';
 
   @override
-  String get recipeBasics => 'Info dasar resep';
+  String get description => 'Deskripsi';
 
   @override
-  String get description => 'Deskripsi';
+  String get descriptionHint => 'Cerita singkat atau tips tentang masakan ini...';
 
   @override
   String get servings => 'Porsi';
@@ -160,6 +163,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get ingredientName => 'Nama bahan';
+
+  @override
+  String get ingredientNameHint => 'cth. Dada ayam';
 
   @override
   String get quantity => 'Jumlah';
@@ -190,6 +196,81 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get unitCup => 'gelas';
+
+  @override
+  String get unitPound => 'lb';
+
+  @override
+  String get unitOunce => 'ons';
+
+  @override
+  String get unitOns => 'ons';
+
+  @override
+  String get unitPint => 'pt';
+
+  @override
+  String get unitQuart => 'qt';
+
+  @override
+  String get unitGallon => 'gal';
+
+  @override
+  String get unitPinch => 'cubit';
+
+  @override
+  String get unitDash => 'sedikit';
+
+  @override
+  String get unitHandful => 'genggam';
+
+  @override
+  String get unitClove => 'siung';
+
+  @override
+  String get unitBunch => 'ikat';
+
+  @override
+  String get unitPack => 'bungkus';
+
+  @override
+  String get unitCan => 'kaleng';
+
+  @override
+  String get unitJar => 'jar';
+
+  @override
+  String get unitBottle => 'botol';
+
+  @override
+  String get unitSlice => 'potong';
+
+  @override
+  String get unitButir => 'butir';
+
+  @override
+  String get unitSiung => 'siung';
+
+  @override
+  String get unitIkat => 'ikat';
+
+  @override
+  String get unitBungkus => 'bungkus';
+
+  @override
+  String get unitPotong => 'potong';
+
+  @override
+  String get unitKaleng => 'kaleng';
+
+  @override
+  String get unitBotol => 'botol';
+
+  @override
+  String get unitCubit => 'cubit';
+
+  @override
+  String get unitGenggam => 'genggam';
 
   @override
   String get steps => 'Langkah-langkah';
@@ -449,6 +530,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get statFollowers => 'Pengikut';
 
   @override
+  String get followerCountOne => '1 pengikut';
+
+  @override
+  String followerCountOther(Object count) {
+    return '$count pengikut';
+  }
+
+  @override
   String get statFollowing => 'Mengikuti';
 
   @override
@@ -657,6 +746,134 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get pantryEmptyUncertain => 'Item yang tidak terlalu yakin stoknya akan muncul di sini.';
+
+  @override
+  String get portionSize => 'Ukuran porsi';
+
+  @override
+  String get notes => 'Catatan';
+
+  @override
+  String get recipeNotes => 'Catatan resep';
+
+  @override
+  String get detailed => 'Detail';
+
+  @override
+  String get smart => 'Cerdas';
+
+  @override
+  String get smartHint => 'cth. 500g ayam';
+
+  @override
+  String get recipeBasics => 'Info dasar resep';
+
+  @override
+  String get tagsAndCategories => 'Tag & Kategori';
+
+  @override
+  String get addTag => 'Tambah tag';
+
+  @override
+  String get clearDraft => 'Hapus draf';
+
+  @override
+  String get upload => 'Unggah';
+
+  @override
+  String get allIngredientsInStock => 'Semua bahan tersedia';
+
+  @override
+  String get readyToCook => 'Siap dimasak';
+
+  @override
+  String get inStock => 'Tersedia';
+
+  @override
+  String get ingredientNote => 'Catatan';
+
+  @override
+  String get ingredientNoteHint => 'cth. potong halus';
+
+  @override
+  String get portionSizeHint => 'cth. 250g / mangkuk';
+
+  @override
+  String get recipeNotesHint => 'Instruksi khusus atau variasi...';
+
+  @override
+  String get tagHint => 'cth. Hemat, Cepat';
+
+  @override
+  String get finish => 'Selesai';
+
+  @override
+  String get back => 'Kembali';
+
+  @override
+  String get nextStep => 'Langkah Berikutnya';
+
+  @override
+  String get enjoyYourMeal => 'Selamat makan!';
+
+  @override
+  String get addTimer => 'Tambah timer';
+
+  @override
+  String get addImage => 'Tambah gambar';
+
+  @override
+  String get stepVideoUrl => 'URL video langkah';
+
+  @override
+  String get likes => 'Suka';
+
+  @override
+  String get comments => 'Komentar';
+
+  @override
+  String get share => 'Bagikan';
+
+  @override
+  String get saveToCollection => 'Simpan ke koleksi';
+
+  @override
+  String get addToPlan => 'Tambah ke rencana';
+
+  @override
+  String get planToCook => 'Rencana masak';
+
+  @override
+  String get cookingPlans => 'Rencana Masak';
+
+  @override
+  String get activeCooking => 'Sedang dimasak';
+
+  @override
+  String get cookAsap => 'Masak Segera';
+
+  @override
+  String get planned => 'Direncanakan';
+
+  @override
+  String get savedRecipes => 'Resep Disimpan';
+
+  @override
+  String get groupByRecipe => 'Kelompokkan per resep';
+
+  @override
+  String get variations => 'Variasi';
+
+  @override
+  String get makeHalal => 'Jadikan halal';
+
+  @override
+  String get alternativeIngredient => 'Bahan alternatif';
+
+  @override
+  String servingsScaled(Object count) {
+    return 'Disesuaikan untuk $count porsi';
+  }
 
   @override
   String get personalizationLoadError => 'Profil dapur kamu tidak bisa dimuat.';

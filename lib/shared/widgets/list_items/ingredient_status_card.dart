@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../utils/string_utils.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
@@ -72,8 +73,9 @@ class IngredientStatusCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      title,
+                      title.capitalizeAll(),
                       style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
                         decoration: titleDecoration,
                       ),
                       overflow: TextOverflow.ellipsis,

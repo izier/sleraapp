@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -187,6 +188,12 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 surfaceTintColor: theme.colorScheme.surface,
                 scrolledUnderElevation: 3,
+                leading: widget.fromSettings
+                    ? IconButton(
+                        icon: const Icon(CupertinoIcons.back),
+                        onPressed: () => context.pop(),
+                      )
+                    : null,
                 title: Text(
                   widget.fromSettings
                       ? t.personalizationTitleSettings

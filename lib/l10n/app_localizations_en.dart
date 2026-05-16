@@ -120,6 +120,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeTitle => 'Recipe Title';
 
   @override
+  String get recipeTitleHint => 'e.g. Grandma\'s Secret Pasta';
+
+  @override
   String get recipe => 'Recipe';
 
   @override
@@ -147,10 +150,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeId => 'Recipe ID';
 
   @override
-  String get recipeBasics => 'Recipe basics';
+  String get description => 'Description';
 
   @override
-  String get description => 'Description';
+  String get descriptionHint => 'A short story or tip about this dish...';
 
   @override
   String get servings => 'Servings';
@@ -160,6 +163,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ingredientName => 'Ingredient name';
+
+  @override
+  String get ingredientNameHint => 'e.g. Chicken breast';
 
   @override
   String get quantity => 'Quantity';
@@ -190,6 +196,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitCup => 'cup';
+
+  @override
+  String get unitPound => 'lb';
+
+  @override
+  String get unitOunce => 'oz';
+
+  @override
+  String get unitOns => 'ons';
+
+  @override
+  String get unitPint => 'pt';
+
+  @override
+  String get unitQuart => 'qt';
+
+  @override
+  String get unitGallon => 'gal';
+
+  @override
+  String get unitPinch => 'pinch';
+
+  @override
+  String get unitDash => 'dash';
+
+  @override
+  String get unitHandful => 'handful';
+
+  @override
+  String get unitClove => 'clove';
+
+  @override
+  String get unitBunch => 'bunch';
+
+  @override
+  String get unitPack => 'pack';
+
+  @override
+  String get unitCan => 'can';
+
+  @override
+  String get unitJar => 'jar';
+
+  @override
+  String get unitBottle => 'bottle';
+
+  @override
+  String get unitSlice => 'slice';
+
+  @override
+  String get unitButir => 'butir';
+
+  @override
+  String get unitSiung => 'siung';
+
+  @override
+  String get unitIkat => 'ikat';
+
+  @override
+  String get unitBungkus => 'bungkus';
+
+  @override
+  String get unitPotong => 'potong';
+
+  @override
+  String get unitKaleng => 'kaleng';
+
+  @override
+  String get unitBotol => 'botol';
+
+  @override
+  String get unitCubit => 'cubit';
+
+  @override
+  String get unitGenggam => 'genggam';
 
   @override
   String get steps => 'Steps';
@@ -449,6 +530,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statFollowers => 'Followers';
 
   @override
+  String get followerCountOne => '1 follower';
+
+  @override
+  String followerCountOther(Object count) {
+    return '$count followers';
+  }
+
+  @override
   String get statFollowing => 'Following';
 
   @override
@@ -657,6 +746,134 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pantryEmptyUncertain => 'When we are less sure, items will show up here.';
+
+  @override
+  String get portionSize => 'Portion size';
+
+  @override
+  String get notes => 'Notes';
+
+  @override
+  String get recipeNotes => 'Recipe notes';
+
+  @override
+  String get detailed => 'Detailed';
+
+  @override
+  String get smart => 'Smart';
+
+  @override
+  String get smartHint => 'e.g. 500g chicken';
+
+  @override
+  String get recipeBasics => 'Recipe basics';
+
+  @override
+  String get tagsAndCategories => 'Tags & Categories';
+
+  @override
+  String get addTag => 'Add tag';
+
+  @override
+  String get clearDraft => 'Clear draft';
+
+  @override
+  String get upload => 'Upload';
+
+  @override
+  String get allIngredientsInStock => 'All ingredients in stock';
+
+  @override
+  String get readyToCook => 'Ready to cook';
+
+  @override
+  String get inStock => 'In stock';
+
+  @override
+  String get ingredientNote => 'Note';
+
+  @override
+  String get ingredientNoteHint => 'e.g. finely chopped';
+
+  @override
+  String get portionSizeHint => 'e.g. 250g / bowl';
+
+  @override
+  String get recipeNotesHint => 'Any special instructions or variations...';
+
+  @override
+  String get tagHint => 'e.g. Budget, Quick';
+
+  @override
+  String get finish => 'Finish';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get nextStep => 'Next Step';
+
+  @override
+  String get enjoyYourMeal => 'Enjoy your meal!';
+
+  @override
+  String get addTimer => 'Add timer';
+
+  @override
+  String get addImage => 'Add image';
+
+  @override
+  String get stepVideoUrl => 'Step video URL';
+
+  @override
+  String get likes => 'Likes';
+
+  @override
+  String get comments => 'Comments';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get saveToCollection => 'Save to collection';
+
+  @override
+  String get addToPlan => 'Add to plan';
+
+  @override
+  String get planToCook => 'Plan to cook';
+
+  @override
+  String get cookingPlans => 'Cooking Plans';
+
+  @override
+  String get activeCooking => 'Active cooking';
+
+  @override
+  String get cookAsap => 'Cook ASAP';
+
+  @override
+  String get planned => 'Planned';
+
+  @override
+  String get savedRecipes => 'Saved Recipes';
+
+  @override
+  String get groupByRecipe => 'Group by recipe';
+
+  @override
+  String get variations => 'Variations';
+
+  @override
+  String get makeHalal => 'Make it halal';
+
+  @override
+  String get alternativeIngredient => 'Alternative ingredient';
+
+  @override
+  String servingsScaled(Object count) {
+    return 'Scaled for $count servings';
+  }
 
   @override
   String get personalizationLoadError => 'Could not load your kitchen profile.';

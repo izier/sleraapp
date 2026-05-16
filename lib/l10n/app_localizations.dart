@@ -317,6 +317,12 @@ abstract class AppLocalizations {
   /// **'Recipe Title'**
   String get recipeTitle;
 
+  /// No description provided for @recipeTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Grandma\'s Secret Pasta'**
+  String get recipeTitleHint;
+
   /// No description provided for @recipe.
   ///
   /// In en, this message translates to:
@@ -371,17 +377,17 @@ abstract class AppLocalizations {
   /// **'Recipe ID'**
   String get recipeId;
 
-  /// No description provided for @recipeBasics.
-  ///
-  /// In en, this message translates to:
-  /// **'Recipe basics'**
-  String get recipeBasics;
-
   /// No description provided for @description.
   ///
   /// In en, this message translates to:
   /// **'Description'**
   String get description;
+
+  /// No description provided for @descriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A short story or tip about this dish...'**
+  String get descriptionHint;
 
   /// No description provided for @servings.
   ///
@@ -400,6 +406,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ingredient name'**
   String get ingredientName;
+
+  /// No description provided for @ingredientNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Chicken breast'**
+  String get ingredientNameHint;
 
   /// No description provided for @quantity.
   ///
@@ -460,6 +472,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'cup'**
   String get unitCup;
+
+  /// No description provided for @unitPound.
+  ///
+  /// In en, this message translates to:
+  /// **'lb'**
+  String get unitPound;
+
+  /// No description provided for @unitOunce.
+  ///
+  /// In en, this message translates to:
+  /// **'oz'**
+  String get unitOunce;
+
+  /// No description provided for @unitOns.
+  ///
+  /// In en, this message translates to:
+  /// **'ons'**
+  String get unitOns;
+
+  /// No description provided for @unitPint.
+  ///
+  /// In en, this message translates to:
+  /// **'pt'**
+  String get unitPint;
+
+  /// No description provided for @unitQuart.
+  ///
+  /// In en, this message translates to:
+  /// **'qt'**
+  String get unitQuart;
+
+  /// No description provided for @unitGallon.
+  ///
+  /// In en, this message translates to:
+  /// **'gal'**
+  String get unitGallon;
+
+  /// No description provided for @unitPinch.
+  ///
+  /// In en, this message translates to:
+  /// **'pinch'**
+  String get unitPinch;
+
+  /// No description provided for @unitDash.
+  ///
+  /// In en, this message translates to:
+  /// **'dash'**
+  String get unitDash;
+
+  /// No description provided for @unitHandful.
+  ///
+  /// In en, this message translates to:
+  /// **'handful'**
+  String get unitHandful;
+
+  /// No description provided for @unitClove.
+  ///
+  /// In en, this message translates to:
+  /// **'clove'**
+  String get unitClove;
+
+  /// No description provided for @unitBunch.
+  ///
+  /// In en, this message translates to:
+  /// **'bunch'**
+  String get unitBunch;
+
+  /// No description provided for @unitPack.
+  ///
+  /// In en, this message translates to:
+  /// **'pack'**
+  String get unitPack;
+
+  /// No description provided for @unitCan.
+  ///
+  /// In en, this message translates to:
+  /// **'can'**
+  String get unitCan;
+
+  /// No description provided for @unitJar.
+  ///
+  /// In en, this message translates to:
+  /// **'jar'**
+  String get unitJar;
+
+  /// No description provided for @unitBottle.
+  ///
+  /// In en, this message translates to:
+  /// **'bottle'**
+  String get unitBottle;
+
+  /// No description provided for @unitSlice.
+  ///
+  /// In en, this message translates to:
+  /// **'slice'**
+  String get unitSlice;
+
+  /// No description provided for @unitButir.
+  ///
+  /// In en, this message translates to:
+  /// **'butir'**
+  String get unitButir;
+
+  /// No description provided for @unitSiung.
+  ///
+  /// In en, this message translates to:
+  /// **'siung'**
+  String get unitSiung;
+
+  /// No description provided for @unitIkat.
+  ///
+  /// In en, this message translates to:
+  /// **'ikat'**
+  String get unitIkat;
+
+  /// No description provided for @unitBungkus.
+  ///
+  /// In en, this message translates to:
+  /// **'bungkus'**
+  String get unitBungkus;
+
+  /// No description provided for @unitPotong.
+  ///
+  /// In en, this message translates to:
+  /// **'potong'**
+  String get unitPotong;
+
+  /// No description provided for @unitKaleng.
+  ///
+  /// In en, this message translates to:
+  /// **'kaleng'**
+  String get unitKaleng;
+
+  /// No description provided for @unitBotol.
+  ///
+  /// In en, this message translates to:
+  /// **'botol'**
+  String get unitBotol;
+
+  /// No description provided for @unitCubit.
+  ///
+  /// In en, this message translates to:
+  /// **'cubit'**
+  String get unitCubit;
+
+  /// No description provided for @unitGenggam.
+  ///
+  /// In en, this message translates to:
+  /// **'genggam'**
+  String get unitGenggam;
 
   /// No description provided for @steps.
   ///
@@ -947,6 +1109,18 @@ abstract class AppLocalizations {
   /// **'Followers'**
   String get statFollowers;
 
+  /// No description provided for @followerCountOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1 follower'**
+  String get followerCountOne;
+
+  /// No description provided for @followerCountOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} followers'**
+  String followerCountOther(Object count);
+
   /// No description provided for @statFollowing.
   ///
   /// In en, this message translates to:
@@ -1342,6 +1516,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When we are less sure, items will show up here.'**
   String get pantryEmptyUncertain;
+
+  /// No description provided for @portionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Portion size'**
+  String get portionSize;
+
+  /// No description provided for @notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notes;
+
+  /// No description provided for @recipeNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe notes'**
+  String get recipeNotes;
+
+  /// No description provided for @detailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed'**
+  String get detailed;
+
+  /// No description provided for @smart.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart'**
+  String get smart;
+
+  /// No description provided for @smartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 500g chicken'**
+  String get smartHint;
+
+  /// No description provided for @recipeBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe basics'**
+  String get recipeBasics;
+
+  /// No description provided for @tagsAndCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags & Categories'**
+  String get tagsAndCategories;
+
+  /// No description provided for @addTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tag'**
+  String get addTag;
+
+  /// No description provided for @clearDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear draft'**
+  String get clearDraft;
+
+  /// No description provided for @upload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get upload;
+
+  /// No description provided for @allIngredientsInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'All ingredients in stock'**
+  String get allIngredientsInStock;
+
+  /// No description provided for @readyToCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to cook'**
+  String get readyToCook;
+
+  /// No description provided for @inStock.
+  ///
+  /// In en, this message translates to:
+  /// **'In stock'**
+  String get inStock;
+
+  /// No description provided for @ingredientNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get ingredientNote;
+
+  /// No description provided for @ingredientNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. finely chopped'**
+  String get ingredientNoteHint;
+
+  /// No description provided for @portionSizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 250g / bowl'**
+  String get portionSizeHint;
+
+  /// No description provided for @recipeNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Any special instructions or variations...'**
+  String get recipeNotesHint;
+
+  /// No description provided for @tagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Budget, Quick'**
+  String get tagHint;
+
+  /// No description provided for @finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get finish;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// No description provided for @nextStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Step'**
+  String get nextStep;
+
+  /// No description provided for @enjoyYourMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Enjoy your meal!'**
+  String get enjoyYourMeal;
+
+  /// No description provided for @addTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add timer'**
+  String get addTimer;
+
+  /// No description provided for @addImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add image'**
+  String get addImage;
+
+  /// No description provided for @stepVideoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Step video URL'**
+  String get stepVideoUrl;
+
+  /// No description provided for @likes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get likes;
+
+  /// No description provided for @comments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get comments;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @saveToCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to collection'**
+  String get saveToCollection;
+
+  /// No description provided for @addToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to plan'**
+  String get addToPlan;
+
+  /// No description provided for @planToCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan to cook'**
+  String get planToCook;
+
+  /// No description provided for @cookingPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking Plans'**
+  String get cookingPlans;
+
+  /// No description provided for @activeCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Active cooking'**
+  String get activeCooking;
+
+  /// No description provided for @cookAsap.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook ASAP'**
+  String get cookAsap;
+
+  /// No description provided for @planned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get planned;
+
+  /// No description provided for @savedRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Recipes'**
+  String get savedRecipes;
+
+  /// No description provided for @groupByRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by recipe'**
+  String get groupByRecipe;
+
+  /// No description provided for @variations.
+  ///
+  /// In en, this message translates to:
+  /// **'Variations'**
+  String get variations;
+
+  /// No description provided for @makeHalal.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it halal'**
+  String get makeHalal;
+
+  /// No description provided for @alternativeIngredient.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternative ingredient'**
+  String get alternativeIngredient;
+
+  /// No description provided for @servingsScaled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scaled for {count} servings'**
+  String servingsScaled(Object count);
 
   /// No description provided for @personalizationLoadError.
   ///

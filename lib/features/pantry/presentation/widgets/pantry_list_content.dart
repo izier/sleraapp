@@ -7,16 +7,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
+import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../domain/entities/confidence_level.dart';
 import '../../domain/entities/pantry_item.dart';
 import '../../domain/entities/pantry_line.dart';
 import '../../domain/extensions/pantry_item_ui.dart';
 import '../../domain/mappers/pantry_line_ui_mapper.dart';
-import '../../domain/services/pantry_quick_parser.dart';
 import '../../../../shared/widgets/list_items/probabilistic_pantry_tile.dart';
 import '../providers/pantry_providers.dart';
 
@@ -38,80 +40,43 @@ class PantryListContent extends ConsumerStatefulWidget {
   @override
   ConsumerState<PantryListContent> createState() => _PantryListContentState();
 
-  static void showAddSheet(BuildContext context, WidgetRef ref) {
+  static void showAddSheet(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
 
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.46,
-          ),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              MediaQuery.viewInsetsOf(sheetContext).bottom +
-                  AppSpacing.lg +
-                  MediaQuery.paddingOf(sheetContext).bottom,
-            ),
-            child: _PantryAddSheetBody(
-              title: t.pantryAddSheetTitle,
-              hintText: t.pantrySmartAddHint,
-              onSubmit: (text) async {
-                await Future<void>.delayed(const Duration(milliseconds: 320));
-                final saved = await _persistParsed(ref, text);
-                if (!sheetContext.mounted) return;
-                if (!saved) {
-                  final user = ref.read(authStateProvider).asData?.value;
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        user == null
-                            ? t.notAuthenticated
-                            : t.errorSomethingWentWrong,
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.of(sheetContext).pop();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(t.pantryItemAdded)),
-                );
-              },
-            ),
-          ),
-        );
-      },
+    final data = await UnifiedItemSheet.show(
+      context,
+      title: t.pantryAddSheetTitle,
+      unitOptions: const [
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
+        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
+        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
+        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+      ],
     );
-  }
 
-  /// Returns `true` if a Firestore write was attempted (and completed without throwing).
-  static Future<bool> _persistParsed(WidgetRef ref, String text) async {
-    final draft = PantryQuickParser.parse(text);
-    if (draft == null) return false;
+    if (data == null) return;
 
-    final user = ref.read(authStateProvider).asData?.value;
-    if (user == null) return false;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) {
+      messenger.showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+      return;
+    }
 
     try {
-      await ref
-          .read(pantryRepositoryProvider)
-          .appendSmartParseAdd(
-            userId: user.id,
-            actorUserId: user.id,
-            draft: draft,
-          );
-      return true;
+      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
+        userId: user.id,
+        actorUserId: user.id,
+        draft: (
+          name: data.name.toLowerCase(),
+          amount: data.quantity,
+          unit: data.unit,
+          confidence: ConfidenceLevel.high,
+        ),
+      );
+      messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
     } catch (_) {
-      return false;
+      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
     }
   }
 
@@ -154,22 +119,22 @@ class PantryListContent extends ConsumerStatefulWidget {
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
             bottom:
-                MediaQuery.viewInsetsOf(context).bottom +
+                MediaQuery.viewInsetsOf(sheetContext).bottom +
                 AppSpacing.lg +
-                MediaQuery.paddingOf(context).bottom,
+                MediaQuery.paddingOf(sheetContext).bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
                 leading: const Icon(CupertinoIcons.pencil),
-                title: Text(t.editRecipe.split(' ').first), // "Edit"
+                title: Text(t.detailed),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   _showManualEditSheet(context, ref, item, t);
                 },
               ),
@@ -183,13 +148,13 @@ class PantryListContent extends ConsumerStatefulWidget {
                   style: const TextStyle(color: AppColors.error),
                 ),
                 onTap: () async {
-                  final user = ref.read(authStateProvider).asData?.value;
+                  final user = ref.read(authStateProvider).value;
                   if (user != null) {
                     await ref
                         .read(pantryRepositoryProvider)
                         .deleteLine(userId: user.id, lineId: item.id);
                   }
-                  if (context.mounted) Navigator.pop(context);
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
                 },
               ),
               const SizedBox(height: AppSpacing.md),
@@ -205,227 +170,38 @@ class PantryListContent extends ConsumerStatefulWidget {
     WidgetRef ref,
     PantryItem item,
     AppLocalizations t,
-  ) {
+  ) async {
     final lines = ref.read(pantryLinesProvider).value ?? [];
     final line = lines.firstWhere((l) => l.id == item.id);
 
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => _PantryManualEditSheet(
-        line: line,
-        t: t,
-        onSave: (updatedLine) async {
-          final user = ref.read(authStateProvider).value;
-          if (user == null) return;
-          await ref
-              .read(pantryRepositoryProvider)
-              .updateLine(userId: user.id, line: updatedLine);
-        },
-      ),
+    final data = await UnifiedItemSheet.show(
+      context,
+      title: t.editRecipe.split(' ').first,
+      initialName: line.displayName,
+      initialQuantity: line.quantityValue,
+      initialUnit: line.quantityUnit,
+      unitOptions: const [
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
+        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
+        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
+        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+      ],
+      isEditing: true,
     );
-  }
-}
 
-class _PantryManualEditSheet extends StatefulWidget {
-  const _PantryManualEditSheet({
-    required this.line,
-    required this.t,
-    required this.onSave,
-  });
+    if (data == null) return;
 
-  final PantryLine line;
-  final AppLocalizations t;
-  final Future<void> Function(PantryLine) onSave;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
 
-  @override
-  State<_PantryManualEditSheet> createState() => _PantryManualEditSheetState();
-}
-
-class _PantryManualEditSheetState extends State<_PantryManualEditSheet> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _qtyController;
-  late final TextEditingController _unitController;
-  late String _category;
-  late String _storage;
-  late double _confidence;
-  late final TextEditingController _shelfLifeController;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.line.displayName);
-    _qtyController =
-        TextEditingController(text: widget.line.quantityValue.toString());
-    _unitController = TextEditingController(text: widget.line.quantityUnit);
-    _category = widget.line.category;
-    _storage = widget.line.storageType;
-    _confidence = widget.line.quantityConfidence;
-    _shelfLifeController =
-        TextEditingController(text: widget.line.shelfLifeDays.toString());
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _qtyController.dispose();
-    _unitController.dispose();
-    _shelfLifeController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        MediaQuery.viewInsetsOf(context).bottom +
-            AppSpacing.lg +
-            MediaQuery.paddingOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            widget.t.editRecipe.split(' ').first, // "Edit"
-            style: theme.textTheme.headlineSmall,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _nameController,
-            decoration: InputDecoration(labelText: widget.t.ingredientName),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _qtyController,
-                  decoration: InputDecoration(labelText: widget.t.quantity),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _unitController,
-                  decoration: InputDecoration(labelText: widget.t.unit),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            initialValue: _category,
-            decoration: InputDecoration(labelText: widget.t.pantryGroupCategory),
-            items: [
-              'Produce',
-              'Protein',
-              'Pantry',
-              'Dairy',
-              'Frozen',
-              'Beverages',
-              'Other'
-            ]
-                .map((c) => DropdownMenuItem(
-                      value: c,
-                      child: Text(switch (c) {
-                        'Produce' => widget.t.categoryProduce,
-                        'Protein' => widget.t.categoryProtein,
-                        'Pantry' => widget.t.categoryPantry,
-                        'Dairy' => widget.t.categoryDairy,
-                        'Frozen' => widget.t.categoryFrozen,
-                        'Beverages' => widget.t.categoryBeverages,
-                        _ => widget.t.categoryOther,
-                      }),
-                    ))
-                .toList(),
-            onChanged: (v) => setState(() => _category = v!),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            initialValue: _storage,
-            decoration: InputDecoration(labelText: widget.t.pantryGroupStorage),
-            items: ['Pantry', 'Fridge', 'Frozen', 'Dry', 'Other']
-                .map((s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(switch (s) {
-                        'Pantry' => widget.t.storagePantry,
-                        'Fridge' => widget.t.storageFridge,
-                        'Frozen' => widget.t.storageFrozen,
-                        'Dry' => widget.t.storageDry,
-                        _ => widget.t.storageOther,
-                      }),
-                    ))
-                .toList(),
-            onChanged: (v) => setState(() => _storage = v!),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<double>(
-            initialValue:
-                _confidence >= 0.9 ? 1.0 : (_confidence >= 0.5 ? 0.5 : 0.0),
-            decoration: const InputDecoration(labelText: 'Status'),
-            items: [
-              DropdownMenuItem(
-                  value: 1.0, child: Text(widget.t.pantryStatusReady)),
-              DropdownMenuItem(
-                  value: 0.5, child: Text(widget.t.pantryStatusUnsure)),
-              DropdownMenuItem(
-                  value: 0.0, child: Text(widget.t.pantryStatusOut)),
-            ],
-            onChanged: (v) => setState(() => _confidence = v!),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _shelfLifeController,
-            decoration: InputDecoration(
-              labelText: widget.t.pantryShelfLifeDays,
-              hintText: widget.t.pantryShelfLifeHint,
-            ),
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: _busy
-                ? const AppleLoadingIndicator(size: 20, strokeWidth: 2)
-                : Text(widget.t.save),
-          ),
-        ],
-      ),
+    final updated = line.copyWith(
+      displayName: data.name.toLowerCase(),
+      quantityValue: data.quantity,
+      quantityUnit: data.unit,
+      lastUpdatedAt: DateTime.now(),
     );
-  }
 
-  Future<void> _save() async {
-    setState(() => _busy = true);
-    try {
-      final updated = widget.line.copyWith(
-        displayName: _nameController.text,
-        quantityValue: double.tryParse(_qtyController.text) ?? 0,
-        quantityUnit: _unitController.text,
-        category: _category,
-        storageType: _storage,
-        quantityConfidence: _confidence,
-        identityConfidence: _confidence,
-        shelfLifeDays: int.tryParse(_shelfLifeController.text) ?? 30,
-        lastUpdatedAt: DateTime.now(),
-      );
-      await widget.onSave(updated);
-      if (mounted) Navigator.pop(context);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await ref.read(pantryRepositoryProvider).updateLine(userId: user.id, line: updated);
   }
 }
 
@@ -597,6 +373,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               _PantrySection(
                 title: t.pantryMightBeOut,
                 emptyMessage: t.pantryEmptyUncertain,
+                initiallyExpanded: false,
                 childCount:
                     filteredLines.where((e) => e.effectiveConfidence < 0.9).length,
                 trailing: Icon(
@@ -683,27 +460,36 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   }
 
   Future<void> _addInline(String text, AppLocalizations t) async {
-    if (_isParsingInline) return;
+    if (_isParsingInline || text.trim().isEmpty) return;
     setState(() => _isParsingInline = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 320));
-      if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      final saved = await PantryListContent._persistParsed(ref, text);
-      if (!mounted) return;
-      if (!saved) {
-        final user = ref.read(authStateProvider).asData?.value;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              user == null ? t.notAuthenticated : t.errorSomethingWentWrong,
-            ),
-          ),
-        );
-        return;
+      final user = ref.read(authStateProvider).value;
+      if (user == null) {
+         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+         return;
       }
-      messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
-      _pantryController.clear();
+
+      final parsed = UnitConverter.parseSmart(text);
+      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
+        userId: user.id,
+        actorUserId: user.id,
+        draft: (
+          name: parsed.name.toLowerCase(),
+          amount: parsed.quantity,
+          unit: parsed.unit,
+          confidence: parsed.unit.isNotEmpty ? ConfidenceLevel.high : ConfidenceLevel.medium,
+        ),
+      );
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+        _pantryController.clear();
+      }
+    } catch (e) {
+      if (mounted) {
+        final message = e.toString();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message.contains('LegacyJavaScriptObject') ? t.errorSomethingWentWrong : message)));
+      }
     } finally {
       if (mounted) setState(() => _isParsingInline = false);
     }
@@ -867,13 +653,14 @@ class _SummaryVerticalDivider extends StatelessWidget {
   }
 }
 
-class _PantrySection extends StatelessWidget {
+class _PantrySection extends StatefulWidget {
   const _PantrySection({
     required this.title,
     required this.emptyMessage,
     required this.childCount,
     required this.itemBuilder,
     this.trailing,
+    this.initiallyExpanded = true,
   });
 
   final String title;
@@ -881,6 +668,20 @@ class _PantrySection extends StatelessWidget {
   final int childCount;
   final IndexedWidgetBuilder itemBuilder;
   final Widget? trailing;
+  final bool initiallyExpanded;
+
+  @override
+  State<_PantrySection> createState() => _PantrySectionState();
+}
+
+class _PantrySectionState extends State<_PantrySection> {
+  late bool _isExpanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _isExpanded = widget.initiallyExpanded;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -890,31 +691,66 @@ class _PantrySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
-            trailing ?? const SizedBox.shrink(),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        if (childCount == 0)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: appTheme.cardColor,
-              borderRadius: AppRadius.cardRadius,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.cardPadding),
-              child: Text(
-                emptyMessage,
-                style: theme.textTheme.bodyMedium?.copyWith(
+        InkWell(
+          onTap: () => setState(() => _isExpanded = !_isExpanded),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                Icon(
+                  _isExpanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                  size: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(widget.title, style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ))),
+                if (widget.trailing != null) widget.trailing!,
+                if (!_isExpanded && widget.childCount > 0)
+                  Container(
+                    margin: const EdgeInsets.only(left: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: Text(
+                      '${widget.childCount}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          )
-        else
-          for (var i = 0; i < childCount; i++) itemBuilder(context, i),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (_isExpanded) ...[
+          if (widget.childCount == 0)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: appTheme.cardColor,
+                borderRadius: AppRadius.cardRadius,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                child: Text(
+                  widget.emptyMessage,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          else
+            for (var i = 0; i < widget.childCount; i++) widget.itemBuilder(context, i),
+        ],
       ],
     );
   }
@@ -948,54 +784,5 @@ class _PantryBadge extends StatelessWidget {
         ),
       ],
     );
-  }
-}
-
-class _PantryAddSheetBody extends StatefulWidget {
-  const _PantryAddSheetBody({
-    required this.title,
-    required this.hintText,
-    required this.onSubmit,
-  });
-
-  final String title;
-  final String hintText;
-  final Future<void> Function(String text) onSubmit;
-
-  @override
-  State<_PantryAddSheetBody> createState() => _PantryAddSheetBodyState();
-}
-
-class _PantryAddSheetBodyState extends State<_PantryAddSheetBody> {
-  final _controller = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return KitchenQuickAddCard(
-      title: widget.title,
-      primaryController: _controller,
-      primaryHint: widget.hintText,
-      buttonLabel: AppLocalizations.of(context)!.pantryAddItem,
-      buttonIcon: CupertinoIcons.archivebox,
-      isAdding: _busy,
-      onAdd: () => unawaited(_runSubmit(_controller.text)),
-    );
-  }
-
-  Future<void> _runSubmit(String text) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await widget.onSubmit(text);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 }

@@ -22,6 +22,13 @@ class Recipe {
     this.videoUrl,
     this.mainImageUrl,
     this.thumbnailUrl,
+    this.notes,
+    this.portionSize,
+    this.likesCount = 0,
+    this.commentsCount = 0,
+    this.isLikedByMe = false,
+    this.isSavedByMe = false,
+    this.isPlanned = false,
     this.translations = const {},
   });
   final String id;
@@ -41,6 +48,13 @@ class Recipe {
   final String? videoUrl;
   final String? mainImageUrl;
   final String? thumbnailUrl;
+  final String? notes;
+  final String? portionSize;
+  final int likesCount;
+  final int commentsCount;
+  final bool isLikedByMe;
+  final bool isSavedByMe;
+  final bool isPlanned;
   final Map<String, dynamic> translations;
 
   Recipe copyWith({
@@ -61,6 +75,13 @@ class Recipe {
     String? videoUrl,
     String? mainImageUrl,
     String? thumbnailUrl,
+    String? notes,
+    String? portionSize,
+    int? likesCount,
+    int? commentsCount,
+    bool? isLikedByMe,
+    bool? isSavedByMe,
+    bool? isPlanned,
     Map<String, dynamic>? translations,
   }) {
     return Recipe(
@@ -81,6 +102,13 @@ class Recipe {
       videoUrl: videoUrl ?? this.videoUrl,
       mainImageUrl: mainImageUrl ?? this.mainImageUrl,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      notes: notes ?? this.notes,
+      portionSize: portionSize ?? this.portionSize,
+      likesCount: likesCount ?? this.likesCount,
+      commentsCount: commentsCount ?? this.commentsCount,
+      isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+      isSavedByMe: isSavedByMe ?? this.isSavedByMe,
+      isPlanned: isPlanned ?? this.isPlanned,
       translations: translations ?? this.translations,
     );
   }

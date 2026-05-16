@@ -9,11 +9,11 @@ import '../../../../app/theme/tokens/app_typography.dart';
 /// sticky tab bar instead of duplicating the delegate and its styling.
 class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
   const SliverTabBarDelegate({
-    required this.tabController,
+    this.tabController,
     required this.tabs,
   });
 
-  final TabController tabController;
+  final TabController? tabController;
   final List<Widget> tabs;
 
   /// Fixed height for the tab bar row.

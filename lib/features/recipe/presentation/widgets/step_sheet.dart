@@ -28,7 +28,6 @@ class _StepSheetState extends State<StepSheet> {
   Duration _currentPickerDuration = Duration.zero;
   List<int> _timers = [];
   List<String> _imageUrls = [];
-  String? _videoUrl;
   final _picker = ImagePicker();
 
   @override
@@ -39,7 +38,6 @@ class _StepSheetState extends State<StepSheet> {
       _instruction.text = step.instruction;
       _timers = List.from(step.timers);
       _imageUrls = List.from(step.imageUrls);
-      _videoUrl = step.videoUrl;
     }
     _initPickerControllers();
   }
@@ -102,7 +100,6 @@ class _StepSheetState extends State<StepSheet> {
         instruction: _instruction.text.trim(),
         timers: List.unmodifiable(_timers),
         imageUrls: List.unmodifiable(_imageUrls),
-        videoUrl: _videoUrl,
       ),
     );
   }
@@ -197,13 +194,7 @@ class _StepSheetState extends State<StepSheet> {
                   IconButton.filledTonal(
                     onPressed: _pickImage,
                     icon: const Icon(CupertinoIcons.camera),
-                    tooltip: 'Add Image',
-                  ),
-                  const SizedBox(width: AppSpacing.sm), // Added space between buttons
-                  IconButton.filledTonal(
-                    onPressed: _showVideoUrlPrompt,
-                    icon: const Icon(CupertinoIcons.video_camera),
-                    tooltip: 'Add Video URL',
+                    tooltip: t.addImage,
                   ),
                 ],
               ),
@@ -270,7 +261,7 @@ class _StepSheetState extends State<StepSheet> {
                     TextButton.icon(
                       onPressed: _addTimer,
                       icon: const Icon(CupertinoIcons.add),
-                      label: const Text('Add Timer'),
+                      label: Text(t.addTimer),
                     ),
                   ],
                 ),
@@ -296,33 +287,6 @@ class _StepSheetState extends State<StepSheet> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _showVideoUrlPrompt() {
-    final controller = TextEditingController(text: _videoUrl);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Step Video URL'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'https://...'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(widget.t.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              setState(() => _videoUrl = controller.text.trim());
-              Navigator.pop(context);
-            },
-            child: Text(widget.t.save),
-          ),
-        ],
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
@@ -71,8 +72,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
 
       final snapshot = await query.get();
+      final user = ref.read(authStateProvider).value;
       final recipes = snapshot.docs
-          .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
+          .map((doc) => RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id))
           .toList();
 
       if (!mounted) return;

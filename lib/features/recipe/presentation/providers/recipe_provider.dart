@@ -57,7 +57,12 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       try {
-        return await ref.read(getRecipeProvider)(id);
+        final recipe = await ref.read(getRecipeProvider)(id);
+        final user = ref.read(authStateProvider).value;
+        if (recipe is RecipeModel) {
+          return RecipeModel.fromMap(recipe.id, recipe.toMap(), currentUserId: user?.id);
+        }
+        return recipe;
       } catch (e, st) {
         throw _sanitizeError(e, st, 'FIRESTORE LOAD ERROR');
       }
@@ -162,17 +167,24 @@ class RecipeController extends AsyncNotifier<Recipe?> {
       ));
     }
 
+    // 3. Handle mainImageUrl (avoid duplicate upload if it's already in nextImageUrls)
+    String? finalMainImageUrl = recipe.mainImageUrl;
+    if (finalMainImageUrl != null && _isLocalPath(finalMainImageUrl)) {
+      final indexInOriginal = recipe.imageUrls.indexOf(finalMainImageUrl);
+      if (indexInOriginal != -1 && indexInOriginal < nextImageUrls.length) {
+        finalMainImageUrl = nextImageUrls[indexInOriginal];
+      } else {
+        finalMainImageUrl = await storage.uploadRecipeImage(
+          userId: user.id,
+          filePath: finalMainImageUrl,
+        );
+      }
+    }
+
     return recipe.copyWith(
       imageUrls: nextImageUrls,
       steps: nextSteps,
-      // Handle mainImageUrl if it's local
-      mainImageUrl:
-          recipe.mainImageUrl != null && _isLocalPath(recipe.mainImageUrl!)
-              ? await storage.uploadRecipeImage(
-                userId: user.id,
-                filePath: recipe.mainImageUrl!,
-              )
-              : recipe.mainImageUrl,
+      mainImageUrl: finalMainImageUrl,
     );
   }
 

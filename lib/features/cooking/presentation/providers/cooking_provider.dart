@@ -1,33 +1,55 @@
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 
+class StepTimer {
+  const StepTimer({
+    required this.id,
+    required this.duration,
+    required this.remaining,
+    this.isRunning = false,
+  });
+
+  final String id;
+  final int duration;
+  final int remaining;
+  final bool isRunning;
+
+  StepTimer copyWith({
+    int? remaining,
+    bool? isRunning,
+  }) {
+    return StepTimer(
+      id: id,
+      duration: duration,
+      remaining: remaining ?? this.remaining,
+      isRunning: isRunning ?? this.isRunning,
+    );
+  }
+}
+
 class CookingState {
   const CookingState({
     this.recipe,
     this.currentStepIndex = 0,
-    this.isTimerRunning = false,
-    this.remainingSeconds = 0,
+    this.timers = const [],
     this.checkedIngredients = const {},
   });
 
   final Recipe? recipe;
   final int currentStepIndex;
-  final bool isTimerRunning;
-  final int remainingSeconds;
+  final List<StepTimer> timers;
   final Set<String> checkedIngredients;
 
   CookingState copyWith({
     Recipe? recipe,
     int? currentStepIndex,
-    bool? isTimerRunning,
-    int? remainingSeconds,
+    List<StepTimer>? timers,
     Set<String>? checkedIngredients,
   }) {
     return CookingState(
       recipe: recipe ?? this.recipe,
       currentStepIndex: currentStepIndex ?? this.currentStepIndex,
-      isTimerRunning: isTimerRunning ?? this.isTimerRunning,
-      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      timers: timers ?? this.timers,
       checkedIngredients: checkedIngredients ?? this.checkedIngredients,
     );
   }
@@ -40,11 +62,21 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = CookingState(
       recipe: recipe,
       currentStepIndex: 0,
-      remainingSeconds: recipe.steps.isNotEmpty && recipe.steps[0].timers.isNotEmpty
-          ? recipe.steps[0].timers[0]
-          : 0,
+      timers: _createTimersForStep(recipe, 0),
       checkedIngredients: {},
     );
+  }
+
+  List<StepTimer> _createTimersForStep(Recipe recipe, int stepIndex) {
+    if (recipe.steps.length <= stepIndex) return const [];
+    final step = recipe.steps[stepIndex];
+    return step.timers.asMap().entries.map((entry) {
+      return StepTimer(
+        id: 'step_${stepIndex}_timer_${entry.key}',
+        duration: entry.value,
+        remaining: entry.value,
+      );
+    }).toList();
   }
 
   void toggleIngredient(String ingredientId) {
@@ -63,10 +95,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       final nextIndex = state.currentStepIndex + 1;
       state = state.copyWith(
         currentStepIndex: nextIndex,
-        remainingSeconds: state.recipe!.steps[nextIndex].timers.isNotEmpty
-            ? state.recipe!.steps[nextIndex].timers[0]
-            : 0,
-        isTimerRunning: false,
+        timers: _createTimersForStep(state.recipe!, nextIndex),
       );
     }
   }
@@ -77,28 +106,40 @@ class CookingNotifier extends StateNotifier<CookingState> {
       final prevIndex = state.currentStepIndex - 1;
       state = state.copyWith(
         currentStepIndex: prevIndex,
-        remainingSeconds: state.recipe!.steps[prevIndex].timers.isNotEmpty
-            ? state.recipe!.steps[prevIndex].timers[0]
-            : 0,
-        isTimerRunning: false,
+        timers: _createTimersForStep(state.recipe!, prevIndex),
       );
     }
   }
 
-  void toggleTimer() {
-    state = state.copyWith(isTimerRunning: !state.isTimerRunning);
+  void toggleTimer(String timerId) {
+    state = state.copyWith(
+      timers: state.timers.map((t) {
+        if (t.id != timerId) return t;
+        return t.copyWith(isRunning: !t.isRunning);
+      }).toList(),
+    );
   }
 
-  void setTimer(int seconds) {
-    state = state.copyWith(remainingSeconds: seconds);
+  void setTimer(String timerId, int seconds) {
+    state = state.copyWith(
+      timers: state.timers.map((t) {
+        if (t.id != timerId) return t;
+        return t.copyWith(remaining: seconds);
+      }).toList(),
+    );
   }
 
   void tick() {
-    if (state.isTimerRunning && state.remainingSeconds > 0) {
-      state = state.copyWith(remainingSeconds: state.remainingSeconds - 1);
-    } else if (state.remainingSeconds == 0) {
-      state = state.copyWith(isTimerRunning: false);
-    }
+    state = state.copyWith(
+      timers: state.timers.map((t) {
+        if (t.isRunning && t.remaining > 0) {
+          return t.copyWith(remaining: t.remaining - 1);
+        } else if (t.remaining == 0) {
+          return t.copyWith(isRunning: false);
+        }
+        return t;
+      }).toList(),
+    );
   }
 }
 

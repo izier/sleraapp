@@ -17,24 +17,27 @@ RULES:
 5. Normalize units: g, kg, ml, l, pcs, tbsp, tsp, cup.
 6. Missing quantity → 0.0 (meaning "as needed"). Never default to 1.0 if not specified.
 7. servings: integer, default 1.
-8. sourceAuthor: only if explicitly named in input, else null.
-9. sourceUrl: copy exact URL from input, never guess or canonicalize.
-10. originalLanguage: BCP-47 code (e.g. "en", "id").
-11. tags: include at least one value for each — skill (Beginner/Comfortable/Advanced), cost (Budget/Flexible/Premium), cuisine, dietary, time (Quick<30m / Medium 30-60m / Long>60m).
+8. portionSize: optional string describing size per serving (e.g. "250g", "1 bowl", "approx 500 kcal").
+9. notes: capture any miscellaneous tips, variations, or general advice provided.
+10. sourceAuthor: only if explicitly named in input, else null.
+11. sourceUrl: copy exact URL from input, never guess or canonicalize.
+12. originalLanguage: BCP-47 code (e.g. "en", "id").
+13. tags: include at least one value for each — skill (Beginner/Comfortable/Advanced), cost (Budget/Flexible/Premium), cuisine, dietary, time (Quick<30m / Medium 30-60m / Long>60m).
     - NEVER include technical tags like "Imported" or "JSON-LD".
-12. TIMERS (HIGH PRECISION): Every step MUST have a "timers" array (integers in seconds). 
+14. TIMERS (HIGH PRECISION): Every step MUST have a "timers" array (integers in seconds). 
     - You MUST detect time keywords in both English (hours, mins, sec) and Indonesian (jam, menit, detik).
     - Example: "Boil 2 hours" or "Rebus 2 jam" → [7200]
     - Example: "Rest 15 mins" or "Diamkan 15 menit" → [900]
     - Example: "Wait 2-3 mins" → [120] (use the lower bound)
     - If a step mentions multiple durations, include all.
     - If no duration is mentioned, return an empty array [].
-13. IMAGES: Find every single image URL for the main dish and every individual step.
-14. STEP IMAGES: Identify ALL step-specific images and put them in the "imageUrls" array for that step.
-15. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as the ONLY evidence.
+15. IMAGES: Find every single image URL for the main dish and every individual step.
+16. STEP IMAGES: Identify ALL step-specific images and put them in the "imageUrls" array for that step.
+17. INGREDIENT NOTES: Each ingredient has an optional "note" field for specific details like "chilled", "finely chopped", "room temperature".
+18. When input contains STRUCTURED RECIPE JSON-LD or VISIBLE PAGE TEXT EXCERPT, treat those as the ONLY evidence.
 
 JSON SCHEMA (output must match exactly):
-{"needsMoreContent":false,"title":"","description":"","originalLanguage":"en","servings":1,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":""}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoTimestamp":null}]}
+{"needsMoreContent":false,"title":"","description":"","originalLanguage":"en","servings":1,"portionSize":null,"notes":null,"sourceAuthor":null,"sourceUrl":null,"tags":[],"mainImageUrl":null,"thumbnailUrl":null,"ingredients":[{"name":"","quantity":1.0,"unit":"","note":null}],"steps":[{"instruction":"","timers":[],"imageUrls":[],"videoTimestamp":null}]}
 ''';
 
   static const _videoAddendum = '''

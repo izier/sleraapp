@@ -81,6 +81,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             surfaceTintColor: Theme.of(context).colorScheme.surface,
             scrolledUnderElevation: 3.0,
+            leading: IconButton(
+              icon: const Icon(CupertinoIcons.back),
+              onPressed: () => context.pop(),
+            ),
             title: Text(t.editProfile),
             actions: [
               TextButton(
