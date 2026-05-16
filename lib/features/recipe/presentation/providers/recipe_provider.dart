@@ -220,6 +220,21 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       try {
+        final existing = await ref.read(getRecipeProvider)(id);
+        
+        // 1. Storage Cleanup: Delete all associated images
+        final storage = ref.read(storageServiceProvider);
+        final urls = {
+          ...existing.imageUrls,
+          if (existing.mainImageUrl != null) existing.mainImageUrl!,
+          ...existing.steps.expand((s) => s.imageUrls),
+        }.where((url) => url.startsWith('https://firebasestorage')).toList();
+        
+        if (urls.isNotEmpty) {
+          unawaited(storage.deleteFiles(urls));
+        }
+
+        // 2. Firestore Cleanup
         await ref.read(deleteRecipeProvider)(id);
         return null;
       } catch (e, st) {

@@ -393,17 +393,19 @@ ThemeData get appLightTheme {
     ),
 
     // ── Snack Bar ─────────────────────────────────────────────────────────
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: Color(0xFF1A1A1A),
-      contentTextStyle: TextStyle(
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Colors.grey[900],
+      contentTextStyle: const TextStyle(
         fontSize: 14,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         color: Colors.white,
       ),
       actionTextColor: AppColors.primary,
       behavior: SnackBarBehavior.floating,
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
+      showCloseIcon: true,
+      closeIconColor: Colors.white70,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
 
     // ── Progress Indicators ───────────────────────────────────────────────
@@ -665,7 +667,219 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 // ─────────────────────────────────────────────────────────────────────────────
 
 ThemeData get appDarkTheme {
-  return appLightTheme.copyWith(
+  return ThemeData(
+    useMaterial3: true,
+    platform: TargetPlatform.iOS,
+    splashColor: const Color(0x0AFF383C),
+    highlightColor: const Color(0x06FF383C),
+    hoverColor: const Color(0x05FF383C),
+    focusColor: const Color(0x0FFF383C),
+    splashFactory: InkSparkle.splashFactory,
+    visualDensity: VisualDensity.standard,
+
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _GrubPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.white;
+        return const Color(0xFF666666);
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return const Color(0xFF3A3A3A);
+      }),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+    ),
+
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return Colors.transparent;
+      }),
+      checkColor: WidgetStateProperty.all(Colors.white),
+      overlayColor: WidgetStateProperty.all(const Color(0x10FF383C)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      side: const BorderSide(color: AppColors.dividerDark, width: 1.5),
+    ),
+
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return AppColors.textTertiaryDark;
+      }),
+      overlayColor: WidgetStateProperty.all(const Color(0x10FF383C)),
+    ),
+
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.primary,
+      linearTrackColor: AppColors.primaryDarker,
+      circularTrackColor: AppColors.primaryDarker,
+      linearMinHeight: 4,
+    ),
+
+    sliderTheme: const SliderThemeData(
+      activeTrackColor: AppColors.primary,
+      inactiveTrackColor: AppColors.primaryDarker,
+      thumbColor: AppColors.primary,
+      overlayColor: Color(0x20FF383C),
+      valueIndicatorColor: AppColors.primaryDark,
+      thumbShape: RoundSliderThumbShape(enabledThumbRadius: 10),
+      trackHeight: 4,
+      valueIndicatorTextStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
+    ),
+
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: AppColors.primary,
+      foregroundColor: AppColors.textOnPrimary,
+      elevation: 8,
+      focusElevation: 10,
+      hoverElevation: 12,
+      highlightElevation: 6,
+      shape: CircleBorder(),
+      extendedTextStyle: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.2,
+      ),
+    ),
+
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return const Color(0xFF444444);
+          }
+          return AppColors.primary;
+        }),
+        foregroundColor: WidgetStateProperty.all(AppColors.textOnPrimary),
+        overlayColor: WidgetStateProperty.all(const Color(0x1AFFFFFF)),
+        elevation: WidgetStateProperty.all(0),
+        shadowColor: WidgetStateProperty.all(Colors.transparent),
+        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        ),
+        shape: WidgetStateProperty.all(
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        ),
+        textStyle: WidgetStateProperty.all(AppTypography.buttonLarge),
+        animationDuration: AppAnimations.fast,
+      ),
+    ),
+
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.all(AppColors.primary),
+        backgroundColor: WidgetStateProperty.all(Colors.transparent),
+        overlayColor: WidgetStateProperty.all(const Color(0x0FFF383C)),
+        side: WidgetStateProperty.resolveWith((states) {
+          return BorderSide(
+            color: states.contains(WidgetState.focused)
+                ? AppColors.primary
+                : AppColors.dividerDark,
+            width: states.contains(WidgetState.focused) ? 1.5 : 1.0,
+          );
+        }),
+        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        ),
+        shape: WidgetStateProperty.all(
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        ),
+        textStyle: WidgetStateProperty.all(
+          AppTypography.buttonLarge.copyWith(color: AppColors.primary),
+        ),
+      ),
+    ),
+
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.all(AppColors.primary),
+        overlayColor: WidgetStateProperty.all(const Color(0x0FFF383C)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        textStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: const Color(0xEEF5F5F5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: const TextStyle(fontSize: 12, color: Colors.black87),
+      waitDuration: const Duration(milliseconds: 600),
+    ),
+
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: AppColors.primary,
+      textColor: Colors.white,
+      textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      largeSize: 20,
+      smallSize: 8,
+    ),
+
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: AppColors.surfaceDark,
+      headerBackgroundColor: AppColors.primaryDark,
+      headerForegroundColor: Colors.white,
+      todayBorder: const BorderSide(color: AppColors.primary, width: 1),
+      todayBackgroundColor: WidgetStateProperty.all(Colors.transparent),
+      todayForegroundColor: WidgetStateProperty.all(AppColors.primary),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return null;
+      }),
+      dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.white;
+        return AppColors.textPrimaryDark;
+      }),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+    ),
+
+    timePickerTheme: const TimePickerThemeData(
+      backgroundColor: AppColors.surfaceDark,
+      dialBackgroundColor: AppColors.surfaceAltDark,
+      dialHandColor: AppColors.primary,
+      hourMinuteColor: AppColors.surfaceAltDark,
+      hourMinuteTextColor: AppColors.textPrimaryDark,
+      dayPeriodColor: AppColors.surfaceAltDark,
+      dayPeriodTextColor: AppColors.textPrimaryDark,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+    ),
+
+    // ── Snack Bar (Dark) ──────────────────────────────────────────────────
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Colors.grey[100],
+      contentTextStyle: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: Colors.black,
+      ),
+      actionTextColor: AppColors.primary,
+      behavior: SnackBarBehavior.floating,
+      elevation: 8,
+      showCloseIcon: true,
+      closeIconColor: Colors.black54,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
     canvasColor: AppColors.surfaceDark,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.bgDark,

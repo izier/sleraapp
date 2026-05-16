@@ -965,6 +965,18 @@ abstract class AppLocalizations {
   /// **'{count} days'**
   String dayCountOther(Object count);
 
+  /// No description provided for @edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// No description provided for @searchForRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for recipe'**
+  String get searchForRecipe;
+
   /// No description provided for @errorEmptyTitle.
   ///
   /// In en, this message translates to:
@@ -1667,6 +1679,24 @@ abstract class AppLocalizations {
   /// **'Add image'**
   String get addImage;
 
+  /// No description provided for @addPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get addPhoto;
+
+  /// No description provided for @minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'minutes'**
+  String get minutes;
+
+  /// No description provided for @customTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom timer'**
+  String get customTimer;
+
   /// No description provided for @stepVideoUrl.
   ///
   /// In en, this message translates to:
@@ -1733,23 +1763,311 @@ abstract class AppLocalizations {
   /// **'Planned'**
   String get planned;
 
+  /// No description provided for @plan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get plan;
+
+  /// No description provided for @history.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get history;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @lastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last week'**
+  String get lastWeek;
+
+  /// No description provided for @longTimeAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'A long time ago'**
+  String get longTimeAgo;
+
+  /// No description provided for @shoppingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping History'**
+  String get shoppingHistory;
+
+  /// No description provided for @cookingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking History'**
+  String get cookingHistory;
+
+  /// No description provided for @noSavedRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved recipes yet'**
+  String get noSavedRecipes;
+
   /// No description provided for @savedRecipes.
   ///
   /// In en, this message translates to:
   /// **'Saved Recipes'**
   String get savedRecipes;
 
-  /// No description provided for @groupByRecipe.
+  /// No description provided for @noPlansYet.
   ///
   /// In en, this message translates to:
-  /// **'Group by recipe'**
-  String get groupByRecipe;
+  /// **'No plans yet'**
+  String get noPlansYet;
+
+  /// No description provided for @noHistoryYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet'**
+  String get noHistoryYet;
+
+  /// No description provided for @customServings.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom...'**
+  String get customServings;
+
+  /// No description provided for @enterServings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter number of servings'**
+  String get enterServings;
+
+  /// No description provided for @viewOriginalOn.
+  ///
+  /// In en, this message translates to:
+  /// **'View original on {source}'**
+  String viewOriginalOn(Object source);
+
+  /// No description provided for @personalizeWithAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalize with AI'**
+  String get personalizeWithAi;
+
+  /// No description provided for @customGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom goal...'**
+  String get customGoal;
+
+  /// No description provided for @enterCustomGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to change?'**
+  String get enterCustomGoal;
+
+  /// No description provided for @lowerCalorie.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower calorie'**
+  String get lowerCalorie;
+
+  /// No description provided for @budgetFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget friendly'**
+  String get budgetFriendly;
+
+  /// No description provided for @halalVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Halal version'**
+  String get halalVersion;
+
+  /// No description provided for @veganVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegan version'**
+  String get veganVersion;
 
   /// No description provided for @variations.
   ///
   /// In en, this message translates to:
   /// **'Variations'**
   String get variations;
+
+  /// No description provided for @addAComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a comment...'**
+  String get addAComment;
+
+  /// No description provided for @post.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get post;
+
+  /// No description provided for @noCommentsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet'**
+  String get noCommentsYet;
+
+  /// No description provided for @replyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String replyingTo(Object name);
+
+  /// No description provided for @hideReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide replies'**
+  String get hideReplies;
+
+  /// No description provided for @viewCountReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'View {count} replies'**
+  String viewCountReplies(Object count);
+
+  /// No description provided for @justNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get justNow;
+
+  /// No description provided for @minuteShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}m'**
+  String minuteShort(Object count);
+
+  /// No description provided for @hourShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h'**
+  String hourShort(Object count);
+
+  /// No description provided for @dayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d'**
+  String dayShort(Object count);
+
+  /// No description provided for @reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get reply;
+
+  /// No description provided for @like.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get like;
+
+  /// No description provided for @noFollowersYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No followers yet'**
+  String get noFollowersYet;
+
+  /// No description provided for @noFollowingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No following yet'**
+  String get noFollowingYet;
+
+  /// No description provided for @userHasNoFollowers.
+  ///
+  /// In en, this message translates to:
+  /// **'This user hasn\'t been followed by anyone yet.'**
+  String get userHasNoFollowers;
+
+  /// No description provided for @userFollowsNoOne.
+  ///
+  /// In en, this message translates to:
+  /// **'This user hasn\'t followed anyone yet.'**
+  String get userFollowsNoOne;
+
+  /// No description provided for @missingIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing ingredients'**
+  String get missingIngredients;
+
+  /// No description provided for @movedToActiveCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to Active Cooking'**
+  String get movedToActiveCooking;
+
+  /// No description provided for @addedToMealPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to meal plan'**
+  String get addedToMealPlan;
+
+  /// No description provided for @markedAsCookAsap.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as Cook ASAP'**
+  String get markedAsCookAsap;
+
+  /// No description provided for @removedFromPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from plan'**
+  String get removedFromPlan;
+
+  /// No description provided for @removedFromSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from saved'**
+  String get removedFromSaved;
+
+  /// No description provided for @savedToCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to collection'**
+  String get savedToCollection;
+
+  /// No description provided for @finishCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish cooking'**
+  String get finishCooking;
+
+  /// No description provided for @cookingFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking finished! Recipe moved to history.'**
+  String get cookingFinished;
+
+  /// No description provided for @tapToView.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view'**
+  String get tapToView;
+
+  /// No description provided for @groupByRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by recipe'**
+  String get groupByRecipe;
 
   /// No description provided for @makeHalal.
   ///

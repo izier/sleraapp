@@ -73,3 +73,21 @@ final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref)
       })
       .map((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList());
 });
+
+final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
+
+  return FirebaseFirestore.instance
+      .collection('cooking_history')
+      .where('userId', isEqualTo: user.id)
+      .orderBy('completedAt', descending: true)
+      .limit(30)
+      .snapshots()
+      .handleError((e) {
+        if (kDebugMode) {
+          print('FIRESTORE ERROR (cooking_history): $e');
+        }
+      })
+      .map((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList());
+});

@@ -458,6 +458,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get edit => 'Edit';
+
+  @override
+  String get searchForRecipe => 'Cari resep';
+
+  @override
   String get errorEmptyTitle => 'Kasih judul yang menarik untuk resepmu!';
 
   @override
@@ -823,6 +829,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get addImage => 'Tambah gambar';
 
   @override
+  String get addPhoto => 'Tambah foto';
+
+  @override
+  String get minutes => 'menit';
+
+  @override
+  String get customTimer => 'Timer kustom';
+
+  @override
   String get stepVideoUrl => 'URL video langkah';
 
   @override
@@ -856,13 +871,169 @@ class AppLocalizationsId extends AppLocalizations {
   String get planned => 'Direncanakan';
 
   @override
+  String get plan => 'Rencana';
+
+  @override
+  String get history => 'Riwayat';
+
+  @override
+  String get notifications => 'Notifikasi';
+
+  @override
+  String get today => 'Hari ini';
+
+  @override
+  String get yesterday => 'Kemarin';
+
+  @override
+  String get lastWeek => 'Minggu lalu';
+
+  @override
+  String get longTimeAgo => 'Sudah lama';
+
+  @override
+  String get shoppingHistory => 'Riwayat Belanja';
+
+  @override
+  String get cookingHistory => 'Riwayat Masak';
+
+  @override
+  String get noSavedRecipes => 'Belum ada resep disimpan';
+
+  @override
   String get savedRecipes => 'Resep Disimpan';
 
   @override
-  String get groupByRecipe => 'Kelompokkan per resep';
+  String get noPlansYet => 'Belum ada rencana';
+
+  @override
+  String get noHistoryYet => 'Belum ada riwayat';
+
+  @override
+  String get customServings => 'Kustom...';
+
+  @override
+  String get enterServings => 'Masukkan jumlah porsi';
+
+  @override
+  String viewOriginalOn(Object source) {
+    return 'Lihat aslinya di $source';
+  }
+
+  @override
+  String get personalizeWithAi => 'Personalisasi dengan AI';
+
+  @override
+  String get customGoal => 'Tujuan khusus...';
+
+  @override
+  String get enterCustomGoal => 'Apa yang ingin kamu ubah?';
+
+  @override
+  String get lowerCalorie => 'Rendah kalori';
+
+  @override
+  String get budgetFriendly => 'Lebih hemat';
+
+  @override
+  String get halalVersion => 'Versi halal';
+
+  @override
+  String get veganVersion => 'Versi vegan';
 
   @override
   String get variations => 'Variasi';
+
+  @override
+  String get addAComment => 'Tambah komentar...';
+
+  @override
+  String get post => 'Kirim';
+
+  @override
+  String get noCommentsYet => 'Belum ada komentar';
+
+  @override
+  String replyingTo(Object name) {
+    return 'Membalas ke $name';
+  }
+
+  @override
+  String get hideReplies => 'Sembunyikan balasan';
+
+  @override
+  String viewCountReplies(Object count) {
+    return 'Lihat $count balasan';
+  }
+
+  @override
+  String get justNow => 'Baru saja';
+
+  @override
+  String minuteShort(Object count) {
+    return '${count}m';
+  }
+
+  @override
+  String hourShort(Object count) {
+    return '${count}j';
+  }
+
+  @override
+  String dayShort(Object count) {
+    return '${count}h';
+  }
+
+  @override
+  String get reply => 'Balas';
+
+  @override
+  String get like => 'Suka';
+
+  @override
+  String get noFollowersYet => 'Belum ada pengikut';
+
+  @override
+  String get noFollowingYet => 'Belum mengikuti siapapun';
+
+  @override
+  String get userHasNoFollowers => 'Pengguna ini belum memiliki pengikut.';
+
+  @override
+  String get userFollowsNoOne => 'Pengguna ini belum mengikuti siapapun.';
+
+  @override
+  String get missingIngredients => 'Bahan yang kurang';
+
+  @override
+  String get movedToActiveCooking => 'Dipindah ke Sedang Dimasak';
+
+  @override
+  String get addedToMealPlan => 'Ditambahkan ke rencana masak';
+
+  @override
+  String get markedAsCookAsap => 'Ditandai sebagai Masak Segera';
+
+  @override
+  String get removedFromPlan => 'Dihapus dari rencana';
+
+  @override
+  String get removedFromSaved => 'Dihapus dari simpanan';
+
+  @override
+  String get savedToCollection => 'Disimpan ke koleksi';
+
+  @override
+  String get finishCooking => 'Selesai masak';
+
+  @override
+  String get cookingFinished => 'Masak selesai! Resep dipindah ke riwayat.';
+
+  @override
+  String get tapToView => 'Ketuk untuk melihat';
+
+  @override
+  String get groupByRecipe => 'Kelompokkan per resep';
 
   @override
   String get makeHalal => 'Jadikan halal';

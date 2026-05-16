@@ -12,9 +12,13 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
+import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
+import '../../../chat/presentation/providers/chat_provider.dart';
 
 class UserProfileDetailPage extends ConsumerWidget {
   const UserProfileDetailPage({super.key, required this.userId, this.profile});
@@ -158,6 +162,7 @@ class _ProfileDetailContent extends ConsumerWidget {
                       recipe: recipe,
                       onTap: () =>
                           context.push(RouteNames.recipeDetailPath(recipe.id)),
+                      trailing: _RecipeQuickMenu(recipe: recipe),
                     ),
                   );
                 }, childCount: recipes.length + 2),
@@ -213,10 +218,7 @@ class _PublicProfileHeader extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
             children: [
-              const CircleAvatar(
-                radius: 36,
-                child: Icon(CupertinoIcons.person_fill, size: 34),
-              ),
+              UserAvatar(url: profile.avatarUrl, radius: 36),
               const SizedBox(width: AppSpacing.base),
               Expanded(
                 child: Column(
@@ -271,29 +273,52 @@ class _PublicProfileHeader extends ConsumerWidget {
         ),
         if (!isMe && currentUser != null && isFollowingAsync != null) ...[
           const SizedBox(height: AppSpacing.md),
-          isFollowingAsync.when(
-            data: (isFollowing) => SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: isFollowing
-                    ? FilledButton.styleFrom(
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      )
-                    : null,
-                onPressed: () => ref
-                    .read(socialServiceProvider)
-                    .toggleFollow(
-                      followerId: currentUser.id,
-                      followingId: profile.id,
-                      currentlyFollowing: isFollowing,
-                    ),
-                child: Text(isFollowing ? t.following : t.follow),
+          Row(
+            children: [
+              Expanded(
+                child: isFollowingAsync.when(
+                  data: (isFollowing) => FilledButton(
+                    style: isFollowing
+                        ? FilledButton.styleFrom(
+                            backgroundColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
+                          )
+                        : null,
+                    onPressed: () => ref
+                        .read(socialServiceProvider)
+                        .toggleFollow(
+                          followerId: currentUser.id,
+                          followingId: profile.id,
+                          currentlyFollowing: isFollowing,
+                        ),
+                    child: Text(isFollowing ? t.following : t.follow),
+                  ),
+                  loading: () => const Center(child: AppleLoadingIndicator()),
+                  error: (_, _) => const SizedBox.shrink(),
+                ),
               ),
-            ),
-            loading: () => const Center(child: AppleLoadingIndicator()),
-            error: (_, _) => const SizedBox.shrink(),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  foregroundColor: theme.colorScheme.primary,
+                ),
+                onPressed: () async {
+                  final roomId = await ref.read(chatControllerProvider).getOrCreateRoom(
+                        profile.id,
+                        profile.displayName,
+                      );
+                  if (context.mounted) {
+                    context.push(RouteNames.chatRoom, extra: {
+                      'roomId': roomId,
+                      'otherParticipantName': profile.displayName,
+                    });
+                  }
+                },
+                icon: const Icon(CupertinoIcons.chat_bubble_fill),
+              ),
+            ],
           ),
         ],
       ],
@@ -327,6 +352,36 @@ class _StatItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RecipeQuickMenu extends ConsumerWidget {
+  const _RecipeQuickMenu({required this.recipe});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final social = ref.read(socialActionsProvider.notifier);
+
+    return PopupMenuButton<String>(
+      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      onSelected: (value) {
+        if (value == 'save') {
+          social.toggleSave(recipe.id, recipe.isSavedByMe);
+        } else {
+          social.togglePlan(recipe.id, false, type: value);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
+        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
+        PopupMenuItem(value: 'planned', child: Text(t.planned)),
+      ],
     );
   }
 }

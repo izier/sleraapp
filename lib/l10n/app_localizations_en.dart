@@ -458,6 +458,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get edit => 'Edit';
+
+  @override
+  String get searchForRecipe => 'Search for recipe';
+
+  @override
   String get errorEmptyTitle => 'Give your recipe a catchy title!';
 
   @override
@@ -823,6 +829,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addImage => 'Add image';
 
   @override
+  String get addPhoto => 'Add photo';
+
+  @override
+  String get minutes => 'minutes';
+
+  @override
+  String get customTimer => 'Custom timer';
+
+  @override
   String get stepVideoUrl => 'Step video URL';
 
   @override
@@ -856,13 +871,169 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planned => 'Planned';
 
   @override
+  String get plan => 'Plan';
+
+  @override
+  String get history => 'History';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get lastWeek => 'Last week';
+
+  @override
+  String get longTimeAgo => 'A long time ago';
+
+  @override
+  String get shoppingHistory => 'Shopping History';
+
+  @override
+  String get cookingHistory => 'Cooking History';
+
+  @override
+  String get noSavedRecipes => 'No saved recipes yet';
+
+  @override
   String get savedRecipes => 'Saved Recipes';
 
   @override
-  String get groupByRecipe => 'Group by recipe';
+  String get noPlansYet => 'No plans yet';
+
+  @override
+  String get noHistoryYet => 'No history yet';
+
+  @override
+  String get customServings => 'Custom...';
+
+  @override
+  String get enterServings => 'Enter number of servings';
+
+  @override
+  String viewOriginalOn(Object source) {
+    return 'View original on $source';
+  }
+
+  @override
+  String get personalizeWithAi => 'Personalize with AI';
+
+  @override
+  String get customGoal => 'Custom goal...';
+
+  @override
+  String get enterCustomGoal => 'What do you want to change?';
+
+  @override
+  String get lowerCalorie => 'Lower calorie';
+
+  @override
+  String get budgetFriendly => 'Budget friendly';
+
+  @override
+  String get halalVersion => 'Halal version';
+
+  @override
+  String get veganVersion => 'Vegan version';
 
   @override
   String get variations => 'Variations';
+
+  @override
+  String get addAComment => 'Add a comment...';
+
+  @override
+  String get post => 'Post';
+
+  @override
+  String get noCommentsYet => 'No comments yet';
+
+  @override
+  String replyingTo(Object name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get hideReplies => 'Hide replies';
+
+  @override
+  String viewCountReplies(Object count) {
+    return 'View $count replies';
+  }
+
+  @override
+  String get justNow => 'Just now';
+
+  @override
+  String minuteShort(Object count) {
+    return '${count}m';
+  }
+
+  @override
+  String hourShort(Object count) {
+    return '${count}h';
+  }
+
+  @override
+  String dayShort(Object count) {
+    return '${count}d';
+  }
+
+  @override
+  String get reply => 'Reply';
+
+  @override
+  String get like => 'Like';
+
+  @override
+  String get noFollowersYet => 'No followers yet';
+
+  @override
+  String get noFollowingYet => 'No following yet';
+
+  @override
+  String get userHasNoFollowers => 'This user hasn\'t been followed by anyone yet.';
+
+  @override
+  String get userFollowsNoOne => 'This user hasn\'t followed anyone yet.';
+
+  @override
+  String get missingIngredients => 'Missing ingredients';
+
+  @override
+  String get movedToActiveCooking => 'Moved to Active Cooking';
+
+  @override
+  String get addedToMealPlan => 'Added to meal plan';
+
+  @override
+  String get markedAsCookAsap => 'Marked as Cook ASAP';
+
+  @override
+  String get removedFromPlan => 'Removed from plan';
+
+  @override
+  String get removedFromSaved => 'Removed from saved';
+
+  @override
+  String get savedToCollection => 'Saved to collection';
+
+  @override
+  String get finishCooking => 'Finish cooking';
+
+  @override
+  String get cookingFinished => 'Cooking finished! Recipe moved to history.';
+
+  @override
+  String get tapToView => 'Tap to view';
+
+  @override
+  String get groupByRecipe => 'Group by recipe';
 
   @override
   String get makeHalal => 'Make it halal';

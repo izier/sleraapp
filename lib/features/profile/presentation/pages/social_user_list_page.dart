@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import '../providers/social_provider.dart';
 
 enum SocialListType { followers, following }
@@ -54,9 +55,15 @@ class SocialUserListPage extends ConsumerWidget {
                     hasScrollBody: false,
                     child: Center(
                       child: AppStatePanel(
-                        icon: CupertinoIcons.person_2,
-                        title: t.noSearchResults,
-                        compact: true,
+                        icon: type == SocialListType.followers
+                            ? CupertinoIcons.person_2
+                            : CupertinoIcons.person_add,
+                        title: type == SocialListType.followers
+                            ? t.noFollowersYet
+                            : t.noFollowingYet,
+                        message: type == SocialListType.followers
+                            ? t.userHasNoFollowers
+                            : t.userFollowsNoOne,
                       ),
                     ),
                   );
@@ -70,9 +77,7 @@ class SocialUserListPage extends ConsumerWidget {
                         horizontal: AppSpacing.screenPadding,
                         vertical: AppSpacing.xs,
                       ),
-                      leading: const CircleAvatar(
-                        child: Icon(CupertinoIcons.person_fill),
-                      ),
+                      leading: UserAvatar(url: user.avatarUrl, radius: 20),
                       title: Text(user.displayName),
                       subtitle: Text('@${user.username}'),
                       trailing: const Icon(

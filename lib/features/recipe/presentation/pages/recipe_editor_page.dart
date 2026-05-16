@@ -122,6 +122,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     final data = await UnifiedItemSheet.show(
       context,
       title: index == null ? t.addIngredient : t.editIngredient,
+      type: UnifiedItemType.recipe,
       initialName: existing?.name,
       initialQuantity: existing?.quantity,
       initialUnit: existing?.unit,

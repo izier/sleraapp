@@ -133,13 +133,21 @@ class PantryRemoteDataSource {
   }
 
   Future<void> deleteLine(String userId, String lineId) async {
-    await _lines(userId).doc(lineId).delete();
+    try {
+      await _lines(userId).doc(lineId).delete();
+    } catch (e) {
+      throw Exception('Failed to delete pantry item: ${e.toString()}');
+    }
   }
 
   Future<void> updateLine(String userId, PantryLine line) async {
-    await _lines(userId)
-        .doc(line.id)
-        .set(PantryLineFirestoreMapper.toFirestore(line), SetOptions(merge: true));
+    try {
+      await _lines(userId)
+          .doc(line.id)
+          .set(PantryLineFirestoreMapper.toFirestore(line), SetOptions(merge: true));
+    } catch (e) {
+      throw Exception('Failed to update pantry item: ${e.toString()}');
+    }
   }
 
   /// Legacy path used by older app versions (`pantry/{userId}/items`).

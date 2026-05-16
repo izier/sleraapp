@@ -12,29 +12,36 @@ import 'app.dart';
 
 Future<void> bootstrap() async {
   runZonedGuarded(
-    () async {
+        () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      FlutterError.onError = (details) {
-        // Create a copy with a sanitized exception to prevent LegacyJavaScriptObject crash
-        final sanitizedDetails = FlutterErrorDetails(
-          exception: kIsWeb ? details.exception.toString() : details.exception,
-          stack: details.stack,
-          library: details.library,
-          context: details.context,
-        );
-        
-        FlutterError.presentError(sanitizedDetails);
+      FlutterError.onError = (FlutterErrorDetails details) {
+        // Keep original FlutterErrorDetails intact for Flutter Web inspector.
+        FlutterError.dumpErrorToConsole(details);
+
+        // Sanitize only for logging.
+        final sanitizedException = kIsWeb
+            ? details.exception.toString()
+            : details.exception;
+
         Logger.error(
           'Uncaught Flutter error',
-          sanitizedDetails.exception,
-          sanitizedDetails.stack,
+          sanitizedException,
+          details.stack,
         );
       };
 
       PlatformDispatcher.instance.onError = (error, stack) {
-        final sanitizedError = kIsWeb ? error.toString() : error;
-        Logger.error('Uncaught platform error', sanitizedError, stack);
+        final sanitizedError = kIsWeb
+            ? error.toString()
+            : error;
+
+        Logger.error(
+          'Uncaught platform error',
+          sanitizedError,
+          stack,
+        );
+
         return true;
       };
 
@@ -43,17 +50,36 @@ Future<void> bootstrap() async {
       );
 
       // Initialize App Check for security.
-      // Note: For web debug without a domain, we use the debug provider.
       await FirebaseAppCheck.instance.activate(
-        providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
-        providerApple: kDebugMode ? const AppleDebugProvider() : const AppleDeviceCheckProvider(),
-        providerWeb: kDebugMode ? WebDebugProvider() : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleDeviceCheckProvider(),
+        providerWeb: kDebugMode
+            ? WebDebugProvider()
+            : ReCaptchaV3Provider(
+          '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
+        ),
       );
 
-      runApp(const ProviderScope(child: BumbuApp()));
+      runApp(
+        const ProviderScope(
+          child: BumbuApp(),
+        ),
+      );
     },
         (error, stack) {
-      Logger.error('Uncaught zone error', error, stack);
+      final sanitizedError = kIsWeb
+          ? error.toString()
+          : error;
+
+      Logger.error(
+        'Uncaught zone error',
+        sanitizedError,
+        stack,
+      );
     },
   );
 }

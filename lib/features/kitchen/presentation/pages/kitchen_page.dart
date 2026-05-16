@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
@@ -23,6 +24,30 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleTabChanged);
+    
+    // Item 15: Initial tab from query parameter
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final uri = GoRouterState.of(context).uri;
+      final tab = uri.queryParameters['tab'];
+      if (tab == 'shopping') {
+        _tabController.animateTo(1);
+      } else if (tab == 'pantry') {
+        _tabController.animateTo(0);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(KitchenPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Handle tab switching while already on KitchenPage
+    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
+    if (tab == 'shopping') {
+      _tabController.animateTo(1);
+    } else if (tab == 'pantry') {
+      _tabController.animateTo(0);
+    }
   }
 
   @override

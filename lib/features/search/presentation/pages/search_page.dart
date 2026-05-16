@@ -20,6 +20,7 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart' show socialActionsProvider;
 
 /// Centers empty/error messaging and keeps line length readable on wide layouts.
 Widget _searchMessageShell({required Widget child}) {
@@ -95,17 +96,37 @@ class _SearchPageState extends ConsumerState<SearchPage>
     }
   }
 
-  Future<void> _loadMoreRecipes() async {
-    if (_recipeLoading || !_recipeHasMore) return;
+  Future<void> _loadMoreRecipes({bool clear = false}) async {
+    if (_recipeLoading || (!_recipeHasMore && !clear)) return;
     setState(() {
+      if (clear) {
+        _recipes.clear();
+        _lastRecipeDoc = null;
+        _recipeHasMore = true;
+      }
       _recipeLoading = true;
       _recipeError = null;
     });
     try {
       var q = FirebaseFirestore.instance
           .collection('recipes')
-          .orderBy('createdAt', descending: true)
-          .limit(12);
+          .orderBy('createdAt', descending: true);
+
+      // Task 12: Implement keyword-based search in Firestore if possible
+      // Since Firestore doesn't support full-text, we'll use a basic token match for 'tags'
+      // if the query looks like a tag, otherwise we filter locally for now.
+      // Better: In a real app, use Algolia/Elasticsearch or a keyword array.
+      
+      final trimmedQuery = _query.trim().toLowerCase();
+      if (trimmedQuery.isNotEmpty) {
+        // Simple trick: search for prefix if it's a single word
+        if (!trimmedQuery.contains(' ')) {
+          q = q.where('title', isGreaterThanOrEqualTo: _searchController.text.trim())
+               .where('title', isLessThanOrEqualTo: '${_searchController.text.trim()}\uf8ff');
+        }
+      }
+
+      q = q.limit(12);
 
       final last = _lastRecipeDoc;
       if (last != null) q = q.startAfterDocument(last);
@@ -134,12 +155,18 @@ class _SearchPageState extends ConsumerState<SearchPage>
   List<Recipe> get _filteredRecipes {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return const [];
+    
+    // Task 12: Search by title, creator, tags, description
     return _recipes.where((recipe) {
-      final haystack =
-          '${recipe.title} ${recipe.description} '
-                  '${recipe.ingredients.map((e) => e.displayName).join(' ')}'
-              .toLowerCase();
-      return haystack.contains(q);
+      final title = recipe.title.toLowerCase();
+      final desc = recipe.description.toLowerCase();
+      final tags = recipe.tags.join(' ').toLowerCase();
+      final creator = recipe.sourceAuthor?.toLowerCase() ?? '';
+      
+      return title.contains(q) || 
+             desc.contains(q) || 
+             tags.contains(q) || 
+             creator.contains(q);
     }).toList();
   }
 
@@ -202,6 +229,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           _query = value;
                           _isDebouncing = false;
                         });
+                        _loadMoreRecipes(clear: true); // Task 13: Refresh list on search
                       }
                     },
                   );
@@ -422,8 +450,39 @@ class _RecipesTabBody extends StatelessWidget {
         return RecipeCard(
           recipe: recipe,
           onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+          trailing: _RecipeQuickMenu(recipe: recipe),
         );
       },
+    );
+  }
+}
+
+class _RecipeQuickMenu extends ConsumerWidget {
+  const _RecipeQuickMenu({required this.recipe});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final social = ref.read(socialActionsProvider.notifier);
+
+    return PopupMenuButton<String>(
+      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      onSelected: (value) {
+        if (value == 'save') {
+          social.toggleSave(recipe.id, recipe.isSavedByMe);
+        } else {
+          social.togglePlan(recipe.id, false, type: value);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
+        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
+        PopupMenuItem(value: 'planned', child: Text(t.planned)),
+      ],
     );
   }
 }

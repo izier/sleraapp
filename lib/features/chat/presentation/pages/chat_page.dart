@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -97,7 +99,10 @@ class ChatPage extends ConsumerWidget {
                                 ),
                               ),
                               onTap: () {
-                                // TODO: Go to room
+                                context.push(RouteNames.chatRoom, extra: {
+                                  'roomId': room.id,
+                                  'otherParticipantName': otherParticipantName,
+                                });
                               },
                             ),
                             if (index < rooms.length - 1)

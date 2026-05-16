@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -120,7 +121,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                             child: const Icon(
                               CupertinoIcons.camera_fill,
                               size: 16,
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                             ),
                           ),
                         ),

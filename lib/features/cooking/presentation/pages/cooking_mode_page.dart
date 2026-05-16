@@ -3,11 +3,13 @@ import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe/presentation/widgets/rating_sheet.dart';
 import '../providers/cooking_provider.dart';
 import '../widgets/timer_widget.dart';
 
@@ -50,8 +52,45 @@ class _CookingPageState extends ConsumerState<CookingPage> {
     }
   }
 
+  void _showCancelDialog(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.deleteRecipeConfirmation.contains('delete') ? 'Cancel Cooking?' : 'Cancel Cooking?'), // Fallback if l10n missing
+        content: const Text('Your current progress will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.back),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(cookingProvider.notifier).cancelCooking();
+              Navigator.pop(context);
+              context.pop();
+            },
+            child: Text(
+              t.save.length > 5 ? 'Confirm' : t.save,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Sync the active state with the provider while built
+    // This is safe because it only runs when the widget is mounted
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(isCookingPageActiveProvider.notifier).state = true;
+        ref.read(cookingPipVisibleProvider.notifier).state = true;
+      }
+    });
+
     final state = ref.watch(cookingProvider);
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
@@ -70,6 +109,11 @@ class _CookingPageState extends ConsumerState<CookingPage> {
         ),
         title: Text(state.recipe!.title),
         actions: [
+          IconButton(
+            icon: Icon(CupertinoIcons.stop_circle, color: Theme.of(context).colorScheme.error),
+            tooltip: t.cancel,
+            onPressed: () => _showCancelDialog(context, ref),
+          ),
           IconButton(
             icon: const Icon(CupertinoIcons.speaker_2_fill),
             onPressed: () {
@@ -178,7 +222,10 @@ class _CookingPageState extends ConsumerState<CookingPage> {
                             padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                             shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
                           ),
-                          onPressed: () {
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final router = GoRouter.of(context);
+                            
                             if (state.currentStepIndex < steps.length - 1) {
                               ref.read(cookingProvider.notifier).nextStep();
                               _pageController.nextPage(
@@ -186,10 +233,34 @@ class _CookingPageState extends ConsumerState<CookingPage> {
                                 curve: Curves.easeInOut,
                               );
                             } else {
-                              context.pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(t.enjoyYourMeal)),
-                              );
+                              final recipeId = widget.recipe.id;
+                              final recipeTitle = widget.recipe.title;
+                              await ref.read(cookingProvider.notifier).finishCooking();
+                              
+                              if (context.mounted) {
+                                router.pop();
+                                messenger.hideCurrentSnackBar();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(t.cookingFinished),
+                                    action: SnackBarAction(
+                                      label: t.tapToView,
+                                      onPressed: () => router.go(RouteNames.activity),
+                                    ),
+                                  ),
+                                );
+                                // Show rating sheet after a small delay
+                                Future.delayed(const Duration(milliseconds: 500), () {
+                                  // Use the saved router context if available or check mounted
+                                  // Since we popped, we might need to use the root context if necessary
+                                  // but RatingSheet.show takes a BuildContext.
+                                  // If we are on the activity page now, we can use that context.
+                                  // However, simplest is to use root navigator or just check mounted.
+                                  if (router.configuration.navigatorKey.currentContext != null) {
+                                    RatingSheet.show(router.configuration.navigatorKey.currentContext!, recipeId, recipeTitle);
+                                  }
+                                });
+                              }
                             }
                           },
                           child: Text(

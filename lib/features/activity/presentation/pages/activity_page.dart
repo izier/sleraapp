@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../providers/activity_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
@@ -27,7 +29,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -54,9 +56,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
             delegate: SliverTabBarDelegate(
               tabController: _tabController,
               tabs: [
-                Tab(text: t.cooking),
-                Tab(text: t.shopping),
-                Tab(text: t.social),
+                Tab(text: t.plan),
+                Tab(text: t.history),
               ],
             ),
           ),
@@ -65,8 +66,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
           controller: _tabController,
           children: const [
             _CookingActivityList(),
-            _ShoppingHistoryList(),
-            _SocialActivityList(),
+            _HistoryList(),
           ],
         ),
       ),
@@ -81,6 +81,7 @@ class _CookingActivityList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plansAsync = ref.watch(cookingPlansProvider);
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return plansAsync.when(
       data: (plans) {
@@ -91,11 +92,9 @@ class _CookingActivityList extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(CupertinoIcons.flame, size: 64, color: Theme.of(context).colorScheme.outlineVariant),
+                  Icon(CupertinoIcons.calendar, size: 64, color: theme.colorScheme.outlineVariant),
                   const SizedBox(height: AppSpacing.md),
-                  Text(t.cookingPlans, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  const Text('Recipes you plan to cook will appear here.', textAlign: TextAlign.center),
+                  Text(t.noPlansYet, style: theme.textTheme.titleMedium),
                 ],
               ),
             ),
@@ -112,10 +111,10 @@ class _CookingActivityList extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
-            if (grouped['cooking']!.isNotEmpty) ..._buildSection(context, ref, 'Cooking (Active)', grouped['cooking']!),
-            if (grouped['active']!.isNotEmpty) ..._buildSection(context, ref, 'Active', grouped['active']!),
-            if (grouped['asap']!.isNotEmpty) ..._buildSection(context, ref, 'ASAP', grouped['asap']!),
-            if (grouped['planned']!.isNotEmpty) ..._buildSection(context, ref, 'Planned', grouped['planned']!),
+            if (grouped['cooking']!.isNotEmpty) ..._buildSection(context, ref, t.activeCooking, grouped['cooking']!),
+            if (grouped['active']!.isNotEmpty) ..._buildSection(context, ref, t.activeCooking, grouped['active']!),
+            if (grouped['asap']!.isNotEmpty) ..._buildSection(context, ref, t.cookAsap, grouped['asap']!),
+            if (grouped['planned']!.isNotEmpty) ..._buildSection(context, ref, t.planned, grouped['planned']!),
           ],
         );
       },
@@ -125,25 +124,30 @@ class _CookingActivityList extends ConsumerWidget {
   }
 
   List<Widget> _buildSection(BuildContext context, WidgetRef ref, String title, List<PlannedRecipe> plans) {
+    final theme = Theme.of(context);
     return [
       Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+        child: Text(
+          title, 
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold, 
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
       ...plans.map((p) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: Stack(
-          children: [
-            RecipeCard(
-              recipe: p.recipe,
-              onTap: () => context.push(RouteNames.recipeDetailPath(p.recipe.id)),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: _PlanMenuButton(p: p),
-            ),
-          ],
+        child: RecipeCard(
+          recipe: p.recipe,
+          onTap: () {
+            if (p.type == 'cooking') {
+              context.push(RouteNames.cooking, extra: p.recipe);
+            } else {
+              context.push(RouteNames.recipeDetailPath(p.recipe.id));
+            }
+          },
+          trailing: _PlanMenuButton(p: p),
         ),
       )),
       const SizedBox(height: AppSpacing.md),
@@ -159,9 +163,10 @@ class _PlanMenuButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final social = ref.read(socialActionsProvider.notifier);
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: const Icon(CupertinoIcons.ellipsis_vertical, color: Colors.white),
+      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
       onSelected: (value) {
         if (value == 'remove') {
           social.togglePlan(p.recipe.id, true);
@@ -170,100 +175,203 @@ class _PlanMenuButton extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(value: 'cooking', child: Text('Move to Cooking')),
-        const PopupMenuItem(value: 'active', child: Text('Move to Active')),
-        const PopupMenuItem(value: 'asap', child: Text('Move to ASAP')),
-        const PopupMenuItem(value: 'planned', child: Text('Move to Planned')),
+        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
+        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
+        PopupMenuItem(value: 'planned', child: Text(t.planned)),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'remove', child: Text(t.remove, style: const TextStyle(color: Colors.red))),
+        PopupMenuItem(value: 'remove', child: Text(t.remove, style: const TextStyle(color: AppColors.error))),
       ],
     );
   }
 }
 
-class _SocialActivityList extends ConsumerWidget {
-  const _SocialActivityList();
+class _HistoryList extends ConsumerWidget {
+  const _HistoryList();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final activitiesAsync = ref.watch(activityProvider);
+    final shoppingAsync = ref.watch(shoppingHistoryProvider);
+    final cookingAsync = ref.watch(cookingHistoryProvider);
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return activitiesAsync.when(
-      data: (activities) {
-        final social = activities.where((a) => a.type == ActivityType.social).toList();
-        if (social.isEmpty) {
-          return const Center(child: Text('No new alerts.'));
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: social.length,
-          itemBuilder: (context, index) {
-            final item = social[index];
-            return ListTile(
-              leading: const CircleAvatar(child: Icon(CupertinoIcons.bell)),
-              title: Text(item.title),
-              subtitle: Text(item.subtitle),
-              trailing: Text(
-                _formatDate(item.timestamp),
-                style: theme.textTheme.labelSmall,
-              ),
-            );
-          },
-        );
-      },
+    return shoppingAsync.when(
+      data: (shopping) => cookingAsync.when(
+        data: (cooking) {
+          if (shopping.isEmpty && cooking.isEmpty) {
+            return Center(child: Text(t.noHistoryYet));
+          }
+
+          final allHistory = [
+            ...shopping.map((item) => {
+              'item': item, 
+              'type': 'shopping', 
+              'date': (item['completedAt'] is Timestamp) 
+                  ? (item['completedAt'] as Timestamp).toDate() 
+                  : DateTime.now()
+            }),
+            ...cooking.map((item) => {
+              'item': item, 
+              'type': 'cooking', 
+              'date': (item['completedAt'] is Timestamp) 
+                  ? (item['completedAt'] as Timestamp).toDate() 
+                  : DateTime.now()
+            }),
+          ];
+          allHistory.sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+
+          final groupedHistory = <String, List<Map<String, dynamic>>>{};
+          for (final entry in allHistory) {
+            final label = _getDateLabel(entry['date'] as DateTime, t);
+            groupedHistory.putIfAbsent(label, () => []).add(entry);
+          }
+
+          final sections = [t.today, t.yesterday, t.lastWeek, t.longTimeAgo];
+
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              for (final section in sections)
+                if (groupedHistory.containsKey(section)) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    child: Text(
+                      section, 
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold, 
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  ...groupedHistory[section]!.map((entry) {
+                    final type = entry['type'] as String;
+                    final item = entry['item'] as Map<String, dynamic>;
+                    if (type == 'shopping') {
+                      return _ShoppingHistoryCard(item: item);
+                    } else {
+                      return _CookingHistoryCard(item: item);
+                    }
+                  }),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+            ],
+          );
+        },
+        loading: () => const Center(child: AppleLoadingIndicator()),
+        error: (e, _) => Center(child: Text(e.toString())),
+      ),
       loading: () => const Center(child: AppleLoadingIndicator()),
       error: (e, _) => Center(child: Text(e.toString())),
     );
   }
 
-  String _formatDate(DateTime dt) {
-    return '${dt.day}/${dt.month}';
+  String _getDateLabel(DateTime date, AppLocalizations t) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final lastWeek = today.subtract(const Duration(days: 7));
+    
+    final compareDate = DateTime(date.year, date.month, date.day);
+    
+    if (compareDate == today) return t.today;
+    if (compareDate == yesterday) return t.yesterday;
+    if (compareDate.isAfter(lastWeek)) return t.lastWeek;
+    return t.longTimeAgo;
   }
 }
 
-class _ShoppingHistoryList extends ConsumerWidget {
-  const _ShoppingHistoryList();
+class _ShoppingHistoryCard extends ConsumerWidget {
+  const _ShoppingHistoryCard({required this.item});
+  final Map<String, dynamic> item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final historyAsync = ref.watch(shoppingHistoryProvider);
+    final items = (item['items'] as List?) ?? [];
+    final t = AppLocalizations.of(context)!;
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: ExpansionTile(
+        leading: const Icon(CupertinoIcons.cart),
+        title: Text(t.shoppingHistory),
+        subtitle: Text(_formatDate(item['completedAt'])),
+        trailing: IconButton(
+          icon: const Icon(CupertinoIcons.refresh_thick),
+          onPressed: () => _redoList(context, ref, items),
+        ),
+        children: [
+          for (final shopItem in items)
+            ListTile(
+              dense: true,
+              title: Text(shopItem['name'] ?? ''),
+              trailing: Text(shopItem['quantity'] ?? ''),
+            ),
+        ],
+      ),
+    );
+  }
 
-    return historyAsync.when(
-      data: (history) {
-        if (history.isEmpty) {
-          return const Center(child: Text('No shopping history yet.'));
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: history.length,
-          itemBuilder: (context, index) {
-            final item = history[index];
-            final items = (item['items'] as List?) ?? [];
-            return Card(
-              child: ListTile(
-                title: Text('Grocery Run - ${_formatDate(item['completedAt'])}'),
-                subtitle: Text('${items.length} items'),
-                trailing: IconButton(
-                  icon: const Icon(CupertinoIcons.arrow_counterclockwise),
-                  onPressed: () {
-                    // TODO: Re-add items to shopping list
-                  },
-                ),
-              ),
-            );
-          },
+  Future<void> _redoList(BuildContext context, WidgetRef ref, List items) async {
+    final controller = ref.read(shoppingListControllerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final t = AppLocalizations.of(context)!;
+
+    try {
+      for (final item in items) {
+        await controller.addItem(
+          name: item['name'] ?? '',
+          quantity: item['quantity'] ?? '',
         );
-      },
-      loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      }
+      messenger.showSnackBar(SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(items.length))));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+    }
+  }
+
+  String _formatDate(dynamic dt) {
+    if (dt is Timestamp) {
+      final d = dt.toDate();
+      final h = d.hour.toString().padLeft(2, '0');
+      final m = d.minute.toString().padLeft(2, '0');
+      return '${d.day}/${d.month}/${d.year} • $h:$m';
+    }
+    return '';
+  }
+}
+
+class _CookingHistoryCard extends StatelessWidget {
+  const _CookingHistoryCard({required this.item});
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final title = item['recipeTitle'] ?? t.recipe;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: ListTile(
+        leading: const Icon(CupertinoIcons.flame),
+        title: Text('${t.cookingHistory}: $title'),
+        subtitle: Text(_formatDate(item['completedAt'])),
+        trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+        onTap: () {
+          final recipeId = item['recipeId'];
+          if (recipeId != null) {
+            context.push(RouteNames.recipeDetailPath(recipeId));
+          }
+        },
+      ),
     );
   }
 
   String _formatDate(dynamic dt) {
     if (dt is Timestamp) {
       final d = dt.toDate();
-      return '${d.day}/${d.month}';
+      final h = d.hour.toString().padLeft(2, '0');
+      final m = d.minute.toString().padLeft(2, '0');
+      return '${d.day}/${d.month}/${d.year} • $h:$m';
     }
     return '';
   }

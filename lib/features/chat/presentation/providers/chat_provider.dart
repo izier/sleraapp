@@ -94,6 +94,36 @@ class ChatController {
 
     await batch.commit();
   }
+
+  Future<String> getOrCreateRoom(String otherUserId, String otherUserName) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) throw Exception('Not authenticated');
+
+    final query = await FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .where('participantIds', arrayContains: user.id)
+        .get();
+
+    for (final doc in query.docs) {
+      final ids = List<String>.from(doc.data()['participantIds'] ?? []);
+      if (ids.contains(otherUserId) && ids.length == 2) {
+        return doc.id;
+      }
+    }
+
+    // Create new room
+    final docRef = FirebaseFirestore.instance.collection('chat_rooms').doc();
+    await docRef.set({
+      'participantIds': [user.id, otherUserId],
+      'participantNames': {
+        user.id: user.displayName.isNotEmpty ? user.displayName : user.username,
+        otherUserId: otherUserName,
+      },
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+
+    return docRef.id;
+  }
 }
 
 final chatControllerProvider = Provider((ref) => ChatController(ref));

@@ -51,8 +51,8 @@ class PantryLine extends Equatable {
       category: map['category'] as String? ?? 'Other',
       storageType: map['storageType'] as String? ?? 'Pantry',
       shelfLifeDays: (map['shelfLifeDays'] as num?)?.toInt() ?? 30,
-      lastEventAt: DateTime.parse(map['lastEventAt'] as String).toLocal(),
-      lastUpdatedAt: DateTime.parse(map['lastUpdatedAt'] as String).toLocal(),
+      lastEventAt: map['lastEventAt'] != null ? DateTime.parse(map['lastEventAt'] as String).toLocal() : DateTime.now(),
+      lastUpdatedAt: map['lastUpdatedAt'] != null ? DateTime.parse(map['lastUpdatedAt'] as String).toLocal() : DateTime.now(),
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
     );
   }
@@ -79,6 +79,7 @@ class PantryLine extends Equatable {
   final int schemaVersion;
 
   double get effectiveConfidence {
+    if (quantityValue <= 0) return 0.0; // Task 10: 0 pcs should be considered out
     if (quantityConfidence < 0.9) return quantityConfidence; // Manually or previously low
 
     final age = DateTime.now().difference(lastUpdatedAt).inDays;

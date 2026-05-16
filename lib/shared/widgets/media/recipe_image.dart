@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app/theme/tokens/app_radius.dart';
+import '../loading/loading_widgets.dart';
 import 'image_gallery_viewer.dart';
 
 class RecipeImage extends StatelessWidget {
@@ -43,12 +44,16 @@ class RecipeImage extends StatelessWidget {
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: radius,
       ),
-      child: Center(
-        child: Icon(
-          CupertinoIcons.flame_fill,
-          color: theme.colorScheme.primary.withValues(alpha: 0.4),
-          size: (width ?? 40) * 0.4,
-        ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            CupertinoIcons.flame_fill,
+            color: theme.colorScheme.primary.withValues(alpha: 0.2),
+            size: (width ?? 40) * 0.4,
+          ),
+          const AppleLoadingIndicator(size: 20),
+        ],
       ),
     );
 

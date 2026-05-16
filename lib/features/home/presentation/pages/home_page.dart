@@ -15,6 +15,7 @@ import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -155,6 +156,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
                 IconButton(
+                  tooltip: t.notifications,
+                  onPressed: () {
+                    // TODO: Open notifications page
+                  },
+                  icon: const Icon(CupertinoIcons.bell),
+                ),
+                IconButton(
                   tooltip: t.searchTitle,
                   onPressed: () => context.push(RouteNames.search),
                   icon: const Icon(CupertinoIcons.search),
@@ -237,6 +245,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       recipe: recipe,
                       onTap: () =>
                           context.push(RouteNames.recipeDetailPath(recipe.id)),
+                      trailing: _RecipeQuickMenu(recipe: recipe),
                     );
                   },
                 ),
@@ -321,6 +330,36 @@ class _LoadMoreFooter extends StatelessWidget {
           label: Text(t.pullUpToLoadTenMore),
         ),
       ),
+    );
+  }
+}
+
+class _RecipeQuickMenu extends ConsumerWidget {
+  const _RecipeQuickMenu({required this.recipe});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final social = ref.read(socialActionsProvider.notifier);
+
+    return PopupMenuButton<String>(
+      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      onSelected: (value) {
+        if (value == 'save') {
+          social.toggleSave(recipe.id, recipe.isSavedByMe);
+        } else {
+          social.togglePlan(recipe.id, false, type: value);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
+        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
+        PopupMenuItem(value: 'planned', child: Text(t.planned)),
+      ],
     );
   }
 }

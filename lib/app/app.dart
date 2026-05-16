@@ -5,6 +5,7 @@ import '../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart'
 import '../l10n/app_localizations.dart';
 import '../shared/providers/app_settings_provider.dart';
 import '../services/sharing/shared_recipe_intent_provider.dart';
+import '../features/cooking/presentation/widgets/cooking_pip_overlay.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
@@ -32,7 +33,12 @@ class BumbuApp extends ConsumerWidget {
       supportedLocales: const [Locale('en'), Locale('id')],
       locale: ref.watch(localeProvider),
       builder: (context, child) {
-        return _SharedRecipeIntentListener(child: child ?? const SizedBox());
+        return Stack(
+          children: [
+            _SharedRecipeIntentListener(child: child ?? const SizedBox()),
+            const CookingPipOverlay(),
+          ],
+        );
       },
     );
   }

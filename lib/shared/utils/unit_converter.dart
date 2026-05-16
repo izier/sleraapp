@@ -55,9 +55,10 @@ class UnitConverter {
 
   static ({double quantity, String unit}) normalize(double quantity, String unit) {
     final u = unit.toLowerCase().trim();
-    if (!_toBase.containsKey(u)) return (quantity: quantity, unit: unit);
+    final factor = _toBase[u];
+    if (factor == null) return (quantity: quantity, unit: unit);
 
-    final baseValue = quantity * _toBase[u]!;
+    final baseValue = quantity * factor;
     final type = _type[u];
 
     if (type == 'mass') {
@@ -79,13 +80,21 @@ class UnitConverter {
       return normalize(q1 + q2, u1);
     }
 
-    if (_type[n1] != null && _type[n1] == _type[n2]) {
-      final base1 = q1 * _toBase[n1]!;
-      final base2 = q2 * _toBase[n2]!;
-      // For count family, we keep the original unit if they differ (best we can do without more logic)
-      if (_type[n1] == 'count') return (quantity: q1 + q2, unit: u1);
+    final type1 = _type[n1];
+    final type2 = _type[n2];
+    
+    if (type1 != null && type1 == type2) {
+      final factor1 = _toBase[n1];
+      final factor2 = _toBase[n2];
       
-      return normalize(base1 + base2, _type[n1] == 'mass' ? 'g' : 'ml');
+      if (factor1 != null && factor2 != null) {
+        final base1 = q1 * factor1;
+        final base2 = q2 * factor2;
+        // For count family, we keep the original unit if they differ (best we can do without more logic)
+        if (type1 == 'count') return (quantity: q1 + q2, unit: u1);
+        
+        return normalize(base1 + base2, type1 == 'mass' ? 'g' : 'ml');
+      }
     }
 
     return (quantity: q1 + q2, unit: u1);
@@ -98,20 +107,26 @@ class UnitConverter {
     // 1. Handle fractions like "1/2 cup"
     final fractionMatch = RegExp(r'^(\d+/\d+)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(s);
     if (fractionMatch != null) {
-      final parts = fractionMatch.group(1)!.split('/');
-      final qty = double.parse(parts[0]) / double.parse(parts[1]);
-      final unit = fractionMatch.group(2) ?? '';
-      final name = fractionMatch.group(3)!.trim();
-      return (quantity: qty, unit: unit, name: name);
+      final fracStr = fractionMatch.group(1);
+      if (fracStr != null) {
+        final parts = fracStr.split('/');
+        final qty = double.parse(parts[0]) / double.parse(parts[1]);
+        final unit = fractionMatch.group(2) ?? '';
+        final name = fractionMatch.group(3)?.trim() ?? '';
+        return (quantity: qty, unit: unit, name: name);
+      }
     }
 
     // 2. Handle decimals/integers like "500g chicken" or "1.5 l water"
     final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(s);
     if (match != null) {
-      final qty = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 0;
-      final unit = match.group(2) ?? '';
-      final name = match.group(3)!.trim();
-      return (quantity: qty, unit: unit, name: name);
+      final qtyStr = match.group(1);
+      if (qtyStr != null) {
+        final qty = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 0;
+        final unit = match.group(2) ?? '';
+        final name = match.group(3)?.trim() ?? '';
+        return (quantity: qty, unit: unit, name: name);
+      }
     }
 
     // 3. Fallback: "chicken" -> qty 1, unit "", name "chicken"

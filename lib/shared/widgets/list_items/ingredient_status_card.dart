@@ -14,6 +14,7 @@ class IngredientStatusCard extends StatelessWidget {
     required this.statusLabel,
     required this.statusColor,
     this.onTap,
+    this.onLongPress,
     this.trailing,
     this.titleDecoration,
     this.badge,
@@ -25,6 +26,7 @@ class IngredientStatusCard extends StatelessWidget {
   final String statusLabel;
   final Color statusColor;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget? trailing;
   final TextDecoration? titleDecoration;
   final Widget? badge;
@@ -54,60 +56,79 @@ class IngredientStatusCard extends StatelessWidget {
               borderRadius: AppRadius.cardRadius,
               border: Border.all(color: statusColor.withValues(alpha: 0.22)),
             ),
-            child: ListTile(
+            child: InkWell(
               onTap: onTap,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              leading: Container(
-                width: AppSpacing.xxl,
-                height: AppSpacing.xxl,
-                decoration: BoxDecoration(
-                  color: statusContainer,
-                  borderRadius: AppRadius.buttonRadius,
+              onLongPress: onLongPress,
+              borderRadius: AppRadius.cardRadius,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
-                child: Icon(icon, color: statusColor, size: 20),
-              ),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title.capitalizeAll(),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        decoration: titleDecoration,
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.xxl,
+                      height: AppSpacing.xxl,
+                      decoration: BoxDecoration(
+                        color: statusContainer,
+                        borderRadius: AppRadius.buttonRadius,
                       ),
-                      overflow: TextOverflow.ellipsis,
+                      child: Icon(icon, color: statusColor, size: 20),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusContainer,
-                      borderRadius: AppRadius.chipRadius,
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title.capitalizeAll(),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    decoration: titleDecoration,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusContainer,
+                                  borderRadius: AppRadius.chipRadius,
+                                ),
+                                child: Text(
+                                  statusLabel,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: statusColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-              subtitle: Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                    if (trailing != null) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      trailing!,
+                    ],
+                  ],
                 ),
               ),
-              trailing: trailing,
             ),
           ),
         ],

@@ -12,6 +12,8 @@ import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../services/firebase/storage_service.dart';
+import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../domain/entities/app_user.dart';
 
 final authStateProvider =
@@ -179,14 +181,53 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     try {
       final uid = user.uid;
 
-      // 1. Delete Firestore data
+      // 1. Delete User's Recipes and their Storage files
+      final recipeSnapshot = await _firestore.collection('recipes').where('authorId', isEqualTo: uid).get();
+      final recipeController = _ref.read(recipeControllerProvider.notifier);
+      for (final doc in recipeSnapshot.docs) {
+        await recipeController.delete(doc.id);
+      }
+
+      // 2. Delete Avatar if exists
+      final userDoc = await _firestore.collection('users').doc(uid).get();
+      final avatarUrl = userDoc.data()?['avatarUrl'] as String?;
+      if (avatarUrl != null && avatarUrl.startsWith('https://firebasestorage')) {
+        unawaited(_ref.read(storageServiceProvider).deleteFile(avatarUrl));
+      }
+
+      // 3. Delete Firestore data
       await _firestore.collection('users').doc(uid).delete();
       await _firestore.collection('users_public').doc(uid).delete();
       await _firestore.collection('preferences').doc(uid).delete();
       await _firestore.collection('shopping_lists').doc(uid).delete();
-      await _firestore.collection('pantry').doc(uid).delete();
+      await _firestore.collection('pantry_lines').where('householdId', isEqualTo: uid).get().then((s) {
+        for (final doc in s.docs) {
+          doc.reference.delete();
+        }
+      });
+      // The previous implementation used .doc(uid) for pantry/shopping_lists which might be wrong if they are collections
+      // Based on my research:
+      // shopping_lists uses .doc(user.id) with 'items' array.
+      // pantry_lines is a subcollection in some places, but in PantryRemoteDataSource it's users/{uid}/pantry_lines
+      
+      // Let's stick to what was there but improve it based on current structures
+      await _firestore.collection('users').doc(uid).collection('pantry_lines').get().then((s) {
+        for (final doc in s.docs) {
+          doc.reference.delete();
+        }
+      });
+      await _firestore.collection('users').doc(uid).collection('pantry_events').get().then((s) {
+        for (final doc in s.docs) {
+          doc.reference.delete();
+        }
+      });
+      await _firestore.collection('users').doc(uid).collection('cooking_plans').get().then((s) {
+        for (final doc in s.docs) {
+          doc.reference.delete();
+        }
+      });
 
-      // 2. Delete Auth account
+      // 4. Delete Auth account
       await user.delete();
 
       state = const AsyncData(null);

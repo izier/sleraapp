@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/models/integrated_ingredient.dart';
@@ -28,6 +29,14 @@ class ShoppingListItem {
   });
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
+    int parseCreatedAt(dynamic v) {
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      if (v is Timestamp) return v.microsecondsSinceEpoch;
+      if (v is String) return int.tryParse(v) ?? 0;
+      return 0;
+    }
+
     return ShoppingListItem(
       id: data['id']?.toString() ?? '',
       name: data['name']?.toString() ?? '',
@@ -36,7 +45,7 @@ class ShoppingListItem {
       storageType: data['storageType']?.toString() ?? 'Pantry',
       isChecked: data['isChecked'] == true,
       pantrySynced: data['pantrySynced'] == true,
-      createdAt: data['createdAt'] is int ? data['createdAt'] as int : 0,
+      createdAt: parseCreatedAt(data['createdAt']),
       recipeId: data['recipeId']?.toString(),
       recipeTitle: data['recipeTitle']?.toString(),
     );
@@ -187,8 +196,8 @@ class ShoppingListController {
   Future<int> addMissingRecipeIngredients({
     required Recipe recipe,
     required List<PantryLine> pantryLines,
+    double scale = 1.0,
   }) async {
-    final recipeIngredients = recipe.ingredients;
     final currentItems = await _currentItems();
     final shoppingNames = currentItems
         .map(
@@ -209,18 +218,25 @@ class ShoppingListController {
     final nextItems = [...currentItems];
     var added = 0;
 
-    for (final ingredient in recipeIngredients) {
-      final integrated = IntegratedIngredient.fromRecipeIngredient(ingredient);
+    for (final ingredient in recipe.ingredients) {
+      final scaledIngredient = ingredient.copyWith(
+        quantity: ingredient.quantity * scale,
+      );
+      final integrated = IntegratedIngredient.fromRecipeIngredient(scaledIngredient);
+
       if (integrated.normalizedName.isEmpty) continue;
       if (pantryNames.contains(integrated.normalizedName)) continue;
       if (shoppingNames.contains(integrated.normalizedName)) continue;
+
+      final analysis = IngredientAnalyzer.analyze(integrated.name);
 
       nextItems.add(
         ShoppingListItem(
           id: '${now + added}',
           name: integrated.name,
           quantity: _purchaseQuantityFor(integrated),
-          category: _inferCategory(integrated.name),
+          category: analysis.category,
+          storageType: analysis.storageType,
           isChecked: false,
           pantrySynced: false,
           createdAt: now + added,
@@ -267,22 +283,38 @@ class ShoppingListController {
     if (bought.isEmpty) return 0;
 
     // 1. Save to History
-    await FirebaseFirestore.instance.collection('shopping_history').add({
-      'userId': user.id,
-      'completedAt': FieldValue.serverTimestamp(),
-      'items': bought.map((item) => item.toMap()).toList(),
-    });
+    try {
+      await FirebaseFirestore.instance.collection('shopping_history').add({
+        'userId': user.id,
+        'completedAt': FieldValue.serverTimestamp(),
+        'items': bought.map((item) => item.toMap()).toList(),
+      });
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Error saving history: $e');
+    }
 
     // 2. Sync to Pantry
     var added = 0;
     for (final item in bought) {
       if (!item.pantrySynced) {
-        if (await _addBoughtItemToPantry(item)) added++;
+        try {
+          if (await _addBoughtItemToPantry(item)) {
+            added++;
+          }
+        } catch (e) {
+          if (kDebugMode) print('[ShoppingListController] Error syncing ${item.name}: $e');
+          // Continue with next items
+        }
       }
     }
 
     // 3. Remove from shopping list
-    await _writeItems(items.where((item) => !item.isChecked).toList());
+    try {
+      await _writeItems(items.where((item) => !item.isChecked).toList());
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Error clearing list: $e');
+    }
+
     return added;
   }
 
@@ -373,24 +405,33 @@ class ShoppingListController {
 
   Future<List<ShoppingListItem>> _currentItems() async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null) return const [];
+    if (user == null) return const <ShoppingListItem>[];
 
-    final doc = await FirebaseFirestore.instance
-        .collection('shopping_lists')
-        .doc(user.id)
-        .get();
-    final rawItems = doc.data()?['items'];
-    if (rawItems is! List) return const [];
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('shopping_lists')
+          .doc(user.id)
+          .get();
+      
+      if (!doc.exists) return const <ShoppingListItem>[];
 
-    return rawItems
-        .whereType<Map>()
-        .map((item) {
-          return ShoppingListItem.fromMap(
-            item.map((key, value) => MapEntry(key.toString(), value)),
-          );
-        })
-        .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
-        .toList();
+      final data = doc.data();
+      final rawItems = data?['items'];
+      if (rawItems is! List) return const <ShoppingListItem>[];
+
+      return rawItems
+          .whereType<Map>()
+          .map((item) {
+            return ShoppingListItem.fromMap(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            );
+          })
+          .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
+          .toList();
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Error fetching current items: $e');
+      return const <ShoppingListItem>[];
+    }
   }
 
   Future<void> _writeItems(List<ShoppingListItem> items) async {
@@ -404,28 +445,6 @@ class ShoppingListController {
           'items': items.map((item) => item.toMap()).toList(),
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-  }
-
-  String _inferCategory(String value) {
-    final item = value.toLowerCase();
-    if (item.contains('chicken') ||
-        item.contains('beef') ||
-        item.contains('fish') ||
-        item.contains('egg')) {
-      return 'Protein';
-    }
-    if (item.contains('rice') ||
-        item.contains('oil') ||
-        item.contains('flour') ||
-        item.contains('pasta')) {
-      return 'Pantry';
-    }
-    if (item.contains('milk') ||
-        item.contains('cheese') ||
-        item.contains('yogurt')) {
-      return 'Dairy';
-    }
-    return 'Produce';
   }
 
   String _purchaseQuantityFor(IntegratedIngredient ingredient) {
@@ -488,7 +507,7 @@ class ShoppingListController {
       name: item.name,
       amount: parsed.quantity > 0 ? parsed.quantity : 1.0,
       unit: parsed.unit,
-      confidence: ConfidenceLevel.high,
+      confidence: ConfidenceLevel.high, // Task 7: Ensure high confidence for ready status
     );
 
     await _ref

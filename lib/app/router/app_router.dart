@@ -23,15 +23,20 @@ import 'package:bumbu/features/splash/presentation/pages/splash_page.dart';
 import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
 import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:bumbu/features/personalization/presentation/pages/personalization_page.dart';
 
 import 'package:bumbu/app/shell/pages/app_shell.dart';
 import 'package:bumbu/app/router/route_names.dart';
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final routerNotifier = _AuthRouterNotifier(ref);
 
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: RouteNames.splash,
     refreshListenable: routerNotifier,
     redirect: (context, state) {
@@ -220,7 +225,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.cooking,
         builder: (context, state) {
           final recipe = state.extra as Recipe;
-          return CookingPage(recipe: recipe);
+          return PopScope(
+            onPopInvokedWithResult: (didPop, result) {
+              // Using a provider that doesn't depend on the widget lifecycle
+              // To safely reset the state when leaving the page
+              final container = ProviderScope.containerOf(context);
+              container.read(isCookingPageActiveProvider.notifier).state = false;
+            },
+            child: CookingPage(recipe: recipe),
+          );
+        },
+      ),
+      GoRoute(
+        path: RouteNames.chatRoom,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>;
+          return ChatRoomPage(
+            roomId: extra['roomId'] as String,
+            otherParticipantName: extra['otherParticipantName'] as String,
+          );
         },
       ),
     ],

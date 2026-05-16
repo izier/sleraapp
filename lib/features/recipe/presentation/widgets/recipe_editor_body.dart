@@ -113,10 +113,18 @@ class RecipeEditorBody extends StatelessWidget {
                     const SizedBox(height: 4),
                     PopupMenuButton<int>(
                       initialValue: servings,
-                      onSelected: isSaving ? null : onServingsChanged,
+                      onSelected: isSaving ? null : (v) {
+                        if (v == -1) {
+                          _showCustomServingsDialog(context, servings, onServingsChanged);
+                        } else {
+                          onServingsChanged(v);
+                        }
+                      },
                       itemBuilder: (context) => [
-                        for (var i = 1; i <= 24; i++)
+                        for (var i = 1; i <= 4; i++)
                           PopupMenuItem(value: i, child: Text(i.toString())),
+                        const PopupMenuDivider(),
+                        PopupMenuItem(value: -1, child: Text(t.customServings)),
                       ],
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -204,6 +212,36 @@ class RecipeEditorBody extends StatelessWidget {
             steps: steps,
             onRemove: onRemoveStep,
             onEdit: onEditStep,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCustomServingsDialog(BuildContext context, int current, ValueChanged<int> onChanged) {
+    final t = AppLocalizations.of(context)!;
+    final controller = TextEditingController(text: current.toString());
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.customServings),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(hintText: t.enterServings),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () {
+              final val = int.tryParse(controller.text);
+              if (val != null && val > 0) {
+                onChanged(val);
+              }
+              Navigator.pop(context);
+            },
+            child: Text(t.save),
           ),
         ],
       ),

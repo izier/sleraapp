@@ -21,6 +21,7 @@ import '../../domain/extensions/pantry_item_ui.dart';
 import '../../domain/mappers/pantry_line_ui_mapper.dart';
 import '../../../../shared/widgets/list_items/probabilistic_pantry_tile.dart';
 import '../providers/pantry_providers.dart';
+import '../providers/pantry_selection_provider.dart';
 
 /// Pantry list UI (smart add, sections, tiles). Use inside a [TabBarView], full
 /// [Scaffold], or nested scroll view — set [topSpacerHeight] and [showInlineActions] accordingly.
@@ -47,6 +48,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     final data = await UnifiedItemSheet.show(
       context,
       title: t.pantryAddSheetTitle,
+      type: UnifiedItemType.pantry,
       unitOptions: const [
         'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
         'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
@@ -132,7 +134,7 @@ class PantryListContent extends ConsumerStatefulWidget {
             children: [
               ListTile(
                 leading: const Icon(CupertinoIcons.pencil),
-                title: Text(t.detailed),
+                title: Text(t.edit), // Task 8: Use "Edit" instead of "Detailed"
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _showManualEditSheet(context, ref, item, t);
@@ -150,9 +152,17 @@ class PantryListContent extends ConsumerStatefulWidget {
                 onTap: () async {
                   final user = ref.read(authStateProvider).value;
                   if (user != null) {
-                    await ref
-                        .read(pantryRepositoryProvider)
-                        .deleteLine(userId: user.id, lineId: item.id);
+                    try {
+                      await ref
+                          .read(pantryRepositoryProvider)
+                          .deleteLine(userId: user.id, lineId: item.id);
+                    } catch (e) {
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          SnackBar(content: Text(e.toString())),
+                        );
+                      }
+                    }
                   }
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
                 },
@@ -177,9 +187,16 @@ class PantryListContent extends ConsumerStatefulWidget {
     final data = await UnifiedItemSheet.show(
       context,
       title: t.editRecipe.split(' ').first,
+      type: UnifiedItemType.pantry,
       initialName: line.displayName,
       initialQuantity: line.quantityValue,
       initialUnit: line.quantityUnit,
+      initialStatus: line.quantityConfidence >= 0.9 ? 1.0 : (line.quantityConfidence >= 0.4 ? 0.5 : 0.0),
+      initialCategory: line.category,
+      initialStorageType: line.storageType,
+      initialShelfLifeDays: line.shelfLifeDays,
+      initialLocationLabel: line.locationLabel,
+      initialNote: '', // PantryLine doesn't have notes yet in entity
       unitOptions: const [
         'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
         'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
@@ -198,6 +215,12 @@ class PantryListContent extends ConsumerStatefulWidget {
       displayName: data.name.toLowerCase(),
       quantityValue: data.quantity,
       quantityUnit: data.unit,
+      quantityConfidence: data.status,
+      identityConfidence: data.status != null ? (data.status! >= 0.9 ? 0.94 : 0.6) : null,
+      category: data.category,
+      storageType: data.storageType,
+      shelfLifeDays: data.shelfLifeDays,
+      locationLabel: data.locationLabel,
       lastUpdatedAt: DateTime.now(),
     );
 
@@ -219,11 +242,66 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     super.dispose();
   }
 
+  void _toggleSelection(String id) {
+    final selected = ref.read(selectedPantryItemIdsProvider);
+    final next = Set<String>.from(selected);
+    if (next.contains(id)) {
+      next.remove(id);
+    } else {
+      next.add(id);
+    }
+    ref.read(selectedPantryItemIdsProvider.notifier).state = next;
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = ref.read(selectedPantryItemIdsProvider);
+    if (selected.isEmpty) return;
+
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.delete),
+        content: Text('Delete ${selected.length} items?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+            child: Text(t.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final user = ref.read(authStateProvider).value;
+      if (user != null) {
+        final repo = ref.read(pantryRepositoryProvider);
+        try {
+          for (final id in selected) {
+            await repo.deleteLine(userId: user.id, lineId: id);
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(e.toString())),
+            );
+          }
+        }
+        ref.read(selectedPantryItemIdsProvider.notifier).state = {};
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final linesAsync = ref.watch(pantryLinesProvider);
     final personalizationAsync = ref.watch(personalizationProvider);
+    final selectedIds = ref.watch(selectedPantryItemIdsProvider);
+    final isSelectionMode = ref.watch(pantrySelectionModeProvider);
 
     String getLabel(String key) {
       return switch (key) {
@@ -287,27 +365,33 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                PopupMenuButton<String>(
-                  initialValue: _groupBy,
-                  icon: Icon(
-                    CupertinoIcons.slider_horizontal_3,
-                    color: Theme.of(context).colorScheme.onSurface,
+                if (isSelectionMode)
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.trash, color: AppColors.error),
+                    onPressed: _deleteSelected,
+                  )
+                else
+                  PopupMenuButton<String>(
+                    initialValue: _groupBy,
+                    icon: Icon(
+                      CupertinoIcons.slider_horizontal_3,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    tooltip: t.pantryGroupBy,
+                    onSelected: (v) => setState(() => _groupBy = v),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'Category', child: Text(t.pantryGroupCategory)),
+                      PopupMenuItem(
+                          value: 'Storage', child: Text(t.pantryGroupStorage)),
+                      PopupMenuItem(
+                          value: 'Status', child: Text(t.pantryGroupStatus)),
+                    ],
                   ),
-                  tooltip: t.pantryGroupBy,
-                  onSelected: (v) => setState(() => _groupBy = v),
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                        value: 'Category', child: Text(t.pantryGroupCategory)),
-                    PopupMenuItem(
-                        value: 'Storage', child: Text(t.pantryGroupStorage)),
-                    PopupMenuItem(
-                        value: 'Status', child: Text(t.pantryGroupStatus)),
-                  ],
-                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            if (widget.showInlineActions)
+            if (widget.showInlineActions && !isSelectionMode)
               Align(
                 alignment: Alignment.centerRight,
                 child: Row(
@@ -331,16 +415,17 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ],
                 ),
               ),
-            if (widget.showInlineActions) const SizedBox(height: AppSpacing.sm),
-            KitchenQuickAddCard(
-              title: t.pantryQuickAddTitle,
-              primaryController: _pantryController,
-              primaryHint: t.pantrySmartAddHint,
-              buttonLabel: t.pantryAddItem,
-              buttonIcon: Icons.inventory_2_outlined,
-              isAdding: _isParsingInline,
-              onAdd: () => unawaited(_addInline(_pantryController.text, t)),
-            ),
+            if (widget.showInlineActions && !isSelectionMode) const SizedBox(height: AppSpacing.sm),
+            if (!isSelectionMode)
+              KitchenQuickAddCard(
+                title: t.pantryQuickAddTitle,
+                primaryController: _pantryController,
+                primaryHint: t.pantrySmartAddHint,
+                buttonLabel: t.pantryAddItem,
+                buttonIcon: Icons.inventory_2_outlined,
+                isAdding: _isParsingInline,
+                onAdd: () => unawaited(_addInline(_pantryController.text, t)),
+              ),
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(
               total: lines.length,
@@ -363,6 +448,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     name: item.name,
                     amount: item.displayAmountLabel,
                     confidence: item.confidence01,
+                    isSelected: selectedIds.contains(item.id),
+                    selectionMode: isSelectionMode,
+                    onSelectionChanged: (v) => _toggleSelection(item.id),
+                    onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
                         PantryListContent._showEditMenu(context, ref, item, t),
                     badge: _buildBadge(line, personalization, t),
@@ -390,6 +479,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     name: item.name,
                     amount: item.displayAmountLabel,
                     confidence: item.confidence01,
+                    isSelected: selectedIds.contains(item.id),
+                    selectionMode: isSelectionMode,
+                    onSelectionChanged: (v) => _toggleSelection(item.id),
+                    onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
                         PantryListContent._showEditMenu(context, ref, item, t),
                     onConfirm: () =>
@@ -413,6 +506,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         name: item.name,
                         amount: item.displayAmountLabel,
                         confidence: item.confidence01,
+                        isSelected: selectedIds.contains(item.id),
+                        selectionMode: isSelectionMode,
+                        onSelectionChanged: (v) => _toggleSelection(item.id),
+                        onLongPress: () => _toggleSelection(item.id),
                         onTap: () =>
                             PantryListContent._showEditMenu(context, ref, item, t),
                         onConfirm: item.isProbabilisticUi

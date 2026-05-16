@@ -19,18 +19,21 @@ class IntegratedIngredient {
     // Or if name contains quantity and fields are empty, extract them.
     final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(name);
     if (match != null) {
-      final parsedQty = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 0;
-      final parsedUnit = match.group(2) ?? '';
-      final remainder = match.group(3)!.trim();
+      final qtyStr = match.group(1);
+      if (qtyStr != null) {
+        final parsedQty = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 0;
+        final parsedUnit = match.group(2) ?? '';
+        final remainder = match.group(3)?.trim() ?? '';
 
-      if (remainder.isNotEmpty) {
-        if (quantity <= 0) {
-          name = remainder;
-          quantity = parsedQty;
-          unit = parsedUnit;
-        } else if ((quantity - parsedQty).abs() < 0.01) {
-          // It's the same quantity, just redundant in name
-          name = remainder;
+        if (remainder.isNotEmpty) {
+          if (quantity <= 0) {
+            name = remainder;
+            quantity = parsedQty;
+            unit = parsedUnit;
+          } else if ((quantity - parsedQty).abs() < 0.01) {
+            // It's the same quantity, just redundant in name
+            name = remainder;
+          }
         }
       }
     }

@@ -13,16 +13,24 @@ class ProbabilisticPantryTile extends StatelessWidget {
     required this.amount,
     this.confidence = 1.0,
     this.onTap,
+    this.onLongPress,
     this.onConfirm,
     this.badge,
+    this.isSelected = false,
+    this.selectionMode = false,
+    this.onSelectionChanged,
   });
 
   final String name;
   final String amount;
   final double confidence;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onConfirm;
   final Widget? badge;
+  final bool isSelected;
+  final bool selectionMode;
+  final ValueChanged<bool?>? onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -42,12 +50,18 @@ class ProbabilisticPantryTile extends StatelessWidget {
           ? t.pantryStatusUnsure
           : t.pantryStatusReady,
       statusColor: statusColor,
-      onTap: onTap,
+      onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : onTap,
+      onLongPress: onLongPress,
       badge: badge,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (onTap != null)
+          if (selectionMode)
+            Checkbox(
+              value: isSelected,
+              onChanged: onSelectionChanged,
+            )
+          else if (onTap != null)
             Icon(
               CupertinoIcons.chevron_right,
               color: Theme.of(context).colorScheme.onSurfaceVariant,

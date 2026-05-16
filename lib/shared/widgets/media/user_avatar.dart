@@ -1,10 +1,11 @@
 import 'dart:io';
-import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:web/web.dart' as web;
+
+// Item 13: Using conditional imports for web-specific components
+import 'package:bumbu/shared/widgets/media/user_avatar_web.dart' if (dart.library.io) 'package:bumbu/shared/widgets/media/user_avatar_stub.dart' as web_avatar;
 
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
@@ -13,12 +14,14 @@ class UserAvatar extends StatelessWidget {
     this.radius = 20,
     this.borderWidth = 0,
     this.borderColor,
+    this.onTap,
   });
 
   final String? url;
   final double radius;
   final double borderWidth;
   final Color? borderColor;
+  final VoidCallback? onTap;
 
   bool get _isLocal => url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
 
@@ -37,7 +40,8 @@ class UserAvatar extends StatelessWidget {
     );
 
     Widget content;
-    if (url != null && url!.trim().isNotEmpty && url != 'null') {
+    final cleanUrl = url?.trim();
+    if (cleanUrl != null && cleanUrl.isNotEmpty && cleanUrl != 'null' && cleanUrl != 'undefined') {
       Widget image;
       if (!kIsWeb && _isLocal) {
         image = Image.file(
@@ -51,23 +55,7 @@ class UserAvatar extends StatelessWidget {
           },
         );
       } else if (kIsWeb && url!.startsWith('http')) {
-        // Native <img> fallback for Chrome decoding/CORS issues
-        final viewId = 'avatar-${url.hashCode}';
-        ui_web.platformViewRegistry.registerViewFactory(viewId, (int id) {
-          final img = web.HTMLImageElement()
-            ..src = url!
-            ..style.width = '100%'
-            ..style.height = '100%'
-            ..style.objectFit = 'cover'
-            ..style.borderRadius = '50%';
-          return img;
-        });
-
-        image = SizedBox(
-          width: radius * 2,
-          height: radius * 2,
-          child: HtmlElementView(viewType: viewId),
-        );
+        image = web_avatar.WebAvatarView(url: url!, radius: radius);
       } else {
         image = CachedNetworkImage(
           imageUrl: url!,
@@ -86,6 +74,10 @@ class UserAvatar extends StatelessWidget {
       content = ClipOval(child: image);
     } else {
       content = placeholder;
+    }
+
+    if (onTap != null) {
+      content = GestureDetector(onTap: onTap, child: content);
     }
 
     if (borderWidth > 0) {

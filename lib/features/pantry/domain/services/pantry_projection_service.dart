@@ -28,8 +28,8 @@ class PantryProjectionService {
     ConfidenceLevel level,
   ) {
     return switch (level) {
-      ConfidenceLevel.high => (identity: 0.88, quantity: 0.82),
-      ConfidenceLevel.medium => (identity: 0.62, quantity: 0.55),
+      ConfidenceLevel.high => (identity: 0.95, quantity: 0.95), // Always "Ready"
+      ConfidenceLevel.medium => (identity: 0.75, quantity: 0.75),
       ConfidenceLevel.low => (identity: 0.45, quantity: 0.4),
     };
   }
@@ -42,7 +42,6 @@ class PantryProjectionService {
   }) {
     final nameLower = draft.name.toLowerCase().trim();
     final canonical = PantryCanonicalIds.localFromDisplayName(nameLower);
-    final scores = scoresFromParserTier(draft.confidence);
     final unitFamily = inferUnitFamily(draft.unit);
     final analysis = IngredientAnalyzer.analyze(draft.name);
 
@@ -56,8 +55,8 @@ class PantryProjectionService {
         quantityValue: norm.quantity,
         quantityUnit: norm.unit,
         unitFamily: unitFamily,
-        quantityConfidence: scores.quantity,
-        identityConfidence: scores.identity,
+        quantityConfidence: 0.95, // Always "Ready" for new items
+        identityConfidence: 0.95, // Always "Ready" for new items
         category: analysis.category,
         storageType: analysis.storageType,
         shelfLifeDays: analysis.shelfLifeDays,
@@ -73,16 +72,13 @@ class PantryProjectionService {
       draft.unit,
     );
 
-    final qConf = _mergeConfidence(existing.quantityConfidence, scores.quantity);
-    final iConf = _mergeConfidence(existing.identityConfidence, scores.identity);
-
     return existing.copyWith(
       displayName: draft.name,
       quantityValue: merged.quantity,
       quantityUnit: merged.unit,
       unitFamily: inferUnitFamily(merged.unit),
-      quantityConfidence: qConf,
-      identityConfidence: iConf,
+      quantityConfidence: 0.95, // Always "Ready" for updated items via this path
+      identityConfidence: 0.95, // Always "Ready" for updated items via this path
       category: analysis.category,
       storageType: analysis.storageType,
       shelfLifeDays: analysis.shelfLifeDays,
