@@ -7,22 +7,26 @@ service cloud.firestore {
     // --------------------
     match /recipes/{id} {
       allow read: if true;
-      // Allow any auth user to create or update (for global translation caching)
-      allow write: if request.auth != null;
+      allow create: if request.auth != null;
+      // Allow update if owner OR if only social fields/translations are being updated
+      allow update: if request.auth != null && (
+        resource.data.authorId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes', 'saves', 'plans', 'commentsCount', 'translations'])
+      );
+      allow delete: if request.auth != null && resource.data.authorId == request.auth.uid;
     }
 
     // --------------------
     // AI Parsing Cache (Global Deduplication)
     // --------------------
     match /parsed_cache/{hash} {
-      // Shared global cache to save Gemini tokens
       allow read: if request.auth != null;
       allow create: if request.auth != null;
-      allow update, delete: if false; // Cache entries are immutable
+      allow update, delete: if false;
     }
 
     // --------------------
-    // Public user profile (for search and stats)
+    // Public user profile
     // --------------------
     match /users_public/{userId} {
       allow read: if true;
@@ -33,10 +37,8 @@ service cloud.firestore {
     // Private user data & Subcollections
     // --------------------
     match /users/{userId} {
-      // Allow access to the user document itself
       allow read, write: if request.auth != null && request.auth.uid == userId;
 
-      // ALLOW ALL SUBCOLLECTIONS (recipe_imports, etc.)
       match /{allPaths=**} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
@@ -54,6 +56,7 @@ service cloud.firestore {
     }
 
     match /shopping_history/{id} {
+      // Must be owner to read/write history
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;

@@ -4,7 +4,19 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 
-final cookingPlansProvider = StreamProvider<List<Recipe>>((ref) {
+class PlannedRecipe {
+
+  PlannedRecipe({
+    required this.recipe,
+    required this.type,
+    required this.plannedAt,
+  });
+  final Recipe recipe;
+  final String type; // 'cooking', 'active', 'asap', 'planned'
+  final DateTime plannedAt;
+}
+
+final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
 
@@ -15,18 +27,24 @@ final cookingPlansProvider = StreamProvider<List<Recipe>>((ref) {
       .orderBy('plannedAt', descending: true)
       .snapshots()
       .asyncMap((snapshot) async {
-        final recipes = <Recipe>[];
+        final plans = <PlannedRecipe>[];
         for (final doc in snapshot.docs) {
-          final recipeId = doc.data()['recipeId'] as String;
+          final data = doc.data();
+          final recipeId = data['recipeId'] as String;
+          final type = data['type'] as String? ?? 'planned';
+          final plannedAt = (data['plannedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          
           final recipeDoc = await FirebaseFirestore.instance.collection('recipes').doc(recipeId).get();
           if (recipeDoc.exists) {
             final recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data()!, currentUserId: user.id);
-            // We could wrap the recipe with the plan type metadata if needed, 
-            // but for now we just use a custom property or filtering
-            recipes.add(recipe.copyWith(isPlanned: true));
+            plans.add(PlannedRecipe(
+              recipe: recipe.copyWith(isPlanned: true),
+              type: type,
+              plannedAt: plannedAt,
+            ));
           }
         }
-        return recipes;
+        return plans;
       });
 });
 

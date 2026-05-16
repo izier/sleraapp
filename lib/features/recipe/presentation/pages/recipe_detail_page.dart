@@ -11,15 +11,16 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_state_panel.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
-import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
 import '../providers/recipe_provider.dart';
 import '../providers/recipe_translation_provider.dart';
+import '../providers/recipe_adaptation_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -36,6 +37,7 @@ class RecipeDetailPage extends ConsumerStatefulWidget {
 class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   var _isAddingIngredients = false;
   var _showTranslated = false;
+  var _showAdapted = false;
   var _isHalalVariation = false;
   var _servingScale = 1.0;
   final _headerController = PageController();
@@ -57,6 +59,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.id != widget.id) {
       _showTranslated = false;
+      _showAdapted = false;
       _loadRecipe();
     }
   }
@@ -72,39 +75,17 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final state = ref.watch(recipeControllerProvider);
+    
+    final recipeAsync = ref.watch(recipeStreamProvider(widget.id));
     final authState = ref.watch(authStateProvider);
     final currentUser = authState.value;
-    final recipe = state.maybeWhen(
-      data: (recipe) => recipe,
-      orElse: () => null,
-    );
 
     final translationState = ref.watch(recipeTranslationProvider(widget.id));
+    final adaptationState = ref.watch(recipeAdaptationProvider(widget.id));
     final personalizationAsync = ref.watch(personalizationProvider);
-    final authorAsync = recipe != null ? ref.watch(userProfileProvider(recipe.authorId)) : const AsyncValue.loading();
-    final isOwner = recipe != null && currentUser?.id == recipe.authorId;
-
-    final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
-    final List<String> matchedAllergens = [];
-    final List<String> matchedProhibitions = [];
-
-    if (recipe != null) {
-      final haystack = '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'.toLowerCase();
-      for (final allergy in personalization.allergies) {
-        if (haystack.contains(allergy.toLowerCase())) {
-          matchedAllergens.add(allergy);
-        }
-      }
-      for (final prohibition in personalization.foodProhibitions) {
-        if (haystack.contains(prohibition.toLowerCase())) {
-          matchedProhibitions.add(prohibition);
-        }
-      }
-    }
 
     return Scaffold(
-      body: state.when(
+      body: recipeAsync.when(
         loading: () => const Center(child: AppleLoadingIndicator()),
         error: (e, _) => Center(
           child: AppStatePanel(
@@ -114,31 +95,61 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           ),
         ),
         data: (recipe) {
-          if (recipe == null || recipe.id != widget.id) {
-            return const Center(child: AppleLoadingIndicator());
+          if (recipe == null) {
+            return Center(
+              child: AppStatePanel(
+                icon: CupertinoIcons.search,
+                title: t.errorSomethingWentWrong,
+                message: 'Recipe not found',
+              ),
+            );
+          }
+
+          final isOwner = currentUser?.id == recipe.authorId;
+          final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
+          final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+          
+          final List<String> matchedAllergens = [];
+          final List<String> matchedProhibitions = [];
+
+          final haystack = '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'.toLowerCase();
+          for (final allergy in personalization.allergies) {
+            if (haystack.contains(allergy.toLowerCase())) {
+              matchedAllergens.add(allergy);
+            }
+          }
+          for (final prohibition in personalization.foodProhibitions) {
+            if (haystack.contains(prohibition.toLowerCase())) {
+              matchedProhibitions.add(prohibition);
+            }
           }
 
           final locale = Localizations.localeOf(context).languageCode;
-          // Only show translation if not owner AND language differs
           final canTranslate = !isOwner && recipe.originalLanguage != locale;
 
-          final displayRecipe = (_showTranslated &&
-              translationState.translatedRecipe != null
-              ? translationState.translatedRecipe!
-              : recipe).copyWith(
-            ingredients: recipe.ingredients.map((ing) {
+          var activeRecipe = recipe;
+          if (_showAdapted && adaptationState.adaptedRecipe != null) {
+            activeRecipe = adaptationState.adaptedRecipe!;
+          } else if (_showTranslated && translationState.translatedRecipe != null) {
+            activeRecipe = translationState.translatedRecipe!;
+          }
+
+          final displayRecipe = activeRecipe.copyWith(
+            ingredients: activeRecipe.ingredients.map((ing) {
               var name = ing.name;
-              var displayName = ing.displayName;
               var quantity = ing.quantity * _servingScale;
+              
+              final qtyStr = quantity == quantity.toInt() ? quantity.toInt().toString() : quantity.toStringAsFixed(1);
+              var displayName = '$qtyStr ${ing.unit} $name'.trim();
 
               if (_isHalalVariation) {
                 final lower = name.toLowerCase();
                 if (lower.contains('pork') || lower.contains('babi') || lower.contains('ham') || lower.contains('bacon')) {
                   name = 'Beef (Halal alternative)';
-                  displayName = '${quantity == quantity.toInt() ? quantity.toInt() : quantity.toStringAsFixed(1)} ${ing.unit} $name';
+                  displayName = '$qtyStr ${ing.unit} $name'.trim();
                 } else if (lower.contains('wine') || lower.contains('mirin') || lower.contains('alcohol') || lower.contains('arak')) {
                   name = 'Vinegar with sugar (Halal alternative)';
-                  displayName = '${quantity == quantity.toInt() ? quantity.toInt() : quantity.toStringAsFixed(1)} ${ing.unit} $name';
+                  displayName = '$qtyStr ${ing.unit} $name'.trim();
                 }
               }
 
@@ -153,7 +164,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
             }).toList(),
           );
 
-          // Unique images: main image first, then others
           final allImages = <String>{
             if (recipe.mainImageUrl != null) recipe.mainImageUrl!,
             ...recipe.imageUrls,
@@ -198,8 +208,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                           );
                         },
                       ),
-                      // Gradient Overlay:
-                      // Wrap in IgnorePointer so it doesn't block swipe gestures for PageView
                       const Positioned.fill(
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -260,6 +268,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       onPressed: () => _toggleTranslation(recipe, locale),
                     ),
                   _AppBarAction(
+                    icon: adaptationState.isAdapting
+                        ? const AppleLoadingIndicator(size: 20)
+                        : Icon(_showAdapted ? CupertinoIcons.sparkles : CupertinoIcons.sparkles),
+                    onPressed: () => _showAdaptationMenu(recipe),
+                  ),
+                  _AppBarAction(
                     icon: _isAddingIngredients
                         ? const AppleLoadingIndicator(size: 20)
                         : const Icon(CupertinoIcons.cart_badge_plus),
@@ -272,7 +286,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                     ),
                   _AppBarAction(
                     icon: const Icon(CupertinoIcons.flame),
-                    onPressed: () => context.push(RouteNames.cooking, extra: displayRecipe),
+                    onPressed: () {
+                      ref.read(socialActionsProvider.notifier).togglePlan(recipe.id, false, type: 'active');
+                      context.push(RouteNames.cooking, extra: displayRecipe);
+                    },
                   ),const SizedBox(width: AppSpacing.sm),
                 ],
               ),
@@ -299,15 +316,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         const SizedBox(height: AppSpacing.md),
                       ],
 
-                      ...[
-                        Text(
-                          recipe.title,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                          ),
-                        )],
+                      Text(
+                        recipe.title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.sm),
 
                       if (recipe.sourceAuthor != null) ...[
@@ -385,12 +401,20 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                 PopupMenuButton<double>(
                                   initialValue: _servingScale,
                                   onSelected: (v) => setState(() => _servingScale = v),
-                                  itemBuilder: (context) => [0.5, 1.0, 2.0, 3.0, 4.0]
-                                      .map((v) => PopupMenuItem(
+                                  itemBuilder: (context) {
+                                    // Base scale options
+                                    final scales = [0.25, 0.5, 1.0, 2.0, 3.0, 4.0];
+                                    // Ensure we can reach 1 serving if possible
+                                    if (recipe.servings > 1 && !scales.contains(1.0 / recipe.servings)) {
+                                      scales.add(1.0 / recipe.servings);
+                                      scales.sort();
+                                    }
+                                    return scales.map((v) => PopupMenuItem(
                                             value: v,
                                             child: Text(t.servingsScaled((recipe.servings * v).round())),
                                           ))
-                                      .toList(),
+                                      .toList();
+                                  },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     decoration: BoxDecoration(
@@ -629,6 +653,65 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     }
   }
 
+  void _showAdaptationMenu(Recipe recipe) {
+    if (_showAdapted) {
+      setState(() => _showAdapted = false);
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text('Personalize with AI', style: Theme.of(context).textTheme.titleMedium),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.sparkles, color: Colors.green),
+              title: const Text('Make it Halal'),
+              onTap: () => _adaptRecipe(recipe, 'Halal version'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.leaf_arrow_circlepath, color: Colors.green),
+              title: const Text('Make it Vegan'),
+              onTap: () => _adaptRecipe(recipe, 'Vegan version'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.heart_circle, color: Colors.red),
+              title: const Text('Lower Calorie'),
+              onTap: () => _adaptRecipe(recipe, 'Lower calorie version'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.money_dollar_circle, color: Colors.orange),
+              title: const Text('Budget Friendly'),
+              onTap: () => _adaptRecipe(recipe, 'Cheaper, budget-friendly version'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _adaptRecipe(Recipe recipe, String goal) async {
+    Navigator.pop(context);
+    final adaptationController = ref.read(recipeAdaptationProvider(widget.id).notifier);
+    await adaptationController.adapt(recipe, goal);
+    
+    if (!mounted) return;
+    
+    final newState = ref.read(recipeAdaptationProvider(widget.id));
+    if (newState.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Adaptation failed: ${newState.error}')),
+      );
+    } else if (newState.adaptedRecipe != null) {
+      setState(() => _showAdapted = true);
+    }
+  }
+
   void _showIngredientAlternatives(Ingredient ingredient) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -655,7 +738,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   leading: const Icon(CupertinoIcons.arrow_right_arrow_left),
                   title: Text(alt),
                   onTap: () {
-                    // TODO: Replace ingredient in local state for this session
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Switched to $alt')),
@@ -921,15 +1003,20 @@ class _SocialInteractionRow extends ConsumerWidget {
         _SocialButton(
           icon: CupertinoIcons.chat_bubble,
           label: '${recipe.commentsCount}',
-          onTap: () {
-            // TODO: Comments sheet
-          },
+          onTap: () => _showComments(context, recipe),
         ),
         _SocialButton(
           icon: recipe.isSavedByMe ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
           label: t.save,
           color: recipe.isSavedByMe ? theme.colorScheme.primary : null,
-          onTap: () => social.toggleSave(recipe.id, recipe.isSavedByMe),
+          onTap: () async {
+            await social.toggleSave(recipe.id, recipe.isSavedByMe);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(recipe.isSavedByMe ? 'Removed from saved' : 'Saved to collection')),
+              );
+            }
+          },
         ),
         _SocialButton(
           icon: recipe.isPlanned ? CupertinoIcons.calendar_badge_plus : CupertinoIcons.calendar,
@@ -948,6 +1035,62 @@ class _SocialInteractionRow extends ConsumerWidget {
     );
   }
 
+  void _showComments(BuildContext context, Recipe recipe) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scrollController) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text('Comments', style: Theme.of(context).textTheme.titleLarge),
+            ),
+            const Divider(),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                itemCount: 0,
+                itemBuilder: (context, index) => const ListTile(title: Text('No comments yet')),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                top: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Add a comment...',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.paperplane_fill),
+                    onPressed: () {
+                      // TODO: Post comment
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showPlanOptions(BuildContext context, WidgetRef ref, AppLocalizations t) {
     final social = ref.read(socialActionsProvider.notifier);
     showModalBottomSheet(
@@ -959,34 +1102,46 @@ class _SocialInteractionRow extends ConsumerWidget {
             ListTile(
               leading: const Icon(CupertinoIcons.flame, color: Colors.red),
               title: Text(t.activeCooking),
-              onTap: () {
-                social.togglePlan(recipe.id, false, type: 'active');
-                Navigator.pop(context);
+              onTap: () async {
+                await social.togglePlan(recipe.id, false, type: 'cooking');
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Moved to Active Cooking')));
+                }
               },
             ),
             ListTile(
               leading: const Icon(CupertinoIcons.bolt_fill, color: Colors.orange),
               title: Text(t.cookAsap),
-              onTap: () {
-                social.togglePlan(recipe.id, false, type: 'asap');
-                Navigator.pop(context);
+              onTap: () async {
+                await social.togglePlan(recipe.id, false, type: 'asap');
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marked as Cook ASAP')));
+                }
               },
             ),
             ListTile(
               leading: const Icon(CupertinoIcons.calendar),
               title: Text(t.planned),
-              onTap: () {
-                social.togglePlan(recipe.id, false, type: 'planned');
-                Navigator.pop(context);
+              onTap: () async {
+                await social.togglePlan(recipe.id, false, type: 'planned');
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to meal plan')));
+                }
               },
             ),
             if (recipe.isPlanned)
               ListTile(
                 leading: const Icon(CupertinoIcons.trash, color: Colors.grey),
                 title: Text(t.remove),
-                onTap: () {
-                  social.togglePlan(recipe.id, true);
-                  Navigator.pop(context);
+                onTap: () async {
+                  await social.togglePlan(recipe.id, true);
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Removed from plan')));
+                  }
                 },
               ),
           ],

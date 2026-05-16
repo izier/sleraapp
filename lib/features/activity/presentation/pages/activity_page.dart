@@ -12,6 +12,7 @@ import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../providers/activity_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import 'package:go_router/go_router.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -82,8 +83,8 @@ class _CookingActivityList extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
 
     return plansAsync.when(
-      data: (recipes) {
-        if (recipes.isEmpty) {
+      data: (plans) {
+        if (plans.isEmpty) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
@@ -100,21 +101,82 @@ class _CookingActivityList extends ConsumerWidget {
             ),
           );
         }
-        return ListView.separated(
+
+        final grouped = {
+          'cooking': plans.where((p) => p.type == 'cooking').toList(),
+          'active': plans.where((p) => p.type == 'active').toList(),
+          'asap': plans.where((p) => p.type == 'asap').toList(),
+          'planned': plans.where((p) => p.type == 'planned').toList(),
+        };
+
+        return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: recipes.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-          itemBuilder: (context, index) {
-            final recipe = recipes[index];
-            return RecipeCard(
-              recipe: recipe,
-              onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-            );
-          },
+          children: [
+            if (grouped['cooking']!.isNotEmpty) ..._buildSection(context, ref, 'Cooking (Active)', grouped['cooking']!),
+            if (grouped['active']!.isNotEmpty) ..._buildSection(context, ref, 'Active', grouped['active']!),
+            if (grouped['asap']!.isNotEmpty) ..._buildSection(context, ref, 'ASAP', grouped['asap']!),
+            if (grouped['planned']!.isNotEmpty) ..._buildSection(context, ref, 'Planned', grouped['planned']!),
+          ],
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
       error: (e, _) => Center(child: Text(e.toString())),
+    );
+  }
+
+  List<Widget> _buildSection(BuildContext context, WidgetRef ref, String title, List<PlannedRecipe> plans) {
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+      ),
+      ...plans.map((p) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Stack(
+          children: [
+            RecipeCard(
+              recipe: p.recipe,
+              onTap: () => context.push(RouteNames.recipeDetailPath(p.recipe.id)),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: _PlanMenuButton(p: p),
+            ),
+          ],
+        ),
+      )),
+      const SizedBox(height: AppSpacing.md),
+    ];
+  }
+}
+
+class _PlanMenuButton extends ConsumerWidget {
+  const _PlanMenuButton({required this.p});
+  final PlannedRecipe p;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final social = ref.read(socialActionsProvider.notifier);
+    final t = AppLocalizations.of(context)!;
+
+    return PopupMenuButton<String>(
+      icon: const Icon(CupertinoIcons.ellipsis_vertical, color: Colors.white),
+      onSelected: (value) {
+        if (value == 'remove') {
+          social.togglePlan(p.recipe.id, true);
+        } else {
+          social.togglePlan(p.recipe.id, false, type: value);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'cooking', child: Text('Move to Cooking')),
+        const PopupMenuItem(value: 'active', child: Text('Move to Active')),
+        const PopupMenuItem(value: 'asap', child: Text('Move to ASAP')),
+        const PopupMenuItem(value: 'planned', child: Text('Move to Planned')),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'remove', child: Text(t.remove, style: const TextStyle(color: Colors.red))),
+      ],
     );
   }
 }

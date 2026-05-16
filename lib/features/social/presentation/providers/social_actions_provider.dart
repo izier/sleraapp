@@ -76,7 +76,7 @@ class SocialActionsNotifier extends Notifier<void> {
       batch.set(planDoc, {
         'recipeId': recipeId,
         'plannedAt': FieldValue.serverTimestamp(),
-        'type': type ?? 'planned', // 'active', 'asap', 'planned'
+        'type': type ?? 'planned', // 'cooking', 'active', 'asap', 'planned'
       });
     }
 

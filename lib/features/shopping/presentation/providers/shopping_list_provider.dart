@@ -256,16 +256,32 @@ class ShoppingListController {
   }
 
   Future<int> clearBoughtItemsToPantry() async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return 0;
+
     final items = await _currentItems();
     final bought = items
-        .where((item) => item.isChecked && !item.pantrySynced)
+        .where((item) => item.isChecked)
         .toList();
 
+    if (bought.isEmpty) return 0;
+
+    // 1. Save to History
+    await FirebaseFirestore.instance.collection('shopping_history').add({
+      'userId': user.id,
+      'completedAt': FieldValue.serverTimestamp(),
+      'items': bought.map((item) => item.toMap()).toList(),
+    });
+
+    // 2. Sync to Pantry
     var added = 0;
     for (final item in bought) {
-      if (await _addBoughtItemToPantry(item)) added++;
+      if (!item.pantrySynced) {
+        if (await _addBoughtItemToPantry(item)) added++;
+      }
     }
 
+    // 3. Remove from shopping list
     await _writeItems(items.where((item) => !item.isChecked).toList());
     return added;
   }

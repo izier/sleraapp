@@ -47,6 +47,18 @@ final recipeControllerProvider =
   return RecipeController();
 });
 
+final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
+  final user = ref.watch(authStateProvider).value;
+  return FirebaseFirestore.instance
+      .collection('recipes')
+      .doc(id)
+      .snapshots()
+      .map((snapshot) {
+    if (!snapshot.exists) return null;
+    return RecipeModel.fromMap(snapshot.id, snapshot.data()!, currentUserId: user?.id);
+  });
+});
+
 class RecipeController extends AsyncNotifier<Recipe?> {
   @override
   FutureOr<Recipe?> build() {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ai_service.dart';
 import 'gemini_recipe_parser.dart';
+import 'recipe_adaptation_service.dart';
 import 'recipe_translation_service.dart';
 import 'web_recipe_extractor.dart';
 
@@ -69,6 +70,24 @@ final recipeTranslationModelProvider = Provider<GenerativeModel>((ref) {
 final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((ref) {
   final model = ref.watch(recipeTranslationModelProvider);
   return RecipeTranslationService(model);
+});
+
+final recipeAdaptationModelProvider = Provider<GenerativeModel>((ref) {
+  final ai = ref.watch(firebaseAIProvider);
+  return ai.generativeModel(
+    model: 'gemini-2.5-flash-lite',
+    systemInstruction: Content.system(RecipeAdaptationService.systemPrompt),
+    generationConfig: GenerationConfig(
+      responseMimeType: 'application/json',
+      maxOutputTokens: 8192,
+      temperature: 0.1,
+    ),
+  );
+});
+
+final recipeAdaptationServiceProvider = Provider<RecipeAdaptationService>((ref) {
+  final model = ref.watch(recipeAdaptationModelProvider);
+  return RecipeAdaptationService(model);
 });
 
 final webRecipeExtractorProvider = Provider<WebRecipeExtractor>((ref) {
