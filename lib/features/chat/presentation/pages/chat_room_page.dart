@@ -1,6 +1,9 @@
+import 'package:bumbu/app/router/route_names.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -10,9 +13,15 @@ import '../providers/chat_provider.dart';
 import '../../domain/entities/chat_message.dart';
 
 class ChatRoomPage extends ConsumerStatefulWidget {
-  const ChatRoomPage({super.key, required this.roomId, required this.otherParticipantName});
+  const ChatRoomPage({
+    super.key, 
+    required this.roomId, 
+    required this.otherParticipantName,
+    this.otherParticipantId,
+  });
   final String roomId;
   final String otherParticipantName;
+  final String? otherParticipantId;
 
   @override
   ConsumerState<ChatRoomPage> createState() => _ChatRoomPageState();
@@ -27,6 +36,18 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _markRead();
+  }
+
+  void _markRead() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(chatControllerProvider).markAsRead(widget.roomId);
+    });
   }
 
   void _sendMessage() {
@@ -47,12 +68,20 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            const CircleAvatar(radius: 16, child: Icon(CupertinoIcons.person, size: 20)),
-            const SizedBox(width: AppSpacing.sm),
-            Text(widget.otherParticipantName),
-          ],
+        leading: const CupertinoNavigationBarBackButton(),
+        title: InkWell(
+          onTap: () {
+            if (widget.otherParticipantId != null) {
+              context.push(RouteNames.userProfilePath(widget.otherParticipantId!));
+            }
+          },
+          child: Row(
+            children: [
+              const CircleAvatar(radius: 16, child: Icon(CupertinoIcons.person, size: 20)),
+              const SizedBox(width: AppSpacing.sm),
+              Text(widget.otherParticipantName),
+            ],
+          ),
         ),
       ),
       body: Column(
@@ -63,13 +92,21 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 if (messages.isEmpty) {
                   return const Center(child: Text('Start a conversation.'));
                 }
+                
+                // Item 4: Group messages by date
+                final grouped = _groupMessages(messages);
+
                 return ListView.builder(
                   controller: _scrollController,
                   reverse: true,
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: messages.length,
+                  itemCount: grouped.length,
                   itemBuilder: (context, index) {
-                    final message = messages[index];
+                    final item = grouped[index];
+                    if (item is String) {
+                      return _DateSection(label: item);
+                    }
+                    final message = item as ChatMessage;
                     final isMe = message.senderId == currentUser?.id;
                     return _ChatBubble(message: message, isMe: isMe);
                   },
@@ -87,16 +124,80 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       ),
     );
   }
+
+  List<dynamic> _groupMessages(List<ChatMessage> messages) {
+    final List<dynamic> grouped = [];
+    if (messages.isEmpty) return grouped;
+
+    for (int i = 0; i < messages.length; i++) {
+      final message = messages[i];
+      grouped.add(message);
+
+      final currentMsgDate = DateTime(message.timestamp.year, message.timestamp.month, message.timestamp.day);
+      
+      if (i == messages.length - 1) {
+        grouped.add(_formatDateLabel(currentMsgDate));
+      } else {
+        final nextMsg = messages[i + 1];
+        final nextMsgDate = DateTime(nextMsg.timestamp.year, nextMsg.timestamp.month, nextMsg.timestamp.day);
+        
+        if (currentMsgDate != nextMsgDate) {
+          grouped.add(_formatDateLabel(currentMsgDate));
+        }
+      }
+    }
+    return grouped;
+  }
+
+  String _formatDateLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    if (date == today) return 'Today';
+    if (date == yesterday) return 'Yesterday';
+    return DateFormat.yMMMMd().format(date);
+  }
 }
 
-class _ChatBubble extends StatelessWidget {
+class _DateSection extends StatelessWidget {
+  const _DateSection({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatBubble extends ConsumerWidget {
   const _ChatBubble({required this.message, required this.isMe});
   final ChatMessage message;
   final bool isMe;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isSending = ref.watch(sendingMessageIdsProvider).contains(message.id);
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -121,12 +222,27 @@ class _ChatBubble extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              _formatTime(message.timestamp),
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 9,
-                color: (isMe ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface).withValues(alpha: 0.6),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _formatTime(message.timestamp),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 9,
+                    color: (isMe ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface).withValues(alpha: 0.6),
+                  ),
+                ),
+                if (isMe) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    isSending 
+                        ? CupertinoIcons.clock 
+                        : (message.isRead ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.checkmark_circle),
+                    size: 10,
+                    color: theme.colorScheme.onPrimary.withValues(alpha: 0.8),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

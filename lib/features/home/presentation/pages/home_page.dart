@@ -18,6 +18,7 @@ import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../activity/presentation/providers/notification_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -157,10 +158,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
                 IconButton(
                   tooltip: t.notifications,
-                  onPressed: () {
-                    // TODO: Open notifications page
-                  },
-                  icon: const Icon(CupertinoIcons.bell),
+                  onPressed: () => context.pushNamed('notifications'),
+                  icon: Consumer(
+                    builder: (context, ref, _) {
+                      final unreadCount = ref.watch(unreadNotificationsCountProvider);
+                      return Badge(
+                        isLabelVisible: unreadCount > 0,
+                        label: Text('$unreadCount'),
+                        child: const Icon(CupertinoIcons.bell),
+                      );
+                    },
+                  ),
                 ),
                 IconButton(
                   tooltip: t.searchTitle,

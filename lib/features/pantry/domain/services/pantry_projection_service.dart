@@ -31,6 +31,7 @@ class PantryProjectionService {
       ConfidenceLevel.high => (identity: 0.95, quantity: 0.95), // Always "Ready"
       ConfidenceLevel.medium => (identity: 0.75, quantity: 0.75),
       ConfidenceLevel.low => (identity: 0.45, quantity: 0.4),
+      ConfidenceLevel.empty => (identity: 0.0, quantity: 0.0),
     };
   }
 
@@ -97,12 +98,6 @@ class PantryProjectionService {
       lastEventAt: now,
       lastUpdatedAt: now,
     );
-  }
-
-  double _mergeConfidence(double prior, double signal) {
-    final p = prior.clamp(0.0, 1.0);
-    final s = signal.clamp(0.0, 1.0);
-    return (1 - (1 - p) * (1 - s)).clamp(0.0, 1.0);
   }
 
   double _capRaise(double prior, double floor) {

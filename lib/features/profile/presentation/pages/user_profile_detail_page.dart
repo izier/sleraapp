@@ -302,7 +302,7 @@ class _PublicProfileHeader extends ConsumerWidget {
               IconButton(
                 style: IconButton.styleFrom(
                   backgroundColor: theme.colorScheme.primaryContainer,
-                  foregroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
                 ),
                 onPressed: () async {
                   final roomId = await ref.read(chatControllerProvider).getOrCreateRoom(

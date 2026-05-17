@@ -3,16 +3,26 @@ import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../../features/activity/domain/entities/user_notification.dart';
+import '../../../../services/firebase/notification_service.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_canonical.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 
 class StepTimer {
+  const StepTimer({
+    required this.id,
+    required this.duration,
+    required this.remaining,
+    this.isRunning = false,
+    this.startTime,
+    this.remainingAtStart,
+  });
 
   factory StepTimer.fromMap(Map<String, dynamic> map) {
     return StepTimer(
@@ -20,19 +30,17 @@ class StepTimer {
       duration: map['duration'] ?? 0,
       remaining: map['remaining'] ?? 0,
       isRunning: map['isRunning'] ?? false,
+      startTime: map['startTime'] != null ? (map['startTime'] as Timestamp).toDate() : null,
+      remainingAtStart: map['remainingAtStart'],
     );
   }
-  const StepTimer({
-    required this.id,
-    required this.duration,
-    required this.remaining,
-    this.isRunning = false,
-  });
 
   final String id;
   final int duration;
   final int remaining;
   final bool isRunning;
+  final DateTime? startTime;
+  final int? remainingAtStart;
 
   Map<String, dynamic> toMap() {
     return {
@@ -40,46 +48,101 @@ class StepTimer {
       'duration': duration,
       'remaining': remaining,
       'isRunning': isRunning,
+      'startTime': startTime != null ? Timestamp.fromDate(startTime!) : null,
+      'remainingAtStart': remainingAtStart,
     };
   }
 
   StepTimer copyWith({
     int? remaining,
     bool? isRunning,
+    DateTime? startTime,
+    int? remainingAtStart,
   }) {
     return StepTimer(
       id: id,
       duration: duration,
       remaining: remaining ?? this.remaining,
       isRunning: isRunning ?? this.isRunning,
+      startTime: startTime ?? this.startTime,
+      remainingAtStart: remainingAtStart ?? this.remainingAtStart,
     );
+  }
+
+  int get currentRemaining {
+    if (!isRunning || startTime == null || remainingAtStart == null) {
+      return remaining;
+    }
+    final elapsed = DateTime.now().difference(startTime!).inSeconds;
+    return (remainingAtStart! - elapsed).clamp(0, duration);
+  }
+}
+
+class RecipeCookingState {
+  const RecipeCookingState({
+    required this.recipe,
+    this.currentStepIndex = 0,
+    this.timers = const [],
+    this.checkedIngredients = const {},
+    required this.updatedAt,
+    this.alarmActive = false,
+  });
+
+  final Recipe recipe;
+  final int currentStepIndex;
+  final List<StepTimer> timers;
+  final Set<String> checkedIngredients;
+  final DateTime updatedAt;
+  final bool alarmActive;
+
+  RecipeCookingState copyWith({
+    Recipe? recipe,
+    int? currentStepIndex,
+    List<StepTimer>? timers,
+    Set<String>? checkedIngredients,
+    DateTime? updatedAt,
+    bool? alarmActive,
+  }) {
+    return RecipeCookingState(
+      recipe: recipe ?? this.recipe,
+      currentStepIndex: currentStepIndex ?? this.currentStepIndex,
+      timers: timers ?? this.timers,
+      checkedIngredients: checkedIngredients ?? this.checkedIngredients,
+      updatedAt: updatedAt ?? this.updatedAt,
+      alarmActive: alarmActive ?? this.alarmActive,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'recipeId': recipe.id,
+      'currentStepIndex': currentStepIndex,
+      'timers': timers.map((t) => t.toMap()).toList(),
+      'checkedIngredients': checkedIngredients.toList(),
+      'updatedAt': Timestamp.fromDate(updatedAt),
+      'alarmActive': alarmActive,
+    };
   }
 }
 
 class CookingState {
   const CookingState({
-    this.recipe,
-    this.currentStepIndex = 0,
-    this.timers = const [],
-    this.checkedIngredients = const {},
+    this.sessions = const {},
+    this.activeRecipeId,
   });
 
-  final Recipe? recipe;
-  final int currentStepIndex;
-  final List<StepTimer> timers;
-  final Set<String> checkedIngredients;
+  final Map<String, RecipeCookingState> sessions;
+  final String? activeRecipeId;
+
+  RecipeCookingState? get activeSession => activeRecipeId != null ? sessions[activeRecipeId] : null;
 
   CookingState copyWith({
-    Recipe? recipe,
-    int? currentStepIndex,
-    List<StepTimer>? timers,
-    Set<String>? checkedIngredients,
+    Map<String, RecipeCookingState>? sessions,
+    String? activeRecipeId,
   }) {
     return CookingState(
-      recipe: recipe ?? this.recipe,
-      currentStepIndex: currentStepIndex ?? this.currentStepIndex,
-      timers: timers ?? this.timers,
-      checkedIngredients: checkedIngredients ?? this.checkedIngredients,
+      sessions: sessions ?? this.sessions,
+      activeRecipeId: activeRecipeId ?? this.activeRecipeId,
     );
   }
 }
@@ -89,7 +152,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     _init();
   }
   final Ref ref;
-  StreamSubscription? _sessionSubscription;
+  StreamSubscription? _sessionsSubscription;
   Timer? _ticker;
 
   void _init() {
@@ -98,98 +161,129 @@ class CookingNotifier extends StateNotifier<CookingState> {
     ref.listen(authStateProvider, (previous, next) {
       final user = next.value;
       if (user != null) {
-        _subscribeToSession(user.id);
+        _subscribeToSessions(user.id);
       } else {
-        _sessionSubscription?.cancel();
+        _sessionsSubscription?.cancel();
         state = const CookingState();
       }
     });
   }
 
-  void _subscribeToSession(String userId) {
-    _sessionSubscription?.cancel();
-    _sessionSubscription = FirebaseFirestore.instance
-        .collection('active_cooking_sessions')
+  void _subscribeToSessions(String userId) {
+    _sessionsSubscription?.cancel();
+    _sessionsSubscription = FirebaseFirestore.instance
+        .collection('users')
         .doc(userId)
+        .collection('active_cooking_sessions')
         .snapshots()
-        .listen((doc) async {
-      if (!doc.exists) {
-        if (state.recipe != null) {
-          state = const CookingState();
+        .listen((snapshot) async {
+      
+      final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+      bool changed = false;
+
+      // 1. Handle removals
+      final existingIds = snapshot.docs.map((d) => d.id).toSet();
+      nextSessions.removeWhere((id, _) {
+        if (!existingIds.contains(id)) {
+          changed = true;
+          return true;
         }
-        return;
+        return false;
+      });
+
+      // 2. Handle updates/additions
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final recipeId = doc.id;
+        final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+
+        final current = nextSessions[recipeId];
+        
+        // If we don't have it or it's newer from remote
+        if (current == null || updatedAt.isAfter(current.updatedAt)) {
+          final recipeDoc = await FirebaseFirestore.instance.collection('recipes').doc(recipeId).get();
+          if (recipeDoc.exists) {
+            final recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data()!);
+            nextSessions[recipeId] = RecipeCookingState(
+              recipe: recipe,
+              currentStepIndex: data['currentStepIndex'] ?? 0,
+              timers: (data['timers'] as List? ?? []).map((t) => StepTimer.fromMap(t)).toList(),
+              checkedIngredients: Set<String>.from(data['checkedIngredients'] ?? []),
+              updatedAt: updatedAt,
+              alarmActive: data['alarmActive'] ?? false,
+            );
+            changed = true;
+          }
+        }
       }
 
-      final data = doc.data()!;
-      final recipeId = data['recipeId'] as String;
-      
-      // Only reload if recipe changed or local state is empty
-      if (state.recipe?.id != recipeId) {
-        final recipeDoc = await FirebaseFirestore.instance.collection('recipes').doc(recipeId).get();
-        if (recipeDoc.exists) {
-          final recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data()!);
-          state = CookingState(
-            recipe: recipe,
-            currentStepIndex: data['currentStepIndex'] ?? 0,
-            timers: (data['timers'] as List? ?? []).map((t) => StepTimer.fromMap(t)).toList(),
-            checkedIngredients: Set<String>.from(data['checkedIngredients'] ?? []),
-          );
-        }
-      } else {
-        // Sync progress fields
+      if (changed) {
         state = state.copyWith(
-          currentStepIndex: data['currentStepIndex'] ?? 0,
-          timers: (data['timers'] as List? ?? []).map((t) => StepTimer.fromMap(t)).toList(),
-          checkedIngredients: Set<String>.from(data['checkedIngredients'] ?? []),
+          sessions: nextSessions,
+          activeRecipeId: state.activeRecipeId ?? (nextSessions.isNotEmpty ? nextSessions.keys.first : null),
         );
       }
     });
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist(String recipeId) async {
     final user = ref.read(authStateProvider).value;
-    final recipe = state.recipe;
-    if (user == null || recipe == null) return;
+    final session = state.sessions[recipeId];
+    if (user == null || session == null) return;
 
-    await FirebaseFirestore.instance.collection('active_cooking_sessions').doc(user.id).set({
-      'recipeId': recipe.id,
-      'currentStepIndex': state.currentStepIndex,
-      'timers': state.timers.map((t) => t.toMap()).toList(),
-      'checkedIngredients': state.checkedIngredients.toList(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('active_cooking_sessions')
+        .doc(recipeId)
+        .set(session.toMap());
   }
 
   void startCooking(Recipe recipe) {
-    if (state.recipe?.id == recipe.id) return;
+    final existing = state.sessions[recipe.id];
+    if (existing != null) {
+      state = state.copyWith(activeRecipeId: recipe.id);
+      return;
+    }
 
-    state = CookingState(
+    final newSession = RecipeCookingState(
       recipe: recipe,
       currentStepIndex: 0,
       timers: _createTimersForStep(recipe, 0),
       checkedIngredients: {},
+      updatedAt: DateTime.now(),
     );
-    _persist();
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipe.id: newSession},
+      activeRecipeId: recipe.id,
+    );
+    _persist(recipe.id);
   }
 
-  Future<void> finishCooking() async {
-    final recipe = state.recipe;
+  Future<void> finishCooking(String recipeId) async {
+    final session = state.sessions[recipeId];
     final user = ref.read(authStateProvider).value;
-    if (recipe == null || user == null) return;
+    if (session == null || user == null) return;
 
+    final recipe = session.recipe;
     final batch = FirebaseFirestore.instance.batch();
 
     // 1. Remove from active sessions
-    batch.delete(FirebaseFirestore.instance.collection('active_cooking_sessions').doc(user.id));
+    batch.delete(FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('active_cooking_sessions')
+        .doc(recipeId));
 
     // 2. Remove from plans
     final planDoc = FirebaseFirestore.instance
         .collection('users')
         .doc(user.id)
         .collection('cooking_plans')
-        .doc(recipe.id);
+        .doc(recipeId);
     batch.delete(planDoc);
-    batch.update(FirebaseFirestore.instance.collection('recipes').doc(recipe.id), {
+    batch.update(FirebaseFirestore.instance.collection('recipes').doc(recipeId), {
       'plans.${user.id}': FieldValue.delete(),
     });
 
@@ -197,7 +291,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final historyRef = FirebaseFirestore.instance.collection('cooking_history').doc();
     batch.set(historyRef, {
       'userId': user.id,
-      'recipeId': recipe.id,
+      'recipeId': recipeId,
       'recipeTitle': recipe.title,
       'completedAt': FieldValue.serverTimestamp(),
     });
@@ -217,19 +311,45 @@ class CookingNotifier extends StateNotifier<CookingState> {
               .doc(canonicalId);
 
           if (ingredient.unit.toLowerCase() == pantryLine.quantityUnit.toLowerCase()) {
-            // Units match: Subtract quantity
-            final newQty = (pantryLine.quantityValue - ingredient.quantity).clamp(0.0, double.infinity);
-            batch.update(lineRef, {
+            final oldQty = pantryLine.quantityValue;
+            final consumedQty = ingredient.quantity;
+            final newQty = (oldQty - consumedQty).clamp(0.0, double.infinity);
+            
+            final proportionRemaining = oldQty > 0 ? (newQty / oldQty) : 0.0;
+            final newConfidence = (pantryLine.quantityConfidence * proportionRemaining).clamp(0.0, 1.0);
+            
+            final updates = <String, dynamic>{
               'quantity.value': newQty,
+              'quantityConfidence': newConfidence,
               'lastUpdatedAt': FieldValue.serverTimestamp(),
-            });
+            };
+            
+            if (newQty <= 0 && newConfidence <= 0) {
+              updates['status'] = 'empty';
+            } else if (newConfidence >= 0.85) {
+               updates['status'] = 'in_stock';
+            } else {
+               updates['status'] = 'unsure';
+            }
+            
+            batch.update(lineRef, updates);
           } else {
-            // Units mismatch: Reduce confidence by 20%
-            batch.update(lineRef, {
-              'identityConfidence': (pantryLine.identityConfidence * 0.8).clamp(0.0, 1.0),
-              'quantityConfidence': (pantryLine.quantityConfidence * 0.8).clamp(0.0, 1.0),
+            final newQtyConf = (pantryLine.quantityConfidence * 0.8).clamp(0.0, 1.0);
+            final newIdConf = (pantryLine.identityConfidence * 0.8).clamp(0.0, 1.0);
+            
+            final updates = <String, dynamic>{
+              'identityConfidence': newIdConf,
+              'quantityConfidence': newQtyConf,
               'lastUpdatedAt': FieldValue.serverTimestamp(),
-            });
+            };
+
+            if (pantryLine.quantityValue <= 0 && newQtyConf <= 0) {
+              updates['status'] = 'empty';
+            } else if (newQtyConf < 0.85) {
+               updates['status'] = 'unsure';
+            }
+
+            batch.update(lineRef, updates);
           }
         }
       }
@@ -239,7 +359,19 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     await batch.commit();
 
-    state = const CookingState();
+    final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+    nextSessions.remove(recipeId);
+    
+    state = state.copyWith(
+      sessions: nextSessions,
+      activeRecipeId: state.activeRecipeId == recipeId 
+          ? (nextSessions.isNotEmpty ? nextSessions.keys.first : null)
+          : state.activeRecipeId,
+    );
+
+    if (nextSessions.isEmpty) {
+      ref.read(cookingPipVisibleProvider.notifier).state = false;
+    }
   }
 
   List<StepTimer> _createTimersForStep(Recipe recipe, int stepIndex) {
@@ -254,116 +386,249 @@ class CookingNotifier extends StateNotifier<CookingState> {
     }).toList();
   }
 
-  void toggleIngredient(String ingredientId) {
-    final next = Set<String>.from(state.checkedIngredients);
-    if (next.contains(ingredientId)) {
-      next.remove(ingredientId);
+  void toggleIngredient(String recipeId, String ingredientId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextChecked = Set<String>.from(session.checkedIngredients);
+    if (nextChecked.contains(ingredientId)) {
+      nextChecked.remove(ingredientId);
     } else {
-      next.add(ingredientId);
+      nextChecked.add(ingredientId);
     }
-    state = state.copyWith(checkedIngredients: next);
-    _persist();
+
+    final nextSession = session.copyWith(
+      checkedIngredients: nextChecked,
+      updatedAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _persist(recipeId);
   }
 
-  void nextStep() {
-    if (state.recipe == null) return;
-    if (state.currentStepIndex < state.recipe!.steps.length - 1) {
-      final nextIndex = state.currentStepIndex + 1;
-      state = state.copyWith(
+  void nextStep(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    if (session.currentStepIndex < session.recipe.steps.length - 1) {
+      final nextIndex = session.currentStepIndex + 1;
+      final nextSession = session.copyWith(
         currentStepIndex: nextIndex,
-        timers: _createTimersForStep(state.recipe!, nextIndex),
+        timers: _createTimersForStep(session.recipe, nextIndex),
+        updatedAt: DateTime.now(),
       );
-      _persist();
-    }
-  }
-
-  void previousStep() {
-    if (state.recipe == null) return;
-    if (state.currentStepIndex > 0) {
-      final prevIndex = state.currentStepIndex - 1;
       state = state.copyWith(
-        currentStepIndex: prevIndex,
-        timers: _createTimersForStep(state.recipe!, prevIndex),
+        sessions: {...state.sessions, recipeId: nextSession},
       );
-      _persist();
+      _persist(recipeId);
     }
   }
 
-  void toggleTimer(String timerId) {
-    state = state.copyWith(
-      timers: state.timers.map((t) {
-        if (t.id != timerId) return t;
-        return t.copyWith(isRunning: !t.isRunning);
-      }).toList(),
-    );
-    _persist();
+  void previousStep(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    if (session.currentStepIndex > 0) {
+      final prevIndex = session.currentStepIndex - 1;
+      final nextSession = session.copyWith(
+        currentStepIndex: prevIndex,
+        timers: _createTimersForStep(session.recipe, prevIndex),
+        updatedAt: DateTime.now(),
+      );
+      state = state.copyWith(
+        sessions: {...state.sessions, recipeId: nextSession},
+      );
+      _persist(recipeId);
+    }
   }
 
-  void setTimer(String timerId, int seconds) {
-    state = state.copyWith(
-      timers: state.timers.map((t) {
-        if (t.id != timerId) return t;
-        return t.copyWith(remaining: seconds);
-      }).toList(),
+  void toggleTimer(String recipeId, String timerId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextTimers = session.timers.map((t) {
+      if (t.id != timerId) return t;
+      final isStarting = !t.isRunning;
+      return t.copyWith(
+        isRunning: isStarting,
+        startTime: isStarting ? DateTime.now() : null,
+        remainingAtStart: isStarting ? t.remaining : null,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: DateTime.now(),
     );
-    _persist();
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _persist(recipeId);
   }
 
-  void resetTimer(String timerId) {
-    state = state.copyWith(
-      timers: state.timers.map((t) {
-        if (t.id != timerId) return t;
-        return t.copyWith(remaining: t.duration, isRunning: false);
-      }).toList(),
+  void setTimer(String recipeId, String timerId, int seconds) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextTimers = session.timers.map((t) {
+      if (t.id != timerId) return t;
+      return t.copyWith(
+        remaining: seconds,
+        remainingAtStart: t.isRunning ? seconds : t.remainingAtStart,
+        startTime: t.isRunning ? DateTime.now() : t.startTime,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: DateTime.now(),
     );
-    _persist();
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _persist(recipeId);
   }
 
-  Future<void> cancelCooking() async {
+  void resetTimer(String recipeId, String timerId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextTimers = session.timers.map((t) {
+      if (t.id != timerId) return t;
+      return t.copyWith(
+        remaining: t.duration,
+        isRunning: false,
+        startTime: null,
+        remainingAtStart: null,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _persist(recipeId);
+  }
+
+  Future<void> cancelCooking(String recipeId) async {
     final user = ref.read(authStateProvider).value;
-    final recipe = state.recipe;
     if (user == null) return;
 
     final batch = FirebaseFirestore.instance.batch();
-    batch.delete(FirebaseFirestore.instance.collection('active_cooking_sessions').doc(user.id));
+    batch.delete(FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('active_cooking_sessions')
+        .doc(recipeId));
 
-    if (recipe != null) {
-      final planDoc = FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.id)
-          .collection('cooking_plans')
-          .doc(recipe.id);
-      batch.delete(planDoc);
-      batch.update(FirebaseFirestore.instance.collection('recipes').doc(recipe.id), {
-        'plans.${user.id}': FieldValue.delete(),
-      });
-    }
+    final planDoc = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('cooking_plans')
+        .doc(recipeId);
+    batch.delete(planDoc);
+    batch.update(FirebaseFirestore.instance.collection('recipes').doc(recipeId), {
+      'plans.${user.id}': FieldValue.delete(),
+    });
 
     await batch.commit();
-    state = const CookingState();
+
+    final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+    nextSessions.remove(recipeId);
+    
+    state = state.copyWith(
+      sessions: nextSessions,
+      activeRecipeId: state.activeRecipeId == recipeId 
+          ? (nextSessions.isNotEmpty ? nextSessions.keys.first : null)
+          : state.activeRecipeId,
+    );
+
+    if (nextSessions.isEmpty) {
+      ref.read(cookingPipVisibleProvider.notifier).state = false;
+    }
   }
 
   void tick() {
-    if (state.timers.isEmpty || state.timers.every((t) => !t.isRunning)) return;
+    if (state.sessions.isEmpty) return;
 
-    state = state.copyWith(
-      timers: state.timers.map((t) {
-        if (t.isRunning && t.remaining > 0) {
-          return t.copyWith(remaining: t.remaining - 1);
-        } else if (t.remaining == 0) {
-          return t.copyWith(isRunning: false);
+    final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+    bool changed = false;
+
+    for (final entry in state.sessions.entries) {
+      final recipeId = entry.key;
+      final session = entry.value;
+
+      if (session.timers.isEmpty || session.timers.every((t) => !t.isRunning)) continue;
+
+      bool sessionAlarmTriggered = false;
+      final nextTimers = session.timers.map((t) {
+        if (t.isRunning) {
+          final nextRemaining = t.currentRemaining;
+          if (nextRemaining == 0 && t.remaining > 0) {
+            sessionAlarmTriggered = true;
+            return t.copyWith(remaining: 0, isRunning: false);
+          }
+          return t.copyWith(remaining: nextRemaining);
         }
         return t;
-      }).toList(),
+      }).toList();
+
+      nextSessions[recipeId] = session.copyWith(
+        timers: nextTimers,
+        alarmActive: session.alarmActive || sessionAlarmTriggered,
+      );
+      
+      if (sessionAlarmTriggered) {
+        ref.read(notificationServiceProvider).showLocalNotification(
+          title: 'Timer Finished!',
+          body: '${session.recipe.title}: A step is ready.',
+          channelId: 'cooking_alarms',
+          channelName: 'Cooking Alarms',
+          saveToHistory: true,
+          type: NotificationType.cooking,
+        );
+      }
+      changed = true;
+    }
+
+    if (changed) {
+      state = state.copyWith(sessions: nextSessions);
+    }
+  }
+
+  void dismissAlarm(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextSession = session.copyWith(
+      alarmActive: false,
+      updatedAt: DateTime.now(),
     );
-    // Note: We don't persist on every tick to avoid Firestore spam
-    // If we want high reliability, we could throttle persistence
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _persist(recipeId);
+  }
+
+  void setActiveSession(String recipeId) {
+    if (state.sessions.containsKey(recipeId)) {
+      state = state.copyWith(activeRecipeId: recipeId);
+    }
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
-    _sessionSubscription?.cancel();
+    _sessionsSubscription?.cancel();
     super.dispose();
   }
 }

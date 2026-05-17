@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:bumbu/features/activity/presentation/pages/notification_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/auth_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/landing_page.dart';
 import 'package:bumbu/features/auth/presentation/providers/auth_provider.dart';
@@ -80,6 +81,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.auth,
         builder: (context, state) => const AuthPage(),
+      ),
+      GoRoute(
+        path: RouteNames.notifications,
+        name: 'notifications',
+        builder: (context, state) => const NotificationPage(),
       ),
       GoRoute(
         path: RouteNames.recipeEditor,
@@ -243,6 +249,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return ChatRoomPage(
             roomId: extra['roomId'] as String,
             otherParticipantName: extra['otherParticipantName'] as String,
+            otherParticipantId: extra['otherParticipantId'] as String?,
           );
         },
       ),

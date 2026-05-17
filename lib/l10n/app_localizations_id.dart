@@ -754,6 +754,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryEmptyUncertain => 'Item yang tidak terlalu yakin stoknya akan muncul di sini.';
 
   @override
+  String get pantryEmptyOut => 'Item yang sudah habis akan muncul di sini.';
+
+  @override
+  String get dismissAlarm => 'Matikan Alarm';
+
+  @override
+  String get cancelCooking => 'Batal Masak?';
+
+  @override
+  String get cancelCookingProgressLost => 'Progres masakmu saat ini akan hilang.';
+
+  @override
+  String get confirm => 'Konfirmasi';
+
+  @override
   String get portionSize => 'Ukuran porsi';
 
   @override

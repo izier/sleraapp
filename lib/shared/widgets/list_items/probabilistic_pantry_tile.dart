@@ -34,21 +34,35 @@ class ProbabilisticPantryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isProbabilistic = confidence < 0.9;
     final t = AppLocalizations.of(context)!;
-    final statusColor = isProbabilistic ? AppColors.warning : AppColors.success;
+    
+    Color statusColor;
+    String statusLabel;
+    String subtitle;
+    IconData icon;
+
+    if (confidence < 0.1) {
+      statusColor = AppColors.error;
+      statusLabel = 'Out of stock';
+      subtitle = '0 remaining';
+      icon = CupertinoIcons.xmark_circle;
+    } else if (confidence < 0.9) {
+      statusColor = AppColors.warning;
+      statusLabel = t.pantryStatusUnsure;
+      subtitle = t.pantryUnsureSubtitle(amount);
+      icon = CupertinoIcons.question_circle;
+    } else {
+      statusColor = AppColors.success;
+      statusLabel = t.pantryStatusReady;
+      subtitle = amount;
+      icon = CupertinoIcons.archivebox;
+    }
 
     return IngredientStatusCard(
       title: name.capitalizeAll(),
-      subtitle: isProbabilistic
-          ? t.pantryUnsureSubtitle(amount)
-          : amount,
-      icon: isProbabilistic
-          ? CupertinoIcons.question_circle
-          : CupertinoIcons.archivebox,
-      statusLabel: isProbabilistic
-          ? t.pantryStatusUnsure
-          : t.pantryStatusReady,
+      subtitle: subtitle,
+      icon: icon,
+      statusLabel: statusLabel,
       statusColor: statusColor,
       onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : onTap,
       onLongPress: onLongPress,

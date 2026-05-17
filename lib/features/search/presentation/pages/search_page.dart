@@ -546,32 +546,11 @@ class _SearchUserTile extends ConsumerWidget {
                 ),
           ],
         ),
-        trailing: canFollow
-            ? followState?.when(
-                data: (isFollowing) => FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  ),
-                  onPressed: () => socialService.toggleFollow(
-                    followerId: currentUser.id,
-                    followingId: profile.id,
-                    currentlyFollowing: isFollowing,
-                  ),
-                  child: Text(isFollowing ? t.following : t.follow),
-                ),
-                error: (_, _) => const Icon(CupertinoIcons.clear, size: 16),
-                loading: () => const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: AppleSmallLoadingIndicator(),
-                ),
-              )
-            : Icon(
-                CupertinoIcons.chevron_forward,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
+        trailing: Icon(
+          CupertinoIcons.chevron_forward,
+          size: 16,
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        ),
       ),
     );
   }

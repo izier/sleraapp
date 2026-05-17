@@ -899,6 +899,8 @@ ThemeData get appDarkTheme {
       onSurfaceVariant: AppColors.textSecondaryDark,
       error: AppColors.error,
       onError: AppColors.textOnPrimary,
+      errorContainer: AppColors.primaryDarker,
+      onErrorContainer: AppColors.primaryLighter,
       outline: AppColors.dividerDark,
       outlineVariant: Color(0xFF2A2A2A),
       shadow: Color(0xFF000000),

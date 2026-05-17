@@ -28,7 +28,7 @@ RULES:
     - You MUST detect time keywords in both English (hours, mins, sec) and Indonesian (jam, menit, detik).
     - Example: "Boil 2 hours" or "Rebus 2 jam" → [7200]
     - Example: "Rest 15 mins" or "Diamkan 15 menit" → [900]
-    - Example: "Wait 2-3 mins" → [120] (use the lower bound)
+    - Example: "Wait 2-3 mins" or "Tunggu 2-3 menit" → [180] (always use the longest duration/upper bound for ranges)
     - If a step mentions multiple durations, include all.
     - If no duration is mentioned, return an empty array [].
 15. IMAGES: Find every single image URL for the main dish and every individual step.

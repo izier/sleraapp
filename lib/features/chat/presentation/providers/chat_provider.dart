@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
+import '../../../../features/activity/domain/entities/user_notification.dart';
 
 final chatRoomsProvider = StreamProvider<List<ChatRoom>>((ref) {
   final user = ref.watch(authStateProvider).value;
@@ -33,7 +37,7 @@ final chatRoomsProvider = StreamProvider<List<ChatRoom>>((ref) {
 });
 
 final chatMessagesProvider = StreamProvider.family<List<ChatMessage>, String>((ref, roomId) {
-  return FirebaseFirestore.instance
+  final messagesStream = FirebaseFirestore.instance
       .collection('chat_rooms')
       .doc(roomId)
       .collection('messages')
@@ -48,12 +52,18 @@ final chatMessagesProvider = StreamProvider.family<List<ChatMessage>, String>((r
         senderId: data['senderId'] ?? '',
         text: data['text'] ?? '',
         timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        isRead: data['isRead'] ?? false,
         recipeId: data['recipeId'],
         recipeTitle: data['recipeTitle'],
       );
     }).toList();
   });
+  
+  return messagesStream;
 });
+
+/// Tracks local message IDs that are currently being sent to Firestore.
+final sendingMessageIdsProvider = StateProvider<Set<String>>((ref) => {});
 
 class ChatController {
   const ChatController(this._ref);
@@ -68,31 +78,61 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final batch = FirebaseFirestore.instance.batch();
-    
     final messageRef = FirebaseFirestore.instance
         .collection('chat_rooms')
         .doc(roomId)
         .collection('messages')
         .doc();
+    
+    final tempId = messageRef.id;
+    
+    // Add to sending state
+    _ref.read(sendingMessageIdsProvider.notifier).update((state) => {...state, tempId});
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    try {
+      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
 
-    final payload = {
-      'senderId': user.id,
-      'text': text,
-      'timestamp': FieldValue.serverTimestamp(),
-      'recipeId': recipeId,
-      'recipeTitle': recipeTitle,
-    };
+      final payload = {
+        'senderId': user.id,
+        'text': text,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'recipeId': recipeId,
+        'recipeTitle': recipeTitle,
+      };
 
-    batch.set(messageRef, payload);
-    batch.update(roomRef, {
-      'lastMessage': text,
-      'lastMessageTime': FieldValue.serverTimestamp(),
-    });
+      await messageRef.set(payload);
 
-    await batch.commit();
+      // Get recipient ID for notification
+      final roomDoc = await roomRef.get();
+      final participants = List<String>.from(roomDoc.data()?['participantIds'] ?? []);
+      final recipientId = participants.firstWhere((id) => id != user.id, orElse: () => '');
+      
+      if (recipientId.isNotEmpty) {
+        // Logic to trigger notification on recipient side would usually be a Cloud Function
+        // but for this task I'll save a notification doc for them directly.
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': recipientId,
+          'title': 'New message from ${user.displayName.isNotEmpty ? user.displayName : user.username}',
+          'body': text,
+          'type': NotificationType.chat.name,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+          'metadata': {
+            'roomId': roomId,
+            'senderId': user.id,
+          },
+        });
+      }
+
+      await roomRef.update({
+        'lastMessage': text,
+        'lastMessageTime': FieldValue.serverTimestamp(),
+      });
+    } finally {
+      // Remove from sending state
+      _ref.read(sendingMessageIdsProvider.notifier).update((state) => {...state}..remove(tempId));
+    }
   }
 
   Future<String> getOrCreateRoom(String otherUserId, String otherUserName) async {
@@ -123,6 +163,27 @@ class ChatController {
     });
 
     return docRef.id;
+  }
+
+  Future<void> markAsRead(String roomId) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final unreadMessages = await FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId)
+        .collection('messages')
+        .where('senderId', isNotEqualTo: user.id)
+        .where('isRead', isEqualTo: false)
+        .get();
+
+    if (unreadMessages.docs.isEmpty) return;
+
+    final batch = FirebaseFirestore.instance.batch();
+    for (final doc in unreadMessages.docs) {
+      batch.update(doc.reference, {'isRead': true});
+    }
+    await batch.commit();
   }
 }
 

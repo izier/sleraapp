@@ -36,6 +36,7 @@ class RecipeImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final radius = borderRadius ?? AppRadius.cardRadius;
+    final hasUrl = url != null && url!.trim().isNotEmpty;
 
     Widget placeholder = Container(
       width: width,
@@ -52,12 +53,13 @@ class RecipeImage extends StatelessWidget {
             color: theme.colorScheme.primary.withValues(alpha: 0.2),
             size: (width ?? 40) * 0.4,
           ),
-          const AppleLoadingIndicator(size: 20),
+          if (hasUrl)
+            const AppleLoadingIndicator(size: 20),
         ],
       ),
     );
 
-    if (url == null || url!.trim().isEmpty) {
+    if (!hasUrl) {
       return placeholder;
     }
 

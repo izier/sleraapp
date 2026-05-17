@@ -19,8 +19,10 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
+import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/entities/recipe_rating.dart';
 import '../../domain/entities/step.dart';
 import '../providers/recipe_provider.dart';
 import '../widgets/rating_list_sheet.dart';
@@ -312,13 +314,17 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         if (plan?.type == 'cooking') {
                           return _AppBarAction(
                             icon: const Icon(CupertinoIcons.play_circle_fill, color: AppColors.secondary),
-                            onPressed: () => context.push(RouteNames.cooking, extra: displayRecipe),
+                            onPressed: () {
+                              ref.read(cookingProvider.notifier).startCooking(displayRecipe);
+                              context.push(RouteNames.cooking, extra: displayRecipe);
+                            },
                           );
                         }
                         return _AppBarAction(
                           icon: const Icon(CupertinoIcons.flame),
                           onPressed: () {
                             ref.read(socialActionsProvider.notifier).togglePlan(recipe.id, false, type: 'cooking');
+                            ref.read(cookingProvider.notifier).startCooking(displayRecipe);
                             context.push(RouteNames.cooking, extra: displayRecipe);
                           },
                         );
@@ -329,6 +335,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       icon: const Icon(CupertinoIcons.flame),
                       onPressed: () {
                         ref.read(socialActionsProvider.notifier).togglePlan(recipe.id, false, type: 'cooking');
+                        ref.read(cookingProvider.notifier).startCooking(displayRecipe);
                         context.push(RouteNames.cooking, extra: displayRecipe);
                       },
                     ),
@@ -499,7 +506,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       ],
 
                       _SocialInteractionRow(recipe: recipe),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
+                      _CookRatingsSection(recipeId: recipe.id),
+                      const SizedBox(height: AppSpacing.md),
 
                       Row(
                         children: [
@@ -624,14 +633,48 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                           children: [
                             ref.watch(pantryLinesProvider).when(
                               data: (pantry) {
-                                final pantryNames = pantry.map((e) => e.displayName.toLowerCase()).toSet();
+                                final Map<String, ({String status, String label})> statusMap = {};
+                                for (final line in pantry) {
+                                  final name = line.displayName.toLowerCase();
+                                  final conf = line.effectiveConfidence;
+                                  
+                                  String status = 'empty';
+                                  String label = t.pantryStatusOut;
+                                  
+                                  if (conf >= 0.5) {
+                                    status = 'in_stock';
+                                    label = t.inStock;
+                                  } else if (conf > 0) {
+                                    status = 'unsure';
+                                    label = t.pantryStatusUnsure;
+                                  }
+                                  
+                                  statusMap[name] = (status: status, label: label);
+                                }
+                                
                                 return Column(
                                   children: displayRecipe.ingredients.map((ing) {
                                     final name = ing.name.toLowerCase();
-                                    final isInStock = pantryNames.any((p) => p.contains(name) || name.contains(p));
+                                    
+                                    String? itemStatus;
+                                    String? statusLabel;
+
+                                    for (final entry in statusMap.entries) {
+                                      if (entry.key.contains(name) || name.contains(entry.key)) {
+                                        // Prefer better status if multiple matches
+                                        if (itemStatus == null || 
+                                           (entry.value.status == 'in_stock') ||
+                                           (entry.value.status == 'unsure' && itemStatus == 'empty')) {
+                                          itemStatus = entry.value.status;
+                                          statusLabel = entry.value.label;
+                                        }
+                                      }
+                                    }
+
                                     return _IngredientListItem(
                                       ingredient: ing,
-                                      isInStock: isInStock,
+                                      status: itemStatus,
+                                      statusLabel: statusLabel,
                                       onTap: () => _showIngredientAlternatives(ing),
                                     );
                                   }).toList(),
@@ -754,7 +797,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
                         child: Text(t.delete),
                       ),
                     ],
@@ -1028,8 +1070,8 @@ class _StepItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -1127,14 +1169,23 @@ class _DetailTagChip extends StatelessWidget {
 }
 
 class _IngredientListItem extends StatelessWidget {
-  const _IngredientListItem({required this.ingredient, this.isInStock, this.onTap});
+  const _IngredientListItem({required this.ingredient, this.status, this.statusLabel, this.onTap});
   final Ingredient ingredient;
-  final bool? isInStock;
+  final String? status;
+  final String? statusLabel;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final color = status == 'in_stock' 
+        ? AppColors.success 
+        : (status == 'unsure' ? Colors.orange : theme.colorScheme.outline);
+        
+    final icon = status == 'in_stock' 
+        ? CupertinoIcons.checkmark_circle_fill 
+        : (status == 'unsure' ? CupertinoIcons.question_circle : CupertinoIcons.circle);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
@@ -1145,9 +1196,9 @@ class _IngredientListItem extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                isInStock == true ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+                icon,
                 size: 18,
-                color: isInStock == true ? AppColors.success : theme.colorScheme.outline,
+                color: color,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -1157,7 +1208,7 @@ class _IngredientListItem extends StatelessWidget {
                     Text(
                       ingredient.displayName,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: isInStock == true ? FontWeight.w500 : null,
+                        fontWeight: status == 'in_stock' ? FontWeight.w500 : null,
                       ),
                     ),
                     if (ingredient.note != null)
@@ -1168,16 +1219,16 @@ class _IngredientListItem extends StatelessWidget {
                   ],
                 ),
               ),
-              if (isInStock == true)
+              if (statusLabel != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.1),
+                    color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                   child: Text(
-                    AppLocalizations.of(context)!.inStock,
-                    style: const TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.bold),
+                    statusLabel!,
+                    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
                   ),
                 ),
             ],
@@ -1454,18 +1505,11 @@ class _SocialInteractionRow extends ConsumerWidget {
               leading: const Icon(CupertinoIcons.flame, color: AppColors.error),
               title: Text(t.activeCooking),
               onTap: () async {
+                ref.read(cookingProvider.notifier).startCooking(recipe);
                 await social.togglePlan(recipe.id, false, type: 'cooking');
                 if (context.mounted) {
                   Navigator.pop(context);
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(t.movedToActiveCooking),
-                      action: SnackBarAction(
-                        label: t.tapToView,
-                        onPressed: () => router.go(RouteNames.activity),
-                      ),
-                    ),
-                  );
+                  router.push(RouteNames.cooking, extra: recipe);
                 }
               },
             ),
@@ -1819,6 +1863,129 @@ class _CollapsableDescriptionState extends State<_CollapsableDescription> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CookRatingsSection extends StatelessWidget {
+  const _CookRatingsSection({required this.recipeId});
+  final String recipeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('recipe_ratings')
+          .where('recipeId', isEqualTo: recipeId)
+          .orderBy('createdAt', descending: true)
+          .limit(3)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final docs = snapshot.data!.docs;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Cook Ratings',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => RatingListSheet.show(context, recipeId),
+                  child: const Text('View All'),
+                ),
+              ],
+            ),
+            SizedBox(
+              height: 120,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final rating = RecipeRating.fromMap(docs[index].id, docs[index].data());
+                  return Container(
+                    width: 200,
+                    margin: const EdgeInsets.only(right: AppSpacing.md),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            UserAvatar(url: rating.avatarUrl, radius: 10),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                rating.username,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            Row(
+                              children: List.generate(5, (i) {
+                                return Icon(
+                                  i < rating.rating ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                                  size: 10,
+                                  color: i < rating.rating ? AppColors.star : theme.colorScheme.outline,
+                                );
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (rating.comment.isNotEmpty)
+                                  Text(
+                                    rating.comment,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                if (rating.notes != null && rating.notes!.isNotEmpty) ...[
+                                  if (rating.comment.isNotEmpty) const SizedBox(height: 4),
+                                  Text(
+                                    'Notes: ${rating.notes!}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const Divider(),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+        );
+      },
     );
   }
 }

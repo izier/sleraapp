@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/user_profile.dart';
+import '../../../activity/domain/entities/user_notification.dart';
 
 /// Searchable public profiles (`users_public`). Private data stays in `users`.
 final userProfilesProvider = FutureProvider<List<UserProfile>>((ref) async {
@@ -67,6 +68,22 @@ class SocialService {
       'followerId': followerId,
       'followingId': followingId,
       'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    // Item 6: Notification for follow
+    final followerDoc = await FirebaseFirestore.instance.collection('users_public').doc(followerId).get();
+    final followerName = followerDoc.data()?['displayName'] ?? followerDoc.data()?['username'] ?? 'Someone';
+
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'userId': followingId,
+      'title': 'New Follower!',
+      'body': '$followerName started following you.',
+      'type': NotificationType.system.name,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': false,
+      'metadata': {
+        'followerId': followerId,
+      },
     });
   }
 

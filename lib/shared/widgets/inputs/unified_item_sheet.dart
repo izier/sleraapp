@@ -371,27 +371,43 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 children: [
                   Text(t.unit, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 4),
-                  PopupMenuButton<String>(
-                    initialValue: _unit,
-                    onSelected: (v) => setState(() => _unit = v),
-                    itemBuilder: (context) => widget.unitOptions
-                        .map((u) => PopupMenuItem(value: u, child: Text(unitLabel(t, u))))
-                        .toList(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: theme.colorScheme.outlineVariant),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(unitLabel(t, _unit)),
-                          const Icon(CupertinoIcons.chevron_down, size: 14),
-                        ],
-                      ),
-                    ),
+                  SearchAnchor(
+                    builder: (context, controller) {
+                      return InkWell(
+                        onTap: () => controller.openView(),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(color: theme.colorScheme.outlineVariant),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(unitLabel(t, _unit)),
+                              const Icon(CupertinoIcons.chevron_down, size: 14),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    suggestionsBuilder: (context, controller) {
+                      final query = controller.text.toLowerCase();
+                      final filtered = widget.unitOptions.where((u) {
+                        final label = unitLabel(t, u).toLowerCase();
+                        return u.toLowerCase().contains(query) || label.contains(query);
+                      }).toList();
+
+                      return filtered.map((u) => ListTile(
+                        title: Text(unitLabel(t, u)),
+                        subtitle: Text(u, style: theme.textTheme.labelSmall),
+                        onTap: () {
+                          setState(() => _unit = u);
+                          controller.closeView(u);
+                        },
+                      ));
+                    },
                   ),
                 ],
               ),
@@ -409,7 +425,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         Text(t.pantryGroupStatus, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),
         DropdownButtonFormField<double>(
-          value: _status,
+          initialValue: _status,
           items: [
             DropdownMenuItem(value: 1.0, child: Text(t.pantryStatusReady)),
             DropdownMenuItem(value: 0.5, child: Text(t.pantryStatusUnsure)),
@@ -451,7 +467,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         Text(t.pantryGroupCategory, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),
         DropdownButtonFormField<String>(
-          value: _category,
+          initialValue: _category,
           items: categories.map((c) => DropdownMenuItem(value: c, child: Text(_getCategoryLabel(c, t)))).toList(),
           onChanged: (v) {
             if (v != null) setState(() => _category = v);
@@ -470,7 +486,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         Text(t.pantryGroupStorage, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),
         DropdownButtonFormField<String>(
-          value: _storageType,
+          initialValue: _storageType,
           items: storageTypes.map((s) => DropdownMenuItem(value: s, child: Text(_getStorageLabel(s, t)))).toList(),
           onChanged: (v) {
             if (v != null) setState(() => _storageType = v);

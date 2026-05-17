@@ -32,6 +32,7 @@ abstract final class PantryLineFirestoreMapper {
       'shelfLifeDays': line.shelfLifeDays,
       'lastEventAt': Timestamp.fromDate(line.lastEventAt.toUtc()),
       'lastUpdatedAt': Timestamp.fromDate(line.lastUpdatedAt.toUtc()),
+      'status': line.status,
       'schemaVersion': line.schemaVersion,
     };
   }
@@ -75,6 +76,7 @@ abstract final class PantryLineFirestoreMapper {
       shelfLifeDays: (d['shelfLifeDays'] as num?)?.toInt() ?? 30,
       lastEventAt: readTs(d['lastEventAt']),
       lastUpdatedAt: readTs(d['lastUpdatedAt']),
+      status: d['status'] as String?,
       schemaVersion: (d['schemaVersion'] as num?)?.toInt() ?? 1,
     );
   }

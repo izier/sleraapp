@@ -9,6 +9,8 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/recipe_rating.dart';
 
 class RatingListSheet extends ConsumerWidget {
@@ -78,12 +80,35 @@ class RatingListSheet extends ConsumerWidget {
                   return Center(child: Text('No ratings yet.', style: theme.textTheme.bodyLarge));
                 }
 
+                // Item 8: Prioritize my ratings and followed user ratings
+                final user = ref.read(authStateProvider).value;
+                final following = ref.watch(followingProvider(user?.id ?? '')).value ?? [];
+                final followingIds = following.map((f) => f.id).toSet();
+
+                final sortedRatings = List<RecipeRating>.from(ratings);
+                sortedRatings.sort((a, b) {
+                  // 1. My ratings first
+                  if (user != null) {
+                    if (a.userId == user.id && b.userId != user.id) return -1;
+                    if (b.userId == user.id && a.userId != user.id) return 1;
+                  }
+                  
+                  // 2. Followed users next
+                  final aFollowed = followingIds.contains(a.userId);
+                  final bFollowed = followingIds.contains(b.userId);
+                  if (aFollowed && !bFollowed) return -1;
+                  if (bFollowed && !aFollowed) return 1;
+                  
+                  // 3. Then by date (already sorted by query, but sort is stable)
+                  return 0;
+                });
+
                 return ListView.builder(
                   controller: scrollController,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  itemCount: ratings.length,
+                  itemCount: sortedRatings.length,
                   itemBuilder: (context, index) {
-                    final rating = ratings[index];
+                    final rating = sortedRatings[index];
                     return _RatingItem(rating: rating);
                   },
                 );
@@ -166,6 +191,44 @@ class _RatingItem extends StatelessWidget {
                   Text(
                     rating.comment,
                     style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14),
+                  ),
+                ],
+                if (rating.notes != null && rating.notes!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(CupertinoIcons.pencil_outline, size: 12, color: theme.colorScheme.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Notes',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          rating.notes!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 if (rating.imageUrls.isNotEmpty) ...[

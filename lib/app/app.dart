@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../l10n/app_localizations.dart';
+import '../features/pantry/presentation/providers/pantry_providers.dart';
+import '../services/firebase/notification_service.dart';
 import '../shared/providers/app_settings_provider.dart';
 import '../services/sharing/shared_recipe_intent_provider.dart';
 import '../features/cooking/presentation/widgets/cooking_pip_overlay.dart';
@@ -10,11 +12,33 @@ import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 
-class BumbuApp extends ConsumerWidget {
+class BumbuApp extends ConsumerStatefulWidget {
   const BumbuApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BumbuApp> createState() => _BumbuAppState();
+}
+
+class _BumbuAppState extends ConsumerState<BumbuApp> {
+  @override
+  void initState() {
+    super.initState();
+    _initNotifications();
+  }
+
+  void _initNotifications() async {
+    await ref.read(notificationServiceProvider).init();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Item 7: Check for expiring items when pantry updates
+    ref.listen(pantryLinesProvider, (previous, next) {
+      next.whenData((lines) {
+        ref.read(notificationServiceProvider).checkExpiringItems(lines);
+      });
+    });
+
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(

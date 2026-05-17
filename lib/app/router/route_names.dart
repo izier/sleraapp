@@ -18,6 +18,7 @@ class RouteNames {
 
   /// Full-screen search (recipes + people).
   static const search = '/search';
+  static const notifications = '/notifications';
 
   // Home
   static const recipeDetail = '/recipe';

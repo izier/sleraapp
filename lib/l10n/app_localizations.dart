@@ -1370,7 +1370,7 @@ abstract class AppLocalizations {
   /// No description provided for @pantryStatusOut.
   ///
   /// In en, this message translates to:
-  /// **'Out'**
+  /// **'Empty'**
   String get pantryStatusOut;
 
   /// No description provided for @pantryConfirmAvailability.
@@ -1528,6 +1528,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When we are less sure, items will show up here.'**
   String get pantryEmptyUncertain;
+
+  /// No description provided for @pantryEmptyOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Items you are out of will appear here.'**
+  String get pantryEmptyOut;
+
+  /// No description provided for @dismissAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss Alarm'**
+  String get dismissAlarm;
+
+  /// No description provided for @cancelCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Cooking?'**
+  String get cancelCooking;
+
+  /// No description provided for @cancelCookingProgressLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current progress will be lost.'**
+  String get cancelCookingProgressLost;
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
 
   /// No description provided for @portionSize.
   ///

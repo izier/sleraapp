@@ -4,6 +4,8 @@ class ChatMessage {
     required this.senderId,
     required this.text,
     required this.timestamp,
+    this.isRead = false,
+    this.isSending = false,
     this.recipeId,
     this.recipeTitle,
   });
@@ -12,6 +14,8 @@ class ChatMessage {
   final String senderId;
   final String text;
   final DateTime timestamp;
+  final bool isRead;
+  final bool isSending;
   final String? recipeId;
   final String? recipeTitle;
 }

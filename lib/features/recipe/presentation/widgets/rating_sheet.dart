@@ -13,7 +13,6 @@ import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../domain/entities/recipe_rating.dart';
-import '../../../social/presentation/providers/social_actions_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class RatingSheet extends ConsumerStatefulWidget {
@@ -215,13 +214,6 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                 );
                 
                 await FirebaseFirestore.instance.collection('recipe_ratings').add(rating.toMap());
-                
-                // Also post a comment if description is provided
-                if (_commentController.text.isNotEmpty) {
-                  final ratingStar = _rating != null ? '${'⭐' * _rating!} ' : '';
-                  final ratingText = '$ratingStar${_commentController.text}';
-                  await ref.read(socialActionsProvider.notifier).postComment(widget.recipeId, ratingText);
-                }
                 
                 if (context.mounted) Navigator.pop(context);
               } catch (e) {

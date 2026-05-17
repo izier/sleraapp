@@ -83,7 +83,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             username: data?['username']?.toString() ?? '',
             displayName:
                 data?['displayName']?.toString() ?? user.displayName ?? '',
-            avatarUrl: data?['avatarUrl']?.toString() ?? user.photoURL,
+            avatarUrl: data?['avatarUrl']?.toString(),
             dailyAiUsage: usage,
             lastQuotaReset: lastReset,
           );
@@ -159,7 +159,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         email: user.email ?? '',
         username: data?['username']?.toString() ?? '',
         displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
-        avatarUrl: data?['avatarUrl']?.toString() ?? user.photoURL,
+        avatarUrl: data?['avatarUrl']?.toString(),
         dailyAiUsage: data?['dailyAiUsage'] is int ? data!['dailyAiUsage'] as int : 0,
         lastQuotaReset: _dateTimeFromAny(data?['lastQuotaReset']),
       );

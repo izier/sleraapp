@@ -24,6 +24,7 @@ class PantryLine extends Equatable {
     this.shelfLifeDays = 30,
     required this.lastEventAt,
     required this.lastUpdatedAt,
+    this.status,
     this.schemaVersion = 1,
   });
 
@@ -53,6 +54,7 @@ class PantryLine extends Equatable {
       shelfLifeDays: (map['shelfLifeDays'] as num?)?.toInt() ?? 30,
       lastEventAt: map['lastEventAt'] != null ? DateTime.parse(map['lastEventAt'] as String).toLocal() : DateTime.now(),
       lastUpdatedAt: map['lastUpdatedAt'] != null ? DateTime.parse(map['lastUpdatedAt'] as String).toLocal() : DateTime.now(),
+      status: map['status'] as String?,
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
     );
   }
@@ -76,17 +78,24 @@ class PantryLine extends Equatable {
   final int shelfLifeDays;
   final DateTime lastEventAt;
   final DateTime lastUpdatedAt;
+  final String? status;
   final int schemaVersion;
 
   double get effectiveConfidence {
-    if (quantityValue <= 0) return 0.0; // Task 10: 0 pcs should be considered out
-    if (quantityConfidence < 0.9) return quantityConfidence; // Manually or previously low
+    if (quantityValue <= 0) return 0.0;
+    
+    // Task 5: Lower confidence rating requirement
+    // 0.0: Empty
+    // 0.01 - 0.49: Unsure
+    // 0.50 - 1.0: In Stock
+    
+    if (quantityConfidence < 0.5) return quantityConfidence;
 
     final age = DateTime.now().difference(lastUpdatedAt).inDays;
     if (age >= shelfLifeDays) {
-      return 0.5; // "Might be out"
+      return 0.4; // Lowered to be in "Unsure" range (< 0.5)
     } else if (age >= shelfLifeDays * 0.7) {
-      return 0.8; // "Confidence dropping"
+      return 0.45; // Lowered to be in "Unsure" range (< 0.5)
     }
     return quantityConfidence;
   }
@@ -108,6 +117,7 @@ class PantryLine extends Equatable {
     int? shelfLifeDays,
     DateTime? lastEventAt,
     DateTime? lastUpdatedAt,
+    String? status,
   }) {
     return PantryLine(
       id: id,
@@ -129,6 +139,7 @@ class PantryLine extends Equatable {
       shelfLifeDays: shelfLifeDays ?? this.shelfLifeDays,
       lastEventAt: lastEventAt ?? this.lastEventAt,
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
+      status: status ?? this.status,
       schemaVersion: schemaVersion,
     );
   }
@@ -159,6 +170,7 @@ class PantryLine extends Equatable {
         'shelfLifeDays': shelfLifeDays,
         'lastEventAt': lastEventAt.toUtc().toIso8601String(),
         'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
+        'status': status,
         'schemaVersion': schemaVersion,
       };
 

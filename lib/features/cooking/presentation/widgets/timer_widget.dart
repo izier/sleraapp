@@ -7,7 +7,8 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class CookingTimer extends ConsumerStatefulWidget {
-  const CookingTimer({super.key});
+  const CookingTimer({super.key, required this.recipeId});
+  final String recipeId;
 
   @override
   ConsumerState<CookingTimer> createState() => _CookingTimerState();
@@ -17,23 +18,36 @@ class _CookingTimerState extends ConsumerState<CookingTimer> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(cookingProvider);
+    final session = state.sessions[widget.recipeId];
     final t = AppLocalizations.of(context)!;
     
-    if (state.timers.isEmpty) {
+    if (session == null || session.timers.isEmpty) {
       return const SizedBox.shrink();
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: state.timers.map((timer) => _IndividualTimer(timer: timer, t: t)).toList(),
+      children: session.timers.map((timer) => _IndividualTimer(
+        recipeId: widget.recipeId, 
+        timer: timer, 
+        t: t,
+        isAlarmActive: session.alarmActive,
+      )).toList(),
     );
   }
 }
 
 class _IndividualTimer extends ConsumerWidget {
-  const _IndividualTimer({required this.timer, required this.t});
+  const _IndividualTimer({
+    required this.recipeId, 
+    required this.timer, 
+    required this.t,
+    required this.isAlarmActive,
+  });
+  final String recipeId;
   final StepTimer timer;
   final AppLocalizations t;
+  final bool isAlarmActive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,20 +55,31 @@ class _IndividualTimer extends ConsumerWidget {
     final minutes = (timer.remaining / 60).floor();
     final seconds = timer.remaining % 60;
     final timeStr = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    
+    final isTriggered = isAlarmActive && timer.remaining == 0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
+          color: isTriggered 
+              ? theme.colorScheme.errorContainer 
+              : theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+          border: Border.all(
+            color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary.withValues(alpha: 0.2),
+            width: isTriggered ? 2 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(CupertinoIcons.timer, color: theme.colorScheme.primary, size: 20),
+            Icon(
+              isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer, 
+              color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary, 
+              size: 20,
+            ),
             const SizedBox(width: AppSpacing.md),
             GestureDetector(
               onTap: () => _showCustomTimerDialog(context, ref),
@@ -63,25 +88,33 @@ class _IndividualTimer extends ConsumerWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
+                  color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
-            IconButton.filledTonal(
-              visualDensity: VisualDensity.compact,
-              onPressed: () => ref.read(cookingProvider.notifier).toggleTimer(timer.id),
-              icon: Icon(
-                timer.isRunning ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                size: 18,
+            if (isTriggered)
+              FilledButton.icon(
+                onPressed: () => ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
+                icon: const Icon(CupertinoIcons.bell_slash, size: 16),
+                label: Text(t.dismissAlarm),
+              )
+            else ...[
+              IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => ref.read(cookingProvider.notifier).toggleTimer(recipeId, timer.id),
+                icon: Icon(
+                  timer.isRunning ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                  size: 18,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () => ref.read(cookingProvider.notifier).resetTimer(timer.id),
-              icon: const Icon(CupertinoIcons.refresh, size: 18),
-            ),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => ref.read(cookingProvider.notifier).resetTimer(recipeId, timer.id),
+                icon: const Icon(CupertinoIcons.refresh, size: 18),
+              ),
+            ],
           ],
         ),
       ),
@@ -89,33 +122,85 @@ class _IndividualTimer extends ConsumerWidget {
   }
 
   void _showCustomTimerDialog(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController(text: '${(timer.remaining / 60).floor()}');
+    int h = (timer.remaining / 3600).floor();
+    int m = (timer.remaining % 3600 / 60).floor();
+    int s = timer.remaining % 60;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.customTimer),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: t.minutes,
-            suffixText: 'min',
+        content: SizedBox(
+          height: 150,
+          child: Row(
+            children: [
+              _TimerColumn(
+                initialItem: h,
+                itemCount: 24,
+                label: 'h',
+                onSelectedItemChanged: (v) => h = v,
+              ),
+              _TimerColumn(
+                initialItem: m,
+                itemCount: 60,
+                label: 'm',
+                onSelectedItemChanged: (v) => m = v,
+              ),
+              _TimerColumn(
+                initialItem: s,
+                itemCount: 60,
+                label: 's',
+                onSelectedItemChanged: (v) => s = v,
+              ),
+            ],
           ),
-          autofocus: true,
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
           TextButton(
             onPressed: () {
-              final mins = int.tryParse(controller.text);
-              if (mins != null && mins >= 0) {
-                ref.read(cookingProvider.notifier).setTimer(timer.id, mins * 60);
-              }
+              final totalSeconds = (h * 3600) + (m * 60) + s;
+              ref.read(cookingProvider.notifier).setTimer(recipeId, timer.id, totalSeconds);
               Navigator.pop(context);
             },
             child: Text(t.save),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TimerColumn extends StatelessWidget {
+  const _TimerColumn({
+    required this.initialItem,
+    required this.itemCount,
+    required this.label,
+    required this.onSelectedItemChanged,
+  });
+  final int initialItem;
+  final int itemCount;
+  final String label;
+  final ValueChanged<int> onSelectedItemChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: CupertinoPicker.builder(
+        scrollController: FixedExtentScrollController(initialItem: initialItem),
+        itemExtent: 36,
+        magnification: 1.08,
+        useMagnifier: true,
+        onSelectedItemChanged: onSelectedItemChanged,
+        childCount: itemCount,
+        itemBuilder: (context, index) {
+          return Center(
+            child: Text(
+              '$index $label',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          );
+        },
       ),
     );
   }

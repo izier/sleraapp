@@ -244,6 +244,11 @@
   "pantryScanComingSoon": "Fitur scan segera hadir",
   "pantryEmptyInStock": "Tambah item di atas untuk mulai pantau stok dapurmu.",
   "pantryEmptyUncertain": "Item yang tidak terlalu yakin stoknya akan muncul di sini.",
+  "pantryEmptyOut": "Item yang sudah habis akan muncul di sini.",
+  "dismissAlarm": "Matikan Alarm",
+  "cancelCooking": "Batal Masak?",
+  "cancelCookingProgressLost": "Progres masakmu saat ini akan hilang.",
+  "confirm": "Konfirmasi",
 
   "portionSize": "Ukuran porsi",
   "notes": "Catatan",

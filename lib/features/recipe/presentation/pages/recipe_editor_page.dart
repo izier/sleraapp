@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -317,10 +316,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.md),
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
                   onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
                   child: isSaving
                       ? const SizedBox.square(

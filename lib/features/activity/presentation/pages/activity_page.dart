@@ -5,10 +5,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../providers/activity_provider.dart';
@@ -340,28 +342,35 @@ class _ShoppingHistoryCard extends ConsumerWidget {
   }
 }
 
-class _CookingHistoryCard extends StatelessWidget {
+class _CookingHistoryCard extends ConsumerWidget {
   const _CookingHistoryCard({required this.item});
   final Map<String, dynamic> item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final title = item['recipeTitle'] ?? t.recipe;
+    final recipeId = item['recipeId'];
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ListTile(
-        leading: const Icon(CupertinoIcons.flame),
-        title: Text('${t.cookingHistory}: $title'),
-        subtitle: Text(_formatDate(item['completedAt'])),
-        trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-        onTap: () {
-          final recipeId = item['recipeId'];
-          if (recipeId != null) {
-            context.push(RouteNames.recipeDetailPath(recipeId));
-          }
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            leading: const Icon(CupertinoIcons.flame),
+            title: Text('${t.cookingHistory}: $title'),
+            subtitle: Text(_formatDate(item['completedAt'])),
+            trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+            onTap: () {
+              if (recipeId != null) {
+                context.push(RouteNames.recipeDetailPath(recipeId));
+              }
+            },
+          ),
+          if (recipeId != null)
+            _LatestNoteView(recipeId: recipeId),
+        ],
       ),
     );
   }
@@ -374,5 +383,63 @@ class _CookingHistoryCard extends StatelessWidget {
       return '${d.day}/${d.month}/${d.year} • $h:$m';
     }
     return '';
+  }
+}
+
+class _LatestNoteView extends ConsumerWidget {
+  const _LatestNoteView({required this.recipeId});
+  final String recipeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final user = ref.watch(authStateProvider).value;
+    if (user == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('recipe_ratings')
+          .where('recipeId', isEqualTo: recipeId)
+          .where('userId', isEqualTo: user.id)
+          .orderBy('createdAt', descending: true)
+          .limit(1)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        if (docs.isEmpty) return const SizedBox.shrink();
+        
+        final notes = docs.first.data()['notes'] as String?;
+        if (notes == null || notes.isEmpty) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl + 32, 0, AppSpacing.md, AppSpacing.md),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(CupertinoIcons.pencil_outline, size: 12, color: theme.colorScheme.primary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    notes,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

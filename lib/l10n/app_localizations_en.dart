@@ -669,7 +669,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryStatusUnsure => 'Unsure';
 
   @override
-  String get pantryStatusOut => 'Out';
+  String get pantryStatusOut => 'Empty';
 
   @override
   String get pantryConfirmAvailability => 'Confirm availability';
@@ -752,6 +752,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pantryEmptyUncertain => 'When we are less sure, items will show up here.';
+
+  @override
+  String get pantryEmptyOut => 'Items you are out of will appear here.';
+
+  @override
+  String get dismissAlarm => 'Dismiss Alarm';
+
+  @override
+  String get cancelCooking => 'Cancel Cooking?';
+
+  @override
+  String get cancelCookingProgressLost => 'Your current progress will be lost.';
+
+  @override
+  String get confirm => 'Confirm';
 
   @override
   String get portionSize => 'Portion size';

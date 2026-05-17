@@ -256,7 +256,6 @@ class _UserRecipeMenuButton extends ConsumerWidget {
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Recipe recipe) async {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     
     final confirmed = await showDialog<bool>(
       context: context,
@@ -267,7 +266,6 @@ class _UserRecipeMenuButton extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
             child: Text(t.delete),
           ),
         ],

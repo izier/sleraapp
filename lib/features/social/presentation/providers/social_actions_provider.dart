@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../activity/domain/entities/user_notification.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 
@@ -24,6 +25,26 @@ class SocialActionsNotifier extends Notifier<void> {
         'likesCount': FieldValue.increment(1),
         'likes.${user.id}': true,
       });
+
+      // Item 6: Notification for like
+      final recipeDoc = await doc.get();
+      final authorId = recipeDoc.data()?['authorId'] as String?;
+      final recipeTitle = recipeDoc.data()?['title'] as String? ?? 'your recipe';
+      
+      if (authorId != null && authorId != user.id) {
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': authorId,
+          'title': 'New Like!',
+          'body': '${user.displayName.isNotEmpty ? user.displayName : user.username} liked $recipeTitle',
+          'type': NotificationType.system.name,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+          'metadata': {
+            'recipeId': recipeId,
+            'likerId': user.id,
+          },
+        });
+      }
     }
 
     await batch.commit();
@@ -73,11 +94,11 @@ class SocialActionsNotifier extends Notifier<void> {
       batch.update(doc, {'plans.${user.id}': FieldValue.delete()});
       batch.delete(planDoc);
       
-      // Task 5: If this was the active cooking recipe, cancel it
+      // Task 5: If this was an active cooking recipe, cancel it
       final cooking = ref.read(cookingProvider);
-      if (cooking.recipe?.id == recipeId) {
+      if (cooking.sessions.containsKey(recipeId)) {
         // We can't await inside batch if it's a separate notifier, but we can trigger it
-        ref.read(cookingProvider.notifier).cancelCooking();
+        ref.read(cookingProvider.notifier).cancelCooking(recipeId);
       }
     } else {
       batch.update(doc, {'plans.${user.id}': true});
@@ -123,6 +144,38 @@ class SocialActionsNotifier extends Notifier<void> {
       'parentId': parentId,
       'type': 'comment', // Task 9: Default to regular comment
     });
+
+    // Item 6: Notification for comment/reply
+    final recipeDoc = await doc.get();
+    final authorId = recipeDoc.data()?['authorId'] as String?;
+    final recipeTitle = recipeDoc.data()?['title'] as String? ?? 'your recipe';
+
+    String recipientId = authorId ?? '';
+    String notifyTitle = 'New Comment!';
+    String notifyBody = '${user.displayName.isNotEmpty ? user.displayName : user.username} commented on $recipeTitle';
+
+    if (parentId != null) {
+      final parentDoc = await doc.collection('comments').doc(parentId).get();
+      recipientId = parentDoc.data()?['userId'] ?? authorId ?? '';
+      notifyTitle = 'New Reply!';
+      notifyBody = '${user.displayName.isNotEmpty ? user.displayName : user.username} replied to your comment';
+    }
+
+    if (recipientId.isNotEmpty && recipientId != user.id) {
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'userId': recipientId,
+        'title': notifyTitle,
+        'body': notifyBody,
+        'type': NotificationType.system.name,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'metadata': {
+          'recipeId': recipeId,
+          'commentId': commentDoc.id,
+          'parentId': parentId,
+        },
+      });
+    }
 
     await batch.commit();
   }

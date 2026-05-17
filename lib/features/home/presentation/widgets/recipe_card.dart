@@ -152,22 +152,34 @@ class RecipeCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    authorAsync.when(
-                      data: (author) => author != null
-                          ? Row(
-                              children: [
-                                UserAvatar(url: author.avatarUrl, radius: 10),
-                                const SizedBox(width: 6),
-                                Text(
-                                  author.displayName,
-                                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                                ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-                      loading: () => const SizedBox.shrink(),
-                      error: (_, _) => const SizedBox.shrink(),
-                    ),
+                    if (recipe.sourceAuthor != null)
+                      Row(
+                        children: [
+                          Icon(CupertinoIcons.person_circle, size: 14, color: theme.colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            t.byAuthor(recipe.sourceAuthor!),
+                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      )
+                    else
+                      authorAsync.when(
+                        data: (author) => author != null
+                            ? Row(
+                                children: [
+                                  UserAvatar(url: author.avatarUrl, radius: 10),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    author.displayName,
+                                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
                     const SizedBox(height: AppSpacing.sm),
                     if (recipe.description.isNotEmpty) ...[
                       Text(
@@ -248,19 +260,28 @@ class RecipeCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    authorAsync.when(
-                      data: (author) => author != null
-                          ? Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: Text(
-                                author.displayName,
-                                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontSize: 11),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                      loading: () => const SizedBox.shrink(),
-                      error: (_, _) => const SizedBox.shrink(),
-                    ),
+                    if (recipe.sourceAuthor != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          t.byAuthor(recipe.sourceAuthor!),
+                          style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                      )
+                    else
+                      authorAsync.when(
+                        data: (author) => author != null
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(
+                                  author.displayName,
+                                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontSize: 11),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
                     if (recipe.description.isNotEmpty)
                       Text(
                         recipe.description,
@@ -318,11 +339,15 @@ class RecipeCard extends ConsumerWidget {
     if (pantry.isEmpty) return recipeIngredients.length;
 
     int missing = 0;
-    final pantryNames = pantry.map((e) => e.displayName.toLowerCase()).toSet();
+    // Task 3: Check effectiveConfidence >= 0.5 instead of just name existence
+    final inStockPantry = pantry
+        .where((e) => e.effectiveConfidence >= 0.5)
+        .map((e) => e.displayName.toLowerCase())
+        .toSet();
 
     for (final ing in recipeIngredients) {
       final name = ing.name.toLowerCase();
-      if (!pantryNames.any((p) => p.contains(name) || name.contains(p))) {
+      if (!inStockPantry.any((p) => p.contains(name) || name.contains(p))) {
         missing++;
       }
     }

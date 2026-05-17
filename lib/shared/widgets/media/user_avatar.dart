@@ -35,7 +35,7 @@ class UserAvatar extends StatelessWidget {
       child: Icon(
         CupertinoIcons.person_fill,
         size: radius * 1.1,
-        color: theme.colorScheme.primary,
+        color: theme.colorScheme.onPrimaryContainer,
       ),
     );
 
