@@ -2,19 +2,34 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../youtube/youtube_service.dart';
 import 'ai_service.dart';
 import 'gemini_recipe_parser.dart';
 import 'recipe_adaptation_service.dart';
 import 'recipe_translation_service.dart';
 import 'web_recipe_extractor.dart';
+import 'url_recipe_processor.dart'; // Import your new service file here
+
+/// Provider for the unified [UrlRecipeProcessor] workflow coordinator.
+final urlRecipeProcessorProvider = Provider<UrlRecipeProcessor>((ref) {
+  final extractor = ref.watch(webRecipeExtractorProvider);
+  final aiService = ref.watch(aiServiceProvider);
+
+  return UrlRecipeProcessor(extractor: extractor, aiService: aiService);
+});
 
 final recipeWebDioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 15),
+      connectTimeout: const Duration(seconds: 60),
+      receiveTimeout: const Duration(seconds: 300),
+      validateStatus: (status) => status != null && status < 600,
     ),
   );
+});
+
+final youtubeServiceProvider = Provider<YouTubeService>((ref) {
+  return YouTubeService();
 });
 
 /// Provider for the [FirebaseAI] instance, configured with App Check.
@@ -67,7 +82,9 @@ final recipeTranslationModelProvider = Provider<GenerativeModel>((ref) {
   );
 });
 
-final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((ref) {
+final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((
+  ref,
+) {
   final model = ref.watch(recipeTranslationModelProvider);
   return RecipeTranslationService(model);
 });
@@ -85,11 +102,16 @@ final recipeAdaptationModelProvider = Provider<GenerativeModel>((ref) {
   );
 });
 
-final recipeAdaptationServiceProvider = Provider<RecipeAdaptationService>((ref) {
+final recipeAdaptationServiceProvider = Provider<RecipeAdaptationService>((
+  ref,
+) {
   final model = ref.watch(recipeAdaptationModelProvider);
   return RecipeAdaptationService(model);
 });
 
 final webRecipeExtractorProvider = Provider<WebRecipeExtractor>((ref) {
-  return WebRecipeExtractor(ref.watch(recipeWebDioProvider));
+  return WebRecipeExtractor(
+    ref.watch(recipeWebDioProvider),
+    youtubeService: ref.watch(youtubeServiceProvider),
+  );
 });

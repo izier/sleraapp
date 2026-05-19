@@ -13,6 +13,8 @@ class RecipeAdaptationService {
       'You are a culinary expert and dietary specialist. '
       'Adapt the given recipe based on the user request (e.g., halal, vegan, lower calorie, budget-friendly). '
       'Modify ingredients and instructions as necessary to meet the goal while preserving the dish essence. '
+      'IMPORTANT: Ensure all changes in the ingredients list are correctly reflected in the preparation steps instructions. '
+      'If you replace an ingredient (e.g., pork with beef), the instructions must mention the new ingredient. '
       'Return only valid JSON matching the input schema exactly. No explanation.';
 
   Future<Recipe> adaptRecipe(Recipe recipe, String goal) async {

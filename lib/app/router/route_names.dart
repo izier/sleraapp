@@ -3,6 +3,8 @@ class RouteNames {
   static const splash = '/';
   static const landing = '/landing';
   static const auth = '/auth';
+  static const forgotPassword = '/forgot-password';
+  static const verifyEmail = '/verify-email';
 
   // Main Shell
   static const home = '/home';

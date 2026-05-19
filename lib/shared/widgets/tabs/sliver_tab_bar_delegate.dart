@@ -53,12 +53,10 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
         indicatorSize: TabBarIndicatorSize.tab,
         // indicatorPadding: const EdgeInsets.symmetric(horizontal: -AppSpacing.xl),
         // labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        labelStyle: AppTypography.h4.copyWith(
-          fontWeight: FontWeight.bold,
+        labelStyle: AppTypography.headline.copyWith(
           letterSpacing: -0.02,
         ),
-        unselectedLabelStyle: AppTypography.h4.copyWith(
-          fontWeight: FontWeight.normal,
+        unselectedLabelStyle: AppTypography.subheadline.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
           letterSpacing: -0.02,
         ),

@@ -388,8 +388,8 @@ ThemeData get appLightTheme {
       elevation: 0,
       shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      titleTextStyle: AppTypography.h3,
-      contentTextStyle: AppTypography.bodyMedium,
+      titleTextStyle: AppTypography.title3Emphasized,
+      contentTextStyle: AppTypography.subheadline,
     ),
 
     // ── Snack Bar ─────────────────────────────────────────────────────────
@@ -531,7 +531,7 @@ ThemeData get appLightTheme {
       elevation: 8,
       shadowColor: Color(0x20000000),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      textStyle: AppTypography.bodyMedium,
+      textStyle: AppTypography.subheadline,
     ),
 
     // ── Date Picker ───────────────────────────────────────────────────────
@@ -567,24 +567,24 @@ ThemeData get appLightTheme {
 
     // ── Typography override ────────────────────────────────────────────────
     textTheme: TextTheme(
-      displayLarge: AppTypography.heroTitle.copyWith(
+      displayLarge: AppTypography.largeTitleEmphasized.copyWith(
         color: AppColors.textPrimary,
       ),
-      displayMedium: AppTypography.h1.copyWith(color: AppColors.textPrimary),
-      displaySmall: AppTypography.h2.copyWith(color: AppColors.textPrimary),
-      headlineLarge: AppTypography.h2.copyWith(color: AppColors.textPrimary),
-      headlineMedium: AppTypography.h3.copyWith(color: AppColors.textPrimary),
-      headlineSmall: AppTypography.h4.copyWith(color: AppColors.textPrimary),
-      titleLarge: AppTypography.h3.copyWith(color: AppColors.textPrimary),
-      titleMedium: AppTypography.h4.copyWith(color: AppColors.textPrimary),
+      displayMedium: AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
+      displaySmall: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineLarge: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineMedium: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineSmall: AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      titleLarge: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      titleMedium: AppTypography.headline.copyWith(color: AppColors.textPrimary),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimary,
       ),
-      bodyLarge: AppTypography.bodyLarge.copyWith(color: AppColors.textPrimary),
-      bodyMedium: AppTypography.bodyMedium.copyWith(
+      bodyLarge: AppTypography.body.copyWith(color: AppColors.textPrimary),
+      bodyMedium: AppTypography.subheadline.copyWith(
         color: AppColors.textPrimary,
       ),
-      bodySmall: AppTypography.bodySmall.copyWith(
+      bodySmall: AppTypography.footnote.copyWith(
         color: AppColors.textSecondary,
       ),
       labelLarge: AppTypography.labelLarge.copyWith(
@@ -1054,7 +1054,7 @@ ThemeData get appDarkTheme {
       elevation: 8,
       shadowColor: Colors.black,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      textStyle: AppTypography.bodyMedium.copyWith(
+      textStyle: AppTypography.subheadline.copyWith(
         color: AppColors.textPrimaryDark,
       ),
     ),
@@ -1120,10 +1120,10 @@ ThemeData get appDarkTheme {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      titleTextStyle: AppTypography.h3.copyWith(
+      titleTextStyle: AppTypography.title3Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      contentTextStyle: AppTypography.bodyMedium.copyWith(
+      contentTextStyle: AppTypography.labelMedium.copyWith(
         color: AppColors.textSecondaryDark,
       ),
     ),
@@ -1205,34 +1205,34 @@ ThemeData get appDarkTheme {
     ),
 
     textTheme: TextTheme(
-      displayLarge: AppTypography.heroTitleLight.copyWith(
+      displayLarge: AppTypography.largeTitleEmphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      displayMedium: AppTypography.h1.copyWith(
+      displayMedium: AppTypography.title1Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      displaySmall: AppTypography.h2.copyWith(color: AppColors.textPrimaryDark),
-      headlineLarge: AppTypography.h2.copyWith(
+      displaySmall: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimaryDark),
+      headlineLarge: AppTypography.title2Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      headlineMedium: AppTypography.h3.copyWith(
+      headlineMedium: AppTypography.title3Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      headlineSmall: AppTypography.h4.copyWith(
+      headlineSmall: AppTypography.headline.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      titleLarge: AppTypography.h3.copyWith(color: AppColors.textPrimaryDark),
-      titleMedium: AppTypography.h4.copyWith(color: AppColors.textPrimaryDark),
+      titleLarge: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimaryDark),
+      titleMedium: AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      bodyLarge: AppTypography.bodyLarge.copyWith(
+      bodyLarge: AppTypography.body.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      bodyMedium: AppTypography.bodyMedium.copyWith(
+      bodyMedium: AppTypography.subheadline.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      bodySmall: AppTypography.bodySmall.copyWith(
+      bodySmall: AppTypography.footnote.copyWith(
         color: AppColors.textSecondaryDark,
       ),
       labelLarge: AppTypography.labelLarge.copyWith(

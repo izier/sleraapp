@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
@@ -83,9 +84,12 @@ class RecipeEditorBody extends StatelessWidget {
           TextFormField(
             controller: titleController,
             textInputAction: TextInputAction.next,
+            style: AppTypography.title2Emphasized,
             decoration: InputDecoration(
               labelText: t.recipeTitle,
+              labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeTitleHint,
+              hintStyle: AppTypography.title2Emphasized.copyWith(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
             ),
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyTitle
@@ -95,9 +99,12 @@ class RecipeEditorBody extends StatelessWidget {
           TextFormField(
             controller: descController,
             maxLines: 2,
+            style: AppTypography.subheadline,
             decoration: InputDecoration(
               labelText: t.description,
+              labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.descriptionHint,
+              hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -151,12 +158,14 @@ class RecipeEditorBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.portionSize, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    Text(t.portionSize, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: portionSizeController,
+                      style: AppTypography.subheadline,
                       decoration: InputDecoration(
                         hintText: t.portionSizeHint,
+                        hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
                     ),
@@ -169,9 +178,12 @@ class RecipeEditorBody extends StatelessWidget {
           TextFormField(
             controller: notesController,
             maxLines: 2,
+            style: AppTypography.subheadline,
             decoration: InputDecoration(
               labelText: t.recipeNotes,
+              labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeNotesHint,
+              hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -331,7 +343,7 @@ class _ImagePickerSection extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         t.upload,
-                        style: theme.textTheme.labelSmall?.copyWith(
+                        style: AppTypography.footnoteEmphasized.copyWith(
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -372,14 +384,16 @@ class _TagsSection extends StatelessWidget {
           runSpacing: AppSpacing.xs,
           children: [
             ...tags.asMap().entries.map((entry) => InputChip(
-                  label: Text(entry.value),
+                  label: Text(entry.value, style: AppTypography.footnote),
                   onDeleted: () => onRemove(entry.key),
                   deleteIconColor: theme.colorScheme.error,
+                  visualDensity: VisualDensity.compact,
                 )),
             ActionChip(
               avatar: const Icon(CupertinoIcons.add, size: 14),
-              label: Text(t.addTag),
+              label: Text(t.addTag, style: AppTypography.footnote),
               onPressed: onAdd,
+              visualDensity: VisualDensity.compact,
             ),
           ],
         ),

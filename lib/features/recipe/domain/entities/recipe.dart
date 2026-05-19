@@ -30,7 +30,9 @@ class Recipe {
     this.isSavedByMe = false,
     this.isPlanned = false,
     this.translations = const {},
+    this.variations = const {},
   });
+
   final String id;
   final String title;
   final String description;
@@ -56,6 +58,7 @@ class Recipe {
   final bool isSavedByMe;
   final bool isPlanned;
   final Map<String, dynamic> translations;
+  final Map<String, Recipe> variations;
 
   Recipe copyWith({
     String? id,
@@ -83,6 +86,7 @@ class Recipe {
     bool? isSavedByMe,
     bool? isPlanned,
     Map<String, dynamic>? translations,
+    Map<String, Recipe>? variations,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -110,6 +114,7 @@ class Recipe {
       isSavedByMe: isSavedByMe ?? this.isSavedByMe,
       isPlanned: isPlanned ?? this.isPlanned,
       translations: translations ?? this.translations,
+      variations: variations ?? this.variations,
     );
   }
 }

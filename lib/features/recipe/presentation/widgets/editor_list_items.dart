@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
@@ -97,9 +98,11 @@ class EditorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Single image: show as leading thumbnail (ingredient-style)
-    // Multiple images: show as horizontal strip below the text
-    final singleLeading = leading ?? (imageUrls.length == 1
+    // Ingredients keep the small leading thumbnail if only 1 image exists.
+    // Steps always show images in the bottom strip for maximum visibility.
+    final bool isStep = title.contains(RegExp(r'^\d+\.'));
+    
+    final singleLeading = leading ?? (!isStep && imageUrls.length == 1
         ? RecipeImage(
       url: imageUrls.first,
       width: 48,
@@ -129,8 +132,8 @@ class EditorTile extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             minVerticalPadding: AppSpacing.xs,
             leading: singleLeading,
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-            subtitle: subtitle == null ? null : Text(subtitle!),
+            title: Text(title, style: AppTypography.subheadlineEmphasized),
+            subtitle: subtitle == null ? null : Text(subtitle!, style: AppTypography.footnote),
             trailing: showRemoveButton
                 ? IconButton(
               tooltip: tooltip,
@@ -139,7 +142,7 @@ class EditorTile extends StatelessWidget {
             )
                 : null,
           ),
-          if (imageUrls.length > 1) ...[
+          if (imageUrls.isNotEmpty && (isStep || imageUrls.length > 1)) ...[
             Padding(
               padding: const EdgeInsets.only(
                 left: AppSpacing.md,
@@ -147,16 +150,17 @@ class EditorTile extends StatelessWidget {
                 bottom: AppSpacing.sm,
               ),
               child: SizedBox(
-                height: 72,
+                height: 120, // Increased height for better visibility
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: imageUrls.length,
                   separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
                   itemBuilder: (context, i) => RecipeImage(
                     url: imageUrls[i],
-                    width: 72,
-                    height: 72,
+                    width: 160, // Increased width
+                    height: 120,
                     borderRadius: BorderRadius.circular(8),
+                    enableFullscreen: true,
                   ),
                 ),
               ),
@@ -189,8 +193,8 @@ class EditorEmptyState extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.cardPadding),
         child: Text(
           label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          style: AppTypography.subheadline.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ),

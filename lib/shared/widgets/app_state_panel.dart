@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -79,7 +80,7 @@ class AppStatePanel extends StatelessWidget {
               Text(
                 title,
                 textAlign: alignStart ? TextAlign.start : TextAlign.center,
-                style: theme.textTheme.titleSmall,
+                style: AppTypography.headline,
               ),
             ],
             if (message != null) ...[
@@ -87,7 +88,7 @@ class AppStatePanel extends StatelessWidget {
               Text(
                 message!,
                 textAlign: alignStart ? TextAlign.start : TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: AppTypography.footnote.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),

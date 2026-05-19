@@ -114,7 +114,7 @@ class LandingPage extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.xl),
                     Text(
                       'Bumbu',
-                      style: AppTypography.heroTitle.copyWith(
+                      style: AppTypography.largeTitleEmphasized.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w800,
                       ),
@@ -129,7 +129,7 @@ class LandingPage extends ConsumerWidget {
               Center(
                 child: Text(
                   t.motto,
-                  style: AppTypography.h3.copyWith(
+                  style: AppTypography.title3.copyWith(
                     color: Theme.of(
                       context,
                     ).colorScheme.onSurface.withValues(alpha: 0.8),

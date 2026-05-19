@@ -20,6 +20,8 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 class UserProfileDetailPage extends ConsumerWidget {
   const UserProfileDetailPage({super.key, required this.userId, this.profile});
   final String userId;
@@ -47,6 +49,10 @@ class UserProfileDetailPage extends ConsumerWidget {
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                   surfaceTintColor: Theme.of(context).colorScheme.surface,
                   scrolledUnderElevation: 3.0,
+                  leading: IconButton(
+                    icon: const Icon(CupertinoIcons.back),
+                    onPressed: () => context.pop(),
+                  ),
                 ),
                 SliverFillRemaining(
                   child: AppStatePanel(
@@ -67,6 +73,10 @@ class UserProfileDetailPage extends ConsumerWidget {
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               surfaceTintColor: Theme.of(context).colorScheme.surface,
               scrolledUnderElevation: 3.0,
+              leading: IconButton(
+                icon: const Icon(CupertinoIcons.back),
+                onPressed: () => context.pop(),
+              ),
             ),
             const SliverFillRemaining(
               child: Center(child: AppleLoadingIndicator()),
@@ -112,11 +122,15 @@ class _ProfileDetailContent extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
+          SliverAppBar.medium(
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
             title: Text(profile.displayName),
+            leading: IconButton(
+              icon: const Icon(CupertinoIcons.back),
+              onPressed: () => context.pop(),
+            ),
           ),
           recipesAsync.when(
             data: (recipes) => SliverPadding(
@@ -216,57 +230,64 @@ class _PublicProfileHeader extends ConsumerWidget {
       children: [
         GlassContainer(
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              UserAvatar(url: profile.avatarUrl, radius: 36),
-              const SizedBox(width: AppSpacing.base),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                children: [
+                  UserAvatar(url: profile.avatarUrl, radius: 36),
+                  const SizedBox(width: AppSpacing.base),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '@${profile.username}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _PublicProfileDetails(profile: profile),
+              const Divider(height: AppSpacing.lg),
+              statsAsync.when(
+                data: (stats) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Text(
-                      profile.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
+                    _StatItem(
+                      label: t.statRecipes,
+                      value: recipeCount,
+                      onTap: null,
                     ),
-                    Text(
-                      '@${profile.username}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    _StatItem(
+                      label: t.statFollowers,
+                      value: stats.followers,
+                      onTap: () => context.push(
+                        '/profile/followers/${profile.id}?title=${t.statFollowers}',
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    statsAsync.when(
-                      data: (stats) => Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _StatItem(
-                            label: t.statRecipes,
-                            value: recipeCount,
-                            onTap: null,
-                          ),
-                          _StatItem(
-                            label: t.statFollowers,
-                            value: stats.followers,
-                            onTap: () => context.push(
-                              '/profile/followers/${profile.id}?title=${t.statFollowers}',
-                            ),
-                          ),
-                          _StatItem(
-                            label: t.statFollowing,
-                            value: stats.following,
-                            onTap: () => context.push(
-                              '/profile/following/${profile.id}?title=${t.statFollowing}',
-                            ),
-                          ),
-                        ],
+                    _StatItem(
+                      label: t.statFollowing,
+                      value: stats.following,
+                      onTap: () => context.push(
+                        '/profile/following/${profile.id}?title=${t.statFollowing}',
                       ),
-                      loading: () => const AppleLinearProgressIndicator(),
-                      error: (_, _) => const SizedBox.shrink(),
                     ),
                   ],
                 ),
+                loading: () => const AppleLinearProgressIndicator(),
+                error: (_, _) => const SizedBox.shrink(),
               ),
             ],
           ),
@@ -323,6 +344,158 @@ class _PublicProfileHeader extends ConsumerWidget {
         ],
       ],
     );
+  }
+}
+
+class _PublicProfileDetails extends StatelessWidget {
+  const _PublicProfileDetails({required this.profile});
+  final UserProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (profile.bio.isNotEmpty) ...[
+          Text(
+            profile.bio,
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (profile.location != null || profile.website != null)
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (profile.location != null && profile.location!.isNotEmpty)
+                _InfoItem(icon: CupertinoIcons.location, text: profile.location!),
+              if (profile.website != null && profile.website!.isNotEmpty)
+                InkWell(
+                  onTap: () => launchUrl(Uri.parse(profile.website!), mode: LaunchMode.externalApplication),
+                  child: _InfoItem(icon: CupertinoIcons.link, text: profile.website!),
+                ),
+            ],
+          ),
+        if (profile.socialLinks.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: profile.socialLinks.entries.map((e) {
+              return _PublicSocialChip(type: e.key, handle: e.value);
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _InfoItem extends StatelessWidget {
+  const _InfoItem({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PublicSocialChip extends StatelessWidget {
+  const _PublicSocialChip({required this.type, required this.handle});
+  final String type;
+  final String handle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = _getColor();
+
+    return InkWell(
+      onTap: () {
+        final url = _getUrl();
+        if (url != null) {
+          launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        }
+      },
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_getIcon(), size: 12, color: color),
+            const SizedBox(width: 4),
+            Text(
+              handle.startsWith('@') ? handle : '@$handle',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? _getUrl() {
+    final clean = handle.startsWith('@') ? handle.substring(1) : handle;
+    switch (type.toLowerCase()) {
+      case 'instagram': return 'https://instagram.com/$clean';
+      case 'tiktok': return 'https://tiktok.com/@$clean';
+      case 'youtube': return 'https://youtube.com/@$clean';
+      case 'x':
+      case 'twitter': return 'https://x.com/$clean';
+      case 'threads': return 'https://threads.net/@$clean';
+      default: return null;
+    }
+  }
+
+  IconData _getIcon() {
+    switch (type.toLowerCase()) {
+      case 'instagram': return CupertinoIcons.camera;
+      case 'tiktok': return CupertinoIcons.music_note_2;
+      case 'youtube': return CupertinoIcons.play_circle;
+      case 'x':
+      case 'twitter': return CupertinoIcons.at;
+      case 'threads': return CupertinoIcons.at_circle;
+      default: return CupertinoIcons.globe;
+    }
+  }
+
+  Color _getColor() {
+    switch (type.toLowerCase()) {
+      case 'instagram': return Colors.purple;
+      case 'tiktok': return Colors.black;
+      case 'youtube': return Colors.red;
+      case 'x':
+      case 'twitter': return Colors.black87;
+      case 'threads': return Colors.black;
+      default: return Colors.blue;
+    }
   }
 }
 

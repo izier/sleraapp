@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
@@ -42,8 +43,8 @@ class AdaptiveListItem extends StatelessWidget {
     }
 
     return ListTile(
-      title: title,
-      subtitle: subtitle,
+      title: DefaultTextStyle.merge(style: AppTypography.subheadlineEmphasized, child: title),
+      subtitle: subtitle != null ? DefaultTextStyle.merge(style: AppTypography.footnote, child: subtitle!) : null,
       leading: leading,
       trailing: trailing,
       onTap: onTap,

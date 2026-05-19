@@ -43,8 +43,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
 
     if (confidence < 0.1) {
       statusColor = AppColors.error;
-      statusLabel = 'Out of stock';
-      subtitle = '0 remaining';
+      statusLabel = t.pantryStatusOut;
+      subtitle = '0 $amount'; // Needs better quantity handling
       icon = CupertinoIcons.xmark_circle;
     } else if (confidence < 0.9) {
       statusColor = AppColors.warning;

@@ -1,234 +1,133 @@
-# BUMBU - Compact AI Agent Context
+# BUMBU — AI Agent Product Context
 
-## What BUMBU Is
+## Product Overview
 
-BUMBU is an AI-powered social cooking ecosystem.
+BUMBU is an AI-powered social cooking ecosystem designed to reduce friction across the entire cooking journey.
 
 The platform combines:
-- AI recipe parsing
-- Personalized cooking
-- Smart pantry management
-- Automated shopping workflows
-- Social food discovery
-- Interactive cooking assistance
 
-Main goal:
-Reduce friction across the entire cooking journey.
+* AI recipe parsing
+* Structured recipe intelligence
+* Personalized cooking workflows
+* Smart pantry management
+* Automated shopping systems
+* Social food discovery
+* Interactive cooking assistance
 
-Core UX priorities:
-- Convenience
-- Automation
-- Minimal typing
-- Fast interactions
-- Personalization
-- Modern mobile UX
-- Use design tokens only (no hardcoded distinct styling)
+BUMBU is not just a recipe app.
+It is intended to become a full cooking operating system where users can discover, organize, adapt, shop for, cook, and share food within one unified ecosystem.
 
-## Core Product Rules
+---
 
-- Imported recipes must preserve their original language at rest.
-- Users should be able to translate recipe display into their app language when reading, adding ingredients to shopping/pantry, or cooking.
-- Link imports must check for an existing `sourceUrl` before calling AI.
-- Recipe parsing should run asynchronously in app state so the import UI can be minimized while users keep using BUMBU.
-- Recipe import should be available as a modal/bottom sheet from Home, not a required full page.
-- Shared links from other apps should open the same recipe import flow.
-- Bottom sheets must use the root navigator and safe-area padding so they are not obstructed by the floating bottom nav bar.
+# Product Principles
 
-## Core Features
+## Core UX Priorities
 
-### 1. AI Recipe Import
+Every feature should prioritize:
 
-Users can import recipes from:
-- TikTok
-- Instagram
-- YouTube
-- Websites
-- Images
-- PDFs
-- Text
-- Voice
+1. Convenience
+2. Automation
+3. Minimal typing
+4. Low cognitive load
+5. Fast interactions
+6. Personalization
+7. Mobile-first modern UX
+8. Clear visual hierarchy
+9. Friction reduction
+10. Context-aware workflows
 
-Current implementation focuses on text/link parsing through Firebase AI/Gemini. Image, PDF, voice, and platform-specific rich media extraction are not complete.
+---
 
-AI converts content into structured recipe data.
+# Design System Rules
 
-Parsed fields planned:
-- title
-- ingredients
-- quantities
-- units
-- instructions
-- servings
-- cook time
-- tags
-- nutrition
-- allergens
-- original language
-- source URL
-- source author
+## UI Rules
 
-Duplicate imports should reuse cached parsed recipes by `sourceUrl`.
+* Use design tokens only.
+* Avoid hardcoded styling values.
+* Maintain consistent spacing, radius, elevation, and typography.
+* Prioritize clean layouts and modern mobile interaction patterns.
+* Bottom navigation should feel lightweight and immersive.
+* Motion should be subtle and purposeful.
+* Minimize visual clutter.
 
-### 2. Dynamic Recipes
+---
 
-Recipes are editable structured objects.
+# Current Development Completeness
 
-Features:
-- serving scaling
-- unit conversion
-- ingredient substitutions
-- dietary adaptation
-- regional ingredient replacement
-- recipe versioning
-- AI-assisted modifications
+Status as of 2026-05-18.
 
-Current implementation has structured recipe CRUD, editor/detail views, source metadata, and original language storage. Dynamic transformations are still mostly planned.
+ | Module                                   | Estimated Progress | Notes                                                                               |
+ |------------------------------------------|--------------------|-------------------------------------------------------------------------------------|
+ | Foundation, Routing, Theme, Localization | 90%                | Stable app shell, localization, tokenized theme system, complex shell routing.      |
+ | Auth & Profiles                          | 90–95%             | Full flow including registration, verification, forgot password, and social fields. |
+ | Personalization                          | 75%                | Onboarding and preference capture complete; adaptive outputs are still shallow.     |
+ | Recipe CRUD & Editor                     | 85–90%             | Structured models, Firestore sync, editor with sub-widgets, detail with ratings.    |
+ | AI Recipe Import                         | 80%                | YouTube transcript extraction and grounding rules integrated. Share Intent ready.   |
+ | Smart Pantry                             | 65–70%             | Probabilistic logic and projection exists; scanning/OCR systems pending.            |
+ | Shopping List                            | 80%                | Pantry-aware filtering and sync when items are bought. Collaboration pending.       |
+ | Social Feed                              | 40%                | Basic list exists; requires ranked media feed and video-first interaction.          |
+ | Activity & Chat                          | 75%                | Functional date-grouped chat with read receipts; full plan/history dashboards.      |
+ | Cooking Mode                             | 70%                | Step navigation, ingredient checklist, timers, PiP overlay, and finishing flow.     |
+ | Testing & Release Readiness              | 20%                | Basic widget tests; requires integration, scalability, and coverage expansion.      |
 
-### 3. Social Feed
+---
 
-Short-form vertical cooking feed.
+# Product Completeness Estimate
 
-Content includes:
-- recipe videos
-- cooking clips
-- food photos
-- creator posts
-- AI recommendations
+Estimated progress:
 
-Current implementation is closer to a paginated Firestore recipe list than a ranked media feed.
+* MVP / functional prototype: ~80%
+* Full product vision: ~60%
 
-### 4. Smart Pantry
+---
 
-Probabilistic pantry system.
+# Recommendations & Next Priorities
 
-Pantry sources:
-- manual input
-- receipt scanning
-- shopping history
-- recipe usage
-- barcode scan
-- AI inference
+## 1. Social Feed Expansion (Priority: High)
+Transition the Home feed from a static recipe list to a **ranked media feed**.
+- Implement short-form video auto-play.
+- Add engagement-based ranking algorithms.
+- Build "Creator-follow" specific feed logic.
 
-Current implementation supports smart manual add, confidence states, Firestore-backed pantry projection, and shopping-list sync. Receipt/barcode scanning is still pending.
+## 2. Advanced Pantry Systems (Priority: High)
+Bridge the gap between probabilistic logic and physical inventory.
+- Implement **Barcode Scanning** (Google ML Kit or similar).
+- Implement **Receipt OCR** for bulk-adding grocery items.
+- Add "Smart Depletion" logic based on recipe usage.
 
-### 5. Shopping System
+## 3. Personalization Engine Depth (Priority: Medium)
+Connect user preferences to actual app behavior.
+- Use `personalizationProvider` data to **filter/re-rank** search results.
+- Auto-tag recipes that match "Halal", "Vegan", or "Budget" preferences.
+- Proactively suggest ingredient substitutions in the recipe detail view.
 
-Features:
-- auto-generated shopping lists
-- pantry-aware ingredient filtering
-- grouped ingredients
-- regional product matching
-- collaborative lists
-- price estimation
+## 4. Collaboration & Social Scaling (Priority: Medium)
+Enable household-level workflows.
+- Implement shared shopping lists with real-time sync.
+- Add household pantry sharing.
+- Enable direct "Send Recipe to Room" in Chat.
 
-Current implementation supports Firestore-backed lists, quick add, pantry-aware missing recipe ingredients, and pantry sync when items are bought. Collaboration, product matching, and price estimation are pending.
+## 5. Testing & Hardening (Priority: Essential for Release)
+- Increase unit test coverage for AI parsing and pantry projection logic.
+- Perform platform-specific UX checks on both iOS and Android.
+- Validate Firebase Security Rules against the latest schema additions.
 
-### 6. Cooking Mode
+---
 
-Interactive cooking interface.
+# Long-Term Vision
 
-Features:
-- step-by-step cooking
-- voice control
-- timers
-- video-step sync
-- hands-free navigation
-- dynamic ingredient scaling
+BUMBU should evolve into:
 
-Current implementation is a placeholder route with some planned widgets present.
+* a food intelligence platform
+* a cooking workflow operating system
+* a social food network
+* a personalized kitchen assistant
 
-### 7. Personalization
+The long-term competitive advantage comes from:
 
-Inputs:
-- dietary preferences
-- allergies
-- budget
-- cuisine preferences
-- cooking skill
-- available tools
-- location
-- language
-
-Outputs:
-- personalized recipes
-- smart recommendations
-- adaptive feed
-- ingredient substitutions
-
-Current implementation has onboarding/settings UI and localized preference capture. Recommendation and adaptation engines are still shallow.
-
-## Technical Stack
-
-Frontend:
-- Flutter
-- Dart
-- Riverpod 3
-- GoRouter
-
-Backend:
-- Firebase Auth
-- Firestore
-- Firebase Storage
-- Firebase App Check
-- Firebase AI / Gemini
-
-Planned or partial:
-- Cloud Functions
-- OpenAI / Vertex AI APIs
-- richer caching/offline flows
-
-## Architecture Principles
-
-Prioritize:
-- performance
-- scalability
-- modular architecture
-- reusable components
-- clean UI
-- low-friction UX
-- offline resilience
-- aggressive caching
-
-Avoid:
-- cluttered interfaces
-- unnecessary dialogs
-- deep navigation
-- excessive user input
-
-## Current Development Completeness
-
-Status as of 2026-05-15.
-
-Build health:
-- `dart analyze lib test` is expected to be run after major edits.
-- Riverpod 3 patterns are being adopted across providers.
-- Test coverage is still thin for the product surface.
-
-| Module | Estimated Progress | Notes |
-| :--- | :--- | :--- |
-| Foundation, Routing, Theme, Localization | 85-90% | Strong app shell, generated localization, theme tokens, and GoRouter structure. |
-| Auth & Profiles | 75-85% | Firebase Auth and profile UI exist; social graph depth varies by screen. |
-| Personalization | 70-80% | Onboarding/settings flow exists; recommendation outputs are still shallow. |
-| Recipe CRUD, Editor, Detail | 80-85% | Structured model, source metadata, original language, Firestore CRUD, shopping integration, and live translation. |
-| AI Recipe Import | 55-65% | Gemini text/link parser, duplicate link check, web extraction evidence, async provider state, modal UI. Media extraction pending. |
-| Smart Pantry | 60-70% | Smart add, confidence projection, Firestore stream, UI states. Scan/receipt/barcode pending. |
-| Shopping List | 75-80% | Firestore list, quick add, pantry-aware recipe ingredient filtering, and pantry sync when items are bought. |
-| Social Feed | 35-45% | Recipe list exists; not yet ranked short-form media feed. |
-| Activity & Chat | 20-30% | Mostly mock UI. |
-| Cooking Mode | 10-15% | Placeholder route; widgets exist but not integrated into a real flow. |
-| Tests & Release Readiness | 15-25% | A few widget/unit tests; needs broad coverage, platform checks, and Firebase rules validation. |
-
-Overall completeness:
-- MVP app shell/product prototype: about 65-70%.
-- Full BUMBU product vision: about 45-50%.
-
-## Recommended Next Work
-
-1. Keep the app build-clean with Riverpod 3 patterns (`Notifier`, `AsyncNotifier`, `Provider`, `StreamProvider`).
-2. Finish recipe import as a background job with persisted parse status, not only in-memory provider state.
-3. Add platform configuration for shared links/files on Android and iOS, then verify with real share intents.
-4. Add translation-on-read for recipes while keeping stored recipe data in `originalLanguage`.
-5. Add recipe parse caching/indexing for normalized URLs.
-6. Expand tests around recipe import, duplicate URL checks, pantry-aware shopping, and recipe detail actions.
-7. Replace mock Activity/Chat with real Firestore streams or hide behind feature flags.
-8. Implement Cooking Mode around recipe steps, timers, voice controls, and translated step display.
+* structured food intelligence
+* personalization depth
+* friction reduction
+* ecosystem integration
+* AI-assisted cooking workflows
+* socially reinforced food discovery

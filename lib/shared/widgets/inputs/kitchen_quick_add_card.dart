@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
@@ -44,7 +45,7 @@ class KitchenQuickAddCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(title, style: AppTypography.headline),
             const SizedBox(height: AppSpacing.base),
             Row(
               children: [
@@ -52,6 +53,7 @@ class KitchenQuickAddCard extends StatelessWidget {
                   flex: 3,
                   child: TextField(
                     controller: primaryController,
+                    style: AppTypography.subheadline,
                     textInputAction: secondaryController == null
                         ? TextInputAction.done
                         : TextInputAction.next,
@@ -60,6 +62,7 @@ class KitchenQuickAddCard extends StatelessWidget {
                     },
                     decoration: InputDecoration(
                       hintText: primaryHint,
+                      hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       prefixIcon: Icon(buttonIcon),
                     ),
                   ),
@@ -70,9 +73,13 @@ class KitchenQuickAddCard extends StatelessWidget {
                     flex: 2,
                     child: TextField(
                       controller: secondaryController,
+                      style: AppTypography.subheadline,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => onAdd(),
-                      decoration: InputDecoration(hintText: secondaryHint),
+                      decoration: InputDecoration(
+                        hintText: secondaryHint,
+                        hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
                     ),
                   ),
                 ],
@@ -84,7 +91,7 @@ class KitchenQuickAddCard extends StatelessWidget {
               icon: isAdding
                   ? const AppleSmallLoadingIndicator()
                   : Icon(buttonIcon),
-              label: Text(buttonLabel),
+              label: Text(buttonLabel, style: AppTypography.subheadlineEmphasized),
             ),
           ],
         ),

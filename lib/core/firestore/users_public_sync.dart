@@ -16,11 +16,20 @@ class UsersPublicSync {
     final displayName = private['displayName']?.toString() ?? '';
     final email = private['email']?.toString() ?? '';
     final avatarUrl = private['avatarUrl']?.toString();
+    final bio = private['bio']?.toString();
+    final location = private['location']?.toString();
+    final website = private['website']?.toString();
+    final socialLinks = private['socialLinks'] as Map?;
+
     await FirebaseFirestore.instance.collection(collection).doc(uid).set({
       'username': username,
       'displayName': displayName,
       'email': email,
       'avatarUrl': avatarUrl,
+      'bio': bio,
+      'location': location,
+      'website': website,
+      'socialLinks': socialLinks,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -31,12 +40,20 @@ class UsersPublicSync {
     required String displayName,
     required String email,
     String? avatarUrl,
+    String? bio,
+    String? location,
+    String? website,
+    Map<String, String>? socialLinks,
   }) async {
     await FirebaseFirestore.instance.collection(collection).doc(uid).set({
       'username': username,
       'displayName': displayName,
       'email': email,
       'avatarUrl': avatarUrl,
+      'bio': bio,
+      'location': location,
+      'website': website,
+      'socialLinks': socialLinks,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

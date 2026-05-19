@@ -1,7 +1,7 @@
 import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import '../youtube/youtube_service.dart';
 
 class WebRecipeExtraction {
   const WebRecipeExtraction({
@@ -12,6 +12,7 @@ class WebRecipeExtraction {
     this.pageText,
     this.videoPlatform,
     this.videoId,
+    this.transcript,
   });
 
   final String sourceUrl;
@@ -19,11 +20,11 @@ class WebRecipeExtraction {
   final String? author;
   final Map<String, dynamic>? recipeJson;
   final String? pageText;
-  final String? videoPlatform; // youtube, tiktok, instagram
+  final String? videoPlatform;
   final String? videoId;
+  final String? transcript;
 
   bool get hasRecipeEvidence {
-    // Video platforms are always forwarded — the AI decides if content is there.
     if (videoPlatform != null) return true;
 
     final j = recipeJson;
@@ -37,14 +38,11 @@ class WebRecipeExtraction {
     final text = pageText;
     return text != null &&
         RegExp(
-          r'\b(ingredient|ingredients|bahan|cara|method|instructions|steps)\b',
+          r'\b(ingredient|ingredients|bahan|cara|method|instructions|steps|langkah|directions|preparation|pembuatan|resep|recipe)\b',
           caseSensitive: false,
         ).hasMatch(text);
   }
 
-  /// Builds the evidence block that is passed verbatim to the AI prompt.
-  /// Keeping this method here (not in the parser) means the parser never needs
-  /// to know about HTML extraction details.
   String toPromptEvidence() {
     final buffer = StringBuffer()
       ..writeln('SOURCE URL: $sourceUrl')
@@ -70,99 +68,116 @@ class WebRecipeExtraction {
         ..writeln(pageText);
     }
 
+    if (transcript != null && transcript!.trim().isNotEmpty) {
+      buffer
+        ..writeln('VIDEO TRANSCRIPT:')
+        ..writeln(transcript);
+    }
+
     return buffer.toString();
   }
 }
 
 class WebRecipeExtractor {
-  WebRecipeExtractor(this._dio);
+  WebRecipeExtractor(this._dio, {YouTubeService? youtubeService});
 
   final Dio _dio;
 
-  // Maximum characters of visible page text forwarded to the AI.
-  // 4 000 chars ≈ ~1 000 tokens — enough for any recipe description while
-  // halving the token cost vs the previous 8 000-char limit.
   static const _maxPageTextLength = 4000;
 
-  Future<WebRecipeExtraction?> extract(String url) async {
-    String fetchUrl = url;
-    if (kIsWeb) {
-      // CORS proxy required for browser environments.
-      fetchUrl = 'https://corsproxy.io/?${Uri.encodeComponent(url)}';
-    }
+  static const _cloudFunctionUrl =
+      'https://scrapevideometadata-xr3y7oyjiq-et.a.run.app';
 
+  Future<WebRecipeExtraction?> extract(String url) async {
     try {
       final platform = _detectPlatform(url);
       final videoId = platform == 'youtube' ? _extractYouTubeId(url) : null;
+
+      // IF IT'S A VIDEO PLATFORM: Deflect processing directly to Firebase Cloud Functions
+      if (platform != null) {
+        if (kDebugMode) {
+          print(
+            'PARSER: Link detected ($platform). Routing to Firebase Backend...',
+          );
+        }
+
+        final response = await _dio.post<Map<String, dynamic>>(
+          _cloudFunctionUrl,
+          data: {'url': url},
+          options: Options(contentType: Headers.jsonContentType),
+        );
+
+        if (response.data != null) {
+          final data = response.data!;
+          return WebRecipeExtraction(
+            sourceUrl: url,
+            title: data['title']?.toString(),
+            author: data['sourceAuthor']?.toString(),
+            recipeJson: data,
+            pageText: data['pageText']?.toString(),
+            videoPlatform: platform,
+            videoId: videoId,
+            transcript: data['transcript']?.toString(),
+          );
+        }
+      }
+
+      // STANDARD WEB PAGES: Process locally using your original scraper logic
+      String fetchUrl = kIsWeb
+          ? 'https://corsproxy.io/?${Uri.encodeComponent(url)}'
+          : url;
 
       final response = await _dio.get<String>(
         fetchUrl,
         options: Options(
           followRedirects: true,
           responseType: ResponseType.plain,
-          headers: kIsWeb
-              ? null
-              : const {
-            'accept':
-            'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) '
-                'Chrome/120.0.0.0 Safari/537.36',
-          },
         ),
       );
 
       final html = response.data;
       if (html == null || html.trim().isEmpty) return null;
 
-      final title = _firstNonEmpty([
-        _metaContent(html, 'og:title'),
-        _tagText(html, 'title'),
-      ]);
-      final author = _firstNonEmpty([
-        _metaContent(html, 'article:author'),
-        _metaNameContent(html, 'author'),
-        _metaNameContent(html, 'parsely-author'),
-      ]);
-      final recipeJson = _extractRecipeJsonLd(html);
-      final pageText = _visibleText(html);
-
-      final extraction = WebRecipeExtraction(
+      return WebRecipeExtraction(
         sourceUrl: url,
-        title: title,
-        author: author,
-        recipeJson: recipeJson,
-        pageText: pageText,
-        videoPlatform: platform,
-        videoId: videoId,
+        title: _firstNonEmpty([
+          _metaContent(html, 'og:title'),
+          _tagText(html, 'title'),
+        ]),
+        author: _metaContent(html, 'article:author'),
+        recipeJson: _extractRecipeJsonLd(html),
+        pageText: _firstNonEmpty([
+          _visibleText(html),
+          _metaNameContent(html, 'description'),
+        ]),
+        videoPlatform: null,
       );
-
-      return extraction.hasRecipeEvidence ? extraction : null;
     } catch (e) {
-      debugPrint('WebRecipeExtractor: fetch failed — $e');
+      debugPrint('WebRecipeExtractor: Pipeline extraction failed — $e');
 
-      // Even if the fetch fails, provide platform context so the AI can
-      // return a proper needsMoreContent response instead of an error.
+      // Safe fallback data structures if the cloud function or scrapers completely time out
       final platform = _detectPlatform(url);
       if (platform != null) {
         return WebRecipeExtraction(
           sourceUrl: url,
           videoPlatform: platform,
           videoId: platform == 'youtube' ? _extractYouTubeId(url) : null,
+          recipeJson: const {
+            'needsMoreContent': true,
+            'reason':
+                'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+          },
         );
       }
       return null;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Platform detection
-  // ---------------------------------------------------------------------------
-
   String? _detectPlatform(String url) {
     final lower = url.toLowerCase();
-    if (lower.contains('youtube.com') || lower.contains('youtu.be')) return 'youtube';
+    if (lower.contains('youtube.com') || lower.contains('youtu.be')) {
+      return 'youtube';
+    }
     if (lower.contains('tiktok.com')) return 'tiktok';
     if (lower.contains('instagram.com')) return 'instagram';
     return null;
@@ -170,15 +185,11 @@ class WebRecipeExtractor {
 
   String? _extractYouTubeId(String url) {
     final match = RegExp(
-      r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
+      r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
       caseSensitive: false,
     ).firstMatch(url);
     return match?.group(1);
   }
-
-  // ---------------------------------------------------------------------------
-  // HTML parsing
-  // ---------------------------------------------------------------------------
 
   Map<String, dynamic>? _extractRecipeJsonLd(String html) {
     final matches = RegExp(
@@ -220,17 +231,26 @@ class WebRecipeExtractor {
 
   bool _isRecipeType(dynamic type) {
     if (type is String) return type.toLowerCase() == 'recipe';
-    if (type is List) return type.any((t) => t.toString().toLowerCase() == 'recipe');
+    if (type is List) {
+      return type.any((t) => t.toString().toLowerCase() == 'recipe');
+    }
     return false;
   }
 
-  /// Strips scripts, styles, and HTML tags, then trims to [_maxPageTextLength].
-  /// Trimming here (not in toPromptEvidence) keeps the object lightweight in memory.
   String? _visibleText(String html) {
     var text = html
-        .replaceAll(RegExp(r'<script[\s\S]*?<\/script>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'<style[\s\S]*?<\/style>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'<noscript[\s\S]*?<\/noscript>', caseSensitive: false), ' ')
+        .replaceAll(
+          RegExp(r'<script[\s\S]*?<\/script>', caseSensitive: false),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(r'<style[\s\S]*?<\/style>', caseSensitive: false),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(r'<noscript[\s\S]*?<\/noscript>', caseSensitive: false),
+          ' ',
+        )
         .replaceAll(RegExp(r'<[^>]+>'), ' ');
     text = _decodeHtml(text).replaceAll(RegExp(r'\s+'), ' ').trim();
     if (text.isEmpty) return null;
@@ -238,10 +258,6 @@ class WebRecipeExtractor {
         ? text.substring(0, _maxPageTextLength)
         : text;
   }
-
-  // ---------------------------------------------------------------------------
-  // Meta / tag helpers
-  // ---------------------------------------------------------------------------
 
   String? _tagText(String html, String tagName) {
     final match = RegExp(

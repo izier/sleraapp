@@ -1,3 +1,6 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:bumbu/shared/widgets/app_state_panel.dart';
+import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +21,11 @@ class RatingListSheet extends ConsumerWidget {
   final String recipeId;
 
   static void show(BuildContext context, String recipeId) {
-    showModalBottomSheet(
+    AppBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      builder: (context) => RatingListSheet(recipeId: recipeId),
+      title: 'Ratings & Reviews', // Should be localized if key exists
+      useNavbarPadding: true,
+      child: RatingListSheet(recipeId: recipeId),
     );
   }
 
@@ -30,104 +33,90 @@ class RatingListSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.5,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (context, scrollController) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Text('Ratings & Reviews', style: theme.textTheme.titleLarge),
-          ),
-          const Divider(),
-          Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('recipe_ratings')
-                  .where('recipeId', isEqualTo: recipeId)
-                  .orderBy('createdAt', descending: true)
-                  .snapshots()
-                  .handleError((error) {
-                if (error is FirebaseException && error.code == 'failed-precondition') {
-                  debugPrint('\n\n[Firestore Index Required]\n$error\n\n');
-                }
-              }),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Text(
-                        'Unable to load reviews. Check console for index requirement.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
-                      ),
-                    ),
-                  );
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: AppleLoadingIndicator());
-                }
-
-                final ratings = snapshot.data?.docs
-                        .map((doc) => RecipeRating.fromMap(doc.id, doc.data()))
-                        .toList() ??
-                    [];
-
-                if (ratings.isEmpty) {
-                  return Center(child: Text('No ratings yet.', style: theme.textTheme.bodyLarge));
-                }
-
-                // Item 8: Prioritize my ratings and followed user ratings
-                final user = ref.read(authStateProvider).value;
-                final following = ref.watch(followingProvider(user?.id ?? '')).value ?? [];
-                final followingIds = following.map((f) => f.id).toSet();
-
-                final sortedRatings = List<RecipeRating>.from(ratings);
-                sortedRatings.sort((a, b) {
-                  // 1. My ratings first
-                  if (user != null) {
-                    if (a.userId == user.id && b.userId != user.id) return -1;
-                    if (b.userId == user.id && a.userId != user.id) return 1;
-                  }
-                  
-                  // 2. Followed users next
-                  final aFollowed = followingIds.contains(a.userId);
-                  final bFollowed = followingIds.contains(b.userId);
-                  if (aFollowed && !bFollowed) return -1;
-                  if (bFollowed && !aFollowed) return 1;
-                  
-                  // 3. Then by date (already sorted by query, but sort is stable)
-                  return 0;
-                });
-
-                return ListView.builder(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  itemCount: sortedRatings.length,
-                  itemBuilder: (context, index) {
-                    final rating = sortedRatings[index];
-                    return _RatingItem(rating: rating);
-                  },
-                );
-              },
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('recipe_ratings')
+          .where('recipeId', isEqualTo: recipeId)
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .handleError((error) {
+        if (error is FirebaseException && error.code == 'failed-precondition') {
+          debugPrint('\n\n[Firestore Index Required]\n$error\n\n');
+        }
+      }),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Text(
+                'Unable to load reviews. Check console for index requirement.',
+                textAlign: TextAlign.center,
+                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.error),
+              ),
             ),
-          ),
-        ],
-      ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: AppleLoadingIndicator());
+        }
+
+        final ratings = snapshot.data?.docs
+                .map((doc) => RecipeRating.fromMap(doc.id, doc.data()))
+                .toList() ??
+            [];
+
+        if (ratings.isEmpty) {
+          return const Center(
+            child: AppStatePanel(
+              icon: CupertinoIcons.star,
+              title: 'No reviews yet',
+              message: 'Be the first to share your experience cooking this recipe!',
+              compact: true,
+            ),
+          );
+        }
+
+        // Item 8: Prioritize my ratings and followed user ratings
+        final user = ref.read(authStateProvider).value;
+        final following = ref.watch(followingProvider(user?.id ?? '')).value ?? [];
+        final followingIds = following.map((f) => f.id).toSet();
+
+        final sortedRatings = List<RecipeRating>.from(ratings);
+        sortedRatings.sort((a, b) {
+          // 1. My ratings first
+          if (user != null) {
+            if (a.userId == user.id && b.userId != user.id) return -1;
+            if (b.userId == user.id && a.userId != user.id) return 1;
+          }
+          
+          // 2. Followed users next
+          final aFollowed = followingIds.contains(a.userId);
+          final bFollowed = followingIds.contains(b.userId);
+          if (aFollowed && !bFollowed) return -1;
+          if (bFollowed && !aFollowed) return 1;
+          
+          // 3. Then by date (already sorted by query, but sort is stable)
+          return 0;
+        });
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: sortedRatings.map((rating) => _RatingItem(rating: rating)).toList(),
+        );
+      },
     );
   }
 }
 
-class _RatingItem extends StatelessWidget {
+class _RatingItem extends ConsumerWidget {
   const _RatingItem({required this.rating});
   final RecipeRating rating;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final profileAsync = ref.watch(userProfileProvider(rating.userId));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
@@ -139,7 +128,10 @@ class _RatingItem extends StatelessWidget {
               Navigator.pop(context);
               context.push(RouteNames.userProfilePath(rating.userId));
             },
-            child: UserAvatar(url: rating.avatarUrl, radius: 18),
+            child: UserAvatar(
+              url: profileAsync.value?.avatarUrl ?? rating.avatarUrl, 
+              radius: 18,
+            ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -155,13 +147,13 @@ class _RatingItem extends StatelessWidget {
                           context.push(RouteNames.userProfilePath(rating.userId));
                         },
                         child: Text(
-                          '@${rating.username}',
+                          profileAsync.value != null 
+                              ? '@${profileAsync.value!.username}' 
+                              : '@${rating.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                          style: AppTypography.subheadlineEmphasized.copyWith(
                             color: theme.colorScheme.primary,
-                            fontSize: 14,
                           ),
                         ),
                       ),
@@ -190,7 +182,7 @@ class _RatingItem extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     rating.comment,
-                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14),
+                    style: AppTypography.subheadline,
                   ),
                 ],
                 if (rating.notes != null && rating.notes!.isNotEmpty) ...[
@@ -212,8 +204,7 @@ class _RatingItem extends StatelessWidget {
                             const SizedBox(width: 4),
                             Text(
                               'Notes',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
+                              style: AppTypography.footnoteEmphasized.copyWith(
                                 color: theme.colorScheme.primary,
                               ),
                             ),
@@ -222,7 +213,7 @@ class _RatingItem extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           rating.notes!,
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          style: AppTypography.footnote.copyWith(
                             fontStyle: FontStyle.italic,
                             color: theme.colorScheme.onSurface,
                           ),
@@ -260,10 +251,9 @@ class _RatingItem extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       'Cooked this ${rating.cookCountAtTime} ${rating.cookCountAtTime == 1 ? 'time' : 'times'}',
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: AppTypography.footnoteEmphasized.copyWith(
                         color: theme.colorScheme.secondary,
                         fontStyle: FontStyle.italic,
-                        fontSize: 11,
                       ),
                     ),
                   ),

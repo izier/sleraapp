@@ -1,3 +1,4 @@
+       import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       context,
       title: t.shoppingQuickAddTitle,
       type: UnifiedItemType.shopping,
+      useNavbarPadding: true,
       unitOptions: const [
         'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
         'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
@@ -199,12 +201,18 @@ class _ShoppingListTabContentState
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                if (isSelectionMode)
+                if (isSelectionMode) ...[
+                  TextButton(
+                    onPressed: () {
+                      ref.read(selectedShoppingItemIdsProvider.notifier).state = {};
+                    },
+                    child: Text(t.cancel),
+                  ),
                   IconButton(
                     icon: const Icon(CupertinoIcons.trash, color: AppColors.error),
                     onPressed: _deleteSelected,
-                  )
-                else
+                  ),
+                ] else
                   PopupMenuButton<String>(
                     initialValue: _groupBy,
                     icon: Icon(
@@ -659,75 +667,66 @@ class _ShoppingItemTile extends ConsumerWidget {
   }
 
   void _showOptions(BuildContext context, WidgetRef ref, AppLocalizations t) {
-    showModalBottomSheet<void>(
+    AppBottomSheet.show<void>(
       context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom:
-                MediaQuery.viewInsetsOf(sheetContext).bottom +
-                AppSpacing.lg +
-                MediaQuery.paddingOf(sheetContext).bottom,
+      title: t.menu,
+      useNavbarPadding: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(CupertinoIcons.pencil),
+            title: Text(t.edit, style: AppTypography.labelMedium),
+            onTap: () {
+              Navigator.of(context).pop();
+              _showManualEditSheet(context, ref, t);
+            },
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(CupertinoIcons.pencil),
-                title: Text(t.edit), // Task 8: Use "Edit" instead of "Detailed"
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _showManualEditSheet(context, ref, t);
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  item.isChecked
-                      ? CupertinoIcons.circle
-                      : CupertinoIcons.check_mark_circled,
-                ),
-                title: Text(
-                  item.isChecked
-                      ? t.shoppingStatusToBuy
-                      : t.shoppingStatusBought,
-                ),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await _toggle(context, ref, t, !item.isChecked);
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  CupertinoIcons.delete,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                title: Text(
-                  t.delete,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                onTap: () async {
-                  final navigator = Navigator.of(sheetContext);
-                  try {
-                    await ref
-                        .read(shoppingListControllerProvider)
-                        .deleteItem(item.id);
-                  } catch (e) {
-                    if (sheetContext.mounted) {
-                      ScaffoldMessenger.of(sheetContext).showSnackBar(
-                        SnackBar(content: Text(e.toString())),
-                      );
-                    }
-                  }
-                  if (sheetContext.mounted && navigator.canPop()) {
-                    navigator.pop();
-                  }
-                },
-              ),
-            ],
+          ListTile(
+            leading: Icon(
+              item.isChecked
+                  ? CupertinoIcons.circle
+                  : CupertinoIcons.check_mark_circled,
+            ),
+            title: Text(
+              item.isChecked
+                  ? t.shoppingStatusToBuy
+                  : t.shoppingStatusBought,
+              style: AppTypography.labelMedium,
+            ),
+            onTap: () async {
+              Navigator.of(context).pop();
+              await _toggle(context, ref, t, !item.isChecked);
+            },
           ),
-        ),
+          ListTile(
+            leading: Icon(
+              CupertinoIcons.delete,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              t.delete,
+              style: AppTypography.labelMedium.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+            onTap: () async {
+              final navigator = Navigator.of(context);
+              try {
+                await ref
+                    .read(shoppingListControllerProvider)
+                    .deleteItem(item.id);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
+                }
+              }
+              if (context.mounted && navigator.canPop()) {
+                navigator.pop();
+              }
+            },
+          ),
+        ],
       ),
     );
   }
@@ -747,6 +746,7 @@ class _ShoppingItemTile extends ConsumerWidget {
       initialUnit: parsed.unit,
       initialCategory: item.category,
       initialStorageType: item.storageType,
+      useNavbarPadding: true,
       unitOptions: const [
         'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
         'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',

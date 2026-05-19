@@ -1,13 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/user_notification.dart';
 import '../providers/notification_provider.dart';
+
+import 'package:go_router/go_router.dart';
+import '../../../../app/router/route_names.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 
 class NotificationPage extends ConsumerWidget {
   const NotificationPage({super.key});
@@ -19,61 +23,86 @@ class NotificationPage extends ConsumerWidget {
     final notificationsAsync = ref.watch(notificationsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.notifications),
-        actions: [
-          TextButton(
-            onPressed: () => ref.read(notificationControllerProvider).markAllAsRead(),
-            child: const Text('Mark all as read'),
-          ),
-          IconButton(
-            icon: const Icon(CupertinoIcons.trash),
-            onPressed: () => _showClearAllDialog(context, ref),
-          ),
-        ],
-      ),
-      body: notificationsAsync.when(
-        data: (notifications) {
-          if (notifications.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(CupertinoIcons.bell_slash, size: 64, color: theme.colorScheme.outline),
-                  const SizedBox(height: AppSpacing.md),
-                  Text('No notifications yet', style: theme.textTheme.titleMedium),
-                ],
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.medium(
+            title: Text(t.notifications),
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
+            scrolledUnderElevation: 3.0,
+            actions: [
+              IconButton(
+                onPressed: () => ref.read(notificationControllerProvider).markAllAsRead(),
+                icon: const Icon(CupertinoIcons.checkmark_circle, size: 22),
+                tooltip: 'Mark all as read',
               ),
-            );
-          }
-
-          final grouped = _groupNotifications(notifications, t);
-          final sections = [t.today, t.yesterday, t.lastWeek, t.longTimeAgo];
-
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              for (final section in sections)
-                if (grouped.containsKey(section)) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
-                    child: Text(
-                      section,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+              IconButton(
+                onPressed: () => _showClearAllDialog(context, ref),
+                icon: const Icon(CupertinoIcons.trash, size: 22),
+                tooltip: 'Clear all',
+              ),
+            ],
+          ),
+          notificationsAsync.when(
+            data: (notifications) {
+              if (notifications.isEmpty) {
+                return SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(CupertinoIcons.bell_slash, size: 64, color: theme.colorScheme.outline),
+                        const SizedBox(height: AppSpacing.md),
+                        Text('No notifications yet', style: theme.textTheme.titleMedium),
+                      ],
                     ),
                   ),
-                  for (final notification in grouped[section]!)
-                    _NotificationTile(notification: notification),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-            ],
-          );
-        },
-        loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (e, _) => Center(child: Text(e.toString())),
+                );
+              }
+
+              final grouped = _groupNotifications(notifications, t);
+              final sections = [t.today, t.yesterday, t.lastWeek, t.longTimeAgo];
+
+              return SliverPadding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      // Flatten the sections into a list of widgets
+                      final List<Widget> items = [];
+                      for (final section in sections) {
+                        if (grouped.containsKey(section)) {
+                          items.add(
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
+                              child: Text(
+                                section,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          );
+                          for (final notification in grouped[section]!) {
+                            items.add(_NotificationTile(notification: notification));
+                          }
+                          items.add(const SizedBox(height: AppSpacing.md));
+                        }
+                      }
+                      
+                      if (index >= items.length) return null;
+                      return items[index];
+                    },
+                    childCount: 100, // Large enough to cover all notifications
+                  ),
+                ),
+              );
+            },
+            loading: () => const SliverFillRemaining(child: Center(child: AppleLoadingIndicator())),
+            error: (e, _) => SliverFillRemaining(child: Center(child: Text(e.toString()))),
+          ),
+        ],
       ),
     );
   }
@@ -129,6 +158,8 @@ class _NotificationTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final userId = notification.metadata['userId'] as String?;
+    final profileAsync = userId != null ? ref.watch(userProfileProvider(userId)) : const AsyncValue.data(null);
 
     return Dismissible(
       key: Key(notification.id),
@@ -153,9 +184,9 @@ class _NotificationTile extends ConsumerWidget {
         child: ListTile(
           onTap: () {
             ref.read(notificationControllerProvider).markAsRead(notification.id);
-            // Handle navigation based on type/metadata if needed
+            _handleNotificationNavigation(context, notification);
           },
-          leading: _buildIcon(notification.type, theme),
+          leading: _buildIcon(notification.type, theme, notification.metadata, profileAsync.value?.avatarUrl),
           title: Text(
             notification.title,
             style: theme.textTheme.titleSmall?.copyWith(
@@ -188,7 +219,24 @@ class _NotificationTile extends ConsumerWidget {
     );
   }
 
-  Widget _buildIcon(NotificationType type, ThemeData theme) {
+  void _handleNotificationNavigation(BuildContext context, UserNotification notification) {
+    final metadata = notification.metadata;
+    final recipeId = metadata['recipeId'] as String?;
+    final userId = metadata['userId'] as String?;
+
+    if (recipeId != null) {
+      context.push(RouteNames.recipeDetailPath(recipeId));
+    } else if (userId != null) {
+      context.push(RouteNames.userProfilePath(userId));
+    }
+  }
+
+  Widget _buildIcon(NotificationType type, ThemeData theme, Map<String, dynamic>? metadata, String? currentAvatarUrl) {
+    final avatarUrl = currentAvatarUrl ?? metadata?['avatarUrl'] as String?;
+    if (avatarUrl != null) {
+      return UserAvatar(url: avatarUrl, radius: 20);
+    }
+
     IconData iconData;
     Color color;
 
@@ -209,7 +257,6 @@ class _NotificationTile extends ConsumerWidget {
         iconData = CupertinoIcons.exclamationmark_triangle;
         color = theme.colorScheme.error;
         break;
-      case NotificationType.system:
       default:
         iconData = CupertinoIcons.info_circle;
         color = theme.colorScheme.outline;

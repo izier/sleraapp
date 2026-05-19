@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
@@ -256,6 +257,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.base),
+                    if (_isLogin)
+                      TextButton(
+                        onPressed: () => context.push(RouteNames.forgotPassword),
+                        child: Text(t.forgotPassword),
+                      ),
                     TextButton(
                       onPressed: isLoading
                           ? null

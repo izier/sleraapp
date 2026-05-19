@@ -669,7 +669,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryStatusUnsure => 'Tidak yakin';
 
   @override
-  String get pantryStatusOut => 'Habis';
+  String get pantryStatusOut => 'Stok Habis';
 
   @override
   String get pantryConfirmAvailability => 'Konfirmasi ketersediaan';
@@ -1352,4 +1352,216 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get deleteAccountSuccess => 'Akun Anda telah berhasil dihapus.';
+
+  @override
+  String get forgotPassword => 'Lupa kata sandi';
+
+  @override
+  String get forgotPasswordInstruction => 'Masukkan alamat email Anda dan kami akan mengirimkan tautan untuk mengatur ulang kata sandi Anda.';
+
+  @override
+  String get sendResetLink => 'Kirim tautan reset';
+
+  @override
+  String get resetLinkSent => 'Tautan reset kata sandi telah dikirim! Silakan periksa kotak masuk email Anda.';
+
+  @override
+  String get backToLogin => 'Kembali ke login';
+
+  @override
+  String get bio => 'Bio';
+
+  @override
+  String get tellUsAboutYourself => 'Ceritakan tentang diri Anda...';
+
+  @override
+  String get location => 'Lokasi';
+
+  @override
+  String get website => 'Situs web';
+
+  @override
+  String get socialLinks => 'Tautan Sosial';
+
+  @override
+  String get changePassword => 'Ubah kata sandi';
+
+  @override
+  String get verifyEmail => 'Verifikasi email';
+
+  @override
+  String get verificationEmailSent => 'Email verifikasi telah dikirim! Silakan periksa kotak masuk Anda.';
+
+  @override
+  String get chatNoMessagesYet => 'Belum ada pesan.';
+
+  @override
+  String get chatStartConversation => 'Mulai percakapan.';
+
+  @override
+  String get chatSearchUsersHint => 'Cari pengguna...';
+
+  @override
+  String get chatSearchUsersEmpty => 'Mulai ketik untuk mencari pengguna';
+
+  @override
+  String get chatNoUsersFound => 'Pengguna tidak ditemukan';
+
+  @override
+  String get chatMessageHint => 'Tulis pesan...';
+
+  @override
+  String get chatSearchMessages => 'Cari pesan';
+
+  @override
+  String get chatSearchMessagesHint => 'Cari di obrolan ini...';
+
+  @override
+  String get chatNoMessagesFound => 'Pesan tidak ditemukan';
+
+  @override
+  String get chatDeleteForMe => 'Hapus untuk Saya';
+
+  @override
+  String get chatDeleteForEveryone => 'Hapus untuk Semua';
+
+  @override
+  String get chatForward => 'Teruskan';
+
+  @override
+  String get chatSelect => 'Pilih';
+
+  @override
+  String chatSelected(Object count) {
+    return '$count dipilih';
+  }
+
+  @override
+  String get chatShareToBumbu => 'Bagikan ke Obrolan Bumbu';
+
+  @override
+  String get chatShareToOther => 'Bagikan ke aplikasi lain';
+
+  @override
+  String get chatSharedToChat => 'Resep dibagikan ke obrolan';
+
+  @override
+  String get chatSendTo => 'Kirim ke...';
+
+  @override
+  String get chatAttach => 'Lampirkan';
+
+  @override
+  String get chatAttachPhoto => 'Foto';
+
+  @override
+  String get chatAttachRecipe => 'Resep';
+
+  @override
+  String get chatPhotoMessage => 'Foto';
+
+  @override
+  String get chatChooseRecipeToSend => 'Pilih resep untuk dikirim';
+
+  @override
+  String get chatCopyMessage => 'Salin';
+
+  @override
+  String get chatDeleteMessage => 'Hapus';
+
+  @override
+  String get chatMessageCopied => 'Pesan disalin.';
+
+  @override
+  String get chatImageSendFailed => 'Foto tidak bisa dikirim.';
+
+  @override
+  String get chatRecipeSendSoon => 'Berbagi resep perlu pilihan resep berikutnya.';
+
+  @override
+  String get unknownUser => 'Tidak diketahui';
+
+  @override
+  String deleteSelectedItemsConfirmation(Object count) {
+    return 'Hapus $count item?';
+  }
+
+  @override
+  String get storageErrorEmptyRecipeImage => 'Tidak bisa mengunggah gambar resep: filePath kosong';
+
+  @override
+  String get storageErrorEmptyAvatar => 'Tidak bisa mengunggah avatar: filePath kosong';
+
+  @override
+  String get storageErrorEmptyChatImage => 'Tidak bisa mengunggah gambar chat: filePath kosong';
+
+  @override
+  String get aiErrorEmptyTranslation => 'Respons terjemahan dari Gemini kosong';
+
+  @override
+  String get aiErrorEmptyAdaptation => 'Respons adaptasi dari Gemini kosong';
+
+  @override
+  String get aiErrorEmptyResponse => 'Respons AI kosong';
+
+  @override
+  String get recipeNotFound => 'Resep tidak ditemukan';
+
+  @override
+  String get shelfLocationHint => 'cth. Rak A, Laci Atas';
+
+  @override
+  String get newest => 'Terbaru';
+
+  @override
+  String get popular => 'Populer';
+
+  @override
+  String get clearRating => 'Hapus Rating';
+
+  @override
+  String ratingSaveFailed(Object error) {
+    return 'Rating gagal disimpan: $error';
+  }
+
+  @override
+  String get noRatingsYet => 'Belum ada rating.';
+
+  @override
+  String translationFailed(Object error) {
+    return 'Terjemahan gagal: $error';
+  }
+
+  @override
+  String adaptationFailed(Object error) {
+    return 'Adaptasi gagal: $error';
+  }
+
+  @override
+  String switchedToVariation(Object name) {
+    return 'Beralih ke $name';
+  }
+
+  @override
+  String replyingToName(Object name) {
+    return 'Membalas ke $name';
+  }
+
+  @override
+  String get viewAll => 'Lihat Semua';
+
+  @override
+  String get noNotificationsYet => 'Belum ada notifikasi';
+
+  @override
+  String get clearAllNotificationsTitle => 'Hapus semua notifikasi?';
+
+  @override
+  String get clearAllNotificationsBody => 'Tindakan ini tidak bisa dibatalkan.';
+
+  @override
+  String get clearAll => 'Hapus Semua';
+
+  @override
+  String get loadingImportStatus => 'Memuat status impor...';
 }

@@ -41,7 +41,12 @@ class UserAvatar extends StatelessWidget {
 
     Widget content;
     final cleanUrl = url?.trim();
-    if (cleanUrl != null && cleanUrl.isNotEmpty && cleanUrl != 'null' && cleanUrl != 'undefined') {
+    if (cleanUrl != null &&
+        cleanUrl.isNotEmpty &&
+        cleanUrl != 'null' &&
+        cleanUrl != 'undefined' &&
+        !cleanUrl.contains('placeholder') &&
+        !cleanUrl.startsWith('assets/')) {
       Widget image;
       if (!kIsWeb && _isLocal) {
         image = Image.file(

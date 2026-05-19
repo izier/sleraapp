@@ -669,7 +669,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryStatusUnsure => 'Unsure';
 
   @override
-  String get pantryStatusOut => 'Empty';
+  String get pantryStatusOut => 'Out of Stock';
 
   @override
   String get pantryConfirmAvailability => 'Confirm availability';
@@ -1352,4 +1352,216 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountSuccess => 'Your account has been successfully deleted.';
+
+  @override
+  String get forgotPassword => 'Forgot password';
+
+  @override
+  String get forgotPasswordInstruction => 'Enter your email address and we\'ll send you a link to reset your password.';
+
+  @override
+  String get sendResetLink => 'Send reset link';
+
+  @override
+  String get resetLinkSent => 'Password reset link sent! Please check your email inbox.';
+
+  @override
+  String get backToLogin => 'Back to login';
+
+  @override
+  String get bio => 'Bio';
+
+  @override
+  String get tellUsAboutYourself => 'Tell us about yourself...';
+
+  @override
+  String get location => 'Location';
+
+  @override
+  String get website => 'Website';
+
+  @override
+  String get socialLinks => 'Social Links';
+
+  @override
+  String get changePassword => 'Change password';
+
+  @override
+  String get verifyEmail => 'Verify email';
+
+  @override
+  String get verificationEmailSent => 'Verification email sent! Please check your inbox.';
+
+  @override
+  String get chatNoMessagesYet => 'No messages yet.';
+
+  @override
+  String get chatStartConversation => 'Start a conversation.';
+
+  @override
+  String get chatSearchUsersHint => 'Search for users...';
+
+  @override
+  String get chatSearchUsersEmpty => 'Start typing to find users';
+
+  @override
+  String get chatNoUsersFound => 'No users found';
+
+  @override
+  String get chatMessageHint => 'Write a message...';
+
+  @override
+  String get chatSearchMessages => 'Search messages';
+
+  @override
+  String get chatSearchMessagesHint => 'Search this chat...';
+
+  @override
+  String get chatNoMessagesFound => 'No messages found';
+
+  @override
+  String get chatDeleteForMe => 'Delete for Me';
+
+  @override
+  String get chatDeleteForEveryone => 'Delete for Everyone';
+
+  @override
+  String get chatForward => 'Forward';
+
+  @override
+  String get chatSelect => 'Select';
+
+  @override
+  String chatSelected(Object count) {
+    return '$count selected';
+  }
+
+  @override
+  String get chatShareToBumbu => 'Share to Bumbu Chat';
+
+  @override
+  String get chatShareToOther => 'Share to other apps';
+
+  @override
+  String get chatSharedToChat => 'Recipe shared to chat';
+
+  @override
+  String get chatSendTo => 'Send to...';
+
+  @override
+  String get chatAttach => 'Attach';
+
+  @override
+  String get chatAttachPhoto => 'Photo';
+
+  @override
+  String get chatAttachRecipe => 'Recipe';
+
+  @override
+  String get chatPhotoMessage => 'Photo';
+
+  @override
+  String get chatChooseRecipeToSend => 'Choose a recipe to send';
+
+  @override
+  String get chatCopyMessage => 'Copy';
+
+  @override
+  String get chatDeleteMessage => 'Delete';
+
+  @override
+  String get chatMessageCopied => 'Message copied.';
+
+  @override
+  String get chatImageSendFailed => 'Could not send photo.';
+
+  @override
+  String get chatRecipeSendSoon => 'Recipe sharing needs recipe selection next.';
+
+  @override
+  String get unknownUser => 'Unknown';
+
+  @override
+  String deleteSelectedItemsConfirmation(Object count) {
+    return 'Delete $count items?';
+  }
+
+  @override
+  String get storageErrorEmptyRecipeImage => 'Cannot upload recipe image: filePath is empty';
+
+  @override
+  String get storageErrorEmptyAvatar => 'Cannot upload avatar: filePath is empty';
+
+  @override
+  String get storageErrorEmptyChatImage => 'Cannot upload chat image: filePath is empty';
+
+  @override
+  String get aiErrorEmptyTranslation => 'Empty translation response from Gemini';
+
+  @override
+  String get aiErrorEmptyAdaptation => 'Empty adaptation response from Gemini';
+
+  @override
+  String get aiErrorEmptyResponse => 'Empty response from AI';
+
+  @override
+  String get recipeNotFound => 'Recipe not found';
+
+  @override
+  String get shelfLocationHint => 'e.g. Shelf A, Top Drawer';
+
+  @override
+  String get newest => 'Newest';
+
+  @override
+  String get popular => 'Popular';
+
+  @override
+  String get clearRating => 'Clear Rating';
+
+  @override
+  String ratingSaveFailed(Object error) {
+    return 'Failed to save rating: $error';
+  }
+
+  @override
+  String get noRatingsYet => 'No ratings yet.';
+
+  @override
+  String translationFailed(Object error) {
+    return 'Translation failed: $error';
+  }
+
+  @override
+  String adaptationFailed(Object error) {
+    return 'Adaptation failed: $error';
+  }
+
+  @override
+  String switchedToVariation(Object name) {
+    return 'Switched to $name';
+  }
+
+  @override
+  String replyingToName(Object name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get viewAll => 'View All';
+
+  @override
+  String get noNotificationsYet => 'No notifications yet';
+
+  @override
+  String get clearAllNotificationsTitle => 'Clear all notifications?';
+
+  @override
+  String get clearAllNotificationsBody => 'This action cannot be undone.';
+
+  @override
+  String get clearAll => 'Clear All';
+
+  @override
+  String get loadingImportStatus => 'Loading import status...';
 }

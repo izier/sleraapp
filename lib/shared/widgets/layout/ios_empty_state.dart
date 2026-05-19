@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/tokens/app_spacing.dart';
@@ -38,16 +39,14 @@ class IosEmptyState extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppTypography.title2Emphasized,
               ),
               if (message != null && message!.trim().isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   message!,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: AppTypography.subheadline.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),

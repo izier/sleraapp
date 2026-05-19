@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/youtube/youtube_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
@@ -15,10 +16,16 @@ import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
 
+final youtubeServiceProvider = Provider((ref) {
+  final service = YouTubeService();
+  ref.onDispose(() => service.dispose());
+  return service;
+});
+
 final recipeParserControllerProvider =
-AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
-  RecipeParserController.new,
-);
+    AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
+      RecipeParserController.new,
+    );
 
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
@@ -29,7 +36,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (user == null) return null;
 
     final service = ref.watch(recipeImportServiceProvider);
-    return ref.watch(StreamProvider((ref) => service.watchLatestJob(user.id)).future);
+    return ref.watch(
+      StreamProvider((ref) => service.watchLatestJob(user.id)).future,
+    );
   }
 
   Future<void> parse(String input, {String? locale}) async {
@@ -40,17 +49,18 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (user == null) return;
 
     if (user.dailyAiUsage >= 20) {
-      final jobId = await ref.read(recipeImportServiceProvider).createJob(
-        userId: user.id,
-        input: trimmed,
-        sourceUrl: null,
-      );
-      await ref.read(recipeImportServiceProvider).updateJobStatus(
-        user.id,
-        jobId,
-        RecipeImportStatus.error,
-        error: 'Daily AI limit reached (20 imports). Please try again tomorrow.',
-      );
+      final jobId = await ref
+          .read(recipeImportServiceProvider)
+          .createJob(userId: user.id, input: trimmed, sourceUrl: null);
+      await ref
+          .read(recipeImportServiceProvider)
+          .updateJobStatus(
+            user.id,
+            jobId,
+            RecipeImportStatus.error,
+            error:
+                'Daily AI limit reached (20 imports). Please try again tomorrow.',
+          );
       return;
     }
 
@@ -62,92 +72,116 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (sourceUrl != null) {
       final existing = await ref.read(findRecipeByUrlProvider)(sourceUrl);
       if (existing != null) {
-        final jobId = await ref.read(recipeImportServiceProvider).createJob(
-          userId: user.id,
-          input: trimmed,
-          sourceUrl: sourceUrl,
-        );
-        await ref.read(recipeImportServiceProvider).updateJobStatus(
-          user.id,
-          jobId,
-          RecipeImportStatus.success,
-          parsedRecipe: existing is RecipeModel ? existing : RecipeModel.fromMap(existing.id, {
-            'title': existing.title,
-            'description': existing.description,
-            'ingredients': existing.ingredients.map((e) => {
-              'id': e.id,
-              'name': e.name,
-              'displayName': e.displayName,
-              'quantity': e.quantity,
-              'unit': e.unit,
-            }).toList(),
-            'steps': existing.steps.map((e) => {
-              'index': e.index,
-              'instruction': e.instruction,
-              'timers': e.timers,
-              'imageUrls': e.imageUrls,
-              'videoUrl': e.videoUrl,
-              'videoTimestamp': e.videoTimestamp,
-            }).toList(),
-            'authorId': existing.authorId,
-            'createdAt': existing.createdAt,
-            'servings': existing.servings,
-            'sourceType': existing.sourceType,
-            'sourceUrl': existing.sourceUrl,
-            'sourceAuthor': existing.sourceAuthor,
-            'originalLanguage': existing.originalLanguage,
-            'tags': existing.tags,
-            'imageUrls': existing.imageUrls,
-            'videoUrl': existing.videoUrl,
-            'mainImageUrl': existing.mainImageUrl,
-            'thumbnailUrl': existing.thumbnailUrl,
-            'translations': existing.translations,
-          }),
-          reusedExistingRecipe: true,
-        );
+        final jobId = await ref
+            .read(recipeImportServiceProvider)
+            .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+        await ref
+            .read(recipeImportServiceProvider)
+            .updateJobStatus(
+              user.id,
+              jobId,
+              RecipeImportStatus.success,
+              parsedRecipe: existing is RecipeModel
+                  ? existing
+                  : RecipeModel.fromMap(existing.id, {
+                      'title': existing.title,
+                      'description': existing.description,
+                      'ingredients': existing.ingredients
+                          .map(
+                            (e) => {
+                              'id': e.id,
+                              'name': e.name,
+                              'displayName': e.displayName,
+                              'quantity': e.quantity,
+                              'unit': e.unit,
+                            },
+                          )
+                          .toList(),
+                      'steps': existing.steps
+                          .map(
+                            (e) => {
+                              'index': e.index,
+                              'instruction': e.instruction,
+                              'timers': e.timers,
+                              'imageUrls': e.imageUrls,
+                              'videoUrl': e.videoUrl,
+                              'videoTimestamp': e.videoTimestamp,
+                            },
+                          )
+                          .toList(),
+                      'authorId': existing.authorId,
+                      'createdAt': existing.createdAt,
+                      'servings': existing.servings,
+                      'sourceType': existing.sourceType,
+                      'sourceUrl': existing.sourceUrl,
+                      'sourceAuthor': existing.sourceAuthor,
+                      'originalLanguage': existing.originalLanguage,
+                      'tags': existing.tags,
+                      'imageUrls': existing.imageUrls,
+                      'videoUrl': existing.videoUrl,
+                      'mainImageUrl': existing.mainImageUrl,
+                      'thumbnailUrl': existing.thumbnailUrl,
+                      'translations': existing.translations,
+                    }),
+              reusedExistingRecipe: true,
+            );
         return;
       }
     }
 
-    final inputHash = sha256.convert(utf8.encode(trimmed.toLowerCase().substring(0, trimmed.length > 500 ? 500 : trimmed.length))).toString();
-    final cachedDoc = await FirebaseFirestore.instance.collection('parsed_cache').doc(inputHash).get();
+    final inputHash = sha256
+        .convert(
+          utf8.encode(
+            trimmed.toLowerCase().substring(
+              0,
+              trimmed.length > 500 ? 500 : trimmed.length,
+            ),
+          ),
+        )
+        .toString();
+    final cachedDoc = await FirebaseFirestore.instance
+        .collection('parsed_cache')
+        .doc(inputHash)
+        .get();
 
     if (cachedDoc.exists) {
       final data = cachedDoc.data()!;
-      final jobId = await ref.read(recipeImportServiceProvider).createJob(
-        userId: user.id,
-        input: trimmed,
-        sourceUrl: sourceUrl,
-      );
-      await ref.read(recipeImportServiceProvider).updateJobStatus(
-        user.id,
-        jobId,
-        RecipeImportStatus.success,
-        parsedRecipe: RecipeModel.fromMap('', data),
-        reusedExistingRecipe: false,
-      );
+      final jobId = await ref
+          .read(recipeImportServiceProvider)
+          .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+      await ref
+          .read(recipeImportServiceProvider)
+          .updateJobStatus(
+            user.id,
+            jobId,
+            RecipeImportStatus.success,
+            parsedRecipe: RecipeModel.fromMap('', data),
+            reusedExistingRecipe: false,
+          );
       return;
     }
 
     state = const AsyncLoading();
 
-    final jobId = await ref.read(recipeImportServiceProvider).createJob(
-      userId: user.id,
-      input: trimmed,
-      sourceUrl: sourceUrl,
-    );
+    final jobId = await ref
+        .read(recipeImportServiceProvider)
+        .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
 
-    unawaited(_runParsingJob(jobId, trimmed, sourceUrl, locale, user.id, inputHash));
+    unawaited(
+      _runParsingJob(jobId, trimmed, sourceUrl, locale, user.id, inputHash),
+    );
   }
 
+  // inside recipe_parser_provider.dart
+
   Future<void> _runParsingJob(
-      String jobId,
-      String trimmed,
-      String? sourceUrl,
-      String? locale,
-      String userId,
-      String inputHash,
-      ) async {
+    String jobId,
+    String trimmed,
+    String? sourceUrl,
+    String? locale,
+    String userId,
+    String inputHash,
+  ) async {
     final service = ref.read(recipeImportServiceProvider);
 
     try {
@@ -155,70 +189,152 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       Map<String, dynamic>? jsonLd;
 
       if (sourceUrl != null) {
+        if (kDebugMode) print('PARSER: Processing Source URL: $sourceUrl');
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.processing,
+        );
+
+        final platform =
+            sourceUrl.contains('youtube.com') ||
+            sourceUrl.contains('youtu.be') ||
+            sourceUrl.contains('tiktok.com') ||
+            sourceUrl.contains('instagram.com');
+
+        if (platform) {
+          if (kDebugMode) {
+            print(
+              'PARSER: Video platform link detected. Offloading to Multimodal Backend...',
+            );
+          }
+
+          // Call the updated Cloud Function that returns the full parsed recipe JSON directly
+          final extraction = await ref
+              .read(webRecipeExtractorProvider)
+              .extract(sourceUrl);
+
+          final result = extraction?.recipeJson;
+          if (result == null ||
+              result['needsMoreContent'] == true ||
+              result['ingredients'] is! List ||
+              result['steps'] is! List) {
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.needsMoreContent,
+              error:
+                  result?['reason']?.toString() ??
+                  'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+            );
+            return;
+          }
+
+          final recipe = _recipeFromResult(
+            result,
+            input: trimmed,
+            detectedSourceUrl: sourceUrl,
+            fallbackLanguage: locale ?? 'en',
+          );
+
+          if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.needsMoreContent,
+              error:
+                  'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+            );
+            return;
+          }
+
+          // Directly build and return model structure to trigger sheet animation success states
+          final model = RecipeModel(
+            id: '',
+            title: recipe.title,
+            description: recipe.description,
+            ingredients: recipe.ingredients,
+            steps: recipe.steps,
+            authorId: recipe.authorId,
+            createdAt: recipe.createdAt,
+            servings: recipe.servings,
+            sourceType: recipe.sourceType,
+            sourceUrl: recipe.sourceUrl,
+            sourceAuthor: recipe.sourceAuthor,
+            originalLanguage: recipe.originalLanguage,
+            tags: recipe.tags,
+            imageUrls: recipe.imageUrls,
+            videoUrl: recipe.videoUrl,
+            mainImageUrl: recipe.mainImageUrl,
+            thumbnailUrl: recipe.thumbnailUrl,
+          );
+
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.success,
+            parsedRecipe: model,
+            reusedExistingRecipe: false,
+          );
+          return;
+        }
+
         final extraction = await ref
             .read(webRecipeExtractorProvider)
             .extract(sourceUrl);
 
-        if (extraction == null && _isLinkOnlyInput(trimmed, sourceUrl)) {
-          parserInput =
-          'URL ONLY: $sourceUrl\nNote: Fetching content failed. Try to identify if you know this recipe or return needsMoreContent.';
-        } else if (extraction != null) {
-          jsonLd = extraction.recipeJson;
-          parserInput = [
-            extraction.toPromptEvidence(),
-            if (!_isLinkOnlyInput(trimmed, sourceUrl)) ...[
-              'USER PROVIDED EXTRA TEXT:',
-              trimmed,
-            ],
-          ].join('\n');
+        if (extraction == null || !extraction.hasRecipeEvidence) {
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.needsMoreContent,
+            error:
+                'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+          );
+          return;
         }
 
-        await service.updateJobStatus(userId, jobId, RecipeImportStatus.processing);
+        jsonLd = extraction.recipeJson;
+        parserInput = extraction.toPromptEvidence();
       } else {
-        await service.updateJobStatus(userId, jobId, RecipeImportStatus.processing);
+        if (kDebugMode) {
+          print('PARSER: No Source URL detected, processing as raw text');
+        }
+        await service.updateJobStatus(
+          userId,
+          jobId,
+          RecipeImportStatus.processing,
+        );
       }
 
-      Map<String, dynamic> result;
-
+      // Single high-efficiency AI processing pass
+      if (kDebugMode) print('PARSER: Sending request to Gemini...');
+      await ref.read(authStateProvider.notifier).incrementAiUsage();
+      final parser = ref.read(aiServiceProvider);
+      final Map<String, dynamic> result;
       if (jsonLd != null &&
           jsonLd['recipeIngredient'] is List &&
           jsonLd['recipeInstructions'] is List) {
-        // Instead of bypass, we use AI to refine the JSON-LD content,
-        // specifically to extract timers and normalize ingredients which JSON-LD often misses.
-        await ref.read(authStateProvider.notifier).incrementAiUsage();
-        final parser = ref.read(aiServiceProvider);
-        
-        final refinedInput = '''
-JSON-LD Evidence:
+        result = await parser.process('''
+JSON-LD RECIPE EVIDENCE:
 ${json.encode(jsonLd)}
 
-Please parse this recipe. Use the JSON-LD as primary evidence for title/ingredients/steps, 
-but ensure you extract all timers/durations from the step instructions and normalize the quantities.
-''';
-        result = await parser.process(refinedInput, locale: locale);
-        
-        try {
-          final tags = await parser.generateTags(result['title'], result['description']);
-          if (tags.isNotEmpty) {
-            result['tags'] = tags;
-          }
-        } catch (_) {}
+Extract the recipe using only this JSON-LD evidence. Do not add ingredients,
+quantities, or steps that are not present in the JSON-LD.
+''', locale: locale);
       } else {
-        await ref.read(authStateProvider.notifier).incrementAiUsage();
-        final parser = ref.read(aiServiceProvider);
         result = await parser.process(parserInput, locale: locale);
+      }
+      if (kDebugMode) {
+        print(
+          'PARSER: Gemini response received. success: ${result['needsMoreContent'] != true}',
+        );
       }
 
       if (result['needsMoreContent'] == true) {
-        var reason = result['reason']?.toString() ??
-            'Paste the caption, recipe text, or shared content from the source.';
-
-        final lowerInput = trimmed.toLowerCase();
-        if (lowerInput.contains('tiktok.com') || lowerInput.contains('instagram.com')) {
-          reason = 'BUMBU could not automatically read the caption from this video. Please copy and paste the ingredients/steps from the video description here.';
-        } else if (lowerInput.contains('youtube.com') || lowerInput.contains('youtu.be')) {
-          reason = 'No recipe found in the YouTube description. Please paste the recipe details here.';
-        }
+        final reason =
+            result['reason']?.toString() ??
+            'Link currently unavailable for parsing.';
 
         await service.updateJobStatus(
           userId,
@@ -242,7 +358,7 @@ but ensure you extract all timers/durations from the step instructions and norma
           jobId,
           RecipeImportStatus.error,
           error:
-          'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.',
+              'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.',
         );
         return;
       }
@@ -275,9 +391,17 @@ but ensure you extract all timers/durations from the step instructions and norma
         reusedExistingRecipe: false,
       );
 
-      unawaited(FirebaseFirestore.instance.collection('parsed_cache').doc(inputHash).set(
-          model.toMap()..remove('createdAt')..remove('authorId')..remove('id')
-      ));
+      unawaited(
+        FirebaseFirestore.instance
+            .collection('parsed_cache')
+            .doc(inputHash)
+            .set(
+              model.toMap()
+                ..remove('createdAt')
+                ..remove('authorId')
+                ..remove('id'),
+            ),
+      );
     } catch (e) {
       final errorMessage = e.toString();
       try {
@@ -302,7 +426,9 @@ but ensure you extract all timers/durations from the step instructions and norma
 
     final currentJob = state.value;
     if (currentJob != null) {
-      await ref.read(recipeImportServiceProvider).deleteJob(user.id, currentJob.id);
+      await ref
+          .read(recipeImportServiceProvider)
+          .deleteJob(user.id, currentJob.id);
     }
   }
 
@@ -319,11 +445,11 @@ but ensure you extract all timers/durations from the step instructions and norma
   }
 
   RecipeModel _recipeFromResult(
-      Map<String, dynamic> result, {
-        required String input,
-        required String? detectedSourceUrl,
-        required String fallbackLanguage,
-      }) {
+    Map<String, dynamic> result, {
+    required String input,
+    required String? detectedSourceUrl,
+    required String fallbackLanguage,
+  }) {
     final ingredients = <Ingredient>[];
     final parsedIngredients = result['ingredients'];
     if (parsedIngredients is List) {
@@ -335,15 +461,15 @@ but ensure you extract all timers/durations from the step instructions and norma
         if (name.trim().isEmpty) continue;
 
         final isAsNeeded = qty == 0.0;
-        final qtyLabel =
-        qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
-        final displayName =
-        isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
+        final qtyLabel = qty == qty.toInt()
+            ? qty.toInt().toString()
+            : qty.toString();
+        final displayName = isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
 
         ingredients.add(
           Ingredient(
             id:
-            DateTime.now().microsecondsSinceEpoch.toString() +
+                DateTime.now().microsecondsSinceEpoch.toString() +
                 ingredients.length.toString(),
             name: name,
             displayName: displayName,
@@ -365,25 +491,31 @@ but ensure you extract all timers/durations from the step instructions and norma
 
           final List<int> timers = [];
           if (stepData['timers'] is List) {
-            timers.addAll((stepData['timers'] as List).map((e) => (e as num).toInt()));
+            timers.addAll(
+              (stepData['timers'] as List).map((e) => (e as num).toInt()),
+            );
           } else if (stepData['duration'] is num) {
             timers.add((stepData['duration'] as num).toInt());
           }
 
           final List<String> stepImages = [];
           if (stepData['imageUrls'] is List) {
-            stepImages.addAll((stepData['imageUrls'] as List).map((e) => e.toString()));
+            stepImages.addAll(
+              (stepData['imageUrls'] as List).map((e) => e.toString()),
+            );
           } else if (stepData['imageUrl'] != null) {
             stepImages.add(stepData['imageUrl'].toString());
           }
 
-          steps.add(Step(
-            index: steps.length,
-            instruction: instruction,
-            timers: timers,
-            imageUrls: stepImages,
-            videoTimestamp: (stepData['videoTimestamp'] as num?)?.toInt(),
-          ));
+          steps.add(
+            Step(
+              index: steps.length,
+              instruction: instruction,
+              timers: timers,
+              imageUrls: stepImages,
+              videoTimestamp: (stepData['videoTimestamp'] as num?)?.toInt(),
+            ),
+          );
         } else {
           final instruction = stepData.toString().trim();
           if (instruction.isEmpty) continue;
@@ -394,7 +526,7 @@ but ensure you extract all timers/durations from the step instructions and norma
 
     final sourceUrl = detectedSourceUrl;
     final originalLanguage =
-    result['originalLanguage']?.toString().trim().isNotEmpty == true
+        result['originalLanguage']?.toString().trim().isNotEmpty == true
         ? result['originalLanguage'].toString().trim()
         : fallbackLanguage;
 
@@ -432,11 +564,6 @@ but ensure you extract all timers/durations from the step instructions and norma
   String? _extractFirstUrl(String input) {
     final match = RegExp(r'https?:\/\/[^\s]+').firstMatch(input);
     return match?.group(0)?.replaceAll(RegExp(r'[),.]+$'), '');
-  }
-
-  bool _isLinkOnlyInput(String input, String sourceUrl) {
-    final withoutUrl = input.replaceFirst(sourceUrl, '').trim();
-    return withoutUrl.isEmpty;
   }
 
   String? _cleanNullableText(dynamic value) {

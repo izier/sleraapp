@@ -49,7 +49,25 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           state = const AsyncData(null);
         } else {
           final docRef = _firestore.collection('users').doc(user.uid);
-          final doc = await docRef.get();
+          
+          DocumentSnapshot<Map<String, dynamic>>? doc;
+          int retries = 0;
+          
+          while (retries < 3) {
+            try {
+              doc = await docRef.get();
+              break;
+            } catch (e) {
+              if (kIsWeb && e.toString().contains('INTERNAL ASSERTION FAILED')) {
+                retries++;
+                await Future.delayed(Duration(milliseconds: 200 * retries));
+                continue;
+              }
+              rethrow;
+            }
+          }
+
+          if (doc == null) throw Exception('Failed to fetch user document after retries');
 
           Map<String, dynamic>? data;
           if (!doc.exists) {
@@ -62,19 +80,23 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
           final rawReset = data?['lastQuotaReset'];
           final lastReset = _dateTimeFromAny(rawReset);
-          var usage = data?['dailyAiUsage'] is int ? data!['dailyAiUsage'] as int : 0;
+          var usage = data?['dailyAiUsage'] is int
+              ? data!['dailyAiUsage'] as int
+              : 0;
 
           // Daily Reset Logic
           final now = DateTime.now();
-          if (lastReset == null || 
-              lastReset.year != now.year || 
-              lastReset.month != now.month || 
+          if (lastReset == null ||
+              lastReset.year != now.year ||
+              lastReset.month != now.month ||
               lastReset.day != now.day) {
             usage = 0;
-            unawaited(docRef.update({
-              'dailyAiUsage': 0,
-              'lastQuotaReset': FieldValue.serverTimestamp(),
-            }));
+            unawaited(
+              docRef.update({
+                'dailyAiUsage': 0,
+                'lastQuotaReset': FieldValue.serverTimestamp(),
+              }),
+            );
           }
 
           final appUser = AppUser(
@@ -84,8 +106,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             displayName:
                 data?['displayName']?.toString() ?? user.displayName ?? '',
             avatarUrl: data?['avatarUrl']?.toString(),
+            bio: data?['bio']?.toString(),
+            location: data?['location']?.toString(),
+            website: data?['website']?.toString(),
+            socialLinks:
+                (data?['socialLinks'] as Map?)?.cast<String, String>() ??
+                const {},
             dailyAiUsage: usage,
             lastQuotaReset: lastReset,
+            emailVerified: user.emailVerified,
           );
           state = AsyncData(appUser);
           unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
@@ -122,6 +151,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    state = const AsyncData(null);
+    _ref.invalidate(signInStateProvider);
+
     if (!kIsWeb) {
       try {
         final googleSignIn = GoogleSignIn.instance;
@@ -132,7 +164,6 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       }
     }
     await _auth.signOut();
-    _ref.invalidate(signInStateProvider);
   }
 
   /// Re-read Firestore profile after local edits.
@@ -160,8 +191,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         username: data?['username']?.toString() ?? '',
         displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
         avatarUrl: data?['avatarUrl']?.toString(),
-        dailyAiUsage: data?['dailyAiUsage'] is int ? data!['dailyAiUsage'] as int : 0,
+        bio: data?['bio']?.toString(),
+        location: data?['location']?.toString(),
+        website: data?['website']?.toString(),
+        socialLinks:
+            (data?['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
+        dailyAiUsage: data?['dailyAiUsage'] is int
+            ? data!['dailyAiUsage'] as int
+            : 0,
         lastQuotaReset: _dateTimeFromAny(data?['lastQuotaReset']),
+        emailVerified: user.emailVerified,
       );
       state = AsyncData(appUser);
       unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
@@ -182,7 +221,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       final uid = user.uid;
 
       // 1. Delete User's Recipes and their Storage files
-      final recipeSnapshot = await _firestore.collection('recipes').where('authorId', isEqualTo: uid).get();
+      final recipeSnapshot = await _firestore
+          .collection('recipes')
+          .where('authorId', isEqualTo: uid)
+          .get();
       final recipeController = _ref.read(recipeControllerProvider.notifier);
       for (final doc in recipeSnapshot.docs) {
         await recipeController.delete(doc.id);
@@ -191,7 +233,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       // 2. Delete Avatar if exists
       final userDoc = await _firestore.collection('users').doc(uid).get();
       final avatarUrl = userDoc.data()?['avatarUrl'] as String?;
-      if (avatarUrl != null && avatarUrl.startsWith('https://firebasestorage')) {
+      if (avatarUrl != null &&
+          avatarUrl.startsWith('https://firebasestorage')) {
         unawaited(_ref.read(storageServiceProvider).deleteFile(avatarUrl));
       }
 
@@ -200,32 +243,51 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       await _firestore.collection('users_public').doc(uid).delete();
       await _firestore.collection('preferences').doc(uid).delete();
       await _firestore.collection('shopping_lists').doc(uid).delete();
-      await _firestore.collection('pantry_lines').where('householdId', isEqualTo: uid).get().then((s) {
-        for (final doc in s.docs) {
-          doc.reference.delete();
-        }
-      });
+      await _firestore
+          .collection('pantry_lines')
+          .where('householdId', isEqualTo: uid)
+          .get()
+          .then((s) {
+            for (final doc in s.docs) {
+              doc.reference.delete();
+            }
+          });
       // The previous implementation used .doc(uid) for pantry/shopping_lists which might be wrong if they are collections
       // Based on my research:
       // shopping_lists uses .doc(user.id) with 'items' array.
       // pantry_lines is a subcollection in some places, but in PantryRemoteDataSource it's users/{uid}/pantry_lines
-      
+
       // Let's stick to what was there but improve it based on current structures
-      await _firestore.collection('users').doc(uid).collection('pantry_lines').get().then((s) {
-        for (final doc in s.docs) {
-          doc.reference.delete();
-        }
-      });
-      await _firestore.collection('users').doc(uid).collection('pantry_events').get().then((s) {
-        for (final doc in s.docs) {
-          doc.reference.delete();
-        }
-      });
-      await _firestore.collection('users').doc(uid).collection('cooking_plans').get().then((s) {
-        for (final doc in s.docs) {
-          doc.reference.delete();
-        }
-      });
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('pantry_lines')
+          .get()
+          .then((s) {
+            for (final doc in s.docs) {
+              doc.reference.delete();
+            }
+          });
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('pantry_events')
+          .get()
+          .then((s) {
+            for (final doc in s.docs) {
+              doc.reference.delete();
+            }
+          });
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('cooking_plans')
+          .get()
+          .then((s) {
+            for (final doc in s.docs) {
+              doc.reference.delete();
+            }
+          });
 
       // 4. Delete Auth account
       await user.delete();
@@ -254,17 +316,34 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     await _firestore.collection('users').doc(user.id).update({
       'dailyAiUsage': nextUsage,
     });
-    
+
     // Update local state for immediate feedback
-    state = AsyncData(AppUser(
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      dailyAiUsage: nextUsage,
-      lastQuotaReset: user.lastQuotaReset,
-    ));
+    state = AsyncData(
+      AppUser(
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        location: user.location,
+        website: user.website,
+        socialLinks: user.socialLinks,
+        dailyAiUsage: nextUsage,
+        lastQuotaReset: user.lastQuotaReset,
+        emailVerified: user.emailVerified,
+      ),
+    );
+  }
+
+  Future<void> checkEmailVerified() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.reload();
+    final updatedUser = _auth.currentUser;
+    if (updatedUser != null && updatedUser.emailVerified) {
+      await refreshProfile();
+    }
   }
 
   @override
@@ -352,6 +431,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
           ? normalizedUsername
           : trimmedDisplay;
       await createdUser.updateDisplayName(resolvedDisplay);
+
+      // Auto-send verification email
+      unawaited(createdUser.sendEmailVerification());
+
       final privateUser = {
         'email': email,
         'username': normalizedUsername,
@@ -465,6 +548,27 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
       }
     } catch (e, st) {
       state = AsyncError(e, st);
+    }
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    state = const AsyncLoading();
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      state = const AsyncData(null);
+    } catch (e, st) {
+      Logger.error('Auth reset password failed', e, st);
+      state = AsyncError(mapFirebaseAuthException(e), st);
+    }
+  }
+
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.sendEmailVerification();
+    } catch (e, st) {
+      Logger.error('Send email verification failed', e, st);
     }
   }
 

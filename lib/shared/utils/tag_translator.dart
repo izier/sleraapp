@@ -31,6 +31,13 @@ class TagTranslator {
     'Beef': 'Sapi',
     'Fish': 'Ikan',
     'Vegetable': 'Sayuran',
+    'Low Calorie': 'Rendah Kalori',
+    'Low Carb': 'Rendah Karbo',
+    'Gluten-Free': 'Bebas Gluten',
+    'Dairy-Free': 'Tanpa Susu',
+    'Air Fryer': 'Air Fryer',
+    'Keto': 'Keto',
+    'One Pot': 'Satu Panci',
   };
 
   static const _idToEn = {
@@ -65,6 +72,13 @@ class TagTranslator {
     'Sapi': 'Beef',
     'Ikan': 'Fish',
     'Sayuran': 'Vegetable',
+    'Rendah Kalori': 'Low Calorie',
+    'Rendah Karbo': 'Low Carb',
+    'Bebas Gluten': 'Gluten-Free',
+    'Tanpa Susu': 'Dairy-Free',
+    'Air Fryer': 'Air Fryer',
+    'Keto': 'Keto',
+    'Satu Panci': 'One Pot',
   };
 
   static String translate(String tag, String locale) {

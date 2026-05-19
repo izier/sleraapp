@@ -1370,7 +1370,7 @@ abstract class AppLocalizations {
   /// No description provided for @pantryStatusOut.
   ///
   /// In en, this message translates to:
-  /// **'Empty'**
+  /// **'Out of Stock'**
   String get pantryStatusOut;
 
   /// No description provided for @pantryConfirmAvailability.
@@ -2680,6 +2680,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account has been successfully deleted.'**
   String get deleteAccountSuccess;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password'**
+  String get forgotPassword;
+
+  /// No description provided for @forgotPasswordInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address and we\'ll send you a link to reset your password.'**
+  String get forgotPasswordInstruction;
+
+  /// No description provided for @sendResetLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Send reset link'**
+  String get sendResetLink;
+
+  /// No description provided for @resetLinkSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset link sent! Please check your email inbox.'**
+  String get resetLinkSent;
+
+  /// No description provided for @backToLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to login'**
+  String get backToLogin;
+
+  /// No description provided for @bio.
+  ///
+  /// In en, this message translates to:
+  /// **'Bio'**
+  String get bio;
+
+  /// No description provided for @tellUsAboutYourself.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us about yourself...'**
+  String get tellUsAboutYourself;
+
+  /// No description provided for @location.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get location;
+
+  /// No description provided for @website.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get website;
+
+  /// No description provided for @socialLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Social Links'**
+  String get socialLinks;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get changePassword;
+
+  /// No description provided for @verifyEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify email'**
+  String get verifyEmail;
+
+  /// No description provided for @verificationEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification email sent! Please check your inbox.'**
+  String get verificationEmailSent;
+
+  /// No description provided for @chatNoMessagesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet.'**
+  String get chatNoMessagesYet;
+
+  /// No description provided for @chatStartConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation.'**
+  String get chatStartConversation;
+
+  /// No description provided for @chatSearchUsersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for users...'**
+  String get chatSearchUsersHint;
+
+  /// No description provided for @chatSearchUsersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Start typing to find users'**
+  String get chatSearchUsersEmpty;
+
+  /// No description provided for @chatNoUsersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No users found'**
+  String get chatNoUsersFound;
+
+  /// No description provided for @chatMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message...'**
+  String get chatMessageHint;
+
+  /// No description provided for @chatSearchMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get chatSearchMessages;
+
+  /// No description provided for @chatSearchMessagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search this chat...'**
+  String get chatSearchMessagesHint;
+
+  /// No description provided for @chatNoMessagesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages found'**
+  String get chatNoMessagesFound;
+
+  /// No description provided for @chatDeleteForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for Me'**
+  String get chatDeleteForMe;
+
+  /// No description provided for @chatDeleteForEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for Everyone'**
+  String get chatDeleteForEveryone;
+
+  /// No description provided for @chatForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get chatForward;
+
+  /// No description provided for @chatSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get chatSelect;
+
+  /// No description provided for @chatSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String chatSelected(Object count);
+
+  /// No description provided for @chatShareToBumbu.
+  ///
+  /// In en, this message translates to:
+  /// **'Share to Bumbu Chat'**
+  String get chatShareToBumbu;
+
+  /// No description provided for @chatShareToOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Share to other apps'**
+  String get chatShareToOther;
+
+  /// No description provided for @chatSharedToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe shared to chat'**
+  String get chatSharedToChat;
+
+  /// No description provided for @chatSendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to...'**
+  String get chatSendTo;
+
+  /// No description provided for @chatAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get chatAttach;
+
+  /// No description provided for @chatAttachPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get chatAttachPhoto;
+
+  /// No description provided for @chatAttachRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get chatAttachRecipe;
+
+  /// No description provided for @chatPhotoMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get chatPhotoMessage;
+
+  /// No description provided for @chatChooseRecipeToSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a recipe to send'**
+  String get chatChooseRecipeToSend;
+
+  /// No description provided for @chatCopyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get chatCopyMessage;
+
+  /// No description provided for @chatDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chatDeleteMessage;
+
+  /// No description provided for @chatMessageCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Message copied.'**
+  String get chatMessageCopied;
+
+  /// No description provided for @chatImageSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send photo.'**
+  String get chatImageSendFailed;
+
+  /// No description provided for @chatRecipeSendSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe sharing needs recipe selection next.'**
+  String get chatRecipeSendSoon;
+
+  /// No description provided for @unknownUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get unknownUser;
+
+  /// No description provided for @deleteSelectedItemsConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} items?'**
+  String deleteSelectedItemsConfirmation(Object count);
+
+  /// No description provided for @storageErrorEmptyRecipeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot upload recipe image: filePath is empty'**
+  String get storageErrorEmptyRecipeImage;
+
+  /// No description provided for @storageErrorEmptyAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot upload avatar: filePath is empty'**
+  String get storageErrorEmptyAvatar;
+
+  /// No description provided for @storageErrorEmptyChatImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot upload chat image: filePath is empty'**
+  String get storageErrorEmptyChatImage;
+
+  /// No description provided for @aiErrorEmptyTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty translation response from Gemini'**
+  String get aiErrorEmptyTranslation;
+
+  /// No description provided for @aiErrorEmptyAdaptation.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty adaptation response from Gemini'**
+  String get aiErrorEmptyAdaptation;
+
+  /// No description provided for @aiErrorEmptyResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty response from AI'**
+  String get aiErrorEmptyResponse;
+
+  /// No description provided for @recipeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe not found'**
+  String get recipeNotFound;
+
+  /// No description provided for @shelfLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Shelf A, Top Drawer'**
+  String get shelfLocationHint;
+
+  /// No description provided for @newest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get newest;
+
+  /// No description provided for @popular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get popular;
+
+  /// No description provided for @clearRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Rating'**
+  String get clearRating;
+
+  /// No description provided for @ratingSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save rating: {error}'**
+  String ratingSaveFailed(Object error);
+
+  /// No description provided for @noRatingsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No ratings yet.'**
+  String get noRatingsYet;
+
+  /// No description provided for @translationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation failed: {error}'**
+  String translationFailed(Object error);
+
+  /// No description provided for @adaptationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptation failed: {error}'**
+  String adaptationFailed(Object error);
+
+  /// No description provided for @switchedToVariation.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to {name}'**
+  String switchedToVariation(Object name);
+
+  /// No description provided for @replyingToName.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String replyingToName(Object name);
+
+  /// No description provided for @viewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View All'**
+  String get viewAll;
+
+  /// No description provided for @noNotificationsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get noNotificationsYet;
+
+  /// No description provided for @clearAllNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all notifications?'**
+  String get clearAllNotificationsTitle;
+
+  /// No description provided for @clearAllNotificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone.'**
+  String get clearAllNotificationsBody;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear All'**
+  String get clearAll;
+
+  /// No description provided for @loadingImportStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading import status...'**
+  String get loadingImportStatus;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -6,6 +6,8 @@ class ChatMessage {
     required this.timestamp,
     this.isRead = false,
     this.isSending = false,
+    this.type = 'text',
+    this.imageUrl,
     this.recipeId,
     this.recipeTitle,
   });
@@ -16,6 +18,8 @@ class ChatMessage {
   final DateTime timestamp;
   final bool isRead;
   final bool isSending;
+  final String type;
+  final String? imageUrl;
   final String? recipeId;
   final String? recipeTitle;
 }

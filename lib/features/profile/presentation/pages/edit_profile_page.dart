@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -25,6 +26,13 @@ class EditProfilePage extends ConsumerStatefulWidget {
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   final _usernameController = TextEditingController();
   final _displayNameController = TextEditingController();
+  final _bioController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _websiteController = TextEditingController();
+  final _instagramController = TextEditingController();
+  final _tiktokController = TextEditingController();
+  final _youtubeController = TextEditingController();
+
   final _picker = ImagePicker();
   String? _localAvatarPath;
 
@@ -36,6 +44,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   void dispose() {
     _usernameController.dispose();
     _displayNameController.dispose();
+    _bioController.dispose();
+    _locationController.dispose();
+    _websiteController.dispose();
+    _instagramController.dispose();
+    _tiktokController.dispose();
+    _youtubeController.dispose();
     super.dispose();
   }
 
@@ -51,6 +65,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       _displayNameController.text = user.displayName.isNotEmpty
           ? user.displayName
           : user.username;
+      _bioController.text = user.bio ?? '';
+      _locationController.text = user.location ?? '';
+      _websiteController.text = user.website ?? '';
+      _instagramController.text = user.socialLinks['instagram'] ?? '';
+      _tiktokController.text = user.socialLinks['tiktok'] ?? '';
+      _youtubeController.text = user.socialLinks['youtube'] ?? '';
     }
 
     if (user == null) {
@@ -88,6 +108,16 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             title: Text(t.editProfile),
             actions: [
+              if (!user.emailVerified)
+                TextButton(
+                  onPressed: () {
+                    ref.read(signInStateProvider.notifier).sendEmailVerification();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(t.verificationEmailSent)),
+                    );
+                  },
+                  child: Text(t.verifyEmail),
+                ),
               TextButton(
                 onPressed: _saving ? null : () => _save(context, user.id, user.avatarUrl),
                 child: Text(t.save),
@@ -150,6 +180,61 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     errorText: _usernameError,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.base),
+                TextField(
+                  controller: _bioController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: t.bio,
+                    hintText: t.tellUsAboutYourself,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.base),
+                TextField(
+                  controller: _locationController,
+                  decoration: InputDecoration(
+                    labelText: t.location,
+                    prefixIcon: const Icon(CupertinoIcons.location),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.base),
+                TextField(
+                  controller: _websiteController,
+                  decoration: InputDecoration(
+                    labelText: t.website,
+                    prefixIcon: const Icon(CupertinoIcons.link),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(t.socialLinks, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: _instagramController,
+                  decoration: const InputDecoration(
+                    labelText: 'Instagram',
+                    prefixText: '@',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                TextField(
+                  controller: _tiktokController,
+                  decoration: const InputDecoration(
+                    labelText: 'TikTok',
+                    prefixText: '@',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                TextField(
+                  controller: _youtubeController,
+                  decoration: const InputDecoration(
+                    labelText: 'YouTube',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.huge),
+                OutlinedButton(
+                  onPressed: () => context.push(RouteNames.forgotPassword),
+                  child: Text(t.changePassword),
+                ),
               ]),
             ),
           ),
@@ -203,12 +288,26 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       }
 
       final resolvedDisplay = displayName.isEmpty ? username : displayName;
+      final bio = _bioController.text.trim();
+      final location = _locationController.text.trim();
+      final website = _websiteController.text.trim();
+      final socialLinks = {
+        if (_instagramController.text.isNotEmpty) 'instagram': _instagramController.text.trim(),
+        if (_tiktokController.text.isNotEmpty) 'tiktok': _tiktokController.text.trim(),
+        if (_youtubeController.text.isNotEmpty) 'youtube': _youtubeController.text.trim(),
+      };
 
-      await FirebaseFirestore.instance.collection('users').doc(uid).update({
+      final updateMap = {
         'username': username,
         'displayName': resolvedDisplay,
         'avatarUrl': avatarUrl,
-      });
+        'bio': bio,
+        'location': location,
+        'website': website,
+        'socialLinks': socialLinks,
+      };
+
+      await FirebaseFirestore.instance.collection('users').doc(uid).update(updateMap);
 
       final authUser = FirebaseAuth.instance.currentUser;
       if (authUser != null) {
@@ -224,6 +323,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         displayName: resolvedDisplay,
         email: authUser?.email ?? '',
         avatarUrl: avatarUrl,
+        bio: bio,
+        location: location,
+        website: website,
+        socialLinks: socialLinks,
       );
 
       await ref.read(authStateProvider.notifier).refreshProfile();

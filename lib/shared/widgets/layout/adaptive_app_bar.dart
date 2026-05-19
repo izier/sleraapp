@@ -30,9 +30,8 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
       return CupertinoNavigationBar(
         middle: Text(
           title,
-          style: AppTypography.h4.copyWith(
+          style: AppTypography.headline.copyWith(
             color: theme.colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
           ),
         ),
         trailing: actions != null
@@ -53,9 +52,8 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       title: Text(
         title,
-        style: AppTypography.h4.copyWith(
+        style: AppTypography.headline.copyWith(
           color: theme.colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
         ),
       ),
       actions: actions,

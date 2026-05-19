@@ -59,6 +59,10 @@ class _SearchPageState extends ConsumerState<SearchPage>
   var _recipeHasMore = true;
   Object? _recipeError;
 
+  // Sorting and Filtering
+  String _sortBy = 'newest'; // newest, popular
+  final Set<String> _selectedTags = {};
+
   @override
   void initState() {
     super.initState();
@@ -112,21 +116,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
           .collection('recipes')
           .orderBy('createdAt', descending: true);
 
-      // Task 12: Implement keyword-based search in Firestore if possible
-      // Since Firestore doesn't support full-text, we'll use a basic token match for 'tags'
-      // if the query looks like a tag, otherwise we filter locally for now.
-      // Better: In a real app, use Algolia/Elasticsearch or a keyword array.
-      
-      final trimmedQuery = _query.trim().toLowerCase();
-      if (trimmedQuery.isNotEmpty) {
-        // Simple trick: search for prefix if it's a single word
-        if (!trimmedQuery.contains(' ')) {
-          q = q.where('title', isGreaterThanOrEqualTo: _searchController.text.trim())
-               .where('title', isLessThanOrEqualTo: '${_searchController.text.trim()}\uf8ff');
-        }
-      }
-
-      q = q.limit(12);
+      q = q.limit(20); // Increased batch size for better local filtering
 
       final last = _lastRecipeDoc;
       if (last != null) q = q.startAfterDocument(last);
@@ -146,6 +136,12 @@ class _SearchPageState extends ConsumerState<SearchPage>
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
+      if (e is FirebaseException && e.code == 'failed-precondition') {
+        debugPrint('\n\n[FIRESTORE INDEX REQUIRED]\n'
+            'The recipe search query requires a composite index.\n'
+            'Click the link below to create it:\n'
+            '${e.message}\n\n');
+      }
       if (mounted) setState(() => _recipeError = e);
     } finally {
       if (mounted) setState(() => _recipeLoading = false);
@@ -154,20 +150,32 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
   List<Recipe> get _filteredRecipes {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
     
-    // Task 12: Search by title, creator, tags, description
-    return _recipes.where((recipe) {
+    var filtered = _recipes.where((recipe) {
       final title = recipe.title.toLowerCase();
       final desc = recipe.description.toLowerCase();
       final tags = recipe.tags.join(' ').toLowerCase();
-      final creator = recipe.sourceAuthor?.toLowerCase() ?? '';
+      final author = recipe.sourceAuthor?.toLowerCase() ?? '';
+
+      final matchesQuery = q.isEmpty ||
+          title.contains(q) ||
+          desc.contains(q) ||
+          tags.contains(q) ||
+          author.contains(q);
       
-      return title.contains(q) || 
-             desc.contains(q) || 
-             tags.contains(q) || 
-             creator.contains(q);
+      final matchesTags = _selectedTags.isEmpty || 
+          _selectedTags.every((t) => recipe.tags.contains(t));
+
+      return matchesQuery && matchesTags;
     }).toList();
+
+    if (_sortBy == 'popular') {
+      filtered.sort((a, b) => b.likesCount.compareTo(a.likesCount));
+    } else {
+      filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+
+    return filtered;
   }
 
   List<UserProfile> _filteredUsers(List<UserProfile> profiles) {
@@ -203,63 +211,106 @@ class _SearchPageState extends ConsumerState<SearchPage>
               AppSpacing.md,
             ),
             sliver: SliverToBoxAdapter(
-              child: SearchBar(
-                controller: _searchController,
-                leading: Icon(
-                  CupertinoIcons.search,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                hintText: t.searchPeopleAndRecipes,
-                onChanged: (value) {
-                  if (value.isEmpty) {
-                    _searchDebounce?.cancel();
-                    setState(() {
-                      _query = '';
-                      _isDebouncing = false;
-                    });
-                    return;
-                  }
-                  setState(() => _isDebouncing = true);
-                  _searchDebounce?.cancel();
-                  _searchDebounce = Timer(
-                    const Duration(milliseconds: 600),
-                    () {
-                      if (mounted) {
-                        setState(() {
-                          _query = value;
-                          _isDebouncing = false;
-                        });
-                        _loadMoreRecipes(clear: true); // Task 13: Refresh list on search
-                      }
-                    },
-                  );
-                },
-                trailing: [
-                  if (_isDebouncing)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: AppleSmallLoadingIndicator(),
-                      ),
+              child: Column(
+                children: [
+                  SearchBar(
+                    controller: _searchController,
+                    leading: Icon(
+                      CupertinoIcons.search,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  if (_query.isNotEmpty || _searchController.text.isNotEmpty)
-                    IconButton(
-                      tooltip: t.cancel,
-                      onPressed: () {
+                    hintText: t.searchPeopleAndRecipes,
+                    onChanged: (value) {
+                      if (value.isEmpty) {
                         _searchDebounce?.cancel();
-                        _searchController.clear();
                         setState(() {
                           _query = '';
                           _isDebouncing = false;
                         });
-                      },
-                      icon: Icon(
-                        CupertinoIcons.xmark_circle_fill,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                        return;
+                      }
+                      setState(() => _isDebouncing = true);
+                      _searchDebounce?.cancel();
+                      _searchDebounce = Timer(
+                        const Duration(milliseconds: 600),
+                        () {
+                          if (mounted) {
+                            setState(() {
+                              _query = value;
+                              _isDebouncing = false;
+                            });
+                            _loadMoreRecipes(clear: true); // Task 13: Refresh list on search
+                          }
+                        },
+                      );
+                    },
+                    trailing: [
+                      if (_isDebouncing)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: AppleSmallLoadingIndicator(),
+                          ),
+                        ),
+                      if (_query.isNotEmpty || _searchController.text.isNotEmpty)
+                        IconButton(
+                          tooltip: t.cancel,
+                          onPressed: () {
+                            _searchDebounce?.cancel();
+                            _searchController.clear();
+                            setState(() {
+                              _query = '';
+                              _isDebouncing = false;
+                            });
+                          },
+                          icon: Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('Newest'),
+                          selected: _sortBy == 'newest',
+                          onSelected: (v) => setState(() => _sortBy = 'newest'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: const Text('Popular'),
+                          selected: _sortBy == 'popular',
+                          onSelected: (v) => setState(() => _sortBy = 'popular'),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: SizedBox(height: 24, child: VerticalDivider(width: 1)),
+                        ),
+                        ...['Budget', 'Quick', 'Easy', 'Healthy', 'Vegan', 'Halal'].map((tag) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(tag),
+                            selected: _selectedTags.contains(tag),
+                            onSelected: (v) {
+                              setState(() {
+                                if (v) {
+                                  _selectedTags.add(tag);
+                                } else {
+                                  _selectedTags.remove(tag);
+                                }
+                              });
+                            },
+                          ),
+                        )),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -269,8 +320,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
             delegate: SliverTabBarDelegate(
               tabController: _tabController,
               tabs: [
-                Tab(text: t.tabAccounts),
                 Tab(text: t.tabRecipes),
+                Tab(text: t.tabAccounts),
               ],
             ),
           ),
@@ -278,12 +329,6 @@ class _SearchPageState extends ConsumerState<SearchPage>
         body: TabBarView(
           controller: _tabController,
           children: [
-            _AccountsTabBody(
-              query: _query,
-              profilesAsync: profilesAsync,
-              filter: _filteredUsers,
-              t: t,
-            ),
             _RecipesTabBody(
               query: _query,
               recipes: _filteredRecipes,
@@ -292,6 +337,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
               hasBaseList: _recipes.isNotEmpty,
               onRetry: _loadMoreRecipes,
               scrollController: _recipeScrollController,
+              onTagTap: (tag) {
+                _searchController.text = tag;
+                setState(() => _query = tag);
+                _loadMoreRecipes(clear: true);
+              },
+              t: t,
+            ),
+            _AccountsTabBody(
+              query: _query,
+              profilesAsync: profilesAsync,
+              filter: _filteredUsers,
               t: t,
             ),
           ],
@@ -383,6 +439,7 @@ class _RecipesTabBody extends StatelessWidget {
     required this.hasBaseList,
     required this.onRetry,
     required this.scrollController,
+    required this.onTagTap,
     required this.t,
   });
 
@@ -393,12 +450,13 @@ class _RecipesTabBody extends StatelessWidget {
   final bool hasBaseList;
   final VoidCallback onRetry;
   final ScrollController scrollController;
+  final ValueChanged<String> onTagTap;
   final AppLocalizations t;
 
   @override
   Widget build(BuildContext context) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) {
+    if (trimmed.isEmpty && recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
         child: AppStatePanel(
           icon: CupertinoIcons.book,
@@ -451,6 +509,7 @@ class _RecipesTabBody extends StatelessWidget {
           recipe: recipe,
           onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
           trailing: _RecipeQuickMenu(recipe: recipe),
+          onTagTap: onTagTap,
         );
       },
     );
@@ -501,18 +560,6 @@ class _SearchUserTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final currentUser = ref.watch(authStateProvider).value;
-    final socialService = ref.read(socialServiceProvider);
-    final canFollow = currentUser != null && currentUser.id != profile.id;
-
-    final followState = canFollow
-        ? ref.watch(
-            isFollowingProvider((
-              followerId: currentUser.id,
-              followingId: profile.id,
-            )),
-          )
-        : null;
 
     return Card(
       margin: EdgeInsets.zero,

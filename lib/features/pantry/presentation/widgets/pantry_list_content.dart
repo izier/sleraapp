@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:bumbu/app/theme/app_theme.dart';
 import 'package:bumbu/app/shell/widgets/floating_nav_bar.dart';
 import 'package:flutter/cupertino.dart';
@@ -57,6 +58,7 @@ class PantryListContent extends ConsumerStatefulWidget {
       context,
       title: t.pantryAddSheetTitle,
       type: UnifiedItemType.pantry,
+      useNavbarPadding: true,
       unitOptions: _allUnits,
     );
 
@@ -120,60 +122,50 @@ class PantryListContent extends ConsumerStatefulWidget {
     PantryItem item, // Explicit type for clarity
     AppLocalizations t,
   ) {
-    showModalBottomSheet<void>(
+    AppBottomSheet.show<void>(
       context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom:
-                MediaQuery.viewInsetsOf(sheetContext).bottom +
-                AppSpacing.lg +
-                MediaQuery.paddingOf(sheetContext).bottom,
+      title: t.menu,
+      useNavbarPadding: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(CupertinoIcons.pencil),
+            title: Text(t.edit, style: AppTypography.labelMedium),
+            onTap: () {
+              Navigator.pop(context);
+              _showManualEditSheet(context, ref, item, t);
+            },
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(CupertinoIcons.pencil),
-                title: Text(t.edit), // Task 8: Use "Edit" instead of "Detailed"
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showManualEditSheet(context, ref, item, t);
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  CupertinoIcons.trash,
-                  color: AppColors.error,
-                ),
-                title: Text(
-                  t.delete,
-                  style: const TextStyle(color: AppColors.error),
-                ),
-                onTap: () async {
-                  final user = ref.read(authStateProvider).value;
-                  if (user != null) {
-                    try {
-                      await ref
-                          .read(pantryRepositoryProvider)
-                          .deleteLine(userId: user.id, lineId: item.id);
-                    } catch (e) {
-                      if (sheetContext.mounted) {
-                        ScaffoldMessenger.of(sheetContext).showSnackBar(
-                          SnackBar(content: Text(e.toString())),
-                        );
-                      }
-                    }
+          ListTile(
+            leading: const Icon(
+              CupertinoIcons.trash,
+              color: AppColors.error,
+            ),
+            title: Text(
+              t.delete,
+              style: AppTypography.labelMedium.copyWith(color: AppColors.error),
+            ),
+            onTap: () async {
+              final user = ref.read(authStateProvider).value;
+              if (user != null) {
+                try {
+                  await ref
+                      .read(pantryRepositoryProvider)
+                      .deleteLine(userId: user.id, lineId: item.id);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString())),
+                    );
                   }
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
+                }
+              }
+              if (context.mounted) Navigator.pop(context);
+            },
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+        ],
       ),
     );
   }
@@ -200,6 +192,7 @@ class PantryListContent extends ConsumerStatefulWidget {
       initialShelfLifeDays: line.shelfLifeDays,
       initialLocationLabel: line.locationLabel,
       initialNote: '', // PantryLine doesn't have notes yet in entity
+      useNavbarPadding: true,
       unitOptions: _allUnits,
       isEditing: true,
     );
@@ -381,12 +374,18 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                if (isSelectionMode)
+                if (isSelectionMode) ...[
+                  TextButton(
+                    onPressed: () {
+                      ref.read(selectedPantryItemIdsProvider.notifier).state = {};
+                    },
+                    child: Text(t.cancel),
+                  ),
                   IconButton(
                     icon: const Icon(CupertinoIcons.trash, color: AppColors.error),
                     onPressed: _deleteSelected,
-                  )
-                else
+                  ),
+                ] else
                   PopupMenuButton<String>(
                     initialValue: _groupBy,
                     icon: Icon(
@@ -574,7 +573,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               AppStatePanel(
                 icon: Icons.inventory_2_outlined,
                 title: t.pantry,
-                message: t.pantrySmartAddHint,
+                message: 'Your pantry is empty, add new item',
                 compact: false,
               ),
             ],

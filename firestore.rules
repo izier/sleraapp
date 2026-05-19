@@ -14,8 +14,10 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null;
       allow update: if request.auth != null && (
-        resource.data.authorId == request.auth.uid ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes', 'saves', 'plans', 'commentsCount', 'translations'])
+        (resource != null && resource.data.authorId == request.auth.uid) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes', 'saves', 'plans', 'commentsCount', 'translations', 'variations']) ||
+        // Allow anyone to update variations (shared across users)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['variations'])
       );
       allow delete: if request.auth != null && resource.data.authorId == request.auth.uid;
 
@@ -44,7 +46,7 @@ service cloud.firestore {
     // Notifications
     // --------------------
     match /notifications/{id} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (resource == null || resource.data.userId == request.auth.uid);
       allow create: if request.auth != null;
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
@@ -80,6 +82,11 @@ service cloud.firestore {
     match /users_public/{userId} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Accommodate new profile fields validation
+      allow update: if request.auth != null && request.auth.uid == userId
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) || request.resource.data.email == resource.data.email)
+        && (request.resource.data.get('bio', '').size() <= 1000);
     }
 
     // --------------------
@@ -87,6 +94,11 @@ service cloud.firestore {
     // --------------------
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Recipe Imports Job Tracking
+      match /recipe_imports/{jobId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
 
       match /{allPaths=**} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
@@ -158,6 +170,15 @@ service cloud.firestore {
       allow delete: if request.auth != null
         && resource.data.followerId == request.auth.uid;
       allow update: if false;
+    }
+
+    // --------------------
+    // Collections / Folders
+    // --------------------
+    match /collections/{id} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
   }
 }

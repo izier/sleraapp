@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
@@ -84,9 +85,8 @@ class AppleLoadingOverlay extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               Text(
                 message!,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: AppTypography.subheadlineEmphasized.copyWith(
                   color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
                 ),
                 textAlign: TextAlign.center,
               ),

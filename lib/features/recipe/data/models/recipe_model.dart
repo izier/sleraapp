@@ -33,6 +33,7 @@ class RecipeModel extends Recipe {
     super.isSavedByMe = false,
     super.isPlanned = false,
     super.translations = const {},
+    super.variations = const {},
   });
 
   factory RecipeModel.fromMap(String id, Map<String, dynamic> map, {String? currentUserId}) {
@@ -74,6 +75,9 @@ class RecipeModel extends Recipe {
       isSavedByMe: currentUserId != null && saves[currentUserId] == true,
       isPlanned: currentUserId != null && plans[currentUserId] == true,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
+      variations: (map['variations'] as Map<String, dynamic>? ?? {}).map(
+        (key, value) => MapEntry(key, RecipeModel.fromMap('${id}_var_$key', value as Map<String, dynamic>, currentUserId: currentUserId)),
+      ),
     );
   }
 
@@ -100,6 +104,30 @@ class RecipeModel extends Recipe {
       'likesCount': likesCount,
       'commentsCount': commentsCount,
       'translations': translations,
+      'variations': variations.map((key, value) {
+        if (value is RecipeModel) return MapEntry(key, value.toMap());
+        // Fallback for generic Recipe entity if it's not a model
+        return MapEntry(key, {
+          'title': value.title,
+          'description': value.description,
+          'ingredients': value.ingredients.map(_ingredientToMap).toList(),
+          'steps': value.steps.map(_stepToMap).toList(),
+          'authorId': value.authorId,
+          'createdAt': Timestamp.fromDate(value.createdAt),
+          'servings': value.servings,
+          'sourceType': value.sourceType,
+          'sourceUrl': value.sourceUrl,
+          'sourceAuthor': value.sourceAuthor,
+          'originalLanguage': value.originalLanguage,
+          'tags': value.tags,
+          'imageUrls': value.imageUrls,
+          'videoUrl': value.videoUrl,
+          'mainImageUrl': value.mainImageUrl,
+          'thumbnailUrl': value.thumbnailUrl,
+          'notes': value.notes,
+          'portionSize': value.portionSize,
+        });
+      }),
     };
   }
 

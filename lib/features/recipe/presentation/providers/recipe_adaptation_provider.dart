@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../domain/entities/recipe.dart';
+import '../../data/models/recipe_model.dart';
 
 class RecipeAdaptationState {
   const RecipeAdaptationState({
@@ -30,21 +32,67 @@ class RecipeAdaptationState {
 final recipeAdaptationProvider =
     StateNotifierProvider.family<RecipeAdaptationController, RecipeAdaptationState, String>(
         (ref, recipeId) {
-  return RecipeAdaptationController(ref);
+  return RecipeAdaptationController(ref, recipeId);
 });
 
 class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
-  RecipeAdaptationController(this.ref) : super(const RecipeAdaptationState());
+  RecipeAdaptationController(this.ref, this.recipeId) : super(const RecipeAdaptationState());
   final Ref ref;
+  final String recipeId;
 
   Future<void> adapt(Recipe recipe, String goal) async {
     if (state.isAdapting) return;
+
+    // Normalize predefined goals for consistency as keys
+    String normalizedKey = goal;
+    final lowerGoal = goal.toLowerCase();
+    if (lowerGoal.contains('halal')) {
+      normalizedKey = 'halal';
+    } else if (lowerGoal.contains('vegan')) {
+      normalizedKey = 'vegan';
+    } else if (lowerGoal.contains('calorie') || lowerGoal.contains('low cal')) {
+      normalizedKey = 'low_cal';
+    } else if (lowerGoal.contains('budget') || lowerGoal.contains('cheap')) {
+      normalizedKey = 'budget';
+    }
+
+    // Check if variation already exists
+    if (recipe.variations.containsKey(normalizedKey)) {
+      state = state.copyWith(
+        adaptedRecipe: recipe.variations[normalizedKey],
+        isAdapting: false,
+        error: null,
+      );
+      return;
+    }
 
     state = state.copyWith(isAdapting: true, error: null);
 
     try {
       final service = ref.read(recipeAdaptationServiceProvider);
       final adapted = await service.adaptRecipe(recipe, goal);
+      
+      // Save the new variation back to Firestore to the parent recipe
+      final parentDoc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+      
+      // We need to convert the new variation (Recipe) to a Map
+      // Using RecipeModel to reuse the toMap logic
+      final varModel = RecipeModel(
+        id: adapted.id,
+        title: adapted.title,
+        description: adapted.description,
+        ingredients: adapted.ingredients,
+        steps: adapted.steps,
+        authorId: adapted.authorId,
+        createdAt: adapted.createdAt,
+        servings: adapted.servings,
+        sourceType: adapted.sourceType,
+        originalLanguage: adapted.originalLanguage,
+      );
+
+      await parentDoc.update({
+        'variations.$normalizedKey': varModel.toMap(),
+      });
       
       state = state.copyWith(adaptedRecipe: adapted, isAdapting: false);
     } catch (e) {

@@ -1,3 +1,5 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,13 +26,14 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
   final String? initialInput;
 
   static Future<void> show(BuildContext context, {String? initialInput}) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => RecipeImportSheet(initialInput: initialInput),
+      title: AppLocalizations.of(context)!.recipeParser,
+      useNavbarPadding: true,
+      actions: [
+        _ImportSheetActions(),
+      ],
+      child: RecipeImportSheet(initialInput: initialInput),
     );
   }
 
@@ -63,129 +66,89 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final state = ref.watch(recipeParserControllerProvider);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SmartParserField(
+          hintText: t.pasteLinkOrText,
+          isProcessing: state.maybeWhen(
+            data: (job) => job?.isBusy ?? false,
+            orElse: () => false,
+          ),
+          onParsed: (input) {
+            ref
+                .read(recipeParserControllerProvider.notifier)
+                .parse(
+              input,
+              locale: Localizations.localeOf(
+                context,
+              ).languageCode,
+            );
+          },
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
-                0,
-                AppSpacing.screenPadding,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t.recipeParser,
-                      style: theme.textTheme.titleLarge,
+        const SizedBox(height: AppSpacing.md),
+        state.when(
+          data: (job) => _ImportStatus(job: job, t: t),
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: _StatusRow(text: 'Loading import status...'),
+          ),
+          error: (err, _) => Text(
+            err.toString(),
+            style: AppTypography.footnote.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+        state.maybeWhen(
+          data: (job) => job?.parsedRecipe != null
+              ? Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg),
+            child: _ParsedRecipePreview(
+              recipe: job!.parsedRecipe!,
+              reusedExistingRecipe: job.reusedExistingRecipe,
+            ),
+          )
+              : const SizedBox.shrink(),
+          orElse: () => const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class _ImportSheetActions extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(recipeParserControllerProvider);
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return state.maybeWhen(
+      data: (job) => job != null && job.isBusy
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () {
+                    ref.read(recipeParserControllerProvider.notifier).stop();
+                  },
+                  child: Text(
+                    t.cancel,
+                    style: AppTypography.buttonMedium.copyWith(
+                      color: theme.colorScheme.error,
                     ),
                   ),
-                  state.when(
-                    data: (job) => job != null && job.isBusy
-                        ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: () {
-                            ref
-                                .read(
-                              recipeParserControllerProvider.notifier,
-                            )
-                                .stop();
-                          },
-                          child: Text(
-                            t.cancel,
-                            style: TextStyle(
-                              color: theme.colorScheme.error,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(t.minimize),
-                        ),
-                      ],
-                    )
-                        : const SizedBox.shrink(),
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, _) => const SizedBox.shrink(),
-                  ),
-                  IconButton(
-                    tooltip: t.cancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(CupertinoIcons.xmark),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
-                  0,
-                  AppSpacing.screenPadding,
-                  AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
                 ),
-                shrinkWrap: true,
-                children: [
-                  SmartParserField(
-                    hintText: t.pasteLinkOrText,
-                    isProcessing: state.maybeWhen(
-                      data: (job) => job?.isBusy ?? false,
-                      orElse: () => false,
-                    ),
-                    onParsed: (input) {
-                      ref
-                          .read(recipeParserControllerProvider.notifier)
-                          .parse(
-                        input,
-                        locale: Localizations.localeOf(
-                          context,
-                        ).languageCode,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  state.when(
-                    data: (job) => _ImportStatus(job: job, t: t),
-                    loading: () => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                      child: _StatusRow(text: 'Loading import status...'),
-                    ),
-                    error: (err, _) => Text(
-                      err.toString(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ),
-                  state.maybeWhen(
-                    data: (job) => job?.parsedRecipe != null
-                        ? Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.lg),
-                      child: _ParsedRecipePreview(
-                        recipe: job!.parsedRecipe!,
-                        reusedExistingRecipe: job.reusedExistingRecipe,
-                      ),
-                    )
-                        : const SizedBox.shrink(),
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(t.minimize, style: AppTypography.buttonMedium),
+                ),
+              ],
+            )
+          : const SizedBox.shrink(),
+      orElse: () => const SizedBox.shrink(),
     );
   }
 }
@@ -410,6 +373,7 @@ class _ParsedRecipePreview extends ConsumerWidget {
                   return;
                 }
 
+                // Reset the parser state after successful save
                 await ref.read(recipeParserControllerProvider.notifier).reset();
                 if (!context.mounted) return;
 

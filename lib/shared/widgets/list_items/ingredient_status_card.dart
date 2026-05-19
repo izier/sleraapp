@@ -1,3 +1,4 @@
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
@@ -86,8 +87,7 @@ class IngredientStatusCard extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   title.capitalizeAll(),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                                  style: AppTypography.headline.copyWith(
                                     decoration: titleDecoration,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -105,9 +105,8 @@ class IngredientStatusCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   statusLabel,
-                                  style: theme.textTheme.labelSmall?.copyWith(
+                                  style: AppTypography.caption2Emphasized.copyWith(
                                     color: statusColor,
-                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -115,7 +114,7 @@ class IngredientStatusCard extends StatelessWidget {
                           ),
                           Text(
                             subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
+                            style: AppTypography.footnote.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),

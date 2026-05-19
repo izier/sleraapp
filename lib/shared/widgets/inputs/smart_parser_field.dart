@@ -62,7 +62,7 @@ class _SmartParserFieldState extends State<SmartParserField>
           child: TextField(
             controller: _controller,
             maxLines: null,
-            style: AppTypography.bodyMedium,
+            style: AppTypography.subheadline,
             decoration: InputDecoration(
               hintText: widget.hintText,
               fillColor: widget.isProcessing

@@ -1,3 +1,5 @@
+import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,12 +154,10 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   }
 
   Future<void> _openStepSheet(AppLocalizations t, [int? index]) async {
-    final step = await showModalBottomSheet<Step>(
+    final step = await AppBottomSheet.show<Step>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => StepSheet(
+      title: index == null ? t.addStep : t.editStep,
+      child: StepSheet(
         t: t,
         index: index ?? steps.length,
         step: index == null ? null : steps[index],
@@ -390,15 +390,21 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
   void _showTagPicker() {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t.addTag),
+        title: Text(t.addTag, style: AppTypography.title3Emphasized),
+        backgroundColor: theme.colorScheme.surface,
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: InputDecoration(hintText: t.tagHint),
+          style: AppTypography.subheadline,
+          decoration: InputDecoration(
+            hintText: t.tagHint,
+            hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
           onSubmitted: (val) {
              if (val.trim().isNotEmpty) {
                 setState(() => tags = [...tags, val.trim()]);
@@ -408,7 +414,10 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
           },
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(context), 
+            child: Text(t.cancel, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.primary)),
+          ),
           TextButton(
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
@@ -417,7 +426,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
               }
               Navigator.pop(context);
             },
-            child: Text(t.save),
+            child: Text(t.save, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.primary)),
           ),
         ],
       ),

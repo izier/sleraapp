@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:bumbu/features/activity/presentation/pages/notification_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/auth_page.dart';
+import 'package:bumbu/features/auth/presentation/pages/forgot_password_page.dart';
+import 'package:bumbu/features/auth/presentation/pages/verification_waiting_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/landing_page.dart';
 import 'package:bumbu/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bumbu/features/cooking/presentation/pages/cooking_mode_page.dart';
@@ -52,7 +54,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final isSplash = location == RouteNames.splash;
       final isLanding = location == RouteNames.landing;
-      final isAuth = location.startsWith(RouteNames.auth);
+      final isAuth =
+          location.startsWith(RouteNames.auth) ||
+          location == RouteNames.forgotPassword ||
+          location == RouteNames.verifyEmail;
 
       if (!isLoggedIn) {
         // Guest pages are Landing and Auth
@@ -61,7 +66,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return RouteNames.landing;
       }
 
-      // If logged in, don't allow guest pages
+      // If logged in but not verified, redirect to verify-email
+      if (!user.emailVerified && location != RouteNames.verifyEmail) {
+        return RouteNames.verifyEmail;
+      }
+
+      // If logged in and verified, don't allow guest pages or verify-email
       if (isSplash || isLanding || isAuth) {
         return RouteNames.home;
       }
@@ -83,9 +93,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AuthPage(),
       ),
       GoRoute(
+        path: RouteNames.forgotPassword,
+        builder: (context, state) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
         path: RouteNames.notifications,
         name: 'notifications',
         builder: (context, state) => const NotificationPage(),
+      ),
+      GoRoute(
+        path: RouteNames.verifyEmail,
+        builder: (context, state) => const VerificationWaitingPage(),
       ),
       GoRoute(
         path: RouteNames.recipeEditor,
@@ -236,7 +254,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               // Using a provider that doesn't depend on the widget lifecycle
               // To safely reset the state when leaving the page
               final container = ProviderScope.containerOf(context);
-              container.read(isCookingPageActiveProvider.notifier).state = false;
+              container.read(isCookingPageActiveProvider.notifier).state =
+                  false;
             },
             child: CookingPage(recipe: recipe),
           );
@@ -250,6 +269,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             roomId: extra['roomId'] as String,
             otherParticipantName: extra['otherParticipantName'] as String,
             otherParticipantId: extra['otherParticipantId'] as String?,
+            targetMessageId: extra['targetMessageId'] as String?,
           );
         },
       ),
