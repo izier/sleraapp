@@ -1,3 +1,4 @@
+import '../../../../shared/utils/number_utils.dart';
 import '../../domain/entities/step.dart';
 
 class StepModel extends Step {
@@ -11,15 +12,15 @@ class StepModel extends Step {
   });
 
   factory StepModel.fromMap(Map<String, dynamic> map) {
-    final index = map['index'] is num ? (map['index'] as num).toInt() : 0;
-    
+    final index = NumberUtils.safeParseInt(map['index']);
+
     // Support migration from single duration to timers list
     final List<int> timers = (map['timers'] as List<dynamic>? ?? [])
-        .map((e) => (e as num).toInt())
+        .map((e) => NumberUtils.safeParseInt(e))
         .toList();
-    
+
     if (timers.isEmpty && map['duration'] != null) {
-      final legacyDur = (map['duration'] as num).toInt();
+      final legacyDur = NumberUtils.safeParseInt(map['duration']);
       if (legacyDur > 0) timers.add(legacyDur);
     }
 
@@ -27,7 +28,7 @@ class StepModel extends Step {
     final List<String> imageUrls = (map['imageUrls'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toList();
-        
+
     if (imageUrls.isEmpty && map['imageUrl'] != null) {
       final legacyUrl = map['imageUrl'].toString();
       if (legacyUrl.isNotEmpty) imageUrls.add(legacyUrl);
@@ -39,7 +40,9 @@ class StepModel extends Step {
       timers: timers,
       imageUrls: imageUrls,
       videoUrl: map['videoUrl']?.toString(),
-      videoTimestamp: map['videoTimestamp'] is num ? (map['videoTimestamp'] as num).toInt() : null,
+      videoTimestamp: map['videoTimestamp'] != null
+          ? NumberUtils.safeParseInt(map['videoTimestamp'])
+          : null,
     );
   }
 

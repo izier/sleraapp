@@ -50,23 +50,24 @@ class ProfileMenuPage extends ConsumerWidget {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.cardRadius,
-                    color: appTheme.cardColor,
-                  ),
+                Material(
+                  color: appTheme.cardColor,
+                  borderRadius: AppRadius.cardRadius,
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     leading: UserAvatar(url: user?.avatarUrl, radius: 24),
-                    title: Text((user?.displayName != null && user!.displayName.isNotEmpty) ? user.displayName : (user?.username ?? t.notAuthenticated)),
+                    title: Text((user?.displayName != null &&
+                            user!.displayName.isNotEmpty)
+                        ? user.displayName
+                        : (user?.username ?? t.notAuthenticated),),
                     subtitle: Text(t.profile),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.cardRadius,
-                    color: appTheme.cardColor,
-                  ),
+                Material(
+                  color: appTheme.cardColor,
+                  borderRadius: AppRadius.cardRadius,
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     leading: const Icon(CupertinoIcons.pencil),
                     title: Text(t.editProfile),
@@ -80,11 +81,10 @@ class ProfileMenuPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.cardRadius,
-                    color: appTheme.cardColor,
-                  ),
+                Material(
+                  color: appTheme.cardColor,
+                  borderRadius: AppRadius.cardRadius,
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     leading: const Icon(CupertinoIcons.slider_horizontal_3),
                     title: Text(t.personalization),
@@ -96,8 +96,8 @@ class ProfileMenuPage extends ConsumerWidget {
                     onTap: user == null
                         ? null
                         : () => context.push(
-                            '${RouteNames.personalization}?source=settings',
-                          ),
+                              '${RouteNames.personalization}?source=settings',
+                            ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -210,7 +210,8 @@ class ProfileMenuPage extends ConsumerWidget {
                       }
                     }
                   },
-                  icon: Icon(CupertinoIcons.person_badge_minus, color: theme.colorScheme.error),
+                  icon: Icon(CupertinoIcons.person_badge_minus,
+                      color: theme.colorScheme.error,),
                   label: Text(
                     t.deleteAccount,
                     style: TextStyle(color: theme.colorScheme.error),

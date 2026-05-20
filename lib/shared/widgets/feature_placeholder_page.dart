@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import '../../l10n/app_localizations.dart';
 import 'layout/glass_container.dart';
-import 'layout/ios_empty_state.dart';
+import 'layout/app_empty_state.dart';
 
 class FeaturePlaceholderPage extends StatelessWidget {
   const FeaturePlaceholderPage({
@@ -47,7 +47,8 @@ class FeaturePlaceholderPage extends StatelessWidget {
               ),
               child: GlassContainer(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                child: IosEmptyState(
+                child: AppEmptyState(
+                  isFullPage: true,
                   icon: icon,
                   title: t.featureComingSoon,
                   message:

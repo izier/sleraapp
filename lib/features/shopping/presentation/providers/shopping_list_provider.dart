@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../../../shared/utils/number_utils.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
@@ -30,11 +30,7 @@ class ShoppingListItem {
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
     int parseCreatedAt(dynamic v) {
-      if (v is int) return v;
-      if (v is num) return v.toInt();
-      if (v is Timestamp) return v.microsecondsSinceEpoch;
-      if (v is String) return int.tryParse(v) ?? 0;
-      return 0;
+      return NumberUtils.safeParseInt(v);
     }
 
     return ShoppingListItem(
@@ -444,7 +440,7 @@ class ShoppingListController {
         .set({
           'items': items.map((item) => item.toMap()).toList(),
           'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        }, SetOptions(merge: true),);
   }
 
   String _purchaseQuantityFor(IntegratedIngredient ingredient) {
@@ -452,7 +448,7 @@ class ShoppingListController {
     final name = ingredient.name.toLowerCase();
 
     final isSmallCookingUnit = [
-      'tbsp', 'tsp', 'sdm', 'sdt', 'sendok', 'pinch', 'cubit', 'secukupnya', 'siung', 'clove'
+      'tbsp', 'tsp', 'sdm', 'sdt', 'sendok', 'pinch', 'cubit', 'secukupnya', 'siung', 'clove',
     ].any((u) => unit.contains(u));
 
     // If it's a tiny amount or "as needed", suggest a standard purchase size

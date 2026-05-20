@@ -13,6 +13,7 @@ class RecipeDraftNotifier extends StateNotifier<Recipe?> {
   }
 }
 
-final recipeDraftProvider = StateNotifierProvider<RecipeDraftNotifier, Recipe?>((ref) {
+final recipeDraftProvider =
+    StateNotifierProvider<RecipeDraftNotifier, Recipe?>((ref) {
   return RecipeDraftNotifier();
 });

@@ -17,9 +17,9 @@ class RecipeImportService {
         .limit(1)
         .snapshots()
         .map((snapshot) {
-          if (snapshot.docs.isEmpty) return null;
-          return _mapFromFirestore(snapshot.docs.first);
-        });
+      if (snapshot.docs.isEmpty) return null;
+      return _mapFromFirestore(snapshot.docs.first);
+    });
   }
 
   Future<String> createJob({
@@ -27,12 +27,9 @@ class RecipeImportService {
     required String input,
     String? sourceUrl,
   }) async {
-    final doc = _db
-        .collection('users')
-        .doc(userId)
-        .collection('recipe_imports')
-        .doc();
-    
+    final doc =
+        _db.collection('users').doc(userId).collection('recipe_imports').doc();
+
     await doc.set({
       'id': doc.id,
       'userId': userId,
@@ -42,7 +39,7 @@ class RecipeImportService {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    
+
     return doc.id;
   }
 
@@ -61,9 +58,10 @@ class RecipeImportService {
         .doc(jobId)
         .update({
       'status': status.name,
-      'error': ?error,
+      if (error != null) 'error': error,
       if (parsedRecipe != null) 'parsedRecipe': parsedRecipe.toMap(),
-      'reusedExistingRecipe': ?reusedExistingRecipe,
+      if (reusedExistingRecipe != null)
+        'reusedExistingRecipe': reusedExistingRecipe,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -91,7 +89,8 @@ class RecipeImportService {
         orElse: () => RecipeImportStatus.idle,
       ),
       parsedRecipe: data['parsedRecipe'] != null
-          ? RecipeModel.fromMap('', data['parsedRecipe'] as Map<String, dynamic>)
+          ? RecipeModel.fromMap(
+              '', data['parsedRecipe'] as Map<String, dynamic>,)
           : null,
       error: data['error'],
       reusedExistingRecipe: data['reusedExistingRecipe'] ?? false,

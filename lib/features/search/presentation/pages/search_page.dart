@@ -10,7 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
@@ -20,7 +20,8 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/recipe.dart';
-import '../../../social/presentation/providers/social_actions_provider.dart' show socialActionsProvider;
+import '../../../social/presentation/providers/social_actions_provider.dart'
+    show socialActionsProvider;
 
 /// Centers empty/error messaging and keeps line length readable on wide layouts.
 Widget _searchMessageShell({required Widget child}) {
@@ -92,8 +93,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     // SliverAppBar.large expands to ~152 px; treat it as collapsed once
     // the outer scroll position passes that threshold.
     const collapseThreshold = 100.0;
-    final isCollapsed =
-        _nestedScrollController.hasClients &&
+    final isCollapsed = _nestedScrollController.hasClients &&
         _nestedScrollController.offset >= collapseThreshold;
     if (isCollapsed != _appBarCollapsed) {
       setState(() => _appBarCollapsed = isCollapsed);
@@ -124,15 +124,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
       final snapshot = await q.get();
       final user = ref.read(authStateProvider).value;
       final batch = snapshot.docs
-          .map((doc) => RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id))
+          .map((doc) =>
+              RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id),)
           .toList();
 
       if (!mounted) return;
       setState(() {
         _recipes.addAll(batch);
-        _lastRecipeDoc = snapshot.docs.isEmpty
-            ? _lastRecipeDoc
-            : snapshot.docs.last;
+        _lastRecipeDoc =
+            snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
@@ -150,7 +150,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
   List<Recipe> get _filteredRecipes {
     final q = _query.trim().toLowerCase();
-    
+
     var filtered = _recipes.where((recipe) {
       final title = recipe.title.toLowerCase();
       final desc = recipe.description.toLowerCase();
@@ -162,8 +162,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
           desc.contains(q) ||
           tags.contains(q) ||
           author.contains(q);
-      
-      final matchesTags = _selectedTags.isEmpty || 
+
+      final matchesTags = _selectedTags.isEmpty ||
           _selectedTags.every((t) => recipe.tags.contains(t));
 
       return matchesQuery && matchesTags;
@@ -239,7 +239,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
                               _query = value;
                               _isDebouncing = false;
                             });
-                            _loadMoreRecipes(clear: true); // Task 13: Refresh list on search
+                            _loadMoreRecipes(
+                                clear: true,); // Task 13: Refresh list on search
                           }
                         },
                       );
@@ -247,14 +248,16 @@ class _SearchPageState extends ConsumerState<SearchPage>
                     trailing: [
                       if (_isDebouncing)
                         const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                          padding:
+                              EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                           child: SizedBox(
                             width: 16,
                             height: 16,
                             child: AppleSmallLoadingIndicator(),
                           ),
                         ),
-                      if (_query.isNotEmpty || _searchController.text.isNotEmpty)
+                      if (_query.isNotEmpty ||
+                          _searchController.text.isNotEmpty)
                         IconButton(
                           tooltip: t.cancel,
                           onPressed: () {
@@ -286,28 +289,37 @@ class _SearchPageState extends ConsumerState<SearchPage>
                         FilterChip(
                           label: const Text('Popular'),
                           selected: _sortBy == 'popular',
-                          onSelected: (v) => setState(() => _sortBy = 'popular'),
+                          onSelected: (v) =>
+                              setState(() => _sortBy = 'popular'),
                         ),
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: SizedBox(height: 24, child: VerticalDivider(width: 1)),
+                          child: SizedBox(
+                              height: 24, child: VerticalDivider(width: 1),),
                         ),
-                        ...['Budget', 'Quick', 'Easy', 'Healthy', 'Vegan', 'Halal'].map((tag) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: FilterChip(
-                            label: Text(tag),
-                            selected: _selectedTags.contains(tag),
-                            onSelected: (v) {
-                              setState(() {
-                                if (v) {
-                                  _selectedTags.add(tag);
-                                } else {
-                                  _selectedTags.remove(tag);
-                                }
-                              });
-                            },
-                          ),
-                        )),
+                        ...[
+                          'Budget',
+                          'Quick',
+                          'Easy',
+                          'Healthy',
+                          'Vegan',
+                          'Halal',
+                        ].map((tag) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                label: Text(tag),
+                                selected: _selectedTags.contains(tag),
+                                onSelected: (v) {
+                                  setState(() {
+                                    if (v) {
+                                      _selectedTags.add(tag);
+                                    } else {
+                                      _selectedTags.remove(tag);
+                                    }
+                                  });
+                                },
+                              ),
+                            ),),
                       ],
                     ),
                   ),
@@ -380,8 +392,7 @@ class _AccountsTabBody extends StatelessWidget {
       loading: () =>
           _searchMessageShell(child: AppleLoadingOverlay(message: t.loading)),
       error: (e, _) => _searchMessageShell(
-        child: AppStatePanel(
-          icon: CupertinoIcons.exclamationmark_triangle,
+        child: AppEmptyState.error(
           title: t.errorSomethingWentWrong,
           message: e.toString(),
         ),
@@ -390,7 +401,7 @@ class _AccountsTabBody extends StatelessWidget {
         final trimmed = query.trim();
         if (trimmed.isEmpty) {
           return _searchMessageShell(
-            child: AppStatePanel(
+            child: AppEmptyState(
               icon: CupertinoIcons.person_2,
               title: t.searchTitle,
               message: t.searchCreatorsEngage,
@@ -400,7 +411,7 @@ class _AccountsTabBody extends StatelessWidget {
         final users = filter(profiles);
         if (users.isEmpty) {
           return _searchMessageShell(
-            child: AppStatePanel(
+            child: AppEmptyState(
               icon: CupertinoIcons.person_crop_circle_badge_xmark,
               title: t.noSearchResults,
               message: t.searchCreatorsEngage,
@@ -416,7 +427,7 @@ class _AccountsTabBody extends StatelessWidget {
             AppSpacing.huge + MediaQuery.of(context).padding.bottom,
           ),
           itemCount: users.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, i) => _SearchUserTile(
             profile: users[i],
             onTap: () => context.push(
@@ -458,7 +469,7 @@ class _RecipesTabBody extends StatelessWidget {
     final trimmed = query.trim();
     if (trimmed.isEmpty && recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
-        child: AppStatePanel(
+        child: AppEmptyState(
           icon: CupertinoIcons.book,
           title: t.searchTitle,
           message: t.searchRecipesEngage,
@@ -468,8 +479,7 @@ class _RecipesTabBody extends StatelessWidget {
 
     if (error != null && !hasBaseList) {
       return _searchMessageShell(
-        child: AppStatePanel(
-          icon: CupertinoIcons.exclamationmark_triangle,
+        child: AppEmptyState.error(
           title: t.couldNotLoadRecipes,
           action: OutlinedButton(onPressed: onRetry, child: Text(t.tryAgain)),
         ),
@@ -478,7 +488,7 @@ class _RecipesTabBody extends StatelessWidget {
 
     if (recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
-        child: AppStatePanel(
+        child: AppEmptyState(
           icon: CupertinoIcons.doc_text_search,
           title: t.noRecipesFound,
           message: t.tryAnotherSearchOrAddRecipe,
@@ -496,7 +506,7 @@ class _RecipesTabBody extends StatelessWidget {
         AppSpacing.huge + MediaQuery.of(context).padding.bottom,
       ),
       itemCount: recipes.length + (isLoading ? 1 : 0),
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         if (index >= recipes.length) {
           return Padding(
@@ -527,7 +537,8 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'save') {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
@@ -536,7 +547,10 @@ class _RecipeQuickMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        PopupMenuItem(
+            value: 'save',
+            child: Text(
+                recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
@@ -566,30 +580,35 @@ class _SearchUserTile extends ConsumerWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),),
       ),
       child: ListTile(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.xs,),
         leading: UserAvatar(url: profile.avatarUrl, radius: 24),
         title: Text(
           profile.displayName,
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
         subtitle: Row(
           children: [
             Text(
               '@${profile.username}',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(width: AppSpacing.sm),
             ref.watch(followersCountProvider(profile.id)).when(
                   data: (followerCount) => Text(
                     '• $followerCount ${t.statFollowers}',
-                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary),
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: theme.colorScheme.primary),
                   ),
                   loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
                 ),
           ],
         ),

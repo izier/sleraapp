@@ -17,6 +17,7 @@ import '../providers/activity_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import 'package:go_router/go_router.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -25,7 +26,8 @@ class ActivityPage extends ConsumerStatefulWidget {
   ConsumerState<ActivityPage> createState() => _ActivityPageState();
 }
 
-class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerProviderStateMixin {
+class _ActivityPageState extends ConsumerState<ActivityPage>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
   @override
@@ -83,23 +85,15 @@ class _CookingActivityList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plansAsync = ref.watch(cookingPlansProvider);
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     return plansAsync.when(
       data: (plans) {
         if (plans.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(CupertinoIcons.calendar, size: 64, color: theme.colorScheme.outlineVariant),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(t.noPlansYet, style: theme.textTheme.titleMedium),
-                ],
-              ),
-            ),
+          return AppEmptyState(
+            icon: CupertinoIcons.calendar,
+            title: t.noPlansYet,
+            message: t.noPlansYetMessage,
+            isFullPage: true,
           );
         }
 
@@ -113,10 +107,16 @@ class _CookingActivityList extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
-            if (grouped['cooking']!.isNotEmpty) ..._buildSection(context, ref, t.activeCooking, grouped['cooking']!),
-            if (grouped['active']!.isNotEmpty) ..._buildSection(context, ref, t.activeCooking, grouped['active']!),
-            if (grouped['asap']!.isNotEmpty) ..._buildSection(context, ref, t.cookAsap, grouped['asap']!),
-            if (grouped['planned']!.isNotEmpty) ..._buildSection(context, ref, t.planned, grouped['planned']!),
+            if (grouped['cooking']!.isNotEmpty)
+              ..._buildSection(
+                  context, ref, t.activeCooking, grouped['cooking']!,),
+            if (grouped['active']!.isNotEmpty)
+              ..._buildSection(
+                  context, ref, t.activeCooking, grouped['active']!,),
+            if (grouped['asap']!.isNotEmpty)
+              ..._buildSection(context, ref, t.cookAsap, grouped['asap']!),
+            if (grouped['planned']!.isNotEmpty)
+              ..._buildSection(context, ref, t.planned, grouped['planned']!),
           ],
         );
       },
@@ -125,33 +125,34 @@ class _CookingActivityList extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildSection(BuildContext context, WidgetRef ref, String title, List<PlannedRecipe> plans) {
+  List<Widget> _buildSection(BuildContext context, WidgetRef ref, String title,
+      List<PlannedRecipe> plans,) {
     final theme = Theme.of(context);
     return [
       Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Text(
-          title, 
+          title,
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold, 
+            fontWeight: FontWeight.bold,
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ),
       ...plans.map((p) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: RecipeCard(
-          recipe: p.recipe,
-          onTap: () {
-            if (p.type == 'cooking') {
-              context.push(RouteNames.cooking, extra: p.recipe);
-            } else {
-              context.push(RouteNames.recipeDetailPath(p.recipe.id));
-            }
-          },
-          trailing: _PlanMenuButton(p: p),
-        ),
-      )),
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: RecipeCard(
+              recipe: p.recipe,
+              onTap: () {
+                if (p.type == 'cooking') {
+                  context.push(RouteNames.cooking, extra: p.recipe);
+                } else {
+                  context.push(RouteNames.recipeDetailPath(p.recipe.id));
+                }
+              },
+              trailing: _PlanMenuButton(p: p),
+            ),
+          ),),
       const SizedBox(height: AppSpacing.md),
     ];
   }
@@ -168,7 +169,8 @@ class _PlanMenuButton extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'remove') {
           social.togglePlan(p.recipe.id, true);
@@ -181,7 +183,10 @@ class _PlanMenuButton extends ConsumerWidget {
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
         PopupMenuItem(value: 'planned', child: Text(t.planned)),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'remove', child: Text(t.remove, style: const TextStyle(color: AppColors.error))),
+        PopupMenuItem(
+            value: 'remove',
+            child:
+                Text(t.remove, style: const TextStyle(color: AppColors.error)),),
       ],
     );
   }
@@ -201,26 +206,32 @@ class _HistoryList extends ConsumerWidget {
       data: (shopping) => cookingAsync.when(
         data: (cooking) {
           if (shopping.isEmpty && cooking.isEmpty) {
-            return Center(child: Text(t.noHistoryYet));
+            return AppEmptyState(
+              icon: CupertinoIcons.time,
+              title: t.noHistoryYet,
+              message: t.noHistoryYetMessage,
+              isFullPage: true,
+            );
           }
 
           final allHistory = [
             ...shopping.map((item) => {
-              'item': item, 
-              'type': 'shopping', 
-              'date': (item['completedAt'] is Timestamp) 
-                  ? (item['completedAt'] as Timestamp).toDate() 
-                  : DateTime.now()
-            }),
+                  'item': item,
+                  'type': 'shopping',
+                  'date': (item['completedAt'] is Timestamp)
+                      ? (item['completedAt'] as Timestamp).toDate()
+                      : DateTime.now(),
+                },),
             ...cooking.map((item) => {
-              'item': item, 
-              'type': 'cooking', 
-              'date': (item['completedAt'] is Timestamp) 
-                  ? (item['completedAt'] as Timestamp).toDate() 
-                  : DateTime.now()
-            }),
+                  'item': item,
+                  'type': 'cooking',
+                  'date': (item['completedAt'] is Timestamp)
+                      ? (item['completedAt'] as Timestamp).toDate()
+                      : DateTime.now(),
+                },),
           ];
-          allHistory.sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+          allHistory.sort((a, b) =>
+              (b['date'] as DateTime).compareTo(a['date'] as DateTime),);
 
           final groupedHistory = <String, List<Map<String, dynamic>>>{};
           for (final entry in allHistory) {
@@ -236,11 +247,12 @@ class _HistoryList extends ConsumerWidget {
               for (final section in sections)
                 if (groupedHistory.containsKey(section)) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     child: Text(
-                      section, 
+                      section,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold, 
+                        fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -272,9 +284,9 @@ class _HistoryList extends ConsumerWidget {
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     final lastWeek = today.subtract(const Duration(days: 7));
-    
+
     final compareDate = DateTime(date.year, date.month, date.day);
-    
+
     if (compareDate == today) return t.today;
     if (compareDate == yesterday) return t.yesterday;
     if (compareDate.isAfter(lastWeek)) return t.lastWeek;
@@ -290,7 +302,7 @@ class _ShoppingHistoryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = (item['items'] as List?) ?? [];
     final t = AppLocalizations.of(context)!;
-    
+
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: ExpansionTile(
@@ -313,7 +325,8 @@ class _ShoppingHistoryCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _redoList(BuildContext context, WidgetRef ref, List items) async {
+  Future<void> _redoList(
+      BuildContext context, WidgetRef ref, List items,) async {
     final controller = ref.read(shoppingListControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
@@ -325,9 +338,11 @@ class _ShoppingHistoryCard extends ConsumerWidget {
           quantity: item['quantity'] ?? '',
         );
       }
-      messenger.showSnackBar(SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(items.length))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(t.shoppingRecipeIngredientsAdded(items.length)),),);
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
     }
   }
 
@@ -368,8 +383,7 @@ class _CookingHistoryCard extends ConsumerWidget {
               }
             },
           ),
-          if (recipeId != null)
-            _LatestNoteView(recipeId: recipeId),
+          if (recipeId != null) _LatestNoteView(recipeId: recipeId),
         ],
       ),
     );
@@ -407,22 +421,25 @@ class _LatestNoteView extends ConsumerWidget {
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) return const SizedBox.shrink();
-        
+
         final notes = docs.first.data()['notes'] as String?;
         if (notes == null || notes.isEmpty) return const SizedBox.shrink();
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl + 32, 0, AppSpacing.md, AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl + 32, 0, AppSpacing.md, AppSpacing.md,),
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(CupertinoIcons.pencil_outline, size: 12, color: theme.colorScheme.primary),
+                Icon(CupertinoIcons.pencil_outline,
+                    size: 12, color: theme.colorScheme.primary,),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(

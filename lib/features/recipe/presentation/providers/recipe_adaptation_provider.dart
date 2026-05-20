@@ -29,14 +29,14 @@ class RecipeAdaptationState {
   }
 }
 
-final recipeAdaptationProvider =
-    StateNotifierProvider.family<RecipeAdaptationController, RecipeAdaptationState, String>(
-        (ref, recipeId) {
+final recipeAdaptationProvider = StateNotifierProvider.family<
+    RecipeAdaptationController, RecipeAdaptationState, String>((ref, recipeId) {
   return RecipeAdaptationController(ref, recipeId);
 });
 
 class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
-  RecipeAdaptationController(this.ref, this.recipeId) : super(const RecipeAdaptationState());
+  RecipeAdaptationController(this.ref, this.recipeId)
+      : super(const RecipeAdaptationState());
   final Ref ref;
   final String recipeId;
 
@@ -71,10 +71,11 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
     try {
       final service = ref.read(recipeAdaptationServiceProvider);
       final adapted = await service.adaptRecipe(recipe, goal);
-      
+
       // Save the new variation back to Firestore to the parent recipe
-      final parentDoc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
-      
+      final parentDoc =
+          FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+
       // We need to convert the new variation (Recipe) to a Map
       // Using RecipeModel to reuse the toMap logic
       final varModel = RecipeModel(
@@ -93,7 +94,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
       await parentDoc.update({
         'variations.$normalizedKey': varModel.toMap(),
       });
-      
+
       state = state.copyWith(adaptedRecipe: adapted, isAdapting: false);
     } catch (e) {
       state = state.copyWith(isAdapting: false, error: e.toString());

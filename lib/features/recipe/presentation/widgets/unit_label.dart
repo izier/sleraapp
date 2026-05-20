@@ -28,7 +28,8 @@ String unitLabel(AppLocalizations t, String unit) {
     case 'oz':
       return t.unitOunce;
     case 'ons':
-      return t.unitOunce; // Map both to the same localized key if appropriate, or add unitOns
+      return t
+          .unitOunce; // Map both to the same localized key if appropriate, or add unitOns
     case 'pt':
       return t.unitPint;
     case 'qt':

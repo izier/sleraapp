@@ -2,10 +2,10 @@ import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
-import '../../../../../app/theme/app_theme_extension.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/ingredient.dart';
@@ -21,7 +21,15 @@ List<Widget> buildIngredientTiles({
   required ValueChanged<int> onEdit,
   bool showRemoveButton = true,
 }) {
-  if (ingredients.isEmpty) return [EditorEmptyState(label: t.noIngredients)];
+  if (ingredients.isEmpty) {
+    return [
+      AppEmptyState(
+        icon: CupertinoIcons.info,
+        title: t.noIngredients,
+        compact: true,
+      ),
+    ];
+  }
 
   final tiles = <Widget>[];
   for (var i = 0; i < ingredients.length; i++) {
@@ -47,7 +55,15 @@ List<Widget> buildStepTiles({
   required ValueChanged<int> onEdit,
   bool showRemoveButton = true,
 }) {
-  if (steps.isEmpty) return [EditorEmptyState(label: t.noSteps)];
+  if (steps.isEmpty) {
+    return [
+      AppEmptyState(
+        icon: CupertinoIcons.info,
+        title: t.noSteps,
+        compact: true,
+      ),
+    ];
+  }
 
   final tiles = <Widget>[];
   for (var i = 0; i < steps.length; i++) {
@@ -101,21 +117,23 @@ class EditorTile extends StatelessWidget {
     // Ingredients keep the small leading thumbnail if only 1 image exists.
     // Steps always show images in the bottom strip for maximum visibility.
     final bool isStep = title.contains(RegExp(r'^\d+\.'));
-    
-    final singleLeading = leading ?? (!isStep && imageUrls.length == 1
-        ? RecipeImage(
-      url: imageUrls.first,
-      width: 48,
-      height: 48,
-      borderRadius: BorderRadius.circular(8),
-    )
-        : null);
+
+    final singleLeading = leading ??
+        (!isStep && imageUrls.length == 1
+            ? RecipeImage(
+                url: imageUrls.first,
+                width: 48,
+                height: 48,
+                borderRadius: BorderRadius.circular(8),
+              )
+            : null);
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
+        side: BorderSide(
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,13 +151,16 @@ class EditorTile extends StatelessWidget {
             minVerticalPadding: AppSpacing.xs,
             leading: singleLeading,
             title: Text(title, style: AppTypography.subheadlineEmphasized),
-            subtitle: subtitle == null ? null : Text(subtitle!, style: AppTypography.footnote),
+            subtitle: subtitle == null
+                ? null
+                : Text(subtitle!, style: AppTypography.footnote),
             trailing: showRemoveButton
                 ? IconButton(
-              tooltip: tooltip,
-              onPressed: onRemove,
-              icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.primary),
-            )
+                    tooltip: tooltip,
+                    onPressed: onRemove,
+                    icon: const Icon(CupertinoIcons.minus_circle,
+                        color: AppColors.primary,),
+                  )
                 : null,
           ),
           if (imageUrls.isNotEmpty && (isStep || imageUrls.length > 1)) ...[
@@ -154,7 +175,8 @@ class EditorTile extends StatelessWidget {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: imageUrls.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(width: AppSpacing.xs),
                   itemBuilder: (context, i) => RecipeImage(
                     url: imageUrls[i],
                     width: 160, // Increased width
@@ -167,36 +189,6 @@ class EditorTile extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-// ── EditorEmptyState ─────────────────────────────────────────────────────────
-
-class EditorEmptyState extends StatelessWidget {
-  const EditorEmptyState({super.key, required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppSpacing.md),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Text(
-          label,
-          style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
       ),
     );
   }

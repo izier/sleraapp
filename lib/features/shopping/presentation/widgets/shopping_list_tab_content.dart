@@ -1,4 +1,4 @@
-       import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -29,21 +29,51 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       type: UnifiedItemType.shopping,
       useNavbarPadding: true,
       unitOptions: const [
-        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
-        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
-        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
-        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+        'g',
+        'kg',
+        'ml',
+        'l',
+        'pcs',
+        'tbsp',
+        'tsp',
+        'cup',
+        'lb',
+        'oz',
+        'pt',
+        'qt',
+        'gal',
+        'pinch',
+        'dash',
+        'handful',
+        'clove',
+        'bunch',
+        'pack',
+        'can',
+        'jar',
+        'bottle',
+        'slice',
+        'butir',
+        'siung',
+        'ikat',
+        'bungkus',
+        'potong',
+        'kaleng',
+        'botol',
+        'cubit',
+        'genggam',
       ],
     );
 
     if (data == null) return;
 
     await ref.read(shoppingListControllerProvider).addItem(
-      name: data.name.toLowerCase(),
-      quantity: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
-      category: data.category,
-      storageType: data.storageType,
-    );
+          name: data.name.toLowerCase(),
+          quantity: data.unit.isNotEmpty
+              ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
+              : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
+          category: data.category,
+          storageType: data.storageType,
+        );
   }
 
   @override
@@ -89,10 +119,13 @@ class _ShoppingListTabContentState
         title: Text(t.delete),
         content: Text('Delete ${selected.length} items?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.cancel),),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+            style:
+                TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
             child: Text(t.delete),
           ),
         ],
@@ -146,7 +179,7 @@ class _ShoppingListTabContentState
       error: (error, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          child: AppStatePanel.error(
+          child: AppEmptyState.error(
             title: t.errorSomethingWentWrong,
             message: error.toString(),
           ),
@@ -156,8 +189,9 @@ class _ShoppingListTabContentState
         final filteredItems = _searchQuery.isEmpty
             ? items
             : items
-                .where((item) =>
-                    item.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+                .where((item) => item.name
+                    .toLowerCase()
+                    .contains(_searchQuery.toLowerCase()),)
                 .toList();
 
         final unchecked =
@@ -204,12 +238,14 @@ class _ShoppingListTabContentState
                 if (isSelectionMode) ...[
                   TextButton(
                     onPressed: () {
-                      ref.read(selectedShoppingItemIdsProvider.notifier).state = {};
+                      ref.read(selectedShoppingItemIdsProvider.notifier).state =
+                          {};
                     },
                     child: Text(t.cancel),
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.trash, color: AppColors.error),
+                    icon: const Icon(CupertinoIcons.trash,
+                        color: AppColors.error,),
                     onPressed: _deleteSelected,
                   ),
                 ] else
@@ -223,10 +259,12 @@ class _ShoppingListTabContentState
                     onSelected: (v) => setState(() => _groupBy = v),
                     itemBuilder: (context) => [
                       PopupMenuItem(
-                          value: 'Category', child: Text(t.pantryGroupCategory)),
+                          value: 'Category',
+                          child: Text(t.pantryGroupCategory),),
                       PopupMenuItem(
-                          value: 'Storage', child: Text(t.pantryGroupStorage)),
-                      PopupMenuItem(value: 'Status', child: Text(t.pantryGroupStatus)),
+                          value: 'Storage', child: Text(t.pantryGroupStorage),),
+                      PopupMenuItem(
+                          value: 'Status', child: Text(t.pantryGroupStatus),),
                       PopupMenuItem(value: 'Recipe', child: Text(t.plan)),
                     ],
                   ),
@@ -245,11 +283,11 @@ class _ShoppingListTabContentState
               ),
             const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
-              AppStatePanel(
+              AppEmptyState(
                 icon: CupertinoIcons.cart,
                 title: t.shoppingEmptyTitle,
                 message: t.shoppingEmptyMessage,
-                compact: false,
+                isFullPage: true,
                 action: FilledButton.icon(
                   onPressed: () =>
                       ref.read(shoppingListControllerProvider).seedEssentials(),
@@ -284,10 +322,13 @@ class _ShoppingListTabContentState
                     initiallyExpanded: false,
                     childCount: checked.length,
                     trailing: TextButton.icon(
-                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,),
                       onPressed: () => _clearBought(t),
-                      icon: const Icon(CupertinoIcons.tray_arrow_down, size: 16),
-                      label: Text(t.shoppingPutAwayBought, style: const TextStyle(fontSize: 12)),
+                      icon:
+                          const Icon(CupertinoIcons.tray_arrow_down, size: 16),
+                      label: Text(t.shoppingPutAwayBought,
+                          style: const TextStyle(fontSize: 12),),
                     ),
                     itemBuilder: (context, index) {
                       final item = checked[index];
@@ -336,11 +377,11 @@ class _ShoppingListTabContentState
     setState(() => _isAdding = true);
     try {
       final parsed = UnitConverter.parseSmart(input);
-      await ref
-          .read(shoppingListControllerProvider)
-          .addItem(
+      await ref.read(shoppingListControllerProvider).addItem(
             name: parsed.name.toLowerCase(),
-            quantity: parsed.unit.isNotEmpty ? '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity} ${parsed.unit}' : '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}',
+            quantity: parsed.unit.isNotEmpty
+                ? '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity} ${parsed.unit}'
+                : '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}',
           );
       if (mounted) {
         _itemController.clear();
@@ -369,7 +410,7 @@ class _ShoppingListTabContentState
   }
 
   List<MapEntry<String, List<ShoppingListItem>>> _getGroups(
-      List<ShoppingListItem> items) {
+      List<ShoppingListItem> items,) {
     final groups = <String, List<ShoppingListItem>>{};
     for (final item in items) {
       String key;
@@ -464,7 +505,9 @@ class _ShoppingSectionState extends State<_ShoppingSection> {
             child: Row(
               children: [
                 Icon(
-                  _isExpanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                  _isExpanded
+                      ? CupertinoIcons.chevron_down
+                      : CupertinoIcons.chevron_right,
                   size: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -483,9 +526,11 @@ class _ShoppingSectionState extends State<_ShoppingSection> {
                 if (!_isExpanded && widget.childCount > 0)
                   Container(
                     margin: const EdgeInsets.only(left: AppSpacing.sm),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                      color: theme.colorScheme.primaryContainer
+                          .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(
@@ -502,7 +547,8 @@ class _ShoppingSectionState extends State<_ShoppingSection> {
         ),
         const SizedBox(height: AppSpacing.xs),
         if (_isExpanded)
-          for (var i = 0; i < widget.childCount; i++) widget.itemBuilder(context, i),
+          for (var i = 0; i < widget.childCount; i++)
+            widget.itemBuilder(context, i),
       ],
     );
   }
@@ -604,7 +650,9 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     return InkWell(
       onLongPress: onLongPress,
-      onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : () => _showOptions(context, ref, t),
+      onTap: selectionMode
+          ? () => onSelectionChanged?.call(!isSelected)
+          : () => _showOptions(context, ref, t),
       child: IngredientStatusCard(
         title: item.name.capitalizeAll(),
         subtitle: [
@@ -614,12 +662,13 @@ class _ShoppingItemTile extends ConsumerWidget {
         icon: item.isChecked
             ? CupertinoIcons.check_mark_circled
             : CupertinoIcons.cart,
-        statusLabel: item.isChecked
-            ? t.shoppingStatusBought
-            : t.shoppingStatusToBuy,
+        statusLabel:
+            item.isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
         statusColor: statusColor,
         titleDecoration: item.isChecked ? TextDecoration.lineThrough : null,
-        onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : () => _showOptions(context, ref, t),
+        onTap: selectionMode
+            ? () => onSelectionChanged?.call(!isSelected)
+            : () => _showOptions(context, ref, t),
         badge: _buildBadge(context, ref, t, item),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -634,7 +683,8 @@ class _ShoppingItemTile extends ConsumerWidget {
                 scale: 1.2,
                 child: Checkbox.adaptive(
                   value: item.isChecked,
-                  onChanged: (value) => _toggle(context, ref, t, value ?? false),
+                  onChanged: (value) =>
+                      _toggle(context, ref, t, value ?? false),
                 ),
               ),
           ],
@@ -689,9 +739,7 @@ class _ShoppingItemTile extends ConsumerWidget {
                   : CupertinoIcons.check_mark_circled,
             ),
             title: Text(
-              item.isChecked
-                  ? t.shoppingStatusToBuy
-                  : t.shoppingStatusBought,
+              item.isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
               style: AppTypography.labelMedium,
             ),
             onTap: () async {
@@ -706,7 +754,8 @@ class _ShoppingItemTile extends ConsumerWidget {
             ),
             title: Text(
               t.delete,
-              style: AppTypography.labelMedium.copyWith(color: Theme.of(context).colorScheme.error),
+              style: AppTypography.labelMedium
+                  .copyWith(color: Theme.of(context).colorScheme.error),
             ),
             onTap: () async {
               final navigator = Navigator.of(context);
@@ -748,10 +797,38 @@ class _ShoppingItemTile extends ConsumerWidget {
       initialStorageType: item.storageType,
       useNavbarPadding: true,
       unitOptions: const [
-        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
-        'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
-        'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
-        'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+        'g',
+        'kg',
+        'ml',
+        'l',
+        'pcs',
+        'tbsp',
+        'tsp',
+        'cup',
+        'lb',
+        'oz',
+        'pt',
+        'qt',
+        'gal',
+        'pinch',
+        'dash',
+        'handful',
+        'clove',
+        'bunch',
+        'pack',
+        'can',
+        'jar',
+        'bottle',
+        'slice',
+        'butir',
+        'siung',
+        'ikat',
+        'bungkus',
+        'potong',
+        'kaleng',
+        'botol',
+        'cubit',
+        'genggam',
       ],
       isEditing: true,
     );
@@ -760,7 +837,9 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     final updated = item.copyWith(
       name: data.name.toLowerCase(),
-      quantity: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
+      quantity: data.unit.isNotEmpty
+          ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
+          : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
       category: data.category,
       storageType: data.storageType,
     );
@@ -768,8 +847,10 @@ class _ShoppingItemTile extends ConsumerWidget {
     await ref.read(shoppingListControllerProvider).updateItem(updated);
   }
 
-  Widget? _buildBadge(BuildContext context, WidgetRef ref, AppLocalizations t, ShoppingListItem item) {
-    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+  Widget? _buildBadge(BuildContext context, WidgetRef ref, AppLocalizations t,
+      ShoppingListItem item,) {
+    final personalization = ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
     final name = item.name.toLowerCase();
 
     // Check for allergens
@@ -785,7 +866,10 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     // Check for essentials (based on cuisine)
     for (final cuisine in personalization.cuisinePreferences) {
-      if (cuisine == 'Indonesian' && (name.contains('rice') || name.contains('shallot') || name.contains('chili'))) {
+      if (cuisine == 'Indonesian' &&
+          (name.contains('rice') ||
+              name.contains('shallot') ||
+              name.contains('chili'))) {
         return _ShoppingBadge(
           label: t.shoppingPersonalizedEssential,
           color: Theme.of(context).colorScheme.primary,

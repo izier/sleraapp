@@ -1,9 +1,10 @@
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../../app/theme/tokens/app_colors.dart';
+import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -30,6 +31,7 @@ class _StepSheetState extends State<StepSheet> {
   Duration _currentPickerDuration = Duration.zero;
   List<int> _timers = [];
   List<String> _imageUrls = [];
+  var _isAddingTimer = false;
   final _picker = ImagePicker();
 
   @override
@@ -79,6 +81,7 @@ class _StepSheetState extends State<StepSheet> {
       setState(() {
         _timers = [..._timers, _currentPickerDuration.inSeconds];
         _currentPickerDuration = Duration.zero;
+        _isAddingTimer = false;
         _hourController.jumpToItem(0);
         _minuteController.jumpToItem(0);
         _secondController.jumpToItem(0);
@@ -111,174 +114,195 @@ class _StepSheetState extends State<StepSheet> {
     final t = widget.t;
     final theme = Theme.of(context);
 
-    return AppBottomSheet(
-      title: widget.step == null ? t.addStep : t.editStep,
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_imageUrls.isNotEmpty) ...[
-              SizedBox(
-                height: 100,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _imageUrls.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: Stack(
-                        children: [
-                          RecipeImage(
-                            url: _imageUrls[index],
-                            width: 100,
-                            height: 100,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: GestureDetector(
-                              onTap: () => setState(() => _imageUrls = [..._imageUrls]..removeAt(index)),
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Colors.black54,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  CupertinoIcons.xmark,
-                                  size: 12,
-                                  color: Colors.white,
-                                ),
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_imageUrls.isNotEmpty) ...[
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _imageUrls.length,
+                itemBuilder: (context, index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: Stack(
+                      children: [
+                        RecipeImage(
+                          url: _imageUrls[index],
+                          width: 100,
+                          height: 100,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        Positioned(
+                          top: AppSpacing.xs,
+                          right: AppSpacing.xs,
+                          child: GestureDetector(
+                            onTap: () => setState(() =>
+                                _imageUrls = [..._imageUrls]..removeAt(index),),
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              decoration: const BoxDecoration(
+                                color: AppColors.overlayMid,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.xmark,
+                                size: 12,
+                                color: AppColors.textOnPrimary,
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            TextFormField(
-              controller: _instruction,
-              autofocus: true,
-              maxLines: 3,
-              style: AppTypography.subheadline,
-              decoration: InputDecoration(
-                labelText: t.instruction,
-                labelStyle: AppTypography.subheadlineEmphasized,
-              ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? t.errorEmptyInstruction
-                  : null,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.steps, // Using 'Steps' or another relevant label since it's plural timers now
-                    style: AppTypography.labelLarge,
-                  ),
-                ),
-                IconButton.filledTonal(
-                  onPressed: _pickImage,
-                  icon: const Icon(CupertinoIcons.camera),
-                  tooltip: t.addImage,
-                ),
-              ],
-            ),
-            if (_timers.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: _timers.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final seconds = entry.value;
-                  final duration = Duration(seconds: seconds);
-                  final label = [
-                    if (duration.inHours > 0) '${duration.inHours}h',
-                    if (duration.inMinutes % 60 > 0) '${duration.inMinutes % 60}m',
-                    if (duration.inSeconds % 60 > 0) '${duration.inSeconds % 60}s',
-                  ].join(' ');
-
-                  return Chip(
-                    label: Text(label, style: AppTypography.footnote),
-                    deleteIcon: const Icon(CupertinoIcons.xmark, size: 14),
-                    onDeleted: () => setState(() => _timers = [..._timers]..removeAt(index)),
-                    visualDensity: VisualDensity.compact,
-                  );
-                }).toList(),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppSpacing.md),
-              ),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 120,
-                    child: Row(
-                      children: [
-                        _TimerColumn(
-                          controller: _hourController,
-                          itemCount: 24,
-                          label: 'h',
-                          onSelectedItemChanged: (value) =>
-                              _setPickerDuration(hours: value),
-                        ),
-                        _TimerColumn(
-                          controller: _minuteController,
-                          itemCount: 60,
-                          label: 'm',
-                          onSelectedItemChanged: (value) =>
-                              _setPickerDuration(minutes: value),
-                        ),
-                        _TimerColumn(
-                          controller: _secondController,
-                          itemCount: 60,
-                          label: 's',
-                          onSelectedItemChanged: (value) =>
-                              _setPickerDuration(seconds: value),
                         ),
                       ],
                     ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _addTimer,
-                    icon: const Icon(CupertinoIcons.add),
-                    label: Text(t.addTimer, style: AppTypography.buttonMedium),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(t.cancel, style: AppTypography.buttonMedium),
-                  ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          TextFormField(
+            controller: _instruction,
+            autofocus: true,
+            maxLines: 3,
+            style: AppTypography.subheadline,
+            decoration: InputDecoration(
+              labelText: t.instruction,
+              labelStyle: AppTypography.subheadlineEmphasized,
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? t.errorEmptyInstruction
+                : null,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.addTimer,
+                  style: AppTypography.labelLarge,
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _submit,
-                    child: Text(widget.step == null ? t.addStep : t.saveStep, style: AppTypography.buttonMedium),
-                  ),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    setState(() => _isAddingTimer = !_isAddingTimer),
+                icon: Icon(
+                  _isAddingTimer ? CupertinoIcons.xmark : CupertinoIcons.timer,
                 ),
-              ],
+                label: Text(
+                  _isAddingTimer ? t.cancel : t.addTimer,
+                  style: AppTypography.buttonMedium,
+                ),
+              ),
+              IconButton.filledTonal(
+                onPressed: _pickImage,
+                icon: const Icon(CupertinoIcons.camera),
+                tooltip: t.addImage,
+              ),
+            ],
+          ),
+          if (_timers.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: _timers.asMap().entries.map((entry) {
+                final index = entry.key;
+                final seconds = entry.value;
+                final duration = Duration(seconds: seconds);
+                final label = [
+                  if (duration.inHours > 0) '${duration.inHours}h',
+                  if (duration.inMinutes % 60 > 0)
+                    '${duration.inMinutes % 60}m',
+                  if (duration.inSeconds % 60 > 0)
+                    '${duration.inSeconds % 60}s',
+                ].join(' ');
+
+                return Chip(
+                  label: Text(label, style: AppTypography.footnote),
+                  deleteIcon: const Icon(CupertinoIcons.xmark, size: 14),
+                  onDeleted: () =>
+                      setState(() => _timers = [..._timers]..removeAt(index)),
+                  visualDensity: VisualDensity.compact,
+                );
+              }).toList(),
             ),
           ],
-        ),
+          if (_isAddingTimer) ...[
+            const SizedBox(height: AppSpacing.md),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.inputDecorationTheme.fillColor,
+                borderRadius: AppRadius.cardRadius,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: AppSpacing.huge,
+                      child: Row(
+                        children: [
+                          _TimerColumn(
+                            controller: _hourController,
+                            itemCount: 24,
+                            label: 'h',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(hours: value),
+                          ),
+                          _TimerColumn(
+                            controller: _minuteController,
+                            itemCount: 60,
+                            label: 'm',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(minutes: value),
+                          ),
+                          _TimerColumn(
+                            controller: _secondController,
+                            itemCount: 60,
+                            label: 's',
+                            onSelectedItemChanged: (value) =>
+                                _setPickerDuration(seconds: value),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _addTimer,
+                      icon: const Icon(CupertinoIcons.check_mark),
+                      label: Text(
+                        t.addTimer,
+                        style: AppTypography.buttonMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(t.cancel, style: AppTypography.buttonMedium),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _submit,
+                  child: Text(widget.step == null ? t.addStep : t.saveStep,
+                      style: AppTypography.buttonMedium,),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

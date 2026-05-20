@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
@@ -12,14 +12,12 @@ class AppBottomSheet extends StatelessWidget {
     required this.child,
     this.actions,
     this.scrollable = true,
-    this.useNavbarPadding = false,
   });
 
   final String title;
   final Widget child;
   final List<Widget>? actions;
   final bool scrollable;
-  final bool useNavbarPadding;
 
   static Future<T?> show<T>({
     required BuildContext context,
@@ -29,21 +27,31 @@ class AppBottomSheet extends StatelessWidget {
     bool scrollable = true,
     bool isScrollControlled = true,
     bool useNavbarPadding = false,
+    bool useRootNavigator = true,
   }) {
+    final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
+
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: useRootNavigator || useNavbarPadding,
       isScrollControlled: isScrollControlled,
       showDragHandle: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      backgroundColor: theme.bottomSheetTheme.modalBackgroundColor ??
+          theme.colorScheme.surface,
+      constraints: BoxConstraints(
+        maxHeight: media.size.height * 0.9,
       ),
+      shape: theme.bottomSheetTheme.shape ??
+          const RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+          ),
       builder: (context) => AppBottomSheet(
         title: title,
         actions: actions,
         scrollable: scrollable,
-        useNavbarPadding: useNavbarPadding,
         child: child,
       ),
     );
@@ -51,18 +59,26 @@ class AppBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewInsets = MediaQuery.of(context).viewInsets;
-    final navbarHeight = useNavbarPadding ? FloatingNavBar.totalHeight(context) : 0.0;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom;
+    final safeBottom = media.padding.bottom;
 
-    Widget content = Container(
-      constraints: BoxConstraints(
-        minHeight: MediaQuery.of(context).size.height * 0.3,
-      ),
+    Widget sheetChild = child;
+    if (scrollable) {
+      sheetChild = Flexible(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: child,
+        ),
+      );
+    }
+
+    final content = Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenPadding,
         0,
         AppSpacing.screenPadding,
-        AppSpacing.screenPadding + viewInsets.bottom + navbarHeight,
+        bottomInset > 0 ? AppSpacing.md : AppSpacing.screenPadding + safeBottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -76,21 +92,24 @@ class AppBottomSheet extends StatelessWidget {
                   style: AppTypography.title2Emphasized,
                 ),
               ),
-              if (actions != null) ...actions!,
+              ...?actions,
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          child,
+          sheetChild,
         ],
       ),
     );
 
-    if (scrollable) {
-      content = SingleChildScrollView(
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: AnimatedPadding(
+        duration: AppAnimations.medium,
+        curve: AppAnimations.decelerate,
+        padding: EdgeInsets.only(bottom: bottomInset),
         child: content,
-      );
-    }
-
-    return content;
+      ),
+    );
   }
 }

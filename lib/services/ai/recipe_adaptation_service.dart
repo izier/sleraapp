@@ -29,14 +29,14 @@ class RecipeAdaptationService {
                 'quantity': i.quantity,
                 'unit': i.unit,
                 'note': i.note,
-              })
+              },)
           .toList(),
       'steps': recipe.steps
           .map((s) => {
                 'index': s.index,
                 'instruction': s.instruction,
                 'timers': s.timers,
-              })
+              },)
           .toList(),
     };
 

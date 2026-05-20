@@ -9,7 +9,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
@@ -48,7 +48,8 @@ class ProfilePage extends ConsumerWidget {
               child: Center(
                 child: authState.isLoading
                     ? const AppleLoadingIndicator()
-                    : AppStatePanel(
+                    : AppEmptyState(
+                        isFullPage: true,
                         icon: CupertinoIcons.person_crop_circle_badge_exclam,
                         title: t.notAuthenticated,
                       ),
@@ -80,7 +81,8 @@ class ProfilePage extends ConsumerWidget {
               ],
             ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding,),
               sliver: SliverToBoxAdapter(
                 child: _ProfileHeader(
                   user: user,
@@ -140,30 +142,37 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
 
     return recipesAsync.when(
       data: (recipes) {
-        final filtered = recipes.where((r) => r.title.toLowerCase().contains(_query.toLowerCase())).toList();
-        
+        final filtered = recipes
+            .where((r) => r.title.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+
         return RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(userRecipesProvider(widget.userId)),
+          onRefresh: () async =>
+              ref.refresh(userRecipesProvider(widget.userId)),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               if (recipes.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, AppSpacing.md, AppSpacing.screenPadding, 0),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
+                        AppSpacing.md, AppSpacing.screenPadding, 0,),
                     child: SearchBar(
                       controller: _searchController,
                       hintText: t.searchForRecipe, // Task 11: Simpler hint
                       leading: const Icon(CupertinoIcons.search, size: 18),
                       onChanged: (v) => setState(() => _query = v),
                       elevation: const WidgetStatePropertyAll(0),
-                      backgroundColor: WidgetStatePropertyAll(theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
+                      backgroundColor: WidgetStatePropertyAll(theme
+                          .colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5),),
                     ),
                   ),
                 ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, AppSpacing.md, AppSpacing.screenPadding, 0),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
+                      AppSpacing.md, AppSpacing.screenPadding, 0,),
                   child: FilledButton.icon(
                     onPressed: () => context.push(RouteNames.recipeEditor),
                     icon: const Icon(CupertinoIcons.pencil),
@@ -172,16 +181,22 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                 ),
               ),
               if (filtered.isEmpty && _query.isNotEmpty)
-                const SliverFillRemaining(
-                  child: Center(child: Text('No recipes found')),
+                SliverFillRemaining(
+                  child: AppEmptyState(
+                    icon: CupertinoIcons.search,
+                    title: t.noRecipesFound,
+                    message: t.tryAnotherSearchOrAddRecipe,
+                  ),
                 )
               else if (recipes.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding), // Task 11: Added horizontal margin
-                      child: AppStatePanel(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing
+                              .screenPadding,), // Task 11: Added horizontal margin
+                      child: AppEmptyState(
                         icon: CupertinoIcons.doc_text,
                         title: t.profileNoRecipesYetTitle,
                         message: t.profileNoRecipesYetBody,
@@ -200,7 +215,8 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                           padding: const EdgeInsets.only(bottom: AppSpacing.md),
                           child: RecipeCard(
                             recipe: recipe,
-                            onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+                            onTap: () => context
+                                .push(RouteNames.recipeDetailPath(recipe.id)),
                             trailing: _UserRecipeMenuButton(recipe: recipe),
                           ),
                         );
@@ -229,7 +245,8 @@ class _UserRecipeMenuButton extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'edit') {
           context.push(RouteNames.recipeEditor, extra: recipe);
@@ -252,7 +269,8 @@ class _UserRecipeMenuButton extends ConsumerWidget {
           value: 'delete',
           child: Row(
             children: [
-              const Icon(CupertinoIcons.trash, size: 18, color: AppColors.error),
+              const Icon(CupertinoIcons.trash,
+                  size: 18, color: AppColors.error,),
               const SizedBox(width: 8),
               Text(t.delete, style: const TextStyle(color: AppColors.error)),
             ],
@@ -262,24 +280,30 @@ class _UserRecipeMenuButton extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Recipe recipe) async {
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, Recipe recipe,) async {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.deleteRecipe, style: AppTypography.title3Emphasized),
         backgroundColor: theme.colorScheme.surface,
-        content: Text(t.deleteRecipeConfirmation, style: AppTypography.subheadline),
+        content:
+            Text(t.deleteRecipeConfirmation, style: AppTypography.subheadline),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false), 
-            child: Text(t.cancel, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.primary)),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t.cancel,
+                style: AppTypography.buttonMedium
+                    .copyWith(color: theme.colorScheme.primary),),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(t.delete, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.error)),
+            child: Text(t.delete,
+                style: AppTypography.buttonMedium
+                    .copyWith(color: theme.colorScheme.error),),
           ),
         ],
       ),
@@ -314,7 +338,9 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
 
     return savedAsync.when(
       data: (recipes) {
-        final filtered = recipes.where((r) => r.title.toLowerCase().contains(_query.toLowerCase())).toList();
+        final filtered = recipes
+            .where((r) => r.title.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
 
         return RefreshIndicator.adaptive(
           onRefresh: () async => ref.refresh(savedRecipesProvider),
@@ -322,19 +348,26 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
             children: [
               if (recipes.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, AppSpacing.md, AppSpacing.screenPadding, 0),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
+                      AppSpacing.md, AppSpacing.screenPadding, 0,),
                   child: SearchBar(
                     controller: _searchController,
                     hintText: t.searchForRecipe, // Task 11: Simpler hint
                     leading: const Icon(CupertinoIcons.search, size: 18),
                     onChanged: (v) => setState(() => _query = v),
                     elevation: const WidgetStatePropertyAll(0),
-                    backgroundColor: WidgetStatePropertyAll(theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
+                    backgroundColor: WidgetStatePropertyAll(theme
+                        .colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.5),),
                   ),
                 ),
               Expanded(
                 child: filtered.isEmpty && _query.isNotEmpty
-                    ? Center(child: Text(t.noRecipesFound))
+                    ? AppEmptyState(
+                        icon: CupertinoIcons.search,
+                        title: t.noRecipesFound,
+                        message: t.tryAnotherSearchOrAddRecipe,
+                      )
                     : recipes.isEmpty
                         ? CustomScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -343,8 +376,10 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                                 hasScrollBody: false,
                                 child: Center(
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding), // Task 11: Added horizontal margin
-                                    child: AppStatePanel(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing
+                                            .screenPadding,), // Task 11: Added horizontal margin
+                                    child: AppEmptyState(
                                       icon: CupertinoIcons.bookmark,
                                       title: t.noSavedRecipes,
                                       message: t.yourRecipesWillAppearHere,
@@ -355,15 +390,19 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                             ],
                           )
                         : ListView.separated(
-                            padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                            padding:
+                                const EdgeInsets.all(AppSpacing.screenPadding),
                             itemCount: filtered.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: AppSpacing.md),
                             itemBuilder: (context, index) {
                               final recipe = filtered[index];
                               return RecipeCard(
                                 recipe: recipe,
-                                onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-                                trailing: _SavedRecipeMenuButton(recipe: recipe),
+                                onTap: () => context.push(
+                                    RouteNames.recipeDetailPath(recipe.id),),
+                                trailing:
+                                    _SavedRecipeMenuButton(recipe: recipe),
                               );
                             },
                           ),
@@ -389,7 +428,8 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'remove') {
           social.toggleSave(recipe.id, true);
@@ -402,7 +442,10 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
         PopupMenuItem(value: 'planned', child: Text(t.planned)),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'remove', child: Text(t.remove, style: const TextStyle(color: AppColors.error))),
+        PopupMenuItem(
+            value: 'remove',
+            child:
+                Text(t.remove, style: const TextStyle(color: AppColors.error)),),
       ],
     );
   }
@@ -436,7 +479,8 @@ class _ProfileHeader extends ConsumerWidget {
                       user.displayName.isEmpty ? user.email : user.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     if (user.username.isNotEmpty) ...[
                       Text(
@@ -476,7 +520,7 @@ class _ProfileHeader extends ConsumerWidget {
               ],
             ),
             loading: () => const AppleLinearProgressIndicator(),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (_, __) => const SizedBox.shrink(),
           ),
         ],
       ),
@@ -530,7 +574,8 @@ class _ProfileDetails extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        if (user.location?.isNotEmpty == true || user.website?.isNotEmpty == true)
+        if (user.location?.isNotEmpty == true ||
+            user.website?.isNotEmpty == true)
           Wrap(
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.xs,
@@ -539,8 +584,10 @@ class _ProfileDetails extends StatelessWidget {
                 _InfoItem(icon: CupertinoIcons.location, text: user.location!),
               if (user.website?.isNotEmpty == true)
                 InkWell(
-                  onTap: () => launchUrl(Uri.parse(user.website!), mode: LaunchMode.externalApplication),
-                  child: _InfoItem(icon: CupertinoIcons.link, text: user.website!),
+                  onTap: () => launchUrl(Uri.parse(user.website!),
+                      mode: LaunchMode.externalApplication,),
+                  child:
+                      _InfoItem(icon: CupertinoIcons.link, text: user.website!),
                 ),
             ],
           ),
@@ -607,7 +654,8 @@ class _SocialChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: isDark ? 0.15 : 0.1),
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: color.withValues(alpha: isDark ? 0.3 : 0.2)),
+          border:
+              Border.all(color: color.withValues(alpha: isDark ? 0.3 : 0.2)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -629,13 +677,19 @@ class _SocialChip extends StatelessWidget {
   String? _getUrl() {
     final clean = handle.startsWith('@') ? handle.substring(1) : handle;
     switch (type.toLowerCase()) {
-      case 'instagram': return 'https://instagram.com/$clean';
-      case 'tiktok': return 'https://tiktok.com/@$clean';
-      case 'youtube': return 'https://youtube.com/@$clean';
-      case 'x': 
-      case 'twitter': return 'https://x.com/$clean';
-      case 'threads': return 'https://threads.net/@$clean';
-      default: return null;
+      case 'instagram':
+        return 'https://instagram.com/$clean';
+      case 'tiktok':
+        return 'https://tiktok.com/@$clean';
+      case 'youtube':
+        return 'https://youtube.com/@$clean';
+      case 'x':
+      case 'twitter':
+        return 'https://x.com/$clean';
+      case 'threads':
+        return 'https://threads.net/@$clean';
+      default:
+        return null;
     }
   }
 

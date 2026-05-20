@@ -8,7 +8,7 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -76,15 +76,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       final snapshot = await query.get();
       final user = ref.read(authStateProvider).value;
       final recipes = snapshot.docs
-          .map((doc) => RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id))
+          .map((doc) =>
+              RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id),)
           .toList();
 
       if (!mounted) return;
       setState(() {
         _recipes.addAll(recipes);
-        _lastDocument = snapshot.docs.isEmpty
-            ? _lastDocument
-            : snapshot.docs.last;
+        _lastDocument =
+            snapshot.docs.isEmpty ? _lastDocument : snapshot.docs.last;
         _hasMore = snapshot.docs.length == 10;
       });
     } catch (error) {
@@ -150,7 +150,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onPressed: null,
                     icon: AppleLoadingIndicator(size: 20, strokeWidth: 2),
                   ),
-                  error: (_, _) => IconButton(
+                  error: (_, __) => IconButton(
                     tooltip: t.magicAiParser,
                     onPressed: () => RecipeImportSheet.show(context),
                     icon: const Icon(CupertinoIcons.sparkles),
@@ -161,7 +161,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onPressed: () => context.pushNamed('notifications'),
                   icon: Consumer(
                     builder: (context, ref, _) {
-                      final unreadCount = ref.watch(unreadNotificationsCountProvider);
+                      final unreadCount =
+                          ref.watch(unreadNotificationsCountProvider);
                       return Badge(
                         isLabelVisible: unreadCount > 0,
                         label: Text('$unreadCount'),
@@ -203,7 +204,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 360),
-                      child: AppStatePanel(
+                      child: AppEmptyState(
                         icon: CupertinoIcons.exclamationmark_triangle,
                         title: t.couldNotLoadRecipes,
                         message: t.couldNotLoadRecipes,
@@ -226,7 +227,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 360),
-                      child: AppStatePanel(
+                      child: AppEmptyState(
                         icon: CupertinoIcons.search,
                         title: t.noRecipesFound,
                         message: t.tryAnotherSearchOrAddRecipe,
@@ -245,7 +246,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
                 sliver: SliverList.separated(
                   itemCount: _recipes.length,
-                  separatorBuilder: (_, _) =>
+                  separatorBuilder: (_, __) =>
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final recipe = _recipes[index];
@@ -353,7 +354,8 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'save') {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
@@ -362,7 +364,10 @@ class _RecipeQuickMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        PopupMenuItem(
+            value: 'save',
+            child: Text(
+                recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),

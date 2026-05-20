@@ -27,7 +27,8 @@ class RatingSheet extends ConsumerStatefulWidget {
   final String recipeId;
   final String recipeTitle;
 
-  static Future<void> show(BuildContext context, String recipeId, String recipeTitle) {
+  static Future<void> show(
+      BuildContext context, String recipeId, String recipeTitle,) {
     return AppBottomSheet.show(
       context: context,
       title: AppLocalizations.of(context)!.personalizeWithAi, // Or proper label
@@ -90,12 +91,13 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               'You have cooked this recipe $count times',
-              style: AppTypography.labelSmall.copyWith(color: theme.colorScheme.primary),
+              style: AppTypography.labelSmall
+                  .copyWith(color: theme.colorScheme.primary),
               textAlign: TextAlign.center,
             ),
           ),
           loading: () => const SizedBox.shrink(),
-          error: (_, _) => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
         ),
         const SizedBox(height: AppSpacing.xl),
         Row(
@@ -104,8 +106,12 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             final starValue = index + 1;
             return IconButton(
               icon: Icon(
-                (_rating ?? 0) >= starValue ? CupertinoIcons.star_fill : CupertinoIcons.star,
-                color: (_rating ?? 0) >= starValue ? Colors.amber : theme.colorScheme.outline,
+                (_rating ?? 0) >= starValue
+                    ? CupertinoIcons.star_fill
+                    : CupertinoIcons.star,
+                color: (_rating ?? 0) >= starValue
+                    ? Colors.amber
+                    : theme.colorScheme.outline,
                 size: 32,
               ),
               onPressed: () => setState(() => _rating = starValue),
@@ -154,18 +160,23 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         child: kIsWeb
-                            ? Image.network(_localImagePaths[index], width: 80, height: 80, fit: BoxFit.cover)
-                            : Image.file(File(_localImagePaths[index]), width: 80, height: 80, fit: BoxFit.cover),
+                            ? Image.network(_localImagePaths[index],
+                                width: 80, height: 80, fit: BoxFit.cover,)
+                            : Image.file(File(_localImagePaths[index]),
+                                width: 80, height: 80, fit: BoxFit.cover,),
                       ),
                       Positioned(
                         top: 0,
                         right: 0,
                         child: GestureDetector(
-                          onTap: () => setState(() => _localImagePaths.removeAt(index)),
+                          onTap: () =>
+                              setState(() => _localImagePaths.removeAt(index)),
                           child: Container(
                             padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(CupertinoIcons.xmark, size: 12, color: Colors.white),
+                            decoration: const BoxDecoration(
+                                color: Colors.black54, shape: BoxShape.circle,),
+                            child: const Icon(CupertinoIcons.xmark,
+                                size: 12, color: Colors.white,),
                           ),
                         ),
                       ),
@@ -182,53 +193,60 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
         ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(
-          onPressed: _isSubmitting ? null : () async {
-            if (user == null) return;
-            
-            setState(() => _isSubmitting = true);
-            
-            try {
-              final storage = ref.read(storageServiceProvider);
-              final List<String> imageUrls = [];
-              for (final path in _localImagePaths) {
-                final url = await storage.uploadRecipeImage(userId: user.id, filePath: path);
-                imageUrls.add(url);
-              }
-              
-              final cookCount = cookCountAsync.asData?.value ?? 0;
-              
-              final rating = RecipeRating(
-                id: '',
-                recipeId: widget.recipeId,
-                userId: user.id,
-                username: user.username,
-                avatarUrl: user.avatarUrl,
-                rating: (_rating ?? 0).toDouble(),
-                comment: _commentController.text,
-                notes: _notesController.text,
-                imageUrls: imageUrls,
-                createdAt: DateTime.now(),
-                cookCountAtTime: cookCount,
-              );
-              
-              await FirebaseFirestore.instance.collection('recipe_ratings').add(rating.toMap());
-              
-              if (context.mounted) Navigator.pop(context);
-            } catch (e) {
-              if (context.mounted) {
-                // Item 10 Fix: Sanitize error message to avoid type errors with non-Dart exceptions
-                final errorMessage = e.toString();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to save rating: $errorMessage')),
-                );
-              }
-            } finally {
-              if (mounted) setState(() => _isSubmitting = false);
-            }
-          },
-          child: _isSubmitting 
-            ? const AppleSmallLoadingIndicator() 
-            : Text(t.save, style: AppTypography.buttonMedium),
+          onPressed: _isSubmitting
+              ? null
+              : () async {
+                  if (user == null) return;
+
+                  setState(() => _isSubmitting = true);
+
+                  try {
+                    final storage = ref.read(storageServiceProvider);
+                    final List<String> imageUrls = [];
+                    for (final path in _localImagePaths) {
+                      final url = await storage.uploadRecipeImage(
+                          userId: user.id, filePath: path,);
+                      imageUrls.add(url);
+                    }
+
+                    final cookCount = cookCountAsync.asData?.value ?? 0;
+
+                    final rating = RecipeRating(
+                      id: '',
+                      recipeId: widget.recipeId,
+                      userId: user.id,
+                      username: user.username,
+                      avatarUrl: user.avatarUrl,
+                      rating: (_rating ?? 0).toDouble(),
+                      comment: _commentController.text,
+                      notes: _notesController.text,
+                      imageUrls: imageUrls,
+                      createdAt: DateTime.now(),
+                      cookCountAtTime: cookCount,
+                    );
+
+                    await FirebaseFirestore.instance
+                        .collection('recipe_ratings')
+                        .add(rating.toMap());
+
+                    if (context.mounted) Navigator.pop(context);
+                  } catch (e) {
+                    if (context.mounted) {
+                      // Item 10 Fix: Sanitize error message to avoid type errors with non-Dart exceptions
+                      final errorMessage = e.toString();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content:
+                                Text('Failed to save rating: $errorMessage'),),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isSubmitting = false);
+                  }
+                },
+          child: _isSubmitting
+              ? const AppleSmallLoadingIndicator()
+              : Text(t.save, style: AppTypography.buttonMedium),
         ),
       ],
     );

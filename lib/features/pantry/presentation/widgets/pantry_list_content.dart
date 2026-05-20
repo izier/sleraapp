@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -44,10 +44,38 @@ class PantryListContent extends ConsumerStatefulWidget {
   ConsumerState<PantryListContent> createState() => _PantryListContentState();
 
   static const _allUnits = [
-    'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
-    'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
-    'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
-    'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+    'g',
+    'kg',
+    'ml',
+    'l',
+    'pcs',
+    'tbsp',
+    'tsp',
+    'cup',
+    'lb',
+    'oz',
+    'pt',
+    'qt',
+    'gal',
+    'pinch',
+    'dash',
+    'handful',
+    'clove',
+    'bunch',
+    'pack',
+    'can',
+    'jar',
+    'bottle',
+    'slice',
+    'butir',
+    'siung',
+    'ikat',
+    'bungkus',
+    'potong',
+    'kaleng',
+    'botol',
+    'cubit',
+    'genggam',
   ];
 
   static void showAddSheet(BuildContext context, WidgetRef ref) async {
@@ -83,7 +111,8 @@ class PantryListContent extends ConsumerStatefulWidget {
       );
       messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
     }
   }
 
@@ -100,9 +129,7 @@ class PantryListContent extends ConsumerStatefulWidget {
       return;
     }
     try {
-      await ref
-          .read(pantryRepositoryProvider)
-          .confirmLineInStock(
+      await ref.read(pantryRepositoryProvider).confirmLineInStock(
             userId: user.id,
             actorUserId: user.id,
             lineId: lineId,
@@ -186,7 +213,9 @@ class PantryListContent extends ConsumerStatefulWidget {
       initialName: line.displayName,
       initialQuantity: line.quantityValue,
       initialUnit: line.quantityUnit,
-      initialStatus: line.quantityConfidence >= 0.9 ? 1.0 : (line.quantityConfidence >= 0.4 ? 0.5 : 0.0),
+      initialStatus: line.quantityConfidence >= 0.9
+          ? 1.0
+          : (line.quantityConfidence >= 0.4 ? 0.5 : 0.0),
       initialCategory: line.category,
       initialStorageType: line.storageType,
       initialShelfLifeDays: line.shelfLifeDays,
@@ -207,7 +236,8 @@ class PantryListContent extends ConsumerStatefulWidget {
       quantityValue: data.quantity,
       quantityUnit: data.unit,
       quantityConfidence: data.status,
-      identityConfidence: data.status != null ? (data.status! >= 0.9 ? 0.94 : 0.6) : null,
+      identityConfidence:
+          data.status != null ? (data.status! >= 0.9 ? 0.94 : 0.6) : null,
       category: data.category,
       storageType: data.storageType,
       shelfLifeDays: data.shelfLifeDays,
@@ -215,7 +245,9 @@ class PantryListContent extends ConsumerStatefulWidget {
       lastUpdatedAt: DateTime.now(),
     );
 
-    await ref.read(pantryRepositoryProvider).updateLine(userId: user.id, line: updated);
+    await ref
+        .read(pantryRepositoryProvider)
+        .updateLine(userId: user.id, line: updated);
   }
 }
 
@@ -255,7 +287,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         title: Text(t.delete),
         content: Text('Delete ${selected.length} items?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.cancel),),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text(t.delete),
@@ -286,7 +320,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
   Future<void> _addAllEmptyToShopping(List<PantryLine> emptyLines) async {
     if (emptyLines.isEmpty) return;
-    
+
     final t = AppLocalizations.of(context)!;
     final controller = ref.read(shoppingListControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
@@ -295,12 +329,15 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       for (final line in emptyLines) {
         await controller.addItem(
           name: line.displayName,
-          quantity: line.quantityValue > 0 ? line.quantityValue.toString() : '1',
+          quantity:
+              line.quantityValue > 0 ? line.quantityValue.toString() : '1',
         );
       }
-      messenger.showSnackBar(SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(emptyLines.length))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(t.shoppingRecipeIngredientsAdded(emptyLines.length)),),);
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
     }
   }
 
@@ -331,14 +368,15 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
     return linesAsync.when(
       data: (lines) {
-        final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+        final personalization =
+            personalizationAsync.asData?.value ?? UserPersonalization.empty();
 
         final filteredLines = _searchQuery.isEmpty
             ? lines
             : lines
                 .where((e) => e.displayName
                     .toLowerCase()
-                    .contains(_searchQuery.toLowerCase()))
+                    .contains(_searchQuery.toLowerCase()),)
                 .toList();
 
         return ListView(
@@ -377,12 +415,14 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 if (isSelectionMode) ...[
                   TextButton(
                     onPressed: () {
-                      ref.read(selectedPantryItemIdsProvider.notifier).state = {};
+                      ref.read(selectedPantryItemIdsProvider.notifier).state =
+                          {};
                     },
                     child: Text(t.cancel),
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.trash, color: AppColors.error),
+                    icon: const Icon(CupertinoIcons.trash,
+                        color: AppColors.error,),
                     onPressed: _deleteSelected,
                   ),
                 ] else
@@ -396,11 +436,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     onSelected: (v) => setState(() => _groupBy = v),
                     itemBuilder: (context) => [
                       PopupMenuItem(
-                          value: 'Category', child: Text(t.pantryGroupCategory)),
+                          value: 'Category',
+                          child: Text(t.pantryGroupCategory),),
                       PopupMenuItem(
-                          value: 'Storage', child: Text(t.pantryGroupStorage)),
+                          value: 'Storage', child: Text(t.pantryGroupStorage),),
                       PopupMenuItem(
-                          value: 'Status', child: Text(t.pantryGroupStatus)),
+                          value: 'Status', child: Text(t.pantryGroupStatus),),
                     ],
                   ),
               ],
@@ -430,7 +471,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ],
                 ),
               ),
-            if (widget.showInlineActions && !isSelectionMode) const SizedBox(height: AppSpacing.sm),
+            if (widget.showInlineActions && !isSelectionMode)
+              const SizedBox(height: AppSpacing.sm),
             if (!isSelectionMode)
               KitchenQuickAddCard(
                 title: t.pantryQuickAddTitle,
@@ -445,7 +487,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             _PantrySummaryCard(
               total: lines.length,
               ready: lines.where((e) => e.effectiveConfidence >= 0.5).length,
-              uncertain: lines.where((e) => (e.effectiveConfidence > 0 && e.effectiveConfidence < 0.5)).length,
+              uncertain: lines
+                  .where((e) => (e.effectiveConfidence > 0 &&
+                      e.effectiveConfidence < 0.5),)
+                  .length,
               empty: lines.where((e) => e.effectiveConfidence <= 0).length,
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -453,8 +498,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               _PantrySection(
                 title: t.pantryInStock,
                 emptyMessage: t.pantryEmptyInStock,
-                childCount:
-                    filteredLines.where((e) => e.effectiveConfidence >= 0.5).length,
+                childCount: filteredLines
+                    .where((e) => e.effectiveConfidence >= 0.5)
+                    .length,
                 itemBuilder: (_, index) {
                   final line = filteredLines
                       .where((e) => e.effectiveConfidence >= 0.5)
@@ -479,8 +525,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 title: t.pantryMightBeOut,
                 emptyMessage: t.pantryEmptyUncertain,
                 initiallyExpanded: false,
-                childCount:
-                    filteredLines.where((e) => (e.effectiveConfidence > 0 && e.effectiveConfidence < 0.5)).length,
+                childCount: filteredLines
+                    .where((e) => (e.effectiveConfidence > 0 &&
+                        e.effectiveConfidence < 0.5),)
+                    .length,
                 trailing: Icon(
                   CupertinoIcons.sparkles,
                   size: AppSpacing.md,
@@ -488,7 +536,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
-                      .where((e) => (e.effectiveConfidence > 0 && e.effectiveConfidence < 0.5))
+                      .where((e) => (e.effectiveConfidence > 0 &&
+                          e.effectiveConfidence < 0.5),)
                       .toList()[index];
                   final item = line.toPantryItem();
                   return ProbabilisticPantryTile(
@@ -512,10 +561,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 title: t.pantryStatusOut,
                 emptyMessage: '',
                 initiallyExpanded: false,
-                childCount:
-                    filteredLines.where((e) => e.effectiveConfidence <= 0).length,
+                childCount: filteredLines
+                    .where((e) => e.effectiveConfidence <= 0)
+                    .length,
                 trailing: TextButton(
-                  onPressed: () => _addAllEmptyToShopping(filteredLines.where((e) => e.effectiveConfidence <= 0).toList()),
+                  onPressed: () => _addAllEmptyToShopping(filteredLines
+                      .where((e) => e.effectiveConfidence <= 0)
+                      .toList(),),
                   child: Text(t.shoppingAddItem),
                 ),
                 itemBuilder: (_, index) {
@@ -556,11 +608,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         selectionMode: isSelectionMode,
                         onSelectionChanged: (v) => _toggleSelection(item.id),
                         onLongPress: () => _toggleSelection(item.id),
-                        onTap: () =>
-                            PantryListContent._showEditMenu(context, ref, item, t),
+                        onTap: () => PantryListContent._showEditMenu(
+                            context, ref, item, t,),
                         onConfirm: item.isProbabilisticUi
                             ? () => PantryListContent._confirm(
-                                ref, context, item.id, t)
+                                ref, context, item.id, t,)
                             : null,
                         badge: _buildBadge(line, personalization, t),
                       );
@@ -570,11 +622,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             ],
             if (lines.isEmpty) ...[
               const SizedBox(height: AppSpacing.lg),
-              AppStatePanel(
+              AppEmptyState(
                 icon: Icons.inventory_2_outlined,
-                title: t.pantry,
-                message: 'Your pantry is empty, add new item',
-                compact: false,
+                title: t.pantryEmptyTitle,
+                message: t.pantryEmptyMessage,
+                isFullPage: true,
               ),
             ],
             SizedBox(height: FloatingNavBar.totalHeight(context)),
@@ -592,10 +644,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           SizedBox(height: widget.topSpacerHeight),
-          AppStatePanel.error(
+          AppEmptyState.error(
             title: t.errorSomethingWentWrong,
             message: e.toString(),
-            compact: false,
           ),
         ],
       ),
@@ -608,8 +659,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     try {
       final user = ref.read(authStateProvider).value;
       if (user == null) {
-         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
-         return;
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+        }
+        return;
       }
 
       final parsed = UnitConverter.parseSmart(text);
@@ -620,27 +674,34 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           name: parsed.name.toLowerCase(),
           amount: parsed.quantity,
           unit: parsed.unit,
-          confidence: parsed.unit.isNotEmpty ? ConfidenceLevel.high : ConfidenceLevel.medium,
+          confidence: parsed.unit.isNotEmpty
+              ? ConfidenceLevel.high
+              : ConfidenceLevel.medium,
         ),
       );
-      
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
         _pantryController.clear();
       }
     } catch (e) {
       if (mounted) {
         final message = e.toString();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message.contains('LegacyJavaScriptObject') ? t.errorSomethingWentWrong : message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(message.contains('LegacyJavaScriptObject')
+                ? t.errorSomethingWentWrong
+                : message,),),);
       }
     } finally {
       if (mounted) setState(() => _isParsingInline = false);
     }
   }
 
-  Widget? _buildBadge(PantryLine line, UserPersonalization personalization, AppLocalizations t) {
+  Widget? _buildBadge(PantryLine line, UserPersonalization personalization,
+      AppLocalizations t,) {
     final name = line.displayName.toLowerCase();
-    
+
     // Check for allergens
     for (final allergy in personalization.allergies) {
       if (name.contains(allergy.toLowerCase())) {
@@ -655,14 +716,20 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     // Check for staples (based on cuisine)
     for (final cuisine in personalization.cuisinePreferences) {
       // Very simple mapping for demo
-      if (cuisine == 'Indonesian' && (name.contains('nasi') || name.contains('rice') || name.contains('bawang'))) {
+      if (cuisine == 'Indonesian' &&
+          (name.contains('nasi') ||
+              name.contains('rice') ||
+              name.contains('bawang'))) {
         return _PantryBadge(
           label: t.pantryPersonalizedStaple,
           color: Theme.of(context).colorScheme.primary,
           icon: CupertinoIcons.star_fill,
         );
       }
-      if (cuisine == 'Japanese' && (name.contains('miso') || name.contains('soy') || name.contains('rice'))) {
+      if (cuisine == 'Japanese' &&
+          (name.contains('miso') ||
+              name.contains('soy') ||
+              name.contains('rice'))) {
         return _PantryBadge(
           label: t.pantryPersonalizedStaple,
           color: Theme.of(context).colorScheme.primary,
@@ -838,7 +905,6 @@ class _PantrySectionState extends State<_PantrySection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -851,23 +917,29 @@ class _PantrySectionState extends State<_PantrySection> {
             child: Row(
               children: [
                 Icon(
-                  _isExpanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                  _isExpanded
+                      ? CupertinoIcons.chevron_down
+                      : CupertinoIcons.chevron_right,
                   size: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(widget.title, style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ))),
+                Expanded(
+                    child: Text(widget.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),),),
                 if (widget.trailing != null) widget.trailing!,
                 if (!_isExpanded && widget.childCount > 0)
                   Container(
                     margin: const EdgeInsets.only(left: AppSpacing.sm),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                      color: theme.colorScheme.primaryContainer
+                          .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(
@@ -884,24 +956,15 @@ class _PantrySectionState extends State<_PantrySection> {
         ),
         const SizedBox(height: AppSpacing.xs),
         if (_isExpanded) ...[
-          if (widget.childCount == 0)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: appTheme.cardColor,
-                borderRadius: AppRadius.cardRadius,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                child: Text(
-                  widget.emptyMessage,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+          if (widget.childCount == 0 && widget.emptyMessage.isNotEmpty)
+            AppEmptyState(
+              icon: CupertinoIcons.info,
+              title: widget.emptyMessage,
+              compact: true,
             )
           else
-            for (var i = 0; i < widget.childCount; i++) widget.itemBuilder(context, i),
+            for (var i = 0; i < widget.childCount; i++)
+              widget.itemBuilder(context, i),
         ],
       ],
     );

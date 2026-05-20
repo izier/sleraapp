@@ -4,12 +4,12 @@ import 'package:flutter/material.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
 import 'editor_list_items.dart';
 import 'editor_section_header.dart';
+import '../../../../shared/widgets/inputs/app_dropdown.dart';
 
 class RecipeEditorBody extends StatelessWidget {
   const RecipeEditorBody({
@@ -89,7 +89,9 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.recipeTitle,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeTitleHint,
-              hintStyle: AppTypography.title2Emphasized.copyWith(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+              hintStyle: AppTypography.title2Emphasized.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.5),),
             ),
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyTitle
@@ -104,7 +106,8 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.description,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.descriptionHint,
-              hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              hintStyle: AppTypography.subheadline
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -113,43 +116,25 @@ class RecipeEditorBody extends StatelessWidget {
             children: [
               Expanded(
                 flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.servings, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 4),
-                    PopupMenuButton<int>(
-                      initialValue: servings,
-                      onSelected: isSaving ? null : (v) {
-                        if (v == -1) {
-                          _showCustomServingsDialog(context, servings, onServingsChanged);
-                        } else {
-                          onServingsChanged(v);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        for (var i = 1; i <= 4; i++)
-                          PopupMenuItem(value: i, child: Text(i.toString())),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(value: -1, child: Text(t.customServings)),
-                      ],
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: theme.colorScheme.outlineVariant),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(servings.toString()),
-                            const Icon(CupertinoIcons.chevron_down, size: 14),
-                          ],
-                        ),
-                      ),
-                    ),
+                child: AppDropdown<int>(
+                  value: servings,
+                  labelText: t.servings,
+                  items: [
+                    for (var i = 1; i <= 4; i++)
+                      DropdownMenuItem(value: i, child: Text(i.toString())),
+                    DropdownMenuItem(value: -1, child: Text(t.customServings)),
                   ],
+                  onChanged: isSaving
+                      ? null
+                      : (v) {
+                          if (v == null) return;
+                          if (v == -1) {
+                            _showCustomServingsDialog(
+                                context, servings, onServingsChanged,);
+                          } else {
+                            onServingsChanged(v);
+                          }
+                        },
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -158,15 +143,19 @@ class RecipeEditorBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.portionSize, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    Text(t.portionSize,
+                        style: AppTypography.footnote.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,),),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: portionSizeController,
                       style: AppTypography.subheadline,
                       decoration: InputDecoration(
                         hintText: t.portionSizeHint,
-                        hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        hintStyle: AppTypography.subheadline.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12,),
                       ),
                     ),
                   ],
@@ -183,7 +172,8 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.recipeNotes,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeNotesHint,
-              hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              hintStyle: AppTypography.subheadline
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -230,7 +220,8 @@ class RecipeEditorBody extends StatelessWidget {
     );
   }
 
-  void _showCustomServingsDialog(BuildContext context, int current, ValueChanged<int> onChanged) {
+  void _showCustomServingsDialog(
+      BuildContext context, int current, ValueChanged<int> onChanged,) {
     final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: current.toString());
     showDialog(
@@ -244,7 +235,8 @@ class RecipeEditorBody extends StatelessWidget {
           autofocus: true,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: Text(t.cancel),),
           TextButton(
             onPressed: () {
               final val = int.tryParse(controller.text);
@@ -277,7 +269,7 @@ class _ImagePickerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -326,7 +318,8 @@ class _ImagePickerSection extends StatelessWidget {
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: theme.colorScheme.outlineVariant,
@@ -375,7 +368,7 @@ class _TagsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -388,7 +381,7 @@ class _TagsSection extends StatelessWidget {
                   onDeleted: () => onRemove(entry.key),
                   deleteIconColor: theme.colorScheme.error,
                   visualDensity: VisualDensity.compact,
-                )),
+                ),),
             ActionChip(
               avatar: const Icon(CupertinoIcons.add, size: 14),
               label: Text(t.addTag, style: AppTypography.footnote),

@@ -23,15 +23,16 @@ class VariationSelector extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm,),
         decoration: BoxDecoration(
-          color: isOriginal 
+          color: isOriginal
               ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
               : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
-            color: isOriginal 
-                ? theme.colorScheme.outlineVariant 
+            color: isOriginal
+                ? theme.colorScheme.outlineVariant
                 : theme.colorScheme.primary.withValues(alpha: 0.2),
           ),
         ),
@@ -39,7 +40,9 @@ class VariationSelector extends StatelessWidget {
           children: [
             Icon(
               isOriginal ? CupertinoIcons.sparkles : CupertinoIcons.sparkles,
-              color: isOriginal ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
+              color: isOriginal
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.colorScheme.primary,
               size: 20,
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -50,7 +53,9 @@ class VariationSelector extends StatelessWidget {
                   Text(
                     isOriginal ? 'Original Version' : 'AI Variation Active',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: isOriginal ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
+                      color: isOriginal
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -58,7 +63,8 @@ class VariationSelector extends StatelessWidget {
                     activeTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),

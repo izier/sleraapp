@@ -9,6 +9,7 @@ import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/unit_converter.dart';
+import 'app_dropdown.dart';
 import '../../../features/recipe/presentation/widgets/unit_label.dart';
 
 enum UnifiedItemType { pantry, shopping, recipe }
@@ -120,7 +121,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   final _noteController = TextEditingController();
   final _shelfLifeController = TextEditingController();
   final _locationController = TextEditingController();
-  
+
   late String _unit;
   late double _status;
   late String _category;
@@ -130,7 +131,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   @override
   void initState() {
     super.initState();
-    _unit = widget.initialUnit ?? 'g';
+    _unit = widget.initialUnit ??
+        (widget.unitOptions.isNotEmpty ? widget.unitOptions.first : '');
     _status = widget.initialStatus ?? 1.0;
     _category = widget.initialCategory ?? 'Other';
     _storageType = widget.initialStorageType ?? 'Pantry';
@@ -160,22 +162,35 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     if (val.isEmpty) return;
     final parsed = UnitConverter.parseSmart(val);
     if (parsed.name.isNotEmpty) {
-      _nameController.text = parsed.name;
-      _qtyController.text = parsed.quantity == parsed.quantity.toInt()
-          ? parsed.quantity.toInt().toString()
-          : parsed.quantity.toString();
-      if (widget.unitOptions.contains(parsed.unit)) {
-        setState(() => _unit = parsed.unit);
-      }
+      setState(() => _applyParsedSmartInput(parsed));
     }
   }
 
+  void _applyParsedSmartInput(
+    ({String name, double quantity, String unit}) parsed,
+  ) {
+    _nameController.text = parsed.name.trim();
+    _qtyController.text = _formatQuantity(parsed.quantity);
+    _unit = parsed.unit.trim();
+  }
+
+  String _formatQuantity(double quantity) {
+    return quantity == quantity.toInt()
+        ? quantity.toInt().toString()
+        : quantity.toString();
+  }
+
   void _submit() {
-    if (_showSmart && _smartController.text.isNotEmpty) {
-      _onSmartChanged(_smartController.text);
-    }
+    FocusScope.of(context).unfocus();
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    if (_showSmart) {
+      final parsed = UnitConverter.parseSmart(_smartController.text);
+      if (parsed.name.isNotEmpty) {
+        _applyParsedSmartInput(parsed);
+      }
+    }
 
     final name = _nameController.text.trim();
     final qtyText = _qtyController.text.trim().replaceAll(',', '.');
@@ -190,9 +205,14 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         note: note.isNotEmpty ? note : null,
         status: widget.type == UnifiedItemType.pantry ? _status : null,
         category: widget.type != UnifiedItemType.recipe ? _category : null,
-        storageType: widget.type != UnifiedItemType.recipe ? _storageType : null,
-        shelfLifeDays: widget.type == UnifiedItemType.pantry ? int.tryParse(_shelfLifeController.text) : null,
-        locationLabel: _locationController.text.isNotEmpty ? _locationController.text : null,
+        storageType:
+            widget.type != UnifiedItemType.recipe ? _storageType : null,
+        shelfLifeDays: widget.type == UnifiedItemType.pantry
+            ? int.tryParse(_shelfLifeController.text)
+            : null,
+        locationLabel: _locationController.text.isNotEmpty
+            ? _locationController.text
+            : null,
       ),
     );
   }
@@ -202,108 +222,137 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!widget.isEditing) ...[
-          CupertinoSlidingSegmentedControl<bool>(
-            groupValue: _showSmart,
-            children: {
-              true: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(t.smart, style: AppTypography.footnote.copyWith(
-                  color: !_showSmart ? theme.colorScheme.onSurfaceVariant : null,
-                  fontWeight: _showSmart ? FontWeight.bold : null,
-                )),
-              ),
-              false: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(t.detailed, style: AppTypography.footnote.copyWith(
-                  color: _showSmart ? theme.colorScheme.onSurfaceVariant : null,
-                  fontWeight: !_showSmart ? FontWeight.bold : null,
-                )),
-              ),
-            },
-            onValueChanged: (v) {
-              if (v != null) setState(() => _showSmart = v);
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
-        if (_showSmart) ...[
-          TextFormField(
-            controller: _smartController,
-            autofocus: true,
-            onChanged: _onSmartChanged,
-            onFieldSubmitted: (_) => _submit(),
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.smart,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.smartHint,
-              hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              prefixIcon: const Icon(CupertinoIcons.sparkles, size: 20),
-              filled: true,
-              fillColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.isEditing) ...[
+            CupertinoSlidingSegmentedControl<bool>(
+              groupValue: _showSmart,
+              children: {
+                true: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    t.smart,
+                    style: AppTypography.footnote.copyWith(
+                      color: !_showSmart
+                          ? theme.colorScheme.onSurfaceVariant
+                          : null,
+                      fontWeight: _showSmart ? FontWeight.bold : null,
+                    ),
+                  ),
+                ),
+                false: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    t.detailed,
+                    style: AppTypography.footnote.copyWith(
+                      color: _showSmart
+                          ? theme.colorScheme.onSurfaceVariant
+                          : null,
+                      fontWeight: !_showSmart ? FontWeight.bold : null,
+                    ),
+                  ),
+                ),
+              },
+              onValueChanged: (v) {
+                if (v != null) setState(() => _showSmart = v);
+              },
             ),
-          ),
-        ],
-        if (!_showSmart) ...[
-          _buildBasicFields(t, theme),
-          if (widget.type == UnifiedItemType.pantry) ...[
             const SizedBox(height: AppSpacing.md),
-            _buildStatusDropdown(t, theme),
-            const SizedBox(height: AppSpacing.md),
-            _buildShelfLifeField(t, theme),
           ],
-          if (widget.type != UnifiedItemType.recipe) ...[
-            const SizedBox(height: AppSpacing.md),
-            _buildCategoryDropdown(t, theme),
-            const SizedBox(height: AppSpacing.md),
-            _buildStorageDropdown(t, theme),
-            const SizedBox(height: AppSpacing.md),
-            _buildLocationField(t, theme),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          TextFormField(
-            controller: _noteController,
-            textInputAction: TextInputAction.done,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              labelText: t.ingredientNote,
-              labelStyle: AppTypography.subheadlineEmphasized,
-              hintText: t.ingredientNoteHint,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.xl),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(t.cancel, style: AppTypography.buttonMedium),
+          if (_showSmart) ...[
+            TextFormField(
+              controller: _smartController,
+              autofocus: true,
+              onChanged: _onSmartChanged,
+              onFieldSubmitted: (_) => _submit(),
+              style: AppTypography.subheadline,
+              decoration: InputDecoration(
+                labelText: t.smart,
+                labelStyle: AppTypography.subheadlineEmphasized,
+                hintText: t.smartHint,
+                hintStyle: AppTypography.subheadline
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                prefixIcon: const Icon(CupertinoIcons.sparkles, size: 20),
+                filled: true,
+                fillColor:
+                    theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
               ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _submit,
-                child: Text(t.save, style: AppTypography.buttonMedium),
-              ),
+              validator: (value) {
+                final parsed = UnitConverter.parseSmart(value ?? '');
+                if (parsed.name.trim().isEmpty) {
+                  return t.errorEmptyIngredientName;
+                }
+                return parsed.quantity <= 0 ? t.errorInvalidQuantity : null;
+              },
             ),
           ],
-        ),
-      ],
+          if (!_showSmart) ...[
+            _buildBasicFields(t, theme),
+            if (widget.type == UnifiedItemType.pantry) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildStatusDropdown(t, theme),
+              const SizedBox(height: AppSpacing.md),
+              _buildShelfLifeField(t, theme),
+            ],
+            if (widget.type != UnifiedItemType.recipe) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildCategoryDropdown(t, theme),
+              const SizedBox(height: AppSpacing.md),
+              _buildStorageDropdown(t, theme),
+              const SizedBox(height: AppSpacing.md),
+              _buildLocationField(t, theme),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _noteController,
+              textInputAction: TextInputAction.done,
+              style: AppTypography.subheadline,
+              decoration: InputDecoration(
+                labelText: t.ingredientNote,
+                labelStyle: AppTypography.subheadlineEmphasized,
+                hintText: t.ingredientNoteHint,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(t.cancel, style: AppTypography.buttonMedium),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _submit,
+                  child: Text(t.save, style: AppTypography.buttonMedium),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildBasicFields(AppLocalizations t, ThemeData theme) {
+    final inputFillColor = theme.inputDecorationTheme.fillColor ??
+        theme.colorScheme.surfaceContainerHighest;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t.ingredientName, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
+        Text(
+          t.ingredientName,
+          style: AppTypography.footnote
+              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         TextFormField(
           controller: _nameController,
           autofocus: true,
@@ -311,8 +360,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.ingredientNameHint,
-            hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            hintStyle: AppTypography.subheadline
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           validator: (value) => value == null || value.trim().isEmpty
               ? t.errorEmptyIngredientName
@@ -327,22 +376,33 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.quantity, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 4),
+                  Text(
+                    t.quantity,
+                    style: AppTypography.footnote
+                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
                   TextFormField(
                     controller: _qtyController,
                     textInputAction: TextInputAction.next,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]'))],
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
+                    ],
                     style: AppTypography.subheadline,
                     decoration: InputDecoration(
                       hintText: '0',
-                      hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      hintStyle: AppTypography.subheadline
+                          .copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                     validator: (value) {
-                      final parsed = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-                      return parsed == null || parsed <= 0 ? t.errorInvalidQuantity : null;
+                      final parsed = double.tryParse(
+                        (value ?? '').trim().replaceAll(',', '.'),
+                      );
+                      return parsed == null || parsed <= 0
+                          ? t.errorInvalidQuantity
+                          : null;
                     },
                   ),
                 ],
@@ -354,23 +414,41 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.unit, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 4),
+                  Text(
+                    t.unit,
+                    style: AppTypography.footnote
+                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
                   SearchAnchor(
+                    viewBackgroundColor: theme.inputDecorationTheme.fillColor ??
+                        theme.colorScheme.surface,
+                    dividerColor: theme.colorScheme.outlineVariant,
+                    viewShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
                     builder: (context, controller) {
                       return InkWell(
                         onTap: () => controller.openView(),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.base,
+                            vertical: AppSpacing.base,
+                          ),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                            color: inputFillColor,
                             borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(color: theme.colorScheme.outlineVariant),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(unitLabel(t, _unit), style: AppTypography.subheadline),
+                              Text(
+                                unitLabel(t, _unit),
+                                style: AppTypography.subheadline,
+                              ),
                               const Icon(CupertinoIcons.chevron_down, size: 14),
                             ],
                           ),
@@ -381,17 +459,28 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                       final query = controller.text.toLowerCase();
                       final filtered = widget.unitOptions.where((u) {
                         final label = unitLabel(t, u).toLowerCase();
-                        return u.toLowerCase().contains(query) || label.contains(query);
+                        return u.toLowerCase().contains(query) ||
+                            label.contains(query);
                       }).toList();
 
-                      return filtered.map((u) => ListTile(
-                        title: Text(unitLabel(t, u), style: AppTypography.subheadlineEmphasized),
-                        subtitle: Text(u, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                        onTap: () {
-                          setState(() => _unit = u);
-                          controller.closeView(u);
-                        },
-                      ));
+                      return filtered.map(
+                        (u) => ListTile(
+                          title: Text(
+                            unitLabel(t, u),
+                            style: AppTypography.subheadlineEmphasized,
+                          ),
+                          subtitle: Text(
+                            u,
+                            style: AppTypography.footnote.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          onTap: () {
+                            setState(() => _unit = u);
+                            controller.closeView(u);
+                          },
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -404,25 +493,17 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildStatusDropdown(AppLocalizations t, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(t.pantryGroupStatus, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
-        DropdownButtonFormField<double>(
-          initialValue: _status,
-          style: AppTypography.subheadline,
-          items: [
-            DropdownMenuItem(value: 1.0, child: Text(t.pantryStatusReady, style: AppTypography.subheadline)),
-            DropdownMenuItem(value: 0.5, child: Text(t.pantryStatusUnsure, style: AppTypography.subheadline)),
-            DropdownMenuItem(value: 0.0, child: Text(t.pantryStatusOut, style: AppTypography.subheadline)),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _status = v);
-          },
-          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12)),
-        ),
+    return AppDropdown<double>(
+      value: _status,
+      labelText: t.pantryGroupStatus,
+      items: [
+        DropdownMenuItem(value: 1.0, child: Text(t.pantryStatusReady)),
+        DropdownMenuItem(value: 0.5, child: Text(t.pantryStatusUnsure)),
+        DropdownMenuItem(value: 0.0, child: Text(t.pantryStatusOut)),
       ],
+      onChanged: (v) {
+        if (v != null) setState(() => _status = v);
+      },
     );
   }
 
@@ -430,8 +511,12 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t.pantryShelfLifeDays, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
+        Text(
+          t.pantryShelfLifeDays,
+          style: AppTypography.footnote
+              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         TextFormField(
           controller: _shelfLifeController,
           keyboardType: TextInputType.number,
@@ -439,8 +524,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.pantryShelfLifeHint,
-            hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            hintStyle: AppTypography.subheadline
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ),
       ],
@@ -448,42 +533,46 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildCategoryDropdown(AppLocalizations t, ThemeData theme) {
-    final categories = ['Produce', 'Protein', 'Pantry', 'Dairy', 'Frozen', 'Beverages', 'Other'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(t.pantryGroupCategory, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
-        DropdownButtonFormField<String>(
-          initialValue: _category,
-          style: AppTypography.subheadline,
-          items: categories.map((c) => DropdownMenuItem(value: c, child: Text(_getCategoryLabel(c, t), style: AppTypography.subheadline))).toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _category = v);
-          },
-          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12)),
-        ),
-      ],
+    final categories = [
+      'Produce',
+      'Protein',
+      'Pantry',
+      'Dairy',
+      'Frozen',
+      'Beverages',
+      'Other',
+    ];
+    return AppDropdown<String>(
+      value: _category,
+      labelText: t.pantryGroupCategory,
+      items: categories
+          .map(
+            (c) => DropdownMenuItem(
+              value: c,
+              child: Text(_getCategoryLabel(c, t)),
+            ),
+          )
+          .toList(),
+      onChanged: (v) {
+        if (v != null) setState(() => _category = v);
+      },
     );
   }
 
   Widget _buildStorageDropdown(AppLocalizations t, ThemeData theme) {
     final storageTypes = ['Pantry', 'Fridge', 'Frozen', 'Dry', 'Other'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(t.pantryGroupStorage, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
-        DropdownButtonFormField<String>(
-          initialValue: _storageType,
-          style: AppTypography.subheadline,
-          items: storageTypes.map((s) => DropdownMenuItem(value: s, child: Text(_getStorageLabel(s, t), style: AppTypography.subheadline))).toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _storageType = v);
-          },
-          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12)),
-        ),
-      ],
+    return AppDropdown<String>(
+      value: _storageType,
+      labelText: t.pantryGroupStorage,
+      items: storageTypes
+          .map(
+            (s) =>
+                DropdownMenuItem(value: s, child: Text(_getStorageLabel(s, t))),
+          )
+          .toList(),
+      onChanged: (v) {
+        if (v != null) setState(() => _storageType = v);
+      },
     );
   }
 
@@ -491,15 +580,19 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t.storageOther, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 4),
+        Text(
+          t.location,
+          style: AppTypography.footnote
+              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         TextFormField(
           controller: _locationController,
           style: AppTypography.subheadline,
           decoration: InputDecoration(
-            hintText: 'e.g. Shelf A, Top Drawer',
-            hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            hintText: t.shelfLocationHint,
+            hintStyle: AppTypography.subheadline
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ),
       ],

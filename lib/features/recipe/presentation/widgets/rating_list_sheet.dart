@@ -1,5 +1,5 @@
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/app_state_panel.dart';
+import 'package:bumbu/shared/widgets/layout/app_empty_state.dart';
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -52,7 +52,8 @@ class RatingListSheet extends ConsumerWidget {
               child: Text(
                 'Unable to load reviews. Check console for index requirement.',
                 textAlign: TextAlign.center,
-                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.error),
+                style: AppTypography.subheadline
+                    .copyWith(color: theme.colorScheme.error),
               ),
             ),
           );
@@ -68,10 +69,11 @@ class RatingListSheet extends ConsumerWidget {
 
         if (ratings.isEmpty) {
           return const Center(
-            child: AppStatePanel(
+            child: AppEmptyState(
               icon: CupertinoIcons.star,
               title: 'No reviews yet',
-              message: 'Be the first to share your experience cooking this recipe!',
+              message:
+                  'Be the first to share your experience cooking this recipe!',
               compact: true,
             ),
           );
@@ -79,7 +81,8 @@ class RatingListSheet extends ConsumerWidget {
 
         // Item 8: Prioritize my ratings and followed user ratings
         final user = ref.read(authStateProvider).value;
-        final following = ref.watch(followingProvider(user?.id ?? '')).value ?? [];
+        final following =
+            ref.watch(followingProvider(user?.id ?? '')).value ?? [];
         final followingIds = following.map((f) => f.id).toSet();
 
         final sortedRatings = List<RecipeRating>.from(ratings);
@@ -89,20 +92,22 @@ class RatingListSheet extends ConsumerWidget {
             if (a.userId == user.id && b.userId != user.id) return -1;
             if (b.userId == user.id && a.userId != user.id) return 1;
           }
-          
+
           // 2. Followed users next
           final aFollowed = followingIds.contains(a.userId);
           final bFollowed = followingIds.contains(b.userId);
           if (aFollowed && !bFollowed) return -1;
           if (bFollowed && !aFollowed) return 1;
-          
+
           // 3. Then by date (already sorted by query, but sort is stable)
           return 0;
         });
 
         return Column(
           mainAxisSize: MainAxisSize.min,
-          children: sortedRatings.map((rating) => _RatingItem(rating: rating)).toList(),
+          children: sortedRatings
+              .map((rating) => _RatingItem(rating: rating))
+              .toList(),
         );
       },
     );
@@ -119,7 +124,8 @@ class _RatingItem extends ConsumerWidget {
     final profileAsync = ref.watch(userProfileProvider(rating.userId));
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md, vertical: AppSpacing.sm,),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -129,7 +135,7 @@ class _RatingItem extends ConsumerWidget {
               context.push(RouteNames.userProfilePath(rating.userId));
             },
             child: UserAvatar(
-              url: profileAsync.value?.avatarUrl ?? rating.avatarUrl, 
+              url: profileAsync.value?.avatarUrl ?? rating.avatarUrl,
               radius: 18,
             ),
           ),
@@ -144,11 +150,12 @@ class _RatingItem extends ConsumerWidget {
                       child: InkWell(
                         onTap: () {
                           Navigator.pop(context);
-                          context.push(RouteNames.userProfilePath(rating.userId));
+                          context
+                              .push(RouteNames.userProfilePath(rating.userId));
                         },
                         child: Text(
-                          profileAsync.value != null 
-                              ? '@${profileAsync.value!.username}' 
+                          profileAsync.value != null
+                              ? '@${profileAsync.value!.username}'
                               : '@${rating.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -172,9 +179,13 @@ class _RatingItem extends ConsumerWidget {
                 Row(
                   children: List.generate(5, (i) {
                     return Icon(
-                      i < rating.rating ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                      i < rating.rating
+                          ? CupertinoIcons.star_fill
+                          : CupertinoIcons.star,
                       size: 12,
-                      color: i < rating.rating ? Colors.amber : theme.colorScheme.outlineVariant,
+                      color: i < rating.rating
+                          ? Colors.amber
+                          : theme.colorScheme.outlineVariant,
                     );
                   }),
                 ),
@@ -191,16 +202,20 @@ class _RatingItem extends ConsumerWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      border: Border.all(
+                          color: theme.colorScheme.outlineVariant
+                              .withValues(alpha: 0.5),),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(CupertinoIcons.pencil_outline, size: 12, color: theme.colorScheme.primary),
+                            Icon(CupertinoIcons.pencil_outline,
+                                size: 12, color: theme.colorScheme.primary,),
                             const SizedBox(width: 4),
                             Text(
                               'Notes',

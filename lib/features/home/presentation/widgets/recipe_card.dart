@@ -44,22 +44,29 @@ class RecipeCard extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final duration = recipeTotalDurationLabel(t, recipe);
     final pantryLines = ref.watch(pantryLinesProvider).asData?.value ?? [];
-    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+    final personalization = ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
 
     final missingCount = _countMissing(recipe.ingredients, pantryLines);
     final locale = Localizations.localeOf(context).languageCode;
-    final sortedTags = _sortTags(recipe.tags, personalization).map((t) => TagTranslator.translate(t, locale)).toList();
+    final sortedTags = _sortTags(recipe.tags, personalization)
+        .map((t) => TagTranslator.translate(t, locale))
+        .toList();
     final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
 
     final actualTrailing = trailing ?? _StandardRecipeMenu(recipe: recipe);
 
     final ratingWidget = StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('recipe_ratings').where('recipeId', isEqualTo: recipe.id).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('recipe_ratings')
+          .where('recipeId', isEqualTo: recipe.id)
+          .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) return const SizedBox.shrink();
-        
-        final total = docs.fold<double>(0, (double sum, doc) => sum + (doc.data()['rating'] ?? 0.0));
+
+        final total = docs.fold<double>(
+            0, (double sum, doc) => sum + (doc.data()['rating'] ?? 0.0),);
         final avg = total / docs.length;
 
         return InkWell(
@@ -67,7 +74,8 @@ class RecipeCard extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(CupertinoIcons.star_fill, color: AppColors.star, size: 12),
+              const Icon(CupertinoIcons.star_fill,
+                  color: AppColors.star, size: 12,),
               const SizedBox(width: 2),
               Text(
                 avg.toStringAsFixed(1),
@@ -76,7 +84,8 @@ class RecipeCard extends ConsumerWidget {
               const SizedBox(width: 2),
               Text(
                 '(${docs.length})',
-                style: AppTypography.caption1.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: AppTypography.caption1
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -101,7 +110,10 @@ class RecipeCard extends ConsumerWidget {
                   AspectRatio(
                     aspectRatio: 16 / 9,
                     child: RecipeImage(
-                      url: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
+                      url: recipe.mainImageUrl ??
+                          (recipe.imageUrls.isNotEmpty
+                              ? recipe.imageUrls.first
+                              : null),
                       borderRadius: BorderRadius.zero,
                     ),
                   ),
@@ -110,7 +122,8 @@ class RecipeCard extends ConsumerWidget {
                       top: AppSpacing.sm,
                       right: AppSpacing.sm,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4,),
                         decoration: BoxDecoration(
                           color: AppColors.success,
                           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -118,11 +131,13 @@ class RecipeCard extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.textOnPrimary, size: 14),
+                            const Icon(CupertinoIcons.checkmark_circle_fill,
+                                color: AppColors.textOnPrimary, size: 14,),
                             const SizedBox(width: 4),
                             Text(
                               t.readyToCook,
-                              style: AppTypography.footnoteEmphasized.copyWith(color: AppColors.textOnPrimary),
+                              style: AppTypography.footnoteEmphasized
+                                  .copyWith(color: AppColors.textOnPrimary),
                             ),
                           ],
                         ),
@@ -132,7 +147,8 @@ class RecipeCard extends ConsumerWidget {
                     bottom: AppSpacing.sm,
                     left: AppSpacing.sm,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2,),
                       decoration: BoxDecoration(
                         color: AppColors.overlayMid,
                         borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -167,14 +183,16 @@ class RecipeCard extends ConsumerWidget {
                     if (recipe.sourceAuthor != null)
                       Row(
                         children: [
-                          Icon(CupertinoIcons.person_circle, size: 14, color: theme.colorScheme.primary),
+                          Icon(CupertinoIcons.person_circle,
+                              size: 14, color: theme.colorScheme.primary,),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               t.byAuthor(recipe.sourceAuthor!),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.footnoteEmphasized.copyWith(color: theme.colorScheme.primary),
+                              style: AppTypography.footnoteEmphasized
+                                  .copyWith(color: theme.colorScheme.primary),
                             ),
                           ),
                         ],
@@ -191,14 +209,16 @@ class RecipeCard extends ConsumerWidget {
                                       author.displayName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                      style: AppTypography.footnote.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,),
                                     ),
                                   ),
                                 ],
                               )
                             : const SizedBox.shrink(),
                         loading: () => const SizedBox.shrink(),
-                        error: (_, _) => const SizedBox.shrink(),
+                        error: (_, __) => const SizedBox.shrink(),
                       ),
                     const SizedBox(height: AppSpacing.sm),
                     if (recipe.description.isNotEmpty) ...[
@@ -219,7 +239,8 @@ class RecipeCard extends ConsumerWidget {
                       children: [
                         if (missingCount > 0)
                           _TagBadge(
-                            label: '${t.servingCountOther(missingCount).toString().replaceFirst(RegExp(r'\d+'), missingCount.toString()).split(' ').first} ${t.missingIngredients.toLowerCase()}',
+                            label:
+                                '${t.servingCountOther(missingCount).toString().replaceFirst(RegExp(r'\d+'), missingCount.toString()).split(' ').first} ${t.missingIngredients.toLowerCase()}',
                             color: theme.colorScheme.error,
                           )
                         else if (recipe.ingredients.isNotEmpty)
@@ -229,8 +250,10 @@ class RecipeCard extends ConsumerWidget {
                           ),
                         ...sortedTags.take(6).map((tag) => _TagBadge(
                               label: tag,
-                              onTap: onTagTap != null ? () => onTagTap!(tag) : null,
-                            )),
+                              onTap: onTagTap != null
+                                  ? () => onTagTap!(tag)
+                                  : null,
+                            ),),
                       ],
                     ),
                   ],
@@ -253,10 +276,14 @@ class RecipeCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start, // Align to top for static height consistency
+            crossAxisAlignment: CrossAxisAlignment
+                .start, // Align to top for static height consistency
             children: [
               RecipeImage(
-                url: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
+                url: recipe.mainImageUrl ??
+                    (recipe.imageUrls.isNotEmpty
+                        ? recipe.imageUrls.first
+                        : null),
                 width: 120, // Increased width
                 height: 120, // Tallest possible height
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -294,8 +321,7 @@ class RecipeCard extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.footnoteEmphasized.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontSize: 11),
+                                color: theme.colorScheme.primary, fontSize: 11,),
                           ),
                         )
                       else
@@ -309,12 +335,12 @@ class RecipeCard extends ConsumerWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.footnote.copyWith(
                                         color: theme.colorScheme.primary,
-                                        fontSize: 11),
+                                        fontSize: 11,),
                                   ),
                                 )
                               : const SizedBox.shrink(),
                           loading: () => const SizedBox.shrink(),
-                          error: (_, _) => const SizedBox.shrink(),
+                          error: (_, __) => const SizedBox.shrink(),
                         ),
                       if (recipe.description.isNotEmpty)
                         Text(
@@ -334,7 +360,8 @@ class RecipeCard extends ConsumerWidget {
                         children: [
                           if (missingCount > 0)
                             _TagBadge(
-                              label: '$missingCount ${t.missingIngredients.toLowerCase()}',
+                              label:
+                                  '$missingCount ${t.missingIngredients.toLowerCase()}',
                               color: theme.colorScheme.error,
                             )
                           else if (recipe.ingredients.isNotEmpty)
@@ -344,15 +371,18 @@ class RecipeCard extends ConsumerWidget {
                             ),
                           ...sortedTags.take(2).map((tag) => _TagBadge(
                                 label: tag,
-                                onTap: onTagTap != null ? () => onTagTap!(tag) : null,
-                              )), // Reduced take(4) to take(2)
+                                onTap: onTagTap != null
+                                    ? () => onTagTap!(tag)
+                                    : null,
+                              ),), // Reduced take(4) to take(2)
                         ],
                       ),
                       const Spacer(),
                       Row(
                         children: [
                           if (duration != null) ...[
-                            _Metric(icon: CupertinoIcons.timer, label: duration),
+                            _Metric(
+                                icon: CupertinoIcons.timer, label: duration,),
                             const SizedBox(width: AppSpacing.md),
                           ],
                           _Metric(
@@ -468,7 +498,8 @@ class _StandardRecipeMenu extends ConsumerWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: 'save',
-          child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection),
+          child: Text(
+              recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
@@ -504,7 +535,8 @@ class _StandardRecipeMenu extends ConsumerWidget {
           ListTile(
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-              child: Icon(CupertinoIcons.chat_bubble_2, color: theme.colorScheme.primary),
+              child: Icon(CupertinoIcons.chat_bubble_2,
+                  color: theme.colorScheme.primary,),
             ),
             title: Text(t.chatShareToBumbu, style: AppTypography.labelMedium),
             onTap: () {
@@ -514,17 +546,17 @@ class _StandardRecipeMenu extends ConsumerWidget {
           ),
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.secondary.withValues(alpha: 0.1),
-              child: Icon(CupertinoIcons.share, color: theme.colorScheme.secondary),
+              backgroundColor:
+                  theme.colorScheme.secondary.withValues(alpha: 0.1),
+              child: Icon(CupertinoIcons.share,
+                  color: theme.colorScheme.secondary,),
             ),
             title: Text(t.chatShareToOther, style: AppTypography.labelMedium),
             onTap: () {
               Navigator.pop(context);
-              SharePlus.instance.share(
-                ShareParams(
-                  text: 'Check out this recipe on Bumbu: ${recipe.title}\n\nDownload Bumbu to see more!',
-                  subject: recipe.title,
-                )
+              Share.share(
+                'Check out this recipe on Bumbu: ${recipe.title}\n\nDownload Bumbu to see more!',
+                subject: recipe.title,
               );
             },
           ),
@@ -550,22 +582,24 @@ class _StandardRecipeMenu extends ConsumerWidget {
               (id) => id != currentUser?.id,
               orElse: () => '',
             );
-            final otherParticipantName = room.participantNames[otherParticipantId] ?? 'Unknown';
+            final otherParticipantName =
+                room.participantNames[otherParticipantId] ?? 'Unknown';
 
             return ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const UserAvatar(radius: 20, url: null),
-              title: Text(otherParticipantName, style: AppTypography.labelMedium),
+              title:
+                  Text(otherParticipantName, style: AppTypography.labelMedium),
               trailing: const Icon(CupertinoIcons.paperplane, size: 18),
               onTap: () async {
                 Navigator.pop(context);
                 await ref.read(chatControllerProvider).sendMessage(
-                  roomId: room.id,
-                  text: 'Check out this recipe: ${recipe.title}',
-                  type: 'recipe',
-                  recipeId: recipe.id,
-                  recipeTitle: recipe.title,
-                );
+                      roomId: room.id,
+                      text: 'Check out this recipe: ${recipe.title}',
+                      type: 'recipe',
+                      recipeId: recipe.id,
+                      recipeTitle: recipe.title,
+                    );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(t.chatSharedToChat)),
@@ -617,7 +651,9 @@ class _TagBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bgColor = color ?? theme.colorScheme.secondaryContainer;
-    final textColor = color != null ? AppColors.textOnPrimary : theme.colorScheme.onSecondaryContainer;
+    final textColor = color != null
+        ? AppColors.textOnPrimary
+        : theme.colorScheme.onSecondaryContainer;
 
     Widget content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

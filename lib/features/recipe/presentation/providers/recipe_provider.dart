@@ -55,7 +55,8 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
       .snapshots()
       .map((snapshot) {
     if (!snapshot.exists) return null;
-    return RecipeModel.fromMap(snapshot.id, snapshot.data()!, currentUserId: user?.id);
+    return RecipeModel.fromMap(snapshot.id, snapshot.data()!,
+        currentUserId: user?.id,);
   });
 });
 
@@ -72,7 +73,8 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         final recipe = await ref.read(getRecipeProvider)(id);
         final user = ref.read(authStateProvider).value;
         if (recipe is RecipeModel) {
-          return RecipeModel.fromMap(recipe.id, recipe.toMap(), currentUserId: user?.id);
+          return RecipeModel.fromMap(recipe.id, recipe.toMap(),
+              currentUserId: user?.id,);
         }
         return recipe;
       } catch (e, st) {
@@ -103,7 +105,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
       try {
         final existing = await ref.read(getRecipeProvider)(recipe.id);
         final uploadedRecipe = await _uploadMedia(recipe);
-        
+
         // Storage Cleanup: Delete removed images
         final storage = ref.read(storageServiceProvider);
         final deletedUrls = _findDeletedUrls(existing, uploadedRecipe);
@@ -130,8 +132,11 @@ class RecipeController extends AsyncNotifier<Recipe?> {
       if (newR.mainImageUrl != null) newR.mainImageUrl!,
       ...newR.steps.expand((s) => s.imageUrls),
     };
-    
-    return oldUrls.where((url) => !newUrls.contains(url) && url.startsWith('https://firebasestorage')).toList();
+
+    return oldUrls
+        .where((url) =>
+            !newUrls.contains(url) && url.startsWith('https://firebasestorage'),)
+        .toList();
   }
 
   Future<Recipe> _uploadMedia(Recipe recipe) async {
@@ -176,7 +181,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         videoTimestamp: step.videoTimestamp,
         imageUrls: nextStepImageUrls,
         videoUrl: step.videoUrl,
-      ));
+      ),);
     }
 
     // 3. Handle mainImageUrl (avoid duplicate upload if it's already in nextImageUrls)
@@ -221,7 +226,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     state = await AsyncValue.guard(() async {
       try {
         final existing = await ref.read(getRecipeProvider)(id);
-        
+
         // 1. Storage Cleanup: Delete all associated images
         final storage = ref.read(storageServiceProvider);
         final urls = {
@@ -229,7 +234,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
           if (existing.mainImageUrl != null) existing.mainImageUrl!,
           ...existing.steps.expand((s) => s.imageUrls),
         }.where((url) => url.startsWith('https://firebasestorage')).toList();
-        
+
         if (urls.isNotEmpty) {
           unawaited(storage.deleteFiles(urls));
         }

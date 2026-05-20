@@ -425,9 +425,10 @@ class _SingleChoiceSection extends StatelessWidget {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: values.map((value) {
+                final isSelected = selected == value;
                 return ChoiceChip(
                   label: Text(labels[value] ?? value),
-                  selected: selected == value,
+                  selected: isSelected,
                   onSelected: (_) => onSelected(value),
                 );
               }).toList(),

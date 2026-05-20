@@ -24,8 +24,8 @@ final youtubeServiceProvider = Provider((ref) {
 
 final recipeParserControllerProvider =
     AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
-      RecipeParserController.new,
-    );
+  RecipeParserController.new,
+);
 
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
@@ -52,9 +52,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final jobId = await ref
           .read(recipeImportServiceProvider)
           .createJob(userId: user.id, input: trimmed, sourceUrl: null);
-      await ref
-          .read(recipeImportServiceProvider)
-          .updateJobStatus(
+      await ref.read(recipeImportServiceProvider).updateJobStatus(
             user.id,
             jobId,
             RecipeImportStatus.error,
@@ -75,9 +73,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         final jobId = await ref
             .read(recipeImportServiceProvider)
             .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-        await ref
-            .read(recipeImportServiceProvider)
-            .updateJobStatus(
+        await ref.read(recipeImportServiceProvider).updateJobStatus(
               user.id,
               jobId,
               RecipeImportStatus.success,
@@ -133,9 +129,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         .convert(
           utf8.encode(
             trimmed.toLowerCase().substring(
-              0,
-              trimmed.length > 500 ? 500 : trimmed.length,
-            ),
+                  0,
+                  trimmed.length > 500 ? 500 : trimmed.length,
+                ),
           ),
         )
         .toString();
@@ -149,9 +145,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final jobId = await ref
           .read(recipeImportServiceProvider)
           .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-      await ref
-          .read(recipeImportServiceProvider)
-          .updateJobStatus(
+      await ref.read(recipeImportServiceProvider).updateJobStatus(
             user.id,
             jobId,
             RecipeImportStatus.success,
@@ -196,8 +190,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           RecipeImportStatus.processing,
         );
 
-        final platform =
-            sourceUrl.contains('youtube.com') ||
+        final platform = sourceUrl.contains('youtube.com') ||
             sourceUrl.contains('youtu.be') ||
             sourceUrl.contains('tiktok.com') ||
             sourceUrl.contains('instagram.com');
@@ -210,9 +203,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           }
 
           // Call the updated Cloud Function that returns the full parsed recipe JSON directly
-          final extraction = await ref
-              .read(webRecipeExtractorProvider)
-              .extract(sourceUrl);
+          final extraction =
+              await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
 
           final result = extraction?.recipeJson;
           if (result == null ||
@@ -223,8 +215,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               userId,
               jobId,
               RecipeImportStatus.needsMoreContent,
-              error:
-                  result?['reason']?.toString() ??
+              error: result?['reason']?.toString() ??
                   'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
             );
             return;
@@ -279,9 +270,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           return;
         }
 
-        final extraction = await ref
-            .read(webRecipeExtractorProvider)
-            .extract(sourceUrl);
+        final extraction =
+            await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
 
         if (extraction == null || !extraction.hasRecipeEvidence) {
           await service.updateJobStatus(
@@ -321,7 +311,7 @@ ${json.encode(jsonLd)}
 
 Extract the recipe using only this JSON-LD evidence. Do not add ingredients,
 quantities, or steps that are not present in the JSON-LD.
-''', locale: locale);
+''', locale: locale,);
       } else {
         result = await parser.process(parserInput, locale: locale);
       }
@@ -332,8 +322,7 @@ quantities, or steps that are not present in the JSON-LD.
       }
 
       if (result['needsMoreContent'] == true) {
-        final reason =
-            result['reason']?.toString() ??
+        final reason = result['reason']?.toString() ??
             'Link currently unavailable for parsing.';
 
         await service.updateJobStatus(
@@ -461,15 +450,13 @@ quantities, or steps that are not present in the JSON-LD.
         if (name.trim().isEmpty) continue;
 
         final isAsNeeded = qty == 0.0;
-        final qtyLabel = qty == qty.toInt()
-            ? qty.toInt().toString()
-            : qty.toString();
+        final qtyLabel =
+            qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
         final displayName = isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
 
         ingredients.add(
           Ingredient(
-            id:
-                DateTime.now().microsecondsSinceEpoch.toString() +
+            id: DateTime.now().microsecondsSinceEpoch.toString() +
                 ingredients.length.toString(),
             name: name,
             displayName: displayName,
@@ -527,8 +514,8 @@ quantities, or steps that are not present in the JSON-LD.
     final sourceUrl = detectedSourceUrl;
     final originalLanguage =
         result['originalLanguage']?.toString().trim().isNotEmpty == true
-        ? result['originalLanguage'].toString().trim()
-        : fallbackLanguage;
+            ? result['originalLanguage'].toString().trim()
+            : fallbackLanguage;
 
     final tags = (result['tags'] as List? ?? [])
         .map((e) => e.toString().trim())

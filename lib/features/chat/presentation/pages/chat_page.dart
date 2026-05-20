@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bumbu/shared/widgets/layout/app_empty_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,26 +58,31 @@ class ChatPage extends ConsumerWidget {
               ),
               sliver: rooms.isEmpty
                   ? SliverFillRemaining(
-                      child: Center(child: Text(t.chatNoMessagesYet)),
+                      child: AppEmptyState(
+                        isFullPage: true,
+                        icon: CupertinoIcons.chat_bubble_2,
+                        title: t.chatNoMessagesYet,
+                        message: t.chatNoMessagesYetMessage,
+                      ),
                     )
                   : SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final room = rooms[index];
-                        final otherParticipantId = room.participantIds
-                            .firstWhere(
-                              (id) => id != currentUser?.id,
-                              orElse: () => '',
-                            );
+                        final otherParticipantId =
+                            room.participantIds.firstWhere(
+                          (id) => id != currentUser?.id,
+                          orElse: () => '',
+                        );
                         final otherParticipantName =
                             room.participantNames[otherParticipantId] ??
-                            'Unknown';
+                                'Unknown';
                         final otherAvatarAsync = ref.watch(
                           userProfileProvider(otherParticipantId),
                         );
 
                         final unreadCount =
                             ref.watch(unreadRoomCountProvider(room.id)).value ??
-                            0;
+                                0;
 
                         return Column(
                           children: [
@@ -93,17 +99,15 @@ class ChatPage extends ConsumerWidget {
                                     loading: () => CircleAvatar(
                                       radius: 28,
                                       backgroundColor: theme
-                                          .colorScheme
-                                          .surfaceContainerHighest,
+                                          .colorScheme.surfaceContainerHighest,
                                       child: const AppleLoadingIndicator(
                                         size: 16,
                                       ),
                                     ),
-                                    error: (_, _) => CircleAvatar(
+                                    error: (_, __) => CircleAvatar(
                                       radius: 28,
                                       backgroundColor: theme
-                                          .colorScheme
-                                          .surfaceContainerHighest,
+                                          .colorScheme.surfaceContainerHighest,
                                       child: Text(
                                         otherParticipantName.isNotEmpty
                                             ? otherParticipantName[0]
@@ -137,8 +141,8 @@ class ChatPage extends ConsumerWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.titleMedium
                                                 ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                ),
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
@@ -148,13 +152,12 @@ class ChatPage extends ConsumerWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.bodyMedium
                                                 ?.copyWith(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                  fontWeight: unreadCount > 0
-                                                      ? FontWeight.bold
-                                                      : null,
-                                                ),
+                                              color: theme
+                                                  .colorScheme.onSurfaceVariant,
+                                              fontWeight: unreadCount > 0
+                                                  ? FontWeight.bold
+                                                  : null,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -177,7 +180,7 @@ class ChatPage extends ConsumerWidget {
                               ),
                           ],
                         );
-                      }, childCount: rooms.length),
+                      }, childCount: rooms.length,),
                     ),
             ),
             loading: () => const SliverFillRemaining(
@@ -283,7 +286,7 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
 
                       return ListView.separated(
                         itemCount: results.length,
-                        separatorBuilder: (_, _) =>
+                        separatorBuilder: (_, __) =>
                             const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, index) {
                           final result = results[index];

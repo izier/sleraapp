@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../providers/social_provider.dart';
@@ -54,7 +54,7 @@ class SocialUserListPage extends ConsumerWidget {
                   return SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: AppStatePanel(
+                      child: AppEmptyState(
                         icon: type == SocialListType.followers
                             ? CupertinoIcons.person_2
                             : CupertinoIcons.person_add,
@@ -96,7 +96,7 @@ class SocialUserListPage extends ConsumerWidget {
                 child: Center(child: AppleLoadingIndicator()),
               ),
               error: (err, _) => SliverFillRemaining(
-                child: AppStatePanel.error(
+                child: AppEmptyState.error(
                   title: t.errorSomethingWentWrong,
                   message: err.toString(),
                 ),

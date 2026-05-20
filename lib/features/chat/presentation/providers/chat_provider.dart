@@ -18,27 +18,26 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
       .orderBy('lastMessageTime', descending: true)
       .snapshots()
       .handleError((e) {
-        if (e is FirebaseException && e.code == 'permission-denied') {
-          return const Stream.empty();
-        }
-        if (kDebugMode) {
-          print('FIRESTORE ERROR (chat_rooms): $e');
-        }
-      })
-      .map((snapshot) {
-        return snapshot.docs.map((doc) {
-          final data = doc.data();
-          return ChatRoom(
-            id: doc.id,
-            participantIds: List<String>.from(data['participantIds'] ?? []),
-            participantNames: Map<String, String>.from(
-              data['participantNames'] ?? {},
-            ),
-            lastMessage: data['lastMessage'],
-            lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
-          );
-        }).toList();
-      });
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      return const Stream.empty();
+    }
+    if (kDebugMode) {
+      print('FIRESTORE ERROR (chat_rooms): $e');
+    }
+  }).map((snapshot) {
+    return snapshot.docs.map((doc) {
+      final data = doc.data();
+      return ChatRoom(
+        id: doc.id,
+        participantIds: List<String>.from(data['participantIds'] ?? []),
+        participantNames: Map<String, String>.from(
+          data['participantNames'] ?? {},
+        ),
+        lastMessage: data['lastMessage'],
+        lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+      );
+    }).toList();
+  });
 });
 
 final unreadRoomCountProvider = StreamProvider.autoDispose.family<int, String>((
@@ -59,107 +58,106 @@ final unreadRoomCountProvider = StreamProvider.autoDispose.family<int, String>((
       .handleError((e) => 0);
 });
 
-final chatMessagesProvider = StreamProvider.autoDispose
-    .family<List<ChatMessage>, String>((ref, roomId) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value([]);
+final chatMessagesProvider =
+    StreamProvider.autoDispose.family<List<ChatMessage>, String>((ref, roomId) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
 
-      final messagesStream = FirebaseFirestore.instance
-          .collection('chat_rooms')
-          .doc(roomId)
-          .collection('messages')
-          .orderBy('timestamp', descending: true)
-          .limit(100)
-          .snapshots()
-          .map((snapshot) {
-            return snapshot.docs.map((doc) {
-              final data = doc.data();
-              return ChatMessage(
-                id: doc.id,
-                senderId: data['senderId'] ?? '',
-                text: data['text'] ?? '',
-                timestamp:
-                    (data['timestamp'] as Timestamp?)?.toDate() ??
-                    DateTime.now(),
-                isRead: data['isRead'] ?? false,
-                type: data['type'] ?? 'text',
-                imageUrl: data['imageUrl'],
-                recipeId: data['recipeId'],
-                recipeTitle: data['recipeTitle'],
-              );
-            }).toList();
-          });
+  final messagesStream = FirebaseFirestore.instance
+      .collection('chat_rooms')
+      .doc(roomId)
+      .collection('messages')
+      .orderBy('timestamp', descending: true)
+      .limit(100)
+      .snapshots()
+      .map((snapshot) {
+    return snapshot.docs.map((doc) {
+      final data = doc.data();
+      return ChatMessage(
+        id: doc.id,
+        senderId: data['senderId'] ?? '',
+        text: data['text'] ?? '',
+        timestamp:
+            (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        isRead: data['isRead'] ?? false,
+        type: data['type'] ?? 'text',
+        imageUrl: data['imageUrl'],
+        recipeId: data['recipeId'],
+        recipeTitle: data['recipeTitle'],
+      );
+    }).toList();
+  });
 
-      return messagesStream.handleError((e) {
-        if (e is FirebaseException && e.code == 'permission-denied') {
-          return const Stream.empty();
-        }
-        throw e;
-      });
-    });
+  return messagesStream.handleError((e) {
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      return const Stream.empty();
+    }
+    throw e;
+  });
+});
 
 final chatSearchResultsProvider = FutureProvider.autoDispose
     .family<List<ChatSearchResult>, String>((ref, query) async {
-      final user = ref.watch(authStateProvider).value;
-      final normalizedQuery = query.trim().toLowerCase();
-      if (user == null || normalizedQuery.isEmpty) return [];
+  final user = ref.watch(authStateProvider).value;
+  final normalizedQuery = query.trim().toLowerCase();
+  if (user == null || normalizedQuery.isEmpty) return [];
 
-      final rooms = await FirebaseFirestore.instance
-          .collection('chat_rooms')
-          .where('participantIds', arrayContains: user.id)
-          .orderBy('lastMessageTime', descending: true)
-          .get();
+  final rooms = await FirebaseFirestore.instance
+      .collection('chat_rooms')
+      .where('participantIds', arrayContains: user.id)
+      .orderBy('lastMessageTime', descending: true)
+      .get();
 
-      final results = <ChatSearchResult>[];
-      for (final roomDoc in rooms.docs) {
-        final roomData = roomDoc.data();
-        final participantIds = List<String>.from(
-          roomData['participantIds'] ?? [],
-        );
-        final participantNames = Map<String, String>.from(
-          roomData['participantNames'] ?? {},
-        );
-        final otherParticipantId = participantIds.firstWhere(
-          (id) => id != user.id,
-          orElse: () => '',
-        );
-        final otherParticipantName =
-            participantNames[otherParticipantId] ?? 'Unknown';
+  final results = <ChatSearchResult>[];
+  for (final roomDoc in rooms.docs) {
+    final roomData = roomDoc.data();
+    final participantIds = List<String>.from(
+      roomData['participantIds'] ?? [],
+    );
+    final participantNames = Map<String, String>.from(
+      roomData['participantNames'] ?? {},
+    );
+    final otherParticipantId = participantIds.firstWhere(
+      (id) => id != user.id,
+      orElse: () => '',
+    );
+    final otherParticipantName =
+        participantNames[otherParticipantId] ?? 'Unknown';
 
-        final messages = await roomDoc.reference
-            .collection('messages')
-            .orderBy('timestamp', descending: true)
-            .limit(100)
-            .get();
+    final messages = await roomDoc.reference
+        .collection('messages')
+        .orderBy('timestamp', descending: true)
+        .limit(100)
+        .get();
 
-        for (final messageDoc in messages.docs) {
-          final data = messageDoc.data();
-          final text = data['text']?.toString() ?? '';
-          final recipeTitle = data['recipeTitle']?.toString() ?? '';
-          final haystack = '$text $recipeTitle'.toLowerCase();
-          if (!haystack.contains(normalizedQuery)) continue;
+    for (final messageDoc in messages.docs) {
+      final data = messageDoc.data();
+      final text = data['text']?.toString() ?? '';
+      final recipeTitle = data['recipeTitle']?.toString() ?? '';
+      final haystack = '$text $recipeTitle'.toLowerCase();
+      if (!haystack.contains(normalizedQuery)) continue;
 
-          results.add(
-            ChatSearchResult(
-              roomId: roomDoc.id,
-              messageId: messageDoc.id,
-              otherParticipantId: otherParticipantId,
-              otherParticipantName: otherParticipantName,
-              preview: text.isNotEmpty
-                  ? text
-                  : data['type'] == 'image'
+      results.add(
+        ChatSearchResult(
+          roomId: roomDoc.id,
+          messageId: messageDoc.id,
+          otherParticipantId: otherParticipantId,
+          otherParticipantName: otherParticipantName,
+          preview: text.isNotEmpty
+              ? text
+              : data['type'] == 'image'
                   ? 'Photo'
                   : recipeTitle,
-              timestamp:
-                  (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-            ),
-          );
-        }
-      }
+          timestamp:
+              (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        ),
+      );
+    }
+  }
 
-      results.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      return results;
-    });
+  results.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  return results;
+});
 
 /// Tracks local message IDs that are currently being sent to Firestore.
 final sendingMessageIdsProvider = StateProvider<Set<String>>((ref) => {});
@@ -193,9 +191,8 @@ class ChatController {
         .update((state) => {...state, tempId});
 
     try {
-      final roomRef = FirebaseFirestore.instance
-          .collection('chat_rooms')
-          .doc(roomId);
+      final roomRef =
+          FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
 
       final payload = {
         'senderId': user.id,
@@ -308,9 +305,8 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null || message.senderId != user.id) return;
 
-    final roomRef = FirebaseFirestore.instance
-        .collection('chat_rooms')
-        .doc(roomId);
+    final roomRef =
+        FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
     await roomRef.collection('messages').doc(message.id).delete();
 
     final latest = await roomRef
@@ -332,8 +328,8 @@ class ChatController {
       'lastMessage': (data['text'] as String?)?.isNotEmpty == true
           ? data['text']
           : data['type'] == 'image'
-          ? 'Photo'
-          : '',
+              ? 'Photo'
+              : '',
       'lastMessageTime': data['timestamp'] ?? FieldValue.serverTimestamp(),
     });
   }

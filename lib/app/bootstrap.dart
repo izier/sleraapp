@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
@@ -12,7 +13,7 @@ import 'app.dart';
 
 Future<void> bootstrap() async {
   runZonedGuarded(
-        () async {
+    () async {
       WidgetsFlutterBinding.ensureInitialized();
 
       FlutterError.onError = (FlutterErrorDetails details) {
@@ -20,9 +21,8 @@ Future<void> bootstrap() async {
         FlutterError.dumpErrorToConsole(details);
 
         // Sanitize only for logging.
-        final sanitizedException = kIsWeb
-            ? details.exception.toString()
-            : details.exception;
+        final sanitizedException =
+            kIsWeb ? details.exception.toString() : details.exception;
 
         Logger.error(
           'Uncaught Flutter error',
@@ -32,9 +32,7 @@ Future<void> bootstrap() async {
       };
 
       PlatformDispatcher.instance.onError = (error, stack) {
-        final sanitizedError = kIsWeb
-            ? error.toString()
-            : error;
+        final sanitizedError = kIsWeb ? error.toString() : error;
 
         Logger.error(
           'Uncaught platform error',
@@ -49,6 +47,8 @@ Future<void> bootstrap() async {
         options: DefaultFirebaseOptions.currentPlatform,
       );
 
+      await Hive.initFlutter();
+
       // Initialize App Check for security.
       await FirebaseAppCheck.instance.activate(
         providerAndroid: kDebugMode
@@ -60,8 +60,8 @@ Future<void> bootstrap() async {
         providerWeb: kDebugMode
             ? WebDebugProvider()
             : ReCaptchaV3Provider(
-          '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
-        ),
+                '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
+              ),
       );
 
       runApp(
@@ -70,10 +70,8 @@ Future<void> bootstrap() async {
         ),
       );
     },
-        (error, stack) {
-      final sanitizedError = kIsWeb
-          ? error.toString()
-          : error;
+    (error, stack) {
+      final sanitizedError = kIsWeb ? error.toString() : error;
 
       Logger.error(
         'Uncaught zone error',

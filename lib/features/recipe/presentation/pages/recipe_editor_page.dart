@@ -30,10 +30,38 @@ class RecipeEditorPage extends ConsumerStatefulWidget {
 
 class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   static const _unitOptions = [
-    'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz',
-    'pt', 'qt', 'gal', 'pinch', 'dash', 'handful', 'clove', 'bunch',
-    'pack', 'can', 'jar', 'bottle', 'slice', 'butir', 'siung', 'ikat',
-    'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam'
+    'g',
+    'kg',
+    'ml',
+    'l',
+    'pcs',
+    'tbsp',
+    'tsp',
+    'cup',
+    'lb',
+    'oz',
+    'pt',
+    'qt',
+    'gal',
+    'pinch',
+    'dash',
+    'handful',
+    'clove',
+    'bunch',
+    'pack',
+    'can',
+    'jar',
+    'bottle',
+    'slice',
+    'butir',
+    'siung',
+    'ikat',
+    'bungkus',
+    'potong',
+    'kaleng',
+    'botol',
+    'cubit',
+    'genggam',
   ];
 
   final _formKey = GlobalKey<FormState>();
@@ -81,7 +109,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   void _updateDraft() {
     if (widget.recipe != null) return; // Don't draft if editing existing
 
-    final draft = _buildRecipe(authorId: ref.read(authStateProvider).value?.id ?? '');
+    final draft =
+        _buildRecipe(authorId: ref.read(authStateProvider).value?.id ?? '');
     ref.read(recipeDraftProvider.notifier).updateDraft(draft);
   }
 
@@ -138,7 +167,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       final ingredient = Ingredient(
         id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
         name: data.name.toLowerCase(),
-        displayName: data.unit.isNotEmpty ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit} ${data.name}' : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.name}',
+        displayName: data.unit.isNotEmpty
+            ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit} ${data.name}'
+            : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.name}',
         quantity: data.quantity,
         unit: data.unit,
         note: data.note,
@@ -294,7 +325,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             ),
             title: Text(widget.recipe == null ? t.createRecipe : t.editRecipe),
             actions: [
-              if (widget.recipe == null && ref.watch(recipeDraftProvider) != null)
+              if (widget.recipe == null &&
+                  ref.watch(recipeDraftProvider) != null)
                 IconButton(
                   tooltip: t.clearDraft,
                   onPressed: () {
@@ -403,20 +435,23 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.tagHint,
-            hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           onSubmitted: (val) {
-             if (val.trim().isNotEmpty) {
-                setState(() => tags = [...tags, val.trim()]);
-                _updateDraft();
-              }
-              Navigator.pop(context);
+            if (val.trim().isNotEmpty) {
+              setState(() => tags = [...tags, val.trim()]);
+              _updateDraft();
+            }
+            Navigator.pop(context);
           },
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context), 
-            child: Text(t.cancel, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.primary)),
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.cancel,
+                style: AppTypography.buttonMedium
+                    .copyWith(color: theme.colorScheme.primary),),
           ),
           TextButton(
             onPressed: () {
@@ -426,7 +461,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
               }
               Navigator.pop(context);
             },
-            child: Text(t.save, style: AppTypography.buttonMedium.copyWith(color: theme.colorScheme.primary)),
+            child: Text(t.save,
+                style: AppTypography.buttonMedium
+                    .copyWith(color: theme.colorScheme.primary),),
           ),
         ],
       ),

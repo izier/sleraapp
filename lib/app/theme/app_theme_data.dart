@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import 'tokens/app_animations.dart';
@@ -215,21 +216,34 @@ ThemeData get appLightTheme {
       menuStyle: MenuStyle(
         backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceLight),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(4),
+        elevation: const WidgetStatePropertyAll(8),
+        shadowColor:
+            WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.15)),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+                color: AppColors.dividerLight.withValues(alpha: 0.5),),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceAlt.withValues(alpha: 0.5),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
+        fillColor: AppColors.surfaceAlt,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide:
+              BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.8)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     ),
@@ -265,47 +279,48 @@ ThemeData get appLightTheme {
     ),
 
     // ── Input / Text Field ────────────────────────────────────────────────
-    // iOS 26: softer fill, no border at rest, tighter padding
-    inputDecorationTheme: const InputDecorationTheme(
+    // iOS 26: softer fill, subtle border at rest, tighter padding
+    inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surfaceAlt,
-      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide.none,
+        borderSide:
+            BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.5)),
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
-      errorBorder: OutlineInputBorder(
+      errorBorder: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
-      focusedErrorBorder: OutlineInputBorder(
+      focusedErrorBorder: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide: BorderSide(color: AppColors.error, width: 1.5),
       ),
-      hintStyle: TextStyle(
+      hintStyle: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w400,
         color: AppColors.textTertiary,
       ),
-      labelStyle: TextStyle(
+      labelStyle: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: AppColors.textSecondary,
       ),
-      floatingLabelStyle: TextStyle(
+      floatingLabelStyle: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.primary,
       ),
-      errorStyle: TextStyle(
+      errorStyle: const TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w400,
         color: AppColors.error,
@@ -570,13 +585,20 @@ ThemeData get appLightTheme {
       displayLarge: AppTypography.largeTitleEmphasized.copyWith(
         color: AppColors.textPrimary,
       ),
-      displayMedium: AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
-      displaySmall: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineLarge: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineMedium: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineSmall: AppTypography.headline.copyWith(color: AppColors.textPrimary),
-      titleLarge: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
-      titleMedium: AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      displayMedium:
+          AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
+      displaySmall:
+          AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineLarge:
+          AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineMedium:
+          AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      headlineSmall:
+          AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      titleLarge:
+          AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      titleMedium:
+          AppTypography.headline.copyWith(color: AppColors.textPrimary),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimary,
       ),
@@ -630,12 +652,12 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-      PageRoute<T> route,
-      BuildContext context,
-      Animation<double> animation,
-      Animation<double> secondaryAnimation,
-      Widget child,
-      ) {
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
@@ -955,7 +977,7 @@ ThemeData get appDarkTheme {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: Color(0x1AFFFFFF)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
@@ -990,28 +1012,29 @@ ThemeData get appDarkTheme {
     dropdownMenuTheme: DropdownMenuThemeData(
       textStyle: const TextStyle(color: AppColors.textPrimaryDark),
       menuStyle: MenuStyle(
-        backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceDark),
+        backgroundColor: const WidgetStatePropertyAll(AppColors.cardDark),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         shadowColor: const WidgetStatePropertyAll(Colors.black),
-        elevation: const WidgetStatePropertyAll(8),
+        elevation: const WidgetStatePropertyAll(12),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0x4DFFFFFF)),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceAltDark,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: Color(0x33FFFFFF)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -1021,7 +1044,6 @@ ThemeData get appDarkTheme {
           fontSize: 15,
           color: AppColors.textTertiaryDark,
         ),
-        // ✅ FIX 1: Add these missing dark-mode colors
         labelStyle: const TextStyle(
           fontSize: 14,
           color: AppColors.textSecondaryDark,
@@ -1211,7 +1233,8 @@ ThemeData get appDarkTheme {
       displayMedium: AppTypography.title1Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      displaySmall: AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimaryDark),
+      displaySmall: AppTypography.title2Emphasized
+          .copyWith(color: AppColors.textPrimaryDark),
       headlineLarge: AppTypography.title2Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
@@ -1221,8 +1244,10 @@ ThemeData get appDarkTheme {
       headlineSmall: AppTypography.headline.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      titleLarge: AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimaryDark),
-      titleMedium: AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
+      titleLarge: AppTypography.title3Emphasized
+          .copyWith(color: AppColors.textPrimaryDark),
+      titleMedium:
+          AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimaryDark,
       ),

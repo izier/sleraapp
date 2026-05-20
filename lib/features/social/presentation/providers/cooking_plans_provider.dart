@@ -41,7 +41,7 @@ final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
               recipe: recipe.copyWith(isPlanned: true),
               type: type,
               plannedAt: plannedAt,
-            ));
+            ),);
           }
         }
         return plans;

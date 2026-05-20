@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/legacy.dart';
 
 final appLifecycleProvider =
     StateNotifierProvider<AppLifecycleNotifier, AppLifecycleState>(
-      (ref) => AppLifecycleNotifier(),
-    );
+  (ref) => AppLifecycleNotifier(),
+);
 
 class AppLifecycleNotifier extends StateNotifier<AppLifecycleState>
     with WidgetsBindingObserver {

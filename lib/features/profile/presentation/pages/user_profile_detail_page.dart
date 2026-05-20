@@ -7,7 +7,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_state_panel.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -55,7 +55,7 @@ class UserProfileDetailPage extends ConsumerWidget {
                   ),
                 ),
                 SliverFillRemaining(
-                  child: AppStatePanel(
+                  child: AppEmptyState(
                     icon: CupertinoIcons.person_crop_circle_badge_exclam,
                     title: t.errorSomethingWentWrong,
                   ),
@@ -89,7 +89,7 @@ class UserProfileDetailPage extends ConsumerWidget {
           slivers: [
             const SliverAppBar.medium(),
             SliverFillRemaining(
-              child: AppStatePanel.error(
+              child: AppEmptyState.error(
                 title: t.errorSomethingWentWrong,
                 message: err.toString(),
               ),
@@ -155,7 +155,7 @@ class _ProfileDetailContent extends ConsumerWidget {
 
                   if (index == 1) {
                     if (recipes.isEmpty) {
-                      return AppStatePanel(
+                      return AppEmptyState(
                         icon: CupertinoIcons.doc_text,
                         title: isMe
                             ? t.profileNoRecipesYetTitle
@@ -163,7 +163,6 @@ class _ProfileDetailContent extends ConsumerWidget {
                         message: isMe
                             ? t.profileNoRecipesYetBody
                             : t.publicProfileNoRecipesDetail,
-                        compact: false,
                       );
                     }
                     return const SizedBox.shrink();
@@ -179,14 +178,14 @@ class _ProfileDetailContent extends ConsumerWidget {
                       trailing: _RecipeQuickMenu(recipe: recipe),
                     ),
                   );
-                }, childCount: recipes.length + 2),
+                }, childCount: recipes.length + 2,),
               ),
             ),
             loading: () => const SliverFillRemaining(
               child: Center(child: AppleLoadingIndicator()),
             ),
             error: (err, stack) => SliverFillRemaining(
-              child: AppStatePanel.error(
+              child: AppEmptyState.error(
                 title: t.errorSomethingWentWrong,
                 message: err.toString(),
               ),
@@ -222,7 +221,7 @@ class _PublicProfileHeader extends ConsumerWidget {
         isFollowingProvider((
           followerId: currentUser.id,
           followingId: profile.id,
-        )),
+        ),),
       );
     }
 
@@ -245,7 +244,8 @@ class _PublicProfileHeader extends ConsumerWidget {
                           profile.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           '@${profile.username}',
@@ -287,7 +287,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                   ],
                 ),
                 loading: () => const AppleLinearProgressIndicator(),
-                error: (_, _) => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
               ),
             ],
           ),
@@ -306,17 +306,16 @@ class _PublicProfileHeader extends ConsumerWidget {
                             foregroundColor: theme.colorScheme.onSurfaceVariant,
                           )
                         : null,
-                    onPressed: () => ref
-                        .read(socialServiceProvider)
-                        .toggleFollow(
-                          followerId: currentUser.id,
-                          followingId: profile.id,
-                          currentlyFollowing: isFollowing,
-                        ),
+                    onPressed: () =>
+                        ref.read(socialServiceProvider).toggleFollow(
+                              followerId: currentUser.id,
+                              followingId: profile.id,
+                              currentlyFollowing: isFollowing,
+                            ),
                     child: Text(isFollowing ? t.following : t.follow),
                   ),
                   loading: () => const Center(child: AppleLoadingIndicator()),
-                  error: (_, _) => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -326,15 +325,16 @@ class _PublicProfileHeader extends ConsumerWidget {
                   foregroundColor: theme.colorScheme.onPrimaryContainer,
                 ),
                 onPressed: () async {
-                  final roomId = await ref.read(chatControllerProvider).getOrCreateRoom(
-                        profile.id,
-                        profile.displayName,
-                      );
+                  final roomId =
+                      await ref.read(chatControllerProvider).getOrCreateRoom(
+                            profile.id,
+                            profile.displayName,
+                          );
                   if (context.mounted) {
                     context.push(RouteNames.chatRoom, extra: {
                       'roomId': roomId,
                       'otherParticipantName': profile.displayName,
-                    });
+                    },);
                   }
                 },
                 icon: const Icon(CupertinoIcons.chat_bubble_fill),
@@ -371,11 +371,14 @@ class _PublicProfileDetails extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             children: [
               if (profile.location != null && profile.location!.isNotEmpty)
-                _InfoItem(icon: CupertinoIcons.location, text: profile.location!),
+                _InfoItem(
+                    icon: CupertinoIcons.location, text: profile.location!,),
               if (profile.website != null && profile.website!.isNotEmpty)
                 InkWell(
-                  onTap: () => launchUrl(Uri.parse(profile.website!), mode: LaunchMode.externalApplication),
-                  child: _InfoItem(icon: CupertinoIcons.link, text: profile.website!),
+                  onTap: () => launchUrl(Uri.parse(profile.website!),
+                      mode: LaunchMode.externalApplication,),
+                  child: _InfoItem(
+                      icon: CupertinoIcons.link, text: profile.website!,),
                 ),
             ],
           ),
@@ -464,37 +467,55 @@ class _PublicSocialChip extends StatelessWidget {
   String? _getUrl() {
     final clean = handle.startsWith('@') ? handle.substring(1) : handle;
     switch (type.toLowerCase()) {
-      case 'instagram': return 'https://instagram.com/$clean';
-      case 'tiktok': return 'https://tiktok.com/@$clean';
-      case 'youtube': return 'https://youtube.com/@$clean';
+      case 'instagram':
+        return 'https://instagram.com/$clean';
+      case 'tiktok':
+        return 'https://tiktok.com/@$clean';
+      case 'youtube':
+        return 'https://youtube.com/@$clean';
       case 'x':
-      case 'twitter': return 'https://x.com/$clean';
-      case 'threads': return 'https://threads.net/@$clean';
-      default: return null;
+      case 'twitter':
+        return 'https://x.com/$clean';
+      case 'threads':
+        return 'https://threads.net/@$clean';
+      default:
+        return null;
     }
   }
 
   IconData _getIcon() {
     switch (type.toLowerCase()) {
-      case 'instagram': return CupertinoIcons.camera;
-      case 'tiktok': return CupertinoIcons.music_note_2;
-      case 'youtube': return CupertinoIcons.play_circle;
+      case 'instagram':
+        return CupertinoIcons.camera;
+      case 'tiktok':
+        return CupertinoIcons.music_note_2;
+      case 'youtube':
+        return CupertinoIcons.play_circle;
       case 'x':
-      case 'twitter': return CupertinoIcons.at;
-      case 'threads': return CupertinoIcons.at_circle;
-      default: return CupertinoIcons.globe;
+      case 'twitter':
+        return CupertinoIcons.at;
+      case 'threads':
+        return CupertinoIcons.at_circle;
+      default:
+        return CupertinoIcons.globe;
     }
   }
 
   Color _getColor() {
     switch (type.toLowerCase()) {
-      case 'instagram': return Colors.purple;
-      case 'tiktok': return Colors.black;
-      case 'youtube': return Colors.red;
+      case 'instagram':
+        return Colors.purple;
+      case 'tiktok':
+        return Colors.black;
+      case 'youtube':
+        return Colors.red;
       case 'x':
-      case 'twitter': return Colors.black87;
-      case 'threads': return Colors.black;
-      default: return Colors.blue;
+      case 'twitter':
+        return Colors.black87;
+      case 'threads':
+        return Colors.black;
+      default:
+        return Colors.blue;
     }
   }
 }
@@ -540,7 +561,8 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical, color: theme.colorScheme.onSurfaceVariant, size: 20),
+      icon: Icon(CupertinoIcons.ellipsis_vertical,
+          color: theme.colorScheme.onSurfaceVariant, size: 20,),
       onSelected: (value) {
         if (value == 'save') {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
@@ -549,7 +571,10 @@ class _RecipeQuickMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(value: 'save', child: Text(recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection)),
+        PopupMenuItem(
+            value: 'save',
+            child: Text(
+                recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),

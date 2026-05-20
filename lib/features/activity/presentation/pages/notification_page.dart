@@ -12,6 +12,7 @@ import '../providers/notification_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/layout/app_empty_state.dart';
 
 class NotificationPage extends ConsumerWidget {
   const NotificationPage({super.key});
@@ -32,7 +33,8 @@ class NotificationPage extends ConsumerWidget {
             scrolledUnderElevation: 3.0,
             actions: [
               IconButton(
-                onPressed: () => ref.read(notificationControllerProvider).markAllAsRead(),
+                onPressed: () =>
+                    ref.read(notificationControllerProvider).markAllAsRead(),
                 icon: const Icon(CupertinoIcons.checkmark_circle, size: 22),
                 tooltip: 'Mark all as read',
               ),
@@ -46,22 +48,21 @@ class NotificationPage extends ConsumerWidget {
           notificationsAsync.when(
             data: (notifications) {
               if (notifications.isEmpty) {
-                return SliverFillRemaining(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(CupertinoIcons.bell_slash, size: 64, color: theme.colorScheme.outline),
-                        const SizedBox(height: AppSpacing.md),
-                        Text('No notifications yet', style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
+                return AppEmptyState(
+                  icon: CupertinoIcons.bell_slash,
+                  title: t.noNotificationsYet,
+                  message: t.noNotificationsYetMessage,
+                  useSliver: true,
                 );
               }
 
               final grouped = _groupNotifications(notifications, t);
-              final sections = [t.today, t.yesterday, t.lastWeek, t.longTimeAgo];
+              final sections = [
+                t.today,
+                t.yesterday,
+                t.lastWeek,
+                t.longTimeAgo,
+              ];
 
               return SliverPadding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -74,7 +75,9 @@ class NotificationPage extends ConsumerWidget {
                         if (grouped.containsKey(section)) {
                           items.add(
                             Padding(
-                              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.sm,
+                                  horizontal: AppSpacing.xs,),
                               child: Text(
                                 section,
                                 style: theme.textTheme.titleSmall?.copyWith(
@@ -85,12 +88,13 @@ class NotificationPage extends ConsumerWidget {
                             ),
                           );
                           for (final notification in grouped[section]!) {
-                            items.add(_NotificationTile(notification: notification));
+                            items.add(
+                                _NotificationTile(notification: notification),);
                           }
                           items.add(const SizedBox(height: AppSpacing.md));
                         }
                       }
-                      
+
                       if (index >= items.length) return null;
                       return items[index];
                     },
@@ -99,15 +103,18 @@ class NotificationPage extends ConsumerWidget {
                 ),
               );
             },
-            loading: () => const SliverFillRemaining(child: Center(child: AppleLoadingIndicator())),
-            error: (e, _) => SliverFillRemaining(child: Center(child: Text(e.toString()))),
+            loading: () => const SliverFillRemaining(
+                child: Center(child: AppleLoadingIndicator()),),
+            error: (e, _) =>
+                SliverFillRemaining(child: Center(child: Text(e.toString()))),
           ),
         ],
       ),
     );
   }
 
-  Map<String, List<UserNotification>> _groupNotifications(List<UserNotification> notifications, AppLocalizations t) {
+  Map<String, List<UserNotification>> _groupNotifications(
+      List<UserNotification> notifications, AppLocalizations t,) {
     final Map<String, List<UserNotification>> grouped = {};
     for (final n in notifications) {
       final label = _getDateLabel(n.timestamp, t);
@@ -137,7 +144,9 @@ class NotificationPage extends ConsumerWidget {
         title: const Text('Clear all notifications?'),
         content: const Text('This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),),
           TextButton(
             onPressed: () {
               ref.read(notificationControllerProvider).clearAll();
@@ -159,7 +168,9 @@ class _NotificationTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final userId = notification.metadata['userId'] as String?;
-    final profileAsync = userId != null ? ref.watch(userProfileProvider(userId)) : const AsyncValue.data(null);
+    final profileAsync = userId != null
+        ? ref.watch(userProfileProvider(userId))
+        : const AsyncValue.data(null);
 
     return Dismissible(
       key: Key(notification.id),
@@ -170,27 +181,37 @@ class _NotificationTile extends ConsumerWidget {
         color: theme.colorScheme.error,
         child: const Icon(CupertinoIcons.trash, color: Colors.white),
       ),
-      onDismissed: (_) => ref.read(notificationControllerProvider).deleteNotification(notification.id),
+      onDismissed: (_) => ref
+          .read(notificationControllerProvider)
+          .deleteNotification(notification.id),
       child: Card(
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
         elevation: 0,
-        color: notification.isRead ? theme.cardColor : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+        color: notification.isRead
+            ? theme.cardColor
+            : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           side: BorderSide(
-            color: notification.isRead ? theme.colorScheme.outlineVariant : theme.colorScheme.primary.withValues(alpha: 0.2),
+            color: notification.isRead
+                ? theme.colorScheme.outlineVariant
+                : theme.colorScheme.primary.withValues(alpha: 0.2),
           ),
         ),
         child: ListTile(
           onTap: () {
-            ref.read(notificationControllerProvider).markAsRead(notification.id);
+            ref
+                .read(notificationControllerProvider)
+                .markAsRead(notification.id);
             _handleNotificationNavigation(context, notification);
           },
-          leading: _buildIcon(notification.type, theme, notification.metadata, profileAsync.value?.avatarUrl),
+          leading: _buildIcon(notification.type, theme, notification.metadata,
+              profileAsync.value?.avatarUrl,),
           title: Text(
             notification.title,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
+              fontWeight:
+                  notification.isRead ? FontWeight.normal : FontWeight.bold,
             ),
           ),
           subtitle: Column(
@@ -200,7 +221,8 @@ class _NotificationTile extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 _formatTime(notification.timestamp),
-                style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10, color: theme.colorScheme.onSurfaceVariant,),
               ),
             ],
           ),
@@ -219,7 +241,8 @@ class _NotificationTile extends ConsumerWidget {
     );
   }
 
-  void _handleNotificationNavigation(BuildContext context, UserNotification notification) {
+  void _handleNotificationNavigation(
+      BuildContext context, UserNotification notification,) {
     final metadata = notification.metadata;
     final recipeId = metadata['recipeId'] as String?;
     final userId = metadata['userId'] as String?;
@@ -231,7 +254,8 @@ class _NotificationTile extends ConsumerWidget {
     }
   }
 
-  Widget _buildIcon(NotificationType type, ThemeData theme, Map<String, dynamic>? metadata, String? currentAvatarUrl) {
+  Widget _buildIcon(NotificationType type, ThemeData theme,
+      Map<String, dynamic>? metadata, String? currentAvatarUrl,) {
     final avatarUrl = currentAvatarUrl ?? metadata?['avatarUrl'] as String?;
     if (avatarUrl != null) {
       return UserAvatar(url: avatarUrl, radius: 20);

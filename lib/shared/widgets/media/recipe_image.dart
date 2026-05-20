@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:web/web.dart' as web;
+
+import 'package:bumbu/shared/widgets/media/recipe_image_web.dart' if (dart.library.io) 'package:bumbu/shared/widgets/media/recipe_image_stub.dart' as web_image;
 
 import '../../../app/theme/tokens/app_radius.dart';
 import '../loading/loading_widgets.dart';
@@ -76,21 +76,11 @@ class RecipeImage extends StatelessWidget {
         },
       );
     } else if (kIsWeb && url!.startsWith('http')) {
-      // Professional fix for EncodingError/CORS on Chrome: Use native <img> tag
-      final viewId = 'img-${url.hashCode}';
-      ui_web.platformViewRegistry.registerViewFactory(viewId, (int id) {
-        final img = web.HTMLImageElement()
-          ..src = url!
-          ..style.width = '100%'
-          ..style.height = '100%'
-          ..style.objectFit = fit == BoxFit.cover ? 'cover' : 'contain';
-        return img;
-      });
-
-      content = SizedBox(
+      content = web_image.WebRecipeImage(
+        url: url!,
         width: width,
         height: height,
-        child: HtmlElementView(viewType: viewId),
+        fit: fit,
       );
     } else {
       content = CachedNetworkImage(

@@ -107,21 +107,24 @@ class AppDecorations {
   static BoxDecoration probabilistic(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      color: isDark ? AppColors.surfaceAltDark.withValues(alpha: 0.5) : AppColors.surfaceAlt.withValues(alpha: 0.5),
+      color: isDark
+          ? AppColors.surfaceAltDark.withValues(alpha: 0.5)
+          : AppColors.surfaceAlt.withValues(alpha: 0.5),
       borderRadius: AppRadius.cardRadius,
       border: Border.all(
         color: AppColors.probabilisticBorder,
         width: 1,
-        style: BorderStyle.solid, // Note: Flutter doesn't natively support dashed borders in BoxDecoration easily without a custom painter
+        style: BorderStyle
+            .solid, // Note: Flutter doesn't natively support dashed borders in BoxDecoration easily without a custom painter
       ),
     );
   }
 
   // ── Order Status Badge ────────────────────────────────────────────────────
   static BoxDecoration statusBadge(Color color) => BoxDecoration(
-    color: color.withValues(alpha: 0.12),
-    borderRadius: AppRadius.pillRadius,
-  );
+        color: color.withValues(alpha: 0.12),
+        borderRadius: AppRadius.pillRadius,
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

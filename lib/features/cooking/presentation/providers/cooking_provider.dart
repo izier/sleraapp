@@ -274,7 +274,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .collection('users')
         .doc(user.id)
         .collection('active_cooking_sessions')
-        .doc(recipeId));
+        .doc(recipeId),);
 
     // 2. Remove from plans
     final planDoc = FirebaseFirestore.instance
@@ -527,7 +527,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .collection('users')
         .doc(user.id)
         .collection('active_cooking_sessions')
-        .doc(recipeId));
+        .doc(recipeId),);
 
     final planDoc = FirebaseFirestore.instance
         .collection('users')

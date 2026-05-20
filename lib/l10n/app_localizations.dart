@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,7 +84,8 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -1268,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Add items manually or seed a simple essentials list for the next cook.'**
+  /// **'Build your list from recipe ingredients, add items manually, or seed a simple essentials list for the next cook.'**
   String get shoppingEmptyMessage;
 
   /// No description provided for @shoppingAddEssentials.
@@ -1516,6 +1519,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scanning is coming soon'**
   String get pantryScanComingSoon;
+
+  /// No description provided for @pantryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock your pantry'**
+  String get pantryEmptyTitle;
+
+  /// No description provided for @pantryEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ingredients you keep at home so Bumbu can track what is ready, what might be low, and what belongs on your shopping list.'**
+  String get pantryEmptyMessage;
 
   /// No description provided for @pantryEmptyInStock.
   ///
@@ -1865,11 +1880,23 @@ abstract class AppLocalizations {
   /// **'No plans yet'**
   String get noPlansYet;
 
+  /// No description provided for @noPlansYetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan recipes you want to cook soon and Bumbu will keep them organized by active cooking, ASAP, and planned meals.'**
+  String get noPlansYetMessage;
+
   /// No description provided for @noHistoryYet.
   ///
   /// In en, this message translates to:
   /// **'No history yet'**
   String get noHistoryYet;
+
+  /// No description provided for @noHistoryYetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed shopping trips and cooking sessions will appear here, so you can revisit what you bought or cooked before.'**
+  String get noHistoryYetMessage;
 
   /// No description provided for @customServings.
   ///
@@ -2765,6 +2792,12 @@ abstract class AppLocalizations {
   /// **'No messages yet.'**
   String get chatNoMessagesYet;
 
+  /// No description provided for @chatNoMessagesYetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation with another cook to share recipes, photos, and meal ideas in one place.'**
+  String get chatNoMessagesYetMessage;
+
   /// No description provided for @chatStartConversation.
   ///
   /// In en, this message translates to:
@@ -2804,7 +2837,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatSearchMessagesHint.
   ///
   /// In en, this message translates to:
-  /// **'Search this chat...'**
+  /// **'Search for messages...'**
   String get chatSearchMessagesHint;
 
   /// No description provided for @chatNoMessagesFound.
@@ -3053,6 +3086,12 @@ abstract class AppLocalizations {
   /// **'No notifications yet'**
   String get noNotificationsYet;
 
+  /// No description provided for @noNotificationsYetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes, comments, follows, chat updates, and cooking reminders will show up here when there is something new.'**
+  String get noNotificationsYetMessage;
+
   /// No description provided for @clearAllNotificationsTitle.
   ///
   /// In en, this message translates to:
@@ -3078,7 +3117,8 @@ abstract class AppLocalizations {
   String get loadingImportStatus;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -3087,25 +3127,25 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

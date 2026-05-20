@@ -1,3 +1,4 @@
+import '../../../../shared/utils/number_utils.dart';
 import '../../domain/entities/ingredient.dart';
 
 class IngredientModel extends Ingredient {
@@ -15,7 +16,7 @@ class IngredientModel extends Ingredient {
       id: map['id'] ?? '',
       name: map['name'] ?? '',
       displayName: map['displayName'] ?? '',
-      quantity: (map['quantity'] ?? 0).toDouble(),
+      quantity: NumberUtils.safeParseDouble(map['quantity']),
       unit: map['unit'] ?? '',
       note: map['note'] as String?,
     );

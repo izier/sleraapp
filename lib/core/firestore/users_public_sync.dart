@@ -31,7 +31,7 @@ class UsersPublicSync {
       'website': website,
       'socialLinks': socialLinks,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    }, SetOptions(merge: true),);
   }
 
   static Future<void> mergeFields({
@@ -55,6 +55,6 @@ class UsersPublicSync {
       'website': website,
       'socialLinks': socialLinks,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    }, SetOptions(merge: true),);
   }
 }

@@ -21,7 +21,7 @@ class IngredientAnalyzer {
       'turkey', 'duck', 'scallop', 'mussel', 'crab', 'lobster', 'tofu', 'tempeh',
       'seitan', 'legume', 'lentil', 'chickpea', 'bean',
       'ayam', 'daging', 'sapi', 'ikan', 'telur', 'udang', 'kambing', 'bebek',
-      'kepiting', 'cumi', 'tahu', 'tempe', 'kacang'
+      'kepiting', 'cumi', 'tahu', 'tempe', 'kacang',
     ])) {
       return const IngredientAnalysis(
         category: 'Protein',
@@ -39,7 +39,7 @@ class IngredientAnalyzer {
       'cauliflower', 'eggplant', 'zucchini', 'mushroom', 'avocado', 'mango',
       'pineapple', 'grape', 'watermelon', 'melon', 'pear', 'peach', 'plum',
       'bawang', 'tomat', 'wortel', 'bayam', 'jeruk', 'cabai', 'jahe', 'sayur',
-      'kentang', 'timun', 'terong', 'jamur', 'mangga', 'nanas', 'anggur', 'semangka'
+      'kentang', 'timun', 'terong', 'jamur', 'mangga', 'nanas', 'anggur', 'semangka',
     ])) {
       return const IngredientAnalysis(
         category: 'Produce',
@@ -53,7 +53,7 @@ class IngredientAnalyzer {
       'milk', 'cheese', 'yogurt', 'butter', 'cream', 'sour cream', 'mayonnaise',
       'parmesan', 'mozzarella', 'cheddar', 'feta', 'ricotta', 'margarine',
       'almond milk', 'soy milk', 'oat milk', 'coconut milk', 'tofu', 'tempeh',
-      'susu', 'keju', 'mentega', 'krim', 'mayones', 'margarin', 'tahu', 'tempe', 'santan'
+      'susu', 'keju', 'mentega', 'krim', 'mayones', 'margarin', 'tahu', 'tempe', 'santan',
     ])) {
       return const IngredientAnalysis(
         category: 'Dairy',
@@ -69,7 +69,7 @@ class IngredientAnalyzer {
       'oat', 'quinoa', 'couscous', 'bread', 'tortilla', 'cracker', 'chip',
       'nut', 'seed', 'almond', 'walnut', 'cashew',
       'beras', 'tepung', 'gula', 'garam', 'minyak', 'cuka', 'madu', 'mie', 
-      'gandum', 'jagung', 'roti', 'kerupuk', 'kacang', 'kecap', 'saus'
+      'gandum', 'jagung', 'roti', 'kerupuk', 'kacang', 'kecap', 'saus',
     ])) {
       return const IngredientAnalysis(
         category: 'Pantry',
@@ -84,7 +84,7 @@ class IngredientAnalyzer {
       'paprika', 'turmeric', 'coriander', 'cardamom', 'clove', 'nutmeg', 
       'star anise', 'vanilla', 'yeast', 'baking soda', 'baking powder',
       'kunyit', 'ketumbar', 'cengkeh', 'pala', 'lengkuas', 'jahe', 'kemiri', 
-      'terasi', 'penyedap', 'garam', 'merica', 'ketumbar', 'jinten', 'kayu manis'
+      'terasi', 'penyedap', 'garam', 'merica', 'ketumbar', 'jinten', 'kayu manis',
     ])) {
       return const IngredientAnalysis(
         category: 'Pantry',
@@ -96,7 +96,7 @@ class IngredientAnalyzer {
     // 6. Beverages
     if (_matches(lower, [
       'coffee', 'tea', 'juice', 'soda', 'water', 'wine', 'beer', 'syrup',
-      'kopi', 'teh', 'jus', 'air', 'sirup'
+      'kopi', 'teh', 'jus', 'air', 'sirup',
     ])) {
       return const IngredientAnalysis(
         category: 'Beverages',
@@ -107,7 +107,7 @@ class IngredientAnalyzer {
 
     // 5. Frozen
     if (_matches(lower, [
-      'frozen', 'ice cream', 'nugget', 'sausage', 'baso', 'bakso'
+      'frozen', 'ice cream', 'nugget', 'sausage', 'baso', 'bakso',
     ])) {
       return const IngredientAnalysis(
         category: 'Frozen',

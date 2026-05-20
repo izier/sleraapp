@@ -181,7 +181,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.08,
+    letterSpacing: -0.23,
     height: 1.385, // 18 / 13
   );
 
@@ -189,7 +189,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.08,
+    letterSpacing: -0.23,
     height: 1.385,
   );
 
@@ -199,7 +199,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.00,
+    letterSpacing: -0.23,
     height: 1.333, // 16 / 12
   );
 
@@ -207,7 +207,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 12,
     fontWeight: FontWeight.w500,
-    letterSpacing: 0.00,
+    letterSpacing: -0.23,
     height: 1.333,
   );
 
@@ -218,7 +218,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.07,
+    letterSpacing: -0.23,
     height: 1.182, // 13 / 11
   );
 
@@ -226,7 +226,7 @@ class AppTypography {
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.07,
+    letterSpacing: -0.23,
     height: 1.182,
   );
 

@@ -27,7 +27,8 @@ class UserProfile {
       bio: map['bio']?.toString() ?? '',
       location: map['location']?.toString(),
       website: map['website']?.toString(),
-      socialLinks: (map['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
+      socialLinks:
+          (map['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
     );
   }
   final String id;

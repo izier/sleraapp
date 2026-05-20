@@ -62,9 +62,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     if (!_seededFields && user != null) {
       _seededFields = true;
       _usernameController.text = user.username;
-      _displayNameController.text = user.displayName.isNotEmpty
-          ? user.displayName
-          : user.username;
+      _displayNameController.text =
+          user.displayName.isNotEmpty ? user.displayName : user.username;
       _bioController.text = user.bio ?? '';
       _locationController.text = user.location ?? '';
       _websiteController.text = user.website ?? '';
@@ -111,7 +110,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               if (!user.emailVerified)
                 TextButton(
                   onPressed: () {
-                    ref.read(signInStateProvider.notifier).sendEmailVerification();
+                    ref
+                        .read(signInStateProvider.notifier)
+                        .sendEmailVerification();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(t.verificationEmailSent)),
                     );
@@ -119,7 +120,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   child: Text(t.verifyEmail),
                 ),
               TextButton(
-                onPressed: _saving ? null : () => _save(context, user.id, user.avatarUrl),
+                onPressed: _saving
+                    ? null
+                    : () => _save(context, user.id, user.avatarUrl),
                 child: Text(t.save),
               ),
             ],
@@ -136,7 +139,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 Center(
                   child: Stack(
                     children: [
-                      UserAvatar(url: _localAvatarPath ?? user.avatarUrl, radius: 50),
+                      UserAvatar(
+                          url: _localAvatarPath ?? user.avatarUrl, radius: 50,),
                       Positioned(
                         bottom: 0,
                         right: 0,
@@ -206,7 +210,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text(t.socialLinks, style: Theme.of(context).textTheme.titleSmall),
+                Text(t.socialLinks,
+                    style: Theme.of(context).textTheme.titleSmall,),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _instagramController,
@@ -250,7 +255,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     }
   }
 
-  Future<void> _save(BuildContext context, String uid, String? currentAvatarUrl) async {
+  Future<void> _save(
+      BuildContext context, String uid, String? currentAvatarUrl,) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final username = _usernameController.text.trim().toLowerCase();
@@ -282,9 +288,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       String? avatarUrl = currentAvatarUrl;
       if (_localAvatarPath != null) {
         avatarUrl = await ref.read(storageServiceProvider).uploadAvatar(
-          userId: uid,
-          filePath: _localAvatarPath!,
-        );
+              userId: uid,
+              filePath: _localAvatarPath!,
+            );
       }
 
       final resolvedDisplay = displayName.isEmpty ? username : displayName;
@@ -292,9 +298,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       final location = _locationController.text.trim();
       final website = _websiteController.text.trim();
       final socialLinks = {
-        if (_instagramController.text.isNotEmpty) 'instagram': _instagramController.text.trim(),
-        if (_tiktokController.text.isNotEmpty) 'tiktok': _tiktokController.text.trim(),
-        if (_youtubeController.text.isNotEmpty) 'youtube': _youtubeController.text.trim(),
+        if (_instagramController.text.isNotEmpty)
+          'instagram': _instagramController.text.trim(),
+        if (_tiktokController.text.isNotEmpty)
+          'tiktok': _tiktokController.text.trim(),
+        if (_youtubeController.text.isNotEmpty)
+          'youtube': _youtubeController.text.trim(),
       };
 
       final updateMap = {
@@ -307,7 +316,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         'socialLinks': socialLinks,
       };
 
-      await FirebaseFirestore.instance.collection('users').doc(uid).update(updateMap);
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .update(updateMap);
 
       final authUser = FirebaseAuth.instance.currentUser;
       if (authUser != null) {

@@ -32,7 +32,7 @@ class _CookingTimerState extends ConsumerState<CookingTimer> {
         timer: timer, 
         t: t,
         isAlarmActive: session.alarmActive,
-      )).toList(),
+      ),).toList(),
     );
   }
 }

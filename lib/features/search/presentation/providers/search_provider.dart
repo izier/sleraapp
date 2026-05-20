@@ -46,8 +46,8 @@ final filteredUsersProvider = Provider<AsyncValue<List<UserProfile>>>((ref) {
   return profilesAsync.whenData((profiles) {
     if (query.isEmpty) return [];
     return profiles.where((profile) {
-      final haystack = '${profile.username} ${profile.displayName}'
-          .toLowerCase();
+      final haystack =
+          '${profile.username} ${profile.displayName}'.toLowerCase();
       return haystack.contains(query);
     }).toList();
   });
@@ -70,53 +70,58 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
       .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
       .toList();
 
-  final personalization = personalizationAsync.asData?.value ?? UserPersonalization.empty();
+  final personalization =
+      personalizationAsync.asData?.value ?? UserPersonalization.empty();
 
   // Filter and score recipes based on personalization
-  final scoredRecipes = allRecipes.map((recipe) {
-    var score = 0.0;
-    var isFiltered = false;
+  final scoredRecipes = allRecipes
+      .map((recipe) {
+        var score = 0.0;
+        var isFiltered = false;
 
-    final title = recipe.title.toLowerCase();
-    final description = recipe.description.toLowerCase();
-    final ingredients = recipe.ingredients.map((e) => e.name.toLowerCase()).join(' ');
-    final haystack = '$title $description $ingredients';
+        final title = recipe.title.toLowerCase();
+        final description = recipe.description.toLowerCase();
+        final ingredients =
+            recipe.ingredients.map((e) => e.name.toLowerCase()).join(' ');
+        final haystack = '$title $description $ingredients';
 
-    // Check for allergens and prohibitions (Filtering)
-    for (final allergy in personalization.allergies) {
-      if (haystack.contains(allergy.toLowerCase())) {
-        isFiltered = true;
-        break;
-      }
-    }
-
-    if (!isFiltered) {
-      for (final prohibition in personalization.foodProhibitions) {
-        if (haystack.contains(prohibition.toLowerCase())) {
-          isFiltered = true;
-          break;
+        // Check for allergens and prohibitions (Filtering)
+        for (final allergy in personalization.allergies) {
+          if (haystack.contains(allergy.toLowerCase())) {
+            isFiltered = true;
+            break;
+          }
         }
-      }
-    }
 
-    if (isFiltered) return (recipe: recipe, score: -1.0);
+        if (!isFiltered) {
+          for (final prohibition in personalization.foodProhibitions) {
+            if (haystack.contains(prohibition.toLowerCase())) {
+              isFiltered = true;
+              break;
+            }
+          }
+        }
 
-    // Scoring based on cuisine preferences
-    for (final cuisine in personalization.cuisinePreferences) {
-      if (haystack.contains(cuisine.toLowerCase())) {
-        score += 10.0;
-      }
-    }
+        if (isFiltered) return (recipe: recipe, score: -1.0);
 
-    // Keyword match score (basic relevance)
-    if (query.isNotEmpty) {
-      if (title.contains(query)) score += 5.0;
-      if (description.contains(query)) score += 2.0;
-      if (ingredients.contains(query)) score += 1.0;
-    }
+        // Scoring based on cuisine preferences
+        for (final cuisine in personalization.cuisinePreferences) {
+          if (haystack.contains(cuisine.toLowerCase())) {
+            score += 10.0;
+          }
+        }
 
-    return (recipe: recipe, score: score);
-  }).where((r) => r.score >= 0).toList();
+        // Keyword match score (basic relevance)
+        if (query.isNotEmpty) {
+          if (title.contains(query)) score += 5.0;
+          if (description.contains(query)) score += 2.0;
+          if (ingredients.contains(query)) score += 1.0;
+        }
+
+        return (recipe: recipe, score: score);
+      })
+      .where((r) => r.score >= 0)
+      .toList();
 
   // Sort by score descending
   scoredRecipes.sort((a, b) => b.score.compareTo(a.score));

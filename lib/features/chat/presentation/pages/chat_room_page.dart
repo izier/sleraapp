@@ -21,7 +21,8 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../../domain/entities/chat_message.dart';
 
-final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>((ref) => {});
+final chatSelectedMessageIdsProvider =
+    StateProvider.autoDispose<Set<String>>((ref) => {});
 
 class ChatRoomPage extends ConsumerStatefulWidget {
   const ChatRoomPage({
@@ -81,7 +82,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final currentUser = ref.watch(authStateProvider).value;
     final t = AppLocalizations.of(context)!;
     final messagesAsync = ref.watch(chatMessagesProvider(widget.roomId));
-    
+
     final selectedIds = ref.watch(chatSelectedMessageIdsProvider);
     final isSelectionMode = selectedIds.isNotEmpty;
 
@@ -94,14 +95,17 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         leading: isSelectionMode
             ? IconButton(
                 icon: const Icon(CupertinoIcons.xmark),
-                onPressed: () => ref.read(chatSelectedMessageIdsProvider.notifier).state = {},
+                onPressed: () => ref
+                    .read(chatSelectedMessageIdsProvider.notifier)
+                    .state = {},
               )
             : IconButton(
                 icon: const Icon(CupertinoIcons.back),
                 onPressed: () => context.pop(),
               ),
         title: isSelectionMode
-            ? Text(t.chatSelected(selectedIds.length), style: AppTypography.headline)
+            ? Text(t.chatSelected(selectedIds.length),
+                style: AppTypography.headline,)
             : InkWell(
                 onTap: () {
                   if (widget.otherParticipantId != null) {
@@ -112,7 +116,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 },
                 child: Row(
                   children: [
-                    UserAvatar(url: otherProfileAsync.value?.avatarUrl, radius: 16),
+                    UserAvatar(
+                        url: otherProfileAsync.value?.avatarUrl, radius: 16,),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
@@ -192,7 +197,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   Future<void> _deleteSelected(WidgetRef ref) async {
     final ids = ref.read(chatSelectedMessageIdsProvider);
     final messagesAsync = ref.read(chatMessagesProvider(widget.roomId));
-    
+
     final messages = messagesAsync.value ?? [];
     final controller = ref.read(chatControllerProvider);
 
@@ -331,16 +336,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
     setState(() => _isUploadingAttachment = true);
     try {
-      final url = await ref
-          .read(storageServiceProvider)
-          .uploadChatImage(
+      final url = await ref.read(storageServiceProvider).uploadChatImage(
             userId: user.id,
             roomId: widget.roomId,
             filePath: picked.path,
           );
-      await ref
-          .read(chatControllerProvider)
-          .sendMessage(
+      await ref.read(chatControllerProvider).sendMessage(
             roomId: widget.roomId,
             text: t.chatPhotoMessage,
             type: 'image',
@@ -373,11 +374,13 @@ class _ChatSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = isDestructive ? theme.colorScheme.error : theme.colorScheme.primary;
+    final color =
+        isDestructive ? theme.colorScheme.error : theme.colorScheme.primary;
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),),
       leading: CircleAvatar(
         radius: 18,
         backgroundColor: color.withValues(alpha: 0.1),
@@ -451,7 +454,8 @@ class _ChatBubble extends ConsumerStatefulWidget {
   ConsumerState<_ChatBubble> createState() => _ChatBubbleState();
 }
 
-class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProviderStateMixin {
+class _ChatBubbleState extends ConsumerState<_ChatBubble>
+    with SingleTickerProviderStateMixin {
   late AnimationController _highlightController;
 
   @override
@@ -492,7 +496,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isSending = ref.watch(sendingMessageIdsProvider).contains(widget.message.id);
+    final isSending =
+        ref.watch(sendingMessageIdsProvider).contains(widget.message.id);
     final isDark = theme.brightness == Brightness.dark;
     final isLongMessage =
         widget.message.text.length > 42 || widget.message.text.contains('\n');
@@ -502,9 +507,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
       child: InkWell(
         onTap: widget.selectionMode ? () => _toggleSelection(ref) : null,
         child: Row(
-          mainAxisAlignment: widget.isMe
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
+          mainAxisAlignment:
+              widget.isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (widget.selectionMode) ...[
@@ -533,7 +537,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
             ],
             Flexible(
               child: GestureDetector(
-                onLongPress: widget.selectionMode ? null : () => _showMessageActions(context, ref),
+                onLongPress: widget.selectionMode
+                    ? null
+                    : () => _showMessageActions(context, ref),
                 child: AnimatedBuilder(
                   animation: _highlightController,
                   builder: (context, child) {
@@ -543,18 +549,20 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: widget.isSelected 
+                        color: widget.isSelected
                             ? theme.colorScheme.primary.withValues(alpha: 0.1)
                             : (widget.isMe
                                 ? (isDark
-                                      ? theme.colorScheme.primaryContainer.withValues(
-                                          alpha: 0.8,
-                                        )
-                                      : theme.colorScheme.primaryContainer)
+                                    ? theme.colorScheme.primaryContainer
+                                        .withValues(
+                                        alpha: 0.8,
+                                      )
+                                    : theme.colorScheme.primaryContainer)
                                 : (isDark
-                                      ? theme.colorScheme.surfaceContainerHighest
-                                            .withValues(alpha: 0.8)
-                                      : theme.colorScheme.surfaceContainerHighest)),
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                        .withValues(alpha: 0.8)
+                                    : theme
+                                        .colorScheme.surfaceContainerHighest)),
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(16),
                           topRight: const Radius.circular(16),
@@ -599,7 +607,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Flexible(child: _MessageBody(message: widget.message)),
+                            Flexible(
+                                child: _MessageBody(message: widget.message),),
                             const SizedBox(width: 8),
                             _MessageMeta(
                               time: _formatTime(widget.message.timestamp),
@@ -687,9 +696,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
             isDestructive: true,
             onTap: () async {
               Navigator.pop(context);
-              await ref
-                  .read(chatControllerProvider)
-                  .deleteMessage(roomId: widget.roomId, message: widget.message);
+              await ref.read(chatControllerProvider).deleteMessage(
+                  roomId: widget.roomId, message: widget.message,);
             },
           ),
           if (widget.isMe)
@@ -702,9 +710,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble> with SingleTickerProvi
                 // For "Everyone", we delete it for real from Firestore.
                 // "Delete for Me" would usually just hide it locally (needs schema update).
                 // For now, Bumbu's current delete logic is "Everyone" if sent by me.
-                await ref
-                    .read(chatControllerProvider)
-                    .deleteMessage(roomId: widget.roomId, message: widget.message);
+                await ref.read(chatControllerProvider).deleteMessage(
+                    roomId: widget.roomId, message: widget.message,);
               },
             ),
         ],
@@ -747,8 +754,8 @@ class _MessageMeta extends StatelessWidget {
             isSending
                 ? CupertinoIcons.clock
                 : (isRead
-                      ? CupertinoIcons.check_mark_circled_solid
-                      : CupertinoIcons.check_mark),
+                    ? CupertinoIcons.check_mark_circled_solid
+                    : CupertinoIcons.check_mark),
             size: 12,
             color: isRead ? theme.colorScheme.primary : muted,
           ),
@@ -854,7 +861,7 @@ class _MessageInput extends StatelessWidget {
           borderRadius: BorderRadius.circular(28),
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -869,8 +876,10 @@ class _MessageInput extends StatelessWidget {
                 controller: controller,
                 style: AppTypography.subheadline,
                 decoration: InputDecoration(
+                  fillColor: Colors.transparent,
                   hintText: t.chatMessageHint,
-                  hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  hintStyle: AppTypography.subheadline
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,

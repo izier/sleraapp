@@ -54,8 +54,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final isSplash = location == RouteNames.splash;
       final isLanding = location == RouteNames.landing;
-      final isAuth =
-          location.startsWith(RouteNames.auth) ||
+      final isAuth = location.startsWith(RouteNames.auth) ||
           location == RouteNames.forgotPassword ||
           location == RouteNames.verifyEmail;
 
@@ -156,9 +155,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile/:userId',
         builder: (context, state) {
           final userId = state.pathParameters['userId']!;
-          final profile = state.extra is UserProfile
-              ? state.extra as UserProfile
-              : null;
+          final profile =
+              state.extra is UserProfile ? state.extra as UserProfile : null;
           return UserProfileDetailPage(userId: userId, profile: profile);
         },
       ),
@@ -284,6 +282,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(Ref ref) {
-    ref.listen(authStateProvider, (_, _) => notifyListeners());
+    ref.listen(authStateProvider, (_, __) => notifyListeners());
   }
 }

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../shared/utils/number_utils.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
@@ -36,7 +37,8 @@ class RecipeModel extends Recipe {
     super.variations = const {},
   });
 
-  factory RecipeModel.fromMap(String id, Map<String, dynamic> map, {String? currentUserId}) {
+  factory RecipeModel.fromMap(String id, Map<String, dynamic> map,
+      {String? currentUserId,}) {
     final likes = (map['likes'] as Map? ?? {});
     final saves = (map['saves'] as Map? ?? {});
     final plans = (map['plans'] as Map? ?? {});
@@ -53,7 +55,7 @@ class RecipeModel extends Recipe {
           .toList(),
       authorId: map['authorId'] ?? '',
       createdAt: _dateTimeFromMap(map['createdAt']),
-      servings: (map['servings'] as num?)?.toInt() ?? 1,
+      servings: NumberUtils.safeParseInt(map['servings'], defaultValue: 1),
       sourceType: map['sourceType'] ?? 'manual',
       sourceUrl: map['sourceUrl'],
       sourceAuthor: map['sourceAuthor'],
@@ -69,14 +71,17 @@ class RecipeModel extends Recipe {
       thumbnailUrl: map['thumbnailUrl'],
       notes: map['notes'],
       portionSize: map['portionSize'],
-      likesCount: (map['likesCount'] as num?)?.toInt() ?? 0,
-      commentsCount: (map['commentsCount'] as num?)?.toInt() ?? 0,
+      likesCount: NumberUtils.safeParseInt(map['likesCount']),
+      commentsCount: NumberUtils.safeParseInt(map['commentsCount']),
       isLikedByMe: currentUserId != null && likes[currentUserId] == true,
       isSavedByMe: currentUserId != null && saves[currentUserId] == true,
       isPlanned: currentUserId != null && plans[currentUserId] == true,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
       variations: (map['variations'] as Map<String, dynamic>? ?? {}).map(
-        (key, value) => MapEntry(key, RecipeModel.fromMap('${id}_var_$key', value as Map<String, dynamic>, currentUserId: currentUserId)),
+        (key, value) => MapEntry(
+            key,
+            RecipeModel.fromMap('${id}_var_$key', value as Map<String, dynamic>,
+                currentUserId: currentUserId,),),
       ),
     );
   }

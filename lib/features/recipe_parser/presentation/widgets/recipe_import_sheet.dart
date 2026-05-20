@@ -77,14 +77,12 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
             orElse: () => false,
           ),
           onParsed: (input) {
-            ref
-                .read(recipeParserControllerProvider.notifier)
-                .parse(
-              input,
-              locale: Localizations.localeOf(
-                context,
-              ).languageCode,
-            );
+            ref.read(recipeParserControllerProvider.notifier).parse(
+                  input,
+                  locale: Localizations.localeOf(
+                    context,
+                  ).languageCode,
+                );
           },
         ),
         const SizedBox(height: AppSpacing.md),
@@ -104,12 +102,12 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
         state.maybeWhen(
           data: (job) => job?.parsedRecipe != null
               ? Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.lg),
-            child: _ParsedRecipePreview(
-              recipe: job!.parsedRecipe!,
-              reusedExistingRecipe: job.reusedExistingRecipe,
-            ),
-          )
+                  padding: const EdgeInsets.only(top: AppSpacing.lg),
+                  child: _ParsedRecipePreview(
+                    recipe: job!.parsedRecipe!,
+                    reusedExistingRecipe: job.reusedExistingRecipe,
+                  ),
+                )
               : const SizedBox.shrink(),
           orElse: () => const SizedBox.shrink(),
         ),
@@ -356,40 +354,42 @@ class _ParsedRecipePreview extends ConsumerWidget {
               onPressed: isSaving
                   ? null
                   : () async {
-                if (reusedExistingRecipe) {
-                  Navigator.of(context).pop();
-                  context.push(RouteNames.recipeDetailPath(recipe.id));
-                  return;
-                }
+                      if (reusedExistingRecipe) {
+                        Navigator.of(context).pop();
+                        context.push(RouteNames.recipeDetailPath(recipe.id));
+                        return;
+                      }
 
-                final id = await ref
-                    .read(recipeControllerProvider.notifier)
-                    .create(recipe);
-                if (!context.mounted) return;
-                if (id == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(t.errorSomethingWentWrong)),
-                  );
-                  return;
-                }
+                      final id = await ref
+                          .read(recipeControllerProvider.notifier)
+                          .create(recipe);
+                      if (!context.mounted) return;
+                      if (id == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(t.errorSomethingWentWrong)),
+                        );
+                        return;
+                      }
 
-                // Reset the parser state after successful save
-                await ref.read(recipeParserControllerProvider.notifier).reset();
-                if (!context.mounted) return;
+                      // Reset the parser state after successful save
+                      await ref
+                          .read(recipeParserControllerProvider.notifier)
+                          .reset();
+                      if (!context.mounted) return;
 
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(t.recipeImported)));
-                context.push(RouteNames.recipeDetailPath(id));
-              },
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(t.recipeImported)));
+                      context.push(RouteNames.recipeDetailPath(id));
+                    },
               icon: isSaving
                   ? const AppleLoadingIndicator(size: 18, strokeWidth: 2)
                   : Icon(
-                reusedExistingRecipe
-                    ? CupertinoIcons.arrow_right_circle
-                    : CupertinoIcons.cloud_download,
-              ),
+                      reusedExistingRecipe
+                          ? CupertinoIcons.arrow_right_circle
+                          : CupertinoIcons.cloud_download,
+                    ),
               label: Text(
                 reusedExistingRecipe ? t.openRecipe : t.importToCommunity,
               ),
