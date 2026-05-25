@@ -7,6 +7,7 @@ import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../../shared/utils/allergen_dictionary.dart';
 
 /// Current search query - using StateProvider (Legacy)
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -87,7 +88,7 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
 
         // Check for allergens and prohibitions (Filtering)
         for (final allergy in personalization.allergies) {
-          if (haystack.contains(allergy.toLowerCase())) {
+          if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
             isFiltered = true;
             break;
           }
@@ -95,7 +96,7 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
 
         if (!isFiltered) {
           for (final prohibition in personalization.foodProhibitions) {
-            if (haystack.contains(prohibition.toLowerCase())) {
+            if (AllergenDictionary.matchesProhibition(prohibition, haystack)) {
               isFiltered = true;
               break;
             }

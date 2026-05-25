@@ -218,12 +218,12 @@ ThemeData get appLightTheme {
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(8),
         shadowColor:
-            WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.15)),
+        WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.15)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-                color: AppColors.dividerLight.withValues(alpha: 0.5),),
+              color: AppColors.dividerLight.withValues(alpha: 0.5),),
           ),
         ),
       ),
@@ -231,7 +231,7 @@ ThemeData get appLightTheme {
         filled: true,
         fillColor: AppColors.surfaceAlt,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -239,7 +239,7 @@ ThemeData get appLightTheme {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide:
-              BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.8)),
+          BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.8)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -291,7 +291,7 @@ ThemeData get appLightTheme {
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
         borderSide:
-            BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.5)),
+        BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.5)),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
@@ -397,14 +397,18 @@ ThemeData get appLightTheme {
     ),
 
     // ── Dialog ────────────────────────────────────────────────────────────
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surfaceLight,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      titleTextStyle: AppTypography.title3Emphasized,
-      contentTextStyle: AppTypography.subheadline,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      titleTextStyle: AppTypography.title3Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      contentTextStyle: AppTypography.subheadline.copyWith(
+        color: AppColors.textSecondary,
+      ),
     ),
 
     // ── Snack Bar ─────────────────────────────────────────────────────────
@@ -541,12 +545,14 @@ ThemeData get appLightTheme {
     ),
 
     // ── Popup Menu ────────────────────────────────────────────────────────
-    popupMenuTheme: const PopupMenuThemeData(
+    popupMenuTheme: PopupMenuThemeData(
       color: AppColors.surfaceLight,
       elevation: 8,
-      shadowColor: Color(0x20000000),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      textStyle: AppTypography.subheadline,
+      shadowColor: const Color(0x20000000),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      textStyle: AppTypography.subheadline.copyWith(
+        color: AppColors.textPrimary,
+      ),
     ),
 
     // ── Date Picker ───────────────────────────────────────────────────────
@@ -586,19 +592,19 @@ ThemeData get appLightTheme {
         color: AppColors.textPrimary,
       ),
       displayMedium:
-          AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
+      AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
       displaySmall:
-          AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
       headlineLarge:
-          AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
+      AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
       headlineMedium:
-          AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
       headlineSmall:
-          AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      AppTypography.headline.copyWith(color: AppColors.textPrimary),
       titleLarge:
-          AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
+      AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
       titleMedium:
-          AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      AppTypography.headline.copyWith(color: AppColors.textPrimary),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimary,
       ),
@@ -652,12 +658,12 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
+      PageRoute<T> route,
+      BuildContext context,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      Widget child,
+      ) {
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
@@ -1027,7 +1033,7 @@ ThemeData get appDarkTheme {
         filled: true,
         fillColor: AppColors.surfaceAltDark,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -1247,7 +1253,7 @@ ThemeData get appDarkTheme {
       titleLarge: AppTypography.title3Emphasized
           .copyWith(color: AppColors.textPrimaryDark),
       titleMedium:
-          AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
+      AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimaryDark,
       ),

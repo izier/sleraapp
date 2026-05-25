@@ -101,6 +101,10 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
     }
   }
 
+  void selectVariation(Recipe variation) {
+    state = state.copyWith(adaptedRecipe: variation, isAdapting: false, error: null);
+  }
+
   void reset() {
     state = const RecipeAdaptationState();
   }

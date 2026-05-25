@@ -8,12 +8,10 @@ extension PantryLineUiMapper on PantryLine {
     final conf = effectiveConfidence;
     
     ConfidenceLevel tier;
-    if (status == 'empty' || conf <= 0) {
+    if (status == 'empty' || conf <= 0.2) {
       tier = ConfidenceLevel.empty;
-    } else if (conf >= 0.85) {
+    } else if (conf >= 0.8) {
       tier = ConfidenceLevel.high;
-    } else if (conf >= 0.55) {
-      tier = ConfidenceLevel.medium;
     } else {
       tier = ConfidenceLevel.low;
     }

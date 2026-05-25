@@ -104,32 +104,97 @@ class UnitConverter {
     final s = input.trim();
     if (s.isEmpty) return (quantity: 0, unit: '', name: '');
 
-    // 1. Handle fractions like "1/2 cup"
-    final fractionMatch = RegExp(r'^(\d+/\d+)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(s);
-    if (fractionMatch != null) {
-      final fracStr = fractionMatch.group(1);
-      if (fracStr != null) {
-        final parts = fracStr.split('/');
-        final qty = double.parse(parts[0]) / double.parse(parts[1]);
-        final unit = fractionMatch.group(2) ?? '';
-        final name = fractionMatch.group(3)?.trim() ?? '';
-        return (quantity: qty, unit: unit, name: name);
+    // 1. Handle vulgar fractions (½, ¼, etc.)
+    var processedInput = s;
+    const vulgarFractions = {
+      '½': 0.5, '⅓': 0.33, '⅔': 0.67, '¼': 0.25, '¾': 0.75,
+      '⅕': 0.2, '⅖': 0.4, '⅗': 0.6, '⅘': 0.8, '⅙': 0.17, '⅚': 0.83,
+      '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875
+    };
+    for (final entry in vulgarFractions.entries) {
+      processedInput = processedInput.replaceAll(entry.key, ' ${entry.value} ');
+    }
+    processedInput = processedInput.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+    // 2. Handle mixed numbers like "1 1/2 cups flour" or "1 0.5 cups"
+    final mixedMatch = RegExp(r'^(\d+)\s+(\d+/\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(processedInput);
+    if (mixedMatch != null) {
+      final whole = double.parse(mixedMatch.group(1)!);
+      final fractionalPart = mixedMatch.group(2)!;
+      double fraction = 0;
+      if (fractionalPart.contains('/')) {
+        final p = fractionalPart.split('/');
+        fraction = double.parse(p[0]) / double.parse(p[1]);
+      } else {
+        fraction = double.parse(fractionalPart.replaceAll(',', '.'));
       }
+      final unit = mixedMatch.group(3) ?? '';
+      final name = mixedMatch.group(4)?.trim() ?? '';
+      return (quantity: whole + fraction, unit: unit, name: name);
     }
 
-    // 2. Handle decimals/integers like "500g chicken" or "1.5 l water"
-    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(s);
+    // 3. Handle standalone fractions like "1/2 cup flour"
+    final fractionMatch = RegExp(r'^(\d+/\d+)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(processedInput);
+    if (fractionMatch != null) {
+      final fracStr = fractionMatch.group(1)!;
+      final parts = fracStr.split('/');
+      final qty = double.parse(parts[0]) / double.parse(parts[1]);
+      final unit = fractionMatch.group(2) ?? '';
+      final name = fractionMatch.group(3)?.trim() ?? '';
+      return (quantity: qty, unit: unit, name: name);
+    }
+
+    // 4. Handle standard decimals/integers like "500g chicken" or "1.5 l water"
+    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?\s+(.+)$').firstMatch(processedInput);
     if (match != null) {
       final qtyStr = match.group(1);
       if (qtyStr != null) {
         final qty = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 0;
-        final unit = match.group(2) ?? '';
-        final name = match.group(3)?.trim() ?? '';
-        return (quantity: qty, unit: unit, name: name);
+        final unitCandidate = match.group(2) ?? '';
+        final remainder = match.group(3)?.trim() ?? '';
+        
+        if (unitCandidate.isNotEmpty && _toBase.containsKey(unitCandidate.toLowerCase())) {
+          return (quantity: qty, unit: unitCandidate, name: remainder);
+        } else {
+          final name = unitCandidate.isNotEmpty ? '$unitCandidate $remainder' : remainder;
+          return (quantity: qty, unit: '', name: name);
+        }
       }
     }
 
-    // 3. Fallback: "chicken" -> qty 1, unit "", name "chicken"
+    // 5. Fallback: "chicken" -> qty 1, unit "", name "chicken"
     return (quantity: 1, unit: '', name: s);
+  }
+
+  static double? convert(double value, String fromUnit, String toUnit) {
+    final f = fromUnit.toLowerCase().trim();
+    final t = toUnit.toLowerCase().trim();
+    if (f == t) return value;
+
+    final factorFrom = _toBase[f];
+    final factorTo = _toBase[t];
+    
+    // Exact match in base map
+    if (factorFrom != null && factorTo != null) {
+      final typeF = _type[f];
+      final typeT = _type[t];
+      if (typeF == typeT) {
+        return (value * factorFrom) / factorTo;
+      }
+    }
+
+    // Cross-family heuristics (Water-like density)
+    final isMassF = _type[f] == 'mass';
+    final isVolF = _type[f] == 'volume';
+    final isMassT = _type[t] == 'mass';
+    final isVolT = _type[t] == 'volume';
+
+    if ((isMassF && isVolT) || (isVolF && isMassT)) {
+       // Assume 1g = 1ml (Water density)
+       final baseValue = value * (factorFrom ?? 1.0);
+       return baseValue / (factorTo ?? 1.0);
+    }
+
+    return null;
   }
 }

@@ -36,7 +36,7 @@ List<Widget> buildIngredientTiles({
     if (i > 0) tiles.add(const SizedBox(height: AppSpacing.sm));
     tiles.add(
       EditorTile(
-        title: ingredients[i].displayName,
+        title: ingredients[i].formattedDisplayName,
         tooltip: t.removeIngredient,
         onRemove: () => onRemove(i),
         onTap: () => onEdit(i),
@@ -175,7 +175,7 @@ class EditorTile extends StatelessWidget {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: imageUrls.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (_, _) =>
                       const SizedBox(width: AppSpacing.xs),
                   itemBuilder: (context, i) => RecipeImage(
                     url: imageUrls[i],

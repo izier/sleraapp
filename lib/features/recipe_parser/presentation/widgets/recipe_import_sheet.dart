@@ -271,9 +271,9 @@ class _ParsedRecipePreview extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   CupertinoIcons.sparkles,
-                  color: Colors.orange,
+                  color: theme.colorScheme.primary,
                   size: 20,
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -283,7 +283,7 @@ class _ParsedRecipePreview extends ConsumerWidget {
                         ? t.existingRecipeFound
                         : t.aiParsedResult,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: Colors.orange,
+                      color: theme.colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

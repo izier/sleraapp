@@ -86,8 +86,8 @@ class _VariationSelectionSheetState
         ),
         const SizedBox(height: AppSpacing.md),
         _VariationTile(
-          title: 'Original: ${widget.originalRecipe.title}',
-          description: 'Back to the original recipe content.',
+          title: '${t.original}: ${widget.originalRecipe.title}',
+          description: t.backToOriginalRecipeContent,
           isOriginal: true,
           onTap: () {
             widget.onSelected(null);
@@ -98,7 +98,7 @@ class _VariationSelectionSheetState
 
         // AI Generation Section
         Text(
-          'Generate New with AI',
+          t.generateNewWithAi,
           style:
               AppTypography.headline.copyWith(color: theme.colorScheme.primary),
         ),
@@ -228,29 +228,34 @@ class _VariationTile extends StatelessWidget {
         ),
       ),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.xs,),
-        leading: Icon(
-          isOriginal
-              ? CupertinoIcons.arrow_left_circle
-              : CupertinoIcons.sparkles,
-          color: isOriginal
-              ? theme.colorScheme.primary
-              : theme.colorScheme.secondary,
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          leading: Icon(
+            isOriginal
+                ? CupertinoIcons.arrow_left_circle
+                : CupertinoIcons.sparkles,
+            color: isOriginal
+                ? theme.colorScheme.primary
+                : theme.colorScheme.secondary,
+          ),
+          title: Text(
+            title,
+            style: AppTypography.subheadlineEmphasized,
+          ),
+          subtitle: Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.footnote
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          onTap: onTap,
         ),
-        title: Text(
-          title,
-          style: AppTypography.subheadlineEmphasized,
-        ),
-        subtitle: Text(
-          description,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.footnote
-              .copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        onTap: onTap,
       ),
     );
   }

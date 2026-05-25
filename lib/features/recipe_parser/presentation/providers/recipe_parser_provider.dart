@@ -1,3 +1,7 @@
+import 'package:bumbu/l10n/app_localizations_en.dart';
+import 'package:bumbu/l10n/app_localizations_id.dart';
+import 'package:bumbu/services/notification_service.dart';
+import '../../../../features/activity/domain/entities/user_notification.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
@@ -6,8 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import 'package:dio/dio.dart';
+
 import '../../../../services/ai/ai_providers.dart';
-import '../../../../services/youtube/youtube_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
@@ -16,11 +21,19 @@ import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
 
-final youtubeServiceProvider = Provider((ref) {
-  final service = YouTubeService();
-  ref.onDispose(() => service.dispose());
-  return service;
-});
+String _getVideoParsingFailedMessage(String? locale) {
+  if (locale == 'id') {
+    return 'Kami tidak dapat mengekstrak resep dari video memasak ini. Silakan verifikasi URL atau coba tempel teks resep langsung.';
+  }
+  return 'We couldn\'t extract the recipe from this cooking video. Please verify the URL or try copying the recipe text directly.';
+}
+
+String _getParsingVideoMessage(String? locale) {
+  if (locale == 'id') {
+    return 'Meningkatkan pemrosesan video dengan Magic AI... Harap tunggu beberapa detik.';
+  }
+  return 'Enhancing video parsing with Magic AI... Please wait a few moments.';
+}
 
 final recipeParserControllerProvider =
     AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
@@ -48,7 +61,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    if (user.dailyAiUsage >= 20) {
+    if (user.dailyAiUsage >= 40) {
       final jobId = await ref
           .read(recipeImportServiceProvider)
           .createJob(userId: user.id, input: trimmed, sourceUrl: null);
@@ -64,6 +77,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
     final currentJob = state.value;
     if (currentJob != null && currentJob.isBusy) return;
+    if (state is AsyncLoading) return;
 
     final sourceUrl = _extractFirstUrl(trimmed);
 
@@ -181,6 +195,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     try {
       var parserInput = trimmed;
       Map<String, dynamic>? jsonLd;
+      Map<String, dynamic>? backendResult;
 
       if (sourceUrl != null) {
         if (kDebugMode) print('PARSER: Processing Source URL: $sourceUrl');
@@ -193,42 +208,72 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         final platform = sourceUrl.contains('youtube.com') ||
             sourceUrl.contains('youtu.be') ||
             sourceUrl.contains('tiktok.com') ||
-            sourceUrl.contains('instagram.com');
+            sourceUrl.contains('instagram.com') ||
+            sourceUrl.contains('x.com') ||
+            sourceUrl.contains('twitter.com') ||
+            sourceUrl.contains('reddit.com') ||
+            sourceUrl.contains('facebook.com') ||
+            sourceUrl.contains('pinterest.com');
 
         if (platform) {
           if (kDebugMode) {
-            print(
-              'PARSER: Video platform link detected. Offloading to Multimodal Backend...',
-            );
+            print('PARSER: Social video/platform link detected. Calling backend Cloud Function.');
           }
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.processing,
+            error: _getParsingVideoMessage(locale),
+          );
 
-          // Call the updated Cloud Function that returns the full parsed recipe JSON directly
+          try {
+            final dio = ref.read(recipeWebDioProvider);
+            final response = await dio.post<Map<String, dynamic>>(
+              'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/scrapevideometadata',
+              data: {'url': sourceUrl},
+              options: Options(
+                headers: {'Content-Type': 'application/json'},
+                sendTimeout: const Duration(seconds: 300),
+                receiveTimeout: const Duration(seconds: 300),
+              ),
+            );
+
+            if (response.data != null) {
+              backendResult = response.data;
+              if (backendResult!['needsMoreContent'] == true) {
+                final extraction = await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
+                if (extraction != null && extraction.hasRecipeEvidence) {
+                  jsonLd = extraction.recipeJson;
+                  parserInput = extraction.toPromptEvidence();
+                  backendResult = null; // Forces client-side Gemini execution
+                }
+              }
+            }
+          } catch (e) {
+            if (kDebugMode) {
+              print('PARSER: Backend Cloud Function call failed: $e. Attempting local client-side fallback.');
+            }
+            final extraction = await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
+            if (extraction != null && extraction.hasRecipeEvidence) {
+              jsonLd = extraction.recipeJson;
+              parserInput = extraction.toPromptEvidence();
+              backendResult = null;
+            } else {
+              await service.updateJobStatus(
+                userId,
+                jobId,
+                RecipeImportStatus.error,
+                error: _getVideoParsingFailedMessage(locale),
+              );
+              return;
+            }
+          }
+        } else {
+          // Standard web page: scrape locally (Cookpad, etc.)
           final extraction =
               await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
 
-          final result = extraction?.recipeJson;
-          if (result == null ||
-              result['needsMoreContent'] == true ||
-              result['ingredients'] is! List ||
-              result['steps'] is! List) {
-            await service.updateJobStatus(
-              userId,
-              jobId,
-              RecipeImportStatus.needsMoreContent,
-              error: result?['reason']?.toString() ??
-                  'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
-            );
-            return;
-          }
-
-          final recipe = _recipeFromResult(
-            result,
-            input: trimmed,
-            detectedSourceUrl: sourceUrl,
-            fallbackLanguage: locale ?? 'en',
-          );
-
-          if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+          if (extraction == null || !extraction.hasRecipeEvidence) {
             await service.updateJobStatus(
               userId,
               jobId,
@@ -239,53 +284,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             return;
           }
 
-          // Directly build and return model structure to trigger sheet animation success states
-          final model = RecipeModel(
-            id: '',
-            title: recipe.title,
-            description: recipe.description,
-            ingredients: recipe.ingredients,
-            steps: recipe.steps,
-            authorId: recipe.authorId,
-            createdAt: recipe.createdAt,
-            servings: recipe.servings,
-            sourceType: recipe.sourceType,
-            sourceUrl: recipe.sourceUrl,
-            sourceAuthor: recipe.sourceAuthor,
-            originalLanguage: recipe.originalLanguage,
-            tags: recipe.tags,
-            imageUrls: recipe.imageUrls,
-            videoUrl: recipe.videoUrl,
-            mainImageUrl: recipe.mainImageUrl,
-            thumbnailUrl: recipe.thumbnailUrl,
-          );
-
-          await service.updateJobStatus(
-            userId,
-            jobId,
-            RecipeImportStatus.success,
-            parsedRecipe: model,
-            reusedExistingRecipe: false,
-          );
-          return;
+          jsonLd = extraction.recipeJson;
+          parserInput = extraction.toPromptEvidence();
         }
-
-        final extraction =
-            await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
-
-        if (extraction == null || !extraction.hasRecipeEvidence) {
-          await service.updateJobStatus(
-            userId,
-            jobId,
-            RecipeImportStatus.needsMoreContent,
-            error:
-                'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
-          );
-          return;
-        }
-
-        jsonLd = extraction.recipeJson;
-        parserInput = extraction.toPromptEvidence();
       } else {
         if (kDebugMode) {
           print('PARSER: No Source URL detected, processing as raw text');
@@ -298,22 +299,24 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
 
       // Single high-efficiency AI processing pass
-      if (kDebugMode) print('PARSER: Sending request to Gemini...');
-      await ref.read(authStateProvider.notifier).incrementAiUsage();
-      final parser = ref.read(aiServiceProvider);
       final Map<String, dynamic> result;
-      if (jsonLd != null &&
-          jsonLd['recipeIngredient'] is List &&
-          jsonLd['recipeInstructions'] is List) {
-        result = await parser.process('''
-JSON-LD RECIPE EVIDENCE:
-${json.encode(jsonLd)}
-
-Extract the recipe using only this JSON-LD evidence. Do not add ingredients,
-quantities, or steps that are not present in the JSON-LD.
-''', locale: locale,);
+      if (backendResult != null) {
+        result = backendResult;
       } else {
-        result = await parser.process(parserInput, locale: locale);
+        if (kDebugMode) print('PARSER: Sending request to Gemini...');
+        await ref.read(authStateProvider.notifier).incrementAiUsage();
+        final parser = ref.read(aiServiceProvider);
+        
+        final promptBuffer = StringBuffer();
+        if (jsonLd != null) {
+          promptBuffer.writeln('STRUCTURED DATA (JSON-LD):');
+          promptBuffer.writeln(json.encode(jsonLd));
+          promptBuffer.writeln('---');
+        }
+        promptBuffer.writeln('RAW CONTEXT / SCRAPE EVIDENCE:');
+        promptBuffer.writeln(parserInput);
+        
+        result = await parser.process(promptBuffer.toString(), locale: locale);
       }
       if (kDebugMode) {
         print(
@@ -380,6 +383,17 @@ quantities, or steps that are not present in the JSON-LD.
         reusedExistingRecipe: false,
       );
 
+      // Task 8: Add notification
+      if (locale != null) {
+        final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
+        await NotificationService.createNotification(
+          userId: userId,
+          title: t.recipeParsingFinished,
+          body: t.recipeParsingFinishedBody(model.title),
+          type: NotificationType.system,
+        );
+      }
+
       unawaited(
         FirebaseFirestore.instance
             .collection('parsed_cache')
@@ -392,7 +406,25 @@ quantities, or steps that are not present in the JSON-LD.
             ),
       );
     } catch (e) {
-      final errorMessage = e.toString();
+      var errorMessage = e.toString();
+      final isAppCheckError = errorMessage.contains('app-check') ||
+          errorMessage.contains('appcheck') ||
+          errorMessage.contains('attestation failed') ||
+          errorMessage.contains('403');
+      final isRateLimitError = errorMessage.contains('too-many-attempts') ||
+          errorMessage.contains('too many attempts');
+
+      if (isAppCheckError) {
+        errorMessage = 'App integrity verification failed (403/Attestation Failed). '
+            'If this is a Play Store version, ensure your App Signing Key SHA-256 is registered in Firebase App Check. '
+            'Check docs/TROUBLESHOOTING_APP_CHECK.md for a detailed fix.';
+      } else if (isRateLimitError) {
+        errorMessage = 'Too many attempts. This is a temporary rate limit from Google Play Integrity. '
+            'Please wait a few minutes and try again.';
+      } else if (errorMessage.contains('permission-denied') ||
+          errorMessage.contains('PERMISSION_DENIED')) {
+        errorMessage = 'Permission denied. Ensure your client is verified and you have not exceeded AI quotas.';
+      }
       try {
         await service.updateJobStatus(
           userId,
@@ -444,7 +476,7 @@ quantities, or steps that are not present in the JSON-LD.
     if (parsedIngredients is List) {
       for (final item in parsedIngredients) {
         if (item is! Map) continue;
-        final qty = (item['quantity'] as num?)?.toDouble() ?? 0.0;
+        final qty = _safeToDouble(item['quantity']);
         final unit = item['unit']?.toString() ?? '';
         final name = item['name']?.toString() ?? '';
         if (name.trim().isEmpty) continue;
@@ -478,11 +510,13 @@ quantities, or steps that are not present in the JSON-LD.
 
           final List<int> timers = [];
           if (stepData['timers'] is List) {
-            timers.addAll(
-              (stepData['timers'] as List).map((e) => (e as num).toInt()),
-            );
-          } else if (stepData['duration'] is num) {
-            timers.add((stepData['duration'] as num).toInt());
+            for (final e in stepData['timers'] as List) {
+              final v = _safeToInt(e);
+              if (v > 0) timers.add(v);
+            }
+          } else if (stepData['duration'] != null) {
+            final v = _safeToInt(stepData['duration']);
+            if (v > 0) timers.add(v);
           }
 
           final List<String> stepImages = [];
@@ -500,7 +534,9 @@ quantities, or steps that are not present in the JSON-LD.
               instruction: instruction,
               timers: timers,
               imageUrls: stepImages,
-              videoTimestamp: (stepData['videoTimestamp'] as num?)?.toInt(),
+              videoTimestamp: _safeToInt(stepData['videoTimestamp']) > 0
+                  ? _safeToInt(stepData['videoTimestamp'])
+                  : null,
             ),
           );
         } else {
@@ -520,12 +556,26 @@ quantities, or steps that are not present in the JSON-LD.
     final tags = (result['tags'] as List? ?? [])
         .map((e) => e.toString().trim())
         .where((e) => e.isNotEmpty)
+        .map((e) {
+          var tag = e.replaceAll('-', ' ');
+          if (tag.isEmpty) return tag;
+          return tag[0].toUpperCase() + tag.substring(1);
+        })
         .toList();
 
-    final imageUrls = (result['imageUrls'] as List? ?? [])
+    final mainImg = result['mainImageUrl']?.toString().trim() ?? '';
+    final rawImageUrls = (result['imageUrls'] as List? ?? [])
         .map((e) => e.toString().trim())
         .where((e) => e.isNotEmpty)
         .toList();
+
+    final combined = _deduplicateImageUrls([
+      if (mainImg.isNotEmpty) mainImg,
+      ...rawImageUrls,
+    ]);
+
+    final finalMainImg = combined.isNotEmpty ? combined.first : null;
+    final finalImageUrls = combined.isNotEmpty ? combined.sublist(1) : <String>[];
 
     return RecipeModel(
       id: '',
@@ -535,21 +585,21 @@ quantities, or steps that are not present in the JSON-LD.
       steps: steps,
       authorId: 'external_source',
       createdAt: DateTime.now(),
-      servings: (result['servings'] as num?)?.toInt() ?? 1,
+      servings: _safeToInt(result['servings'], fallback: 1),
       sourceType: 'imported',
       sourceUrl: sourceUrl,
       sourceAuthor: _cleanNullableText(result['sourceAuthor']),
       originalLanguage: originalLanguage,
       tags: tags,
-      imageUrls: imageUrls,
+      imageUrls: finalImageUrls,
       videoUrl: result['videoUrl']?.toString(),
-      mainImageUrl: result['mainImageUrl']?.toString(),
+      mainImageUrl: finalMainImg,
       thumbnailUrl: result['thumbnailUrl']?.toString(),
     );
   }
 
   String? _extractFirstUrl(String input) {
-    final match = RegExp(r'https?:\/\/[^\s]+').firstMatch(input);
+    final match = RegExp(r'https?://\S+').firstMatch(input);
     return match?.group(0)?.replaceAll(RegExp(r'[),.]+$'), '');
   }
 
@@ -565,5 +615,90 @@ quantities, or steps that are not present in the JSON-LD.
       return null;
     }
     return text;
+  }
+
+  /// Safely converts any value (num, String, null) to double.
+  /// Handles fraction strings like "1/2" → 0.5.
+  double _safeToDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final trimmed = value.trim();
+      if (trimmed.isEmpty) return 0.0;
+      // Try direct parse first
+      final direct = double.tryParse(trimmed);
+      if (direct != null) return direct;
+      // Try fraction: "1/2", "3/4", "1 1/2"
+      final fractionMatch =
+          RegExp(r'^(\d+)?\s*(\d+)/(\d+)$').firstMatch(trimmed);
+      if (fractionMatch != null) {
+        final whole = int.tryParse(fractionMatch.group(1) ?? '0') ?? 0;
+        final num_ = int.tryParse(fractionMatch.group(2) ?? '0') ?? 0;
+        final den = int.tryParse(fractionMatch.group(3) ?? '1') ?? 1;
+        if (den != 0) return whole + num_ / den;
+      }
+    }
+    return 0.0;
+  }
+
+  /// Safely converts any value (num, String, null) to int.
+  int _safeToInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim()) ??
+          double.tryParse(value.trim())?.toInt();
+      return parsed ?? fallback;
+    }
+    return fallback;
+  }
+
+  static List<String> _deduplicateImageUrls(List<String> urls) {
+    final result = <String>[];
+    final seenNormalized = <String>{};
+
+    for (final url in urls) {
+      if (url.isEmpty) continue;
+
+      var normalized = url.toLowerCase().trim();
+
+      // 1. YouTube specific deduplication (extract video ID)
+      final ytMatch = RegExp(r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)').firstMatch(normalized);
+      if (ytMatch != null) {
+        final videoId = ytMatch.group(1);
+        if (seenNormalized.contains('yt_$videoId')) {
+          if (url.contains('maxres') && !result.any((r) => r.contains('maxres') && r.contains(videoId!))) {
+            result.removeWhere((r) => r.contains(videoId!));
+            result.add(url);
+          }
+          continue;
+        }
+        seenNormalized.add('yt_$videoId');
+        result.add(url);
+        continue;
+      }
+
+      // 2. Query param stripping & common crop suffix detection
+      var baseUri = Uri.tryParse(normalized);
+      if (baseUri != null) {
+        var cleanPath = baseUri.replace(queryParameters: {}).toString();
+        cleanPath = cleanPath
+            .replaceAll(RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'), '')
+            .replaceAll(RegExp(r'-\d+x\d+(?=\.[a-z]{3,4}$)'), '');
+
+        if (seenNormalized.contains(cleanPath)) {
+          final isCropped = url.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(url);
+          if (!isCropped) {
+            result.removeWhere((r) => r.toLowerCase().contains(cleanPath) || r.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(r));
+            result.add(url);
+          }
+          continue;
+        }
+        seenNormalized.add(cleanPath);
+      }
+
+      result.add(url);
+    }
+    return result;
   }
 }

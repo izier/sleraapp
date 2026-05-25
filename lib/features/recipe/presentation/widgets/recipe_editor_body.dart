@@ -287,6 +287,8 @@ class _ImagePickerSection extends StatelessWidget {
                         width: 100,
                         height: 100,
                         borderRadius: BorderRadius.circular(12),
+                        enableFullscreen: true,
+                        galleryUrls: imageUrls,
                       ),
                       Positioned(
                         top: 4,

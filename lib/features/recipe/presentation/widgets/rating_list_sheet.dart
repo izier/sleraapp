@@ -1,8 +1,11 @@
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:bumbu/shared/widgets/media/recipe_image.dart';
 import 'package:bumbu/shared/widgets/layout/app_empty_state.dart';
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +17,10 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../social/presentation/widgets/report_sheet.dart';
 import '../../domain/entities/recipe_rating.dart';
+import 'rating_sheet.dart';
 
 class RatingListSheet extends ConsumerWidget {
   const RatingListSheet({super.key, required this.recipeId});
@@ -23,7 +29,7 @@ class RatingListSheet extends ConsumerWidget {
   static void show(BuildContext context, String recipeId) {
     AppBottomSheet.show(
       context: context,
-      title: 'Ratings & Reviews', // Should be localized if key exists
+      title: AppLocalizations.of(context)!.cookRatings,
       useNavbarPadding: true,
       child: RatingListSheet(recipeId: recipeId),
     );
@@ -81,11 +87,15 @@ class RatingListSheet extends ConsumerWidget {
 
         // Item 8: Prioritize my ratings and followed user ratings
         final user = ref.read(authStateProvider).value;
+        final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
         final following =
             ref.watch(followingProvider(user?.id ?? '')).value ?? [];
         final followingIds = following.map((f) => f.id).toSet();
 
-        final sortedRatings = List<RecipeRating>.from(ratings);
+        final filteredRatings =
+            ratings.where((r) => !blockedUsers.contains(r.userId)).toList();
+
+        final sortedRatings = List<RecipeRating>.from(filteredRatings);
         sortedRatings.sort((a, b) {
           // 1. My ratings first
           if (user != null) {
@@ -125,7 +135,9 @@ class _RatingItem extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.sm,),
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -139,7 +151,7 @@ class _RatingItem extends ConsumerWidget {
               radius: 18,
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,6 +185,8 @@ class _RatingItem extends ConsumerWidget {
                         fontSize: 10,
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    _RatingMenuButton(rating: rating),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -247,14 +261,13 @@ class _RatingItem extends ConsumerWidget {
                       itemBuilder: (context, i) {
                         return Padding(
                           padding: const EdgeInsets.only(right: AppSpacing.sm),
-                          child: ClipRRect(
+                          child: RecipeImage(
+                            url: rating.imageUrls[i],
+                            width: 120,
+                            height: 120,
                             borderRadius: BorderRadius.circular(AppRadius.md),
-                            child: Image.network(
-                              rating.imageUrls[i],
-                              width: 120,
-                              height: 120,
-                              fit: BoxFit.cover,
-                            ),
+                            enableFullscreen: true,
+                            galleryUrls: rating.imageUrls,
                           ),
                         );
                       },
@@ -287,5 +300,87 @@ class _RatingItem extends ConsumerWidget {
     if (diff.inHours < 24) return '${diff.inHours}h';
     if (diff.inDays < 7) return '${diff.inDays}d';
     return '${dt.day}/${dt.month}/${dt.year.toString().substring(2)}';
+  }
+}
+
+class _RatingMenuButton extends ConsumerWidget {
+  const _RatingMenuButton({required this.rating});
+  final RecipeRating rating;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final currentUser = ref.watch(authStateProvider).value;
+    final isOwner = currentUser?.id == rating.userId;
+
+    return PopupMenuButton<String>(
+      icon: Icon(
+        CupertinoIcons.ellipsis,
+        size: 14,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (value) async {
+        final t = AppLocalizations.of(context)!;
+        if (value == 'edit') {
+          RatingSheet.show(context, rating.recipeId, 'Recipe',
+              initialRating: rating,);
+        } else if (value == 'delete') {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(t.deleteRating),
+              content: Text(t.deleteRatingConfirmation),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(t.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(t.delete,
+                      style: const TextStyle(color: AppColors.error),),
+                ),
+              ],
+            ),
+          );
+          if (confirmed == true) {
+            await ref
+                .read(socialActionsProvider.notifier)
+                .deleteRating(rating.id);
+          }
+        } else if (value == 'report') {
+          ReportSheet.show(
+            context: context,
+            contentId: rating.id,
+            contentType: 'rating',
+          );
+        } else if (value == 'block') {
+          await ref
+              .read(socialActionsProvider.notifier)
+              .blockUser(rating.userId);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(t.userBlocked)),
+            );
+          }
+        }
+      },
+      itemBuilder: (context) {
+        final t = AppLocalizations.of(context)!;
+        return [
+          if (isOwner) ...[
+            PopupMenuItem(value: 'edit', child: Text(t.edit)),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(t.delete,
+                  style: const TextStyle(color: AppColors.error),),
+            ),
+          ] else ...[
+            PopupMenuItem(value: 'report', child: Text(t.reportContent)),
+            PopupMenuItem(value: 'block', child: Text(t.blockUser)),
+          ],
+        ];
+      },
+    );
   }
 }

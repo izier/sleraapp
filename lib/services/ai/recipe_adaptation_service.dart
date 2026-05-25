@@ -5,44 +5,45 @@ import '../../features/recipe/domain/entities/recipe.dart';
 import '../../features/recipe/domain/entities/step.dart';
 
 class RecipeAdaptationService {
-  RecipeAdaptationService(this._model);
+  RecipeAdaptationService(this._model, this._templateId);
 
-  final GenerativeModel _model;
-
-  static const systemPrompt =
-      'You are a culinary expert and dietary specialist. '
-      'Adapt the given recipe based on the user request (e.g., halal, vegan, lower calorie, budget-friendly). '
-      'Modify ingredients and instructions as necessary to meet the goal while preserving the dish essence. '
-      'IMPORTANT: Ensure all changes in the ingredients list are correctly reflected in the preparation steps instructions. '
-      'If you replace an ingredient (e.g., pork with beef), the instructions must mention the new ingredient. '
-      'Return only valid JSON matching the input schema exactly. No explanation.';
+  final TemplateGenerativeModel _model;
+  final String _templateId;
 
   Future<Recipe> adaptRecipe(Recipe recipe, String goal) async {
     final payload = {
       'title': recipe.title,
       'description': recipe.description,
       'ingredients': recipe.ingredients
-          .map((i) => {
-                'id': i.id,
-                'name': i.name,
-                'displayName': i.displayName,
-                'quantity': i.quantity,
-                'unit': i.unit,
-                'note': i.note,
-              },)
+          .map(
+            (i) => {
+              'id': i.id,
+              'name': i.name,
+              'displayName': i.displayName,
+              'quantity': i.quantity,
+              'unit': i.unit,
+              'note': i.note,
+            },
+          )
           .toList(),
       'steps': recipe.steps
-          .map((s) => {
-                'index': s.index,
-                'instruction': s.instruction,
-                'timers': s.timers,
-              },)
+          .map(
+            (s) => {
+              'index': s.index,
+              'instruction': s.instruction,
+              'timers': s.timers,
+            },
+          )
           .toList(),
     };
 
-    final response = await _model.generateContent([
-      Content.text('Adapt this recipe for "$goal":\n${json.encode(payload)}'),
-    ]);
+    final response = await _model.generateContent(
+      _templateId,
+      inputs: {
+        'goal': goal,
+        'payload': json.encode(payload),
+      },
+    );
 
     var text = response.text;
     if (text == null || text.trim().isEmpty) {
@@ -67,7 +68,10 @@ class RecipeAdaptationService {
     );
   }
 
-  List<Ingredient> _adaptedIngredients(Map<String, dynamic> result, Recipe fallback) {
+  List<Ingredient> _adaptedIngredients(
+    Map<String, dynamic> result,
+    Recipe fallback,
+  ) {
     final raw = result['ingredients'];
     if (raw is! List) return fallback.ingredients;
 
@@ -82,10 +86,14 @@ class RecipeAdaptationService {
 
   Ingredient _ingredientFromMap(Map raw, Ingredient? fallback) {
     return Ingredient(
-      id: raw['id']?.toString() ?? (fallback?.id ?? DateTime.now().millisecondsSinceEpoch.toString()),
+      id: raw['id']?.toString() ??
+          (fallback?.id ?? DateTime.now().millisecondsSinceEpoch.toString()),
       name: raw['name']?.toString() ?? (fallback?.name ?? ''),
-      displayName: raw['displayName']?.toString() ?? (fallback?.displayName ?? ''),
-      quantity: raw['quantity'] is num ? (raw['quantity'] as num).toDouble() : (fallback?.quantity ?? 0.0),
+      displayName:
+          raw['displayName']?.toString() ?? (fallback?.displayName ?? ''),
+      quantity: raw['quantity'] is num
+          ? (raw['quantity'] as num).toDouble()
+          : (fallback?.quantity ?? 0.0),
       unit: raw['unit']?.toString() ?? (fallback?.unit ?? ''),
       note: raw['note']?.toString() ?? (fallback?.note ?? ''),
     );
@@ -107,8 +115,11 @@ class RecipeAdaptationService {
 
   Step _stepFromMap(Map raw, Step? fallback, int index) {
     return Step(
-      index: raw['index'] is num ? (raw['index'] as num).toInt() : (fallback?.index ?? index),
-      instruction: raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
+      index: raw['index'] is num
+          ? (raw['index'] as num).toInt()
+          : (fallback?.index ?? index),
+      instruction:
+          raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
       timers: fallback?.timers ?? [],
       imageUrls: fallback?.imageUrls ?? [],
       videoUrl: fallback?.videoUrl,

@@ -9,6 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
+import '../services/remote_config_service.dart';
 import 'app.dart';
 
 Future<void> bootstrap() async {
@@ -47,26 +48,27 @@ Future<void> bootstrap() async {
         options: DefaultFirebaseOptions.currentPlatform,
       );
 
-      await Hive.initFlutter();
+      final container = ProviderContainer();
+      await container.read(remoteConfigServiceProvider).initialize();
 
-      // Initialize App Check for security.
-      await FirebaseAppCheck.instance.activate(
-        providerAndroid: kDebugMode
-            ? const AndroidDebugProvider()
-            : const AndroidPlayIntegrityProvider(),
-        providerApple: kDebugMode
-            ? const AppleDebugProvider()
-            : const AppleDeviceCheckProvider(),
-        providerWeb: kDebugMode
-            ? WebDebugProvider()
-            : ReCaptchaV3Provider(
-                '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
-              ),
-      );
+      await Hive.initFlutter();
+      await Hive.openBox('settings');
+
+      // Initialize App Check for security in production/release/profile modes.
+      if (!kDebugMode) {
+        await FirebaseAppCheck.instance.activate(
+          providerAndroid: const AndroidPlayIntegrityProvider(),
+          providerApple: const AppleDeviceCheckProvider(),
+          providerWeb: ReCaptchaV3Provider(
+            '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
+          ),
+        );
+      }
 
       runApp(
-        const ProviderScope(
-          child: BumbuApp(),
+        UncontrolledProviderScope(
+          container: container,
+          child: const BumbuApp(),
         ),
       );
     },

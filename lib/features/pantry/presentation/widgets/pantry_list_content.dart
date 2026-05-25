@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// Triggering re-analysis
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:bumbu/app/theme/app_theme.dart';
 import 'package:bumbu/app/shell/widgets/floating_nav_bar.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
+import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
@@ -101,6 +103,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     try {
       await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
         userId: user.id,
+        householdId: user.currentHouseholdId!,
         actorUserId: user.id,
         draft: (
           name: data.name.toLowerCase(),
@@ -130,7 +133,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     }
     try {
       await ref.read(pantryRepositoryProvider).confirmLineInStock(
-            userId: user.id,
+            householdId: user.currentHouseholdId!,
             actorUserId: user.id,
             lineId: lineId,
           );
@@ -153,46 +156,47 @@ class PantryListContent extends ConsumerStatefulWidget {
       context: context,
       title: t.menu,
       useNavbarPadding: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(CupertinoIcons.pencil),
-            title: Text(t.edit, style: AppTypography.labelMedium),
-            onTap: () {
-              Navigator.pop(context);
-              _showManualEditSheet(context, ref, item, t);
-            },
-          ),
-          ListTile(
-            leading: const Icon(
-              CupertinoIcons.trash,
-              color: AppColors.error,
+      child: Builder(
+        builder: (menuContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(CupertinoIcons.pencil),
+              title: Text(t.edit, style: AppTypography.labelMedium),
+              onTap: () {
+                Navigator.pop(menuContext);
+                _showManualEditSheet(context, ref, item, t);
+              },
             ),
-            title: Text(
-              t.delete,
-              style: AppTypography.labelMedium.copyWith(color: AppColors.error),
-            ),
-            onTap: () async {
-              final user = ref.read(authStateProvider).value;
-              if (user != null) {
-                try {
-                  await ref
-                      .read(pantryRepositoryProvider)
-                      .deleteLine(userId: user.id, lineId: item.id);
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+            ListTile(
+              leading: const Icon(
+                CupertinoIcons.trash,
+                color: AppColors.error,
+              ),
+              title: Text(
+                t.delete,
+                style: AppTypography.labelMedium.copyWith(color: AppColors.error),
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final user = ref.read(authStateProvider).value;
+                Navigator.pop(menuContext); // Dismiss menu immediately
+                if (user != null) {
+                  try {
+                    await ref
+                        .read(pantryRepositoryProvider)
+                        .deleteLine(householdId: user.currentHouseholdId!, lineId: item.id);
+                  } catch (e) {
+                    messenger.showSnackBar(
                       SnackBar(content: Text(e.toString())),
                     );
                   }
                 }
-              }
-              if (context.mounted) Navigator.pop(context);
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+        ),
       ),
     );
   }
@@ -247,7 +251,7 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     await ref
         .read(pantryRepositoryProvider)
-        .updateLine(userId: user.id, line: updated);
+        .updateLine(householdId: user.currentHouseholdId!, line: updated);
   }
 }
 
@@ -304,7 +308,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         final repo = ref.read(pantryRepositoryProvider);
         try {
           for (final id in selected) {
-            await repo.deleteLine(userId: user.id, lineId: id);
+            await repo.deleteLine(householdId: user.currentHouseholdId!, lineId: id);
           }
         } catch (e) {
           if (mounted) {
@@ -486,12 +490,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(
               total: lines.length,
-              ready: lines.where((e) => e.effectiveConfidence >= 0.5).length,
+              ready: lines.where((e) => e.effectiveConfidence >= 0.8).length,
               uncertain: lines
-                  .where((e) => (e.effectiveConfidence > 0 &&
-                      e.effectiveConfidence < 0.5),)
+                  .where((e) => (e.effectiveConfidence > 0.2 &&
+                      e.effectiveConfidence < 0.8),)
                   .length,
-              empty: lines.where((e) => e.effectiveConfidence <= 0).length,
+              empty: lines.where((e) => e.effectiveConfidence <= 0.2).length,
             ),
             const SizedBox(height: AppSpacing.lg),
             if (_groupBy == 'Status') ...[
@@ -499,19 +503,23 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 title: t.pantryInStock,
                 emptyMessage: t.pantryEmptyInStock,
                 childCount: filteredLines
-                    .where((e) => e.effectiveConfidence >= 0.5)
+                    .where((e) => e.effectiveConfidence >= 0.8)
                     .length,
                 itemBuilder: (_, index) {
                   final line = filteredLines
-                      .where((e) => e.effectiveConfidence >= 0.5)
+                      .where((e) => e.effectiveConfidence >= 0.8)
                       .toList()[index];
                   final item = line.toPantryItem();
+                  final isStaple = personalization.computedStaples.any(
+                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                  );
                   return ProbabilisticPantryTile(
                     name: item.name,
                     amount: item.displayAmountLabel,
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
+                    isStaple: isStaple,
                     onSelectionChanged: (v) => _toggleSelection(item.id),
                     onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
@@ -526,8 +534,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 emptyMessage: t.pantryEmptyUncertain,
                 initiallyExpanded: false,
                 childCount: filteredLines
-                    .where((e) => (e.effectiveConfidence > 0 &&
-                        e.effectiveConfidence < 0.5),)
+                    .where((e) => (e.effectiveConfidence > 0.2 &&
+                        e.effectiveConfidence < 0.8),)
                     .length,
                 trailing: Icon(
                   CupertinoIcons.sparkles,
@@ -536,16 +544,20 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
-                      .where((e) => (e.effectiveConfidence > 0 &&
-                          e.effectiveConfidence < 0.5),)
+                      .where((e) => (e.effectiveConfidence > 0.2 &&
+                          e.effectiveConfidence < 0.8),)
                       .toList()[index];
                   final item = line.toPantryItem();
+                  final isStaple = personalization.computedStaples.any(
+                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                  );
                   return ProbabilisticPantryTile(
                     name: item.name,
                     amount: item.displayAmountLabel,
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
+                    isStaple: isStaple,
                     onSelectionChanged: (v) => _toggleSelection(item.id),
                     onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
@@ -562,25 +574,29 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 emptyMessage: '',
                 initiallyExpanded: false,
                 childCount: filteredLines
-                    .where((e) => e.effectiveConfidence <= 0)
+                    .where((e) => e.effectiveConfidence <= 0.2)
                     .length,
                 trailing: TextButton(
                   onPressed: () => _addAllEmptyToShopping(filteredLines
-                      .where((e) => e.effectiveConfidence <= 0)
+                      .where((e) => e.effectiveConfidence <= 0.2)
                       .toList(),),
                   child: Text(t.shoppingAddItem),
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
-                      .where((e) => e.effectiveConfidence <= 0)
+                      .where((e) => e.effectiveConfidence <= 0.2)
                       .toList()[index];
                   final item = line.toPantryItem();
+                  final isStaple = personalization.computedStaples.any(
+                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                  );
                   return ProbabilisticPantryTile(
                     name: item.name,
                     amount: item.displayAmountLabel,
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
+                    isStaple: isStaple,
                     onSelectionChanged: (v) => _toggleSelection(item.id),
                     onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
@@ -600,12 +616,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     itemBuilder: (_, index) {
                       final line = group.value[index];
                       final item = line.toPantryItem();
+                      final isStaple = personalization.computedStaples.any(
+                        (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                      );
                       return ProbabilisticPantryTile(
                         name: item.name,
                         amount: item.displayAmountLabel,
                         confidence: item.confidence01,
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,
+                        isStaple: isStaple,
                         onSelectionChanged: (v) => _toggleSelection(item.id),
                         onLongPress: () => _toggleSelection(item.id),
                         onTap: () => PantryListContent._showEditMenu(
@@ -669,6 +689,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       final parsed = UnitConverter.parseSmart(text);
       await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
         userId: user.id,
+        householdId: user.currentHouseholdId!,
         actorUserId: user.id,
         draft: (
           name: parsed.name.toLowerCase(),
@@ -698,13 +719,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     }
   }
 
-  Widget? _buildBadge(PantryLine line, UserPersonalization personalization,
-      AppLocalizations t,) {
+  Widget? _buildBadge(
+    PantryLine line,
+    UserPersonalization personalization,
+    AppLocalizations t,
+  ) {
     final name = line.displayName.toLowerCase();
 
     // Check for allergens
     for (final allergy in personalization.allergies) {
-      if (name.contains(allergy.toLowerCase())) {
+      if (AllergenDictionary.matchesAllergy(allergy, name)) {
         return _PantryBadge(
           label: t.pantryAllergenWarning(allergy),
           color: Theme.of(context).colorScheme.error,
@@ -713,23 +737,26 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       }
     }
 
-    // Check for staples (based on cuisine)
+    // Check for personalized staples
+    final isPersonalizedStaple = personalization.computedStaples.any(
+      (staple) => name.contains(staple.toLowerCase()) || staple.toLowerCase().contains(name),
+    );
+
+    if (isPersonalizedStaple) {
+      return _PantryBadge(
+        label: t.pantryPersonalizedStaple,
+        color: Theme.of(context).colorScheme.primary,
+        icon: CupertinoIcons.star_fill,
+      );
+    }
+
+    // Fallback: Check for staples (based on cuisine) - existing logic
     for (final cuisine in personalization.cuisinePreferences) {
       // Very simple mapping for demo
       if (cuisine == 'Indonesian' &&
           (name.contains('nasi') ||
               name.contains('rice') ||
               name.contains('bawang'))) {
-        return _PantryBadge(
-          label: t.pantryPersonalizedStaple,
-          color: Theme.of(context).colorScheme.primary,
-          icon: CupertinoIcons.star_fill,
-        );
-      }
-      if (cuisine == 'Japanese' &&
-          (name.contains('miso') ||
-              name.contains('soy') ||
-              name.contains('rice'))) {
         return _PantryBadge(
           label: t.pantryPersonalizedStaple,
           color: Theme.of(context).colorScheme.primary,

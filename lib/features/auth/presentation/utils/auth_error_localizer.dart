@@ -23,6 +23,8 @@ String localizeAuthError(AuthException e, AppLocalizations t) {
       return t.errorCancelled;
     case AuthErrorType.popupClosed:
       return t.errorPopupClosed;
+    case AuthErrorType.requiresRecentLogin:
+      return t.errorRequiresRecentLogin;
     default:
       return t.errorUnknown;
   }

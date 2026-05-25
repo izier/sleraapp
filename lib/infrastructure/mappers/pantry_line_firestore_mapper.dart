@@ -34,6 +34,9 @@ abstract final class PantryLineFirestoreMapper {
       'lastUpdatedAt': Timestamp.fromDate(line.lastUpdatedAt.toUtc()),
       'status': line.status,
       'schemaVersion': line.schemaVersion,
+      'lastPurchasePrice': line.lastPurchasePrice,
+      'barcode': line.barcode,
+      'currency': line.currency,
     };
   }
 
@@ -78,6 +81,9 @@ abstract final class PantryLineFirestoreMapper {
       lastUpdatedAt: readTs(d['lastUpdatedAt']),
       status: d['status'] as String?,
       schemaVersion: (d['schemaVersion'] as num?)?.toInt() ?? 1,
+      lastPurchasePrice: (d['lastPurchasePrice'] as num?)?.toDouble(),
+      barcode: d['barcode'] as String?,
+      currency: d['currency'] as String? ?? 'IDR',
     );
   }
 }

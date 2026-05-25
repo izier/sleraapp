@@ -70,6 +70,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _tabController = TabController(length: 2, vsync: this);
     _recipeScrollController.addListener(_onRecipeScroll);
     _nestedScrollController.addListener(_onNestedScroll);
+    
+    // Task 2: Handle initial tag from query params
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tag = GoRouterState.of(context).uri.queryParameters['tag'];
+      if (tag != null && tag.isNotEmpty) {
+        setState(() {
+          _selectedTags.add(tag);
+        });
+      }
+    });
+
     _loadMoreRecipes();
   }
 
@@ -164,7 +175,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
           author.contains(q);
 
       final matchesTags = _selectedTags.isEmpty ||
-          _selectedTags.every((t) => recipe.tags.contains(t));
+          _selectedTags.every((t) => recipe.tags.any((rt) => rt.toLowerCase() == t.toLowerCase()));
 
       return matchesQuery && matchesTags;
     }).toList();
@@ -427,7 +438,7 @@ class _AccountsTabBody extends StatelessWidget {
             AppSpacing.huge + MediaQuery.of(context).padding.bottom,
           ),
           itemCount: users.length,
-          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, i) => _SearchUserTile(
             profile: users[i],
             onTap: () => context.push(
@@ -506,7 +517,7 @@ class _RecipesTabBody extends StatelessWidget {
         AppSpacing.huge + MediaQuery.of(context).padding.bottom,
       ),
       itemCount: recipes.length + (isLoading ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         if (index >= recipes.length) {
           return Padding(
@@ -608,7 +619,7 @@ class _SearchUserTile extends ConsumerWidget {
                         ?.copyWith(color: theme.colorScheme.primary),
                   ),
                   loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
                 ),
           ],
         ),

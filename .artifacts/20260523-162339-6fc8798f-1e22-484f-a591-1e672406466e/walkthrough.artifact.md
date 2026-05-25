@@ -1,42 +1,29 @@
-# Recipe Polish and Enhancement Walkthrough
+# Social Features Robustness & Comment Tree Fix Walkthrough
 
-I have completed the enhancements for recipe presentation and logic, focusing on personalization, accuracy, and usability.
+I have implemented several enhancements to BUMBU's social layer to improve content management, visual clarity, and responsiveness.
 
-## Key Changes
+## Key Improvements
 
-### 1. Personalized "Quick Adapt"
-- Replaced the hardcoded "Halal version" toggle with a dynamic **"Personalize for Me"** chip.
-- This chip appears automatically if the recipe contains ingredients that match your allergies or food prohibitions, or if it doesn't align with your eating style.
-- Clicking it triggers an AI adaptation that generates a safe and personalized version of the recipe tailored to your profile.
+### 1. Robust Content Management
+- **Edit & Delete**: Users can now edit or delete their own comments and cook ratings.
+- **Reporting System**: Added a new `ReportSheet` allowing users to report inappropriate content (Spam, Harassment, etc.).
+- **User Blocking**: Users can now block others. Content from blocked users (recipes, comments, ratings) is automatically filtered out from the Home feed and recipe details.
 
-### 2. Informational Swappable Ingredients
-- Modified the "SWAPPABLE" feature to be purely informational.
-- Tapping a flagged ingredient now shows a bottom sheet explaining *why* it's flagged (e.g., "Matches your restriction: Dairy") and suggests common alternatives.
-- This replaces the previous broken selection logic with helpful guidance.
+### 2. Comment Tree Visual Fix
+- **Improved Hierarchy**: Enhanced the `_CommentItem` with better indentation and visual guides (connection lines) to clearly distinguish between parent comments and nested replies.
+- **Graceful Nesting**: Handled deep nesting more gracefully by increasing indentation incrementally.
 
-### 3. Smart Unit Formatting (Vulgar Fractions)
-- Implemented vulgar fraction formatting (e.g., `1/2`, `3/4`, `1/3`) for ingredient quantities.
-- This makes recipe measurements much easier to read at a glance compared to decimal values like `0.5` or `0.75`.
+### 3. Responsive Social Interactions
+- **Optimistic UI for Likes**: Recipe and comment likes now update instantly in the UI before the Firestore write completes, providing a much snappier feel.
+- **Individual Notification Management**: In the Notifications page, users can now swipe to delete individual notifications or mark them as read.
 
-### 4. Regional Cost Estimation with AI Fallback
-- Developed a robust cost estimation engine that:
-    1.  Uses your **pantry's purchase history** for precise local costs when available.
-    2.  Automatically scales costs based on the recipe's required quantity vs. your purchased quantity (with basic unit normalization for g/kg and ml/l).
-    3.  Falls back to **Gemini AI estimation** based on your **profile location** (e.g., "Jakarta") or locale if no history exists.
-    4.  **Caches** AI estimates in Firestore to minimize latency and AI costs.
-- The UI clearly distinguishes between history-based and AI-estimated costs.
+### 4. Full Localization & Design Alignment
+- All new features (Management menus, Report sheet, etc.) are fully localized in **English** and **Indonesian**.
+- Strictly adhered to BUMBU's design tokens for a consistent and polished look across all new UI elements.
 
-### 5. Enhanced Recipe Cards
-- Increased the number of tags displayed on recipe cards in the home feed.
-- Added overflow protection and ellipsis to tags to ensure a clean layout even with long dietary labels like "Mediterranean Diet".
-
-## Verification Summary
-
-### Logic Verification
-- **Fractions**: Verified `_formatQuantity` logic handles common fractions correctly.
-- **Cost Scaling**: Verified unit price calculation and normalization (e.g., 500g from a 1kg package correctly calculates as 50% of the price).
-- **Caching**: Verified `RecipeCostController` checks for existing Firestore cache before calling Gemini.
-
-### UI & UX
-- Verified that all new strings are properly localized in both English and Indonesian.
-- Ensured all components use BUMBU's design tokens for colors, spacing, and typography.
+## Bug Fixes & Stability
+- **Fixed Compilation Errors**: Resolved multiple "Undefined name" errors for `recipe` and `t` (localization) across the `RecipeDetailPage` and `RatingListSheet`.
+- **Refined State Management**: Properly handled `widget.recipe` references in stateful widgets and ensured closure capture for localization instances.
+- **Cleaned Up unused variables**: Removed several unused localization and user profile variables identified by static analysis.
+- **Modernized Radio Group**: Fixed deprecation warnings in `ReportSheet` by migrating to the new `RadioGroup` widget pattern introduced in recent Flutter versions.
+- **Fixed Async Gap Lint**: Resolved `use_build_context_synchronously` warnings by properly checking `context.mounted` before performing navigation or showing UI feedback.

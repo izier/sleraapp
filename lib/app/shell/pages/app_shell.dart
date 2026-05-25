@@ -3,15 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../features/auth/presentation/providers/auth_provider.dart';
-import '../../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../router/route_names.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
 import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../shared/providers/shared_intent_provider.dart';
 import '../../../services/firebase/notification_service.dart';
+import '../../../features/activity/presentation/providers/notification_provider.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -37,9 +35,8 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    final personalization = ref.watch(personalizationProvider);
-    final dismissedUserId = ref.watch(personalizationDismissedUserProvider);
     final notificationCount = ref.watch(notificationCountProvider);
+    final chatCount = ref.watch(unreadChatsCountProvider);
 
     // Listen for shared links
     ref.listen(sharedIntentProvider, (previous, next) {
@@ -55,14 +52,6 @@ class AppShell extends ConsumerWidget {
       if (url != null && url.isNotEmpty) {
         _showImportSheet(context, ref, url);
       }
-    });
-
-    personalization.whenData((data) {
-      final userId = ref.read(authStateProvider).value?.id;
-      if (!data.needsOnboarding || dismissedUserId == userId) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) context.go(RouteNames.personalization);
-      });
     });
 
     return Scaffold(
@@ -97,8 +86,16 @@ class AppShell extends ConsumerWidget {
             label: t.activity,
           ),
           BottomNavigationBarItem(
-            icon: const Icon(CupertinoIcons.chat_bubble),
-            activeIcon: const Icon(CupertinoIcons.chat_bubble_fill),
+            icon: Badge.count(
+              count: chatCount,
+              isLabelVisible: chatCount > 0,
+              child: const Icon(CupertinoIcons.chat_bubble),
+            ),
+            activeIcon: Badge.count(
+              count: chatCount,
+              isLabelVisible: chatCount > 0,
+              child: const Icon(CupertinoIcons.chat_bubble_fill),
+            ),
             label: t.chat,
           ),
           BottomNavigationBarItem(

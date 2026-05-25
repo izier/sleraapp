@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -302,12 +303,35 @@ class _ShoppingHistoryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = (item['items'] as List?) ?? [];
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    
+    double total = 0;
+    String currency = 'IDR';
+    for (final shopItem in items) {
+      if (shopItem is Map) {
+         total += (shopItem['price'] as num?)?.toDouble() ?? 0.0;
+         currency = shopItem['currency']?.toString() ?? currency;
+      }
+    }
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: ExpansionTile(
         leading: const Icon(CupertinoIcons.cart),
-        title: Text(t.shoppingHistory),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(t.shoppingHistory),
+            if (total > 0)
+              Text(
+                NumberFormat.currency(symbol: currency, decimalDigits: 0).format(total),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
+        ),
         subtitle: Text(_formatDate(item['completedAt'])),
         trailing: IconButton(
           icon: const Icon(CupertinoIcons.refresh_thick),

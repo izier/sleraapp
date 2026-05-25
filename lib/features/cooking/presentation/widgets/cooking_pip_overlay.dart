@@ -75,10 +75,31 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
       top: currentOffset.dy,
       child: GestureDetector(
         onPanUpdate: (details) {
+          final padding = MediaQuery.of(context).padding;
+          final next = currentOffset + details.delta;
+          
+          // Enforce strict boundaries based on screen size and system padding
+          final topBound = padding.top + AppSpacing.md;
+          final bottomBound = screenSize.height - padding.bottom - 160; // sits comfortably above navigation
+          const leftBound = AppSpacing.md;
+          final rightBound = screenSize.width - 170 - AppSpacing.md; // 170 is width of the PiP container
+          
           setState(() {
-            _offset = currentOffset + details.delta;
+            _offset = Offset(
+              next.dx.clamp(leftBound, rightBound),
+              next.dy.clamp(topBound, bottomBound),
+            );
           });
-          ref.read(cookingPipOffsetProvider.notifier).state = _offset;
+        },
+        onPanEnd: (_) {
+          if (_offset != null) {
+            ref.read(cookingPipOffsetProvider.notifier).state = _offset;
+          }
+        },
+        onPanCancel: () {
+          if (_offset != null) {
+            ref.read(cookingPipOffsetProvider.notifier).state = _offset;
+          }
         },
         onHorizontalDragEnd: (details) {
           if (state.sessions.length <= 1) return;

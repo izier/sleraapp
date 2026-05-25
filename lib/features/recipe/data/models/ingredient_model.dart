@@ -9,6 +9,7 @@ class IngredientModel extends Ingredient {
     required super.quantity,
     required super.unit,
     super.note,
+    super.canonicalId,
   });
 
   factory IngredientModel.fromMap(Map<String, dynamic> map) {
@@ -19,6 +20,7 @@ class IngredientModel extends Ingredient {
       quantity: NumberUtils.safeParseDouble(map['quantity']),
       unit: map['unit'] ?? '',
       note: map['note'] as String?,
+      canonicalId: map['canonicalId'] as String?,
     );
   }
 
@@ -30,6 +32,7 @@ class IngredientModel extends Ingredient {
       'quantity': quantity,
       'unit': unit,
       'note': note,
+      'canonicalId': canonicalId,
     };
   }
 }

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,12 +8,8 @@ class ReceiptItem {
     required this.quantity,
     required this.unit,
     required this.price,
+    this.category = 'Other',
   });
-
-  final String name;
-  final double quantity;
-  final String unit;
-  final double price;
 
   factory ReceiptItem.fromJson(Map<String, dynamic> json) {
     return ReceiptItem(
@@ -22,8 +17,15 @@ class ReceiptItem {
       quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
       unit: json['unit']?.toString() ?? 'pcs',
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      category: json['category']?.toString() ?? 'Other',
     );
   }
+
+  final String name;
+  final double quantity;
+  final String unit;
+  final double price;
+  final String category;
 }
 
 class ReceiptData {
@@ -41,49 +43,26 @@ class ReceiptData {
 }
 
 class GeminiReceiptParser {
-  GeminiReceiptParser(this._model);
-  final GenerativeModel _model;
+  GeminiReceiptParser(this._model, this._templateId);
+  final TemplateGenerativeModel _model;
+  final String _templateId;
 
-  static const systemPrompt = '''
-You are a precision grocery receipt parser. 
-Extract items, quantities, units, and individual prices from the provided image.
-
-RULES:
-1. JSON ONLY: Output raw JSON in the specified format.
-2. ACCURACY: Do not hallucinate items. If an item name is truncated, try to infer the full logical ingredient name.
-3. PRICES: Extract the individual unit price if available, otherwise the total for that line item.
-4. CURRENCY: Identify the currency (e.g., IDR, USD, EUR).
-5. UNITS: If unit is not visible, use "pcs" as default for counted items, "g" or "ml" if inferred from item type.
-
-SCHEMA:
-{
-  "storeName": "",
-  "items": [
-    {"name": "", "quantity": 1.0, "unit": "pcs", "price": 0.0}
-  ],
-  "total": 0.0,
-  "currency": "IDR"
-}
-''';
-
-  Future<ReceiptData?> parse(File imageFile) async {
+  Future<ReceiptData?> parse(Uint8List imageBytes) async {
     try {
-      final imageBytes = await imageFile.readAsBytes();
-      final content = [
-        Content.multi([
-          TextPart(systemPrompt),
-          DataPart('image/jpeg', imageBytes),
-        ]),
-      ];
-
-      final response = await _model.generateContent(content);
+      final response = await _model.generateContent(
+        _templateId,
+        inputs: {
+          'imageBytes': imageBytes,
+        },
+      );
       var text = response.text;
       if (text == null || text.trim().isEmpty) return null;
 
       // Defensive JSON cleaning
       text = text.trim();
       if (text.contains('```')) {
-        final match = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(text);
+        final match =
+            RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(text);
         if (match != null) {
           text = match.group(1)!;
         }
@@ -91,7 +70,7 @@ SCHEMA:
 
       final Map<String, dynamic> data = json.decode(text);
       final List itemsRaw = data['items'] ?? [];
-      
+
       return ReceiptData(
         storeName: data['storeName'],
         total: (data['total'] as num?)?.toDouble() ?? 0.0,

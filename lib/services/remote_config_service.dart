@@ -10,18 +10,20 @@ class RemoteConfigService {
   RemoteConfigService(this._remoteConfig);
   final FirebaseRemoteConfig _remoteConfig;
 
-  static const _recipeParserId = 'prompt_id_recipe_parser';
-  static const _recipeTranslatorId = 'prompt_id_recipe_translator';
-  static const _recipeAdapterId = 'prompt_id_recipe_adapter';
-  static const _receiptParserId = 'prompt_id_receipt_parser';
+  static const _recipeParserId = 'recipe-parser';
+  static const _recipeTranslatorId = 'recipe-translator';
+  static const _recipeAdapterId = 'recipe-adapter';
+  static const _receiptParserId = 'receipt-parser';
+  static const _recipePriceEstimatorId = 'recipe-price-estimator';
 
   Future<void> initialize() async {
     try {
       await _remoteConfig.setDefaults({
-        _recipeParserId: 'recipe_parser',
-        _recipeTranslatorId: 'recipe_translator',
-        _recipeAdapterId: 'recipe_adapter',
-        _receiptParserId: 'receipt_parser',
+        _recipeParserId: 'recipe-parser',
+        _recipeTranslatorId: 'recipe-translator',
+        _recipeAdapterId: 'recipe-adapter',
+        _receiptParserId: 'receipt-parser',
+        _recipePriceEstimatorId: 'recipe-price-estimator',
       });
 
       await _remoteConfig.setConfigSettings(
@@ -48,4 +50,6 @@ class RemoteConfigService {
       _remoteConfig.getString(_recipeAdapterId);
   String get receiptParserTemplateId =>
       _remoteConfig.getString(_receiptParserId);
+  String get recipePriceEstimatorTemplateId =>
+      _remoteConfig.getString(_recipePriceEstimatorId);
 }

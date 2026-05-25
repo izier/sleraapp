@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,8 @@ import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
 import 'package:bumbu/shared/utils/unit_converter.dart';
+import 'package:bumbu/shared/utils/allergen_dictionary.dart';
+import '../../../../services/ai/ai_providers.dart';
 
 import '../../../recipe/domain/entities/recipe.dart';
 
@@ -26,6 +30,9 @@ class ShoppingListItem {
     required this.createdAt,
     this.recipeId,
     this.recipeTitle,
+    this.price,
+    this.currency = 'IDR',
+    this.warning,
   });
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
@@ -44,6 +51,9 @@ class ShoppingListItem {
       createdAt: parseCreatedAt(data['createdAt']),
       recipeId: data['recipeId']?.toString(),
       recipeTitle: data['recipeTitle']?.toString(),
+      price: NumberUtils.safeParseDouble(data['price'], defaultValue: 0.0),
+      currency: data['currency']?.toString() ?? 'IDR',
+      warning: data['warning']?.toString(),
     );
   }
 
@@ -57,6 +67,9 @@ class ShoppingListItem {
   final int createdAt;
   final String? recipeId;
   final String? recipeTitle;
+  final double? price;
+  final String currency;
+  final String? warning;
 
   Map<String, dynamic> toMap() {
     return {
@@ -70,6 +83,9 @@ class ShoppingListItem {
       'createdAt': createdAt,
       'recipeId': recipeId,
       'recipeTitle': recipeTitle,
+      'price': price,
+      'currency': currency,
+      'warning': warning,
     };
   }
 
@@ -82,6 +98,9 @@ class ShoppingListItem {
     bool? pantrySynced,
     String? recipeId,
     String? recipeTitle,
+    double? price,
+    String? currency,
+    String? warning,
   }) {
     return ShoppingListItem(
       id: id,
@@ -94,17 +113,20 @@ class ShoppingListItem {
       createdAt: createdAt,
       recipeId: recipeId ?? this.recipeId,
       recipeTitle: recipeTitle ?? this.recipeTitle,
+      price: price ?? this.price,
+      currency: currency ?? this.currency,
+      warning: warning ?? this.warning,
     );
   }
 }
 
 final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
   final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(const []);
+  if (user == null || user.currentHouseholdId == null) return Stream.value(const []);
 
   return FirebaseFirestore.instance
       .collection('shopping_lists')
-      .doc(user.id)
+      .doc(user.currentHouseholdId)
       .snapshots()
       .map((doc) {
         final rawItems = doc.data()?['items'];
@@ -138,16 +160,30 @@ class ShoppingListController {
     String quantity = '',
     String? category,
     String? storageType,
+    double? price,
+    String? currency,
+    bool isChecked = false,
   }) async {
     final input = quantity.isEmpty ? name : '$quantity $name';
     final parsed = UnitConverter.parseSmart(input);
     if (parsed.name.isEmpty) return;
 
     final analysis = IngredientAnalyzer.analyze(parsed.name);
+    final personalization = _ref.read(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+    
+    // Check for personalization warnings
+    String? warning;
+    for (final allergy in personalization.allergies) {
+      if (AllergenDictionary.matchesAllergy(allergy, parsed.name)) {
+        warning = 'Allergy Warning: ${parsed.name} matches your allergy to $allergy';
+        break;
+      }
+    }
+
     final items = await _currentItems();
     
     // Check for existing item to merge
-    final existingIndex = items.indexWhere((i) => i.name.toLowerCase() == parsed.name.toLowerCase() && !i.isChecked);
+    final existingIndex = items.indexWhere((i) => i.name.toLowerCase() == parsed.name.toLowerCase() && i.isChecked == isChecked);
     
     if (existingIndex != -1) {
       final existing = items[existingIndex];
@@ -161,9 +197,12 @@ class ShoppingListController {
       
       final qtyLabel = merged.quantity == merged.quantity.toInt() 
           ? '${merged.quantity.toInt()}${merged.unit.isNotEmpty ? ' ${merged.unit}' : ''}'
-          : '${merged.quantity}${merged.unit.isNotEmpty ? ' ${merged.unit}' : ''}';
+          : '${merged.quantity.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')}${merged.unit.isNotEmpty ? ' ${merged.unit}' : ''}';
 
-      items[existingIndex] = existing.copyWith(quantity: qtyLabel);
+      items[existingIndex] = existing.copyWith(
+        quantity: qtyLabel,
+        price: (existing.price ?? 0) + (price ?? 0),
+      );
       await _writeItems(items);
       return;
     }
@@ -171,7 +210,7 @@ class ShoppingListController {
     final now = DateTime.now().microsecondsSinceEpoch;
     final qtyLabel = parsed.quantity == parsed.quantity.toInt()
         ? '${parsed.quantity.toInt()}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}'
-        : '${parsed.quantity}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}';
+        : '${parsed.quantity.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')}${parsed.unit.isNotEmpty ? ' ${parsed.unit}' : ''}';
 
     final next = [
       ...items,
@@ -181,12 +220,32 @@ class ShoppingListController {
         quantity: qtyLabel,
         category: category ?? analysis.category,
         storageType: storageType ?? analysis.storageType,
-        isChecked: false,
+        isChecked: isChecked,
         pantrySynced: false,
         createdAt: now,
+        price: price,
+        currency: currency ?? 'IDR',
+        warning: warning,
       ),
     ];
     await _writeItems(next);
+  }
+
+  Future<void> processReceiptImage(Uint8List imageBytes) async {
+    final parser = _ref.read(receiptParserServiceProvider);
+    final data = await parser.parse(imageBytes);
+    if (data == null) return;
+
+    for (final item in data.items) {
+      await addItem(
+        name: item.name,
+        quantity: '${item.quantity} ${item.unit}',
+        price: item.price,
+        currency: data.currency,
+        category: item.category,
+        isChecked: true, // Receipt items are already bought
+      );
+    }
   }
 
   Future<int> addMissingRecipeIngredients({
@@ -327,51 +386,31 @@ class ShoppingListController {
     final now = DateTime.now().microsecondsSinceEpoch;
     
     final commonSeeds = [
-      ('Eggs', '6 pcs', 'Protein'),
-      ('Milk', '1 l', 'Dairy'),
+      ('Eggs', personalization.region == 'USA' ? '1 dozen' : '6 pcs', 'Protein'),
+      ('Milk', personalization.region == 'USA' ? '1 gal' : '1 l', 'Dairy'),
       ('Bread', '1 loaf', 'Pantry'),
       ('Garlic', '1 bulb', 'Produce'),
       ('Onion', '2 pcs', 'Produce'),
     ];
 
-    final Map<String, List<(String, String, String)>> cuisineSeeds = {
-      'Indonesian': [
+    final Map<String, List<(String, String, String)>> regionalSeeds = {
+      'Indonesia': [
         ('Rice', '1 kg', 'Pantry'),
         ('Shallots', '100 g', 'Produce'),
         ('Chili', '50 g', 'Produce'),
         ('Cooking Oil', '1 l', 'Pantry'),
       ],
-      'Japanese': [
-        ('Miso Paste', '200 g', 'Pantry'),
-        ('Soy Sauce', '250 ml', 'Pantry'),
-        ('Mirin', '250 ml', 'Pantry'),
-        ('Sushi Rice', '1 kg', 'Pantry'),
-      ],
-      'Italian': [
-        ('Pasta', '500 g', 'Pantry'),
-        ('Olive Oil', '500 ml', 'Pantry'),
-        ('Parmesan', '100 g', 'Dairy'),
-        ('Canned Tomatoes', '400 g', 'Pantry'),
-      ],
-      'Mexican': [
-        ('Tortillas', '1 pack', 'Pantry'),
-        ('Black Beans', '1 can', 'Pantry'),
-        ('Avocado', '2 pcs', 'Produce'),
-        ('Lime', '3 pcs', 'Produce'),
-      ],
-      'Indian': [
-        ('Basmati Rice', '1 kg', 'Pantry'),
-        ('Lentils', '500 g', 'Protein'),
-        ('Ginger', '50 g', 'Produce'),
-        ('Cumin', '50 g', 'Pantry'),
+      'USA': [
+        ('Rice', '2 lbs', 'Pantry'),
+        ('Potatoes', '5 lbs', 'Produce'),
+        ('Butter', '1 stick', 'Dairy'),
       ],
     };
 
     final Set<(String, String, String)> nextSeeds = {...commonSeeds};
-    for (final cuisine in personalization.cuisinePreferences) {
-      if (cuisineSeeds.containsKey(cuisine)) {
-        nextSeeds.addAll(cuisineSeeds[cuisine]!);
-      }
+
+    if (regionalSeeds.containsKey(personalization.region)) {
+      nextSeeds.addAll(regionalSeeds[personalization.region]!);
     }
 
     // Filter out based on dietary/prohibitions (simplified)
@@ -401,12 +440,12 @@ class ShoppingListController {
 
   Future<List<ShoppingListItem>> _currentItems() async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null) return const <ShoppingListItem>[];
+    if (user == null || user.currentHouseholdId == null) return const <ShoppingListItem>[];
 
     try {
       final doc = await FirebaseFirestore.instance
           .collection('shopping_lists')
-          .doc(user.id)
+          .doc(user.currentHouseholdId)
           .get();
       
       if (!doc.exists) return const <ShoppingListItem>[];
@@ -432,11 +471,11 @@ class ShoppingListController {
 
   Future<void> _writeItems(List<ShoppingListItem> items) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null) return;
+    if (user == null || user.currentHouseholdId == null) return;
 
     await FirebaseFirestore.instance
         .collection('shopping_lists')
-        .doc(user.id)
+        .doc(user.currentHouseholdId)
         .set({
           'items': items.map((item) => item.toMap()).toList(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -503,15 +542,18 @@ class ShoppingListController {
       name: item.name,
       amount: parsed.quantity > 0 ? parsed.quantity : 1.0,
       unit: parsed.unit,
-      confidence: ConfidenceLevel.high, // Task 7: Ensure high confidence for ready status
+      confidence: ConfidenceLevel.high,
     );
 
     await _ref
         .read(pantryRepositoryProvider)
         .appendSmartParseAdd(
           userId: user.id,
+          householdId: user.currentHouseholdId!,
           actorUserId: user.id,
           draft: draft,
+          price: item.price,
+          currency: item.currency,
         );
     return true;
   }

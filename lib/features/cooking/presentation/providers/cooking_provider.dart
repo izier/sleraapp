@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import '../../../../services/firebase/notification_service.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_canonical.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
@@ -303,54 +304,65 @@ class CookingNotifier extends StateNotifier<CookingState> {
         final canonicalId = PantryCanonicalIds.localFromDisplayName(ingredient.name);
         final pantryLine = pantryLines.cast<PantryLine?>().firstWhere((l) => l?.id == canonicalId, orElse: () => null);
 
-        if (pantryLine != null) {
-          final lineRef = FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.id)
+        if (pantryLine != null && user.currentHouseholdId != null) {
+            final lineRef = FirebaseFirestore.instance
+              .collection('households')
+              .doc(user.currentHouseholdId)
               .collection('pantry_lines')
               .doc(canonicalId);
 
-          if (ingredient.unit.toLowerCase() == pantryLine.quantityUnit.toLowerCase()) {
-            final oldQty = pantryLine.quantityValue;
-            final consumedQty = ingredient.quantity;
-            final newQty = (oldQty - consumedQty).clamp(0.0, double.infinity);
+            final recipeUnit = ingredient.unit.toLowerCase().trim();
+            final pantryUnit = pantryLine.quantityUnit.toLowerCase().trim();
             
-            final proportionRemaining = oldQty > 0 ? (newQty / oldQty) : 0.0;
-            final newConfidence = (pantryLine.quantityConfidence * proportionRemaining).clamp(0.0, 1.0);
-            
-            final updates = <String, dynamic>{
-              'quantity.value': newQty,
-              'quantityConfidence': newConfidence,
-              'lastUpdatedAt': FieldValue.serverTimestamp(),
-            };
-            
-            if (newQty <= 0 && newConfidence <= 0) {
-              updates['status'] = 'empty';
-            } else if (newConfidence >= 0.85) {
-               updates['status'] = 'in_stock';
+            double? consumedInPantryUnit;
+            if (recipeUnit == pantryUnit) {
+              consumedInPantryUnit = ingredient.quantity;
             } else {
-               updates['status'] = 'unsure';
+              // Try conversion
+              consumedInPantryUnit = UnitConverter.convert(
+                ingredient.quantity, 
+                recipeUnit, 
+                pantryUnit,
+              );
             }
-            
-            batch.update(lineRef, updates);
-          } else {
-            final newQtyConf = (pantryLine.quantityConfidence * 0.8).clamp(0.0, 1.0);
-            final newIdConf = (pantryLine.identityConfidence * 0.8).clamp(0.0, 1.0);
-            
+
             final updates = <String, dynamic>{
-              'identityConfidence': newIdConf,
-              'quantityConfidence': newQtyConf,
               'lastUpdatedAt': FieldValue.serverTimestamp(),
             };
 
-            if (pantryLine.quantityValue <= 0 && newQtyConf <= 0) {
-              updates['status'] = 'empty';
-            } else if (newQtyConf < 0.85) {
-               updates['status'] = 'unsure';
-            }
+            if (consumedInPantryUnit != null) {
+              final oldQty = pantryLine.quantityValue;
+              final newQty = (oldQty - consumedInPantryUnit).clamp(0.0, double.infinity);
+              
+              final proportionRemaining = oldQty > 0 ? (newQty / oldQty) : 0.0;
+              final newConfidence = (pantryLine.quantityConfidence * proportionRemaining).clamp(0.0, 1.0);
+              
+              updates['quantity.value'] = newQty;
+              updates['quantityConfidence'] = newConfidence;
+              
+              if (newQty <= 0 || newConfidence <= 0.2) {
+                updates['status'] = 'empty';
+              } else if (newConfidence >= 0.8) {
+                updates['status'] = 'in_stock';
+              } else {
+                updates['status'] = 'unsure';
+              }
+            } else {
+              // Units are incompatible (e.g., "1 pinch" vs "500g")
+              // Apply a general confidence penalty because we know SOMETHING was used
+              final penalty = session.checkedIngredients.contains(ingredient.id) ? 0.3 : 0.1;
+              final newQtyConf = (pantryLine.quantityConfidence - penalty).clamp(0.2, 1.0);
+              final newIdConf = (pantryLine.identityConfidence - (penalty * 0.5)).clamp(0.2, 1.0);
+              
+              updates['identityConfidence'] = newIdConf;
+              updates['quantityConfidence'] = newQtyConf;
 
+              if (newQtyConf <= 0.2) {
+                 updates['status'] = 'unsure'; // Move to unsure rather than empty if we don't know the amount
+              }
+            }
+            
             batch.update(lineRef, updates);
-          }
         }
       }
     } catch (e) {

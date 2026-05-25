@@ -1,10 +1,9 @@
-# Task: Fix Unified Item Sheet Add/Edit and Layout Issues
+# Task: Comprehensive Fixes and Enhancements
 
-- [/] Fix `AppBottomSheet` layout issues
-- [ ] Fix `UnifiedItemSheet` logic and validation
+- [/] Implement Settings Persistence (Language & Theme)
+- [ ] Fix Cooking Alarm UI Contrast
+- [ ] Optimize PiP Overlay Performance
+- [ ] Fix Black Screen and Modal Auto-close in Pantry/Shopping
+- [ ] Implement Notification Tap Navigation and Icon Config
+- [ ] Perform Localization Audit across all sheets and screens
 - [ ] Verify changes
-	- [ ] Manual verification of Pantry add/edit
-	- [ ] Manual verification of Shopping add/edit
-	- [ ] Manual verification of Recipe Ingredient add/edit
-	- [ ] Manual verification of Layout/Keyboard interaction
-	- [ ] Manual verification of Case Sensitivity

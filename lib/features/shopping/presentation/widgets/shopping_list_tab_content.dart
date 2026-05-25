@@ -1,4 +1,5 @@
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
+import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
@@ -29,38 +31,9 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       type: UnifiedItemType.shopping,
       useNavbarPadding: true,
       unitOptions: const [
-        'g',
-        'kg',
-        'ml',
-        'l',
-        'pcs',
-        'tbsp',
-        'tsp',
-        'cup',
-        'lb',
-        'oz',
-        'pt',
-        'qt',
-        'gal',
-        'pinch',
-        'dash',
-        'handful',
-        'clove',
-        'bunch',
-        'pack',
-        'can',
-        'jar',
-        'bottle',
-        'slice',
-        'butir',
-        'siung',
-        'ikat',
-        'bungkus',
-        'potong',
-        'kaleng',
-        'botol',
-        'cubit',
-        'genggam',
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz', 'pt', 'qt', 'gal',
+        'pinch', 'dash', 'handful', 'clove', 'bunch', 'pack', 'can', 'jar', 'bottle', 'slice',
+        'butir', 'siung', 'ikat', 'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam',
       ],
     );
 
@@ -86,6 +59,7 @@ class _ShoppingListTabContentState
   final _itemController = TextEditingController();
   final _searchController = TextEditingController();
   var _isAdding = false;
+  var _isPuttingAway = false;
   String _groupBy = 'Status'; // 'Status', 'Category', 'Storage', 'Recipe'
   String _searchQuery = '';
 
@@ -324,9 +298,10 @@ class _ShoppingListTabContentState
                     trailing: TextButton.icon(
                       style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,),
-                      onPressed: () => _clearBought(t),
-                      icon:
-                          const Icon(CupertinoIcons.tray_arrow_down, size: 16),
+                      onPressed: _isPuttingAway ? null : () => _clearBought(t),
+                      icon: _isPuttingAway
+                          ? const AppleLoadingIndicator(size: 16)
+                          : const Icon(CupertinoIcons.tray_arrow_down, size: 16),
                       label: Text(t.shoppingPutAwayBought,
                           style: const TextStyle(fontSize: 12),),
                     ),
@@ -392,6 +367,8 @@ class _ShoppingListTabContentState
   }
 
   Future<void> _clearBought(AppLocalizations t) async {
+    if (_isPuttingAway) return;
+    setState(() => _isPuttingAway = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final added = await ref
@@ -406,6 +383,10 @@ class _ShoppingListTabContentState
       messenger.showSnackBar(
         SnackBar(content: Text(t.errorSomethingWentWrong)),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isPuttingAway = false);
+      }
     }
   }
 
@@ -721,61 +702,59 @@ class _ShoppingItemTile extends ConsumerWidget {
       context: context,
       title: t.menu,
       useNavbarPadding: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(CupertinoIcons.pencil),
-            title: Text(t.edit, style: AppTypography.labelMedium),
-            onTap: () {
-              Navigator.of(context).pop();
-              _showManualEditSheet(context, ref, t);
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              item.isChecked
-                  ? CupertinoIcons.circle
-                  : CupertinoIcons.check_mark_circled,
+      child: Builder(
+        builder: (menuContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(CupertinoIcons.pencil),
+              title: Text(t.edit, style: AppTypography.labelMedium),
+              onTap: () {
+                Navigator.of(menuContext).pop();
+                _showManualEditSheet(context, ref, t);
+              },
             ),
-            title: Text(
-              item.isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
-              style: AppTypography.labelMedium,
+            ListTile(
+              leading: Icon(
+                item.isChecked
+                    ? CupertinoIcons.circle
+                    : CupertinoIcons.check_mark_circled,
+              ),
+              title: Text(
+                item.isChecked ? t.shoppingStatusToBuy : t.shoppingStatusBought,
+                style: AppTypography.labelMedium,
+              ),
+              onTap: () async {
+                Navigator.of(menuContext).pop();
+                await _toggle(context, ref, t, !item.isChecked);
+              },
             ),
-            onTap: () async {
-              Navigator.of(context).pop();
-              await _toggle(context, ref, t, !item.isChecked);
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              CupertinoIcons.delete,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              t.delete,
-              style: AppTypography.labelMedium
-                  .copyWith(color: Theme.of(context).colorScheme.error),
-            ),
-            onTap: () async {
-              final navigator = Navigator.of(context);
-              try {
-                await ref
-                    .read(shoppingListControllerProvider)
-                    .deleteItem(item.id);
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+            ListTile(
+              leading: Icon(
+                CupertinoIcons.delete,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                t.delete,
+                style: AppTypography.labelMedium
+                    .copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                Navigator.of(menuContext).pop(); // Dismiss options immediately
+                try {
+                  await ref
+                      .read(shoppingListControllerProvider)
+                      .deleteItem(item.id);
+                } catch (e) {
+                  messenger.showSnackBar(
                     SnackBar(content: Text(e.toString())),
                   );
                 }
-              }
-              if (context.mounted && navigator.canPop()) {
-                navigator.pop();
-              }
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -797,38 +776,9 @@ class _ShoppingItemTile extends ConsumerWidget {
       initialStorageType: item.storageType,
       useNavbarPadding: true,
       unitOptions: const [
-        'g',
-        'kg',
-        'ml',
-        'l',
-        'pcs',
-        'tbsp',
-        'tsp',
-        'cup',
-        'lb',
-        'oz',
-        'pt',
-        'qt',
-        'gal',
-        'pinch',
-        'dash',
-        'handful',
-        'clove',
-        'bunch',
-        'pack',
-        'can',
-        'jar',
-        'bottle',
-        'slice',
-        'butir',
-        'siung',
-        'ikat',
-        'bungkus',
-        'potong',
-        'kaleng',
-        'botol',
-        'cubit',
-        'genggam',
+        'g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'lb', 'oz', 'pt', 'qt', 'gal',
+        'pinch', 'dash', 'handful', 'clove', 'bunch', 'pack', 'can', 'jar', 'bottle', 'slice',
+        'butir', 'siung', 'ikat', 'bungkus', 'potong', 'kaleng', 'botol', 'cubit', 'genggam',
       ],
       isEditing: true,
     );
@@ -855,7 +805,7 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     // Check for allergens
     for (final allergy in personalization.allergies) {
-      if (name.contains(allergy.toLowerCase())) {
+      if (AllergenDictionary.matchesAllergy(allergy, name)) {
         return _ShoppingBadge(
           label: t.shoppingAllergenWarning(allergy),
           color: Theme.of(context).colorScheme.error,
@@ -891,6 +841,8 @@ class _ShoppingSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final remaining = items.where((item) => !item.isChecked).length;
     final done = items.length - remaining;
+    final totalPrice = items.fold<double>(0, (sum, item) => sum + (item.price ?? 0));
+    
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
@@ -903,28 +855,58 @@ class _ShoppingSummary extends StatelessWidget {
           color: theme.colorScheme.primary.withValues(alpha: 0.1),
         ),
       ),
-      child: Row(
+      child: Column(
         children: [
-          _SummaryStat(
-            icon: CupertinoIcons.bag,
-            count: items.length,
-            label: t.shopping,
-            color: theme.colorScheme.primary,
+          Row(
+            children: [
+              _SummaryStat(
+                icon: CupertinoIcons.bag,
+                count: items.length,
+                label: t.shopping,
+                color: theme.colorScheme.primary,
+              ),
+              const _SummaryVerticalDivider(),
+              _SummaryStat(
+                icon: CupertinoIcons.cart,
+                count: remaining,
+                label: t.shoppingStatusToBuy,
+                color: AppColors.warning,
+              ),
+              const _SummaryVerticalDivider(),
+              _SummaryStat(
+                icon: CupertinoIcons.check_mark_circled,
+                count: done,
+                label: t.shoppingStatusBought,
+                color: AppColors.success,
+              ),
+            ],
           ),
-          const _SummaryVerticalDivider(),
-          _SummaryStat(
-            icon: CupertinoIcons.cart,
-            count: remaining,
-            label: t.shoppingStatusToBuy,
-            color: AppColors.warning,
-          ),
-          const _SummaryVerticalDivider(),
-          _SummaryStat(
-            icon: CupertinoIcons.check_mark_circled,
-            count: done,
-            label: t.shoppingStatusBought,
-            color: AppColors.success,
-          ),
+          if (totalPrice > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  t.totalEstimatedCost,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  NumberFormat.currency(
+                    symbol: items.firstOrNull?.currency ?? 'IDR',
+                    decimalDigits: 0,
+                  ).format(totalPrice),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

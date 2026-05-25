@@ -1,6 +1,16 @@
 import '../../../../../core/base/entity.dart';
 
 class Household extends Entity {
+
+  factory Household.fromMap(String id, Map<String, dynamic> data) {
+    return Household(
+      id: id,
+      name: data['name']?.toString() ?? 'My Kitchen',
+      memberIds: List<String>.from(data['memberIds'] ?? []),
+      ownerId: data['ownerId']?.toString(),
+      createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
+    );
+  }
   const Household({
     required this.id,
     required this.name,
@@ -14,16 +24,6 @@ class Household extends Entity {
   final List<String> memberIds;
   final String? ownerId;
   final DateTime createdAt;
-
-  factory Household.fromMap(String id, Map<String, dynamic> data) {
-    return Household(
-      id: id,
-      name: data['name']?.toString() ?? 'My Kitchen',
-      memberIds: List<String>.from(data['memberIds'] ?? []),
-      ownerId: data['ownerId']?.toString(),
-      createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
-    );
-  }
 
   Map<String, dynamic> toMap() {
     return {

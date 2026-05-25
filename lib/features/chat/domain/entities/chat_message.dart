@@ -31,6 +31,7 @@ class ChatRoom {
     required this.participantNames,
     this.lastMessage,
     this.lastMessageTime,
+    this.isHouseholdRoom = false,
   });
 
   final String id;
@@ -38,4 +39,5 @@ class ChatRoom {
   final Map<String, String> participantNames;
   final String? lastMessage;
   final DateTime? lastMessageTime;
+  final bool isHouseholdRoom;
 }

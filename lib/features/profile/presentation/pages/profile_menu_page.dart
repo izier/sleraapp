@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
@@ -86,6 +87,23 @@ class ProfileMenuPage extends ConsumerWidget {
                   borderRadius: AppRadius.cardRadius,
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
+                    leading: const Icon(CupertinoIcons.house),
+                    title: Text(t.householdSettings),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 18,
+                    ),
+                    onTap: user == null
+                        ? null
+                        : () => context.push(RouteNames.householdSettings),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Material(
+                  color: appTheme.cardColor,
+                  borderRadius: AppRadius.cardRadius,
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
                     leading: const Icon(CupertinoIcons.slider_horizontal_3),
                     title: Text(t.personalization),
                     subtitle: Text(t.personalizationSubtitle),
@@ -103,26 +121,48 @@ class ProfileMenuPage extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 _SettingsSection(
                   title: t.language,
-                  child: CupertinoSlidingSegmentedControl<Locale>(
-                    groupValue: locale,
-                    children: {
-                      const Locale('en'): Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(t.english),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<Locale>(
+                        value: locale,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        dropdownColor: theme.colorScheme.surface,
+                        icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          ref.read(appSettingsProvider.notifier).setLocale(value);
+                        },
+                        items: [
+                          DropdownMenuItem(
+                            value: const Locale('en'),
+                            child: Row(
+                              children: [
+                                const Text('🇺🇸', style: TextStyle(fontSize: 18)),
+                                const SizedBox(width: 12),
+                                Text(t.english, style: AppTypography.subheadline),
+                              ],
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: const Locale('id'),
+                            child: Row(
+                              children: [
+                                const Text('🇮🇩', style: TextStyle(fontSize: 18)),
+                                const SizedBox(width: 12),
+                                Text(t.indonesian, style: AppTypography.subheadline),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const Locale('id'): Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(t.indonesian),
-                      ),
-                    },
-                    onValueChanged: (value) {
-                      if (value == null) return;
-                      ref.read(localeProvider.notifier).state = value;
-                    },
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -152,7 +192,7 @@ class ProfileMenuPage extends ConsumerWidget {
                     },
                     onValueChanged: (value) {
                       if (value == null) return;
-                      ref.read(themeModeProvider.notifier).state = value;
+                      ref.read(appSettingsProvider.notifier).setThemeMode(value);
                     },
                   ),
                 ),

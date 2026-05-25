@@ -14,6 +14,7 @@ class AppUser extends Entity {
     this.dailyAiUsage = 0,
     this.lastQuotaReset,
     this.emailVerified = false,
+    this.currentHouseholdId,
   });
   final String id;
   final String email;
@@ -27,4 +28,5 @@ class AppUser extends Entity {
   final int dailyAiUsage;
   final DateTime? lastQuotaReset;
   final bool emailVerified;
+  final String? currentHouseholdId;
 }

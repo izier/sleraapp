@@ -63,7 +63,7 @@ class _CustomOptionInputState extends State<CustomOptionInput> {
             ),
           ),
           IconButton(
-            icon: Icon(CupertinoIcons.add_circled_fill, color: theme.colorScheme.primary),
+            icon: Icon(CupertinoIcons.add_circled_solid, color: theme.colorScheme.primary),
             onPressed: _submit,
           ),
         ],

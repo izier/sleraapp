@@ -7,51 +7,45 @@ import '../../features/recipe/domain/entities/recipe.dart';
 import '../../features/recipe/domain/entities/step.dart';
 
 class RecipeTranslationService {
-  RecipeTranslationService(this._model);
+  RecipeTranslationService(this._model, this._templateId);
 
-  final GenerativeModel _model;
-
-  // ---------------------------------------------------------------------------
-  // System prompt — static const so ai_providers.dart can set it as
-  // systemInstruction on the model level, enabling context caching.
-  // Kept minimal: translation needs far fewer rules than parsing.
-  // ---------------------------------------------------------------------------
-  static const systemPrompt =
-      'You are a recipe translator. '
-      'Translate only human-readable text fields (title, description, name, displayName, instruction). '
-      'Never change ids, quantities, units, indexes, or durations. '
-      'Return only valid JSON matching the input schema exactly. No explanation.';
+  final TemplateGenerativeModel _model;
+  final String _templateId;
 
   Future<Recipe> translateRecipe(Recipe recipe, String targetLanguage) async {
     final payload = {
       'title': recipe.title,
       'description': recipe.description,
       'ingredients': recipe.ingredients
-          .map((i) => {
-        'id': i.id,
-        'name': i.name,
-        'displayName': i.displayName,
-        'quantity': i.quantity,
-        'unit': i.unit,
-        'note': i.note,
-      },)
+          .map(
+            (i) => {
+              'id': i.id,
+              'name': i.name,
+              'displayName': i.displayName,
+              'quantity': i.quantity,
+              'unit': i.unit,
+              'note': i.note,
+            },
+          )
           .toList(),
       'steps': recipe.steps
-          .map((s) => {
-        'index': s.index,
-        'instruction': s.instruction,
-        'timers': s.timers,
-      },)
+          .map(
+            (s) => {
+              'index': s.index,
+              'instruction': s.instruction,
+              'timers': s.timers,
+            },
+          )
           .toList(),
     };
 
-    // Single user message: target language + payload.
-    // No second Content.text() needed — system instruction is on the model.
-    // responseMimeType: 'application/json' is set on the model in ai_providers.dart,
-    // so response.text is already raw JSON — no regex stripping required.
-    final response = await _model.generateContent([
-      Content.text('Translate into "$targetLanguage":\n${json.encode(payload)}'),
-    ]);
+    final response = await _model.generateContent(
+      _templateId,
+      inputs: {
+        'targetLanguage': targetLanguage,
+        'payload': json.encode(payload),
+      },
+    );
 
     var text = response.text;
     if (text == null || text.trim().isEmpty) {
@@ -74,9 +68,13 @@ class RecipeTranslationService {
       if (e is FormatException && text.length > 100) {
         // Attempt recovery for truncation
         Map<String, dynamic>? recovered;
-        try { recovered = json.decode('$text"}'); } catch (_) {}
+        try {
+          recovered = json.decode('$text"}');
+        } catch (_) {}
         if (recovered == null) {
-          try { recovered = json.decode('$text"]}'); } catch (_) {}
+          try {
+            recovered = json.decode('$text"]}');
+          } catch (_) {}
         }
         if (recovered != null) {
           result = recovered;
@@ -96,14 +94,10 @@ class RecipeTranslationService {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Mapping helpers — fall back to original values on any missing/bad field
-  // ---------------------------------------------------------------------------
-
   List<Ingredient> _translatedIngredients(
-      Map<String, dynamic> result,
-      Recipe fallback,
-      ) {
+    Map<String, dynamic> result,
+    Recipe fallback,
+  ) {
     final raw = result['ingredients'];
     if (raw is! List) return fallback.ingredients;
 

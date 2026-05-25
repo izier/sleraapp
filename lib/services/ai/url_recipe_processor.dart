@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+// Added missing relative imports so the compiler can resolve the classes
 import 'ai_service.dart';
 import 'web_recipe_extractor.dart';
 
@@ -5,41 +8,49 @@ class UrlRecipeProcessor {
   UrlRecipeProcessor({
     required WebRecipeExtractor extractor,
     required AIService aiService,
-  }) : _extractor = extractor,
-       _aiService = aiService;
+  })  : _extractor = extractor,
+        _aiService = aiService;
+
   final WebRecipeExtractor _extractor;
   final AIService _aiService;
 
-  /// Takes a raw URL, extracts web/metadata evidence, and parses it using Gemini.
   Future<Map<String, dynamic>> parseFromUrl(
-    String url, {
-    String? locale,
-  }) async {
-    // 1. Scrape and extract raw text / schema data from the URL
-    final extraction = await _extractor.extract(url);
+      String url, {
+        String? locale,
+      }) async {
+    final trimmedUrl = url.trim();
+    if (trimmedUrl.isEmpty) return _notEnoughEvidence;
 
-    // 2. Handle cases where the website blocks scraping or contains absolutely no evidence
-    if (extraction == null) {
-      return {
-        'needsMoreContent': true,
-        'reason':
-            'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
-      };
+    debugPrint('PARSER: URL-only mode. Sending raw URL to Gemini.');
+
+    try {
+      // 1. Try passing the raw URL directly to take advantage of your console's Google Search grounding
+      return await _aiService.process(trimmedUrl, locale: locale);
+    } catch (e, st) {
+      debugPrint('PARSER: Primary Gemini grounding parse failed — $e');
+
+      // 2. Fallback: Local content scrape via WebRecipeExtractor before trying AI process again
+      try {
+        debugPrint('PARSER: Falling back to local text extraction via WebRecipeExtractor.');
+        final extraction = await _extractor.extract(trimmedUrl);
+        final extractedContent = extraction?.toPromptEvidence();
+
+        if (extractedContent != null && extractedContent.trim().isNotEmpty) {
+          final enrichedEvidence = 'URL: $trimmedUrl\n\nEXTRACTED EVIDENCE CONTENT:\n$extractedContent';
+          return await _aiService.process(enrichedEvidence, locale: locale);
+        }
+      } catch (extractorError) {
+        debugPrint('PARSER: Local fallback extraction failed — $extractorError');
+      }
+
+      debugPrintStack(stackTrace: st);
+      return _notEnoughEvidence;
     }
-
-    if (extraction.videoPlatform != null) {
-      return extraction.recipeJson ??
-          {
-            'needsMoreContent': true,
-            'reason':
-                'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
-          };
-    }
-
-    // 3. Format the scraped results into the structured text evidence block the AI expects
-    final promptEvidence = extraction.toPromptEvidence();
-
-    // 4. Send the structured evidence text to the Gemini model
-    return await _aiService.process(promptEvidence, locale: locale);
   }
+
+  static const _notEnoughEvidence = {
+    'needsMoreContent': true,
+    'reason':
+    'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+  };
 }

@@ -126,27 +126,27 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
       },
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: isAlarmActive ? theme.colorScheme.errorContainer.withValues(alpha: 0.8) : null,
+          backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
           leading: IconButton(
             icon: const Icon(CupertinoIcons.back),
-            color: isAlarmActive ? theme.colorScheme.onErrorContainer : null,
+            color: isAlarmActive ? Colors.white : null,
             onPressed: () => context.pop(),
           ),
           title: Text(
             session.recipe.title,
-            style: TextStyle(color: isAlarmActive ? theme.colorScheme.onErrorContainer : null),
+            style: TextStyle(color: isAlarmActive ? Colors.white : null),
           ),
           actions: [
             if (isAlarmActive)
               IconButton(
                 icon: const Icon(CupertinoIcons.bell_slash_fill),
                 onPressed: () => ref.read(cookingProvider.notifier).dismissAlarm(widget.recipe.id),
-                color: theme.colorScheme.onErrorContainer,
+                color: Colors.white,
                 tooltip: t.dismissAlarm,
               ),
             IconButton(
               icon: const Icon(CupertinoIcons.clear),
-              color: isAlarmActive ? theme.colorScheme.onErrorContainer : null,
+              color: isAlarmActive ? Colors.white : null,
               tooltip: t.cancel,
               onPressed: () => _showCancelDialog(context, ref),
             ),
@@ -258,8 +258,8 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                                 shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                                foregroundColor: isAlarmActive ? theme.colorScheme.onErrorContainer : null,
-                                side: isAlarmActive ? BorderSide(color: theme.colorScheme.onErrorContainer) : null,
+                                foregroundColor: isAlarmActive ? theme.colorScheme.error : null,
+                                side: isAlarmActive ? BorderSide(color: theme.colorScheme.error) : null,
                               ),
                               onPressed: () {
                                 ref.read(cookingProvider.notifier).previousStep(widget.recipe.id);
@@ -278,8 +278,8 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                             style: FilledButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                               shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                              backgroundColor: isAlarmActive ? theme.colorScheme.onErrorContainer : null,
-                              foregroundColor: isAlarmActive ? theme.colorScheme.errorContainer : null,
+                              backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
+                              foregroundColor: isAlarmActive ? Colors.white : null,
                             ),
                             onPressed: () async {
                               final messenger = ScaffoldMessenger.of(context);
@@ -330,8 +330,8 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
             ),
             DraggableScrollableSheet(
               controller: _sheetController,
-              initialChildSize: 0.15,
-              minChildSize: 0.1,
+              initialChildSize: 0.18,
+              minChildSize: 0.18,
               maxChildSize: 0.6,
               builder: (context, scrollController) {
                 return Container(
@@ -403,7 +403,7 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                                 ref.read(cookingProvider.notifier).toggleIngredient(widget.recipe.id, ingredient.id);
                               },
                               title: Text(
-                                ingredient.displayName,
+                                ingredient.formattedDisplayName,
                                 style: TextStyle(
                                   decoration: isChecked ? TextDecoration.lineThrough : null,
                                   color: isChecked ? theme.colorScheme.onSurfaceVariant : null,

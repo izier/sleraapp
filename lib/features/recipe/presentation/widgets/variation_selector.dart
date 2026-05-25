@@ -1,3 +1,4 @@
+import 'package:bumbu/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -17,6 +18,7 @@ class VariationSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final isOriginal = activeTitle.toLowerCase().contains('original');
 
     return InkWell(
@@ -39,7 +41,7 @@ class VariationSelector extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              isOriginal ? CupertinoIcons.sparkles : CupertinoIcons.sparkles,
+              CupertinoIcons.sparkles,
               color: isOriginal
                   ? theme.colorScheme.onSurfaceVariant
                   : theme.colorScheme.primary,
@@ -51,7 +53,7 @@ class VariationSelector extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isOriginal ? 'Original Version' : 'AI Variation Active',
+                    isOriginal ? t.original : t.aiVariationActive,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: isOriginal
                           ? theme.colorScheme.onSurfaceVariant

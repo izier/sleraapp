@@ -1,10 +1,10 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../providers/social_actions_provider.dart';
 
 class ReportSheet extends ConsumerStatefulWidget {
@@ -22,9 +22,10 @@ class ReportSheet extends ConsumerStatefulWidget {
     required String contentId,
     required String contentType,
   }) {
+    final t = AppLocalizations.of(context)!;
     AppBottomSheet.show(
       context: context,
-      title: 'Report Content',
+      title: t.reportContent,
       child: ReportSheet(contentId: contentId, contentType: contentType),
     );
   }
@@ -38,15 +39,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
   final _detailsController = TextEditingController();
   bool _isSubmitting = false;
 
-  final List<String> _reasons = [
-    'Spam',
-    'Inappropriate Content',
-    'Harassment',
-    'Hate Speech',
-    'False Information',
-    'Other',
-  ];
-
   @override
   void dispose() {
     _detailsController.dispose();
@@ -55,34 +47,51 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+
+    final List<({String label, String value})> reasons = [
+      (label: t.reportReasonSpam, value: 'Spam'),
+      (label: t.reportReasonInappropriate, value: 'Inappropriate'),
+      (label: t.reportReasonHarassment, value: 'Harassment'),
+      (label: t.reportReasonHateSpeech, value: 'Hate Speech'),
+      (label: t.reportReasonFalseInfo, value: 'False Information'),
+      (label: t.reportReasonOther, value: 'Other'),
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Why are you reporting this?',
+        Text(
+          t.reportReasonPrompt,
           style: AppTypography.headline,
         ),
         const SizedBox(height: AppSpacing.md),
-        ..._reasons.map((reason) => RadioListTile<String>(
-              title: Text(reason, style: AppTypography.subheadline),
-              value: reason,
-              groupValue: _selectedReason,
-              onChanged: (value) => setState(() => _selectedReason = value),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-            ),),
+        RadioGroup<String>(
+          groupValue: _selectedReason,
+          onChanged: (value) => setState(() => _selectedReason = value),
+          child: Column(
+            children: [
+              ...reasons.map(
+                (reason) => RadioListTile<String>(
+                  title: Text(reason.label, style: AppTypography.subheadline),
+                  value: reason.value,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+            ],
+          ),
+        ),
         if (_selectedReason == 'Other') ...[
           const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: _detailsController,
             maxLines: 3,
             style: AppTypography.subheadline,
-            decoration: const InputDecoration(
-              hintText: 'Please provide more details...',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: t.reportDetailsHint,
+              border: const OutlineInputBorder(),
             ),
           ),
         ],
@@ -98,14 +107,13 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                         reason: _selectedReason!,
                         details: _detailsController.text,
                       );
-                  if (mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Thank you for reporting. We will review it shortly.'),
-                      ),
-                    );
-                  }
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(t.reportThankYou),
+                    ),
+                  );
                 },
           child: _isSubmitting
               ? const SizedBox(
@@ -113,7 +121,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                   width: 20,
                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                 )
-              : const Text('Submit Report'),
+              : Text(t.reportSubmit),
         ),
         const SizedBox(height: AppSpacing.md),
       ],

@@ -28,6 +28,8 @@ class RecipeModel extends Recipe {
     super.thumbnailUrl,
     super.notes,
     super.portionSize,
+    super.hardware = const [],
+    super.originRegion,
     super.likesCount = 0,
     super.commentsCount = 0,
     super.isLikedByMe = false,
@@ -71,6 +73,10 @@ class RecipeModel extends Recipe {
       thumbnailUrl: map['thumbnailUrl'],
       notes: map['notes'],
       portionSize: map['portionSize'],
+      hardware: (map['hardware'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      originRegion: map['originRegion'],
       likesCount: NumberUtils.safeParseInt(map['likesCount']),
       commentsCount: NumberUtils.safeParseInt(map['commentsCount']),
       isLikedByMe: currentUserId != null && likes[currentUserId] == true,
@@ -106,8 +112,8 @@ class RecipeModel extends Recipe {
       'thumbnailUrl': thumbnailUrl,
       'notes': notes,
       'portionSize': portionSize,
-      'likesCount': likesCount,
-      'commentsCount': commentsCount,
+      'hardware': hardware,
+      'originRegion': originRegion,
       'translations': translations,
       'variations': variations.map((key, value) {
         if (value is RecipeModel) return MapEntry(key, value.toMap());
@@ -131,6 +137,8 @@ class RecipeModel extends Recipe {
           'thumbnailUrl': value.thumbnailUrl,
           'notes': value.notes,
           'portionSize': value.portionSize,
+          'hardware': value.hardware,
+          'originRegion': value.originRegion,
         });
       }),
     };

@@ -15,11 +15,11 @@ class PantryRepositoryImpl implements PantryRepository {
   final PantryLocalDataSource _local;
 
   @override
-  Stream<List<PantryLine>> watchLines(String userId) {
-    return _remote.watchLines(userId).asyncMap((lines) async {
+  Stream<List<PantryLine>> watchLines(String householdId) {
+    return _remote.watchLines(householdId).asyncMap((lines) async {
       try {
         await _local.savePantryLines(
-          userId,
+          householdId,
           lines.map((e) => e.toJson()).toList(),
         );
       } catch (_) {}
@@ -30,36 +30,42 @@ class PantryRepositoryImpl implements PantryRepository {
   @override
   Future<void> appendSmartParseAdd({
     required String userId,
+    required String householdId,
     required String actorUserId,
     required PantryQuickDraft draft,
+    double? price,
+    String? currency,
   }) {
     return _remote.appendSmartParseAdd(
       userId: userId,
+      householdId: householdId,
       actorUserId: actorUserId,
       draft: draft,
+      price: price,
+      currency: currency,
     );
   }
 
   @override
   Future<void> confirmLineInStock({
-    required String userId,
+    required String householdId,
     required String actorUserId,
     required String lineId,
   }) {
     return _remote.appendConfirmInStock(
-      userId: userId,
+      householdId: householdId,
       actorUserId: actorUserId,
       lineId: lineId,
     );
   }
 
   @override
-  Future<void> deleteLine({required String userId, required String lineId}) {
-    return _remote.deleteLine(userId, lineId);
+  Future<void> deleteLine({required String householdId, required String lineId}) {
+    return _remote.deleteLine(householdId, lineId);
   }
 
   @override
-  Future<void> updateLine({required String userId, required PantryLine line}) {
-    return _remote.updateLine(userId, line);
+  Future<void> updateLine({required String householdId, required PantryLine line}) {
+    return _remote.updateLine(householdId, line);
   }
 }

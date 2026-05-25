@@ -20,13 +20,15 @@ class AppleLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CircularProgressIndicator.adaptive(
-        strokeWidth: strokeWidth,
-        valueColor: AlwaysStoppedAnimation<Color>(color),
-        backgroundColor: color.withValues(alpha: 0.1),
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator.adaptive(
+          strokeWidth: strokeWidth,
+          valueColor: AlwaysStoppedAnimation<Color>(color),
+          backgroundColor: color.withValues(alpha: 0.1),
+        ),
       ),
     );
   }
@@ -48,16 +50,18 @@ class AppleLinearProgressIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: backgroundColor ?? color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(height / 2),
-      ),
-      child: LinearProgressIndicator(
-        minHeight: height,
-        valueColor: AlwaysStoppedAnimation<Color>(color),
-        backgroundColor: Colors.transparent,
+    return RepaintBoundary(
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: backgroundColor ?? color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
+        child: LinearProgressIndicator(
+          minHeight: height,
+          valueColor: AlwaysStoppedAnimation<Color>(color),
+          backgroundColor: Colors.transparent,
+        ),
       ),
     );
   }

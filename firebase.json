@@ -36,7 +36,7 @@
         "*.local"
       ],
       "predeploy": [
-        "npm --prefix functions run lint"
+        "cd functions && npm run lint"
       ]
     }
   ]

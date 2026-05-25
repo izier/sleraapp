@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/ai/ai_providers.dart';
 import '../../../../shared/widgets/layout/adaptive_app_bar.dart';
 import '../../../../shared/widgets/layout/app_scaffold.dart';
+import '../../../../shared/widgets/media/barcode_scanner_view.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../domain/entities/confidence_level.dart';
+import '../providers/pantry_providers.dart';
 import '../widgets/pantry_list_content.dart';
 
 /// Standalone pantry route with overlay app bar. Prefer [KitchenPage] for the main flow.
@@ -20,11 +25,7 @@ class PantryPage extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(t.pantryScanComingSoon)),
-              );
-            },
+            onPressed: () => openScanner(context, ref),
           ),
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
@@ -37,5 +38,47 @@ class PantryPage extends ConsumerWidget {
         showInlineActions: false,
       ),
     );
+  }
+
+  void openScanner(BuildContext context, WidgetRef ref) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => BarcodeScannerView(
+          onBarcodeDetected: (barcode) => _handleBarcode(context, ref, barcode),
+        ),
+      ),
+    );
+  }
+
+  void _handleBarcode(BuildContext context, WidgetRef ref, String barcode) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final off = ref.read(openFoodFactsServiceProvider);
+    final user = ref.read(authStateProvider).value;
+    
+    if (user == null) return;
+
+    messenger.showSnackBar(SnackBar(content: Text(t.lookingUpProduct(barcode))));
+    
+    final product = await off.lookupBarcode(barcode);
+    
+    if (product != null) {
+      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
+        userId: user.id,
+        householdId: user.currentHouseholdId!,
+        actorUserId: user.id,
+        draft: (
+          name: product.displayName,
+          amount: 1.0, // Default to 1 pack/unit
+          unit: 'pcs',
+          confidence: ConfidenceLevel.high,
+        ),
+      );
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(t.addedProductToPantry(product.displayName))));
+    } else {
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(t.productNotFoundTryManual)));
+    }
   }
 }

@@ -1,5 +1,6 @@
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/recipe/domain/entities/ingredient.dart';
+import '../utils/unit_converter.dart';
 
 class IntegratedIngredient {
   const IntegratedIngredient({
@@ -97,14 +98,8 @@ class IntegratedIngredient {
   }
 
   static ({double quantity, String unit}) parseQuantity(String value) {
-    final match = RegExp(
-      r'^(\d+(?:[\.,]\d+)?)\s*([^\d\s]+)?',
-    ).firstMatch(value.trim());
-    if (match == null) return (quantity: 0, unit: '');
-    return (
-      quantity: double.tryParse(match.group(1)?.replaceAll(',', '.') ?? '') ?? 0,
-      unit: match.group(2) ?? '',
-    );
+    final parsed = UnitConverter.parseSmart(value);
+    return (quantity: parsed.quantity, unit: parsed.unit);
   }
 }
 

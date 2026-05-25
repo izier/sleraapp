@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:go_router/go_router.dart';
+import '../../app/router/app_router.dart';
+import '../../app/router/route_names.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/activity/domain/entities/user_notification.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
@@ -15,6 +19,33 @@ class NotificationService {
   final _messaging = FirebaseMessaging.instance;
   final _localNotifications = FlutterLocalNotificationsPlugin();
 
+  void _handleNotificationClick(String payload) {
+    try {
+      // Handle simple string payloads or JSON
+      if (payload.startsWith('{')) {
+        final data = json.decode(payload) as Map<String, dynamic>;
+        final type = data['type'] as String?;
+        final id = data['id'] as String?;
+
+        if (type == 'recipe' && id != null) {
+          rootNavigatorKey.currentContext?.push(RouteNames.recipeDetailPath(id));
+        } else if (type == 'chat' && id != null) {
+          rootNavigatorKey.currentContext?.push(RouteNames.chatRoom, extra: {
+            'roomId': id,
+            'otherParticipantName': data['name'] ?? 'Chat',
+          });
+        } else if (type == 'pantry') {
+          rootNavigatorKey.currentContext?.push(RouteNames.pantry);
+        }
+      } else {
+        // Fallback or legacy payloads
+        if (payload.contains('recipe')) {
+          rootNavigatorKey.currentContext?.push(RouteNames.home);
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> init() async {
     // 1. Request Permissions
     await _messaging.requestPermission(
@@ -24,7 +55,8 @@ class NotificationService {
     );
 
     // 2. Initialize Local Notifications
-    const initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const initializationSettingsAndroid =
+        AndroidInitializationSettings('notification_icon');
     const initializationSettingsIOS = DarwinInitializationSettings();
     const initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
@@ -32,9 +64,12 @@ class NotificationService {
     );
 
     await _localNotifications.initialize(
-      initializationSettings,
+      settings: initializationSettings,
       onDidReceiveNotificationResponse: (details) {
-        // Handle notification tap
+        final payload = details.payload;
+        if (payload != null) {
+          _handleNotificationClick(payload);
+        }
       },
     );
 
@@ -76,10 +111,10 @@ class NotificationService {
     final details = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
     await _localNotifications.show(
-      DateTime.now().millisecondsSinceEpoch % 1000000,
-      title,
-      body,
-      details,
+      id: DateTime.now().millisecondsSinceEpoch % 1000000,
+      title: title,
+      body: body,
+      notificationDetails: details,
       payload: payload,
     );
 

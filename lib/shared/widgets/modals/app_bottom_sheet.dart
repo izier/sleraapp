@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
-import '../../../app/theme/tokens/app_typography.dart';
 
 class AppBottomSheet extends StatelessWidget {
   const AppBottomSheet({
@@ -38,8 +37,7 @@ class AppBottomSheet extends StatelessWidget {
       isScrollControlled: isScrollControlled,
       showDragHandle: true,
       useSafeArea: true,
-      backgroundColor: theme.bottomSheetTheme.modalBackgroundColor ??
-          theme.colorScheme.surface,
+      backgroundColor: theme.colorScheme.surface,
       constraints: BoxConstraints(
         maxHeight: media.size.height * 0.9,
       ),
@@ -59,6 +57,7 @@ class AppBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final media = MediaQuery.of(context);
     final bottomInset = media.viewInsets.bottom;
     final safeBottom = media.padding.bottom;
@@ -89,7 +88,7 @@ class AppBottomSheet extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: AppTypography.title2Emphasized,
+                  style: theme.textTheme.headlineLarge,
                 ),
               ),
               ...?actions,

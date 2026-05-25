@@ -1,41 +1,77 @@
-# Recipe Polish and Enhancement
+# Social Features Robustness & Comment Tree Fix
 
-This plan addresses several UI and logic issues in the recipe detail and card components to improve usability and accuracy.
+This plan improves social interactions by allowing users to manage their own content (edit/delete) and reporting problematic content. It also addresses visual issues in the comment tree.
 
 ## Proposed Changes
 
-### Recipe Presentation
+### Social Logic
+
+#### [social_actions_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/social/presentation/providers/social_actions_provider.dart)
+
+- **Task 1: Content Management Logic**
+    - Add `editComment`, `deleteComment`.
+    - Add `deleteRating`.
+    - Add `blockUser`, `unblockUser`.
+    - `deleteComment` should decrement `commentsCount` or `replyCount`.
+- **Task 2: Reporting Logic**
+    - Add a `reportContent` method that writes to a new `reports` collection in Firestore.
+
+#### [notification_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/activity/presentation/providers/notification_provider.dart)
+
+- **Task 6: Individual Notification Actions**
+    - Ensure `markAsRead` and `deleteNotification` are correctly implemented and used in the UI.
+
+---
+
+### UI Enhancements
 
 #### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
 
-- **Task 1: Halal Version Button**
-    - Remove `_isHalalVariation` state and related logic.
-    - Replace the `FilterChip` for Halal with a "Quick Adapt" chip (`ActionChip`) that appears if prohibitions (Pork/Alcohol) are matched.
-    - This chip will trigger `_adaptRecipe(recipe, "Make it Halal")`.
+- **Task 3: Comment Tree Fix & Enhancements**
+    - Improve `_CommentItem` visual hierarchy (better indentation, connection lines).
+    - Add `...` menu for comments:
+        - Owner: Edit (opens inline editor or sheet), Delete (with confirmation).
+        - Others: Report, Block User.
+    - Handle nested replies more gracefully (visual distinction between direct replies and deep nesting).
+- **Task 7: Real-time Like Updates**
+    - Use optimistic UI updates for likes in `_SocialInteractionRow` and `_CommentItem`.
 
-- **Task 2: Swappable Ingredient**
-    - Remove "SWAPPABLE" badge and `_showIngredientAlternatives` method.
-    - The "Variations" feature is the primary way to adapt recipes.
+#### [rating_list_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_list_sheet.dart)
 
-- **Task 3: Unit Logic and Calculation**
-    - Implement `_formatQuantity` helper to show fractions (e.g., `1/2`, `1/4`) instead of decimals (`0.5`, `0.25`).
-    - Improve `displayName` logic in `displayRecipe` mapping to use this helper.
+- **Task 4: Rating Management**
+    - Add `...` menu for ratings:
+        - Owner: Edit (reopens `RatingSheet` with initial data), Delete.
+        - Others: Report, Block User.
 
-- **Task 4: Correct Estimated Cost**
-    - Update `_RecipeCostSummary` to calculate scaled costs.
-    - Calculation: `(pantryLine.lastPurchasePrice / pantryLine.quantityValue) * recipeIngredient.quantity`.
-    - Implement basic unit conversion (g/kg, ml/l) to ensure unit price is calculated correctly when units differ within the same family.
+#### [rating_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_sheet.dart)
 
-#### [recipe_card.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/home/presentation/widgets/recipe_card.dart)
+- **Task 8: Rating Edit Support**
+    - Add `initialRating` parameter to support editing.
+    - Update Firestore logic to update existing rating instead of always adding new.
 
-- **Task 5: More Tags on Recipe Card**
-    - Increase `sortedTags.take(2)` to `take(4)` in the small `RecipeCard` layout.
-    - Adjust `Wrap` spacing if necessary to maintain visual clarity.
+#### [activity_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/activity/presentation/pages/activity_page.dart)
+
+- **Task 9: Notification UI Polish**
+    - Add swipe-to-delete or individual "mark as read" actions for notifications.
+
+#### [NEW] [report_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/social/presentation/widgets/report_sheet.dart)
+
+- **Task 5: Reporting UI**
+    - Create a bottom sheet for reporting content with common reasons (Spam, Inappropriate, Harassment, etc.).
+
+---
+
+### Visibility Filtering
+
+- **Task 10: Blocked User Filtering**
+    - Update `recipe_provider.dart` and `social_provider.dart` (creators) to filter out content from blocked users.
+    - *Note*: For Firestore queries, this might need client-side filtering if the list of blocked users is small, or a more advanced query structure.
 
 ## Verification Plan
 
 ### Manual Verification
-- **Halal Adaptation**: Open a recipe with pork (e.g., "Pork Belly"), verify "Make it Halal" chip appears and triggers AI adaptation.
-- **Unit Fractions**: Verify "0.5 cup" shows as "1/2 cup".
-- **Cost Scaling**: Verify that if a recipe uses half a package, the estimated cost reflects half the purchase price.
-- **Recipe Tags**: Verify the home feed shows more tags on each recipe card.
+- **Edit Comment**: Edit a comment and verify it updates in Firestore and UI.
+- **Delete Comment**: Delete a comment/reply and verify `commentsCount`/`replyCount` decrements.
+- **Delete Rating**: Delete a rating and verify it's removed from the list.
+- **Report Content**: Report a comment/rating and verify it appears in the `reports` collection.
+- **Comment Tree**: Post a reply to a reply and verify visual indentation and hierarchy.

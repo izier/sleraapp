@@ -79,6 +79,11 @@ final unreadNotificationsCountProvider = Provider<int>((ref) {
   return notifications.where((n) => !n.isRead).length;
 });
 
+final unreadChatsCountProvider = Provider<int>((ref) {
+  final chats = ref.watch(chatNotificationsProvider).value ?? [];
+  return chats.where((n) => !n.isRead).length;
+});
+
 class NotificationController {
   NotificationController(this._ref);
   final Ref _ref;

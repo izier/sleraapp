@@ -19,6 +19,10 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
+import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../providers/home_filter_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -78,6 +82,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       final recipes = snapshot.docs
           .map((doc) =>
               RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id),)
+          .where((r) {
+            final blockedUsers = ref.read(blockedUsersProvider).value ?? {};
+            return !blockedUsers.contains(r.authorId);
+          })
           .toList();
 
       if (!mounted) return;
@@ -114,6 +122,30 @@ class _HomePageState extends ConsumerState<HomePage> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final parserState = ref.watch(recipeParserControllerProvider);
+    final filter = ref.watch(homeFilterProvider);
+    final pantry = ref.watch(pantryLinesProvider).asData?.value ?? [];
+    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+    const matcher = RecipePantryMatcher();
+
+    final filteredRecipes = _recipes.where((r) {
+      // Hardware Filter: Hide recipes requiring missing major appliances
+      final missingAppliances = r.steps.any((s) {
+        final lower = s.instruction.toLowerCase();
+        // Very basic heuristic for missing hardware
+        if (!personalization.appliances.contains('Oven') && lower.contains('oven')) return true;
+        if (!personalization.appliances.contains('Air Fryer') && lower.contains('air fryer')) return true;
+        return false;
+      });
+      if (missingAppliances) return false;
+
+      if (filter == HomeFilter.pantryOnly) {
+        return matcher.countMissing(r, pantry) <= 2;
+      }
+      if (filter == HomeFilter.zeroSpend) {
+        return matcher.isReadyToCook(r, pantry);
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -150,7 +182,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onPressed: null,
                     icon: AppleLoadingIndicator(size: 20, strokeWidth: 2),
                   ),
-                  error: (_, __) => IconButton(
+                  error: (_, _) => IconButton(
                     tooltip: t.magicAiParser,
                     onPressed: () => RecipeImportSheet.show(context),
                     icon: const Icon(CupertinoIcons.sparkles),
@@ -186,11 +218,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                 AppSpacing.sm,
               ),
               sliver: SliverToBoxAdapter(
-                child: Text(
-                  t.recipes,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.recipes,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const _HomeFilterBar(),
+                  ],
                 ),
               ),
             ),
@@ -217,7 +256,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
               )
-            else if (_recipes.isEmpty && !_isLoading)
+            else if (filteredRecipes.isEmpty && !_isLoading)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
@@ -245,11 +284,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   AppSpacing.md,
                 ),
                 sliver: SliverList.separated(
-                  itemCount: _recipes.length,
-                  separatorBuilder: (_, __) =>
+                  itemCount: filteredRecipes.length,
+                  separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
-                    final recipe = _recipes[index];
+                    final recipe = filteredRecipes[index];
                     return RecipeCard(
                       recipe: recipe,
                       onTap: () =>
@@ -278,6 +317,44 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _HomeFilterBar extends ConsumerWidget {
+  const _HomeFilterBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(homeFilterProvider);
+    final t = AppLocalizations.of(context)!;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          FilterChip(
+            label: Text(t.viewAll),
+            selected: filter == HomeFilter.all,
+            onSelected: (_) =>
+                ref.read(homeFilterProvider.notifier).state = HomeFilter.all,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            label: Text(t.pantryOnly),
+            selected: filter == HomeFilter.pantryOnly,
+            onSelected: (_) => ref.read(homeFilterProvider.notifier).state =
+                HomeFilter.pantryOnly,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            label: Text(t.zeroSpend),
+            selected: filter == HomeFilter.zeroSpend,
+            onSelected: (_) => ref.read(homeFilterProvider.notifier).state =
+                HomeFilter.zeroSpend,
+          ),
+        ],
       ),
     );
   }

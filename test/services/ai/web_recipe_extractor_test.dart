@@ -11,7 +11,7 @@ void main() {
       expect(extraction.hasRecipeEvidence, isTrue);
     });
 
-    test('hasRecipeEvidence returns true for new keywords (Indonesian)', () {
+    test('hasRecipeEvidence returns true for combined keywords (Indonesian)', () {
       const extraction = WebRecipeExtraction(
         sourceUrl: 'https://cookpad.com/id/resep/123',
         pageText: 'Bahan-bahan: Ayam, Serundeng. Langkah pembuatan: Goreng ayam.',
@@ -19,12 +19,36 @@ void main() {
       expect(extraction.hasRecipeEvidence, isTrue);
     });
 
-    test('hasRecipeEvidence returns true for new keywords (English)', () {
+    test('hasRecipeEvidence returns true for combined keywords (English)', () {
       const extraction = WebRecipeExtraction(
         sourceUrl: 'https://some-recipe.com/123',
-        pageText: 'Directions: Bake at 200C.',
+        pageText: 'Ingredients: Salt. Directions: Mix.',
       );
       expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('hasRecipeEvidence returns true for Recipe + Ingredients', () {
+      const extraction = WebRecipeExtraction(
+        sourceUrl: 'https://some-recipe.com/123',
+        pageText: 'Recipe for cake. Ingredients: Flour.',
+      );
+      expect(extraction.hasRecipeEvidence, isTrue);
+    });
+
+    test('hasRecipeEvidence returns false for only Ingredients', () {
+      const extraction = WebRecipeExtraction(
+        sourceUrl: 'https://news.com/123',
+        pageText: 'The ingredients for disaster are here.',
+      );
+      expect(extraction.hasRecipeEvidence, isFalse);
+    });
+
+    test('hasRecipeEvidence returns false for only Recipe keyword', () {
+      const extraction = WebRecipeExtraction(
+        sourceUrl: 'https://news.com/123',
+        pageText: 'This is my secret recipe for success.',
+      );
+      expect(extraction.hasRecipeEvidence, isFalse);
     });
 
     test('hasRecipeEvidence returns false when no keywords match', () {

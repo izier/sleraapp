@@ -1,14 +1,18 @@
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 
-import '../youtube/youtube_service.dart';
+import '../remote_config_service.dart';
+import '../pantry/open_food_facts_service.dart';
 import 'ai_service.dart';
 import 'gemini_recipe_parser.dart';
+import 'gemini_receipt_parser.dart';
 import 'recipe_adaptation_service.dart';
 import 'recipe_translation_service.dart';
+import 'recipe_price_estimator_service.dart';
 import 'web_recipe_extractor.dart';
-import 'url_recipe_processor.dart'; // Import your new service file here
+import 'url_recipe_processor.dart';
 
 /// Provider for the unified [UrlRecipeProcessor] workflow coordinator.
 final urlRecipeProcessorProvider = Provider<UrlRecipeProcessor>((ref) {
@@ -21,15 +25,18 @@ final urlRecipeProcessorProvider = Provider<UrlRecipeProcessor>((ref) {
 final recipeWebDioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 60),
+      connectTimeout: const Duration(seconds: 120),
+      sendTimeout: kIsWeb ? null : const Duration(seconds: 120),
       receiveTimeout: const Duration(seconds: 300),
+      headers: kIsWeb
+          ? null
+          : {
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            },
       validateStatus: (status) => status != null && status < 600,
     ),
   );
-});
-
-final youtubeServiceProvider = Provider<YouTubeService>((ref) {
-  return YouTubeService();
 });
 
 /// Provider for the [FirebaseAI] instance, configured with App Check.
@@ -38,80 +45,81 @@ final firebaseAIProvider = Provider<FirebaseAI>((ref) {
 });
 
 /// Provider for the Gemini model used for recipe parsing.
-///
-/// Uses gemini-2.5-flash-lite — the lowest-cost stable model as of May 2026.
-/// systemInstruction is set here at the model level so it is sent once and
-/// eligible for Firebase's context caching, saving tokens on every call.
-/// responseMimeType forces raw JSON output; no markdown fences to strip.
-/// temperature: 0.0 keeps output deterministic, reducing wasted output tokens.
-/// maxOutputTokens: 1024 is enough for any realistic recipe (~600-800 tokens).
-final recipeParserModelProvider = Provider<GenerativeModel>((ref) {
+/// Uses Firebase Prompt Templates managed in the Firebase Console.
+/// Note: Grounding with Google Search is enabled to allow the model to fetch URL content natively.
+/// Provider for the Gemini model used for recipe parsing.
+/// Uses Firebase Prompt Templates managed in the Firebase Console.
+/// Note: Tools (Grounding) and JSON Generation Config are configured directly
+/// on this Template ID inside the Firebase Console to keep the client codebase slim.
+final recipeParserModelProvider = Provider<TemplateGenerativeModel>((ref) {
   final ai = ref.watch(firebaseAIProvider);
-  return ai.generativeModel(
-    model: 'gemini-2.5-flash-lite',
-    systemInstruction: Content.system(GeminiRecipeParser.systemPrompt),
-    generationConfig: GenerationConfig(
-      responseMimeType: 'application/json',
-      maxOutputTokens: 8192,
-      temperature: 0.1,
-    ),
-  );
+  return ai.templateGenerativeModel(); // Cleaned up invalid parameters
 });
 
 /// Provider for the [AIService] implementation.
 final aiServiceProvider = Provider<AIService>((ref) {
   final model = ref.watch(recipeParserModelProvider);
-  return GeminiRecipeParser(model);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return GeminiRecipeParser(model, remoteConfig.recipeParserTemplateId);
 });
 
-/// Dedicated model for translation — separate from the parser model because:
-/// - It has its own system instruction (no recipe-parsing rules needed).
-/// - maxOutputTokens is 2048: translated text can be longer than the source,
-///   especially in verbose languages (Indonesian, German). The parser cap of
-///   1024 would silently truncate large recipes and break JSON decoding.
-final recipeTranslationModelProvider = Provider<GenerativeModel>((ref) {
+/// Dedicated model for translation using Firebase Prompt Templates.
+final recipeTranslationModelProvider = Provider<TemplateGenerativeModel>((ref) {
   final ai = ref.watch(firebaseAIProvider);
-  return ai.generativeModel(
-    model: 'gemini-2.5-flash-lite',
-    systemInstruction: Content.system(RecipeTranslationService.systemPrompt),
-    generationConfig: GenerationConfig(
-      responseMimeType: 'application/json',
-      maxOutputTokens: 8192,
-      temperature: 0.1,
-    ),
-  );
+  return ai.templateGenerativeModel();
 });
 
 final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((
   ref,
 ) {
   final model = ref.watch(recipeTranslationModelProvider);
-  return RecipeTranslationService(model);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return RecipeTranslationService(model, remoteConfig.recipeTranslatorTemplateId);
 });
 
-final recipeAdaptationModelProvider = Provider<GenerativeModel>((ref) {
+/// Dedicated model for adaptation using Firebase Prompt Templates.
+final recipeAdaptationModelProvider = Provider<TemplateGenerativeModel>((ref) {
   final ai = ref.watch(firebaseAIProvider);
-  return ai.generativeModel(
-    model: 'gemini-2.5-flash-lite',
-    systemInstruction: Content.system(RecipeAdaptationService.systemPrompt),
-    generationConfig: GenerationConfig(
-      responseMimeType: 'application/json',
-      maxOutputTokens: 8192,
-      temperature: 0.1,
-    ),
-  );
+  return ai.templateGenerativeModel();
 });
 
 final recipeAdaptationServiceProvider = Provider<RecipeAdaptationService>((
   ref,
 ) {
   final model = ref.watch(recipeAdaptationModelProvider);
-  return RecipeAdaptationService(model);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return RecipeAdaptationService(model, remoteConfig.recipeAdapterTemplateId);
+});
+
+/// Dedicated model for receipt parsing using Firebase Prompt Templates.
+final receiptParserModelProvider = Provider<TemplateGenerativeModel>((ref) {
+  final ai = ref.watch(firebaseAIProvider);
+  return ai.templateGenerativeModel();
+});
+
+final receiptParserServiceProvider = Provider<GeminiReceiptParser>((ref) {
+  final model = ref.watch(receiptParserModelProvider);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return GeminiReceiptParser(model, remoteConfig.receiptParserTemplateId);
+});
+
+final recipePriceEstimatorModelProvider = Provider<TemplateGenerativeModel>((ref) {
+  final ai = ref.watch(firebaseAIProvider);
+  return ai.templateGenerativeModel();
+});
+
+final recipePriceEstimatorServiceProvider = Provider<RecipePriceEstimatorService>((
+  ref,
+) {
+  final model = ref.watch(recipePriceEstimatorModelProvider);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return RecipePriceEstimatorService(model, remoteConfig.recipePriceEstimatorTemplateId);
+});
+
+final openFoodFactsServiceProvider = Provider<OpenFoodFactsService>((ref) {
+  return OpenFoodFactsService(ref.watch(recipeWebDioProvider));
 });
 
 final webRecipeExtractorProvider = Provider<WebRecipeExtractor>((ref) {
-  return WebRecipeExtractor(
-    ref.watch(recipeWebDioProvider),
-    youtubeService: ref.watch(youtubeServiceProvider),
-  );
+  return WebRecipeExtractor(ref.watch(recipeWebDioProvider));
 });

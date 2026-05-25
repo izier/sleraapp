@@ -30,11 +30,20 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Ref _ref;
   StreamSubscription<User?>? _authSubscription;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSubscription;
   bool _isInitializing = false;
   Completer<void>? _syncTask;
 
   void _init() {
     _authSubscription = _auth.authStateChanges().listen((user) async {
+      _userDocSubscription?.cancel();
+      
+      if (user == null) {
+        state = const AsyncData(null);
+        _isInitializing = false;
+        return;
+      }
+
       if (_isInitializing) return;
       _isInitializing = true;
 
@@ -45,80 +54,58 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         if (_syncTask != null) await _syncTask!.future;
         _syncTask = Completer<void>();
 
-        if (user == null) {
-          state = const AsyncData(null);
-        } else {
-          final docRef = _firestore.collection('users').doc(user.uid);
+        final docRef = _firestore.collection('users').doc(user.uid);
+        
+        // Initial setup and ensuring doc exists
+        final doc = await docRef.get();
+        if (!doc.exists) {
+          await _createInitialUserDocument(user);
+        }
+
+        _userDocSubscription = docRef.snapshots().listen((snapshot) async {
+          if (!snapshot.exists || !mounted) return;
+          final data = snapshot.data()!;
           
-          DocumentSnapshot<Map<String, dynamic>>? doc;
-          int retries = 0;
-          
-          while (retries < 3) {
-            try {
-              doc = await docRef.get();
-              break;
-            } catch (e) {
-              if (kIsWeb && e.toString().contains('INTERNAL ASSERTION FAILED')) {
-                retries++;
-                await Future.delayed(Duration(milliseconds: 200 * retries));
-                continue;
-              }
-              rethrow;
-            }
-          }
-
-          if (doc == null) throw Exception('Failed to fetch user document after retries');
-
-          Map<String, dynamic>? data;
-          if (!doc.exists) {
-            data = await _createInitialUserDocument(user);
-          } else {
-            data = doc.data();
-          }
-
-          if (!mounted) return;
-
-          final rawReset = data?['lastQuotaReset'];
+          final rawReset = data['lastQuotaReset'];
           final lastReset = _dateTimeFromAny(rawReset);
-          var usage = data?['dailyAiUsage'] is int
-              ? data!['dailyAiUsage'] as int
-              : 0;
+          var usage = data['dailyAiUsage'] is int ? data['dailyAiUsage'] as int : 0;
 
           // Daily Reset Logic
           final now = DateTime.now();
-          if (lastReset == null ||
-              lastReset.year != now.year ||
-              lastReset.month != now.month ||
-              lastReset.day != now.day) {
+          if (lastReset == null || lastReset.year != now.year || lastReset.month != now.month || lastReset.day != now.day) {
             usage = 0;
-            unawaited(
-              docRef.update({
-                'dailyAiUsage': 0,
-                'lastQuotaReset': FieldValue.serverTimestamp(),
-              }),
-            );
+            unawaited(docRef.update({'dailyAiUsage': 0, 'lastQuotaReset': FieldValue.serverTimestamp()}));
           }
 
           final appUser = AppUser(
             id: user.uid,
             email: user.email ?? '',
-            username: data?['username']?.toString() ?? '',
-            displayName:
-                data?['displayName']?.toString() ?? user.displayName ?? '',
-            avatarUrl: data?['avatarUrl']?.toString(),
-            bio: data?['bio']?.toString(),
-            location: data?['location']?.toString(),
-            website: data?['website']?.toString(),
-            socialLinks:
-                (data?['socialLinks'] as Map?)?.cast<String, String>() ??
-                const {},
+            username: data['username']?.toString() ?? '',
+            displayName: data['displayName']?.toString() ?? user.displayName ?? '',
+            avatarUrl: data['avatarUrl']?.toString(),
+            bio: data['bio']?.toString(),
+            location: data['location']?.toString(),
+            website: data['website']?.toString(),
+            socialLinks: (data['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
             dailyAiUsage: usage,
             lastQuotaReset: lastReset,
             emailVerified: user.emailVerified,
+            currentHouseholdId: data['currentHouseholdId']?.toString(),
           );
+
+          // Auto-setup private household if missing
+          if (appUser.currentHouseholdId == null) {
+            unawaited(_ensurePrivateHousehold(appUser));
+          }
+
           state = AsyncData(appUser);
-          unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
-        }
+          if (FirebaseAuth.instance.currentUser != null) {
+            unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
+          }
+        }, onError: (e, st) {
+          Logger.error('User doc subscription error', e, st);
+          state = AsyncError(e, st);
+        });
       } catch (e, st) {
         Logger.error('Auth state change error', e, st);
         state = AsyncError(e, st);
@@ -219,78 +206,196 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     state = const AsyncLoading();
     try {
       final uid = user.uid;
+      final appUser = state.value;
+      
+      // Retrieve the user's active household ID (with direct Firestore fallback)
+      String? householdId = appUser?.currentHouseholdId;
+      if (householdId == null || householdId.isEmpty) {
+        try {
+          final userDoc = await _firestore.collection('users').doc(uid).get();
+          householdId = userDoc.data()?['currentHouseholdId']?.toString();
+        } catch (_) {}
+      }
 
-      // 1. Delete User's Recipes and their Storage files
-      final recipeSnapshot = await _firestore
-          .collection('recipes')
-          .where('authorId', isEqualTo: uid)
-          .get();
-      final recipeController = _ref.read(recipeControllerProvider.notifier);
-      for (final doc in recipeSnapshot.docs) {
-        await recipeController.delete(doc.id);
+      // 1. Delete User's Recipes and Storage Files
+      try {
+        final recipeSnapshot = await _firestore
+            .collection('recipes')
+            .where('authorId', isEqualTo: uid)
+            .get();
+        final recipeController = _ref.read(recipeControllerProvider.notifier);
+        for (final doc in recipeSnapshot.docs) {
+          try {
+            await recipeController.delete(doc.id);
+          } catch (_) {}
+          try {
+            await _firestore.collection('recipes').doc(doc.id).delete();
+          } catch (_) {}
+        }
+      } catch (e, st) {
+        Logger.error('Error during recipes deletion in account cleanup', e, st);
       }
 
       // 2. Delete Avatar if exists
-      final userDoc = await _firestore.collection('users').doc(uid).get();
-      final avatarUrl = userDoc.data()?['avatarUrl'] as String?;
-      if (avatarUrl != null &&
-          avatarUrl.startsWith('https://firebasestorage')) {
-        unawaited(_ref.read(storageServiceProvider).deleteFile(avatarUrl));
+      try {
+        final userDoc = await _firestore.collection('users').doc(uid).get();
+        final avatarUrl = userDoc.data()?['avatarUrl'] as String?;
+        if (avatarUrl != null &&
+            avatarUrl.startsWith('https://firebasestorage')) {
+          await _ref.read(storageServiceProvider).deleteFile(avatarUrl);
+        }
+      } catch (e, st) {
+        Logger.error('Error during avatar deletion in account cleanup', e, st);
       }
 
-      // 3. Delete Firestore data
-      await _firestore.collection('users').doc(uid).delete();
-      await _firestore.collection('users_public').doc(uid).delete();
-      await _firestore.collection('preferences').doc(uid).delete();
-      await _firestore.collection('shopping_lists').doc(uid).delete();
-      await _firestore
-          .collection('pantry_lines')
-          .where('householdId', isEqualTo: uid)
-          .get()
-          .then((s) {
-            for (final doc in s.docs) {
-              doc.reference.delete();
-            }
-          });
-      // The previous implementation used .doc(uid) for pantry/shopping_lists which might be wrong if they are collections
-      // Based on my research:
-      // shopping_lists uses .doc(user.id) with 'items' array.
-      // pantry_lines is a subcollection in some places, but in PantryRemoteDataSource it's users/{uid}/pantry_lines
+      // 3. Delete Private Households, Pantries, & Shared Lists
+      if (householdId != null && householdId.isNotEmpty) {
+        // Delete pantry lines subcollection
+        try {
+          final lines = await _firestore
+              .collection('households')
+              .doc(householdId)
+              .collection('pantry_lines')
+              .get();
+          for (final doc in lines.docs) {
+            await doc.reference.delete();
+          }
+        } catch (e, st) {
+          Logger.error('Error deleting pantry lines in household cleanup', e, st);
+        }
 
-      // Let's stick to what was there but improve it based on current structures
-      await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('pantry_lines')
-          .get()
-          .then((s) {
-            for (final doc in s.docs) {
-              doc.reference.delete();
-            }
-          });
-      await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('pantry_events')
-          .get()
-          .then((s) {
-            for (final doc in s.docs) {
-              doc.reference.delete();
-            }
-          });
-      await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('cooking_plans')
-          .get()
-          .then((s) {
-            for (final doc in s.docs) {
-              doc.reference.delete();
-            }
-          });
+        // Delete pantry events subcollection
+        try {
+          final events = await _firestore
+              .collection('households')
+              .doc(householdId)
+              .collection('pantry_events')
+              .get();
+          for (final doc in events.docs) {
+            await doc.reference.delete();
+          }
+        } catch (e, st) {
+          Logger.error('Error deleting pantry events in household cleanup', e, st);
+        }
 
-      // 4. Delete Auth account
-      await user.delete();
+        // 3.5 Delete shopping list associated with the household
+        // IMPORTANT: Must happen BEFORE deleting the household document due to rule dependencies
+        try {
+          await _firestore.collection('shopping_lists').doc(householdId).delete();
+        } catch (e, st) {
+          Logger.error('Error deleting shopping list in household cleanup', e, st);
+        }
+
+        // Delete household document itself
+        try {
+          await _firestore.collection('households').doc(householdId).delete();
+        } catch (e, st) {
+          Logger.error('Error deleting household document in cleanup', e, st);
+        }
+      }
+
+      // 4. Delete Social Follows
+      try {
+        final followerSnapshot = await _firestore
+            .collection('follows')
+            .where('followerId', isEqualTo: uid)
+            .get();
+        for (final doc in followerSnapshot.docs) {
+          await doc.reference.delete();
+        }
+      } catch (e, st) {
+        Logger.error('Error deleting follower follows in cleanup', e, st);
+      }
+      try {
+        final followingSnapshot = await _firestore
+            .collection('follows')
+            .where('followingId', isEqualTo: uid)
+            .get();
+        for (final doc in followingSnapshot.docs) {
+          await doc.reference.delete();
+        }
+      } catch (e, st) {
+        Logger.error('Error deleting following follows in cleanup', e, st);
+      }
+
+      // 5. Delete Personal History & social records
+      final logCollections = ['shopping_history', 'cooking_history', 'activities', 'notifications'];
+      for (final col in logCollections) {
+        try {
+          final docs = await _firestore
+              .collection(col)
+              .where('userId', isEqualTo: uid)
+              .get();
+          for (final doc in docs.docs) {
+            await doc.reference.delete();
+          }
+        } catch (e, st) {
+          Logger.error('Error deleting user logs in $col', e, st);
+        }
+      }
+
+      // 6. Delete Legacy subcollections in users/{uid}
+      final subcollections = ['pantry_lines', 'pantry_events', 'cooking_plans'];
+      for (final col in subcollections) {
+        try {
+          final docs = await _firestore
+              .collection('users')
+              .doc(uid)
+              .collection(col)
+              .get();
+          for (final doc in docs.docs) {
+            await doc.reference.delete();
+          }
+        } catch (e, st) {
+          Logger.error('Error deleting legacy subcollection $col in cleanup', e, st);
+        }
+      }
+
+      // 7. Delete Core Profile Docs
+      try {
+        await _firestore.collection('users').doc(uid).delete();
+      } catch (e, st) {
+        Logger.error('Error deleting users doc in cleanup', e, st);
+      }
+      try {
+        await _firestore.collection('users_public').doc(uid).delete();
+      } catch (e, st) {
+        Logger.error('Error deleting users_public doc in cleanup', e, st);
+      }
+      try {
+        await _firestore.collection('preferences').doc(uid).delete();
+      } catch (e, st) {
+        Logger.error('Error deleting preferences doc in cleanup', e, st);
+      }
+      try {
+        await _firestore.collection('shopping_lists').doc(uid).delete();
+      } catch (e, st) {
+        Logger.error('Error deleting shopping_lists legacy doc in cleanup', e, st);
+      }
+      
+      // Delete top-level pantry lines that query matches
+      try {
+        final legacyLines = await _firestore
+            .collection('pantry_lines')
+            .where('householdId', isEqualTo: uid)
+            .get();
+        for (final doc in legacyLines.docs) {
+          await doc.reference.delete();
+        }
+      } catch (e, st) {
+        Logger.error('Error deleting top-level pantry lines in cleanup', e, st);
+      }
+
+      // 8. Delete Firebase Auth account
+      try {
+        await user.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          // Propagate this specific error to the UI
+          throw const AuthException(AuthErrorType.requiresRecentLogin);
+        }
+        rethrow;
+      }
 
       state = const AsyncData(null);
     } catch (e, st) {
@@ -346,9 +451,41 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
+  Future<void> _ensurePrivateHousehold(AppUser user) async {
+    final householdId = 'private_${user.id}';
+    final householdRef = _firestore.collection('households').doc(householdId);
+    final userRef = _firestore.collection('users').doc(user.id);
+
+    final batch = _firestore.batch();
+
+    batch.set(
+      householdRef,
+      {
+        'name': 'My Kitchen',
+        'memberIds': [user.id],
+        'ownerId': user.id,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+
+    batch.update(userRef, {
+      'currentHouseholdId': householdId,
+    });
+
+    await batch.commit();
+
+    // Refresh local state
+    await refreshProfile();
+  }
+
   @override
   void dispose() {
     _authSubscription?.cancel();
+    _userDocSubscription?.cancel();
+    if (_syncTask != null && !_syncTask!.isCompleted) {
+      _syncTask!.complete();
+    }
     super.dispose();
   }
 }

@@ -130,7 +130,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                             ),
                           ),
                           const Spacer(),
-                          if (!isFromSettings)
+                          if (isFromSettings)
+                            IconButton(
+                              icon: const Icon(CupertinoIcons.xmark_circle_fill),
+                              onPressed: () => context.pop(),
+                              color: theme.colorScheme.onSurfaceVariant,
+                            )
+                          else
                             TextButton(
                               style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
@@ -424,6 +430,17 @@ class _HardwareStep extends StatelessWidget {
               },
             );
           }),
+          // Render custom options that are already in the selected set but not in _options
+          ...selected.where((s) => !_options.contains(s)).map((s) {
+            return PersonalizationOptionTile(
+              label: s,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(selected)..remove(s);
+                onChanged(next);
+              },
+            );
+          }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
             hintText: 'Add custom hardware (e.g. Wok)',
@@ -508,6 +525,17 @@ class _DietaryStep extends StatelessWidget {
               },
             );
           }),
+          // Render custom options that are already in the selected set but not in _options
+          ...selected.where((s) => !_options.contains(s)).map((s) {
+            return PersonalizationOptionTile(
+              label: s,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(selected)..remove(s);
+                onChanged(next);
+              },
+            );
+          }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
             hintText: 'Add custom goal (e.g. Anti-Inflammatory)',
@@ -557,6 +585,17 @@ class _RestrictionsStep extends StatelessWidget {
               },
             );
           }),
+          // Custom Prohibitions
+          ...prohibitions.where((p) => !['Pork', 'Alcohol', 'Beef', 'Gluten', 'Dairy', 'Sugar'].contains(p)).map((p) {
+            return PersonalizationOptionTile(
+              label: p,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(prohibitions)..remove(p);
+                onProhibitionsChanged(next);
+              },
+            );
+          }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
             hintText: 'Add other prohibition',
@@ -576,6 +615,17 @@ class _RestrictionsStep extends StatelessWidget {
               onTap: () {
                 final next = Set<String>.from(allergies);
                 isSelected ? next.remove(a) : next.add(a);
+                onAllergiesChanged(next);
+              },
+            );
+          }),
+          // Custom Allergies
+          ...allergies.where((a) => !['Peanuts', 'Tree Nuts', 'Seafood', 'Soy', 'Egg', 'Sesame'].contains(a)).map((a) {
+            return PersonalizationOptionTile(
+              label: a,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(allergies)..remove(a);
                 onAllergiesChanged(next);
               },
             );
@@ -625,6 +675,17 @@ class _CuisineGoalStep extends StatelessWidget {
               onTap: () {
                 final next = Set<String>.from(cuisines);
                 isSelected ? next.remove(c) : next.add(c);
+                onCuisinesChanged(next);
+              },
+            );
+          }),
+          // Custom Cuisines
+          ...cuisines.where((c) => !['Indonesian', 'Japanese', 'Italian', 'Mexican', 'Indian', 'Chinese', 'French', 'Thai'].contains(c)).map((c) {
+            return PersonalizationOptionTile(
+              label: c,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(cuisines)..remove(c);
                 onCuisinesChanged(next);
               },
             );

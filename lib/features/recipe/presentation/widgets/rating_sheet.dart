@@ -1,12 +1,11 @@
-import 'dart:io';
-
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -22,17 +21,24 @@ class RatingSheet extends ConsumerStatefulWidget {
     super.key,
     required this.recipeId,
     required this.recipeTitle,
+    this.initialRating,
   });
 
   final String recipeId;
   final String recipeTitle;
+  final RecipeRating? initialRating;
 
   static Future<void> show(
-      BuildContext context, String recipeId, String recipeTitle,) {
+      BuildContext context, String recipeId, String recipeTitle, {RecipeRating? initialRating}) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
-      title: AppLocalizations.of(context)!.personalizeWithAi, // Or proper label
-      child: RatingSheet(recipeId: recipeId, recipeTitle: recipeTitle),
+      title: initialRating != null ? 'Edit Rating' : t.enjoyYourMeal,
+      child: RatingSheet(
+        recipeId: recipeId,
+        recipeTitle: recipeTitle,
+        initialRating: initialRating,
+      ),
     );
   }
 
@@ -47,6 +53,17 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
   final _picker = ImagePicker();
   final List<String> _localImagePaths = [];
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRating != null) {
+      _rating = widget.initialRating!.rating.toInt();
+      _commentController.text = widget.initialRating!.comment;
+      _notesController.text = widget.initialRating!.notes ?? '';
+      // Image editing is more complex, might need more work if we want to allow removing old images
+    }
+  }
 
   @override
   void dispose() {
@@ -90,14 +107,14 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
           data: (int count) => Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
-              'You have cooked this recipe $count times',
+              t.youHaveCookedThisRecipe(count),
               style: AppTypography.labelSmall
                   .copyWith(color: theme.colorScheme.primary),
               textAlign: TextAlign.center,
             ),
           ),
           loading: () => const SizedBox.shrink(),
-          error: (_, __) => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
         ),
         const SizedBox(height: AppSpacing.xl),
         Row(
@@ -121,7 +138,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
         if (_rating != null)
           TextButton(
             onPressed: () => setState(() => _rating = null),
-            child: const Text('Clear Rating'),
+            child: Text(t.clearRating),
           ),
         const SizedBox(height: AppSpacing.xl),
         TextField(
@@ -157,13 +174,13 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                   padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: Stack(
                     children: [
-                      ClipRRect(
+                      RecipeImage(
+                        url: _localImagePaths[index],
+                        width: 80,
+                        height: 80,
                         borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: kIsWeb
-                            ? Image.network(_localImagePaths[index],
-                                width: 80, height: 80, fit: BoxFit.cover,)
-                            : Image.file(File(_localImagePaths[index]),
-                                width: 80, height: 80, fit: BoxFit.cover,),
+                        enableFullscreen: true,
+                        galleryUrls: _localImagePaths,
                       ),
                       Positioned(
                         top: 0,
@@ -212,7 +229,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                     final cookCount = cookCountAsync.asData?.value ?? 0;
 
                     final rating = RecipeRating(
-                      id: '',
+                      id: widget.initialRating?.id ?? '',
                       recipeId: widget.recipeId,
                       userId: user.id,
                       username: user.username,
@@ -220,14 +237,21 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                       rating: (_rating ?? 0).toDouble(),
                       comment: _commentController.text,
                       notes: _notesController.text,
-                      imageUrls: imageUrls,
-                      createdAt: DateTime.now(),
+                      imageUrls: [...?widget.initialRating?.imageUrls, ...imageUrls],
+                      createdAt: widget.initialRating?.createdAt ?? DateTime.now(),
                       cookCountAtTime: cookCount,
                     );
 
-                    await FirebaseFirestore.instance
-                        .collection('recipe_ratings')
-                        .add(rating.toMap());
+                    if (widget.initialRating != null) {
+                      await FirebaseFirestore.instance
+                          .collection('recipe_ratings')
+                          .doc(widget.initialRating!.id)
+                          .update(rating.toMap());
+                    } else {
+                      await FirebaseFirestore.instance
+                          .collection('recipe_ratings')
+                          .add(rating.toMap());
+                    }
 
                     if (context.mounted) Navigator.pop(context);
                   } catch (e) {
@@ -237,7 +261,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                             content:
-                                Text('Failed to save rating: $errorMessage'),),
+                                Text(t.failedToSaveRating(errorMessage)),),
                       );
                     }
                   } finally {

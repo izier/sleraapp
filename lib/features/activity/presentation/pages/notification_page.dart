@@ -247,6 +247,33 @@ class _NotificationTile extends ConsumerWidget {
     final recipeId = metadata['recipeId'] as String?;
     final userId = metadata['userId'] as String?;
 
+    if (notification.type == NotificationType.chat) {
+      final roomId = metadata['roomId'] as String? ?? metadata['id'] as String?;
+      if (roomId != null) {
+        final t = AppLocalizations.of(context)!;
+        final otherParticipantName = metadata['otherParticipantName'] as String? ??
+            metadata['senderName'] as String? ??
+            metadata['name'] as String? ??
+            t.chat;
+        final otherParticipantId = metadata['otherParticipantId'] as String? ??
+            metadata['senderId'] as String?;
+        context.push(
+          RouteNames.chatRoom,
+          extra: {
+            'roomId': roomId,
+            'otherParticipantName': otherParticipantName,
+            'otherParticipantId': otherParticipantId,
+          },
+        );
+        return;
+      }
+    }
+
+    if (notification.type == NotificationType.pantry) {
+      context.go(RouteNames.kitchen);
+      return;
+    }
+
     if (recipeId != null) {
       context.push(RouteNames.recipeDetailPath(recipeId));
     } else if (userId != null) {

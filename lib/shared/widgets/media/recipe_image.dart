@@ -51,7 +51,7 @@ class RecipeImage extends StatelessWidget {
           Icon(
             CupertinoIcons.flame_fill,
             color: theme.colorScheme.primary.withValues(alpha: 0.2),
-            size: (width ?? 40) * 0.4,
+            size: ((width != null && width!.isFinite) ? width! : 40) * 0.4,
           ),
           if (hasUrl)
             const AppleLoadingIndicator(size: 20),

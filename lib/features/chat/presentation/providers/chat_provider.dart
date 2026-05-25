@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../recipe/domain/entities/recipe.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 
@@ -12,12 +13,12 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
 
-  return FirebaseFirestore.instance
+  // Use a slightly simpler query if possible, or handle potential hangs
+  final query = FirebaseFirestore.instance
       .collection('chat_rooms')
-      .where('participantIds', arrayContains: user.id)
-      .orderBy('lastMessageTime', descending: true)
-      .snapshots()
-      .handleError((e) {
+      .where('participantIds', arrayContains: user.id);
+
+  return query.snapshots().handleError((e) {
     if (e is FirebaseException && e.code == 'permission-denied') {
       return const Stream.empty();
     }
@@ -25,7 +26,7 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
       print('FIRESTORE ERROR (chat_rooms): $e');
     }
   }).map((snapshot) {
-    return snapshot.docs.map((doc) {
+    final rooms = snapshot.docs.map((doc) {
       final data = doc.data();
       return ChatRoom(
         id: doc.id,
@@ -35,8 +36,20 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
         ),
         lastMessage: data['lastMessage'],
         lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+        isHouseholdRoom: data['isHouseholdRoom'] == true,
       );
     }).toList();
+
+    // Sort in memory to avoid index requirements for simple queries
+    // and to include rooms without lastMessageTime
+    rooms.sort((a, b) {
+      if (a.lastMessageTime == null && b.lastMessageTime == null) return 0;
+      if (a.lastMessageTime == null) return 1;
+      if (b.lastMessageTime == null) return -1;
+      return b.lastMessageTime!.compareTo(a.lastMessageTime!);
+    });
+
+    return rooms;
   });
 });
 
@@ -281,6 +294,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
+    final batch = FirebaseFirestore.instance.batch();
+    var hasUpdates = false;
+
     final unreadMessages = await FirebaseFirestore.instance
         .collection('chat_rooms')
         .doc(roomId)
@@ -289,13 +305,28 @@ class ChatController {
         .where('isRead', isEqualTo: false)
         .get();
 
-    if (unreadMessages.docs.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
     for (final doc in unreadMessages.docs) {
       batch.update(doc.reference, {'isRead': true});
+      hasUpdates = true;
     }
-    await batch.commit();
+
+    // Also mark notifications for this room as read
+    final unreadNotifications = await FirebaseFirestore.instance
+        .collection('notifications')
+        .where('userId', isEqualTo: user.id)
+        .where('type', isEqualTo: 'chat')
+        .where('metadata.roomId', isEqualTo: roomId)
+        .where('isRead', isEqualTo: false)
+        .get();
+
+    for (final doc in unreadNotifications.docs) {
+      batch.update(doc.reference, {'isRead': true});
+      hasUpdates = true;
+    }
+
+    if (hasUpdates) {
+      await batch.commit();
+    }
   }
 
   Future<void> deleteMessage({
@@ -332,6 +363,20 @@ class ChatController {
               : '',
       'lastMessageTime': data['timestamp'] ?? FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> sendRecipe({
+    required String roomId,
+    required Recipe recipe,
+  }) async {
+    await sendMessage(
+      roomId: roomId,
+      text: 'Shared a recipe: ${recipe.title}',
+      type: 'recipe',
+      recipeId: recipe.id,
+      recipeTitle: recipe.title,
+      imageUrl: recipe.mainImageUrl ?? (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
+    );
   }
 }
 

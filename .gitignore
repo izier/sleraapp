@@ -6,6 +6,15 @@ pubspec.lock
 # IDE
 .vscode/
 .idea/
+.agents/
+.artifacts/
+
+# Local Temporary Data
+.tmp_appdata/
+.tmp_localappdata/
+
+# Dependencies
+node_modules/
 
 # Firebase / secrets
 android/app/google-services.json

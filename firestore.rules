@@ -1,10 +1,136 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // Helper: Is the user a participant of the room
     function isRoomParticipant(roomId) {
-      return request.auth != null && request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participantIds;
+      return request.auth != null &&
+        roomId != null &&
+        roomId != "" &&
+        exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participantIds;
+    }
+
+    // Helper: Is the user a member of the household
+    function isHouseholdMember(householdId) {
+      return request.auth != null && (
+        (householdId == 'private_' + request.auth.uid) ||
+        (householdId != null && householdId != "" &&
+         exists(/databases/$(database)/documents/households/$(householdId)) &&
+         request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.memberIds)
+      );
+    }
+
+    // --------------------
+    // Account / Data Deletion Requests
+    // --------------------
+    match /account_deletion_requests/{requestId} {
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.uid == request.auth.uid
+      );
+
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.uid == request.auth.uid
+      );
+
+      allow update, delete: if false;
+    }
+
+    match /data_deletion_requests/{requestId} {
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.uid == request.auth.uid
+      );
+
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.uid == request.auth.uid
+      );
+
+      allow update, delete: if false;
+    }
+
+    // --------------------
+    // Top-level Pantry Lines
+    // Your app currently queries: /pantry_lines where householdId == uid
+    // --------------------
+    match /pantry_lines/{lineId} {
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(request.resource.data.get('householdId', ''))
+      );
+
+      allow update, delete: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+    }
+
+    // --------------------
+    // Top-level Pantry Events
+    // --------------------
+    match /pantry_events/{eventId} {
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(request.resource.data.get('householdId', ''))
+      );
+
+      allow update, delete: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.householdId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+    }
+
+    // --------------------
+    // Households & Shared Data
+    // --------------------
+    match /households/{householdId} {
+      // allow create if authenticated (for auto-setup)
+      allow create: if request.auth != null;
+
+      // allow read/update if the user IS in the memberIds
+      allow read: if request.auth != null && request.auth.uid in resource.data.memberIds;
+
+      // Special case for update: allow if the sender IS the owner OR if a new member is being added (checked by memberIds diff)
+      allow update: if request.auth != null && (
+        request.auth.uid in resource.data.memberIds ||
+        request.auth.uid == resource.data.ownerId ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']))
+      );
+
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+
+      match /pantry_lines/{lineId} {
+        allow read, write: if isHouseholdMember(householdId);
+      }
+
+      match /pantry_events/{eventId} {
+        allow read, write: if isHouseholdMember(householdId);
+      }
+
+      // Shared Household Meal Plans (Unimplemented Future Feature)
+      match /meal_plans/{planId} {
+        allow read, write: if isHouseholdMember(householdId);
+      }
     }
 
     // --------------------
@@ -15,7 +141,15 @@ service cloud.firestore {
       allow create: if request.auth != null;
       allow update: if request.auth != null && (
         (resource != null && resource.data.authorId == request.auth.uid) ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes', 'saves', 'plans', 'commentsCount', 'translations', 'variations']) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'likesCount',
+          'likes',
+          'saves',
+          'plans',
+          'commentsCount',
+          'translations',
+          'variations'
+        ]) ||
         // Allow anyone to update variations (shared across users)
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['variations'])
       );
@@ -26,7 +160,11 @@ service cloud.firestore {
         allow create: if request.auth != null;
         allow update: if request.auth != null && (
           resource.data.userId == request.auth.uid ||
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes', 'replyCount'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'likesCount',
+            'likes',
+            'replyCount'
+          ])
         );
         allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
 
@@ -35,11 +173,40 @@ service cloud.firestore {
           allow create: if request.auth != null;
           allow update: if request.auth != null && (
             resource.data.userId == request.auth.uid ||
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likes'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'likesCount',
+              'likes'
+            ])
           );
           allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
         }
       }
+    }
+
+    // --------------------
+    // Media & Short-form Videos (Unimplemented Future Feature)
+    // --------------------
+    match /media/{mediaId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && (
+        resource.data.authorId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'viewsCount',
+          'likesCount',
+          'likes',
+          'commentsCount'
+        ])
+      );
+      allow delete: if request.auth != null && resource.data.authorId == request.auth.uid;
+    }
+
+    // --------------------
+    // Reports & Moderation (Unimplemented Future Feature)
+    // --------------------
+    match /reports/{reportId} {
+      allow create: if request.auth != null && request.resource.data.reporterId == request.auth.uid;
+      allow read, update, delete: if false; // Admin/backend-only moderation
     }
 
     // --------------------
@@ -52,13 +219,6 @@ service cloud.firestore {
     }
 
     // --------------------
-    // Cooking Sessions (Active)
-    // --------------------
-    match /active_cooking_sessions/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // --------------------
     // Recipe Ratings
     // --------------------
     match /recipe_ratings/{ratingId} {
@@ -68,12 +228,27 @@ service cloud.firestore {
     }
 
     // --------------------
-    // AI Parsing Cache
+    // AI Parsing Cache & Knowledge Graph
     // --------------------
     match /parsed_cache/{hash} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if false;
+      allow create, update: if request.auth != null;
+      allow delete: if false;
+    }
+
+    match /ingredients_canonical/{id} {
+      allow read: if true;
+      allow write: if request.auth != null; // Gamification contributors
+    }
+
+    match /products_canonical/{id} {
+      allow read: if true;
+      allow write: if request.auth != null; // Gamification contributors
+    }
+
+    match /market_trends_aggregated/{id} {
+      allow read: if true;
+      allow write: if false; // System-only updates via Cloud Functions
     }
 
     // --------------------
@@ -81,24 +256,38 @@ service cloud.firestore {
     // --------------------
     match /users_public/{userId} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'username',
+          'displayName',
+          'email',
+          'updatedAt',
+          'avatarUrl',
+          'bio',
+          'location',
+          'website',
+          'socialLinks'
+        ])
+        && request.resource.data.get('bio', '').size() <= 1000;
 
-      // Accommodate new profile fields validation
-      allow update: if request.auth != null && request.auth.uid == userId
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) || request.resource.data.email == resource.data.email)
-        && (request.resource.data.get('bio', '').size() <= 1000);
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Private user data & Subcollections
     // --------------------
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-
-      // Recipe Imports Job Tracking
-      match /recipe_imports/{jobId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentHouseholdId']) && (
+          (request.resource.data.get('currentHouseholdId', null) != null && isHouseholdMember(request.resource.data.currentHouseholdId)) ||
+          (resource.data.get('currentHouseholdId', null) != null && isHouseholdMember(resource.data.currentHouseholdId))
+        ))
+      );
+      allow delete: if request.auth != null && request.auth.uid == userId;
 
       match /{allPaths=**} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
@@ -112,34 +301,42 @@ service cloud.firestore {
     // --------------------
     // Shopping list & History
     // --------------------
-    match /shopping_lists/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    match /shopping_lists/{householdId} {
+      // Allow if user is a member of the household OR it is their private list (deterministic ID)
+      allow read, write: if isHouseholdMember(householdId) || (request.auth != null && householdId == 'private_' + request.auth.uid);
     }
 
     match /shopping_history/{id} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        isHouseholdMember(request.resource.data.get('householdId', ''))
+      );
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
 
     match /cooking_history/{id} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        isHouseholdMember(resource.data.get('householdId', ''))
+      );
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        isHouseholdMember(request.resource.data.get('householdId', ''))
+      );
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-    }
-
-    // --------------------
-    // Pantry (per user)
-    // --------------------
-    match /pantry/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
     // --------------------
     // Activities
     // --------------------
     match /activities/{id} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (resource == null || resource.data.userId == request.auth.uid);
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
@@ -168,7 +365,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.followerId == request.auth.uid;
       allow delete: if request.auth != null
-        && resource.data.followerId == request.auth.uid;
+        && (resource.data.followerId == request.auth.uid || resource.data.followingId == request.auth.uid);
       allow update: if false;
     }
 

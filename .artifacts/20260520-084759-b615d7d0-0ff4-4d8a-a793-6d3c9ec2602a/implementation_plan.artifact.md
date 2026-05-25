@@ -1,113 +1,63 @@
-# Fix Unified Item Sheet Add/Edit and Layout Issues
+# Comprehensive Fixes and Enhancements (Update 1)
 
-This plan addresses several bugs in the `UnifiedItemSheet` and `AppBottomSheet` that prevent users from successfully adding/editing items and cause UI elements to be obscured.
+This updated plan incorporates detailed user feedback on UI bugs, feature gaps, and localization requirements.
 
 ## User Review Required
 
-- **Case Sensitivity**: Item names are forced to lowercase in `UnifiedItemSheet` for consistency. The UI components (`ProbabilisticPantryTile`, `ShoppingItemTile`) already handle capitalization for display using `.capitalizeAll()`.
-- **Bottom Clearance**: The `navbarClearance` in `AppBottomSheet` will be adjusted to be more adaptive, ensuring it doesn't push content too far up when the keyboard is visible or when combined with `SafeArea`.
+- **FCM Server Key**: To clarify, this is the key used by your backend (or a tool like Postman) to send push notifications to Firebase. It's found in **Firebase Console** > **Project Settings** > **Cloud Messaging**. (Legacy Cloud Messaging API must be enabled, or use the Firebase Admin SDK with a service account JSON).
+- **Notification Icon**: I will update the code to look for `@drawable/notification_icon`. **You MUST** place your `logo.png` into `android/app/src/main/res/drawable/` and rename it to `notification_icon.png` (and ideally provide different sizes in the `mipmap` folders) for it to show up correctly.
 
 ## Proposed Changes
 
-### Core UI Framework
+### 1. Stability & Bug Fixes
+
+#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
+- **Auto-close sheets**: Add `Navigator.pop(context)` in `_showEditMenu` (delete action) and `_showManualEditSheet` (after update).
+- **Fix Black Screen**: Ensure all `context.mounted` checks are present and prevent double-popping of the navigator.
+
+#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
+- **Auto-close sheets**: Add `Navigator.pop(context)` in `_showOptions` (delete/toggle action) and `_showManualEditSheet`.
+- **Fix Black Screen**: Add mounting checks and ensure correct navigator usage.
+
+### 2. UI & Design Polish
+
+#### [cooking_mode_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/pages/cooking_mode_page.dart)
+- **Alarm Contrast**: Fix "red on red" issue. Use `Colors.white` or a very high-contrast on-error color for text and icons when `isAlarmActive` is true.
+- **Timer Visibility**: Ensure the timer text in `timer_widget.dart` is readable during alarm.
+
+#### [cooking_pip_overlay.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/widgets/cooking_pip_overlay.dart)
+- **Performance**: Move PiP with finger position instantly by using a more direct update mechanism and removing accumulation lag.
 
 #### [app_bottom_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/modals/app_bottom_sheet.dart)
+- **Contrast Audit**: Force `backgroundColor` to `theme.colorScheme.surface` and ensure text/icons use `theme.colorScheme.onSurface` for maximum visibility across all features.
 
-- Adjust `navbarClearance` logic to ensure it doesn't push content too far up when combined with `SafeArea` and `viewInsets`.
-- Ensure `SingleChildScrollView` properly interacts with the keyboard.
-- Update the bottom padding of the content based on whether the keyboard is visible.
+### 3. Settings & Persistence
 
-```diff
-   @override
-   Widget build(BuildContext context) {
--    final navbarClearance = useNavbarPadding
--        ? AppSpacing.xl + MediaQuery.of(context).padding.bottom
--        : 0.0;
-+    final bottomPadding = MediaQuery.of(context).padding.bottom;
-+    final navbarClearance = useNavbarPadding ? AppSpacing.xl + bottomPadding : 0.0;
-     final viewInsets = MediaQuery.of(context).viewInsets;
+#### [app_settings_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/providers/app_settings_provider.dart)
+- **Persistence**: Refactor to use `Notifier` and persist `ThemeMode` and `Locale` to Hive storage so they survive app restarts.
 
-     Widget sheetChild = child;
-     if (scrollable) {
-       sheetChild = Flexible(
-         child: SingleChildScrollView(
-+          // Ensure content is not covered by keyboard or navbar
-+          padding: EdgeInsets.only(bottom: viewInsets.bottom > 0 ? 0 : navbarClearance),
-           child: child,
-         ),
-       );
-     }
+### 4. Notifications
 
-     final content = Padding(
-       padding: EdgeInsets.fromLTRB(
-         AppSpacing.screenPadding,
-         0,
-         AppSpacing.screenPadding,
--        AppSpacing.screenPadding + navbarClearance,
-+        viewInsets.bottom > 0 ? AppSpacing.md : AppSpacing.screenPadding + navbarClearance,
-       ),
-       child: Column(
-```
+#### [notification_service.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/services/firebase/notification_service.dart)
+- **Icon Config**: Update `AndroidInitializationSettings` to use `'notification_icon'`.
+- **Navigation**: Fully implement `onDidReceiveNotificationResponse` to handle taps and route to specific pages (Recipe, Chat, Pantry).
 
-### Shared Widgets
+### 5. Localization Audit (unimplemented -> localized)
 
-#### [unified_item_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/inputs/unified_item_sheet.dart)
-
-- Wrap the column in a `Form` widget so `_formKey` works.
-- Fix `_onSmartChanged` to update the internal state properly.
-- Improve `_submit` to handle the "Smart" input correctly by ensuring all fields are synchronized before popping the navigator.
-- Add `AutofillHints` to name and quantity fields.
-
-```diff
-   @override
-   Widget build(BuildContext context) {
-     final t = AppLocalizations.of(context)!;
-     final theme = Theme.of(context);
-
--    return Column(
--      crossAxisAlignment: CrossAxisAlignment.stretch,
--      children: [
-+    return Form(
-+      key: _formKey,
-+      child: Column(
-+        crossAxisAlignment: CrossAxisAlignment.stretch,
-+        children: [
-         if (!widget.isEditing) ...[
-```
-
-```diff
-   void _submit() {
-     if (_showSmart && _smartController.text.isNotEmpty) {
--      _onSmartChanged(_smartController.text);
-+      // Manually trigger parsing to ensure latest values are in controllers/state
-+      final parsed = UnitConverter.parseSmart(_smartController.text);
-+      if (parsed.name.isNotEmpty) {
-+        _nameController.text = parsed.name;
-+        _qtyController.text = parsed.quantity == parsed.quantity.toInt()
-+            ? parsed.quantity.toInt().toString()
-+            : parsed.quantity.toString();
-+        if (widget.unitOptions.isEmpty || widget.unitOptions.contains(parsed.unit)) {
-+          _unit = parsed.unit;
-+        }
-+      }
-     }
-
--    if (!(_formKey.currentState?.validate() ?? false)) return;
-+    // If in smart mode and name is still empty after parsing, it's invalid
-+    if (_showSmart && _nameController.text.isEmpty) {
-+       return;
-+    }
-+
-+    if (!_showSmart && !(_formKey.currentState?.validate() ?? false)) return;
-```
+- **Variation Sheet**: Localize "Original", "Generate New with AI", "No variations yet", etc.
+- **Recipe Detail**: Localize "Cook Ratings", "View All", "reviews", etc.
+- **Rating Sheet**: Localize "You have cooked this recipe X times", "Clear Rating", "Failed to save rating".
+- **Chat Page**: Localize "New Message".
+- **Notification Item**: Ensure all types (pantry, cooking, etc.) use localized labels.
 
 ---
 
 ## Verification Plan
 
 ### Manual Verification
-- **Pantry Add**: Open Pantry, click Add, use Smart input (e.g., "500g Chicken"), click Save. Verify item appears in list as "Chicken" with "500 g".
-- **Shopping Add**: Open Shopping List, click Add, use Detailed input, fill all fields, click Save. Verify item appears.
-- **Recipe Ingredient Edit**: Open Recipe Editor, edit an ingredient. Change quantity and unit. Verify change persists in editor.
-- **Layout Check**: Open Detailed sheet, trigger keyboard. Ensure "Save" button is still reachable and not covered by anything.
-- **Case Sensitivity Check**: Add "CHICKEN". Verify it's saved as "chicken" but displayed as "Chicken" in the list.
+- **Settings Persistence**: Change language to Indonesian, restart app. Verify it remains Indonesian.
+- **PiP Speed**: Drag PiP; verify zero lag.
+- **Alarm UI**: Trigger a timer, wait for 0. Verify text is pure white on red background (not red on red).
+- **Auto-Close**: Delete a shopping item. Verify the menu closes immediately.
+- **Black Screen**: Perform multiple edits/deletes in a row. Verify the screen never goes black.
+- **Localization**: Switch to Indonesian. Verify ALL text in Recipe Detail and Variation sheets is in Indonesian.

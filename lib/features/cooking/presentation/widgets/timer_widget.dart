@@ -64,7 +64,7 @@ class _IndividualTimer extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
         decoration: BoxDecoration(
           color: isTriggered 
-              ? theme.colorScheme.errorContainer 
+              ? theme.colorScheme.error
               : theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
@@ -77,7 +77,7 @@ class _IndividualTimer extends ConsumerWidget {
           children: [
             Icon(
               isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer, 
-              color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary, 
+              color: isTriggered ? Colors.white : theme.colorScheme.primary, 
               size: 20,
             ),
             const SizedBox(width: AppSpacing.md),
@@ -88,13 +88,17 @@ class _IndividualTimer extends ConsumerWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.bold,
-                  color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary,
+                  color: isTriggered ? Colors.white : theme.colorScheme.primary,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             if (isTriggered)
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: theme.colorScheme.error,
+                ),
                 onPressed: () => ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
                 icon: const Icon(CupertinoIcons.bell_slash, size: 16),
                 label: Text(t.dismissAlarm),

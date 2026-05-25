@@ -104,7 +104,7 @@ class ChatPage extends ConsumerWidget {
                                         size: 16,
                                       ),
                                     ),
-                                    error: (_, __) => CircleAvatar(
+                                    error: (_, _) => CircleAvatar(
                                       radius: 28,
                                       backgroundColor: theme
                                           .colorScheme.surfaceContainerHighest,
@@ -220,9 +220,9 @@ class ChatPage extends ConsumerWidget {
   void _showUserSearch(BuildContext context, WidgetRef ref) {
     AppBottomSheet.show(
       context: context,
-      title: 'New Message', // Should be localized
+      title: AppLocalizations.of(context)!.newMessage,
       useNavbarPadding: true,
-      child: const _UserSearchSheet(),
+      child: const UserSearchSheet(),
     );
   }
 
@@ -286,7 +286,7 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
 
                       return ListView.separated(
                         itemCount: results.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (_, _) =>
                             const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, index) {
                           final result = results[index];
@@ -389,14 +389,14 @@ class _RoomMeta extends StatelessWidget {
   }
 }
 
-class _UserSearchSheet extends ConsumerStatefulWidget {
-  const _UserSearchSheet();
+class UserSearchSheet extends ConsumerStatefulWidget {
+  const UserSearchSheet({super.key});
 
   @override
-  ConsumerState<_UserSearchSheet> createState() => _UserSearchSheetState();
+  ConsumerState<UserSearchSheet> createState() => _UserSearchSheetState();
 }
 
-class _UserSearchSheetState extends ConsumerState<_UserSearchSheet> {
+class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
   final _searchController = TextEditingController();
   String _query = '';
   Timer? _debounce;

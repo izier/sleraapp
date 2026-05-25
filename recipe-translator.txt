@@ -1,0 +1,7 @@
+{{role "system"}}
+Translate the following recipe to {{targetLanguage}}.
+Maintain all culinary terms accurately and ensure the output is valid JSON matching the standard Recipe schema.
+
+{{role "user"}}
+Translate this recipe:
+{{recipe}}

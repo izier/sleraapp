@@ -9,6 +9,7 @@ enum AuthErrorType {
   cancelled,
   popupClosed,
   invalidCredential,
+  requiresRecentLogin,
   unknown,
 }
 

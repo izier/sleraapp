@@ -16,6 +16,7 @@ class RouteNames {
       '$profile/${Uri.encodeComponent(id)}';
   static const profileMenu = '/profile/menu';
   static const editProfile = '/profile/edit';
+  static const householdSettings = '/profile/household';
   static const personalization = '/personalization';
 
   /// Full-screen search (recipes + people).
@@ -41,4 +42,5 @@ class RouteNames {
 
   // Cooking
   static const cooking = '/cooking';
+  static const onboarding = '/onboarding';
 }

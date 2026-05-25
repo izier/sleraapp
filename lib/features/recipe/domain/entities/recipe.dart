@@ -24,6 +24,8 @@ class Recipe {
     this.thumbnailUrl,
     this.notes,
     this.portionSize,
+    this.hardware = const [],
+    this.originRegion,
     this.likesCount = 0,
     this.commentsCount = 0,
     this.isLikedByMe = false,
@@ -52,6 +54,8 @@ class Recipe {
   final String? thumbnailUrl;
   final String? notes;
   final String? portionSize;
+  final List<String> hardware;
+  final String? originRegion;
   final int likesCount;
   final int commentsCount;
   final bool isLikedByMe;
@@ -80,6 +84,8 @@ class Recipe {
     String? thumbnailUrl,
     String? notes,
     String? portionSize,
+    List<String>? hardware,
+    String? originRegion,
     int? likesCount,
     int? commentsCount,
     bool? isLikedByMe,
@@ -108,6 +114,8 @@ class Recipe {
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       notes: notes ?? this.notes,
       portionSize: portionSize ?? this.portionSize,
+      hardware: hardware ?? this.hardware,
+      originRegion: originRegion ?? this.originRegion,
       likesCount: likesCount ?? this.likesCount,
       commentsCount: commentsCount ?? this.commentsCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,

@@ -393,7 +393,7 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                             padding:
                                 const EdgeInsets.all(AppSpacing.screenPadding),
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: AppSpacing.md),
                             itemBuilder: (context, index) {
                               final recipe = filtered[index];
@@ -520,7 +520,7 @@ class _ProfileHeader extends ConsumerWidget {
               ],
             ),
             loading: () => const AppleLinearProgressIndicator(),
-            error: (_, __) => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
           ),
         ],
       ),

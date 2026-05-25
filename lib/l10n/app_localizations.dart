@@ -62,8 +62,7 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,8 +82,7 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -313,6 +310,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The email or password you entered is incorrect.'**
   String get errorInvalidCredential;
+
+  /// No description provided for @errorRequiresRecentLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'This operation is sensitive and requires recent authentication. Please log in again to delete your account.'**
+  String get errorRequiresRecentLogin;
 
   /// No description provided for @recipeTitle.
   ///
@@ -1646,6 +1649,36 @@ abstract class AppLocalizations {
   /// **'All ingredients in stock'**
   String get allIngredientsInStock;
 
+  /// No description provided for @pantryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry Only'**
+  String get pantryOnly;
+
+  /// No description provided for @zeroSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero Spend'**
+  String get zeroSpend;
+
+  /// No description provided for @pantryOnlyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show recipes you can cook with what you already have'**
+  String get pantryOnlyDescription;
+
+  /// No description provided for @filterReadyToCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to Cook'**
+  String get filterReadyToCook;
+
+  /// No description provided for @filterMissingOneOrTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing 1-2 items'**
+  String get filterMissingOneOrTwo;
+
   /// No description provided for @readyToCook.
   ///
   /// In en, this message translates to:
@@ -2210,6 +2243,30 @@ abstract class AppLocalizations {
   /// **'Shopping budget'**
   String get personalizationShoppingBudget;
 
+  /// No description provided for @favoriteStaples.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite staples'**
+  String get favoriteStaples;
+
+  /// No description provided for @essentialShoppingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Essential shopping items'**
+  String get essentialShoppingItems;
+
+  /// No description provided for @dislikedIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Disliked ingredients'**
+  String get dislikedIngredients;
+
+  /// No description provided for @personalizationStapleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your kitchen staple'**
+  String get personalizationStapleLabel;
+
   /// No description provided for @personalizationSaveChanges.
   ///
   /// In en, this message translates to:
@@ -2237,7 +2294,7 @@ abstract class AppLocalizations {
   /// No description provided for @pasteLinkOrText.
   ///
   /// In en, this message translates to:
-  /// **'Paste TikTok/IG link or recipe text...'**
+  /// **'Paste a recipe link or recipe text...'**
   String get pasteLinkOrText;
 
   /// No description provided for @aiParsedResult.
@@ -3068,6 +3125,12 @@ abstract class AppLocalizations {
   /// **'Switched to {name}'**
   String switchedToVariation(Object name);
 
+  /// No description provided for @aiVariationActive.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Variation Active'**
+  String get aiVariationActive;
+
   /// No description provided for @replyingToName.
   ///
   /// In en, this message translates to:
@@ -3115,10 +3178,363 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading import status...'**
   String get loadingImportStatus;
+
+  /// No description provided for @original.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get original;
+
+  /// No description provided for @backToOriginalRecipeContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the original recipe content.'**
+  String get backToOriginalRecipeContent;
+
+  /// No description provided for @generateNewWithAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate New with AI'**
+  String get generateNewWithAi;
+
+  /// No description provided for @review.
+  ///
+  /// In en, this message translates to:
+  /// **'review'**
+  String get review;
+
+  /// No description provided for @reviews.
+  ///
+  /// In en, this message translates to:
+  /// **'reviews'**
+  String get reviews;
+
+  /// No description provided for @cookRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook Ratings'**
+  String get cookRatings;
+
+  /// No description provided for @noVariationsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No variations yet'**
+  String get noVariationsYet;
+
+  /// No description provided for @noVariationsYetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use AI to create a personalized version of this recipe!'**
+  String get noVariationsYetSubtitle;
+
+  /// No description provided for @newMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New Message'**
+  String get newMessage;
+
+  /// No description provided for @recipeParsingFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe Parsing Finished'**
+  String get recipeParsingFinished;
+
+  /// No description provided for @recipeParsingFinishedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recipe \'{title}\' has been successfully parsed and is ready for review.'**
+  String recipeParsingFinishedBody(Object title);
+
+  /// No description provided for @youHaveCookedThisRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'You have cooked this recipe {count} times'**
+  String youHaveCookedThisRecipe(Object count);
+
+  /// No description provided for @failedToSaveRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save rating: {error}'**
+  String failedToSaveRating(Object error);
+
+  /// No description provided for @videoParsingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t extract the recipe from this cooking video. Please verify the URL or try copying the recipe text directly.'**
+  String get videoParsingFailed;
+
+  /// No description provided for @parsingVideoReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing cooking video with Magic AI...'**
+  String get parsingVideoReceipt;
+
+  /// No description provided for @videoInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking Video Link'**
+  String get videoInputTitle;
+
+  /// No description provided for @startConversationAboutRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the conversation about this recipe!'**
+  String get startConversationAboutRecipe;
+
+  /// No description provided for @scanBarcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Barcode'**
+  String get scanBarcode;
+
+  /// No description provided for @scanReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Receipt'**
+  String get scanReceipt;
+
+  /// No description provided for @lookingUpProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up product: {barcode}...'**
+  String lookingUpProduct(Object barcode);
+
+  /// No description provided for @analyzingReceiptWithAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing receipt with AI...'**
+  String get analyzingReceiptWithAi;
+
+  /// No description provided for @itemsAddedFromReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Items added from receipt!'**
+  String get itemsAddedFromReceipt;
+
+  /// No description provided for @productNotFoundTryManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Product not found. Try adding manually.'**
+  String get productNotFoundTryManual;
+
+  /// No description provided for @totalEstimatedCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Estimated Cost:'**
+  String get totalEstimatedCost;
+
+  /// No description provided for @recipeCostAiEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Estimated for your region'**
+  String get recipeCostAiEstimated;
+
+  /// No description provided for @recipeCostBasedOnHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on your history ({count} ingredients)'**
+  String recipeCostBasedOnHistory(Object count);
+
+  /// No description provided for @addedProductToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name} to pantry'**
+  String addedProductToPantry(Object name);
+
+  /// No description provided for @householdSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Household Settings'**
+  String get householdSettings;
+
+  /// No description provided for @householdName.
+  ///
+  /// In en, this message translates to:
+  /// **'Household Name'**
+  String get householdName;
+
+  /// No description provided for @members.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get members;
+
+  /// No description provided for @inviteMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite Member'**
+  String get inviteMember;
+
+  /// No description provided for @inviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter user ID or email'**
+  String get inviteHint;
+
+  /// No description provided for @invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get invite;
+
+  /// No description provided for @memberAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Member added!'**
+  String get memberAdded;
+
+  /// No description provided for @owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get owner;
+
+  /// No description provided for @cameraPermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera Access Needed'**
+  String get cameraPermissionRequired;
+
+  /// No description provided for @cameraPermissionExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.'**
+  String get cameraPermissionExplanation;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
+
+  /// No description provided for @grantPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant Permission'**
+  String get grantPermission;
+
+  /// No description provided for @cameraNoAvailableDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera hardware was detected on this device.'**
+  String get cameraNoAvailableDescription;
+
+  /// No description provided for @cameraErrorOccurred.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera initialization failed: {error}'**
+  String cameraErrorOccurred(Object error);
+
+  /// No description provided for @barcodeScannerInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Align the barcode inside the frame to scan'**
+  String get barcodeScannerInstructions;
+
+  /// No description provided for @reportContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Content'**
+  String get reportContent;
+
+  /// No description provided for @reportReasonSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get reportReasonSpam;
+
+  /// No description provided for @reportReasonInappropriate.
+  ///
+  /// In en, this message translates to:
+  /// **'Inappropriate Content'**
+  String get reportReasonInappropriate;
+
+  /// No description provided for @reportReasonHarassment.
+  ///
+  /// In en, this message translates to:
+  /// **'Harassment'**
+  String get reportReasonHarassment;
+
+  /// No description provided for @reportReasonHateSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Hate Speech'**
+  String get reportReasonHateSpeech;
+
+  /// No description provided for @reportReasonFalseInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'False Information'**
+  String get reportReasonFalseInfo;
+
+  /// No description provided for @reportReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get reportReasonOther;
+
+  /// No description provided for @reportReasonPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you reporting this?'**
+  String get reportReasonPrompt;
+
+  /// No description provided for @reportDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Please provide more details...'**
+  String get reportDetailsHint;
+
+  /// No description provided for @reportSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Report'**
+  String get reportSubmit;
+
+  /// No description provided for @reportThankYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for reporting. We will review it shortly.'**
+  String get reportThankYou;
+
+  /// No description provided for @blockUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Block User'**
+  String get blockUser;
+
+  /// No description provided for @userBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'User blocked.'**
+  String get userBlocked;
+
+  /// No description provided for @deleteComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Comment'**
+  String get deleteComment;
+
+  /// No description provided for @deleteCommentConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete your comment?'**
+  String get deleteCommentConfirmation;
+
+  /// No description provided for @deleteRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Rating'**
+  String get deleteRating;
+
+  /// No description provided for @deleteRatingConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete your rating?'**
+  String get deleteRatingConfirmation;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -3127,25 +3543,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.'
+  );
 }

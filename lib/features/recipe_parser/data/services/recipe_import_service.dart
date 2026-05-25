@@ -58,10 +58,9 @@ class RecipeImportService {
         .doc(jobId)
         .update({
       'status': status.name,
-      if (error != null) 'error': error,
+      'error':? error,
       if (parsedRecipe != null) 'parsedRecipe': parsedRecipe.toMap(),
-      if (reusedExistingRecipe != null)
-        'reusedExistingRecipe': reusedExistingRecipe,
+      'reusedExistingRecipe':? reusedExistingRecipe,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

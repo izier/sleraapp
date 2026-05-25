@@ -26,6 +26,9 @@ class PantryLine extends Equatable {
     required this.lastUpdatedAt,
     this.status,
     this.schemaVersion = 1,
+    this.lastPurchasePrice,
+    this.barcode,
+    this.currency = 'IDR',
   });
 
   factory PantryLine.fromJson(Map<String, dynamic> map) {
@@ -56,6 +59,9 @@ class PantryLine extends Equatable {
       lastUpdatedAt: map['lastUpdatedAt'] != null ? DateTime.parse(map['lastUpdatedAt'] as String).toLocal() : DateTime.now(),
       status: map['status'] as String?,
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
+      lastPurchasePrice: (map['lastPurchasePrice'] as num?)?.toDouble(),
+      barcode: map['barcode'] as String?,
+      currency: map['currency'] as String? ?? 'IDR',
     );
   }
 
@@ -80,24 +86,25 @@ class PantryLine extends Equatable {
   final DateTime lastUpdatedAt;
   final String? status;
   final int schemaVersion;
+  final double? lastPurchasePrice;
+  final String? barcode;
+  final String currency;
 
   double get effectiveConfidence {
     if (quantityValue <= 0) return 0.0;
-    
-    // Task 5: Lower confidence rating requirement
-    // 0.0: Empty
-    // 0.01 - 0.49: Unsure
-    // 0.50 - 1.0: In Stock
-    
-    if (quantityConfidence < 0.5) return quantityConfidence;
+    if (quantityConfidence < 0.2) return quantityConfidence;
 
-    final age = DateTime.now().difference(lastUpdatedAt).inDays;
-    if (age >= shelfLifeDays) {
-      return 0.4; // Lowered to be in "Unsure" range (< 0.5)
-    } else if (age >= shelfLifeDays * 0.7) {
-      return 0.45; // Lowered to be in "Unsure" range (< 0.5)
-    }
-    return quantityConfidence;
+    final now = DateTime.now();
+    final ageDays = now.difference(lastUpdatedAt).inHours / 24.0;
+    
+    // Non-linear decay: C = C0 * (1 - age/shelfLife)^2
+    // If age >= shelfLife, confidence drops to 0.2 (Needs Confirmation)
+    if (ageDays >= shelfLifeDays) return 0.2;
+
+    final decayFactor = 1.0 - (ageDays / shelfLifeDays);
+    final effective = quantityConfidence * (decayFactor * decayFactor);
+
+    return effective.clamp(0.2, 1.0);
   }
 
   PantryLine copyWith({
@@ -118,6 +125,9 @@ class PantryLine extends Equatable {
     DateTime? lastEventAt,
     DateTime? lastUpdatedAt,
     String? status,
+    double? lastPurchasePrice,
+    String? barcode,
+    String? currency,
   }) {
     return PantryLine(
       id: id,
@@ -141,6 +151,9 @@ class PantryLine extends Equatable {
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
       status: status ?? this.status,
       schemaVersion: schemaVersion,
+      lastPurchasePrice: lastPurchasePrice ?? this.lastPurchasePrice,
+      barcode: barcode ?? this.barcode,
+      currency: currency ?? this.currency,
     );
   }
 
@@ -172,6 +185,9 @@ class PantryLine extends Equatable {
         'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
         'status': status,
         'schemaVersion': schemaVersion,
+        'lastPurchasePrice': lastPurchasePrice,
+        'barcode': barcode,
+        'currency': currency,
       };
 
   @override

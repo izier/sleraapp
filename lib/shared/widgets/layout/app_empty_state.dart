@@ -62,7 +62,7 @@ class AppEmptyState extends StatelessWidget {
 
   Widget _buildBody(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
+    final appTheme = theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
 
     Widget content = Column(
       mainAxisSize: MainAxisSize.min,

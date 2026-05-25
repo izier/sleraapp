@@ -123,7 +123,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 onPressed: _saving
                     ? null
                     : () => _save(context, user.id, user.avatarUrl),
-                child: Text(t.save),
+                child: _saving
+                    ? const AppleLoadingIndicator(size: 16)
+                    : Text(t.save),
               ),
             ],
           ),
@@ -297,7 +299,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       final bio = _bioController.text.trim();
       final location = _locationController.text.trim();
       final website = _websiteController.text.trim();
-      final socialLinks = {
+      final Map<String, dynamic> socialLinks = {
         if (_instagramController.text.isNotEmpty)
           'instagram': _instagramController.text.trim(),
         if (_tiktokController.text.isNotEmpty)

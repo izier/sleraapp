@@ -19,6 +19,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
     this.isSelected = false,
     this.selectionMode = false,
     this.onSelectionChanged,
+    this.isStaple = false,
   });
 
   final String name;
@@ -31,6 +32,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
   final bool isSelected;
   final bool selectionMode;
   final ValueChanged<bool?>? onSelectionChanged;
+  final bool isStaple;
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +64,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
       title: name.capitalizeAll(),
       subtitle: subtitle,
       icon: icon,
-      statusLabel: statusLabel,
-      statusColor: statusColor,
+      statusLabel: isStaple ? t.pantryPersonalizedStaple : statusLabel,
+      statusColor: isStaple ? Theme.of(context).colorScheme.primary : statusColor,
       onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : onTap,
       onLongPress: onLongPress,
       badge: badge,

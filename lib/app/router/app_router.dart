@@ -27,8 +27,10 @@ import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
 import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:bumbu/features/profile/presentation/pages/household_settings_page.dart';
 import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
-import 'package:bumbu/features/personalization/presentation/pages/personalization_page.dart';
+import 'package:bumbu/features/personalization/presentation/pages/onboarding_flow_page.dart';
+import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
 
 import 'package:bumbu/app/shell/pages/app_shell.dart';
 import 'package:bumbu/app/router/route_names.dart';
@@ -68,6 +70,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // If logged in but not verified, redirect to verify-email
       if (!user.emailVerified && location != RouteNames.verifyEmail) {
         return RouteNames.verifyEmail;
+      }
+
+      // If logged in and verified, check onboarding
+      final personalizationAsync = ref.read(personalizationProvider);
+      if (personalizationAsync.hasValue) {
+        final data = personalizationAsync.value!;
+        final dismissedUserId = ref.read(personalizationDismissedUserProvider);
+        
+        // Use wasSeen or wasSkipped or isComplete as the definitive "don't show again" flags
+        final alreadyHandled = data.isComplete || data.wasSkipped || data.wasSeen;
+        final justDismissed = dismissedUserId == user.id;
+        final needsOnboarding = !alreadyHandled && !justDismissed;
+
+        if (needsOnboarding && location != RouteNames.onboarding) {
+          return RouteNames.onboarding;
+        }
       }
 
       // If logged in and verified, don't allow guest pages or verify-email
@@ -120,12 +138,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const EditProfilePage(),
       ),
       GoRoute(
+        path: RouteNames.householdSettings,
+        builder: (context, state) => const HouseholdSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.onboarding,
+        builder: (context, state) => const OnboardingFlowPage(),
+      ),
+      GoRoute(
         path: RouteNames.personalization,
-        builder: (context, state) {
-          final fromSettings =
-              state.uri.queryParameters['source'] == 'settings';
-          return PersonalizationPage(fromSettings: fromSettings);
-        },
+        builder: (context, state) => const OnboardingFlowPage(),
       ),
       GoRoute(
         path: '/profile/followers/:userId',
@@ -282,6 +304,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(Ref ref) {
-    ref.listen(authStateProvider, (_, __) => notifyListeners());
+    ref.listen(authStateProvider, (_, _) => notifyListeners());
+    ref.listen(personalizationProvider, (_, _) => notifyListeners());
+    ref.listen(personalizationDismissedUserProvider, (_, _) => notifyListeners());
   }
 }

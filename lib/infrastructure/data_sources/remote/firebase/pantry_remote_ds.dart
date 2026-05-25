@@ -9,9 +9,7 @@ import '../../../../features/pantry/domain/services/pantry_projection_service.da
 import '../../../../features/pantry/domain/services/pantry_quick_parser.dart';
 import '../../../mappers/pantry_line_firestore_mapper.dart';
 
-/// Remote pantry: `users/{uid}/pantry_lines` + `users/{uid}/pantry_events`.
-///
-/// P0: client writes events + projected lines (batch). Later: events-only + Cloud Function projection.
+/// Remote pantry: `households/{householdId}/pantry_lines` + `households/{householdId}/pantry_events`.
 class PantryRemoteDataSource {
   PantryRemoteDataSource(this._firestore, this._projection);
 
@@ -20,48 +18,58 @@ class PantryRemoteDataSource {
 
   static const _uuid = Uuid();
 
-  CollectionReference<Map<String, dynamic>> _lines(String userId) =>
+  CollectionReference<Map<String, dynamic>> _lines(String householdId) =>
       _firestore
-          .collection(FirestoreConstants.users)
-          .doc(userId)
+          .collection('households')
+          .doc(householdId)
           .collection(FirestoreConstants.pantryLines);
 
-  CollectionReference<Map<String, dynamic>> _events(String userId) =>
+  CollectionReference<Map<String, dynamic>> _events(String householdId) =>
       _firestore
-          .collection(FirestoreConstants.users)
-          .doc(userId)
+          .collection('households')
+          .doc(householdId)
           .collection(FirestoreConstants.pantryEvents);
 
-  Stream<List<PantryLine>> watchLines(String userId) {
-    return _lines(userId).orderBy('lastUpdatedAt', descending: true).snapshots().map(
+  Stream<List<PantryLine>> watchLines(String householdId) {
+    return _lines(householdId).orderBy('lastUpdatedAt', descending: true).snapshots().map(
           (s) => s.docs.map(PantryLineFirestoreMapper.fromDoc).toList(),
         );
   }
 
-  Future<PantryLine?> fetchLine(String userId, String lineDocId) async {
-    final doc = await _lines(userId).doc(lineDocId).get();
+  Future<PantryLine?> fetchLine(String householdId, String lineDocId) async {
+    final doc = await _lines(householdId).doc(lineDocId).get();
     if (!doc.exists) return null;
     return PantryLineFirestoreMapper.fromDoc(doc);
   }
 
   Future<void> appendSmartParseAdd({
     required String userId,
+    required String householdId,
     required String actorUserId,
     required PantryQuickDraft draft,
+    double? price,
+    String? currency,
   }) async {
     final now = DateTime.now();
     final canonical = PantryCanonicalIds.localFromDisplayName(draft.name);
-    final existing = await fetchLine(userId, canonical);
+    final existing = await fetchLine(householdId, canonical);
 
-    final line = _projection.mergeSmartParseAdd(
+    var line = _projection.mergeSmartParseAdd(
       userId: userId,
       draft: draft,
       existing: existing,
       now: now,
     );
 
+    if (price != null) {
+      line = line.copyWith(
+        lastPurchasePrice: price,
+        currency: currency ?? 'IDR',
+      );
+    }
+
     final clientEventId = _uuid.v4();
-    final eventRef = _events(userId).doc(clientEventId);
+    final eventRef = _events(householdId).doc(clientEventId);
 
     final batch = _firestore.batch();
     batch.set(
@@ -85,7 +93,7 @@ class PantryRemoteDataSource {
     );
 
     batch.set(
-      _lines(userId).doc(canonical),
+      _lines(householdId).doc(canonical),
       PantryLineFirestoreMapper.toFirestore(line),
       SetOptions(merge: false),
     );
@@ -94,17 +102,17 @@ class PantryRemoteDataSource {
   }
 
   Future<void> appendConfirmInStock({
-    required String userId,
+    required String householdId,
     required String actorUserId,
     required String lineId,
   }) async {
-    final existing = await fetchLine(userId, lineId);
+    final existing = await fetchLine(householdId, lineId);
     if (existing == null) return;
 
     final now = DateTime.now();
     final line = _projection.applyConfirmInStock(existing: existing, now: now);
     final clientEventId = _uuid.v4();
-    final eventRef = _events(userId).doc(clientEventId);
+    final eventRef = _events(householdId).doc(clientEventId);
 
     final batch = _firestore.batch();
     batch.set(
@@ -124,7 +132,7 @@ class PantryRemoteDataSource {
     );
 
     batch.set(
-      _lines(userId).doc(lineId),
+      _lines(householdId).doc(lineId),
       PantryLineFirestoreMapper.toFirestore(line),
       SetOptions(merge: true),
     );
@@ -132,17 +140,17 @@ class PantryRemoteDataSource {
     await batch.commit();
   }
 
-  Future<void> deleteLine(String userId, String lineId) async {
+  Future<void> deleteLine(String householdId, String lineId) async {
     try {
-      await _lines(userId).doc(lineId).delete();
+      await _lines(householdId).doc(lineId).delete();
     } catch (e) {
       throw Exception('Failed to delete pantry item: ${e.toString()}');
     }
   }
 
-  Future<void> updateLine(String userId, PantryLine line) async {
+  Future<void> updateLine(String householdId, PantryLine line) async {
     try {
-      await _lines(userId)
+      await _lines(householdId)
           .doc(line.id)
           .set(PantryLineFirestoreMapper.toFirestore(line), SetOptions(merge: true));
     } catch (e) {

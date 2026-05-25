@@ -112,6 +112,99 @@ class SocialActionsNotifier extends Notifier<void> {
     await batch.commit();
   }
 
+  Future<void> editComment(
+      String recipeId, String commentId, String newText,
+      {String? parentId,}) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || newText.trim().isEmpty) return;
+
+    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final commentDoc = parentId == null
+        ? doc.collection('comments').doc(commentId)
+        : doc.collection('comments').doc(parentId).collection('replies').doc(commentId);
+
+    await commentDoc.update({
+      'text': newText.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteComment(String recipeId, String commentId,
+      {String? parentId,}) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final commentDoc = parentId == null
+        ? doc.collection('comments').doc(commentId)
+        : doc.collection('comments').doc(parentId).collection('replies').doc(commentId);
+
+    final batch = FirebaseFirestore.instance.batch();
+
+    if (parentId == null) {
+      batch.update(doc, {'commentsCount': FieldValue.increment(-1)});
+    } else {
+      batch.update(doc.collection('comments').doc(parentId),
+          {'replyCount': FieldValue.increment(-1)},);
+    }
+
+    batch.delete(commentDoc);
+    await batch.commit();
+  }
+
+  Future<void> deleteRating(String ratingId) async {
+    await FirebaseFirestore.instance
+        .collection('recipe_ratings')
+        .doc(ratingId)
+        .delete();
+  }
+
+  Future<void> reportContent({
+    required String contentId,
+    required String contentType, // 'comment', 'rating', 'recipe'
+    required String reason,
+    String? details,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    await FirebaseFirestore.instance.collection('reports').add({
+      'reporterId': user.id,
+      'contentId': contentId,
+      'contentType': contentType,
+      'reason': reason,
+      'details': details,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> blockUser(String targetUserId) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('blocked_users')
+        .doc(targetUserId)
+        .set({
+      'blockedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unblockUser(String targetUserId) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('blocked_users')
+        .doc(targetUserId)
+        .delete();
+  }
+
   Future<void> postComment(String recipeId, String text, {String? parentId}) async {
     final user = ref.read(authStateProvider).value;
     if (user == null || text.trim().isEmpty) return;
@@ -211,6 +304,18 @@ final socialActionsProvider = NotifierProvider<SocialActionsNotifier, void>(() {
   return SocialActionsNotifier();
 });
 
+final blockedUsersProvider = StreamProvider<Set<String>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value({});
+
+  return FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.id)
+      .collection('blocked_users')
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
+});
+
 class RecipeComment {
 
   RecipeComment({
@@ -241,6 +346,8 @@ class RecipeComment {
 
 final recipeCommentsProvider = StreamProvider.family<List<RecipeComment>, String>((ref, recipeId) {
   final user = ref.watch(authStateProvider).value;
+  final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+  
   return FirebaseFirestore.instance
       .collection('recipes')
       .doc(recipeId)
@@ -263,12 +370,14 @@ final recipeCommentsProvider = StreamProvider.family<List<RecipeComment>, String
         isLikedByMe: user != null && likes[user.id] == true,
         replyCount: data['replyCount'] ?? 0,
       );
-    }).toList();
+    }).where((c) => !blockedUsers.contains(c.userId)).toList();
   });
 });
 
 final commentRepliesProvider = StreamProvider.family<List<RecipeComment>, ({String recipeId, String commentId})>((ref, arg) {
   final user = ref.watch(authStateProvider).value;
+  final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+
   return FirebaseFirestore.instance
       .collection('recipes')
       .doc(arg.recipeId)
@@ -293,6 +402,6 @@ final commentRepliesProvider = StreamProvider.family<List<RecipeComment>, ({Stri
         isLikedByMe: user != null && likes[user.id] == true,
         parentId: arg.commentId,
       );
-    }).toList();
+    }).where((c) => !blockedUsers.contains(c.userId)).toList();
   });
 });
