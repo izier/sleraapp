@@ -25,7 +25,8 @@ class AuthPage extends ConsumerStatefulWidget {
   ConsumerState<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderStateMixin {
+class _AuthPageState extends ConsumerState<AuthPage>
+    with SingleTickerProviderStateMixin {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _passwordConfirmController = TextEditingController();
@@ -119,7 +120,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                             ),
                             const SizedBox(height: AppSpacing.md),
                             Text(
-                              _isLogin ? t.logInToYourAccount : t.createANewAccount,
+                              _isLogin
+                                  ? t.logInToYourAccount
+                                  : t.createANewAccount,
                               textAlign: TextAlign.center,
                               style: AppTypography.title2Emphasized.copyWith(
                                 fontWeight: FontWeight.bold,
@@ -132,7 +135,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                   ? 'Welcome back! Enter your details below'
                                   : 'Join Bumbu and start cooking with AI',
                               style: AppTypography.subheadline.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
                               ),
                             ),
                           ],
@@ -146,12 +151,17 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
                           child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                            padding: const EdgeInsets.all(
+                              AppSpacing.cardPadding,
+                            ),
                             decoration: BoxDecoration(
-                              color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                              color: (isDarkMode ? Colors.white : Colors.black)
+                                  .withValues(alpha: 0.03),
                               borderRadius: BorderRadius.circular(AppRadius.lg),
                               border: Border.all(
-                                color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                                color:
+                                    (isDarkMode ? Colors.white : Colors.black)
+                                        .withValues(alpha: 0.08),
                               ),
                             ),
                             child: Column(
@@ -160,10 +170,14 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                 // EMAIL/USERNAME FIELD
                                 _buildTextField(
                                   controller: _emailController,
-                                  labelText: _isLogin ? t.emailOrUsernameLogin : t.email,
+                                  labelText: _isLogin
+                                      ? t.emailOrUsernameLogin
+                                      : t.email,
                                   errorText: _emailError,
                                   icon: CupertinoIcons.mail,
-                                  keyboardType: _isLogin ? TextInputType.text : TextInputType.emailAddress,
+                                  keyboardType: _isLogin
+                                      ? TextInputType.text
+                                      : TextInputType.emailAddress,
                                   onChanged: (_) {
                                     if (_emailError != null) {
                                       setState(() => _emailError = null);
@@ -189,7 +203,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                         icon: CupertinoIcons.at,
                                         onChanged: (_) {
                                           if (_usernameError != null) {
-                                            setState(() => _usernameError = null);
+                                            setState(
+                                              () => _usernameError = null,
+                                            );
                                           }
                                         },
                                       ),
@@ -217,16 +233,25 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                       setState(() => _passwordError = null);
                                     }
                                     if (_passwordConfirmError != null) {
-                                      setState(() => _passwordConfirmError = null);
+                                      setState(
+                                        () => _passwordConfirmError = null,
+                                      );
                                     }
                                   },
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      _isObscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                                      _isObscured
+                                          ? CupertinoIcons.eye_slash
+                                          : CupertinoIcons.eye,
                                       size: 18,
-                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.5),
                                     ),
-                                    onPressed: () => setState(() => _isObscured = !_isObscured),
+                                    onPressed: () => setState(
+                                      () => _isObscured = !_isObscured,
+                                    ),
                                   ),
                                 ),
 
@@ -241,7 +266,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                     obscureText: _isObscured,
                                     onChanged: (_) {
                                       if (_passwordConfirmError != null) {
-                                        setState(() => _passwordConfirmError = null);
+                                        setState(
+                                          () => _passwordConfirmError = null,
+                                        );
                                       }
                                     },
                                   ),
@@ -256,16 +283,23 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                       vertical: AppSpacing.sm,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.error.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(AppRadius.md),
+                                      color: AppColors.error.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
                                       border: Border.all(
-                                        color: AppColors.error.withValues(alpha: 0.2),
+                                        color: AppColors.error.withValues(
+                                          alpha: 0.2,
+                                        ),
                                       ),
                                     ),
                                     child: Row(
                                       children: [
                                         const Icon(
-                                          CupertinoIcons.exclamationmark_circle_fill,
+                                          CupertinoIcons
+                                              .exclamationmark_circle_fill,
                                           color: AppColors.error,
                                           size: 18,
                                         ),
@@ -273,10 +307,11 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                         Expanded(
                                           child: Text(
                                             serverError,
-                                            style: AppTypography.labelSmall.copyWith(
-                                              color: AppColors.error,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                            style: AppTypography.labelSmall
+                                                .copyWith(
+                                                  color: AppColors.error,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -288,10 +323,12 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                 // SUBMIT CTA BUTTON
                                 AdaptiveButton(
                                   color: AppColors.primary,
-                                  onPressed: isLoading ? null : () {
-                                    HapticFeedback.mediumImpact();
-                                    _submit();
-                                  },
+                                  onPressed: isLoading
+                                      ? null
+                                      : () {
+                                          HapticFeedback.mediumImpact();
+                                          _submit();
+                                        },
                                   child: Text(
                                     _isLogin ? t.login : t.createAccount,
                                     style: AppTypography.buttonLarge.copyWith(
@@ -312,7 +349,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                         child: Text(
                           t.orContinueWith,
                           style: AppTypography.caption1.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
                       ),
@@ -325,15 +364,21 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                             child: _buildSocialButton(
                               iconPath: AppConstants.google,
                               label: t.brandGoogle,
-                              onPressed: isLoading ? null : notifier.signInGoogle,
+                              onPressed: isLoading
+                                  ? null
+                                  : notifier.signInGoogle,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: _buildSocialButton(
-                              iconPath: isDarkMode ? AppConstants.appleDark : AppConstants.appleLight,
+                              iconPath: isDarkMode
+                                  ? AppConstants.appleDark
+                                  : AppConstants.appleLight,
                               label: t.brandApple,
-                              onPressed: isLoading ? null : notifier.signInApple,
+                              onPressed: isLoading
+                                  ? null
+                                  : notifier.signInApple,
                             ),
                           ),
                         ],
@@ -347,7 +392,8 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.primary,
                             ),
-                            onPressed: () => context.push(RouteNames.forgotPassword),
+                            onPressed: () =>
+                                context.push(RouteNames.forgotPassword),
                             child: Text(
                               t.forgotPassword,
                               style: AppTypography.buttonMedium.copyWith(
@@ -361,7 +407,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                       Center(
                         child: TextButton(
                           style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.7),
                           ),
                           onPressed: isLoading
                               ? null
@@ -382,7 +430,10 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                                       ? "${t.dontHaveAnAccount.split('?').first}? "
                                       : "${t.alreadyHaveAnAccount.split('?').first}? ",
                                   style: TextStyle(
-                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.6),
                                   ),
                                 ),
                                 TextSpan(
@@ -414,12 +465,18 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 20,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDarkMode ? Colors.black87 : Colors.white.withValues(alpha: 0.9),
+                      color: isDarkMode
+                          ? Colors.black87
+                          : Colors.white.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                       border: Border.all(
-                        color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.1),
+                        color: (isDarkMode ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.1),
                       ),
                     ),
                     child: Column(
@@ -462,12 +519,16 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
       children: [
         Container(
           decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+            color: (isDarkMode ? Colors.white : Colors.black).withValues(
+              alpha: 0.03,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: errorText != null
                   ? AppColors.error
-                  : (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                  : (isDarkMode ? Colors.white : Colors.black).withValues(
+                      alpha: 0.08,
+                    ),
             ),
           ),
           child: TextField(
@@ -482,14 +543,18 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
                 size: 18,
                 color: errorText != null
                     ? AppColors.error
-                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.5),
               ),
               suffixIcon: suffixIcon,
               labelText: labelText,
               labelStyle: AppTypography.labelMedium.copyWith(
                 color: errorText != null
                     ? AppColors.error
-                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.5),
               ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
@@ -531,7 +596,9 @@ class _AuthPageState extends ConsumerState<AuthPage> with SingleTickerProviderSt
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        backgroundColor: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.02),
+        backgroundColor: (isDark ? Colors.white : Colors.black).withValues(
+          alpha: 0.02,
+        ),
       ),
       onPressed: onPressed,
       child: Row(

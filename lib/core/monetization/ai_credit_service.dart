@@ -1,0 +1,258 @@
+import 'package:dio/dio.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/auth/domain/entities/app_user.dart';
+import 'ai_credit_policy.dart';
+
+final aiCreditServiceProvider = Provider<AiCreditService>((ref) {
+  return AiCreditService(
+    dio: Dio(),
+    auth: FirebaseAuth.instance,
+    appCheck: FirebaseAppCheck.instance,
+  );
+});
+
+enum AiCreditDenialReason {
+  insufficientCredits,
+  dailyGuardrail,
+  unauthenticated,
+  unavailable,
+  invalidAction,
+  unknown;
+
+  static AiCreditDenialReason fromCode(String? value) {
+    return switch (value) {
+      'insufficient_credits' => AiCreditDenialReason.insufficientCredits,
+      'daily_guardrail' => AiCreditDenialReason.dailyGuardrail,
+      'unauthenticated' => AiCreditDenialReason.unauthenticated,
+      'unavailable' => AiCreditDenialReason.unavailable,
+      'invalid_action' => AiCreditDenialReason.invalidAction,
+      _ => AiCreditDenialReason.unknown,
+    };
+  }
+
+  String get code {
+    return switch (this) {
+      AiCreditDenialReason.insufficientCredits => 'insufficient_credits',
+      AiCreditDenialReason.dailyGuardrail => 'daily_guardrail',
+      AiCreditDenialReason.unauthenticated => 'unauthenticated',
+      AiCreditDenialReason.unavailable => 'unavailable',
+      AiCreditDenialReason.invalidAction => 'invalid_action',
+      AiCreditDenialReason.unknown => 'unknown',
+    };
+  }
+}
+
+class AiCreditSpend {
+  const AiCreditSpend({
+    required this.accountId,
+    required this.periodId,
+    required this.ledgerId,
+    required this.action,
+    required this.cost,
+  });
+
+  factory AiCreditSpend.fromMap(
+    Map<String, dynamic> data,
+    AiCreditAction fallbackAction,
+  ) {
+    return AiCreditSpend(
+      accountId: data['accountId']?.toString() ?? '',
+      periodId: data['periodId']?.toString() ?? '',
+      ledgerId: data['ledgerId']?.toString() ?? '',
+      action:
+          AiCreditAction.fromId(data['action']?.toString()) ?? fallbackAction,
+      cost: data['cost'] is num ? (data['cost'] as num).toInt() : 0,
+    );
+  }
+
+  final String accountId;
+  final String periodId;
+  final String ledgerId;
+  final AiCreditAction action;
+  final int cost;
+
+  bool get canRefund =>
+      accountId.isNotEmpty && periodId.isNotEmpty && ledgerId.isNotEmpty;
+}
+
+class AiCreditSpendResult {
+  const AiCreditSpendResult._({
+    required this.allowed,
+    required this.reason,
+    required this.action,
+    required this.cost,
+    this.spend,
+    this.remainingMonthly,
+    this.remainingDaily,
+  });
+
+  factory AiCreditSpendResult.allowed({
+    required AiCreditAction action,
+    required int cost,
+    required AiCreditSpend spend,
+    int? remainingMonthly,
+    int? remainingDaily,
+  }) {
+    return AiCreditSpendResult._(
+      allowed: true,
+      reason: null,
+      action: action,
+      cost: cost,
+      spend: spend,
+      remainingMonthly: remainingMonthly,
+      remainingDaily: remainingDaily,
+    );
+  }
+
+  factory AiCreditSpendResult.denied({
+    required AiCreditAction action,
+    required AiCreditDenialReason reason,
+    int? cost,
+    int? remainingMonthly,
+    int? remainingDaily,
+  }) {
+    return AiCreditSpendResult._(
+      allowed: false,
+      reason: reason,
+      action: action,
+      cost: cost ?? AiCreditPolicy.costFor(action),
+      remainingMonthly: remainingMonthly,
+      remainingDaily: remainingDaily,
+    );
+  }
+
+  final bool allowed;
+  final AiCreditDenialReason? reason;
+  final AiCreditAction action;
+  final int cost;
+  final AiCreditSpend? spend;
+  final int? remainingMonthly;
+  final int? remainingDaily;
+}
+
+class AiCreditException implements Exception {
+  const AiCreditException(this.reason);
+
+  final AiCreditDenialReason reason;
+
+  @override
+  String toString() => reason.code;
+}
+
+class AiCreditService {
+  AiCreditService({
+    required Dio dio,
+    required FirebaseAuth auth,
+    required FirebaseAppCheck appCheck,
+  }) : _dio = dio,
+       _auth = auth,
+       _appCheck = appCheck;
+
+  static const _baseUrl =
+      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net';
+
+  final Dio _dio;
+  final FirebaseAuth _auth;
+  final FirebaseAppCheck _appCheck;
+
+  Future<AiCreditSpendResult> spend({
+    required AppUser user,
+    required AiCreditAction action,
+    String? sourceId,
+  }) async {
+    final idToken = await _auth.currentUser?.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      return AiCreditSpendResult.denied(
+        action: action,
+        reason: AiCreditDenialReason.unauthenticated,
+      );
+    }
+
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '$_baseUrl/spendaicredit',
+        data: {
+          'action': action.id,
+          'sourceId': sourceId,
+          'tier': user.subscriptionTier.id,
+          'householdId': user.currentHouseholdId,
+        },
+        options: Options(headers: await _headers(idToken)),
+      );
+
+      final data = response.data ?? const <String, dynamic>{};
+      final cost = data['cost'] is num
+          ? (data['cost'] as num).toInt()
+          : AiCreditPolicy.costFor(action);
+      final remainingMonthly = data['remainingMonthly'] is num
+          ? (data['remainingMonthly'] as num).toInt()
+          : null;
+      final remainingDaily = data['remainingDaily'] is num
+          ? (data['remainingDaily'] as num).toInt()
+          : null;
+
+      if (data['allowed'] == true) {
+        return AiCreditSpendResult.allowed(
+          action: action,
+          cost: cost,
+          spend: AiCreditSpend.fromMap(data, action),
+          remainingMonthly: remainingMonthly,
+          remainingDaily: remainingDaily,
+        );
+      }
+
+      return AiCreditSpendResult.denied(
+        action: action,
+        reason: AiCreditDenialReason.fromCode(data['reason']?.toString()),
+        cost: cost,
+        remainingMonthly: remainingMonthly,
+        remainingDaily: remainingDaily,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('AiCreditService.spend failed: $e');
+      }
+      return AiCreditSpendResult.denied(
+        action: action,
+        reason: AiCreditDenialReason.unavailable,
+      );
+    }
+  }
+
+  Future<void> refund(AiCreditSpend? spend) async {
+    if (spend == null || !spend.canRefund) return;
+
+    final idToken = await _auth.currentUser?.getIdToken();
+    if (idToken == null || idToken.isEmpty) return;
+
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '$_baseUrl/refundaicredit',
+        data: {
+          'accountId': spend.accountId,
+          'periodId': spend.periodId,
+          'ledgerId': spend.ledgerId,
+        },
+        options: Options(headers: await _headers(idToken)),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('AiCreditService.refund failed: $e');
+      }
+    }
+  }
+
+  Future<Map<String, String>> _headers(String idToken) async {
+    final appCheckToken = await _appCheck.getToken();
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+      if (appCheckToken != null && appCheckToken.isNotEmpty)
+        'X-Firebase-AppCheck': appCheckToken,
+    };
+  }
+}

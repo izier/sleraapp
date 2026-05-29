@@ -56,7 +56,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final isSplash = location == RouteNames.splash;
       final isLanding = location == RouteNames.landing;
-      final isAuth = location.startsWith(RouteNames.auth) ||
+      final isAuth =
+          location.startsWith(RouteNames.auth) ||
           location == RouteNames.forgotPassword ||
           location == RouteNames.verifyEmail;
 
@@ -77,14 +78,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (personalizationAsync.hasValue) {
         final data = personalizationAsync.value!;
         final dismissedUserId = ref.read(personalizationDismissedUserProvider);
-        
-        // Use wasSeen or wasSkipped or isComplete as the definitive "don't show again" flags
-        final alreadyHandled = data.isComplete || data.wasSkipped || data.wasSeen;
+
+        // Comprehensive check for onboarding completion or skip
+        final alreadyHandled =
+            data.isComplete || data.wasSkipped || data.wasSeen;
         final justDismissed = dismissedUserId == user.id;
         final needsOnboarding = !alreadyHandled && !justDismissed;
 
         if (needsOnboarding && location != RouteNames.onboarding) {
           return RouteNames.onboarding;
+        }
+
+        // Prevent going back to onboarding if already handled
+        if (alreadyHandled && location == RouteNames.onboarding) {
+          return RouteNames.home;
         }
       }
 
@@ -177,8 +184,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile/:userId',
         builder: (context, state) {
           final userId = state.pathParameters['userId']!;
-          final profile =
-              state.extra is UserProfile ? state.extra as UserProfile : null;
+          final profile = state.extra is UserProfile
+              ? state.extra as UserProfile
+              : null;
           return UserProfileDetailPage(userId: userId, profile: profile);
         },
       ),
@@ -284,12 +292,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.chatRoom,
         builder: (context, state) {
-          final extra = state.extra as Map<String, dynamic>;
+          final extra = state.extra is Map
+              ? Map<String, dynamic>.from(state.extra! as Map)
+              : const <String, dynamic>{};
+          final roomId = extra['roomId']?.toString();
+          if (roomId == null || roomId.isEmpty) {
+            return const ChatPage();
+          }
           return ChatRoomPage(
-            roomId: extra['roomId'] as String,
-            otherParticipantName: extra['otherParticipantName'] as String,
-            otherParticipantId: extra['otherParticipantId'] as String?,
-            targetMessageId: extra['targetMessageId'] as String?,
+            roomId: roomId,
+            otherParticipantName:
+                extra['otherParticipantName']?.toString() ?? '',
+            otherParticipantId: extra['otherParticipantId']?.toString(),
+            targetMessageId: extra['targetMessageId']?.toString(),
           );
         },
       ),
@@ -306,6 +321,9 @@ class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(Ref ref) {
     ref.listen(authStateProvider, (_, _) => notifyListeners());
     ref.listen(personalizationProvider, (_, _) => notifyListeners());
-    ref.listen(personalizationDismissedUserProvider, (_, _) => notifyListeners());
+    ref.listen(
+      personalizationDismissedUserProvider,
+      (_, _) => notifyListeners(),
+    );
   }
 }

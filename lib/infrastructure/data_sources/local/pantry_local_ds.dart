@@ -18,9 +18,7 @@ class PantryLocalDataSource {
     final raw = await cache.read<dynamic>(_box, 'lines_$userId');
     if (raw == null) return null;
     if (raw is! List) return null;
-    return raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   /// Legacy cache key from pre–event-sourced pantry.
@@ -28,8 +26,6 @@ class PantryLocalDataSource {
     final raw = await cache.read<dynamic>('pantry', userId);
     if (raw == null) return null;
     if (raw is! List) return null;
-    return raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 }

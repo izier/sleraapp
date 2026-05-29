@@ -38,18 +38,22 @@ class RatingListSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final parentRecipeId = recipeId.contains('_var_')
+        ? recipeId.split('_var_').first
+        : recipeId;
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('recipe_ratings')
-          .where('recipeId', isEqualTo: recipeId)
+          .where('recipeId', isEqualTo: parentRecipeId)
           .orderBy('createdAt', descending: true)
           .snapshots()
           .handleError((error) {
-        if (error is FirebaseException && error.code == 'failed-precondition') {
-          debugPrint('\n\n[Firestore Index Required]\n$error\n\n');
-        }
-      }),
+            if (error is FirebaseException &&
+                error.code == 'failed-precondition') {
+              debugPrint('\n\n[Firestore Index Required]\n$error\n\n');
+            }
+          }),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -58,8 +62,9 @@ class RatingListSheet extends ConsumerWidget {
               child: Text(
                 'Unable to load reviews. Check console for index requirement.',
                 textAlign: TextAlign.center,
-                style: AppTypography.subheadline
-                    .copyWith(color: theme.colorScheme.error),
+                style: AppTypography.subheadline.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ),
           );
@@ -68,7 +73,8 @@ class RatingListSheet extends ConsumerWidget {
           return const Center(child: AppleLoadingIndicator());
         }
 
-        final ratings = snapshot.data?.docs
+        final ratings =
+            snapshot.data?.docs
                 .map((doc) => RecipeRating.fromMap(doc.id, doc.data()))
                 .toList() ??
             [];
@@ -92,8 +98,9 @@ class RatingListSheet extends ConsumerWidget {
             ref.watch(followingProvider(user?.id ?? '')).value ?? [];
         final followingIds = following.map((f) => f.id).toSet();
 
-        final filteredRatings =
-            ratings.where((r) => !blockedUsers.contains(r.userId)).toList();
+        final filteredRatings = ratings
+            .where((r) => !blockedUsers.contains(r.userId))
+            .toList();
 
         final sortedRatings = List<RecipeRating>.from(filteredRatings);
         sortedRatings.sort((a, b) {
@@ -162,8 +169,9 @@ class _RatingItem extends ConsumerWidget {
                       child: InkWell(
                         onTap: () {
                           Navigator.pop(context);
-                          context
-                              .push(RouteNames.userProfilePath(rating.userId));
+                          context.push(
+                            RouteNames.userProfilePath(rating.userId),
+                          );
                         },
                         child: Text(
                           profileAsync.value != null
@@ -205,10 +213,7 @@ class _RatingItem extends ConsumerWidget {
                 ),
                 if (rating.comment.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    rating.comment,
-                    style: AppTypography.subheadline,
-                  ),
+                  Text(rating.comment, style: AppTypography.subheadline),
                 ],
                 if (rating.notes != null && rating.notes!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
@@ -220,16 +225,21 @@ class _RatingItem extends ConsumerWidget {
                           .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(
-                          color: theme.colorScheme.outlineVariant
-                              .withValues(alpha: 0.5),),
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(CupertinoIcons.pencil_outline,
-                                size: 12, color: theme.colorScheme.primary,),
+                            Icon(
+                              CupertinoIcons.pencil_outline,
+                              size: 12,
+                              color: theme.colorScheme.primary,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'Notes',
@@ -322,8 +332,12 @@ class _RatingMenuButton extends ConsumerWidget {
       onSelected: (value) async {
         final t = AppLocalizations.of(context)!;
         if (value == 'edit') {
-          RatingSheet.show(context, rating.recipeId, 'Recipe',
-              initialRating: rating,);
+          RatingSheet.show(
+            context,
+            rating.recipeId,
+            'Recipe',
+            initialRating: rating,
+          );
         } else if (value == 'delete') {
           final confirmed = await showDialog<bool>(
             context: context,
@@ -337,8 +351,10 @@ class _RatingMenuButton extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: Text(t.delete,
-                      style: const TextStyle(color: AppColors.error),),
+                  child: Text(
+                    t.delete,
+                    style: const TextStyle(color: AppColors.error),
+                  ),
                 ),
               ],
             ),
@@ -359,9 +375,9 @@ class _RatingMenuButton extends ConsumerWidget {
               .read(socialActionsProvider.notifier)
               .blockUser(rating.userId);
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(t.userBlocked)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
           }
         }
       },
@@ -372,8 +388,10 @@ class _RatingMenuButton extends ConsumerWidget {
             PopupMenuItem(value: 'edit', child: Text(t.edit)),
             PopupMenuItem(
               value: 'delete',
-              child: Text(t.delete,
-                  style: const TextStyle(color: AppColors.error),),
+              child: Text(
+                t.delete,
+                style: const TextStyle(color: AppColors.error),
+              ),
             ),
           ] else ...[
             PopupMenuItem(value: 'report', child: Text(t.reportContent)),

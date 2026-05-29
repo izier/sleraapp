@@ -117,15 +117,13 @@ class WebRecipeExtractor {
   // Increased to capture more recipe content from larger pages like AllRecipes, Epicurious
   static const _maxPageTextLength = 8000;
 
-
   Future<WebRecipeExtraction?> extract(String url) async {
     try {
       if (kDebugMode) {
         print('PARSER: Scraping URL — $url');
       }
 
-      final isYouTube =
-          url.contains('youtube.com') || url.contains('youtu.be');
+      final isYouTube = url.contains('youtube.com') || url.contains('youtu.be');
       String? videoId;
       String? videoPlatform;
 
@@ -147,8 +145,11 @@ class WebRecipeExtractor {
       // On Web, every request goes through a shared proxy IP that YouTube
       // blocks with a GDPR consent page, so we need Invidious as a bypass.
       if (isYouTube && videoId != null && kIsWeb) {
-        final invidiousResult =
-            await _tryInvidiousApi(videoId, url, videoPlatform);
+        final invidiousResult = await _tryInvidiousApi(
+          videoId,
+          url,
+          videoPlatform,
+        );
         if (invidiousResult != null) return invidiousResult;
         if (kDebugMode) {
           print(
@@ -443,7 +444,9 @@ class WebRecipeExtractor {
   bool _isRecipeType(dynamic type) {
     if (type is String) {
       final t = type.toLowerCase();
-      return t == 'recipe' || t == 'http://schema.org/recipe' || t == 'https://schema.org/recipe';
+      return t == 'recipe' ||
+          t == 'http://schema.org/recipe' ||
+          t == 'https://schema.org/recipe';
     }
     if (type is List) {
       return type.any((t) => _isRecipeType(t));
@@ -456,7 +459,9 @@ class WebRecipeExtractor {
   String? _schemaAuthor(Map<String, dynamic>? jsonLd) {
     if (jsonLd == null) return null;
     final author = jsonLd['author'];
-    if (author is String) return author.trim().isNotEmpty ? author.trim() : null;
+    if (author is String) {
+      return author.trim().isNotEmpty ? author.trim() : null;
+    }
     if (author is Map) {
       final name = author['name']?.toString().trim();
       return (name != null && name.isNotEmpty) ? name : null;

@@ -11,6 +11,9 @@ abstract class PantryRepository {
     required PantryQuickDraft draft,
     double? price,
     String? currency,
+    String? city,
+    String? district,
+    String? subdistrict,
   });
 
   Future<void> confirmLineInStock({

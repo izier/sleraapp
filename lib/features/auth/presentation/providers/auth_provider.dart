@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -9,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../core/firestore/users_public_sync.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
@@ -30,14 +33,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Ref _ref;
   StreamSubscription<User?>? _authSubscription;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSubscription;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _userDocSubscription;
   bool _isInitializing = false;
   Completer<void>? _syncTask;
 
   void _init() {
     _authSubscription = _auth.authStateChanges().listen((user) async {
       _userDocSubscription?.cancel();
-      
+
       if (user == null) {
         state = const AsyncData(null);
         _isInitializing = false;
@@ -55,57 +59,62 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         _syncTask = Completer<void>();
 
         final docRef = _firestore.collection('users').doc(user.uid);
-        
+
         // Initial setup and ensuring doc exists
         final doc = await docRef.get();
         if (!doc.exists) {
           await _createInitialUserDocument(user);
         }
 
-        _userDocSubscription = docRef.snapshots().listen((snapshot) async {
-          if (!snapshot.exists || !mounted) return;
-          final data = snapshot.data()!;
-          
-          final rawReset = data['lastQuotaReset'];
-          final lastReset = _dateTimeFromAny(rawReset);
-          var usage = data['dailyAiUsage'] is int ? data['dailyAiUsage'] as int : 0;
+        _userDocSubscription = docRef.snapshots().listen(
+          (snapshot) async {
+            if (!snapshot.exists || !mounted) return;
+            final data = snapshot.data()!;
 
-          // Daily Reset Logic
-          final now = DateTime.now();
-          if (lastReset == null || lastReset.year != now.year || lastReset.month != now.month || lastReset.day != now.day) {
-            usage = 0;
-            unawaited(docRef.update({'dailyAiUsage': 0, 'lastQuotaReset': FieldValue.serverTimestamp()}));
-          }
+            final rawReset = data['lastQuotaReset'];
+            final lastReset = _dateTimeFromAny(rawReset);
+            var usage = data['dailyAiUsage'] is int
+                ? data['dailyAiUsage'] as int
+                : 0;
 
-          final appUser = AppUser(
-            id: user.uid,
-            email: user.email ?? '',
-            username: data['username']?.toString() ?? '',
-            displayName: data['displayName']?.toString() ?? user.displayName ?? '',
-            avatarUrl: data['avatarUrl']?.toString(),
-            bio: data['bio']?.toString(),
-            location: data['location']?.toString(),
-            website: data['website']?.toString(),
-            socialLinks: (data['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
-            dailyAiUsage: usage,
-            lastQuotaReset: lastReset,
-            emailVerified: user.emailVerified,
-            currentHouseholdId: data['currentHouseholdId']?.toString(),
-          );
+            // Daily Reset Logic
+            final now = DateTime.now();
+            if (lastReset == null ||
+                lastReset.year != now.year ||
+                lastReset.month != now.month ||
+                lastReset.day != now.day) {
+              usage = 0;
+              unawaited(
+                docRef.update({
+                  'dailyAiUsage': 0,
+                  'lastQuotaReset': FieldValue.serverTimestamp(),
+                }),
+              );
+            }
 
-          // Auto-setup private household if missing
-          if (appUser.currentHouseholdId == null) {
-            unawaited(_ensurePrivateHousehold(appUser));
-          }
+            final appUser = _appUserFromPrivateMap(
+              user,
+              data,
+              dailyAiUsage: usage,
+              lastQuotaReset: lastReset,
+            );
 
-          state = AsyncData(appUser);
-          if (FirebaseAuth.instance.currentUser != null) {
-            unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
-          }
-        }, onError: (e, st) {
-          Logger.error('User doc subscription error', e, st);
-          state = AsyncError(e, st);
-        });
+            // Auto-setup private household if missing
+            if (appUser.currentHouseholdId == null ||
+                appUser.currentHouseholdId!.isEmpty) {
+              unawaited(_ensurePrivateHousehold(appUser));
+            }
+
+            state = AsyncData(appUser);
+            if (FirebaseAuth.instance.currentUser != null) {
+              unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
+            }
+          },
+          onError: (e, st) {
+            Logger.error('User doc subscription error', e, st);
+            state = AsyncError(e, st);
+          },
+        );
       } catch (e, st) {
         Logger.error('Auth state change error', e, st);
         state = AsyncError(e, st);
@@ -131,6 +140,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       'createdAt': FieldValue.serverTimestamp(),
       'dailyAiUsage': 0,
       'lastQuotaReset': FieldValue.serverTimestamp(),
+      'subscriptionTier': SubscriptionTier.free.id,
     };
 
     await doc.set(payload);
@@ -172,23 +182,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         data = doc.data();
       }
 
-      final appUser = AppUser(
-        id: user.uid,
-        email: user.email ?? '',
-        username: data?['username']?.toString() ?? '',
-        displayName: data?['displayName']?.toString() ?? user.displayName ?? '',
-        avatarUrl: data?['avatarUrl']?.toString(),
-        bio: data?['bio']?.toString(),
-        location: data?['location']?.toString(),
-        website: data?['website']?.toString(),
-        socialLinks:
-            (data?['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
-        dailyAiUsage: data?['dailyAiUsage'] is int
-            ? data!['dailyAiUsage'] as int
-            : 0,
-        lastQuotaReset: _dateTimeFromAny(data?['lastQuotaReset']),
-        emailVerified: user.emailVerified,
-      );
+      final appUser = _appUserFromPrivateMap(user, data);
       state = AsyncData(appUser);
       unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
     } catch (e, st) {
@@ -207,7 +201,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     try {
       final uid = user.uid;
       final appUser = state.value;
-      
+
       // Retrieve the user's active household ID (with direct Firestore fallback)
       String? householdId = appUser?.currentHouseholdId;
       if (householdId == null || householdId.isEmpty) {
@@ -261,7 +255,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             await doc.reference.delete();
           }
         } catch (e, st) {
-          Logger.error('Error deleting pantry lines in household cleanup', e, st);
+          Logger.error(
+            'Error deleting pantry lines in household cleanup',
+            e,
+            st,
+          );
         }
 
         // Delete pantry events subcollection
@@ -275,15 +273,26 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             await doc.reference.delete();
           }
         } catch (e, st) {
-          Logger.error('Error deleting pantry events in household cleanup', e, st);
+          Logger.error(
+            'Error deleting pantry events in household cleanup',
+            e,
+            st,
+          );
         }
 
         // 3.5 Delete shopping list associated with the household
         // IMPORTANT: Must happen BEFORE deleting the household document due to rule dependencies
         try {
-          await _firestore.collection('shopping_lists').doc(householdId).delete();
+          await _firestore
+              .collection('shopping_lists')
+              .doc(householdId)
+              .delete();
         } catch (e, st) {
-          Logger.error('Error deleting shopping list in household cleanup', e, st);
+          Logger.error(
+            'Error deleting shopping list in household cleanup',
+            e,
+            st,
+          );
         }
 
         // Delete household document itself
@@ -319,7 +328,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       }
 
       // 5. Delete Personal History & social records
-      final logCollections = ['shopping_history', 'cooking_history', 'activities', 'notifications'];
+      final logCollections = [
+        'shopping_history',
+        'cooking_history',
+        'activities',
+        'notifications',
+      ];
       for (final col in logCollections) {
         try {
           final docs = await _firestore
@@ -335,7 +349,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       }
 
       // 6. Delete Legacy subcollections in users/{uid}
-      final subcollections = ['pantry_lines', 'pantry_events', 'cooking_plans'];
+      final subcollections = [
+        'pantry_lines',
+        'pantry_events',
+        'cooking_plans',
+        'active_cooking_sessions',
+      ];
       for (final col in subcollections) {
         try {
           final docs = await _firestore
@@ -347,7 +366,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
             await doc.reference.delete();
           }
         } catch (e, st) {
-          Logger.error('Error deleting legacy subcollection $col in cleanup', e, st);
+          Logger.error(
+            'Error deleting legacy subcollection $col in cleanup',
+            e,
+            st,
+          );
         }
       }
 
@@ -370,9 +393,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       try {
         await _firestore.collection('shopping_lists').doc(uid).delete();
       } catch (e, st) {
-        Logger.error('Error deleting shopping_lists legacy doc in cleanup', e, st);
+        Logger.error(
+          'Error deleting shopping_lists legacy doc in cleanup',
+          e,
+          st,
+        );
       }
-      
+
       // Delete top-level pantry lines that query matches
       try {
         final legacyLines = await _firestore
@@ -405,6 +432,49 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
+  AppUser _appUserFromPrivateMap(
+    User user,
+    Map<String, dynamic>? data, {
+    int? dailyAiUsage,
+    DateTime? lastQuotaReset,
+  }) {
+    final map = data ?? const <String, dynamic>{};
+    return AppUser(
+      id: user.uid,
+      email: user.email ?? '',
+      username: map['username']?.toString() ?? '',
+      displayName: map['displayName']?.toString() ?? user.displayName ?? '',
+      avatarUrl: map['avatarUrl']?.toString(),
+      bio: map['bio']?.toString(),
+      location: map['location']?.toString(),
+      website: map['website']?.toString(),
+      socialLinks: _stringMapFromAny(map['socialLinks']),
+      dailyAiUsage: dailyAiUsage ?? _intFromAny(map['dailyAiUsage']),
+      lastQuotaReset: lastQuotaReset ?? _dateTimeFromAny(map['lastQuotaReset']),
+      emailVerified: user.emailVerified,
+      currentHouseholdId: map['currentHouseholdId']?.toString(),
+      points: _intFromAny(map['points']),
+      subscriptionTier: SubscriptionTier.fromId(
+        map['subscriptionTier']?.toString() ?? map['tier']?.toString(),
+      ),
+    );
+  }
+
+  Map<String, String> _stringMapFromAny(dynamic value) {
+    if (value is! Map) return const {};
+    final result = <String, String>{};
+    for (final entry in value.entries) {
+      result[entry.key.toString()] = entry.value?.toString() ?? '';
+    }
+    return result;
+  }
+
+  int _intFromAny(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
   DateTime? _dateTimeFromAny(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value;
@@ -422,23 +492,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       'dailyAiUsage': nextUsage,
     });
 
-    // Update local state for immediate feedback
-    state = AsyncData(
-      AppUser(
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-        bio: user.bio,
-        location: user.location,
-        website: user.website,
-        socialLinks: user.socialLinks,
-        dailyAiUsage: nextUsage,
-        lastQuotaReset: user.lastQuotaReset,
-        emailVerified: user.emailVerified,
-      ),
-    );
+    // Update local state for immediate feedback without dropping profile fields.
+    state = AsyncData(user.copyWith(dailyAiUsage: nextUsage));
   }
 
   Future<void> checkEmailVerified() async {
@@ -456,27 +511,49 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     final householdRef = _firestore.collection('households').doc(householdId);
     final userRef = _firestore.collection('users').doc(user.id);
 
-    final batch = _firestore.batch();
+    try {
+      final doc = await householdRef.get();
+      if (doc.exists &&
+          (doc.data()?['memberIds'] as List?)?.contains(user.id) == true) {
+        // Household already exists and user is a member, just update the user doc if needed
+        if (user.currentHouseholdId == null ||
+            user.currentHouseholdId!.isEmpty) {
+          await userRef.update({'currentHouseholdId': householdId});
+          await refreshProfile();
+        }
+        return;
+      }
 
-    batch.set(
-      householdRef,
-      {
+      final batch = _firestore.batch();
+
+      batch.set(householdRef, {
         'name': 'My Kitchen',
         'memberIds': [user.id],
         'ownerId': user.id,
         'createdAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+      }, SetOptions(merge: true));
 
-    batch.update(userRef, {
-      'currentHouseholdId': householdId,
+      batch.update(userRef, {'currentHouseholdId': householdId});
+
+      await batch.commit();
+
+      // Refresh local state
+      await refreshProfile();
+    } catch (e, st) {
+      Logger.error('Failed to ensure private household', e, st);
+    }
+  }
+
+  Future<void> rewardPoints(int amount) async {
+    final user = state.value;
+    if (user == null) return;
+
+    await _firestore.collection('users').doc(user.id).update({
+      'points': FieldValue.increment(amount),
     });
 
-    await batch.commit();
-
-    // Refresh local state
-    await refreshProfile();
+    // Update local state
+    state = AsyncData(user.copyWithPoints(user.points + amount));
   }
 
   @override
@@ -497,6 +574,9 @@ final signInStateProvider =
 
 class SignInNotifier extends StateNotifier<AsyncValue<void>> {
   SignInNotifier(Ref _) : super(const AsyncData(null));
+
+  static const _resolveUsernameUrl =
+      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/resolveusername';
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -577,6 +657,9 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         'username': normalizedUsername,
         'displayName': resolvedDisplay,
         'createdAt': FieldValue.serverTimestamp(),
+        'dailyAiUsage': 0,
+        'lastQuotaReset': FieldValue.serverTimestamp(),
+        'subscriptionTier': SubscriptionTier.free.id,
       };
       await _firestore
           .collection('users')
@@ -615,15 +698,33 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
     final value = identifier.trim();
     if (value.contains('@')) return value;
 
-    final snapshot = await _firestore
-        .collection(UsersPublicSync.collection)
-        .where('username', isEqualTo: value.toLowerCase())
-        .limit(1)
-        .get();
-    if (snapshot.docs.isEmpty) {
-      throw const AuthException(AuthErrorType.userNotFound);
+    try {
+      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      final response = await Dio().post<Map<String, dynamic>>(
+        _resolveUsernameUrl,
+        data: {'username': value.toLowerCase()},
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            if (appCheckToken != null && appCheckToken.isNotEmpty)
+              'X-Firebase-AppCheck': appCheckToken,
+          },
+        ),
+      );
+
+      final email = response.data?['email']?.toString() ?? '';
+      if (!email.contains('@')) {
+        throw const AuthException(AuthErrorType.userNotFound);
+      }
+      return email;
+    } on AuthException {
+      rethrow;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        throw const AuthException(AuthErrorType.userNotFound);
+      }
+      throw const AuthException(AuthErrorType.network);
     }
-    return snapshot.docs.first.data()['email']?.toString() ?? '';
   }
 
   Future<void> signInGoogle() async {

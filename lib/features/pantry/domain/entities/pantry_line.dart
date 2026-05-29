@@ -2,12 +2,12 @@ import 'package:equatable/equatable.dart';
 
 import 'unit_family.dart';
 
-/// Read-model: projected pantry belief for one canonical ingredient (Firestore `pantry_lines`).
+/// Read-model: projected pantry belief for one ingredient (Firestore `pantry_lines`).
 class PantryLine extends Equatable {
   const PantryLine({
     required this.id,
     required this.householdId,
-    required this.canonicalIngredientId,
+    required this.ingredientId,
     required this.displayName,
     required this.quantityValue,
     required this.quantityUnit,
@@ -39,15 +39,19 @@ class PantryLine extends Equatable {
     return PantryLine(
       id: map['id'] as String? ?? '',
       householdId: map['householdId'] as String? ?? '',
-      canonicalIngredientId: map['canonicalIngredientId'] as String? ?? '',
+      ingredientId:
+          map['ingredientId'] as String? ??
+          map['canonicalIngredientId'] as String? ??
+          '',
       displayName: map['displayName'] as String? ?? '',
       quantityValue: (qty['value'] as num?)?.toDouble() ?? 0,
       quantityUnit: qty['unit'] as String? ?? '',
       unitFamily: UnitFamily.fromWire(qty['unitFamily'] as String?),
       quantityConfidence: (map['quantityConfidence'] as num?)?.toDouble() ?? 0,
       identityConfidence: (map['identityConfidence'] as num?)?.toDouble() ?? 0,
-      expirationExpected:
-          expRaw != null ? DateTime.tryParse(expRaw)?.toLocal() : null,
+      expirationExpected: expRaw != null
+          ? DateTime.tryParse(expRaw)?.toLocal()
+          : null,
       expirationConfidence: (exp['confidence'] as num?)?.toDouble() ?? 0,
       expirationSource: exp['source'] as String? ?? '',
       locationType: loc['type'] as String? ?? 'unknown',
@@ -55,8 +59,12 @@ class PantryLine extends Equatable {
       category: map['category'] as String? ?? 'Other',
       storageType: map['storageType'] as String? ?? 'Pantry',
       shelfLifeDays: (map['shelfLifeDays'] as num?)?.toInt() ?? 30,
-      lastEventAt: map['lastEventAt'] != null ? DateTime.parse(map['lastEventAt'] as String).toLocal() : DateTime.now(),
-      lastUpdatedAt: map['lastUpdatedAt'] != null ? DateTime.parse(map['lastUpdatedAt'] as String).toLocal() : DateTime.now(),
+      lastEventAt: map['lastEventAt'] != null
+          ? DateTime.parse(map['lastEventAt'] as String).toLocal()
+          : DateTime.now(),
+      lastUpdatedAt: map['lastUpdatedAt'] != null
+          ? DateTime.parse(map['lastUpdatedAt'] as String).toLocal()
+          : DateTime.now(),
       status: map['status'] as String?,
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
       lastPurchasePrice: (map['lastPurchasePrice'] as num?)?.toDouble(),
@@ -67,7 +75,7 @@ class PantryLine extends Equatable {
 
   final String id;
   final String householdId;
-  final String canonicalIngredientId;
+  final String ingredientId;
   final String displayName;
   final double quantityValue;
   final String quantityUnit;
@@ -96,7 +104,7 @@ class PantryLine extends Equatable {
 
     final now = DateTime.now();
     final ageDays = now.difference(lastUpdatedAt).inHours / 24.0;
-    
+
     // Non-linear decay: C = C0 * (1 - age/shelfLife)^2
     // If age >= shelfLife, confidence drops to 0.2 (Needs Confirmation)
     if (ageDays >= shelfLifeDays) return 0.2;
@@ -108,6 +116,7 @@ class PantryLine extends Equatable {
   }
 
   PantryLine copyWith({
+    String? householdId,
     String? displayName,
     double? quantityValue,
     String? quantityUnit,
@@ -131,8 +140,8 @@ class PantryLine extends Equatable {
   }) {
     return PantryLine(
       id: id,
-      householdId: householdId,
-      canonicalIngredientId: canonicalIngredientId,
+      householdId: householdId ?? this.householdId,
+      ingredientId: ingredientId,
       displayName: displayName ?? this.displayName,
       quantityValue: quantityValue ?? this.quantityValue,
       quantityUnit: quantityUnit ?? this.quantityUnit,
@@ -158,37 +167,34 @@ class PantryLine extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'householdId': householdId,
-        'canonicalIngredientId': canonicalIngredientId,
-        'displayName': displayName,
-        'quantity': {
-          'value': quantityValue,
-          'unit': quantityUnit,
-          'unitFamily': unitFamily.wireName,
-        },
-        'quantityConfidence': quantityConfidence,
-        'identityConfidence': identityConfidence,
-        'expiration': {
-          'expectedDate': expirationExpected?.toUtc().toIso8601String(),
-          'confidence': expirationConfidence,
-          'source': expirationSource,
-        },
-        'location': {
-          'type': locationType,
-          'label': locationLabel,
-        },
-        'category': category,
-        'storageType': storageType,
-        'shelfLifeDays': shelfLifeDays,
-        'lastEventAt': lastEventAt.toUtc().toIso8601String(),
-        'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
-        'status': status,
-        'schemaVersion': schemaVersion,
-        'lastPurchasePrice': lastPurchasePrice,
-        'barcode': barcode,
-        'currency': currency,
-      };
+    'id': id,
+    'householdId': householdId,
+    'ingredientId': ingredientId,
+    'displayName': displayName,
+    'quantity': {
+      'value': quantityValue,
+      'unit': quantityUnit,
+      'unitFamily': unitFamily.wireName,
+    },
+    'quantityConfidence': quantityConfidence,
+    'identityConfidence': identityConfidence,
+    'expiration': {
+      'expectedDate': expirationExpected?.toUtc().toIso8601String(),
+      'confidence': expirationConfidence,
+      'source': expirationSource,
+    },
+    'location': {'type': locationType, 'label': locationLabel},
+    'category': category,
+    'storageType': storageType,
+    'shelfLifeDays': shelfLifeDays,
+    'lastEventAt': lastEventAt.toUtc().toIso8601String(),
+    'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
+    'status': status,
+    'schemaVersion': schemaVersion,
+    'lastPurchasePrice': lastPurchasePrice,
+    'barcode': barcode,
+    'currency': currency,
+  };
 
   @override
   List<Object?> get props => [id, lastUpdatedAt];

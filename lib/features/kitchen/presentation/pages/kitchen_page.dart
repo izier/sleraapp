@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
@@ -29,7 +30,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleTabChanged);
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final uri = GoRouterState.of(context).uri;
@@ -67,7 +68,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
 
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
     if (_isProcessingReceipt) return;
-    
+
     final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     final shoppingController = ref.read(shoppingListControllerProvider);
@@ -78,16 +79,30 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
 
     if (!mounted) return;
     setState(() => _isProcessingReceipt = true);
-    
+
     try {
       messenger.showSnackBar(SnackBar(content: Text(t.analyzingReceiptWithAi)));
       final bytes = await image.readAsBytes();
-      await shoppingController.processReceiptImage(bytes);
+      final addedCount = await shoppingController.processReceiptImage(bytes);
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(t.itemsAddedFromReceipt)));
+      if (addedCount > 0) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(t.receiptItemsAdded(addedCount))),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(t.receiptNoItemsFound),
+            backgroundColor: Colors.deepOrange,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+      final message = e is AiCreditException
+          ? _aiCreditMessage(t, e.reason)
+          : t.receiptProcessingError(e.toString());
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _isProcessingReceipt = false);
     }
@@ -111,7 +126,8 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
                 IconButton(
                   tooltip: t.scanBarcode,
                   icon: const Icon(Icons.qr_code_scanner),
-                  onPressed: () => (const PantryPage()).openScanner(context, ref),
+                  onPressed: () =>
+                      (const PantryPage()).openScanner(context, ref),
                 ),
                 IconButton(
                   tooltip: t.pantryAddSheetTitle,
@@ -121,15 +137,20 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
               ] else ...[
                 IconButton(
                   tooltip: t.scanReceipt,
-                  icon: _isProcessingReceipt 
-                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  icon: _isProcessingReceipt
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(CupertinoIcons.doc_text_viewfinder),
                   onPressed: () => _scanReceipt(context, ref),
                 ),
                 IconButton(
                   tooltip: t.shoppingAddItem,
                   icon: const Icon(Icons.add_shopping_cart),
-                  onPressed: () => ShoppingListTabContent.showAddSheet(context, ref),
+                  onPressed: () =>
+                      ShoppingListTabContent.showAddSheet(context, ref),
                 ),
               ],
             ],
@@ -148,14 +169,20 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         body: TabBarView(
           controller: _tabController,
           children: const [
-            PantryListContent(
-              topSpacerHeight: 0,
-              showInlineActions: false,
-            ),
+            PantryListContent(topSpacerHeight: 0, showInlineActions: false),
             ShoppingListTabContent(),
           ],
         ),
       ),
     );
   }
+}
+
+String _aiCreditMessage(AppLocalizations t, AiCreditDenialReason reason) {
+  return switch (reason) {
+    AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.unauthenticated => t.notAuthenticated,
+    AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
+    _ => t.aiCreditsInsufficient,
+  };
 }

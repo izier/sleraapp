@@ -37,7 +37,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    
+
     Color statusColor;
     String statusLabel;
     String subtitle;
@@ -65,18 +65,17 @@ class ProbabilisticPantryTile extends StatelessWidget {
       subtitle: subtitle,
       icon: icon,
       statusLabel: isStaple ? t.pantryPersonalizedStaple : statusLabel,
-      statusColor: isStaple ? Theme.of(context).colorScheme.primary : statusColor,
-      onTap: selectionMode ? () => onSelectionChanged?.call(!isSelected) : onTap,
+      statusColor: statusColor,
+      onTap: selectionMode
+          ? () => onSelectionChanged?.call(!isSelected)
+          : onTap,
       onLongPress: onLongPress,
       badge: badge,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selectionMode)
-            Checkbox(
-              value: isSelected,
-              onChanged: onSelectionChanged,
-            )
+            Checkbox(value: isSelected, onChanged: onSelectionChanged)
           else if (onTap != null)
             Icon(
               CupertinoIcons.chevron_right,

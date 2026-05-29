@@ -7,9 +7,9 @@ class PersonalizationEngine {
   /// extremely expensive. All the signal needed for ranking is already in the
   /// tags; a simple weighted dot-product over tag matches is sufficient.
   List<Map<String, dynamic>> rankRecipes(
-      List<Map<String, dynamic>> recipes,
-      Map<String, dynamic> preferences,
-      ) {
+    List<Map<String, dynamic>> recipes,
+    Map<String, dynamic> preferences,
+  ) {
     return recipes;
   }
 }

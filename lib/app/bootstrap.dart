@@ -4,82 +4,151 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
+import '../l10n/app_localizations.dart';
 import '../services/remote_config_service.dart';
 import 'app.dart';
+import 'config/app_config.dart';
+import 'theme/app_theme_data.dart';
+import 'theme/app_theme_extension.dart';
+import 'theme/tokens/app_spacing.dart';
+import 'theme/tokens/app_typography.dart';
 
 Future<void> bootstrap() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      FlutterError.onError = (FlutterErrorDetails details) {
-        // Keep original FlutterErrorDetails intact for Flutter Web inspector.
-        FlutterError.dumpErrorToConsole(details);
+      _registerGlobalErrorHandlers();
 
-        // Sanitize only for logging.
-        final sanitizedException =
-            kIsWeb ? details.exception.toString() : details.exception;
+      try {
+        final container = await _initializeServices();
 
-        Logger.error(
-          'Uncaught Flutter error',
-          sanitizedException,
-          details.stack,
-        );
-      };
-
-      PlatformDispatcher.instance.onError = (error, stack) {
-        final sanitizedError = kIsWeb ? error.toString() : error;
-
-        Logger.error(
-          'Uncaught platform error',
-          sanitizedError,
-          stack,
-        );
-
-        return true;
-      };
-
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-
-      final container = ProviderContainer();
-      await container.read(remoteConfigServiceProvider).initialize();
-
-      await Hive.initFlutter();
-      await Hive.openBox('settings');
-
-      // Initialize App Check for security in production/release/profile modes.
-      if (!kDebugMode) {
-        await FirebaseAppCheck.instance.activate(
-          providerAndroid: const AndroidPlayIntegrityProvider(),
-          providerApple: const AppleDeviceCheckProvider(),
-          providerWeb: ReCaptchaV3Provider(
-            '6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq',
+        runApp(
+          UncontrolledProviderScope(
+            container: container,
+            child: const BumbuApp(),
           ),
         );
+      } catch (error, stack) {
+        _logError('Startup initialization failed', error, stack);
+        runApp(const _BootstrapErrorApp());
       }
-
-      runApp(
-        UncontrolledProviderScope(
-          container: container,
-          child: const BumbuApp(),
-        ),
-      );
     },
     (error, stack) {
-      final sanitizedError = kIsWeb ? error.toString() : error;
-
-      Logger.error(
-        'Uncaught zone error',
-        sanitizedError,
-        stack,
-      );
+      _logError('Uncaught zone error', error, stack);
     },
   );
+}
+
+void _registerGlobalErrorHandlers() {
+  FlutterError.onError = (FlutterErrorDetails details) {
+    // Keep original FlutterErrorDetails intact for Flutter Web inspector.
+    FlutterError.dumpErrorToConsole(details);
+
+    _logError('Uncaught Flutter error', details.exception, details.stack);
+  };
+
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _logError('Uncaught platform error', error, stack);
+    return true;
+  };
+}
+
+Future<ProviderContainer> _initializeServices() async {
+  await AppConfig.initialize();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await FirebaseAppCheck.instance.activate(
+    providerAndroid: kDebugMode
+        ? const AndroidDebugProvider()
+        : const AndroidPlayIntegrityProvider(),
+    providerApple: kDebugMode
+        ? const AppleDebugProvider()
+        : const AppleAppAttestProvider(),
+    providerWeb: kDebugMode
+        ? WebDebugProvider()
+        : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
+  );
+
+  await Hive.initFlutter();
+  await Hive.openBox('settings');
+
+  final container = ProviderContainer();
+  await container.read(remoteConfigServiceProvider).initialize();
+
+  return container;
+}
+
+void _logError(String message, Object error, StackTrace? stack) {
+  final sanitizedError = kIsWeb ? error.toString() : error;
+  Logger.error(message, sanitizedError, stack);
+}
+
+class _BootstrapErrorApp extends StatelessWidget {
+  const _BootstrapErrorApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+      darkTheme: appDarkTheme.copyWith(extensions: [AppThemeExtension.dark]),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en'), Locale('id')],
+      home: Builder(
+        builder: (context) {
+          final l10n = AppLocalizations.of(context)!;
+          final theme = Theme.of(context);
+
+          return Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        color: theme.colorScheme.error,
+                        size: AppSpacing.xxxl,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        l10n.errorSomethingWentWrong,
+                        style: AppTypography.title3Emphasized.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        l10n.errorUnknown,
+                        style: AppTypography.subheadline.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

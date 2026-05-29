@@ -21,24 +21,12 @@ class NotificationService {
 
   void _handleNotificationClick(String payload) {
     try {
-      // Handle simple string payloads or JSON
       if (payload.startsWith('{')) {
-        final data = json.decode(payload) as Map<String, dynamic>;
-        final type = data['type'] as String?;
-        final id = data['id'] as String?;
-
-        if (type == 'recipe' && id != null) {
-          rootNavigatorKey.currentContext?.push(RouteNames.recipeDetailPath(id));
-        } else if (type == 'chat' && id != null) {
-          rootNavigatorKey.currentContext?.push(RouteNames.chatRoom, extra: {
-            'roomId': id,
-            'otherParticipantName': data['name'] ?? 'Chat',
-          });
-        } else if (type == 'pantry') {
-          rootNavigatorKey.currentContext?.push(RouteNames.pantry);
+        final decoded = json.decode(payload);
+        if (decoded is Map) {
+          _handleNotificationData(Map<String, dynamic>.from(decoded));
         }
       } else {
-        // Fallback or legacy payloads
         if (payload.contains('recipe')) {
           rootNavigatorKey.currentContext?.push(RouteNames.home);
         }
@@ -46,17 +34,75 @@ class NotificationService {
     } catch (_) {}
   }
 
+  void _handleRemoteMessageClick(RemoteMessage message) {
+    _handleNotificationData(message.data);
+  }
+
+  void _handleNotificationData(Map<String, dynamic> data) {
+    final context = rootNavigatorKey.currentContext;
+    if (context == null) return;
+
+    final type = _stringValue(data, 'type');
+    final roomId =
+        _stringValue(data, 'roomId') ??
+        (type == 'chat' ? _stringValue(data, 'id') : null);
+    if (type == 'chat' && roomId != null && roomId.isNotEmpty) {
+      context.push(
+        RouteNames.chatRoom,
+        extra: {
+          'roomId': roomId,
+          'otherParticipantName':
+              _stringValue(data, 'otherParticipantName') ??
+              _stringValue(data, 'senderName') ??
+              _stringValue(data, 'name') ??
+              '',
+          'otherParticipantId':
+              _stringValue(data, 'otherParticipantId') ??
+              _stringValue(data, 'senderId'),
+          'targetMessageId':
+              _stringValue(data, 'targetMessageId') ??
+              _stringValue(data, 'messageId'),
+        },
+      );
+      return;
+    }
+
+    final recipeId =
+        _stringValue(data, 'recipeId') ??
+        (type == 'recipe' ? _stringValue(data, 'id') : null);
+
+    if (recipeId != null && recipeId.isNotEmpty) {
+      context.push(RouteNames.recipeDetailPath(recipeId));
+      return;
+    }
+
+    if (type == 'pantry') {
+      context.push(RouteNames.pantry);
+    }
+  }
+
+  String? _stringValue(Map<String, dynamic> data, String key) {
+    final value = data[key];
+    if (value == null) return null;
+    return value.toString();
+  }
+
+  NotificationType _notificationTypeForData(Map<String, dynamic> data) {
+    final rawType = _stringValue(data, 'type');
+    return NotificationType.values.firstWhere(
+      (type) => type.name == rawType,
+      orElse: () => NotificationType.system,
+    );
+  }
+
   Future<void> init() async {
     // 1. Request Permissions
-    await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
     // 2. Initialize Local Notifications
-    const initializationSettingsAndroid =
-        AndroidInitializationSettings('notification_icon');
+    const initializationSettingsAndroid = AndroidInitializationSettings(
+      'notification_icon',
+    );
     const initializationSettingsIOS = DarwinInitializationSettings();
     const initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
@@ -77,15 +123,23 @@ class NotificationService {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       final notification = message.notification;
       if (notification != null) {
+        final type = _notificationTypeForData(message.data);
         showLocalNotification(
           title: notification.title ?? '',
           body: notification.body ?? '',
-          payload: message.data.toString(),
-          saveToHistory: true,
-          type: NotificationType.system,
+          payload: message.data.isEmpty ? null : json.encode(message.data),
+          saveToHistory: type != NotificationType.chat,
+          type: type,
+          metadata: message.data,
         );
       }
     });
+
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteMessageClick);
+    final initialMessage = await _messaging.getInitialMessage();
+    if (initialMessage != null) {
+      _handleRemoteMessageClick(initialMessage);
+    }
   }
 
   Future<void> showLocalNotification({
@@ -108,7 +162,10 @@ class NotificationService {
       showWhen: true,
     );
     const iosDetails = DarwinNotificationDetails();
-    final details = NotificationDetails(android: androidDetails, iOS: iosDetails);
+    final details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
 
     await _localNotifications.show(
       id: DateTime.now().millisecondsSinceEpoch % 1000000,

@@ -8,7 +8,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -18,6 +17,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -42,6 +42,7 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../widgets/price_contribution_sheet.dart';
 import '../widgets/variation_selection_sheet.dart';
 import '../widgets/variation_selector.dart';
 
@@ -165,7 +166,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           // Apply default household size if scale is exactly 1.0 (meaning not yet changed)
           var finalScale = effectiveScale;
           var finalServings = displayServings;
-          if (effectiveScale == 1.0 && personalization.householdSize > 0 && recipe.servings != personalization.householdSize) {
+          if (effectiveScale == 1.0 &&
+              personalization.householdSize > 0 &&
+              recipe.servings != personalization.householdSize) {
             finalScale = personalization.householdSize / recipe.servings;
             finalServings = personalization.householdSize;
           }
@@ -173,11 +176,20 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           final displayRecipe = activeRecipe.copyWith(
             servings: finalServings,
             ingredients: activeRecipe.ingredients.map((ing) {
+              final scaledQty = ing.quantity * finalScale;
+              final userConverted = UnitConverter.convertForUser(
+                scaledQty,
+                ing.unit,
+                personalization.isMetric,
+              );
               return ing.copyWith(
-                quantity: ing.quantity * finalScale,
+                quantity: userConverted.quantity,
+                unit: userConverted.unit,
               );
             }).toList(),
           );
+
+          final costState = ref.watch(recipeCostProvider(activeRecipe));
 
           final allImages = _deduplicateImageUrls([
             if (recipe.mainImageUrl != null) recipe.mainImageUrl!,
@@ -566,7 +578,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         Text(
                                           avg > 0
                                               ? avg.toStringAsFixed(1)
-                                              : '—',
+                                              : 'â€”',
                                           style: AppTypography.title3Emphasized
                                               .copyWith(
                                                 color: count > 0
@@ -818,10 +830,14 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               ],
                             ),
                           ),
-                          if (matchedProhibitions.isNotEmpty || matchedAllergens.isNotEmpty)
+                          if (matchedProhibitions.isNotEmpty ||
+                              matchedAllergens.isNotEmpty)
                             ActionChip(
                               label: Text(t.personalizeWithAi),
-                              onPressed: () => _adaptRecipe(recipe, 'Personalize this recipe based on my dietary profile and preferences'),
+                              onPressed: () => _adaptRecipe(
+                                recipe,
+                                'Personalize this recipe based on my dietary profile and preferences',
+                              ),
                               avatar: const Icon(
                                 CupertinoIcons.sparkles,
                                 size: 14,
@@ -834,6 +850,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       if (displayRecipe.description.isNotEmpty) ...[
                         _CollapsableDescription(
                           description: displayRecipe.description,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
+                      if (displayRecipe.hardware.isNotEmpty) ...[
+                        _HardwareSection(
+                          requiredHardware: displayRecipe.hardware,
+                          userHardware: personalization.appliances,
                         ),
                         const SizedBox(height: AppSpacing.lg),
                       ],
@@ -961,18 +984,28 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         bool isSwitched = false;
                                         String? originalName;
 
-                                        final originalIng = recipe.ingredients.cast<Ingredient>().firstWhere(
-                                          (x) => x.id == ing.id,
-                                          orElse: () {
-                                            final idx = displayRecipe.ingredients.indexOf(ing);
-                                            if (idx >= 0 && idx < recipe.ingredients.length) {
-                                              return recipe.ingredients[idx];
-                                            }
-                                            return ing;
-                                          },
-                                        );
+                                        final originalIng = recipe.ingredients
+                                            .cast<Ingredient>()
+                                            .firstWhere(
+                                              (x) => x.id == ing.id,
+                                              orElse: () {
+                                                final idx = displayRecipe
+                                                    .ingredients
+                                                    .indexOf(ing);
+                                                if (idx >= 0 &&
+                                                    idx <
+                                                        recipe
+                                                            .ingredients
+                                                            .length) {
+                                                  return recipe
+                                                      .ingredients[idx];
+                                                }
+                                                return ing;
+                                              },
+                                            );
 
-                                        if (originalIng.name.toLowerCase() != ing.name.toLowerCase()) {
+                                        if (originalIng.name.toLowerCase() !=
+                                            ing.name.toLowerCase()) {
                                           isSwitched = true;
                                           originalName = originalIng.name;
                                         }
@@ -980,28 +1013,61 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         final List<String> ingViolations = [];
                                         bool isStaple = false;
                                         if (!isSwitched) {
-                                          for (final allergy in personalization.allergies) {
-                                            if (AllergenDictionary.matchesAllergy(allergy, ing.name)) {
+                                          for (final allergy
+                                              in personalization.allergies) {
+                                            if (AllergenDictionary.matchesAllergy(
+                                              allergy,
+                                              ing.name,
+                                            )) {
                                               ingViolations.add(allergy);
                                             }
                                           }
-                                          for (final prohibition in personalization.foodProhibitions) {
-                                            if (AllergenDictionary.matchesProhibition(prohibition, ing.name)) {
+                                          for (final prohibition
+                                              in personalization
+                                                  .foodProhibitions) {
+                                            if (AllergenDictionary.matchesProhibition(
+                                              prohibition,
+                                              ing.name,
+                                            )) {
                                               ingViolations.add(prohibition);
                                             }
                                           }
-                                          isStaple = personalization.computedStaples.any(
-                                            (s) => ing.name.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(ing.name.toLowerCase()),
-                                          );
+                                          isStaple = personalization
+                                              .computedStaples
+                                              .any(
+                                                (s) =>
+                                                    ing.name
+                                                        .toLowerCase()
+                                                        .contains(
+                                                          s.toLowerCase(),
+                                                        ) ||
+                                                    s.toLowerCase().contains(
+                                                      ing.name.toLowerCase(),
+                                                    ),
+                                              );
                                         }
+
+                                        final rawCost =
+                                            costState.ingredientCosts[ing.id];
+                                        final scaledCost = rawCost != null
+                                            ? rawCost * finalScale
+                                            : null;
+                                        final priceLabel =
+                                            scaledCost != null && scaledCost > 0
+                                            ? personalization.currencyFormat
+                                                  .format(scaledCost)
+                                            : null;
 
                                         return _IngredientListItem(
                                           ingredient: ing,
                                           status: itemStatus,
-                                          statusLabel: isStaple ? t.pantryPersonalizedStaple : statusLabel,
+                                          statusLabel: isStaple
+                                              ? t.pantryPersonalizedStaple
+                                              : statusLabel,
                                           isSwitched: isSwitched,
                                           originalName: originalName,
                                           violations: ingViolations,
+                                          priceLabel: priceLabel,
                                           onTap: () =>
                                               _showIngredientAlternatives(
                                                 ing,
@@ -1015,58 +1081,89 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                   loading: () =>
                                       const AppleSmallLoadingIndicator(),
                                   error: (_, _) => Column(
-                                    children: displayRecipe.ingredients
-                                        .map(
-                                          (ing) {
-                                            bool isSwitched = false;
-                                            String? originalName;
+                                    children: displayRecipe.ingredients.map((
+                                      ing,
+                                    ) {
+                                      bool isSwitched = false;
+                                      String? originalName;
 
-                                            final originalIng = recipe.ingredients.cast<Ingredient>().firstWhere(
-                                              (x) => x.id == ing.id,
-                                              orElse: () {
-                                                final idx = displayRecipe.ingredients.indexOf(ing);
-                                                if (idx >= 0 && idx < recipe.ingredients.length) {
-                                                  return recipe.ingredients[idx];
-                                                }
-                                                return ing;
-                                              },
-                                            );
-
-                                            if (originalIng.name.toLowerCase() != ing.name.toLowerCase()) {
-                                              isSwitched = true;
-                                              originalName = originalIng.name;
-                                            }
-
-                                            final List<String> ingViolations = [];
-                                            if (!isSwitched) {
-                                              for (final allergy in personalization.allergies) {
-                                                if (AllergenDictionary.matchesAllergy(allergy, ing.name)) {
-                                                  ingViolations.add(allergy);
-                                                }
+                                      final originalIng = recipe.ingredients
+                                          .cast<Ingredient>()
+                                          .firstWhere(
+                                            (x) => x.id == ing.id,
+                                            orElse: () {
+                                              final idx = displayRecipe
+                                                  .ingredients
+                                                  .indexOf(ing);
+                                              if (idx >= 0 &&
+                                                  idx <
+                                                      recipe
+                                                          .ingredients
+                                                          .length) {
+                                                return recipe.ingredients[idx];
                                               }
-                                              for (final prohibition in personalization.foodProhibitions) {
-                                                if (AllergenDictionary.matchesProhibition(prohibition, ing.name)) {
-                                                  ingViolations.add(prohibition);
-                                                }
-                                              }
-                                            }
+                                              return ing;
+                                            },
+                                          );
 
-                                            return _IngredientListItem(
-                                              ingredient: ing,
-                                              isSwitched: isSwitched,
-                                              originalName: originalName,
-                                              violations: ingViolations,
-                                            );
-                                          },
-                                        )
-                                        .toList(),
+                                      if (originalIng.name.toLowerCase() !=
+                                          ing.name.toLowerCase()) {
+                                        isSwitched = true;
+                                        originalName = originalIng.name;
+                                      }
+
+                                      final List<String> ingViolations = [];
+                                      if (!isSwitched) {
+                                        for (final allergy
+                                            in personalization.allergies) {
+                                          if (AllergenDictionary.matchesAllergy(
+                                            allergy,
+                                            ing.name,
+                                          )) {
+                                            ingViolations.add(allergy);
+                                          }
+                                        }
+                                        for (final prohibition
+                                            in personalization
+                                                .foodProhibitions) {
+                                          if (AllergenDictionary.matchesProhibition(
+                                            prohibition,
+                                            ing.name,
+                                          )) {
+                                            ingViolations.add(prohibition);
+                                          }
+                                        }
+                                      }
+
+                                      final rawCost =
+                                          costState.ingredientCosts[ing.id];
+                                      final scaledCost = rawCost != null
+                                          ? rawCost * finalScale
+                                          : null;
+                                      final priceLabel =
+                                          scaledCost != null && scaledCost > 0
+                                          ? personalization.currencyFormat
+                                                .format(scaledCost)
+                                          : null;
+
+                                      return _IngredientListItem(
+                                        ingredient: ing,
+                                        isSwitched: isSwitched,
+                                        originalName: originalName,
+                                        violations: ingViolations,
+                                        priceLabel: priceLabel,
+                                      );
+                                    }).toList(),
                                   ),
                                 ),
                           ],
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      _RecipeCostSummary(recipe: displayRecipe),
+                      _RecipeCostSummary(
+                        recipe: activeRecipe,
+                        scale: finalScale,
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       Text(t.steps, style: AppTypography.title3Emphasized),
                       const SizedBox(height: AppSpacing.md),
@@ -1165,6 +1262,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
   void _showEditMenu(Recipe recipe) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final user = ref.read(authStateProvider).value;
+    final isAuthor = user?.id == recipe.authorId;
+
+    if (!isAuthor) return; // âœ… Only author can see the edit menu
+
     AppBottomSheet.show(
       context: context,
       title: t.menu,
@@ -1181,7 +1283,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
               },
             ),
             ListTile(
-              leading: Icon(CupertinoIcons.trash, color: theme.colorScheme.error),
+              leading: Icon(
+                CupertinoIcons.trash,
+                color: theme.colorScheme.error,
+              ),
               title: Text(
                 t.deleteRecipe,
                 style: AppTypography.headline.copyWith(
@@ -1234,11 +1339,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                     goRouter.pop();
                   }
                 }
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _addMissingIngredients(Recipe recipe) async {
@@ -1610,6 +1716,7 @@ class _IngredientListItem extends ConsumerWidget {
     this.isSwitched = false,
     this.originalName,
     this.violations = const [],
+    this.priceLabel,
     this.onTap,
   });
   final Ingredient ingredient;
@@ -1618,11 +1725,17 @@ class _IngredientListItem extends ConsumerWidget {
   final bool isSwitched;
   final String? originalName;
   final List<String> violations;
+  final String? priceLabel;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final personalization =
+        ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final isMetric = personalization.isMetric;
+    final t = AppLocalizations.of(context)!;
+
     final color = status == 'in_stock'
         ? AppColors.success
         : (status == 'unsure' ? Colors.orange : theme.colorScheme.outline);
@@ -1652,7 +1765,7 @@ class _IngredientListItem extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            ingredient.formattedDisplayName,
+                            ingredient.localizedDisplayName(isMetric),
                             style: AppTypography.subheadline.copyWith(
                               fontWeight: status == 'in_stock'
                                   ? FontWeight.w600
@@ -1709,10 +1822,11 @@ class _IngredientListItem extends ConsumerWidget {
                                 const SizedBox(width: 2),
                                 Text(
                                   'SWAPPABLE',
-                                  style: AppTypography.caption2Emphasized.copyWith(
-                                    color: Colors.amber.shade800,
-                                    fontSize: 9,
-                                  ),
+                                  style: AppTypography.caption2Emphasized
+                                      .copyWith(
+                                        color: Colors.amber.shade800,
+                                        fontSize: 9,
+                                      ),
                                 ),
                               ],
                             ),
@@ -1741,6 +1855,15 @@ class _IngredientListItem extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (priceLabel != null && priceLabel!.isNotEmpty) ...[
+                Text(
+                  priceLabel!,
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
               if (statusLabel != null) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -1759,6 +1882,21 @@ class _IngredientListItem extends ConsumerWidget {
                   ),
                 ),
               ],
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                icon: const Icon(CupertinoIcons.tag, size: 18),
+                tooltip: t.contributePriceTooltip,
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.6,
+                ),
+                onPressed: () {
+                  PriceContributionSheet.show(
+                    context,
+                    ingredient.name,
+                    ingredient.unit.isNotEmpty ? ingredient.unit : 'pcs',
+                  );
+                },
+              ),
               if (status != 'in_stock') ...[
                 const SizedBox(width: AppSpacing.sm),
                 IconButton(
@@ -1769,7 +1907,9 @@ class _IngredientListItem extends ConsumerWidget {
                     final t = AppLocalizations.of(context)!;
                     final messenger = ScaffoldMessenger.of(context);
                     try {
-                      await ref.read(shoppingListControllerProvider).addItem(
+                      await ref
+                          .read(shoppingListControllerProvider)
+                          .addItem(
                             name: ingredient.name,
                             quantity: ingredient.quantity > 0
                                 ? '${ingredient.quantity == ingredient.quantity.toInt() ? ingredient.quantity.toInt() : ingredient.quantity}${ingredient.unit.isNotEmpty ? ' ${ingredient.unit}' : ''}'
@@ -1864,7 +2004,8 @@ class _SocialInteractionRow extends ConsumerStatefulWidget {
   final Recipe recipe;
 
   @override
-  ConsumerState<_SocialInteractionRow> createState() => _SocialInteractionRowState();
+  ConsumerState<_SocialInteractionRow> createState() =>
+      _SocialInteractionRowState();
 }
 
 class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
@@ -1884,9 +2025,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         _SocialButton(
-          icon: isLiked
-              ? CupertinoIcons.heart_fill
-              : CupertinoIcons.heart,
+          icon: isLiked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
           label: '$likesCount',
           color: isLiked ? AppColors.error : null,
           onTap: () {
@@ -1959,7 +2098,9 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           children: [
             ListTile(
               leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.1,
+                ),
                 child: Icon(
                   CupertinoIcons.chat_bubble_2,
                   color: theme.colorScheme.primary,
@@ -1986,17 +2127,18 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                 Navigator.pop(menuContext);
                 SharePlus.instance.share(
                   ShareParams(
-                  text:
-                      'Check out this recipe on Bumbu: ${widget.recipe.title}\n\nDownload Bumbu to see more!',
-                  subject: widget.recipe.title,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.lg),
-        ],
+                    text:
+                        'Check out this recipe on Bumbu: ${widget.recipe.title}\n\nDownload Bumbu to see more!',
+                    subject: widget.recipe.title,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   void _showChatSelectionSheet(BuildContext context, WidgetRef ref) {
@@ -2015,7 +2157,9 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.1,
+                ),
                 child: Icon(
                   CupertinoIcons.plus,
                   color: theme.colorScheme.primary,
@@ -2047,10 +2191,9 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                 trailing: const Icon(CupertinoIcons.paperplane, size: 18),
                 onTap: () async {
                   Navigator.pop(context);
-                  await ref.read(chatControllerProvider).sendRecipe(
-                        roomId: room.id,
-                        recipe: widget.recipe,
-                      );
+                  await ref
+                      .read(chatControllerProvider)
+                      .sendRecipe(roomId: room.id, recipe: widget.recipe);
                   if (context.mounted) {
                     ScaffoldMessenger.of(
                       context,
@@ -2108,7 +2251,11 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               title: Text(t.activeCooking, style: AppTypography.labelMedium),
               onTap: () async {
                 ref.read(cookingProvider.notifier).startCooking(widget.recipe);
-                await social.togglePlan(widget.recipe.id, false, type: 'cooking');
+                await social.togglePlan(
+                  widget.recipe.id,
+                  false,
+                  type: 'cooking',
+                );
                 if (context.mounted) {
                   Navigator.pop(menuContext);
                   router.push(RouteNames.cooking, extra: widget.recipe);
@@ -2141,7 +2288,11 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
               leading: const Icon(CupertinoIcons.calendar),
               title: Text(t.planned, style: AppTypography.labelMedium),
               onTap: () async {
-                await social.togglePlan(widget.recipe.id, false, type: 'planned');
+                await social.togglePlan(
+                  widget.recipe.id,
+                  false,
+                  type: 'planned',
+                );
                 if (context.mounted) {
                   Navigator.pop(menuContext);
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -2174,13 +2325,14 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                     Navigator.pop(menuContext);
                     ScaffoldMessenger.of(
                       context,
-                  ).showSnackBar(SnackBar(content: Text(t.removedFromPlan)));
-                }
-              },
-            ),
-        ],
+                    ).showSnackBar(SnackBar(content: Text(t.removedFromPlan)));
+                  }
+                },
+              ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -2412,7 +2564,9 @@ class _CommentItemState extends ConsumerState<_CommentItem> {
                   width: 1.5,
                   height: 38, // Increased height to connect
                   margin: const EdgeInsets.only(right: 12, top: 0),
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.7,
+                  ),
                 ),
               InkWell(
                 onTap: () {
@@ -2440,7 +2594,9 @@ class _CommentItemState extends ConsumerState<_CommentItem> {
                             onTap: () {
                               Navigator.pop(context);
                               context.push(
-                                RouteNames.userProfilePath(widget.comment.userId),
+                                RouteNames.userProfilePath(
+                                  widget.comment.userId,
+                                ),
                               );
                             },
                             child: Text(
@@ -2501,7 +2657,8 @@ class _CommentItemState extends ConsumerState<_CommentItem> {
                               TextButton(
                                 onPressed: () async {
                                   final newText = _editController.text.trim();
-                                  if (newText.isNotEmpty && newText != widget.comment.text) {
+                                  if (newText.isNotEmpty &&
+                                      newText != widget.comment.text) {
                                     await social.editComment(
                                       widget.recipeId,
                                       widget.comment.id,
@@ -2667,8 +2824,10 @@ class _CommentMenuButton extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: Text(t.delete,
-                      style: const TextStyle(color: AppColors.error),),
+                  child: Text(
+                    t.delete,
+                    style: const TextStyle(color: AppColors.error),
+                  ),
                 ),
               ],
             ),
@@ -2689,9 +2848,9 @@ class _CommentMenuButton extends ConsumerWidget {
         } else if (value == 'block') {
           await social.blockUser(comment.userId);
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(t.userBlocked)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
           }
         }
       },
@@ -2702,8 +2861,10 @@ class _CommentMenuButton extends ConsumerWidget {
             PopupMenuItem(value: 'edit', child: Text(t.edit)),
             PopupMenuItem(
               value: 'delete',
-              child: Text(t.delete,
-                  style: const TextStyle(color: AppColors.error),),
+              child: Text(
+                t.delete,
+                style: const TextStyle(color: AppColors.error),
+              ),
             ),
           ] else ...[
             PopupMenuItem(value: 'report', child: Text(t.reportContent)),
@@ -2888,10 +3049,7 @@ class _CookRatingsSection extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => RatingListSheet.show(context, recipeId),
-                  child: Text(
-                    t.viewAll,
-                    style: AppTypography.buttonMedium,
-                  ),
+                  child: Text(t.viewAll, style: AppTypography.buttonMedium),
                 ),
               ],
             ),
@@ -3046,17 +3204,54 @@ class _PersonalizationWarning extends StatelessWidget {
 }
 
 class _RecipeCostSummary extends ConsumerWidget {
-  const _RecipeCostSummary({required this.recipe});
+  const _RecipeCostSummary({required this.recipe, required this.scale});
   final Recipe recipe;
+  final double scale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
     final costState = ref.watch(recipeCostProvider(recipe));
 
     if (costState.isLoading) {
       return const Center(child: AppleSmallLoadingIndicator());
+    }
+
+    if (costState.error != null) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.errorContainer.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: theme.colorScheme.error.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              CupertinoIcons.exclamationmark_triangle_fill,
+              color: theme.colorScheme.error,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Could not load AI recipe cost estimates. You can populate ingredient prices manually by tapping the tag icon next to ingredients below.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     if (costState.priceCount == 0) return const SizedBox.shrink();
@@ -3070,35 +3265,38 @@ class _RecipeCostSummary extends ConsumerWidget {
           color: theme.colorScheme.primary.withValues(alpha: 0.2),
         ),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.totalEstimatedCost, style: AppTypography.caption1),
-                Text(
-                  costState.isAiEstimated
-                      ? t.recipeCostAiEstimated
-                      : t.recipeCostBasedOnHistory(costState.priceCount),
-                  style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 10,
-                  ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.totalEstimatedCost, style: AppTypography.caption1),
+                    Text(
+                      costState.isAiEstimated
+                          ? t.recipeCostAiEstimated
+                          : t.recipeCostBasedOnHistory(costState.priceCount),
+                      style: AppTypography.caption1.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(
-            NumberFormat.currency(
-              symbol: costState.currency == 'IDR' ? 'Rp' : costState.currency,
-              decimalDigits: 0,
-            ).format(costState.totalCost),
-            style: AppTypography.title3Emphasized.copyWith(
-              color: theme.colorScheme.primary,
-            ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Text(
+                personalization.currencyFormat.format(
+                  costState.totalCost * scale,
+                ),
+                style: AppTypography.title3Emphasized.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -3116,11 +3314,14 @@ List<String> _deduplicateImageUrls(List<String> urls) {
     var normalized = url.toLowerCase().trim();
 
     // 1. YouTube specific deduplication (extract video ID)
-    final ytMatch = RegExp(r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)').firstMatch(normalized);
+    final ytMatch = RegExp(
+      r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)',
+    ).firstMatch(normalized);
     if (ytMatch != null) {
       final videoId = ytMatch.group(1);
       if (seenNormalized.contains('yt_$videoId')) {
-        if (url.contains('maxres') && !result.any((r) => r.contains('maxres') && r.contains(videoId!))) {
+        if (url.contains('maxres') &&
+            !result.any((r) => r.contains('maxres') && r.contains(videoId!))) {
           result.removeWhere((r) => r.contains(videoId!));
           result.add(url);
         }
@@ -3136,13 +3337,23 @@ List<String> _deduplicateImageUrls(List<String> urls) {
     if (baseUri != null) {
       var cleanPath = baseUri.replace(queryParameters: {}).toString();
       cleanPath = cleanPath
-          .replaceAll(RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'), '')
+          .replaceAll(
+            RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'),
+            '',
+          )
           .replaceAll(RegExp(r'-\d+x\d+(?=\.[a-z]{3,4}$)'), '');
 
       if (seenNormalized.contains(cleanPath)) {
-        final isCropped = url.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(url);
+        final isCropped =
+            url.toLowerCase().contains('crop') ||
+            RegExp(r'\d+x\d+').hasMatch(url);
         if (!isCropped) {
-          result.removeWhere((r) => r.toLowerCase().contains(cleanPath) || r.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(r));
+          result.removeWhere(
+            (r) =>
+                r.toLowerCase().contains(cleanPath) ||
+                r.toLowerCase().contains('crop') ||
+                RegExp(r'\d+x\d+').hasMatch(r),
+          );
           result.add(url);
         }
         continue;
@@ -3153,4 +3364,93 @@ List<String> _deduplicateImageUrls(List<String> urls) {
     result.add(url);
   }
   return result;
+}
+
+class _HardwareSection extends StatelessWidget {
+  const _HardwareSection({
+    required this.requiredHardware,
+    required this.userHardware,
+  });
+
+  final List<String> requiredHardware;
+  final List<String> userHardware;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    final missingHardware = requiredHardware
+        .where(
+          (h) => !userHardware.any(
+            (u) =>
+                u.toLowerCase().contains(h.toLowerCase()) ||
+                h.toLowerCase().contains(u.toLowerCase()),
+          ),
+        )
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(t.requiredHardware, style: AppTypography.title3Emphasized),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: requiredHardware.map((h) {
+            final isMissing = missingHardware.contains(h);
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isMissing
+                    ? theme.colorScheme.errorContainer.withValues(alpha: 0.1)
+                    : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: isMissing
+                      ? theme.colorScheme.error.withValues(alpha: 0.3)
+                      : theme.colorScheme.primary.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isMissing
+                        ? CupertinoIcons.exclamationmark_triangle
+                        : CupertinoIcons.wrench,
+                    size: 14,
+                    color: isMissing
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    h,
+                    style: AppTypography.subheadline.copyWith(
+                      color: isMissing
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface,
+                      fontWeight: isMissing ? FontWeight.bold : null,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+        if (missingHardware.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t.missingHardwareWarning(missingHardware.join(', ')),
+            style: AppTypography.caption1.copyWith(
+              color: theme.colorScheme.error,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

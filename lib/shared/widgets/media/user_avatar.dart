@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 // Item 13: Using conditional imports for web-specific components
-import 'package:bumbu/shared/widgets/media/user_avatar_web.dart' if (dart.library.io) 'package:bumbu/shared/widgets/media/user_avatar_stub.dart' as web_avatar;
+import 'package:bumbu/shared/widgets/media/user_avatar_web.dart'
+    if (dart.library.io) 'package:bumbu/shared/widgets/media/user_avatar_stub.dart'
+    as web_avatar;
 
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
@@ -23,12 +25,13 @@ class UserAvatar extends StatelessWidget {
   final Color? borderColor;
   final VoidCallback? onTap;
 
-  bool get _isLocal => url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
+  bool get _isLocal =>
+      url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     Widget placeholder = CircleAvatar(
       radius: radius,
       backgroundColor: theme.colorScheme.primaryContainer,

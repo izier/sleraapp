@@ -13,8 +13,8 @@ class RecipeRating {
       createdAt: (map['createdAt'] is DateTime)
           ? map['createdAt'] as DateTime
           : (map['createdAt'] != null)
-              ? (map['createdAt'] as dynamic).toDate()
-              : DateTime.now(),
+          ? (map['createdAt'] as dynamic).toDate()
+          : DateTime.now(),
       cookCountAtTime: map['cookCountAtTime'] ?? 0,
     );
   }

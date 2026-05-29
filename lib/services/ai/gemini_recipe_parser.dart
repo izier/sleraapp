@@ -1,3 +1,5 @@
+// ignore_for_file: experimental_member_use
+
 import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
@@ -19,7 +21,7 @@ class GeminiRecipeParser implements AIService {
       _templateId,
       inputs: {
         'recipeEvidence': input,
-        if (locale != null && locale.trim().isNotEmpty) 'locale': locale,
+        'locale': (locale != null && locale.trim().isNotEmpty) ? locale : 'en',
       },
     );
 
@@ -37,12 +39,14 @@ class GeminiRecipeParser implements AIService {
     final response = await _model.generateContent(
       _templateId,
       inputs: {
-        'recipeEvidence': '''
+        'recipeEvidence':
+            '''
 Generate tags for this recipe.
 Title: $title
 Description: $description
 Return ONLY a JSON array of strings.
 ''',
+        'locale': 'en',
       },
     );
 

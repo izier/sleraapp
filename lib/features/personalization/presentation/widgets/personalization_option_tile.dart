@@ -27,7 +27,7 @@ class PersonalizationOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
@@ -39,7 +39,9 @@ class PersonalizationOptionTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: isSelected
                 ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                : theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.2,
+                  ),
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: isSelected
@@ -56,7 +58,9 @@ class PersonalizationOptionTile extends StatelessWidget {
               ] else if (icon != null) ...[
                 Icon(
                   icon,
-                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.md),
               ],
@@ -64,20 +68,30 @@ class PersonalizationOptionTile extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppTypography.headline.copyWith(
-                    color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                    color: isSelected
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
                   ),
                 ),
               ),
               if (type == SelectionType.checkbox)
                 Icon(
-                  isSelected ? CupertinoIcons.checkmark_alt_circle_fill : CupertinoIcons.circle,
-                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline,
+                  isSelected
+                      ? CupertinoIcons.checkmark_alt_circle_fill
+                      : CupertinoIcons.circle,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
                 )
               else
                 Icon(
-                  isSelected ? CupertinoIcons.circle_fill : CupertinoIcons.circle,
+                  isSelected
+                      ? CupertinoIcons.circle_fill
+                      : CupertinoIcons.circle,
                   size: 20,
-                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
                 ),
             ],
           ),

@@ -101,21 +101,24 @@ class PantryListContent extends ConsumerStatefulWidget {
     }
 
     try {
-      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
-        userId: user.id,
-        householdId: user.currentHouseholdId!,
-        actorUserId: user.id,
-        draft: (
-          name: data.name.toLowerCase(),
-          amount: data.quantity,
-          unit: data.unit,
-          confidence: ConfidenceLevel.high,
-        ),
-      );
+      await ref
+          .read(pantryRepositoryProvider)
+          .appendSmartParseAdd(
+            userId: user.id,
+            householdId: user.currentHouseholdId!,
+            actorUserId: user.id,
+            draft: (
+              name: data.name.toLowerCase(),
+              amount: data.quantity,
+              unit: data.unit,
+              confidence: ConfidenceLevel.high,
+            ),
+          );
       messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
     } catch (_) {
-      messenger
-          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
     }
   }
 
@@ -132,7 +135,9 @@ class PantryListContent extends ConsumerStatefulWidget {
       return;
     }
     try {
-      await ref.read(pantryRepositoryProvider).confirmLineInStock(
+      await ref
+          .read(pantryRepositoryProvider)
+          .confirmLineInStock(
             householdId: user.currentHouseholdId!,
             actorUserId: user.id,
             lineId: lineId,
@@ -169,13 +174,12 @@ class PantryListContent extends ConsumerStatefulWidget {
               },
             ),
             ListTile(
-              leading: const Icon(
-                CupertinoIcons.trash,
-                color: AppColors.error,
-              ),
+              leading: const Icon(CupertinoIcons.trash, color: AppColors.error),
               title: Text(
                 t.delete,
-                style: AppTypography.labelMedium.copyWith(color: AppColors.error),
+                style: AppTypography.labelMedium.copyWith(
+                  color: AppColors.error,
+                ),
               ),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
@@ -185,7 +189,10 @@ class PantryListContent extends ConsumerStatefulWidget {
                   try {
                     await ref
                         .read(pantryRepositoryProvider)
-                        .deleteLine(householdId: user.currentHouseholdId!, lineId: item.id);
+                        .deleteLine(
+                          householdId: user.currentHouseholdId!,
+                          lineId: item.id,
+                        );
                   } catch (e) {
                     messenger.showSnackBar(
                       SnackBar(content: Text(e.toString())),
@@ -240,8 +247,9 @@ class PantryListContent extends ConsumerStatefulWidget {
       quantityValue: data.quantity,
       quantityUnit: data.unit,
       quantityConfidence: data.status,
-      identityConfidence:
-          data.status != null ? (data.status! >= 0.9 ? 0.94 : 0.6) : null,
+      identityConfidence: data.status != null
+          ? (data.status! >= 0.9 ? 0.94 : 0.6)
+          : null,
       category: data.category,
       storageType: data.storageType,
       shelfLifeDays: data.shelfLifeDays,
@@ -292,8 +300,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         content: Text('Delete ${selected.length} items?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(t.cancel),),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text(t.delete),
@@ -308,13 +317,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         final repo = ref.read(pantryRepositoryProvider);
         try {
           for (final id in selected) {
-            await repo.deleteLine(householdId: user.currentHouseholdId!, lineId: id);
+            await repo.deleteLine(
+              householdId: user.currentHouseholdId!,
+              lineId: id,
+            );
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(e.toString())),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(e.toString())));
           }
         }
         ref.read(selectedPantryItemIdsProvider.notifier).state = {};
@@ -333,15 +345,20 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       for (final line in emptyLines) {
         await controller.addItem(
           name: line.displayName,
-          quantity:
-              line.quantityValue > 0 ? line.quantityValue.toString() : '1',
+          quantity: line.quantityValue > 0
+              ? line.quantityValue.toString()
+              : '1',
         );
       }
-      messenger.showSnackBar(SnackBar(
-          content: Text(t.shoppingRecipeIngredientsAdded(emptyLines.length)),),);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.shoppingRecipeIngredientsAdded(emptyLines.length)),
+        ),
+      );
     } catch (_) {
-      messenger
-          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
     }
   }
 
@@ -378,10 +395,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         final filteredLines = _searchQuery.isEmpty
             ? lines
             : lines
-                .where((e) => e.displayName
-                    .toLowerCase()
-                    .contains(_searchQuery.toLowerCase()),)
-                .toList();
+                  .where(
+                    (e) => e.displayName.toLowerCase().contains(
+                      _searchQuery.toLowerCase(),
+                    ),
+                  )
+                  .toList();
 
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -404,8 +423,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         IconButton(
                           icon: Icon(
                             CupertinoIcons.xmark_circle_fill,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                           onPressed: () {
                             _searchController.clear();
@@ -425,8 +445,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     child: Text(t.cancel),
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.trash,
-                        color: AppColors.error,),
+                    icon: const Icon(
+                      CupertinoIcons.trash,
+                      color: AppColors.error,
+                    ),
                     onPressed: _deleteSelected,
                   ),
                 ] else
@@ -440,12 +462,17 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     onSelected: (v) => setState(() => _groupBy = v),
                     itemBuilder: (context) => [
                       PopupMenuItem(
-                          value: 'Category',
-                          child: Text(t.pantryGroupCategory),),
+                        value: 'Category',
+                        child: Text(t.pantryGroupCategory),
+                      ),
                       PopupMenuItem(
-                          value: 'Storage', child: Text(t.pantryGroupStorage),),
+                        value: 'Storage',
+                        child: Text(t.pantryGroupStorage),
+                      ),
                       PopupMenuItem(
-                          value: 'Status', child: Text(t.pantryGroupStatus),),
+                        value: 'Status',
+                        child: Text(t.pantryGroupStatus),
+                      ),
                     ],
                   ),
               ],
@@ -492,8 +519,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               total: lines.length,
               ready: lines.where((e) => e.effectiveConfidence >= 0.8).length,
               uncertain: lines
-                  .where((e) => (e.effectiveConfidence > 0.2 &&
-                      e.effectiveConfidence < 0.8),)
+                  .where(
+                    (e) =>
+                        (e.effectiveConfidence > 0.2 &&
+                        e.effectiveConfidence < 0.8),
+                  )
                   .length,
               empty: lines.where((e) => e.effectiveConfidence <= 0.2).length,
             ),
@@ -511,7 +541,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       .toList()[index];
                   final item = line.toPantryItem();
                   final isStaple = personalization.computedStaples.any(
-                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                    (s) =>
+                        line.displayName.toLowerCase().contains(
+                          s.toLowerCase(),
+                        ) ||
+                        s.toLowerCase().contains(
+                          line.displayName.toLowerCase(),
+                        ),
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
@@ -532,10 +568,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               _PantrySection(
                 title: t.pantryMightBeOut,
                 emptyMessage: t.pantryEmptyUncertain,
-                initiallyExpanded: false,
+                initiallyExpanded: true,
                 childCount: filteredLines
-                    .where((e) => (e.effectiveConfidence > 0.2 &&
-                        e.effectiveConfidence < 0.8),)
+                    .where(
+                      (e) =>
+                          (e.effectiveConfidence > 0.2 &&
+                          e.effectiveConfidence < 0.8),
+                    )
                     .length,
                 trailing: Icon(
                   CupertinoIcons.sparkles,
@@ -544,12 +583,21 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 ),
                 itemBuilder: (_, index) {
                   final line = filteredLines
-                      .where((e) => (e.effectiveConfidence > 0.2 &&
-                          e.effectiveConfidence < 0.8),)
+                      .where(
+                        (e) =>
+                            (e.effectiveConfidence > 0.2 &&
+                            e.effectiveConfidence < 0.8),
+                      )
                       .toList()[index];
                   final item = line.toPantryItem();
                   final isStaple = personalization.computedStaples.any(
-                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                    (s) =>
+                        line.displayName.toLowerCase().contains(
+                          s.toLowerCase(),
+                        ) ||
+                        s.toLowerCase().contains(
+                          line.displayName.toLowerCase(),
+                        ),
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
@@ -572,14 +620,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               _PantrySection(
                 title: t.pantryStatusOut,
                 emptyMessage: '',
-                initiallyExpanded: false,
+                initiallyExpanded: true,
                 childCount: filteredLines
                     .where((e) => e.effectiveConfidence <= 0.2)
                     .length,
                 trailing: TextButton(
-                  onPressed: () => _addAllEmptyToShopping(filteredLines
-                      .where((e) => e.effectiveConfidence <= 0.2)
-                      .toList(),),
+                  onPressed: () => _addAllEmptyToShopping(
+                    filteredLines
+                        .where((e) => e.effectiveConfidence <= 0.2)
+                        .toList(),
+                  ),
                   child: Text(t.shoppingAddItem),
                 ),
                 itemBuilder: (_, index) {
@@ -588,7 +638,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       .toList()[index];
                   final item = line.toPantryItem();
                   final isStaple = personalization.computedStaples.any(
-                    (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                    (s) =>
+                        line.displayName.toLowerCase().contains(
+                          s.toLowerCase(),
+                        ) ||
+                        s.toLowerCase().contains(
+                          line.displayName.toLowerCase(),
+                        ),
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
@@ -617,7 +673,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       final line = group.value[index];
                       final item = line.toPantryItem();
                       final isStaple = personalization.computedStaples.any(
-                        (s) => line.displayName.toLowerCase().contains(s.toLowerCase()) || s.toLowerCase().contains(line.displayName.toLowerCase()),
+                        (s) =>
+                            line.displayName.toLowerCase().contains(
+                              s.toLowerCase(),
+                            ) ||
+                            s.toLowerCase().contains(
+                              line.displayName.toLowerCase(),
+                            ),
                       );
                       return ProbabilisticPantryTile(
                         name: item.name,
@@ -629,10 +691,18 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         onSelectionChanged: (v) => _toggleSelection(item.id),
                         onLongPress: () => _toggleSelection(item.id),
                         onTap: () => PantryListContent._showEditMenu(
-                            context, ref, item, t,),
+                          context,
+                          ref,
+                          item,
+                          t,
+                        ),
                         onConfirm: item.isProbabilisticUi
                             ? () => PantryListContent._confirm(
-                                ref, context, item.id, t,)
+                                ref,
+                                context,
+                                item.id,
+                                t,
+                              )
                             : null,
                         badge: _buildBadge(line, personalization, t),
                       );
@@ -680,39 +750,49 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       final user = ref.read(authStateProvider).value;
       if (user == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
         }
         return;
       }
 
       final parsed = UnitConverter.parseSmart(text);
-      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
-        userId: user.id,
-        householdId: user.currentHouseholdId!,
-        actorUserId: user.id,
-        draft: (
-          name: parsed.name.toLowerCase(),
-          amount: parsed.quantity,
-          unit: parsed.unit,
-          confidence: parsed.unit.isNotEmpty
-              ? ConfidenceLevel.high
-              : ConfidenceLevel.medium,
-        ),
-      );
+      await ref
+          .read(pantryRepositoryProvider)
+          .appendSmartParseAdd(
+            userId: user.id,
+            householdId: user.currentHouseholdId!,
+            actorUserId: user.id,
+            draft: (
+              name: parsed.name.toLowerCase(),
+              amount: parsed.quantity,
+              unit: parsed.unit,
+              confidence: parsed.unit.isNotEmpty
+                  ? ConfidenceLevel.high
+                  : ConfidenceLevel.medium,
+            ),
+          );
 
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
         _pantryController.clear();
       }
     } catch (e) {
       if (mounted) {
         final message = e.toString();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(message.contains('LegacyJavaScriptObject')
-                ? t.errorSomethingWentWrong
-                : message,),),);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              message.contains('LegacyJavaScriptObject')
+                  ? t.errorSomethingWentWrong
+                  : message,
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isParsingInline = false);
@@ -726,7 +806,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   ) {
     final name = line.displayName.toLowerCase();
 
-    // Check for allergens
+    // 1. Check for allergens
     for (final allergy in personalization.allergies) {
       if (AllergenDictionary.matchesAllergy(allergy, name)) {
         return _PantryBadge(
@@ -737,9 +817,27 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       }
     }
 
-    // Check for personalized staples
+    // 2. Check for expiration
+    // If effective confidence is significantly lower than quantity confidence, it's decaying
+    final isExpiring =
+        line.quantityValue > 0 &&
+        line.quantityConfidence >= 0.7 &&
+        line.effectiveConfidence < 0.6 &&
+        line.effectiveConfidence > 0.2;
+
+    if (isExpiring) {
+      return _PantryBadge(
+        label: t.pantryExpiringSoon,
+        color: AppColors.warning,
+        icon: CupertinoIcons.clock_fill,
+      );
+    }
+
+    // 3. Check for personalized staples
     final isPersonalizedStaple = personalization.computedStaples.any(
-      (staple) => name.contains(staple.toLowerCase()) || staple.toLowerCase().contains(name),
+      (staple) =>
+          name.contains(staple.toLowerCase()) ||
+          staple.toLowerCase().contains(name),
     );
 
     if (isPersonalizedStaple) {
@@ -952,21 +1050,27 @@ class _PantrySectionState extends State<_PantrySection> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                    child: Text(widget.title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),),),
+                  child: Text(
+                    widget.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
                 if (widget.trailing != null) widget.trailing!,
                 if (!_isExpanded && widget.childCount > 0)
                   Container(
                     margin: const EdgeInsets.only(left: AppSpacing.sm),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer
-                          .withValues(alpha: 0.5),
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.5,
+                      ),
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(

@@ -26,8 +26,9 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 
-final chatSelectedMessageIdsProvider =
-    StateProvider.autoDispose<Set<String>>((ref) => {});
+final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
+  (ref) => {},
+);
 
 class ChatRoomPage extends ConsumerStatefulWidget {
   const ChatRoomPage({
@@ -94,23 +95,31 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final otherProfileAsync = widget.otherParticipantId != null
         ? ref.watch(userProfileProvider(widget.otherParticipantId!))
         : const AsyncValue.data(null);
+    final otherProfile = otherProfileAsync.value;
+    final resolvedParticipantName = widget.otherParticipantName.isNotEmpty
+        ? widget.otherParticipantName
+        : (otherProfile?.displayName.isNotEmpty == true
+              ? otherProfile!.displayName
+              : otherProfile?.username ?? t.chat);
 
     return Scaffold(
       appBar: AppBar(
         leading: isSelectionMode
             ? IconButton(
                 icon: const Icon(CupertinoIcons.xmark),
-                onPressed: () => ref
-                    .read(chatSelectedMessageIdsProvider.notifier)
-                    .state = {},
+                onPressed: () =>
+                    ref.read(chatSelectedMessageIdsProvider.notifier).state =
+                        {},
               )
             : IconButton(
                 icon: const Icon(CupertinoIcons.back),
                 onPressed: () => context.pop(),
               ),
         title: isSelectionMode
-            ? Text(t.chatSelected(selectedIds.length),
-                style: AppTypography.headline,)
+            ? Text(
+                t.chatSelected(selectedIds.length),
+                style: AppTypography.headline,
+              )
             : InkWell(
                 onTap: () {
                   if (widget.otherParticipantId != null) {
@@ -122,11 +131,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 child: Row(
                   children: [
                     UserAvatar(
-                        url: otherProfileAsync.value?.avatarUrl, radius: 16,),
+                      url: otherProfileAsync.value?.avatarUrl,
+                      radius: 16,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        widget.otherParticipantName,
+                        resolvedParticipantName,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -348,23 +359,27 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           builder: (context, ref, child) {
             final user = ref.watch(authStateProvider).value;
             if (user == null) return const SizedBox.shrink();
-            
+
             final recipesAsync = ref.watch(userRecipesProvider(user.id));
-            
+
             return recipesAsync.when(
               data: (recipes) => ListView.builder(
                 itemCount: recipes.length,
                 itemBuilder: (context, index) {
                   final recipe = recipes[index];
                   return ListTile(
-                    leading: RecipeImage(url: recipe.mainImageUrl, borderRadius: BorderRadius.circular(4), width: 40, height: 40),
+                    leading: RecipeImage(
+                      url: recipe.mainImageUrl,
+                      borderRadius: BorderRadius.circular(4),
+                      width: 40,
+                      height: 40,
+                    ),
                     title: Text(recipe.title, style: AppTypography.labelMedium),
                     onTap: () {
                       Navigator.pop(context);
-                      ref.read(chatControllerProvider).sendRecipe(
-                        roomId: widget.roomId,
-                        recipe: recipe,
-                      );
+                      ref
+                          .read(chatControllerProvider)
+                          .sendRecipe(roomId: widget.roomId, recipe: recipe);
                     },
                   );
                 },
@@ -392,12 +407,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
     setState(() => _isUploadingAttachment = true);
     try {
-      final url = await ref.read(storageServiceProvider).uploadChatImage(
+      final url = await ref
+          .read(storageServiceProvider)
+          .uploadChatImage(
             userId: user.id,
             roomId: widget.roomId,
             filePath: picked.path,
           );
-      await ref.read(chatControllerProvider).sendMessage(
+      await ref
+          .read(chatControllerProvider)
+          .sendMessage(
             roomId: widget.roomId,
             text: t.chatPhotoMessage,
             type: 'image',
@@ -430,13 +449,15 @@ class _ChatSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color =
-        isDestructive ? theme.colorScheme.error : theme.colorScheme.primary;
+    final color = isDestructive
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
       leading: CircleAvatar(
         radius: 18,
         backgroundColor: color.withValues(alpha: 0.1),
@@ -552,8 +573,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isSending =
-        ref.watch(sendingMessageIdsProvider).contains(widget.message.id);
+    final isSending = ref
+        .watch(sendingMessageIdsProvider)
+        .contains(widget.message.id);
     final isDark = theme.brightness == Brightness.dark;
     final isLongMessage =
         widget.message.text.length > 42 || widget.message.text.contains('\n');
@@ -565,8 +587,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       child: InkWell(
         onTap: widget.selectionMode ? () => _toggleSelection(ref) : null,
         child: Row(
-          mainAxisAlignment:
-              widget.isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+          mainAxisAlignment: widget.isMe
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (widget.selectionMode) ...[
@@ -612,19 +635,24 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                         color: widget.isSelected
                             ? theme.colorScheme.primary.withValues(alpha: 0.1)
                             : (isRecipe
-                                ? Colors.transparent
-                                : (widget.isMe
-                                    ? (isDark
-                                        ? theme.colorScheme.primaryContainer
-                                            .withValues(
-                                            alpha: 0.8,
-                                          )
-                                        : theme.colorScheme.primaryContainer)
-                                    : (isDark
-                                        ? theme.colorScheme.surfaceContainerHighest
-                                            .withValues(alpha: 0.8)
-                                        : theme
-                                            .colorScheme.surfaceContainerHighest))),
+                                  ? Colors.transparent
+                                  : (widget.isMe
+                                        ? (isDark
+                                              ? theme
+                                                    .colorScheme
+                                                    .primaryContainer
+                                                    .withValues(alpha: 0.8)
+                                              : theme
+                                                    .colorScheme
+                                                    .primaryContainer)
+                                        : (isDark
+                                              ? theme
+                                                    .colorScheme
+                                                    .surfaceContainerHighest
+                                                    .withValues(alpha: 0.8)
+                                              : theme
+                                                    .colorScheme
+                                                    .surfaceContainerHighest))),
                         borderRadius: isRecipe
                             ? BorderRadius.circular(AppRadius.md)
                             : BorderRadius.only(
@@ -652,39 +680,43 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                   child: isRecipe
                       ? _MessageBody(message: widget.message)
                       : (isLongMessage
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _MessageBody(message: widget.message),
-                                const SizedBox(height: 3),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: _MessageMeta(
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _MessageBody(message: widget.message),
+                                  const SizedBox(height: 3),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: _MessageMeta(
+                                      time: _formatTime(
+                                        widget.message.timestamp,
+                                      ),
+                                      isMe: widget.isMe,
+                                      isRead: widget.message.isRead,
+                                      isSending: isSending,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Flexible(
+                                    child: _MessageBody(
+                                      message: widget.message,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _MessageMeta(
                                     time: _formatTime(widget.message.timestamp),
                                     isMe: widget.isMe,
                                     isRead: widget.message.isRead,
                                     isSending: isSending,
                                   ),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Flexible(
-                                  child: _MessageBody(message: widget.message),
-                                ),
-                                const SizedBox(width: 8),
-                                _MessageMeta(
-                                  time: _formatTime(widget.message.timestamp),
-                                  isMe: widget.isMe,
-                                  isRead: widget.message.isRead,
-                                  isSending: isSending,
-                                ),
-                              ],
-                            )),
+                                ],
+                              )),
                 ),
               ),
             ),
@@ -735,7 +767,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
               title: t.chatCopyMessage,
               onTap: () async {
                 Navigator.pop(menuContext);
-                await Clipboard.setData(ClipboardData(text: widget.message.text));
+                await Clipboard.setData(
+                  ClipboardData(text: widget.message.text),
+                );
                 messenger.showSnackBar(
                   SnackBar(content: Text(t.chatMessageCopied)),
                 );
@@ -764,8 +798,12 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
               isDestructive: true,
               onTap: () async {
                 Navigator.pop(menuContext);
-                await ref.read(chatControllerProvider).deleteMessage(
-                    roomId: widget.roomId, message: widget.message,);
+                await ref
+                    .read(chatControllerProvider)
+                    .deleteMessage(
+                      roomId: widget.roomId,
+                      message: widget.message,
+                    );
               },
             ),
             if (widget.isMe)
@@ -778,8 +816,12 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                   // For "Everyone", we delete it for real from Firestore.
                   // "Delete for Me" would usually just hide it locally (needs schema update).
                   // For now, Bumbu's current delete logic is "Everyone" if sent by me.
-                  await ref.read(chatControllerProvider).deleteMessage(
-                      roomId: widget.roomId, message: widget.message,);
+                  await ref
+                      .read(chatControllerProvider)
+                      .deleteMessage(
+                        roomId: widget.roomId,
+                        message: widget.message,
+                      );
                 },
               ),
           ],
@@ -823,8 +865,8 @@ class _MessageMeta extends StatelessWidget {
             isSending
                 ? CupertinoIcons.clock
                 : (isRead
-                    ? CupertinoIcons.check_mark_circled_solid
-                    : CupertinoIcons.check_mark),
+                      ? CupertinoIcons.check_mark_circled_solid
+                      : CupertinoIcons.check_mark),
             size: 12,
             color: isRead ? theme.colorScheme.primary : muted,
           ),
@@ -863,7 +905,10 @@ class _MessageBody extends ConsumerWidget {
           );
         },
         loading: () => const Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
           child: SizedBox(
             width: 220,
             height: 120,
@@ -872,10 +917,7 @@ class _MessageBody extends ConsumerWidget {
         ),
         error: (err, _) => Text(
           message.recipeTitle ?? message.text,
-          style: TextStyle(
-            color: theme.colorScheme.onSurface,
-            fontSize: 15,
-          ),
+          style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
         ),
       );
     }
@@ -940,7 +982,8 @@ class _SharedRecipeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
-    final imageUrl = overrideImageUrl ??
+    final imageUrl =
+        overrideImageUrl ??
         recipe.mainImageUrl ??
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : '');
     final hasImage = imageUrl.isNotEmpty;
@@ -952,10 +995,7 @@ class _SharedRecipeCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant,
-            width: 1,
-          ),
+          border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -1013,7 +1053,9 @@ class _SharedRecipeCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          recipe.servings == 1 ? t.servingCountOne : t.servingCountOther(recipe.servings),
+                          recipe.servings == 1
+                              ? t.servingCountOne
+                              : t.servingCountOther(recipe.servings),
                           style: AppTypography.footnote.copyWith(
                             color: AppColors.secondary,
                             fontWeight: FontWeight.w600,
@@ -1101,8 +1143,9 @@ class _MessageInput extends StatelessWidget {
                 decoration: InputDecoration(
                   fillColor: Colors.transparent,
                   hintText: t.chatMessageHint,
-                  hintStyle: AppTypography.subheadline
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  hintStyle: AppTypography.subheadline.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,

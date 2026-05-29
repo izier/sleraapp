@@ -68,21 +68,21 @@ class ChatPage extends ConsumerWidget {
                   : SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final room = rooms[index];
-                        final otherParticipantId =
-                            room.participantIds.firstWhere(
-                          (id) => id != currentUser?.id,
-                          orElse: () => '',
-                        );
+                        final otherParticipantId = room.participantIds
+                            .firstWhere(
+                              (id) => id != currentUser?.id,
+                              orElse: () => '',
+                            );
                         final otherParticipantName =
                             room.participantNames[otherParticipantId] ??
-                                'Unknown';
+                            'Unknown';
                         final otherAvatarAsync = ref.watch(
                           userProfileProvider(otherParticipantId),
                         );
 
                         final unreadCount =
                             ref.watch(unreadRoomCountProvider(room.id)).value ??
-                                0;
+                            0;
 
                         return Column(
                           children: [
@@ -99,7 +99,8 @@ class ChatPage extends ConsumerWidget {
                                     loading: () => CircleAvatar(
                                       radius: 28,
                                       backgroundColor: theme
-                                          .colorScheme.surfaceContainerHighest,
+                                          .colorScheme
+                                          .surfaceContainerHighest,
                                       child: const AppleLoadingIndicator(
                                         size: 16,
                                       ),
@@ -107,7 +108,8 @@ class ChatPage extends ConsumerWidget {
                                     error: (_, _) => CircleAvatar(
                                       radius: 28,
                                       backgroundColor: theme
-                                          .colorScheme.surfaceContainerHighest,
+                                          .colorScheme
+                                          .surfaceContainerHighest,
                                       child: Text(
                                         otherParticipantName.isNotEmpty
                                             ? otherParticipantName[0]
@@ -141,8 +143,8 @@ class ChatPage extends ConsumerWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.titleMedium
                                                 ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
@@ -152,12 +154,13 @@ class ChatPage extends ConsumerWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.bodyMedium
                                                 ?.copyWith(
-                                              color: theme
-                                                  .colorScheme.onSurfaceVariant,
-                                              fontWeight: unreadCount > 0
-                                                  ? FontWeight.bold
-                                                  : null,
-                                            ),
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                  fontWeight: unreadCount > 0
+                                                      ? FontWeight.bold
+                                                      : null,
+                                                ),
                                           ),
                                         ],
                                       ),
@@ -180,7 +183,7 @@ class ChatPage extends ConsumerWidget {
                               ),
                           ],
                         );
-                      }, childCount: rooms.length,),
+                      }, childCount: rooms.length),
                     ),
             ),
             loading: () => const SliverFillRemaining(

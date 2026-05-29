@@ -90,8 +90,10 @@ class RecipeEditorBody extends StatelessWidget {
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeTitleHint,
               hintStyle: AppTypography.title2Emphasized.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant
-                      .withValues(alpha: 0.5),),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.5,
+                ),
+              ),
             ),
             validator: (value) => value == null || value.trim().isEmpty
                 ? t.errorEmptyTitle
@@ -106,8 +108,9 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.description,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.descriptionHint,
-              hintStyle: AppTypography.subheadline
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              hintStyle: AppTypography.subheadline.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -130,7 +133,10 @@ class RecipeEditorBody extends StatelessWidget {
                           if (v == null) return;
                           if (v == -1) {
                             _showCustomServingsDialog(
-                                context, servings, onServingsChanged,);
+                              context,
+                              servings,
+                              onServingsChanged,
+                            );
                           } else {
                             onServingsChanged(v);
                           }
@@ -143,9 +149,12 @@ class RecipeEditorBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.portionSize,
-                        style: AppTypography.footnote.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,),),
+                    Text(
+                      t.portionSize,
+                      style: AppTypography.footnote.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: portionSizeController,
@@ -153,9 +162,12 @@ class RecipeEditorBody extends StatelessWidget {
                       decoration: InputDecoration(
                         hintText: t.portionSizeHint,
                         hintStyle: AppTypography.subheadline.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,),
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 12,),
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -172,8 +184,9 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.recipeNotes,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeNotesHint,
-              hintStyle: AppTypography.subheadline
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              hintStyle: AppTypography.subheadline.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -221,7 +234,10 @@ class RecipeEditorBody extends StatelessWidget {
   }
 
   void _showCustomServingsDialog(
-      BuildContext context, int current, ValueChanged<int> onChanged,) {
+    BuildContext context,
+    int current,
+    ValueChanged<int> onChanged,
+  ) {
     final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: current.toString());
     showDialog(
@@ -236,7 +252,9 @@ class RecipeEditorBody extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context), child: Text(t.cancel),),
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () {
               final val = int.tryParse(controller.text);
@@ -320,8 +338,9 @@ class _ImagePickerSection extends StatelessWidget {
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.3),
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: theme.colorScheme.outlineVariant,
@@ -378,12 +397,18 @@ class _TagsSection extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.xs,
           children: [
-            ...tags.asMap().entries.map((entry) => InputChip(
-                  label: Text(entry.value, style: AppTypography.footnote),
-                  onDeleted: () => onRemove(entry.key),
-                  deleteIconColor: theme.colorScheme.error,
-                  visualDensity: VisualDensity.compact,
-                ),),
+            ...tags.asMap().entries.map((entry) {
+              final tag = entry.value;
+              final capitalized = tag.isEmpty
+                  ? tag
+                  : tag[0].toUpperCase() + tag.substring(1);
+              return InputChip(
+                label: Text(capitalized, style: AppTypography.footnote),
+                onDeleted: () => onRemove(entry.key),
+                deleteIconColor: theme.colorScheme.error,
+                visualDensity: VisualDensity.compact,
+              );
+            }),
             ActionChip(
               avatar: const Icon(CupertinoIcons.add, size: 14),
               label: Text(t.addTag, style: AppTypography.footnote),

@@ -82,7 +82,8 @@ class _VariationSelectionSheetState
           onChanged: (v) => setState(() => _query = v),
           elevation: const WidgetStatePropertyAll(0),
           backgroundColor: WidgetStatePropertyAll(
-              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),),
+            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         _VariationTile(
@@ -99,8 +100,9 @@ class _VariationSelectionSheetState
         // AI Generation Section
         Text(
           t.generateNewWithAi,
-          style:
-              AppTypography.headline.copyWith(color: theme.colorScheme.primary),
+          style: AppTypography.headline.copyWith(
+            color: theme.colorScheme.primary,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
@@ -108,25 +110,29 @@ class _VariationSelectionSheetState
           runSpacing: AppSpacing.sm,
           children: [
             _AiQuickAction(
-                label: t.halalVersion,
-                icon: CupertinoIcons.sparkles,
-                color: AppColors.success,
-                onTap: () => widget.onGenerate?.call('Halal'),),
+              label: t.halalVersion,
+              icon: CupertinoIcons.sparkles,
+              color: AppColors.success,
+              onTap: () => widget.onGenerate?.call('Halal'),
+            ),
             _AiQuickAction(
-                label: t.veganVersion,
-                icon: CupertinoIcons.leaf_arrow_circlepath,
-                color: AppColors.success,
-                onTap: () => widget.onGenerate?.call('Vegan'),),
+              label: t.veganVersion,
+              icon: CupertinoIcons.leaf_arrow_circlepath,
+              color: AppColors.success,
+              onTap: () => widget.onGenerate?.call('Vegan'),
+            ),
             _AiQuickAction(
-                label: t.lowerCalorie,
-                icon: CupertinoIcons.heart_circle,
-                color: AppColors.error,
-                onTap: () => widget.onGenerate?.call('Low calorie'),),
+              label: t.lowerCalorie,
+              icon: CupertinoIcons.heart_circle,
+              color: AppColors.error,
+              onTap: () => widget.onGenerate?.call('Low calorie'),
+            ),
             _AiQuickAction(
-                label: t.budgetFriendly,
-                icon: CupertinoIcons.money_dollar_circle,
-                color: AppColors.secondary,
-                onTap: () => widget.onGenerate?.call('Budget'),),
+              label: t.budgetFriendly,
+              icon: CupertinoIcons.money_dollar_circle,
+              color: AppColors.secondary,
+              onTap: () => widget.onGenerate?.call('Budget'),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -135,13 +141,17 @@ class _VariationSelectionSheetState
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.enterCustomGoal,
-            hintStyle: AppTypography.subheadline
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
             suffixIcon: IconButton(
               onPressed: () {
                 if (_customGoalController.text.isNotEmpty) {
@@ -158,16 +168,28 @@ class _VariationSelectionSheetState
 
         if (filtered.isEmpty && _query.isNotEmpty)
           Center(
-              child: Text(t.noRecipesFound, style: AppTypography.subheadline),)
-        else if (filtered.isNotEmpty)
-          ...filtered.map((v) => _VariationTile(
-                title: v.title,
-                description: v.description,
-                onTap: () {
-                  widget.onSelected(v);
-                  Navigator.pop(context);
-                },
-              ),),
+            child: Text(t.noRecipesFound, style: AppTypography.subheadline),
+          )
+        else if (filtered.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            t.cachedVariations,
+            style: AppTypography.headline.copyWith(
+              color: theme.colorScheme.secondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ...filtered.map(
+            (v) => _VariationTile(
+              title: v.title,
+              description: v.description,
+              onTap: () {
+                widget.onSelected(v);
+                Navigator.pop(context);
+              },
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.huge),
       ],
     );
@@ -175,11 +197,12 @@ class _VariationSelectionSheetState
 }
 
 class _AiQuickAction extends StatelessWidget {
-  const _AiQuickAction(
-      {required this.label,
-      required this.icon,
-      required this.color,
-      required this.onTap,});
+  const _AiQuickAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
   final String label;
   final IconData icon;
   final Color color;
@@ -243,16 +266,14 @@ class _VariationTile extends StatelessWidget {
                 ? theme.colorScheme.primary
                 : theme.colorScheme.secondary,
           ),
-          title: Text(
-            title,
-            style: AppTypography.subheadlineEmphasized,
-          ),
+          title: Text(title, style: AppTypography.subheadlineEmphasized),
           subtitle: Text(
             description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.footnote
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: AppTypography.footnote.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           onTap: onTap,
         ),

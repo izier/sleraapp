@@ -8,8 +8,8 @@ class PantryRepositoryImpl implements PantryRepository {
   PantryRepositoryImpl({
     required PantryRemoteDataSource remote,
     required PantryLocalDataSource local,
-  })  : _remote = remote,
-        _local = local;
+  }) : _remote = remote,
+       _local = local;
 
   final PantryRemoteDataSource _remote;
   final PantryLocalDataSource _local;
@@ -35,6 +35,9 @@ class PantryRepositoryImpl implements PantryRepository {
     required PantryQuickDraft draft,
     double? price,
     String? currency,
+    String? city,
+    String? district,
+    String? subdistrict,
   }) {
     return _remote.appendSmartParseAdd(
       userId: userId,
@@ -43,6 +46,9 @@ class PantryRepositoryImpl implements PantryRepository {
       draft: draft,
       price: price,
       currency: currency,
+      city: city,
+      district: district,
+      subdistrict: subdistrict,
     );
   }
 
@@ -60,12 +66,18 @@ class PantryRepositoryImpl implements PantryRepository {
   }
 
   @override
-  Future<void> deleteLine({required String householdId, required String lineId}) {
+  Future<void> deleteLine({
+    required String householdId,
+    required String lineId,
+  }) {
     return _remote.deleteLine(householdId, lineId);
   }
 
   @override
-  Future<void> updateLine({required String householdId, required PantryLine line}) {
+  Future<void> updateLine({
+    required String householdId,
+    required PantryLine line,
+  }) {
     return _remote.updateLine(householdId, line);
   }
 }

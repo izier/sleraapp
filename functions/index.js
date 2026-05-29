@@ -1,4 +1,11 @@
 const {onRequest} = require("firebase-functions/v2/https");
+const {
+  onDocumentCreated,
+  onDocumentDeleted,
+} = require("firebase-functions/v2/firestore");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {getAuth} = require("firebase-admin/auth");
+const {initializeApp} = require("firebase-admin/app");
 const logger = require("firebase-functions/logger");
 const {defineSecret} = require("firebase-functions/params");
 
@@ -14,6 +21,9 @@ const os = require("os");
 const {YoutubeTranscript} = require("youtube-transcript");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
+
+initializeApp();
+const db = getFirestore();
 
 const MODEL_NAME = "gemini-2.5-flash";
 const INSUFFICIENT_REASON =
@@ -1012,3 +1022,852 @@ exports.scrapevideometadata = onRequest(
       }
     },
 );
+
+/**
+ * SOCIAL COUNTERS & NOTIFICATIONS
+ */
+
+const NOTIFICATION_TYPE = {
+  SYSTEM: "system",
+  SOCIAL: "social",
+  CHAT: "chat",
+};
+
+const USERNAME_LOOKUP_REGION = "asia-southeast2";
+const AI_CREDIT_REGION = "asia-southeast2";
+
+const AI_TIERS = {
+  free: {
+    monthlyCredits: 10,
+    dailyGuardrail: 3,
+    maxAccounts: 1,
+    maxKitchens: 1,
+    isPooled: false,
+  },
+  plus: {
+    monthlyCredits: 180,
+    dailyGuardrail: 20,
+    maxAccounts: 2,
+    maxKitchens: 1,
+    isPooled: true,
+  },
+  pro: {
+    monthlyCredits: 600,
+    dailyGuardrail: 50,
+    maxAccounts: 6,
+    maxKitchens: 2,
+    isPooled: true,
+  },
+};
+
+const AI_ACTION_COSTS = {
+  recipe_text_import: 1,
+  recipe_web_import: 1,
+  recipe_video_import: 3,
+  receipt_ocr: 1,
+  recipe_adaptation: 1,
+  recipe_translation: 1,
+  recipe_price_estimate: 1,
+  pantry_meal_suggestion: 1,
+};
+
+/**
+ * @param {*} value Raw value.
+ * @param {number} maxSize Maximum returned string length.
+ * @return {string}
+ */
+function safeString(value, maxSize = 200) {
+  return String(value || "").trim().substring(0, maxSize);
+}
+
+/**
+ * @param {*} value Raw value.
+ * @return {string}
+ */
+function normalizedIdPart(value) {
+  return safeString(value, 120)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+}
+
+/**
+ * @param {Object} params Price contribution location parts.
+ * @return {string}
+ */
+function ingredientPriceDocId({ingredientId, region, city}) {
+  const base = [
+    normalizedIdPart(ingredientId),
+    normalizedIdPart(region),
+  ].filter(Boolean);
+
+  const cleanCity = normalizedIdPart(city);
+  if (cleanCity) base.push(cleanCity);
+
+  return base.join("_");
+}
+
+/**
+ * @param {string=} tier Raw tier value.
+ * @return {string}
+ */
+function normalizedSubscriptionTier(tier) {
+  const normalized = safeString(tier, 20).toLowerCase();
+  return AI_TIERS[normalized] ? normalized : "free";
+}
+
+/**
+ * @param {Date} date Current date.
+ * @return {string}
+ */
+function aiCreditPeriodId(date) {
+  return date.toISOString().substring(0, 7);
+}
+
+/**
+ * @param {Date} date Current date.
+ * @return {string}
+ */
+function aiCreditDayId(date) {
+  return date.toISOString().substring(0, 10);
+}
+
+/**
+ * @param {Object} req HTTP request.
+ * @return {Promise<Object|null>}
+ */
+async function verifyRequestUser(req) {
+  const header = req.get("authorization") || "";
+  const match = header.match(/^Bearer (.+)$/i);
+  if (!match) return null;
+
+  try {
+    return await getAuth().verifyIdToken(match[1]);
+  } catch (error) {
+    logger.warn("Failed to verify ID token", {message: error.message});
+    return null;
+  }
+}
+
+/**
+ * @param {string} uid User id.
+ * @return {Promise<Object>}
+ */
+async function resolveAiCreditAccount(uid) {
+  const userDoc = await db.collection("users").doc(uid).get();
+  const userData = userDoc.data() || {};
+  const tier = normalizedSubscriptionTier(userData.subscriptionTier || userData.tier);
+  const entitlement = AI_TIERS[tier];
+
+  if (entitlement.isPooled) {
+    const householdId = safeString(userData.currentHouseholdId, 128);
+    if (householdId) {
+      const householdDoc = await db.collection("households").doc(householdId).get();
+      const householdData = householdDoc.data() || {};
+      const memberIds = Array.isArray(householdData.memberIds) ? householdData.memberIds : [];
+      if (householdDoc.exists && memberIds.includes(uid)) {
+        return {
+          accountId: `household_${householdId}`,
+          ownerType: "household",
+          ownerId: householdId,
+          tier,
+          entitlement,
+        };
+      }
+    }
+  }
+
+  return {
+    accountId: `user_${uid}`,
+    ownerType: "user",
+    ownerId: uid,
+    tier: "free",
+    entitlement: AI_TIERS.free,
+  };
+}
+
+/**
+ * @param {string} uid User id.
+ * @param {Object} account Account document data.
+ * @return {Promise<boolean>}
+ */
+async function canAccessAiCreditAccount(uid, account) {
+  if (!account) return false;
+  if (account.ownerType === "user") return account.ownerId === uid;
+  if (account.ownerType !== "household") return false;
+
+  const householdId = safeString(account.ownerId, 128);
+  if (!householdId) return false;
+
+  const householdDoc = await db.collection("households").doc(householdId).get();
+  const household = householdDoc.data() || {};
+  const memberIds = Array.isArray(household.memberIds) ? household.memberIds : [];
+  return householdDoc.exists && memberIds.includes(uid);
+}
+
+/**
+ * @param {Object} params Reward event fields.
+ * @return {Promise<void>}
+ */
+async function createPendingRewardEvent({userId, type, sourceId, points, metadata}) {
+  if (!userId) return;
+  await db.collection("reward_events").add({
+    userId,
+    type,
+    sourceId,
+    points,
+    status: "pending_validation",
+    metadata: metadata || {},
+    createdAt: FieldValue.serverTimestamp(),
+  });
+}
+
+/**
+ * Creates a notification for a user.
+ */
+async function createNotification({userId, title, body, type, metadata}) {
+  if (!userId) return;
+  try {
+    await db.collection("notifications").add({
+      userId,
+      title,
+      body,
+      type: type || NOTIFICATION_TYPE.SYSTEM,
+      timestamp: FieldValue.serverTimestamp(),
+      isRead: false,
+      metadata: metadata || {},
+    });
+  } catch (error) {
+    logger.error("Failed to create notification", {error: error.message, userId});
+  }
+}
+
+exports.resolveusername = onRequest(
+    {
+      cors: true,
+      region: USERNAME_LOOKUP_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const username = safeString(req.body && req.body.username, 50)
+          .toLowerCase();
+
+      if (!username || username.includes("@") || username.length < 3) {
+        return res.status(400).json({error: "invalid-username"});
+      }
+
+      const snapshot = await db
+          .collection("users")
+          .where("username", "==", username)
+          .limit(1)
+          .get();
+
+      if (snapshot.empty) {
+        return res.status(404).json({error: "username-not-found"});
+      }
+
+      const email = safeString(snapshot.docs[0].data().email, 320);
+      if (!email.includes("@")) {
+        return res.status(404).json({error: "email-not-found"});
+      }
+
+      return res.status(200).json({email});
+    },
+);
+
+exports.spendaicredit = onRequest(
+    {
+      cors: true,
+      region: AI_CREDIT_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({
+          allowed: false,
+          reason: "unauthenticated",
+        });
+      }
+
+      const action = safeString(req.body && req.body.action, 80);
+      const cost = AI_ACTION_COSTS[action];
+      if (!cost) {
+        return res.status(400).json({
+          allowed: false,
+          reason: "invalid_action",
+        });
+      }
+
+      const now = new Date();
+      const periodId = aiCreditPeriodId(now);
+      const dayId = aiCreditDayId(now);
+      const account = await resolveAiCreditAccount(decoded.uid);
+      const accountRef = db.collection("ai_credit_accounts").doc(account.accountId);
+      const periodRef = accountRef.collection("periods").doc(periodId);
+      const sourceId = safeString(req.body && req.body.sourceId, 240);
+
+      const result = await db.runTransaction(async (transaction) => {
+        const periodSnapshot = await transaction.get(periodRef);
+        const period = periodSnapshot.exists ? periodSnapshot.data() : {};
+
+        let monthlyUsed = Number(period.monthlyUsed || 0);
+        let dailyUsed = Number(period.dailyUsed || 0);
+        const sameGrant = periodSnapshot.exists &&
+          period.tier === account.tier &&
+          Number(period.monthlyGranted || 0) === account.entitlement.monthlyCredits;
+
+        if (!sameGrant) {
+          monthlyUsed = 0;
+          dailyUsed = 0;
+        } else if (period.dailyDate !== dayId) {
+          dailyUsed = 0;
+        }
+
+        const remainingMonthly = account.entitlement.monthlyCredits - monthlyUsed;
+        const remainingDaily = account.entitlement.dailyGuardrail - dailyUsed;
+        const accountPayload = {
+          ownerType: account.ownerType,
+          ownerId: account.ownerId,
+          tier: account.tier,
+          monthlyCredits: account.entitlement.monthlyCredits,
+          dailyGuardrail: account.entitlement.dailyGuardrail,
+          maxAccounts: account.entitlement.maxAccounts,
+          maxKitchens: account.entitlement.maxKitchens,
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        const periodPayload = {
+          tier: account.tier,
+          monthlyGranted: account.entitlement.monthlyCredits,
+          monthlyUsed,
+          dailyGuardrail: account.entitlement.dailyGuardrail,
+          dailyUsed,
+          dailyDate: dayId,
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+
+        if (!periodSnapshot.exists || !sameGrant) {
+          periodPayload.createdAt = FieldValue.serverTimestamp();
+        }
+
+        transaction.set(accountRef, accountPayload, {merge: true});
+        transaction.set(periodRef, periodPayload, {merge: true});
+
+        if (remainingMonthly < cost) {
+          return {
+            allowed: false,
+            reason: "insufficient_credits",
+            cost,
+            remainingMonthly,
+            remainingDaily,
+            accountId: account.accountId,
+            periodId,
+          };
+        }
+
+        if (remainingDaily < cost) {
+          return {
+            allowed: false,
+            reason: "daily_guardrail",
+            cost,
+            remainingMonthly,
+            remainingDaily,
+            accountId: account.accountId,
+            periodId,
+          };
+        }
+
+        const ledgerRef = periodRef.collection("ledger").doc();
+        transaction.set(periodRef, {
+          monthlyUsed: monthlyUsed + cost,
+          dailyUsed: dailyUsed + cost,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+        transaction.set(ledgerRef, {
+          userId: decoded.uid,
+          action,
+          cost,
+          sourceId,
+          dayId,
+          status: "spent",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
+        return {
+          allowed: true,
+          accountId: account.accountId,
+          periodId,
+          ledgerId: ledgerRef.id,
+          action,
+          cost,
+          remainingMonthly: remainingMonthly - cost,
+          remainingDaily: remainingDaily - cost,
+        };
+      });
+
+      return res.status(200).json(result);
+    },
+);
+
+exports.refundaicredit = onRequest(
+    {
+      cors: true,
+      region: AI_CREDIT_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({refunded: false, reason: "unauthenticated"});
+      }
+
+      const accountId = safeString(req.body && req.body.accountId, 180);
+      const periodId = safeString(req.body && req.body.periodId, 20);
+      const ledgerId = safeString(req.body && req.body.ledgerId, 180);
+      if (!accountId || !periodId || !ledgerId) {
+        return res.status(400).json({refunded: false, reason: "invalid_request"});
+      }
+
+      const accountRef = db.collection("ai_credit_accounts").doc(accountId);
+      const accountSnapshot = await accountRef.get();
+      const account = accountSnapshot.data();
+      if (!accountSnapshot.exists || !(await canAccessAiCreditAccount(decoded.uid, account))) {
+        return res.status(403).json({refunded: false, reason: "forbidden"});
+      }
+
+      const periodRef = accountRef.collection("periods").doc(periodId);
+      const ledgerRef = periodRef.collection("ledger").doc(ledgerId);
+      const result = await db.runTransaction(async (transaction) => {
+        const ledgerSnapshot = await transaction.get(ledgerRef);
+        if (!ledgerSnapshot.exists) return {refunded: false, reason: "not_found"};
+
+        const ledger = ledgerSnapshot.data() || {};
+        if (ledger.userId !== decoded.uid || ledger.status === "refunded") {
+          return {refunded: ledger.status === "refunded"};
+        }
+
+        const cost = Number(ledger.cost || 0);
+        if (!Number.isFinite(cost) || cost <= 0) {
+          return {refunded: false, reason: "invalid_cost"};
+        }
+
+        const periodSnapshot = await transaction.get(periodRef);
+        const period = periodSnapshot.data() || {};
+        const nextMonthlyUsed = Math.max(0, Number(period.monthlyUsed || 0) - cost);
+        const sameDay = period.dailyDate === ledger.dayId;
+        const nextDailyUsed = sameDay ? Math.max(0, Number(period.dailyUsed || 0) - cost) : period.dailyUsed || 0;
+
+        transaction.set(periodRef, {
+          monthlyUsed: nextMonthlyUsed,
+          dailyUsed: nextDailyUsed,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+        transaction.update(ledgerRef, {
+          status: "refunded",
+          refundedAt: FieldValue.serverTimestamp(),
+        });
+
+        return {refunded: true};
+      });
+
+      return res.status(200).json(result);
+    },
+);
+
+exports.onFollowCreated = onDocumentCreated(
+    "follows/{followId}",
+    async (event) => {
+      const data = event.data && event.data.data();
+      if (!data) return;
+
+      const followerId = safeString(data.followerId, 128);
+      const followingId = safeString(data.followingId, 128);
+      if (!followerId || !followingId || followerId === followingId) return;
+
+      const followerDoc = await db
+          .collection("users_public")
+          .doc(followerId)
+          .get();
+      const follower = followerDoc.data() || {};
+      const followerName =
+        safeString(follower.displayName, 80) ||
+        safeString(follower.username, 50) ||
+        "Someone";
+      const followerAvatarUrl = safeString(follower.avatarUrl, 1000);
+
+      await createNotification({
+        userId: followingId,
+        title: "New Follower!",
+        body: `${followerName} started following you.`,
+        type: NOTIFICATION_TYPE.SYSTEM,
+        metadata: {
+          userId: followerId,
+          followerId,
+          actorId: followerId,
+          actorName: followerName,
+          avatarUrl: followerAvatarUrl,
+        },
+      });
+    },
+);
+
+exports.onChatMessageCreated = onDocumentCreated(
+    "chat_rooms/{roomId}/messages/{messageId}",
+    async (event) => {
+      const data = event.data && event.data.data();
+      if (!data) return;
+
+      const {roomId, messageId} = event.params;
+      const senderId = safeString(data.senderId, 128);
+      if (!senderId) return;
+
+      const roomDoc = await db.collection("chat_rooms").doc(roomId).get();
+      const room = roomDoc.data() || {};
+      const participants = Array.isArray(room.participantIds) ?
+        room.participantIds.map((id) => safeString(id, 128)) :
+        [];
+
+      const recipients = participants.filter((id) => id && id !== senderId);
+      if (recipients.length === 0) return;
+
+      const senderDoc = await db
+          .collection("users_public")
+          .doc(senderId)
+          .get();
+      const sender = senderDoc.data() || {};
+      const senderName =
+        safeString(sender.displayName, 80) ||
+        safeString(sender.username, 50) ||
+        "Someone";
+      const senderAvatarUrl = safeString(sender.avatarUrl, 1000);
+
+      const body = safeString(data.text, 500) ||
+        (data.type === "image" ? "Photo" : "New message");
+
+      await Promise.all(
+          recipients.map((recipientId) => createNotification({
+            userId: recipientId,
+            title: `New message from ${senderName}`,
+            body,
+            type: NOTIFICATION_TYPE.CHAT,
+            metadata: {
+              roomId,
+              messageId,
+              senderId,
+              senderName,
+              otherParticipantId: senderId,
+              avatarUrl: senderAvatarUrl,
+            },
+          })),
+      );
+    },
+);
+
+exports.onProductMappingContributionCreated = onDocumentCreated(
+    "product_mapping_contributions/{contributionId}",
+    async (event) => {
+      const data = event.data && event.data.data();
+      if (!data) return;
+
+      const productId = normalizedIdPart(data.productId || data.name);
+      const name = safeString(data.name, 160).toLowerCase();
+      const ingredientId = normalizedIdPart(data.ingredientId);
+
+      if (!productId || !name || !ingredientId) return;
+
+      await db.collection("products").doc(productId).set({
+        name,
+        ingredientId,
+        aliases: FieldValue.arrayUnion(name),
+        contributorCount: FieldValue.increment(1),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, {merge: true});
+
+      await createPendingRewardEvent({
+        userId: safeString(data.userId, 128),
+        type: "product_mapping",
+        sourceId: event.params.contributionId,
+        points: 25,
+        metadata: {
+          productId,
+          ingredientId,
+        },
+      });
+    },
+);
+
+exports.onIngredientPriceContributionCreated = onDocumentCreated(
+    "ingredient_price_contributions/{contributionId}",
+    async (event) => {
+      const data = event.data && event.data.data();
+      if (!data) return;
+
+      const ingredientId = normalizedIdPart(data.ingredientId);
+      const ingredient = safeString(data.ingredient, 160);
+      const region = safeString(data.region, 80) || "Indonesia";
+      const city = safeString(data.city, 80);
+      const unit = safeString(data.unit, 40) || "pcs";
+      const currency = safeString(data.currency, 10) || "IDR";
+      const price = Number(data.price);
+
+      if (!ingredientId || !ingredient || !Number.isFinite(price) ||
+        price <= 0) {
+        return;
+      }
+
+      const docId = ingredientPriceDocId({ingredientId, region, city});
+      if (!docId) return;
+
+      const ref = db.collection("ingredient_prices").doc(docId);
+
+      await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const current = snapshot.exists ? snapshot.data() : {};
+        const sampleCount = Number(current.sampleCount || 0);
+        const currentPrice = Number(current.price || 0);
+        const nextSampleCount = sampleCount + 1;
+        const nextPrice =
+          ((currentPrice * sampleCount) + price) / nextSampleCount;
+
+        transaction.set(ref, {
+          ingredientId,
+          ingredient,
+          region,
+          city,
+          price: nextPrice,
+          unit,
+          currency,
+          sampleCount: nextSampleCount,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+      });
+
+      await createPendingRewardEvent({
+        userId: safeString(data.userId, 128),
+        type: "ingredient_price",
+        sourceId: event.params.contributionId,
+        points: 10,
+        metadata: {
+          ingredientId,
+          region,
+          city,
+        },
+      });
+    },
+);
+
+// LIKES
+exports.onRecipeLikeCreated = onDocumentCreated("recipes/{recipeId}/likes/{userId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  const recipeRef = db.collection("recipes").doc(recipeId);
+
+  await recipeRef.update({
+    likesCount: FieldValue.increment(1),
+    [`likes.${userId}`]: true,
+  });
+
+  // Notify author
+  const recipeDoc = await recipeRef.get();
+  const recipe = recipeDoc.data() || {};
+  const authorId = recipe.authorId;
+  const recipeTitle = recipe.title || "your recipe";
+
+  if (authorId && authorId !== userId) {
+    const userDoc = await db.collection("users_public").doc(userId).get();
+    const user = userDoc.data() || {};
+    const userName = user.displayName || user.username || "Someone";
+    const avatarUrl = safeString(user.avatarUrl, 1000);
+
+    await createNotification({
+      userId: authorId,
+      title: "New Like!",
+      body: `${userName} liked ${recipeTitle}`,
+      type: NOTIFICATION_TYPE.SYSTEM,
+      metadata: {
+        recipeId,
+        userId,
+        likerId: userId,
+        actorName: userName,
+        avatarUrl,
+      },
+    });
+  }
+});
+
+exports.onRecipeLikeDeleted = onDocumentDeleted("recipes/{recipeId}/likes/{userId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    likesCount: FieldValue.increment(-1),
+    [`likes.${userId}`]: FieldValue.delete(),
+  });
+});
+
+// SAVES
+exports.onRecipeSaveCreated = onDocumentCreated("users/{userId}/saved_recipes/{recipeId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    [`saves.${userId}`]: true,
+    savesCount: FieldValue.increment(1),
+  });
+});
+
+exports.onRecipeSaveDeleted = onDocumentDeleted("users/{userId}/saved_recipes/{recipeId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    [`saves.${userId}`]: FieldValue.delete(),
+    savesCount: FieldValue.increment(-1),
+  });
+});
+
+// PLANS
+exports.onRecipePlanCreated = onDocumentCreated("users/{userId}/cooking_plans/{recipeId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    [`plans.${userId}`]: true,
+    plansCount: FieldValue.increment(1),
+  });
+});
+
+exports.onRecipePlanDeleted = onDocumentDeleted("users/{userId}/cooking_plans/{recipeId}", async (event) => {
+  const {recipeId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    [`plans.${userId}`]: FieldValue.delete(),
+    plansCount: FieldValue.increment(-1),
+  });
+});
+
+// COMMENTS
+exports.onRecipeCommentCreated = onDocumentCreated("recipes/{recipeId}/comments/{commentId}", async (event) => {
+  const {recipeId} = event.params;
+  const {userId} = event.data.data();
+  const recipeRef = db.collection("recipes").doc(recipeId);
+
+  await recipeRef.update({
+    commentsCount: FieldValue.increment(1),
+  });
+
+  // Notify author
+  const recipeDoc = await recipeRef.get();
+  const recipe = recipeDoc.data() || {};
+  const authorId = recipe.authorId;
+  const recipeTitle = recipe.title || "your recipe";
+
+  if (authorId && authorId !== userId) {
+    const userDoc = await db.collection("users_public").doc(userId).get();
+    const user = userDoc.data() || {};
+    const userName = user.displayName || user.username || "Someone";
+    const avatarUrl = safeString(user.avatarUrl, 1000);
+
+    await createNotification({
+      userId: authorId,
+      title: "New Comment!",
+      body: `${userName} commented on ${recipeTitle}`,
+      type: NOTIFICATION_TYPE.SYSTEM,
+      metadata: {
+        recipeId,
+        commentId: event.params.commentId,
+        userId,
+        actorName: userName,
+        avatarUrl,
+      },
+    });
+  }
+});
+
+exports.onRecipeCommentDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{commentId}", async (event) => {
+  const {recipeId} = event.params;
+  await db.collection("recipes").doc(recipeId).update({
+    commentsCount: FieldValue.increment(-1),
+  });
+});
+
+// REPLIES
+exports.onRecipeReplyCreated = onDocumentCreated("recipes/{recipeId}/comments/{commentId}/replies/{replyId}", async (event) => {
+  const {recipeId, commentId} = event.params;
+  const {userId} = event.data.data();
+  const commentRef = db.collection("recipes").doc(recipeId).collection("comments").doc(commentId);
+
+  await commentRef.update({
+    replyCount: FieldValue.increment(1),
+  });
+
+  // Notify original commenter
+  const commentDoc = await commentRef.get();
+  const comment = commentDoc.data() || {};
+  const recipientId = comment.userId;
+
+  if (recipientId && recipientId !== userId) {
+    const userDoc = await db.collection("users_public").doc(userId).get();
+    const user = userDoc.data() || {};
+    const userName = user.displayName || user.username || "Someone";
+    const avatarUrl = safeString(user.avatarUrl, 1000);
+
+    await createNotification({
+      userId: recipientId,
+      title: "New Reply!",
+      body: `${userName} replied to your comment`,
+      type: NOTIFICATION_TYPE.SYSTEM,
+      metadata: {
+        recipeId,
+        commentId,
+        replyId: event.params.replyId,
+        userId,
+        actorName: userName,
+        avatarUrl,
+      },
+    });
+  }
+});
+
+exports.onRecipeReplyDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{commentId}/replies/{replyId}", async (event) => {
+  const {recipeId, commentId} = event.params;
+  await db.collection("recipes").doc(recipeId).collection("comments").doc(commentId).update({
+    replyCount: FieldValue.increment(-1),
+  });
+});
+
+// COMMENT LIKES
+exports.onCommentLikeCreated = onDocumentCreated("recipes/{recipeId}/comments/{commentId}/likes/{userId}", async (event) => {
+  const {recipeId, commentId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).collection("comments").doc(commentId).update({
+    likesCount: FieldValue.increment(1),
+    [`likes.${userId}`]: true,
+  });
+});
+
+exports.onCommentLikeDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{commentId}/likes/{userId}", async (event) => {
+  const {recipeId, commentId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).collection("comments").doc(commentId).update({
+    likesCount: FieldValue.increment(-1),
+    [`likes.${userId}`]: FieldValue.delete(),
+  });
+});
+
+// REPLY LIKES
+exports.onReplyLikeCreated = onDocumentCreated("recipes/{recipeId}/comments/{commentId}/replies/{replyId}/likes/{userId}", async (event) => {
+  const {recipeId, commentId, replyId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).collection("comments").doc(commentId).collection("replies").doc(replyId).update({
+    likesCount: FieldValue.increment(1),
+    [`likes.${userId}`]: true,
+  });
+});
+
+exports.onReplyLikeDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{commentId}/replies/{replyId}/likes/{userId}", async (event) => {
+  const {recipeId, commentId, replyId, userId} = event.params;
+  await db.collection("recipes").doc(recipeId).collection("comments").doc(commentId).collection("replies").doc(replyId).update({
+    likesCount: FieldValue.increment(-1),
+    [`likes.${userId}`]: FieldValue.delete(),
+  });
+});

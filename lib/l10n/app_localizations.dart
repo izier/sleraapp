@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,17 +84,18 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id')
+    Locale('id'),
   ];
 
   /// No description provided for @appName.
@@ -1391,6 +1394,12 @@ abstract class AppLocalizations {
   /// **'Might be in stock ({amount})'**
   String pantryUnsureSubtitle(Object amount);
 
+  /// No description provided for @pantryExpiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring soon'**
+  String get pantryExpiringSoon;
+
   /// No description provided for @pantryShelfLifeDays.
   ///
   /// In en, this message translates to:
@@ -1402,6 +1411,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'e.g. 7'**
   String get pantryShelfLifeHint;
+
+  /// No description provided for @requiredHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Required Hardware'**
+  String get requiredHardware;
+
+  /// No description provided for @missingHardwareWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'You are missing some required hardware: {hardware}'**
+  String missingHardwareWarning(Object hardware);
 
   /// No description provided for @pantryGroupBy.
   ///
@@ -2153,6 +2174,24 @@ abstract class AppLocalizations {
   /// **'Tap to view'**
   String get tapToView;
 
+  /// No description provided for @cookingDeductionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Ingredients Used'**
+  String get cookingDeductionTitle;
+
+  /// No description provided for @cookingDeductionMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust what you actually used to keep your pantry accurate.'**
+  String get cookingDeductionMessage;
+
+  /// No description provided for @cookingDeductionUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get cookingDeductionUsed;
+
   /// No description provided for @groupByRecipe.
   ///
   /// In en, this message translates to:
@@ -2813,6 +2852,42 @@ abstract class AppLocalizations {
   /// **'Location'**
   String get location;
 
+  /// No description provided for @price.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get price;
+
+  /// No description provided for @city.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get city;
+
+  /// No description provided for @district.
+  ///
+  /// In en, this message translates to:
+  /// **'District'**
+  String get district;
+
+  /// No description provided for @subdistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Subdistrict'**
+  String get subdistrict;
+
+  /// No description provided for @totalPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Price'**
+  String get totalPrice;
+
+  /// No description provided for @detailedLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed Location'**
+  String get detailedLocation;
+
   /// No description provided for @website.
   ///
   /// In en, this message translates to:
@@ -2854,6 +2929,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start a conversation with another cook to share recipes, photos, and meal ideas in one place.'**
   String get chatNoMessagesYetMessage;
+
+  /// No description provided for @householdNoHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'No household found'**
+  String get householdNoHousehold;
+
+  /// No description provided for @householdNoHouseholdMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your kitchen profile is being set up. If this takes too long, please try logging in again.'**
+  String get householdNoHouseholdMessage;
 
   /// No description provided for @chatStartConversation.
   ///
@@ -3215,6 +3302,12 @@ abstract class AppLocalizations {
   /// **'Cook Ratings'**
   String get cookRatings;
 
+  /// No description provided for @cachedVariations.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached Variations'**
+  String get cachedVariations;
+
   /// No description provided for @noVariationsYet.
   ///
   /// In en, this message translates to:
@@ -3305,17 +3398,161 @@ abstract class AppLocalizations {
   /// **'Analyzing receipt with AI...'**
   String get analyzingReceiptWithAi;
 
+  /// No description provided for @receiptItemsAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} grocery items added from receipt.'**
+  String receiptItemsAdded(Object count);
+
+  /// No description provided for @receiptNoItemsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not extract grocery items from this receipt. Try a clearer image or add items manually.'**
+  String get receiptNoItemsFound;
+
+  /// No description provided for @receiptProcessingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt scan failed: {error}'**
+  String receiptProcessingError(Object error);
+
+  /// No description provided for @aiCreditsInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough AI credits for this action.'**
+  String get aiCreditsInsufficient;
+
+  /// No description provided for @aiCreditsDailyGuardrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s AI safety limit has been reached. Try again tomorrow.'**
+  String get aiCreditsDailyGuardrail;
+
+  /// No description provided for @aiCreditsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'AI credits are temporarily unavailable. Please try again soon.'**
+  String get aiCreditsUnavailable;
+
   /// No description provided for @itemsAddedFromReceipt.
   ///
   /// In en, this message translates to:
   /// **'Items added from receipt!'**
   String get itemsAddedFromReceipt;
 
+  /// No description provided for @resolveMappingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve Mapping'**
+  String get resolveMappingTitle;
+
+  /// No description provided for @productMappingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Product Mapping'**
+  String get productMappingTitle;
+
+  /// No description provided for @shoppingMapToGenericIngredient.
+  ///
+  /// In en, this message translates to:
+  /// **'Map to generic ingredient'**
+  String get shoppingMapToGenericIngredient;
+
+  /// No description provided for @shoppingNeedsMapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs mapping'**
+  String get shoppingNeedsMapping;
+
+  /// No description provided for @resolveMappingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Help Bumbu identify this brand item. Map \"{name}\" to a generic ingredient to register it globally and submit points for review.'**
+  String resolveMappingMessage(Object name);
+
+  /// No description provided for @resolveMappingSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapping submitted. Contribution points are pending validation.'**
+  String get resolveMappingSuccess;
+
+  /// No description provided for @resolveMappingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to map product: {error}'**
+  String resolveMappingError(Object error);
+
   /// No description provided for @productNotFoundTryManual.
   ///
   /// In en, this message translates to:
   /// **'Product not found. Try adding manually.'**
   String get productNotFoundTryManual;
+
+  /// No description provided for @contributePriceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Contribute price for review'**
+  String get contributePriceTooltip;
+
+  /// No description provided for @priceContributionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contribute Price'**
+  String get priceContributionTitle;
+
+  /// No description provided for @priceContributionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help the community by sharing the price of {name} in your area.'**
+  String priceContributionHelp(Object name);
+
+  /// No description provided for @priceContributionPriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Price ({currency})'**
+  String priceContributionPriceLabel(Object currency);
+
+  /// No description provided for @priceContributionPriceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 15000'**
+  String get priceContributionPriceHint;
+
+  /// No description provided for @priceContributionUnitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'per {unit}'**
+  String priceContributionUnitLabel(Object unit);
+
+  /// No description provided for @priceContributionStoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Name (Optional)'**
+  String get priceContributionStoreLabel;
+
+  /// No description provided for @priceContributionStoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Indomaret, Superindo'**
+  String get priceContributionStoreHint;
+
+  /// No description provided for @priceContributionSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for Review'**
+  String get priceContributionSubmit;
+
+  /// No description provided for @priceContributionThanksPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. Contribution points are pending validation.'**
+  String get priceContributionThanksPending;
+
+  /// No description provided for @priceContributionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Price contribution failed: {error}'**
+  String priceContributionError(Object error);
 
   /// No description provided for @totalEstimatedCost.
   ///
@@ -3534,7 +3771,8 @@ abstract class AppLocalizations {
   String get deleteRatingConfirmation;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -3543,25 +3781,26 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

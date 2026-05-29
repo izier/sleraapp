@@ -8,10 +8,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 /// with a consistent bottom border.  Import this in every page that needs a
 /// sticky tab bar instead of duplicating the delegate and its styling.
 class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
-  const SliverTabBarDelegate({
-    this.tabController,
-    required this.tabs,
-  });
+  const SliverTabBarDelegate({this.tabController, required this.tabs});
 
   final TabController? tabController;
   final List<Widget> tabs;
@@ -27,10 +24,10 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-      BuildContext context,
-      double shrinkOffset,
-      bool overlapsContent,
-      ) {
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     final theme = Theme.of(context);
 
     return Container(
@@ -43,9 +40,7 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
           ),
         ),
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screenPadding,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: TabBar(
         controller: tabController,
         dividerColor: Colors.transparent,
@@ -53,9 +48,7 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
         indicatorSize: TabBarIndicatorSize.tab,
         // indicatorPadding: const EdgeInsets.symmetric(horizontal: -AppSpacing.xl),
         // labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        labelStyle: AppTypography.headline.copyWith(
-          letterSpacing: -0.02,
-        ),
+        labelStyle: AppTypography.headline.copyWith(letterSpacing: -0.02),
         unselectedLabelStyle: AppTypography.subheadline.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
           letterSpacing: -0.02,
@@ -67,6 +60,5 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(SliverTabBarDelegate oldDelegate) =>
-      oldDelegate.tabController != tabController ||
-          oldDelegate.tabs != tabs;
+      oldDelegate.tabController != tabController || oldDelegate.tabs != tabs;
 }

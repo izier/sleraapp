@@ -6,7 +6,7 @@ extension PantryLineUiMapper on PantryLine {
   /// Maps continuous scores to legacy [PantryItem] for existing tiles.
   PantryItem toPantryItem() {
     final conf = effectiveConfidence;
-    
+
     ConfidenceLevel tier;
     if (status == 'empty' || conf <= 0.2) {
       tier = ConfidenceLevel.empty;
@@ -22,7 +22,11 @@ extension PantryLineUiMapper on PantryLine {
       amount: quantityValue,
       unit: quantityUnit,
       confidence: tier,
-      status: status ?? (tier == ConfidenceLevel.empty ? 'empty' : (tier == ConfidenceLevel.high ? 'in_stock' : 'unsure')),
+      status:
+          status ??
+          (tier == ConfidenceLevel.empty
+              ? 'empty'
+              : (tier == ConfidenceLevel.high ? 'in_stock' : 'unsure')),
       updatedAt: lastUpdatedAt,
     );
   }

@@ -38,13 +38,13 @@ class AppBottomSheet extends StatelessWidget {
       showDragHandle: true,
       useSafeArea: true,
       backgroundColor: theme.colorScheme.surface,
-      constraints: BoxConstraints(
-        maxHeight: media.size.height * 0.9,
-      ),
-      shape: theme.bottomSheetTheme.shape ??
+      constraints: BoxConstraints(maxHeight: media.size.height * 0.9),
+      shape:
+          theme.bottomSheetTheme.shape ??
           const RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
           ),
       builder: (context) => AppBottomSheet(
         title: title,
@@ -86,10 +86,7 @@ class AppBottomSheet extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.headlineLarge,
-                ),
+                child: Text(title, style: theme.textTheme.headlineLarge),
               ),
               ...?actions,
             ],

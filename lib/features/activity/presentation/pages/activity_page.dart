@@ -69,10 +69,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
         ],
         body: TabBarView(
           controller: _tabController,
-          children: const [
-            _CookingActivityList(),
-            _HistoryList(),
-          ],
+          children: const [_CookingActivityList(), _HistoryList()],
         ),
       ),
     );
@@ -110,10 +107,18 @@ class _CookingActivityList extends ConsumerWidget {
           children: [
             if (grouped['cooking']!.isNotEmpty)
               ..._buildSection(
-                  context, ref, t.activeCooking, grouped['cooking']!,),
+                context,
+                ref,
+                t.activeCooking,
+                grouped['cooking']!,
+              ),
             if (grouped['active']!.isNotEmpty)
               ..._buildSection(
-                  context, ref, t.activeCooking, grouped['active']!,),
+                context,
+                ref,
+                t.activeCooking,
+                grouped['active']!,
+              ),
             if (grouped['asap']!.isNotEmpty)
               ..._buildSection(context, ref, t.cookAsap, grouped['asap']!),
             if (grouped['planned']!.isNotEmpty)
@@ -126,8 +131,12 @@ class _CookingActivityList extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildSection(BuildContext context, WidgetRef ref, String title,
-      List<PlannedRecipe> plans,) {
+  List<Widget> _buildSection(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+    List<PlannedRecipe> plans,
+  ) {
     final theme = Theme.of(context);
     return [
       Padding(
@@ -140,20 +149,22 @@ class _CookingActivityList extends ConsumerWidget {
           ),
         ),
       ),
-      ...plans.map((p) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: RecipeCard(
-              recipe: p.recipe,
-              onTap: () {
-                if (p.type == 'cooking') {
-                  context.push(RouteNames.cooking, extra: p.recipe);
-                } else {
-                  context.push(RouteNames.recipeDetailPath(p.recipe.id));
-                }
-              },
-              trailing: _PlanMenuButton(p: p),
-            ),
-          ),),
+      ...plans.map(
+        (p) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: RecipeCard(
+            recipe: p.recipe,
+            onTap: () {
+              if (p.type == 'cooking') {
+                context.push(RouteNames.cooking, extra: p.recipe);
+              } else {
+                context.push(RouteNames.recipeDetailPath(p.recipe.id));
+              }
+            },
+            trailing: _PlanMenuButton(p: p),
+          ),
+        ),
+      ),
       const SizedBox(height: AppSpacing.md),
     ];
   }
@@ -170,8 +181,11 @@ class _PlanMenuButton extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical,
-          color: theme.colorScheme.onSurfaceVariant, size: 20,),
+      icon: Icon(
+        CupertinoIcons.ellipsis_vertical,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       onSelected: (value) {
         if (value == 'remove') {
           social.togglePlan(p.recipe.id, true);
@@ -185,9 +199,9 @@ class _PlanMenuButton extends ConsumerWidget {
         PopupMenuItem(value: 'planned', child: Text(t.planned)),
         const PopupMenuDivider(),
         PopupMenuItem(
-            value: 'remove',
-            child:
-                Text(t.remove, style: const TextStyle(color: AppColors.error)),),
+          value: 'remove',
+          child: Text(t.remove, style: const TextStyle(color: AppColors.error)),
+        ),
       ],
     );
   }
@@ -216,23 +230,28 @@ class _HistoryList extends ConsumerWidget {
           }
 
           final allHistory = [
-            ...shopping.map((item) => {
-                  'item': item,
-                  'type': 'shopping',
-                  'date': (item['completedAt'] is Timestamp)
-                      ? (item['completedAt'] as Timestamp).toDate()
-                      : DateTime.now(),
-                },),
-            ...cooking.map((item) => {
-                  'item': item,
-                  'type': 'cooking',
-                  'date': (item['completedAt'] is Timestamp)
-                      ? (item['completedAt'] as Timestamp).toDate()
-                      : DateTime.now(),
-                },),
+            ...shopping.map(
+              (item) => {
+                'item': item,
+                'type': 'shopping',
+                'date': (item['completedAt'] is Timestamp)
+                    ? (item['completedAt'] as Timestamp).toDate()
+                    : DateTime.now(),
+              },
+            ),
+            ...cooking.map(
+              (item) => {
+                'item': item,
+                'type': 'cooking',
+                'date': (item['completedAt'] is Timestamp)
+                    ? (item['completedAt'] as Timestamp).toDate()
+                    : DateTime.now(),
+              },
+            ),
           ];
-          allHistory.sort((a, b) =>
-              (b['date'] as DateTime).compareTo(a['date'] as DateTime),);
+          allHistory.sort(
+            (a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime),
+          );
 
           final groupedHistory = <String, List<Map<String, dynamic>>>{};
           for (final entry in allHistory) {
@@ -248,8 +267,9 @@ class _HistoryList extends ConsumerWidget {
               for (final section in sections)
                 if (groupedHistory.containsKey(section)) ...[
                   Padding(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
                     child: Text(
                       section,
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -304,13 +324,13 @@ class _ShoppingHistoryCard extends ConsumerWidget {
     final items = (item['items'] as List?) ?? [];
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    
+
     double total = 0;
     String currency = 'IDR';
     for (final shopItem in items) {
       if (shopItem is Map) {
-         total += (shopItem['price'] as num?)?.toDouble() ?? 0.0;
-         currency = shopItem['currency']?.toString() ?? currency;
+        total += (shopItem['price'] as num?)?.toDouble() ?? 0.0;
+        currency = shopItem['currency']?.toString() ?? currency;
       }
     }
 
@@ -324,7 +344,10 @@ class _ShoppingHistoryCard extends ConsumerWidget {
             Text(t.shoppingHistory),
             if (total > 0)
               Text(
-                NumberFormat.currency(symbol: currency, decimalDigits: 0).format(total),
+                NumberFormat.currency(
+                  symbol: currency,
+                  decimalDigits: 0,
+                ).format(total),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.bold,
@@ -350,7 +373,10 @@ class _ShoppingHistoryCard extends ConsumerWidget {
   }
 
   Future<void> _redoList(
-      BuildContext context, WidgetRef ref, List items,) async {
+    BuildContext context,
+    WidgetRef ref,
+    List items,
+  ) async {
     final controller = ref.read(shoppingListControllerProvider);
     final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
@@ -362,11 +388,13 @@ class _ShoppingHistoryCard extends ConsumerWidget {
           quantity: item['quantity'] ?? '',
         );
       }
-      messenger.showSnackBar(SnackBar(
-          content: Text(t.shoppingRecipeIngredientsAdded(items.length)),),);
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(items.length))),
+      );
     } catch (_) {
-      messenger
-          .showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
     }
   }
 
@@ -451,19 +479,27 @@ class _LatestNoteView extends ConsumerWidget {
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl + 32, 0, AppSpacing.md, AppSpacing.md,),
+            AppSpacing.xl + 32,
+            0,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.3),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.3,
+              ),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(CupertinoIcons.pencil_outline,
-                    size: 12, color: theme.colorScheme.primary,),
+                Icon(
+                  CupertinoIcons.pencil_outline,
+                  size: 12,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(

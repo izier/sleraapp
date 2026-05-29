@@ -51,7 +51,10 @@ class RecipeCard extends ConsumerWidget {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
 
-    final missingCount = const RecipePantryMatcher().countMissing(recipe, pantryLines);
+    final missingCount = const RecipePantryMatcher().countMissing(
+      recipe,
+      pantryLines,
+    );
     final locale = Localizations.localeOf(context).languageCode;
 
     final matchedAllergens = <String>[];
@@ -77,10 +80,12 @@ class RecipeCard extends ConsumerWidget {
       }
     }
 
-    final sortedTags = _sortTags(
-      recipe.tags,
-      personalization,
-    ).map((t) => TagTranslator.translate(t, locale)).toList();
+    final sortedTags = _sortTags(recipe.tags, personalization).map((t) {
+      final translated = TagTranslator.translate(t, locale);
+      return translated.isEmpty
+          ? translated
+          : translated[0].toUpperCase() + translated.substring(1).toLowerCase();
+    }).toList();
     final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
 
     final actualTrailing = trailing ?? _StandardRecipeMenu(recipe: recipe);
@@ -288,7 +293,9 @@ class RecipeCard extends ConsumerWidget {
                       children: [
                         if (matchedAllergens.isNotEmpty)
                           _TagBadge(
-                            label: t.pantryAllergenWarning(matchedAllergens.first),
+                            label: t.pantryAllergenWarning(
+                              matchedAllergens.first,
+                            ),
                             color: theme.colorScheme.error,
                           ),
                         if (matchedProhibitions.isNotEmpty)
@@ -434,7 +441,9 @@ class RecipeCard extends ConsumerWidget {
                           children: [
                             if (matchedAllergens.isNotEmpty)
                               _TagBadge(
-                                label: t.pantryAllergenWarning(matchedAllergens.first),
+                                label: t.pantryAllergenWarning(
+                                  matchedAllergens.first,
+                                ),
                                 color: theme.colorScheme.error,
                               ),
                             if (matchedProhibitions.isNotEmpty)
@@ -455,7 +464,8 @@ class RecipeCard extends ConsumerWidget {
                               )
                             else if (recipe.ingredients.isNotEmpty)
                               _TagBadge(
-                                label: t.allIngredientsInStock, // Changed back to correct label
+                                label: t
+                                    .allIngredientsInStock, // Changed back to correct label
                                 color: AppColors.success,
                               ),
                             ...sortedTags.map(
@@ -666,7 +676,9 @@ class _StandardRecipeMenu extends ConsumerWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.1,
+                ),
                 child: Icon(
                   CupertinoIcons.plus,
                   color: theme.colorScheme.primary,
@@ -698,10 +710,9 @@ class _StandardRecipeMenu extends ConsumerWidget {
                 trailing: const Icon(CupertinoIcons.paperplane, size: 18),
                 onTap: () async {
                   Navigator.pop(context);
-                  await ref.read(chatControllerProvider).sendRecipe(
-                        roomId: room.id,
-                        recipe: recipe,
-                      );
+                  await ref
+                      .read(chatControllerProvider)
+                      .sendRecipe(roomId: room.id, recipe: recipe);
                   if (context.mounted) {
                     ScaffoldMessenger.of(
                       context,

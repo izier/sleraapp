@@ -9,6 +9,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/widgets/inputs/amount_adjuster.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/widgets/rating_sheet.dart';
 import '../providers/cooking_provider.dart';
@@ -22,7 +23,8 @@ class CookingPage extends ConsumerStatefulWidget {
   ConsumerState<CookingPage> createState() => _CookingPageState();
 }
 
-class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProviderStateMixin {
+class _CookingPageState extends ConsumerState<CookingPage>
+    with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   final _sheetController = DraggableScrollableController();
   late final AnimationController _alarmController;
@@ -34,8 +36,10 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
     super.initState();
     final cookingState = ref.read(cookingProvider);
     final session = cookingState.sessions[widget.recipe.id];
-    _pageController = PageController(initialPage: session?.currentStepIndex ?? 0);
-    
+    _pageController = PageController(
+      initialPage: session?.currentStepIndex ?? 0,
+    );
+
     _activeStateNotifier = ref.read(isCookingPageActiveProvider.notifier);
     _pipVisibleNotifier = ref.read(cookingPipVisibleProvider.notifier);
 
@@ -90,7 +94,9 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
           ),
           TextButton(
             onPressed: () {
-              ref.read(cookingProvider.notifier).cancelCooking(widget.recipe.id);
+              ref
+                  .read(cookingProvider.notifier)
+                  .cancelCooking(widget.recipe.id);
               Navigator.pop(context);
               context.pop();
             },
@@ -129,24 +135,28 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
           backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
           leading: IconButton(
             icon: const Icon(CupertinoIcons.back),
-            color: isAlarmActive ? Colors.white : null,
+            color: isAlarmActive ? AppColors.textOnPrimary : null,
             onPressed: () => context.pop(),
           ),
           title: Text(
             session.recipe.title,
-            style: TextStyle(color: isAlarmActive ? Colors.white : null),
+            style: TextStyle(
+              color: isAlarmActive ? AppColors.textOnPrimary : null,
+            ),
           ),
           actions: [
             if (isAlarmActive)
               IconButton(
                 icon: const Icon(CupertinoIcons.bell_slash_fill),
-                onPressed: () => ref.read(cookingProvider.notifier).dismissAlarm(widget.recipe.id),
-                color: Colors.white,
+                onPressed: () => ref
+                    .read(cookingProvider.notifier)
+                    .dismissAlarm(widget.recipe.id),
+                color: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
             IconButton(
               icon: const Icon(CupertinoIcons.clear),
-              color: isAlarmActive ? Colors.white : null,
+              color: isAlarmActive ? AppColors.textOnPrimary : null,
               tooltip: t.cancel,
               onPressed: () => _showCancelDialog(context, ref),
             ),
@@ -161,7 +171,9 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                   builder: (context, child) => Container(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: theme.colorScheme.error.withValues(alpha: _alarmController.value),
+                        color: theme.colorScheme.error.withValues(
+                          alpha: _alarmController.value,
+                        ),
                         width: 8,
                       ),
                     ),
@@ -198,14 +210,22 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                                   child: ListView.builder(
                                     scrollDirection: Axis.horizontal,
                                     itemCount: step.imageUrls.length,
-                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xl,
+                                    ),
                                     itemBuilder: (context, i) => Padding(
-                                      padding: const EdgeInsets.only(right: AppSpacing.md),
+                                      padding: const EdgeInsets.only(
+                                        right: AppSpacing.md,
+                                      ),
                                       child: RecipeImage(
                                         url: step.imageUrls[i],
-                                        width: MediaQuery.of(context).size.width - AppSpacing.xxl * 2,
+                                        width:
+                                            MediaQuery.of(context).size.width -
+                                            AppSpacing.xxl * 2,
                                         height: 240,
-                                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.xl,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -215,15 +235,18 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                               Container(
                                 padding: const EdgeInsets.all(AppSpacing.lg),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Text(
                                   '${index + 1}',
-                                  style: theme.textTheme.displayMedium?.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: theme.textTheme.displayMedium
+                                      ?.copyWith(
+                                        color: theme.colorScheme.primary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.xxl),
@@ -234,7 +257,9 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                                   height: 1.5,
                                 ),
                               ),
-                              const SizedBox(height: 160), // Spacer for ingredient sheet and buttons
+                              const SizedBox(
+                                height: AppSpacing.huge * 2,
+                              ), // Spacer for ingredient sheet and buttons
                             ],
                           ),
                         );
@@ -248,7 +273,9 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                       AppSpacing.xl,
                       0,
                       AppSpacing.xl,
-                      140, // Sitting above the minimized sheet
+                      AppSpacing.huge +
+                          AppSpacing
+                              .xxxl, // Sitting above the minimized sheet (~144dp)
                     ),
                     child: Row(
                       children: [
@@ -256,13 +283,23 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                           Expanded(
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                                shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                                foregroundColor: isAlarmActive ? theme.colorScheme.error : null,
-                                side: isAlarmActive ? BorderSide(color: theme.colorScheme.error) : null,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.lg,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: AppRadius.buttonRadius,
+                                ),
+                                foregroundColor: isAlarmActive
+                                    ? theme.colorScheme.error
+                                    : null,
+                                side: isAlarmActive
+                                    ? BorderSide(color: theme.colorScheme.error)
+                                    : null,
                               ),
                               onPressed: () {
-                                ref.read(cookingProvider.notifier).previousStep(widget.recipe.id);
+                                ref
+                                    .read(cookingProvider.notifier)
+                                    .previousStep(widget.recipe.id);
                                 _pageController.previousPage(
                                   duration: const Duration(milliseconds: 300),
                                   curve: Curves.easeInOut,
@@ -271,22 +308,33 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                               child: Text(t.back),
                             ),
                           ),
-                        if (session.currentStepIndex > 0) const SizedBox(width: AppSpacing.md),
+                        if (session.currentStepIndex > 0)
+                          const SizedBox(width: AppSpacing.md),
                         Expanded(
                           flex: 2,
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                              shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                              backgroundColor: isAlarmActive ? theme.colorScheme.error : null,
-                              foregroundColor: isAlarmActive ? Colors.white : null,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.lg,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppRadius.buttonRadius,
+                              ),
+                              backgroundColor: isAlarmActive
+                                  ? theme.colorScheme.error
+                                  : null,
+                              foregroundColor: isAlarmActive
+                                  ? AppColors.textOnPrimary
+                                  : null,
                             ),
                             onPressed: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               final router = GoRouter.of(context);
 
                               if (session.currentStepIndex < steps.length - 1) {
-                                ref.read(cookingProvider.notifier).nextStep(widget.recipe.id);
+                                ref
+                                    .read(cookingProvider.notifier)
+                                    .nextStep(widget.recipe.id);
                                 _pageController.nextPage(
                                   duration: const Duration(milliseconds: 300),
                                   curve: Curves.easeInOut,
@@ -294,7 +342,10 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                               } else {
                                 final recipeId = widget.recipe.id;
                                 final recipeTitle = widget.recipe.title;
-                                await ref.read(cookingProvider.notifier).finishCooking(recipeId);
+
+                                await ref
+                                    .read(cookingProvider.notifier)
+                                    .finishCooking(recipeId);
 
                                 if (context.mounted) {
                                   router.pop();
@@ -304,21 +355,38 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
                                       content: Text(t.cookingFinished),
                                       action: SnackBarAction(
                                         label: t.tapToView,
-                                        onPressed: () => router.go(RouteNames.activity),
+                                        onPressed: () =>
+                                            router.go(RouteNames.activity),
                                       ),
                                     ),
                                   );
                                   // Show rating sheet after a small delay
-                                  Future.delayed(const Duration(milliseconds: 500), () {
-                                    if (router.configuration.navigatorKey.currentContext != null) {
-                                      RatingSheet.show(router.configuration.navigatorKey.currentContext!, recipeId, recipeTitle);
-                                    }
-                                  });
+                                  Future.delayed(
+                                    const Duration(milliseconds: 500),
+                                    () {
+                                      if (router
+                                              .configuration
+                                              .navigatorKey
+                                              .currentContext !=
+                                          null) {
+                                        RatingSheet.show(
+                                          router
+                                              .configuration
+                                              .navigatorKey
+                                              .currentContext!,
+                                          recipeId,
+                                          recipeTitle,
+                                        );
+                                      }
+                                    },
+                                  );
                                 }
                               }
                             },
                             child: Text(
-                              session.currentStepIndex < steps.length - 1 ? t.nextStep : t.finish,
+                              session.currentStepIndex < steps.length - 1
+                                  ? t.nextStep
+                                  : t.finish,
                             ),
                           ),
                         ),
@@ -330,92 +398,154 @@ class _CookingPageState extends ConsumerState<CookingPage> with SingleTickerProv
             ),
             DraggableScrollableSheet(
               controller: _sheetController,
-              initialChildSize: 0.18,
-              minChildSize: 0.18,
+              initialChildSize: 0.12,
+              minChildSize: 0.12,
               maxChildSize: 0.6,
               builder: (context, scrollController) {
                 return Container(
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+                  decoration: const BoxDecoration(
                     boxShadow: AppShadows.modal,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(AppRadius.xxl),
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      GestureDetector(
-                        onVerticalDragUpdate: (details) {
-                          final delta = details.primaryDelta ?? 0;
-                          final currentSize = _sheetController.size;
-                          final newSize = (currentSize - delta / MediaQuery.of(context).size.height).clamp(0.1, 0.6);
-                          _sheetController.jumpTo(newSize);
-                        },
-                        behavior: HitTestBehavior.opaque,
-                        child: Column(
-                          children: [
-                            Center(
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                                width: 40,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    t.ingredients,
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                  child: Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(AppRadius.xxl),
+                    ),
+                    child: Column(
+                      children: [
+                        GestureDetector(
+                          onVerticalDragUpdate: (details) {
+                            final delta = details.primaryDelta ?? 0;
+                            final currentSize = _sheetController.size;
+                            final newSize =
+                                (currentSize -
+                                        delta /
+                                            MediaQuery.of(context).size.height)
+                                    .clamp(0.1, 0.6);
+                            _sheetController.jumpTo(newSize);
+                          },
+                          behavior: HitTestBehavior.opaque,
+                          child: Column(
+                            children: [
+                              Center(
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.md,
+                                  ),
+                                  width: 40,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.4),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xs,
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(CupertinoIcons.chevron_down),
-                                    onPressed: _minimizeSheet,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: ListView.builder(
-                          controller: scrollController,
-                          physics: const ClampingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                          itemCount: session.recipe.ingredients.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == session.recipe.ingredients.length) {
-                              return const SizedBox(height: AppSpacing.xl);
-                            }
-                            final ingredient = session.recipe.ingredients[index];
-                            final isChecked = session.checkedIngredients.contains(ingredient.id);
-                            return CheckboxListTile(
-                              value: isChecked,
-                              onChanged: (_) {
-                                ref.read(cookingProvider.notifier).toggleIngredient(widget.recipe.id, ingredient.id);
-                              },
-                              title: Text(
-                                ingredient.formattedDisplayName,
-                                style: TextStyle(
-                                  decoration: isChecked ? TextDecoration.lineThrough : null,
-                                  color: isChecked ? theme.colorScheme.onSurfaceVariant : null,
                                 ),
                               ),
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
-                            );
-                          },
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xl,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      t.ingredients,
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        CupertinoIcons.chevron_down,
+                                      ),
+                                      onPressed: _minimizeSheet,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: ListView.builder(
+                            controller: scrollController,
+                            physics: const ClampingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xl,
+                            ),
+                            itemCount: session.recipe.ingredients.length + 1,
+                            itemBuilder: (context, index) {
+                              if (index == session.recipe.ingredients.length) {
+                                return const SizedBox(height: AppSpacing.xl);
+                              }
+                              final ingredient =
+                                  session.recipe.ingredients[index];
+                              final isChecked = session.checkedIngredients
+                                  .contains(ingredient.id);
+                              final adjustedQty =
+                                  session.adjustedQuantities[ingredient.id] ??
+                                  ingredient.quantity;
+
+                              return CheckboxListTile(
+                                value: isChecked,
+                                onChanged: (_) {
+                                  ref
+                                      .read(cookingProvider.notifier)
+                                      .toggleIngredient(
+                                        widget.recipe.id,
+                                        ingredient.id,
+                                      );
+                                },
+                                title: Text(
+                                  ingredient.formattedDisplayName,
+                                  style: TextStyle(
+                                    decoration: isChecked
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: isChecked
+                                        ? theme.colorScheme.onSurfaceVariant
+                                        : null,
+                                  ),
+                                ),
+                                subtitle: isChecked
+                                    ? Row(
+                                        children: [
+                                          Text(
+                                            '${t.cookingDeductionUsed}: ',
+                                            style: theme.textTheme.bodySmall,
+                                          ),
+                                          AmountAdjuster(
+                                            value: adjustedQty,
+                                            unit: ingredient.unit,
+                                            compact: true,
+                                            onChanged: (val) => ref
+                                                .read(cookingProvider.notifier)
+                                                .adjustQuantity(
+                                                  widget.recipe.id,
+                                                  ingredient.id,
+                                                  val,
+                                                ),
+                                          ),
+                                        ],
+                                      )
+                                    : null,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },

@@ -25,8 +25,12 @@ final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
   final auth = ref.watch(authStateProvider);
   return auth.when(
     data: (user) {
-      if (user == null || user.currentHouseholdId == null) return Stream.value(const <PantryLine>[]);
-      return ref.watch(pantryRepositoryProvider).watchLines(user.currentHouseholdId!);
+      if (user == null || user.currentHouseholdId == null) {
+        return Stream.value(const <PantryLine>[]);
+      }
+      return ref
+          .watch(pantryRepositoryProvider)
+          .watchLines(user.currentHouseholdId!);
     },
     // Keep the stream pending while auth is loading so the UI shows a spinner
     loading: () => const Stream.empty(),

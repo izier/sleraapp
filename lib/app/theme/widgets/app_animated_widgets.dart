@@ -83,20 +83,20 @@ class _AppAnimatedCardState extends State<AppAnimatedCard>
             curve: AppAnimations.standard,
             decoration: (widget.decoration ?? AppDecorations.foodCard(context))
                 .copyWith(
-              boxShadow: isDark
-                  ? []
-                  : [
-                      BoxShadow(
-                        color: Color.lerp(
-                          const Color(0x0F000000),
-                          const Color(0x22000000),
-                          _elevation.value,
-                        )!,
-                        blurRadius: 16 + 12 * _elevation.value,
-                        offset: Offset(0, 4 + 4 * _elevation.value),
-                      ),
-                    ],
-            ),
+                  boxShadow: isDark
+                      ? []
+                      : [
+                          BoxShadow(
+                            color: Color.lerp(
+                              const Color(0x0F000000),
+                              const Color(0x22000000),
+                              _elevation.value,
+                            )!,
+                            blurRadius: 16 + 12 * _elevation.value,
+                            offset: Offset(0, 4 + 4 * _elevation.value),
+                          ),
+                        ],
+                ),
             child: child,
           ),
         ),
@@ -291,10 +291,12 @@ class AppAnimatedChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final unselectedBg =
-        isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
-    final unselectedText =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final unselectedBg = isDark
+        ? AppColors.surfaceAltDark
+        : AppColors.surfaceAlt;
+    final unselectedText = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return GestureDetector(
       onTap: onTap,

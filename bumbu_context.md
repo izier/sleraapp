@@ -1,320 +1,814 @@
-# BUMBU — Product Context & Vision
+# BUMBU — Product Context, MVP Scope & Execution Strategy
 
-## Overview
+## Document Purpose
 
-BUMBU is an AI-powered cooking ecosystem designed to eliminate friction throughout the entire food journey.
+This document serves as the master decision-making reference and living context for BUMBU. It reconciles the conceptual product vision and strategic execution layers with the **actual, verified implementation** of the codebase, ensuring that all guidelines reflect reality.
 
-Rather than functioning as a traditional recipe application, BUMBU serves as an integrated cooking operating system that helps users discover, organize, personalize, shop for, prepare, and share food within a single platform.
-
-By combining food intelligence, automation, personalization, and social discovery, BUMBU aims to become the central hub for modern home cooking.
+Use this document to align technical decisions, guide feature implementation, establish AI safety guardrails, and track development progress.
 
 ---
 
-# Mission
+# 1. Product Overview & Core Vision
 
-Help people cook better with less effort.
+BUMBU is an AI-powered cooking ecosystem designed to eliminate friction throughout the entire food journey. Rather than functioning as a traditional recipe application, BUMBU acts as an integrated **cooking operating system** that helps users discover, create, organize, personalize, shop for, cook, update, and share food workflows inside a single cohesive platform.
 
-BUMBU reduces the time, decisions, and manual work traditionally required for cooking by transforming fragmented food-related tasks into a seamless, intelligent experience.
+BUMBU's long-term competitive advantage lies in connecting recipes, pantry inventory, shopping behavior, cooking actions, personalization, and community-driven food intelligence into one continuous, self-reinforcing loop.
 
----
-
-# Product Pillars
-
-## 1. Food Intelligence
-
-Transform unstructured food content into structured, reusable knowledge.
-
-### Capabilities
-
-- AI recipe parsing from URLs
-- Video recipe understanding
-- Ingredient normalization
-- Recipe standardization
-- Ingredient relationship mapping
-- Context-aware substitutions
-
-## 2. Personalized Cooking
-
-Adapt the cooking experience to each individual user.
-
-### Personalization Factors
-
-- Dietary preferences
-- Allergies and restrictions
-- Cooking skill level
-- Available ingredients
-- Budget constraints
-- Regional availability
-- Language preferences
-- Household composition
-
-The platform should continuously learn from user behavior and improve recommendations over time.
-
-## 3. Kitchen Automation
-
-Reduce repetitive tasks through intelligent automation.
-
-### Examples
-
-- Automatic pantry updates
-- Smart ingredient depletion
-- Auto-generated shopping lists
-- Recipe scaling
-- Ingredient substitutions
-- Meal planning assistance
-- Inventory forecasting
-
-## 4. Social Food Discovery
-
-Enable food discovery through people rather than search alone.
-
-Users should be able to:
-
-- Follow creators
-- Share recipes
-- Share cooking experiences
-- Discover trending meals
-- Save recommendations
-- Engage through short-form content
-
-The long-term objective is to create a social graph around food and cooking.
+### The Core Product Loop
+```
+Import or Discover a Recipe ──> Structure & Parse with AI ──> Personalize to Profile
+          ▲                                                                 │
+          │                                                                 ▼
+Pantry Deductions & Reviews <── Guided Cooking Mode <── Generate Shopping List
+```
 
 ---
 
-# Core Product Principles
+# 2. Mission & Product Positioning
 
-Every feature should optimize for:
+### Mission
+**Help people cook better with less effort.**
+BUMBU reduces the time, decisions, and manual work traditionally required for cooking by transforming fragmented food tasks into a seamless, intelligent, and context-aware experience.
 
-1. Convenience
-2. Automation
-3. Minimal user effort
-4. Low cognitive load
-5. Fast interactions
-6. Personalization
-7. Mobile-first design
-8. Visual clarity
-9. Friction reduction
-10. Context awareness
+### Internal Positioning
+*BUMBU is a kitchen operating system.* It couples structured food intelligence, real-time pantry inventory, shopping behavior, and step-by-step cooking execution into a single, clean architectural backend.
 
-When making product decisions, convenience should take precedence over complexity.
+### User-Facing Positioning
+*BUMBU makes your kitchen smart.* It turns recipe lists and pantry items into practical cooking, shopping, and meal decisions automatically, saving users money, time, and mental energy.
 
 ---
 
-# Design Philosophy
+# 3. Full-Core MVP Scope Definition
 
-## UX Principles
+The BUMBU MVP is a **full-core, constraint-aware** version of the product. Rather than delivering a minimal recipe list, the MVP establishes the complete integrated cooking loop.
 
-The interface should feel:
+A capability is included in the MVP when it can be delivered reliably via client-side intelligence, Google Gemini APIs, and Firebase backend services without requiring expensive third-party infrastructure.
 
-- Modern
-- Lightweight
-- Calm
-- Fast
-- Predictable
-- Personalized
+### MVP Inclusion Rules
+* **Core Loop Strengthening**: The feature directly bridges recipes, pantry inventory, shopping, and guided cooking.
+* **Cost Sustainability**: The feature runs locally on the client or utilizes controlled Firebase resources.
+* **Confidence-Aware Automation**: The system can fail gracefully, returning confidence scores and prompting user correction rather than blocking workflows.
 
-Users should rarely encounter unnecessary forms, configuration screens, or repetitive actions.
-
-## Design System Rules
-
-- Use design tokens exclusively.
-- Avoid hardcoded values.
-- Maintain consistent spacing, typography, and elevation.
-- Prioritize readability and hierarchy.
-- Use motion intentionally, never decoratively.
-- Minimize visual clutter.
-- Favor progressive disclosure over dense interfaces.
-- Ensure accessibility remains a first-class consideration.
+### Postponed From MVP
+* **Short-Form Video Feed**: TikTok-style scrollable video content is postponed due to high hosting, bandwidth, and moderation costs.
+* **Video Recipe Parsing**: Real-time recipe extraction from YouTube, TikTok, or Instagram videos is deferred due to source-extraction instability (the backend Cloud Function is ready, but the client is locked with friendly error guides).
+* **Supermarket Checkout Integrations**: Direct store checkout and paid grocery stock APIs are postponed.
+* **Deep ML Recommendations**: Replaced in the MVP by explainable, rule-based matching algorithms.
 
 ---
 
-# Ecosystem Architecture
+# 4. Detailed Feature Scope
 
-## Recipe Intelligence
+### A. Recipe Intelligence
+* **Web Recipe Ingestion**: Highly robust local parsing engine (`WebRecipeExtractor`) supporting JSON-LD schema parsing, Open Graph, and custom HTML scraper fallbacks.
+* **Raw Text Import**: Polished text parser backed by Gemini API processing.
+* **AI Adaptations & Variations**: Predefined culinary adaptations (halal, vegan, low-calorie, budget) generated dynamically via `RecipeAdaptationController` and cached directly in Firestore inside the parent recipe document's `variations` map.
+* **Multi-Language Translation**: Localized recipe translation powered by `RecipeTranslationController` and cached under `translations` in Firestore.
+* **Recipe Scaling**: Dynamic adjustment of ingredient quantities based on user-selected serving sizes.
 
-- Recipe ingestion
-- AI parsing
-- Recipe normalization
-- Recipe storage
-- Recipe editing
-- Recipe versioning
+### B. Pantry Intelligence
+* **Pantry Projections**: Real-time event folding where pantry quantities update dynamically inside the client-side `PantryProjectionService` before writing to Firestore `pantry_lines`.
+* **Quick Parser Drafts**: Local heuristic parser (`PantryQuickParser`) converting raw lines (e.g., `"500g Greek yogurt"`) into structured amount, unit, and confidence maps.
+* **Pantry Expiration & Expiration Alerts**: Local expiration date calculation based on `IngredientAnalyzer` decay defaults, scheduled via local notification systems.
+* **Confidence Scoring**: Dynamic recalculation of identity and quantity confidence values (decaying over time using a non-linear decay algorithm).
+* **Open Food Facts Integration**: Barcode scanner integration utilizing the free Open Food Facts API for automated branded product lookup.
 
-## Pantry Intelligence
+### C. Shopping Intelligence
+* **Auto-Generated Lists**: Scrapes missing ingredients from a recipe by comparing its items against current `pantry_lines` using the `RecipePantryMatcher`.
+* **Duplicate Merging**: Smart ingredient addition in `ShoppingListController` combining quantities of duplicate ingredients (e.g., adding `200g` and `300g` of chicken to make `500g` or `0.5kg` using `UnitConverter`).
+* **AI Receipt OCR Processing**: Local receipt scanning triggering `gemini_receipt_parser` to extract items, quantities, and prices.
+* **Bought-to-Pantry Sync**: Cleared shopping items are automatically appended as quick pantry drafts, updating inventory levels and saving receipts to `shopping_history`.
+* **Product-to-Ingredient Mapping**: Local interface for users to resolve unknown branded items to generic base ingredients.
 
-- Ingredient tracking
-- Inventory prediction
-- Expiration awareness
-- Consumption forecasting
-- Household pantry management
-
-## Shopping Intelligence
-
-- Smart shopping lists
-- Pantry-aware recommendations
-- Price-aware purchasing
-- Grocery synchronization
-- Household collaboration
-
-## Cooking Intelligence
-
-- Guided cooking mode
-- Adaptive instructions
-- Step synchronization
-- Timers and reminders
-- Context-aware assistance
-
-## Social Intelligence
-
-- Discovery feeds
-- Creator ecosystems
-- Engagement systems
-- Community recommendations
-- Food trend identification
+### D. Guided Cooking
+* **Step-by-Step Cooking**: Visual, swipeable step cards on `CookingPage` with checklist sheets and integrated timers.
+* **Picture-in-Picture (PiP) Overlay**: A floating PiP window (`CookingPipOverlay`) displaying the cooking step, ingredients, and active timers when the user leaves the app.
+* **Automated Expiration & Alerts**: Multi-channel local timers (`CookingTimer`) that fire push alerts even when the application is backgrounded.
+* **Automatic Pantry Depletion**: Dynamic depletion of pantry quantities upon session completion, adjusting confidence levels and creating a history ledger in `cooking_history`.
 
 ---
 
-# Current Development Status
+# 5. Core Intelligence Engines
 
-| Area | Progress | Key Observations & Verified Files |
-| :--- | :---: | :--- |
-| **Foundation & Architecture** | **92%** | Robust Clean Architecture structure with clearly decoupled presentation, domain, and data layers. State management is elegantly handled by Riverpod AsyncNotifiers. Double-backed localization files (`app_en.arb`, `app_id.arb`) are in place. |
-| **Authentication & Profiles** | **95%** | Exceptionally mature module. Fully implements Multi-provider OAuth (Google & Apple) along with traditional secure email sign-ups, localized authentication error mappings, profile editors, household/family sharing management, and waiting views. |
-| **Personalization** | **80%** | Pre-seeded pantry items dynamically adjust to match user preferences (such as cuisine selections). Interactive warnings for allergies and food prohibitions are computed at runtime in `RecipeDetailPage` to protect the user. |
-| **Recipe System** | **90%** | Comprehensive recipe structure supporting ratings/reviews, detailed steps, and scaling of servings. AI-backed recipe adaptations (vegan, halal, low-calorie, budget) and translations are generated dynamically and cached as variation maps in Firestore. |
-| **AI Recipe Import** | **82%** | Excellent local web parsing and Gemini processing structure with hash caching in Firestore. The backend Cloud Function `scrapevideometadata` is fully operational with YouTube audio/video downloading and Gemini File API ingestion. However, the client is currently set to bypass video platform links (YouTube) with a text guide. |
-| **Pantry System** | **72%** | Supports smart additions via quick parser drafts, remote synchronization, live projections, and interactive barcode scanning integrated with the Open Food Facts API. Next step is predictive forecasting and inventory depletion modeling. |
-| **Shopping System** | **85%** | **Highly Complete.** Features advanced automated shopping items generation comparing recipe ingredients against current pantry lines, duplicate merging, AI receipt OCR processing, shopping history logging, and automatic bought items pantry syncing. |
-| **Social Feed** | **40%** | The home feed simply displays a direct reverse-chronological stream of recipes from Firestore. The creator ecosystems, short-form video scrolls, personalized engagement rankings, and trending lists have not yet been built. |
-| **Activity & Messaging** | **78%** | Fully working direct messaging rooms, chat rooms with recipe-sharing cards, notification counting badges, and system/push notification integrations. |
-| **Cooking Mode** | **78%** | Well-designed guided step cooking workflow with voice controls, Picture-in-Picture (PiP) video synchronization, step-timer parsing, checklist sheets, and post-cooking review sheets. |
-| **Testing & Release Readiness** | **15%** | Highly deficient in tests. Only 3 files exist under the `test/` directory. Lacks unit tests for repositories/use cases and automated/E2E UI testing. |
+BUMBU is structured around deterministic, semi-deterministic, and AI-backed intelligence engines to optimize speed, accuracy, and operational cost:
 
-### Overall Progress
-
-- **Functional MVP**: ~82%
-- **Full Product Vision**: ~62%
-
----
-
-# Strategic Priorities
-
-## Priority 1 — High-Fidelity Text-Based Recipe Ingestion
-- Standardize web parsing models (supporting JSON-LD schema parsing, Open Graph, and custom HTML scrape fallbacks).
-- Build a polished, direct copy-paste raw text recipe parser with client-side OCR formatting tools.
-- Lock/deprecate video URLs in the import UI with friendly error states prompting text copy-pasting.
-
-## Priority 2 — Cost-Free Local Pantry Expiration & Depletion Engine
-- Set up localized decay mapping inside `lib/features/pantry/` mapping food categories to standard decay shelf-life days.
-- Leverage the `flutter_local_notifications` scheduling mechanism to queue localized alerts for calculated expiration dates.
-- Write local cancellation and rescheduling logic to automatically update notification IDs when quantities are modified or items re-added.
-
-## Priority 3 — Static Card-Based Discovery Feed
-- Structure `HomePage` using Firestore cached queries and static visual cards (deferring video feeds and ranking algorithms).
-- Optimize local recipe search indexing and favorited collections to keep cloud read volumes extremely lightweight.
-
-## Priority 4 — Direct Feature Completion & Rapid Deployment
-- Prioritize reaching 100% MVP completion across all core modules (Pantry, Shopping, and Guided Cooking).
-- Shift developer effort from writing exhaustive automated test mocks (TDD) to direct clean code execution and manual UI validation.
+| Engine Name | Class / File Path | Responsibility | Verification Status |
+| :--- | :--- | :--- | :--- |
+| **Recipe Ingestion & Parsing** | `WebRecipeExtractor` | Scrapes URLs using JSON-LD, Open Graph, or raw HTML fallbacks. Passes text to Gemini. | **Fully Functional** |
+| **Pantry Projection** | `PantryProjectionService` | Merges quick parser drafts, projects inventory events, and raises confidence upon verification. | **Fully Functional** |
+| **Pantry Quick Parser** | `PantryQuickParser` | Local heuristic engine parsing raw text (e.g., `"2 cloves garlic"`) into structured quantities and units. | **Fully Functional** |
+| **Unit Converter** | `UnitConverter` | Normalizes mass, volume, and count. Handles addition and converts between families using density assumptions. | **Fully Functional** |
+| **Recipe Pantry Matcher** | `RecipePantryMatcher` | Evaluates recipe ingredient lists against pantry inventory using normalized name matching. | **Fully Functional** |
+| **Inventory Depletion** | `CookingNotifier` | Executes automatic pantry line subtraction when cooking sessions are completed. | **Fully Functional** |
+| **Ingredient Analyzer** | `IngredientAnalyzer` | Classifies ingredients into categories, defines storage types, and maps default shelf life. | **Fully Functional** |
+| **Product Mapping** | `PantryIngredientService` | Resolves branded/product text to generic ingredient IDs via Firestore `products`. | **Fully Functional** |
+| **Receipt Parser** | `GeminiReceiptParser` | Extracts line items, prices, and quantities from raw receipt OCR scan bytes. | **Fully Functional** |
+| **Recipe Adaptation** | `RecipeAdaptationController` | Queries AI to adapt recipes (halal, vegan, budget) and updates parent `recipes` documents. | **Fully Functional** |
+| **Recipe Translation** | `RecipeTranslationController` | Translates recipes on-the-fly and caches them in Firestore. | **Fully Functional** |
+| **Personalization Engine** | `RecipeDetailPage` (Warnings) | Scrapes ingredient logs against `UserPersonalization` to trigger allergen and dietary warnings. | **Fully Functional** |
+| **Contribution Rewards** | `AuthNotifier` | Increments point ledgers (`points`) when users map products or verify regional prices. | **Fully Functional** |
 
 ---
 
-# Competitive Advantage
+# 6. Unit Conversion, Confidence & Expiration Decay Models
 
-BUMBU's differentiation does not come from recipes alone.
+BUMBU leverages local mathematical heuristics to manage inventory uncertainty without placing heavy demands on Cloud AI:
 
-Its defensibility comes from the combination of:
+### 1. Unit Normalization & Conversion Heuristics
+Located in `UnitConverter`, BUMBU maps units to three distinct families:
+* **Mass**: `g` (base), `kg`, `mg`, `ons`, `lb`, `oz`
+* **Volume**: `ml` (base), `l`, `liter`, `tsp`, `tbsp`, `cup`, `pt`, `qt`, `gal`, `pinch`, `cubit`, `dash`
+* **Count**: `pcs` (base), `butir`, `siung`, `clove`, `bunch`, `ikat`, `pack`, `bungkus`, `slice`, `potong`, `can`, `kaleng`, `jar`, `bottle`, `botol`
 
-- Structured food intelligence
-- Personalized decision-making
-- Pantry awareness
-- Shopping integration
-- AI-assisted workflows
-- Social discovery
-- End-to-end ecosystem ownership
+If units differ but share a family, `UnitConverter.convert` performs an exact mathematical conversion. If they cross families (e.g., converting grams to milliliters), BUMBU applies **cross-family heuristics** assuming water-like density (`1g = 1ml`) to estimate the quantity.
 
-While competitors solve individual cooking problems, BUMBU aims to unify the entire cooking lifecycle into a single intelligent platform.
+### 2. Expiration Decay Model (Non-Linear)
+Managed in `PantryLine.effectiveConfidence`, BUMBU automatically degrades pantry quantity confidence over time based on the ingredient's default shelf life (resolved by `IngredientAnalyzer`):
+* **Proteins**: 3 days shelf life
+* **Produce**: 7 days shelf life
+* **Dairy**: 10 days shelf life
+* **Pantry / Dry Goods**: 365 days shelf life
+* **Spices & Seasonings**: 730 days shelf life
+* **Beverages**: 180 days shelf life
+* **Frozen Goods**: 90 days shelf life
 
----
+Confidence values degrade dynamically using a non-linear decay formula:
+$$C_{effective} = C_{initial} \times \left(1 - \frac{Age_{days}}{ShelfLife_{days}}\right)^2$$
 
-# Long-Term Vision
-
-BUMBU becomes:
-
-- A food intelligence platform
-- A cooking operating system
-- A personalized kitchen assistant
-- A social food network
-- The default digital layer between people and their kitchens
-
-Success is achieved when users no longer think in terms of recipes, shopping, pantry management, or meal planning as separate activities, but experience them as one continuous workflow powered by BUMBU.
+When $Age_{days} \ge ShelfLife_{days}$, the effective confidence drops to a baseline of `0.2`. The `RecipePantryMatcher` treats any pantry item with an `effectiveConfidence >= 0.5` as "in stock." Items dropping below `0.5` are flagged as "unsure" or "might be out," prompting local expiration warnings and scheduling notification reminders.
 
 ---
 
-# User Tiers & Monetization Strategy
+# 7. Inventory Depletion Model
 
-BUMBU uses a value-based tiered structure designed to grow with the user's culinary complexity while ensuring global accessibility through regional pricing.
+The `CookingNotifier` closes the cooking loop by automatically deducting estimated ingredient quantities when a user completes a guided cooking session:
 
-## 1. User Tiers
-
-| Tier | Name | Target | Key Features | AI Limits |
-| :--- | :--- | :--- | :--- | :--- |
-| **L0** | **Basic (Free)** | Casual Discovery | Browse recipes, manual pantry, basic shopping list, community engagement. | 3 AI Parses / Day |
-| **L1** | **Plus (Home Cook)** | Active Home Cook | Unlimited AI parsing, Receipt OCR, advanced expiration alerts, basic meal planning. | Unlimited |
-| **L2** | **Pro (Master Chef)** | Household Power | Shared household accounts, guided voice cooking, advanced price analytics, 3rd party discount integrations. | Priority Access |
-
-## 2. Regional Pricing (PPP Strategy)
-
-To ensure BUMBU is affordable globally, pricing is not a flat conversion of USD. It is calculated using a **Purchasing Power Parity (PPP)** model.
-
-### Pricing Logic
-- **Base Benchmark**: USA (Pro Tier = $9.99 / month).
-- **Regional Multiplier**: A dynamic coefficient derived from regional GNI per capita or local cost-of-living indices.
-- **Example Calculation**:
-  - **USA**: $9.99 × 1.0 = **$9.99**
-  - **Indonesia**: $9.99 × 0.3 = **~$3.00 (Rp 45.000)**
-  - **Europe (Average)**: $9.99 × 0.85 = **~$8.50 (€7.99)**
-
-### Technical Implementation
-- Store `price_index_by_region` in Firestore.
-- Detect user region during onboarding via IP/Localization.
-- Apply the multiplier to the `BasePrice` before presenting the subscription UI.
+1. **Step-Ingredient Mapping**: When the user triggers `finishCooking(recipeId)`, the notifier loops through all recipe ingredients.
+2. **Ingredient Matching**: The ingredient's display name is resolved to its generic ID using `PantryIngredientIds.localFromDisplayName`.
+3. **Subtraction & Unit Matching**:
+   * **Matching Units**: If the recipe unit matches the pantry unit, the quantity is subtracted directly: `newQty = oldQty - ingredientQty`.
+   * **Compatible Units**: If units differ, BUMBU attempts conversion using `UnitConverter.convert`. Upon success, the converted amount is subtracted. The new confidence is calculated proportionally:
+     $$\text{newConfidence} = \left(\text{oldConfidence} \times \frac{\text{newQty}}{\text{oldQty}}\right)\text{.clamp}(0.0, 1.0)$$
+   * **Incompatible Units**: If units are incompatible (e.g., "1 pinch" vs "500g"), BUMBU applies a **confidence penalty** rather than a hard quantity deduction. The penalty is `0.3` if the user checked the ingredient off during cooking, and `0.1` if it was left unchecked:
+     $$\text{newQtyConf} = (\text{pantryLine.quantityConfidence} - \text{penalty})\text{.clamp}(0.2, 1.0)$$
+     $$\text{newIdConf} = (\text{pantryLine.identityConfidence} - (\text{penalty} \times 0.5))\text{.clamp}(0.2, 1.0)$$
+4. **State Transition**: If quantity values drop to `0` or quantity confidence falls to `0.2` or below, the item's status is set to `'empty'`. If confidence falls below `0.8`, it is updated to `'unsure'`. Otherwise, it remains `'in_stock'`.
+5. **Deduction History**: Logs the completed session in `cooking_history` and updates Firestore `pantry_lines` via a batched write transaction.
 
 ---
 
-# Strategic Developer Recommendations (Updated)
+# 8. Firestore Data Model Direction
 
-Based on our discussions, strategic decisions to optimize for maximum cost efficiency, rapid publication, and robust core features, our technical implementation recommendations are refined as follows:
+BUMBU uses a structured, 3-layer data model designed to scale into a global food data platform:
 
-## 1. Implement a Triple-Tiered Video Ingestion Engine (The Soul of BUMBU)
-- **Problem**: YouTube, Instagram, TikTok, Facebook, Reddit, and X represent BUMBU's core ingestion soul, but standard video parsing or scraping is frequently rate-limited or blocked by strict platform firewalls, while purely visual/ASMR or text-overlay videos lack transcripts entirely.
-- **Solution**: Establish a robust, three-stage progressive ingestion pipeline handling URLs shared via external intent or direct client-side pasting, with zero user-side description inputs (reducing hallucination and friction):
-  - **Tier 1: Free Direct Scraping (100% Free)**: Attempt to parse metadata and auto-generated transcripts (for YouTube) directly using lightweight HTTP calls and headers. This resolves ~80% of standard links instantly and for free.
-  - **Tier 2: Proxy-Rotating Metadata Scraper API (Lightweight Paid Fallback)**: If direct scraping is blocked (e.g. returning a 403 or 429), fall back to a rotating proxy metadata scraper API (via a cheap RapidAPI or Apify instance) to fetch *only* the post caption, description, and top comments (where creators almost always write the recipe text to boost SEO). This is extremely cheap since we avoid video data transfers.
-  - **Tier 3: Multimodal Vision Fallback (Visual ASMR & Text Overlay videos)**: If Tiers 1 and 2 succeed in getting metadata but the caption lacks ingredients (silent ASMR videos with overlays), fall back to downloading the video file via a proxy-downloader and uploading it to `GoogleAIFileManager`. Let Gemini `gemini-2.5-flash` "watch" the video to run visual OCR on overlays, transcribe audio, and structure the recipe. Delete files instantly in the `finally` block to keep storage costs at exactly $0.00.
+```
+┌───────────────────────────────────────────────────────────┐
+│                    3-TIER DATA SYSTEM                     │
+├───────────────────────────────────────────────────────────┤
+│ 1. Generic Layer (ingredients)                            │
+│    - Dictionary of generic ingredients, default shelf life│
+│                                                           │
+│ 2. Branded Layer (products)                               │
+│    - Maps brand names & barcodes to generic ingredient IDs│
+│                                                           │
+│ 3. Regional Layer (ingredient_prices)                     │
+│    - Track prices extracted from anonymous receipt scans  │
+└───────────────────────────────────────────────────────────┘
+```
 
-## 2. Zero-Compute Client-Side Pantry Expiration & Notification Engine
-- **Problem**: Running backend trigger functions or cron jobs to calculate pantry decay and push alerts to users incurs ongoing database read/write and compute fees.
-- **Solution**: Perform all calculation and reminder scheduling locally on the device at exactly $0.00 cost:
-  - **Shelf Life Presets**: Define a local category-to-decay mapping (e.g., *Produce* = 4 days, *Dairy* = 7 days, *Meat* = 3 days, *Dry Goods* = 90 days).
-  - **Timestamp Tracking**: When a pantry item is added or updated in `PantryRepository`, calculate `decayDate = lastUpdatedAt + shelfLifeDays`.
-  - **Scheduled Local Notifications**: Use `flutter_local_notifications` to schedule a notification at the calculated `decayDate`. Use the hash of the item's canonical ID as the unique `notificationId`.
-  - **Reschedule Listener**: When an item is re-purchased, edited, or deleted, call `cancel(notificationId)` on the notification plugin, recalculate the decay, and schedule a new notification if necessary.
+### 1. Generic Layer (`ingredients`)
+* **Purpose**: Universal food dictionary used by recipes, pantry, and parsing engines.
+* **Keys**: Clean generic ingredient IDs (e.g., `chicken_egg`, `garlic`, `instant_noodles`).
+* **Fields**: `name`, `localizedNames`, `category`, `defaultUnit`, `shelfLifeDays`, `allergenTags`, `dietaryTags`.
 
-## 3. Client-Side, Static Allergen Warning Engine
-- **Problem**: AI-driven personalization using real-time LLM requests or vector lookups for allergen and dietary compliance introduces high operational and API cost overhead.
-- **Solution**: Keep personalization localized and free for the MVP:
-  - Create a static, client-side allergen dictionary (`assets/allergen_dictionary.json` or a direct Dart `Map` in `lib/features/recipe/`) mapping common diet groups or allergens to ingredients (e.g., *Dairy* maps to: "milk", "butter", "cheese", "yogurt", "cream").
-  - Run high-performance local regex keyword matches against recipe ingredients on the detail page to flag allergen warnings instantly and offline.
+### 2. Branded/Product Layer (`products`)
+* **Purpose**: Maps commercial products, barcodes, and receipt names to generic ingredient IDs.
+* **Fields**: `name` (brand), `ingredientId` (generic), `contributorCount`, `lastContributorId`, `updatedAt`.
+* **Verified Code Reference**: `PantryIngredientService.registerProductMapping` maps brand names directly, increments the contributor count, and tracks the last contributor to prevent duplicate mappings.
 
-## 4. Deferring High-Bandwidth Video Feeds
-- **Problem**: Building and serving a short-form video feed (similar to TikTok) requires heavy server bandwidth, storage, transcoding pipelines, and cloud egress cost.
-- **Solution**: Optimize the home feed to display highly visual, static card-based recipes. Defer video scrolling entirely. Leverage Cloud Firestore local caching to avoid redundant network queries, keeping user experience extremely snappy while keeping backend hosting fees near absolute zero.
+### 3. Regional Price Layer (`ingredient_prices`)
+* **Purpose**: Stores community-submitted price records derived from receipt OCR scans.
+* **Fields**: `ingredientId`, `productId`, `region`, `normalizedPrice`, `currency`, `sampleCount`, `lastUpdated`.
 
-## 5. Rapid Launch Priority over Testing Suite
-- **Problem**: Rigid test-driven development (TDD) and extensive unit testing suites slow down initial speed-to-market and delay real user validation.
-- **Solution**: Shift 100% of engineering bandwidth to completing the core features (guided cooking workflows, receipt OCR parser, local notifications, UI/UX polish). Defer deep test coverage to post-launch phases once the core architecture is validated by actual users.
+### 4. User-Owned Private Layers
+Located under user-specific subcollections:
+* `users/{userId}/active_cooking_sessions`
+* `users/{userId}/cooking_plans`
+* `shopping_lists/{householdId}` (stores `items` array of `ShoppingListItem`)
+* `households/{householdId}/pantry_lines` (stores projected `PantryLine` documents)
+* `users/{userId}/activities` & `users/{userId}/notifications`
 
-## 6. Strict Quality, Clean Architecture, and Unified UX Guidelines
-- **No Hardcoded Styling**: All layout and presentation widgets must strictly adhere to BUMBU's design system tokens (colors, margins, spacing, shapes, and typography). Hardcoding raw values (e.g., `Colors.red`, `16.0` padding) is strictly prohibited.
-- **Proper Multi-lingual Localization**: Never hardcode user-facing raw strings in presentation views. All static text, labels, and error messages must be declared inside BUMBU's localization files (supporting English `app_en.arb` and Indonesian `app_id.arb`) and retrieved using localized providers.
-- **Unified UX & Widget Reuse**: Maintain maximum visual coherence across modules. When introducing or editing UI elements (such as buttons, list entries, header cards, or sheets), subclass or duplicate the precise structural widgets already active in other sections (e.g., matching the style of search bars, lists, and summary cards in Pantry and Shopping tabs).
+---
+
+# 9. Monetization, AI Credits, And Rewards
+
+BUMBU's consumer monetization should be built around real cooking behavior, not arbitrary "AI parses per day." Most users import a few recipes, scan receipts, adapt meals, and estimate costs around weekly cooking rhythms. The product model is therefore:
+
+* **AI Credits**: a monthly usage budget spent on AI actions.
+* **Bumbu Points**: contribution rewards earned by improving BUMBU's regional food database.
+* **Dynamic regional pricing**: subscription prices adjusted by income region and rounded to familiar local store price points.
+
+### 1. Consumer Subscription Tiers
+
+The regular BUMBU mobile app has three consumer tiers:
+
+| Tier | Target User | Kitchen Sharing | Monthly AI Credits | Daily Guardrail | Core Positioning |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Free** | Basic solo cook | 1 private solo kitchen | **10 credits/month** | 3 credits/day | Try BUMBU, browse/save recipes, manual pantry, basic shopping list, social, guided cooking basics. |
+| **Plus** | Optimal solo cook or couple | 1 shared kitchen, up to 2 accounts | **180 pooled credits/month** | 20 credits/day | The main paid plan: AI imports, receipt OCR, recipe adaptation, translation, price estimates, pantry automation, expiration alerts, and meal suggestions. |
+| **Pro** | Family, housemates, or heavy home kitchen | 1-2 shared kitchens, up to 6 accounts | **600 pooled credits/month** | 50 credits/day | Household coordination: richer meal planning, advanced pantry/shopping automation, priority AI, batch imports, shared analytics, and deeper price insights. |
+
+The daily guardrail is an abuse and cost-control limit, not the headline value. The user-facing value should be the monthly pooled credit budget and the practical workflows unlocked by each tier.
+
+### 2. AI Credit Cost Model
+
+AI credits should be shared across AI features so users can spend them on what they actually need:
+
+| AI Action | Credit Cost | Notes |
+| :--- | :--- | :--- |
+| Raw text recipe import | 1 | Lowest-cost import path. |
+| Web/link recipe import | 1 | Structured page or normal article extraction. |
+| Video/social recipe import | 2-3 | Higher cost because video, transcript, or visual evidence may be processed. |
+| Receipt OCR scan | 1 | Converts receipt text/images into grocery items and prices. |
+| Recipe adaptation | 1 | Halal, vegan, budget, low-calorie, allergy-aware, etc. |
+| Recipe translation | 1 | Per recipe language target. |
+| Full recipe price estimate | 1 | Uses ingredient, quantity, unit, serving, and location context. |
+| Pantry-based meal suggestion | 1 | Suggests meals from pantry and preferences. |
+| Voice/live cooking AI | Separate minute pool | More suitable for Pro or future add-ons because live audio costs behave differently. |
+
+The code should store credit costs in configuration, not scatter raw numbers through UI or providers.
+
+### 3. Dynamic Regional Pricing
+
+BUMBU should set price anchors by income region, then round to local App Store / Play Store price points.
+
+| Region Pricing Group | Internal Multiplier Vs High-Income Base | Example Strategy |
+| :--- | :--- | :--- |
+| High income | 1.00x | USA, Canada, Western Europe, Japan, Singapore. |
+| Upper-middle income | 0.55-0.70x | Large emerging markets where full US pricing would suppress conversion. |
+| Lower-middle income | 0.30-0.45x | Indonesia, India, Philippines, Vietnam-style launch pricing. |
+| Low income | 0.15-0.30x | Keep affordable, with stronger free tier and point redemption. |
+
+Recommended planning anchors:
+
+| Tier | High-Income Monthly Base | Indonesia Launch Range | Annual Strategy |
+| :--- | :--- | :--- | :--- |
+| **Plus** | **USD 4.99/month** | **Rp 29.000-Rp 39.000/month** | 15-25% discount, rounded to local price points. |
+| **Pro** | **USD 9.99/month** | **Rp 59.000-Rp 79.000/month** | 15-25% discount, positioned as household value. |
+
+Regional pricing should be managed through store products and/or remote configuration. User-facing copy should always show localized prices from the billing provider rather than hardcoded currency strings.
+
+### 4. Future Commercial Product Line
+
+Commercial usage should not be squeezed into the consumer Pro tier. After the consumer app is published and has enough visibility, BUMBU can grow into a separate product line:
+
+**BUMBU for Kitchens**: a robust web or desktop-first product for restaurants, cafes, caterers, ghost kitchens, cooking classes, and meal-prep sellers.
+
+Potential commercial capabilities:
+
+* Standardized recipe cards and batch scaling.
+* Menu costing and margin tracking.
+* Supplier/vendor price tracking.
+* Prep lists, production planning, and staff roles.
+* Multi-location inventory and purchase planning.
+* CSV/export workflows and admin dashboards.
+
+Commercial pricing should be based on seats, locations, and operational value rather than consumer AI credits. Early planning anchors: Starter at roughly USD 19-29/month/location in high-income markets, with region-adjusted pricing such as Rp 149.000-Rp 249.000/month/location in Indonesia. This requires a separate billing and compliance review before implementation.
+
+### 5. Bumbu Points And Contribution Rewards
+
+Bumbu Points are not AI credits. They are non-cash, non-transferable rewards for improving BUMBU's shared food intelligence. They can be redeemed for bonus credits, short Plus access, discounts, badges, or early access.
+
+Point rewards should be pending until accepted by backend validation, duplicate detection, or enough community confidence.
+
+| Contribution | Suggested Points | Validation Requirement |
+| :--- | :--- | :--- |
+| First accepted product-to-ingredient mapping | +20 to +25 | Not duplicate, plausible ingredient target. |
+| Verify a suggested product mapping | +5 | Matches existing candidate or trusted consensus. |
+| Submit regional ingredient price from receipt | +10 | Receipt-derived, anonymized, location-safe. |
+| Correct AI-parsed recipe fields | +5 to +15 | Accepted correction to ingredients, steps, units, or servings. |
+| Add missing barcode or product alias | +15 | Unique and useful for future scans. |
+| Flag incorrect product, price, or mapping data | +5 | Paid only if accepted. |
+| Add product/package photo | +20 | Later feature, requires moderation. |
+
+Suggested redemption table:
+
+| Reward | Point Cost |
+| :--- | :--- |
+| 10 bonus AI credits | 100 points |
+| 50 bonus AI credits | 400 points |
+| 1 week Plus access | 700 points |
+| 1 month Plus access | 2,000 points |
+| Contributor badges | Milestone-based |
+| Early access features | Milestone-based |
+
+Monthly reward caps prevent farming:
+
+| Tier | Monthly Reward Benefit Cap |
+| :--- | :--- |
+| **Free** | Up to 50 bonus AI credits/month from points. |
+| **Plus** | Up to 100 bonus AI credits/month or partial renewal discount. |
+| **Pro** | Up to 200 bonus AI credits/month, pooled for the household. |
+
+Trust levels can raise acceptance speed and monthly caps over time:
+
+* **New contributor**: lower trust, all meaningful rewards stay pending.
+* **Trusted contributor**: full points after automated validation.
+* **Local expert contributor**: higher cap, badges, and faster validation for a known region or category.
+
+Strategic logic: BUMBU rewards people for making the app smarter for their region, especially Indonesian groceries, local prices, barcode aliases, and real recipe corrections. It should not reward empty streaks or easy-to-farm actions.
+
+---
+
+# 10. Privacy & AI Safety Principles
+
+### 1. Privacy-First Data Aggregation
+* **Strict Anonymization**: No User IDs or personally identifiable information (PII) are stored in the shared `products` or `ingredient_prices` collections.
+* **Aggregated Market Trends**: Dynamic market prices are only aggregated after a region reaches a minimum sample size of **100+ distinct users** to prevent household tracking.
+* **Complete Account Deletion**: Fully verified in `AuthNotifier.deleteAccount()`. Deleting an account recursively purges the user profile, user-uploaded recipes, storage avatars, household pantry lines, active sessions, social follows, activities, notifications, and shopping lists.
+
+### 2. AI Safety & Validation Guardrails
+* **Evidence-Based Mode**: For web recipe imports, the AI is constrained to extract *only* what is present in the source text. It is prohibited from inventing missing ingredients, steps, or quantities.
+* **Interactive Allergen Alerts**: Implemented dynamically in `RecipeDetailPage`. Cross-references ingredients in real time against the user's `UserPersonalization` allergies and food prohibitions, displaying orange alert banners and warnings next to specific ingredients before cooking begins.
+* **Low-Confidence Warning Labeling**: High-variance AI substitutions are marked as "unsure" to ensure user review.
+
+---
+
+# 11. Current Development Status
+
+The BUMBU architecture is extremely mature, featuring a Clean Architecture design coupled with Riverpod state management and Firestore backend engines.
+
+```
+┌───────────────────────────────────────────────────────────┐
+│                     DEVELOPMENT STATUS                    │
+├───────────────────────────────────────────────────────────┤
+│ Foundation & Architecture ───────────────────────── 92%   │
+│ Authentication & Profiles ───────────────────────── 95%   │
+│ Personalization ─────────────────────────────────── 80%   │
+│ Recipe System ───────────────────────────────────── 90%   │
+│ AI Recipe Import ────────────────────────────────── 82%   │
+│ Pantry System ───────────────────────────────────── 85%   │
+│ Shopping System ─────────────────────────────────── 85%   │
+│ Social Feed ─────────────────────────────────────── 45%   │
+│ Activity & Messaging ────────────────────────────── 78%   │
+│ Guided Cooking Mode ─────────────────────────────── 80%   │
+│ Community Food Data ─────────────────────────────── 95%   │
+│ Testing & Release Readiness ─────────────────────── 30%   │
+└───────────────────────────────────────────────────────────┘
+```
+
+### Detailed Module Audit
+
+* **Foundation & Architecture (92%)**: Decoupled presentation, domain, and data layers. Double-backed localization assets (`app_en.arb`, `app_id.arb`) are fully integrated.
+* **Authentication & Profiles (95%)**: Secure Email/Username registration with Google & Apple OAuth. Multi-user household structures (`Household`) are supported. Fully implements comprehensive GDPR-compliant account and subcollection deletion.
+* **Personalization (80%)**: Pre-seeded pantry items dynamically adjust to match user preferences (such as cuisine selections). Interactive warnings for allergies and food prohibitions are computed at runtime in `RecipeDetailPage` to protect the user.
+* **Recipe System (90%)**: Sturdy core model (`Recipe`) supporting steps, timers, ratings, and serving scaling. AI recipe adaptations and translations are dynamically requested and cached inside Firestore `recipes.variations` and `recipes.translations` maps.
+* **AI Recipe Import (82%)**: Client supports Raw Text and URL scraping through the local `WebRecipeExtractor` (supporting JSON-LD schema parsing, Open Graph, and custom HTML scrape fallbacks). Backend function `scrapevideometadata` is fully operational with YouTube audio/video downloading and Gemini File API ingestion, but the client is currently locked with a text guide.
+* **Pantry System (85%)**: Implements quick parsing drafts (`PantryQuickParser`), live projection folding (`PantryProjectionService`), and non-linear expiration decay scoring. Fully migrated from hashcode-based IDs to clean, standardized slugs mapped to `/ingredients` via `PantryIngredientIds` with logical multilingual alias fallbacks.
+* **Shopping System (85%)**: Automatically compares recipe ingredients against pantry lines to detect missing items, merges duplicate entries, scans receipts via receipt OCR, and syncs purchased items directly to the pantry.
+* **Social Feed (45%)**: Simple chronological stream of public recipes from Firestore. Rich creator vertical scrolling, dynamic rankings, and trending algorithms are postponed.
+* **Activity & Messaging (78%)**: Live direct messaging rooms, chat rooms with recipe-sharing cards, notification counting badges, and system/push notification integrations.
+* **Testing & Release Readiness (20%)**: Core unit test files under `test/` (e.g., `web_recipe_extractor_test.dart`, `recipe_card_test.dart`, and `feature_placeholder_page_test.dart`) are implemented. However, the suite lacks extensive repository mocks and E2E UI verification.
+
+---
+
+# 12. Strategic Priorities & Suggested Execution Layers
+
+### Layer 1 — Core Hardening
+1. **Extend Test Suite**: Transition from widget placeholders to testing core business logic engines (add unit tests for `UnitConverter`, `RecipePantryMatcher`, and `PantryProjectionService`).
+2. **Refine Video Fallback UX**: Harden the URL ingestion sheet when users paste video URLs, directing them to paste raw recipe text with a friendly error guide.
+
+### Layer 2 — Automation Refining
+1. **Pantry Depletion Reviews**: Implement a post-cooking popup listing deducted pantry quantities, allowing users to undo deductions or manually override quantity changes.
+2. **Pantry Expiration Notification Scheduling**: Dynamically schedule/cancel local alerts on the client when items are added, depleted, or updated.
+
+### Layer 3 — Community Grocery Index
+1. **Contribution Missions**: Add a dynamic "Community Mission" card to the top of the Activity/Plan tab, prompting users to identify unknown receipt items to earn contribution points.
+2. **Price Index Validation**: Implement regional price normalization checks to filter out fraudulent price submissions.
+
+---
+
+# 13. Testing & Release QA Checklist
+
+Before proceeding to an public app store release, developers must verify the following items:
+
+* [ ] **Auth Flow & Deletion**: Create a user account → sign in with Google → perform edits → trigger account deletion → verify all database references under `users`, `users_public`, `preferences`, `shopping_lists`, `households`, `cooking_history`, `follows`, and `active_cooking_sessions` are fully deleted.
+* [ ] **Recipe Import & Adaptations**: Paste a recipe URL → verify correct ingredient parsing → run "halal" adaptation → verify the adapted recipe is saved to Firestore `recipes.variations.halal`.
+* [ ] **Pantry Sync & Depletion**: Add `"500g chicken"` to shopping list → check item → click "bought" → verify it appears in `pantry_lines` → start guided cooking session for a recipe requiring `"200g chicken"` → click finish → verify `pantry_lines` quantity drops to `"300g chicken"` with proportion-adjusted confidence.
+* [ ] **Personalization Warnings**: Set `"Peanuts"` as an allergy in onboarding → open a recipe containing peanut butter → verify that orange warning banners appear at both the top of the page and next to the ingredient list.
+* [ ] **Offline Readiness**: Turn off internet connection → verify that local unit conversions and existing pantry list items load correctly from the offline Firestore cache.
+
+---
+
+# 14. Strategic Recommendations on Implemented Features
+
+Based on our thorough codebase review, here are strategic enhancements for features already built:
+
+### A. Pantry Expiration Alerts (Ingredient Analyzer & Projection)
+* **Status**: `IngredientAnalyzer` successfully defines categories and default shelf lives (e.g., 3 days for proteins, 7 for produce) to calculate dynamic confidence decay.
+* **Enhancement**: Ensure scheduled local notifications (`flutter_local_notifications`) align with this decay. Introduce a local service that runs on app lifecycle changes, checks if any `PantryLine.effectiveConfidence` is set to drop below `0.5` (the threshold for "in stock" matching) before the user's next estimated app open, and schedules a gentle reminder (e.g., *"Your Chicken is expiring soon, ready to cook?"*).
+
+### B. Guided Cooking & Inventory Depletion (`CookingNotifier`)
+* **Status**: Clicking `finishCooking()` silently depletes quantities in Firestore, handles unit conversions, and applies confidence penalties for mismatched units.
+* **Enhancement**: **Introduce a "Deduction Review Sheet" modal** when the user finishes cooking. Instead of silently updating the database, present a checkable summary:
+  > *"We estimated you used **200g Chicken** and **1 Onion**. Does this look correct?"*
+
+  This prevents inventory drift from low-confidence estimations (like a `"pinch"` of salt or `"1 cup"` of chopped onions) and gives users immediate control to override or undo a deduction before it writes to Firestore.
+
+### C. AI Adaptations Caching (`RecipeAdaptationController`)
+* **Status**: Adapted recipes are stored in the parent recipe document's `variations` map to minimize read costs.
+* **Enhancement**: To protect Firestore from the 1MB document limit, **constrain the maximum number of cached variations** (e.g., only store standard, widely used categories: `halal`, `vegan`, `low_cal`, `budget`). If a user requests a custom prompt-based adaptation (e.g., *"Make this recipe toddler-friendly"*), save that variation under a separate `users/{userId}/custom_variations` subcollection rather than expanding the parent recipe document.
+
+### D. GDPR Account Deletion (`AuthNotifier.deleteAccount`)
+* **Status**: The deletion sequence recursively deletes user profiles, recipes, storage avatars, household subcollections, follows, and history.
+* **Enhancement**: Because this sequence involves many consecutive asynchronous Firestore calls, a client crash or lost internet connection halfway through would leave the user's account in an orphaned, partially deleted state. **Consolidate this sequence into a single Firestore transaction batch** or offload the purge to a Firebase Cloud Function triggered by user deletion to guarantee atomicity.
+
+---
+
+# 15. Strategic Recommendations on Unimplemented Features
+
+Recommendations for building out BUMBU's remaining roadmap:
+
+### A. Explainable Recipe Match Scoring (Personalization)
+* **Enhancement**: Implement a client-side `RecipePersonalizationMatcher` that calculates a weighted Match Score for the Home Feed:
+  * **Safety / Dietary fit (40%)**: Boost matching categories (e.g., Gluten-Free). *Crucial: If a recipe contains a designated food prohibition or allergy, apply a -100% penalty and display a prominent warning banner.*
+  * **Pantry Availability (30%)**: Score based on the percentage of ingredients currently in stock.
+  * **Appliance Compatibility (30%)**: Deduct points if a recipe requires gear the user does not own (e.g., Oven).
+* **UI Pattern**: Display the score as a simple badge on feed cards (e.g., `"95% Match — 0 items to buy"` or `"70% Match — Needs Oven"`). This instantly showcases BUMBU's connected intelligence compared to basic recipe lists.
+
+### B. Receipt OCR & Product Mapping Hub (Community Data)
+* **Enhancement**: Leverage the existing receipt scanner to bootstrap your regional grocery database. When the `GeminiReceiptParser` processes a receipt, identify brand names that do not map to generic ingredients (where `ingredientId == null`).
+* **UI Pattern**: Prompt the user to map it in a **"Mapping Sheet"** (e.g., *"Map 'Mi Sedaap' to instant noodles"*). Award the **+50 contribution points** immediately, and update the global `products` collection to benefit all future users scanning that receipt.
+
+### C. Gamified Point Ledgers (Rewards)
+* **Enhancement**: Do not worry about building complex point-redemption payout gateways yet. Instead, establish **Social Proof and Badges** in the user's Profile tab. Display their current point balance and contribution milestones (e.g., *"Local Price Verifier"* or *"Top Ingredient Mapper"*). Gamification will drive early organic data entry.
+
+---
+
+# 16. Recommended Next Development Phase (Execution Plan)
+
+An actionable 4-week execution roadmap divided into highly focused development layers:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                   NEXT DEVELOPMENT PHASE                 │
+├──────────────────────────────────────────────────────────┤
+│ 1. HARDEN CORE AUTOMATION (Weeks 1-2)                    │
+│    - Deductions review modal at end of cooking           │
+│    - Client-side weighted Match Score logic              │
+│    - Atomic Firestore transaction for account deletion   │
+│                                                          │
+│ 2. REINFORCE TESTS & SECURITY (Week 3)                   │
+│    - Unit tests for UnitConverter & Matcher              │
+│    - Firestore Security Rules member validation audit    │
+│                                                          │
+│ 3. LAUNCH COMMUNITY FEATURES (Week 4)                    │
+│    - Receipt OCR product mapping UI & point payouts      │
+│    - Profile contribution badges & stats ledger          │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Layer 1: Harden Core Automation (Weeks 1-2)
+* **UI/UX**: Build the post-cooking **Deduction Review Sheet** and integrate it with `CookingNotifier.finishCooking()`.
+* **Feed Optimization**: Code the client-side weighted recipe Match Score sorting, replacing the chronological home feed sorting with personalized matches.
+* **Reliability**: Refactor the account deletion logic into an atomic transactional batch to ensure data integrity during profile purges.
+
+### Layer 2: Reinforce Testing & Security (Week 3)
+* **Test Suite**: Expand tests in `test/` to mock `UnitConverter` (normalizations, additions, and decimal parsing) and `RecipePantryMatcher`.
+* **Security Audit**: Ensure that Firestore Security Rules (`firestore.rules`) strictly enforce that household pantry subcollections (`households/{id}/pantry_lines`) and shopping lists are only accessible by users registered in that household's `memberIds` array.
+
+### Layer 3: Launch Community Features (Week 4)
+* **Data Ingestion**: Polish the **Receipt OCR Mapping Hub** to allow users to map unknown grocery items to generic ingredient IDs and verify regional prices.
+* **Gamification**: Build the **Contribution Dashboard** in the Profile view, showing accumulated points, badges, and contribution histories.
+
+---
+
+# 17. Verified Codebase Review Update - May 2026
+
+This update is based on a direct review of `bumbu_context.md`, the full `lib/` tree, `firestore.rules`, and the prompt files under `prompts/`. The `lib/` review covered every Dart file through a complete inventory pass, with detailed reads of the active app, routing, auth, recipe, AI import, pantry, shopping, cooking, chat, notification, profile, search, personalization, shared utility, and Firebase integration paths.
+
+## Updated Development Progress Snapshot
+
+| Area | Previous estimate | Verified estimate | Notes |
+| --- | ---: | ---: | --- |
+| Foundation and architecture | 92% | 82% | App structure is strong, but Firebase initialization is duplicated, `AppConfig.initialize()` is not called, and several domain/usecase files remain placeholders. |
+| Authentication and profiles | 95% | 86% | Core auth is usable, but profile refresh/quota updates can drop `currentHouseholdId` and `points`, and public profile sync currently exposes email addresses. |
+| Personalization | 80% | 78% | Preference capture and warnings exist, but feed ranking is still mostly chronological/client-side and not yet a full match-score system. |
+| Recipe system | 90% | 78% | Recipe models and detail flows are rich, but social state, adaptation cache writes, translation writes, and author-only rules are not fully aligned. |
+| AI recipe import | 82% | 62% | Parser/provider logic is substantial, but `recipe_import_service.dart` currently has invalid Dart syntax, quotas are inconsistent, and price/cache writes conflict with rules. |
+| Pantry system | 85% | 78% | Pantry lines, projections, parsing, and canonical IDs are well developed, but concurrent updates can lose changes and shared ingredient/product writes are rule-limited. |
+| Shopping system | 85% | 72% | Recipe-to-list and pantry sync flows exist, but the single-document `items` array creates scaling and multi-device conflict risks. |
+| Social feed/profile | 45% | 42% | Profile and follow basics exist, but recipe like/save/plan state is stored differently from what `RecipeModel` reads, and counters are not consistently maintained. |
+| Activity and messaging | 78% | 55% | Chat UI/provider are implemented, but notification creation is denied by rules and chat read receipts are blocked for receivers. |
+| Guided cooking mode | 80% | 68% | Cooking sessions, timers, and pantry deduction logic exist, but the deduction review sheet is not integrated and stale active recipe state can remain after finishing. |
+| Community food data | 95% | 58% | Canonical ingredient/product/price code is present, but global product and price aggregation writes do not match current rules, and public price docs include user/location metadata. |
+| Testing and release readiness | 20% | 25% | Some tests exist, but analyzer could not be completed reliably in the local environment and there are confirmed compile blockers from direct source review. |
+
+## Release Blockers Found
+
+1. `lib/features/recipe_parser/data/services/recipe_import_service.dart` contains invalid Dart map syntax: `'error':? error` and `'reusedExistingRecipe':? reusedExistingRecipe`.
+2. `lib/features/recipe/presentation/providers/recipe_cost_provider.dart` references `docId` in a catch block where `docId` is not defined.
+3. `lib/app/bootstrap.dart` initializes Firebase twice and never calls `AppConfig.initialize()`, which can cause duplicate initialization failures or late static config errors.
+4. `firestore.rules` denies client notification creation, while multiple client services attempt to create notification documents.
+5. Chat read receipts attempt to update messages sent by other users, but message update rules only allow the original sender to update the message.
+
+## Bug Risks To Fix Before Release
+
+* Auth state can silently lose the user's active household and points after `refreshProfile()` or `incrementAiUsage()`, which can break pantry, shopping, and household-dependent screens.
+* Recipe social state is split across subcollections/user collections, while `RecipeModel` reads inline `likes`, `saves`, and `plans` maps from the recipe document. Cards and detail pages can show stale liked/saved/planned states.
+* Adaptation and translation providers cache generated variants by updating the parent recipe document. Non-author users will hit permission errors on public recipes because recipe updates are author-only.
+* AI import quota behavior is inconsistent: the code checks a limit of 40, the user-facing message says 20 imports, and the project context mentions different free/plus limits.
+* Recipe price estimation sends only ingredient names to the prompt while the prompt asks for exact quantity/unit pricing; the client then multiplies the returned price by recipe quantity, which can overestimate or underestimate costs.
+* `ingredient_prices` are publicly readable and include `userId` plus detailed region fields. This conflicts with the privacy goal for shared community price data.
+* Product and price aggregation uses merge/increment writes, but rules currently allow create only and deny update for shared `products` and `ingredient_prices` documents.
+* Pantry merge operations calculate quantities client-side without a transaction, so concurrent household edits can overwrite each other.
+* Shopping lists rewrite one large array in a single document, which risks last-write-wins conflicts, slow updates, and the Firestore 1 MB document limit.
+* `CookingState.copyWith()` cannot clear `activeRecipeId`, so finishing or cancelling the final active session can leave stale active cooking state.
+* `StepTimer.copyWith()` cannot clear nullable timer fields, making reset behavior more fragile than intended.
+* `DeductionReviewSheet` exists, but finishing cooking currently writes deductions directly instead of opening the review sheet.
+* Search pagination requests 20 documents but checks for `snapshot.docs.length == 12`, which can prematurely stop loading more results.
+* Notification click handling for chat sends route arguments that do not match the router's expected `otherParticipantId` payload.
+* Several domain/usecase/widget files are placeholders, so the architecture reads more complete than the implemented runtime surface actually is.
+
+## Firestore Rules Audit
+
+Working security score: 2/5 until the rule/code mismatches are resolved.
+
+Strengths:
+
+* Household-owned pantry and shopping data generally checks membership before read/write.
+* Recipe author ownership is enforced for parent recipe updates and deletes.
+* Private user subcollections are scoped under `users/{userId}` with self-only access.
+
+Concerns:
+
+* Most collections lack schema, type, length, and allowed-field validation.
+* Notifications are impossible for clients to create even though client code depends on them.
+* Chat read receipt updates are blocked by sender-only message update rules.
+* Public shared data collections allow broad reads and loosely validated signed-in creates.
+* Public profile documents include email addresses for username login support.
+* Shared ingredient/product/price update behavior does not match the client aggregation code.
+
+## Performance And UX Improvements Recommended
+
+* Move notification creation, recipe counters, product mapping aggregation, regional price aggregation, and public recipe variant caching to Cloud Functions or another trusted backend path.
+* Store shopping items as subcollection documents or transaction-protected records instead of a single array field on the household shopping list.
+* Use Firestore transactions for pantry quantity merges and cooking deductions so household edits do not overwrite each other.
+* Integrate the existing deduction review sheet before pantry depletion writes, especially when ingredient matching confidence is low.
+* Replace local-only feed/search filtering with indexed query fields or a dedicated search service once recipe volume grows.
+* Remove email and user IDs from public/global read models; use backend-only username lookup and anonymized regional price aggregation.
+* Align AI prompt contracts with code: send quantity/unit context to price estimation, synchronize `ai-prompts-master.artifact.md` with the active prompt txt files, and normalize quota messages.
+* Initialize Firebase once, initialize `AppConfig`, and make startup failure states visible in the UI.
+* Add focused tests for `UnitConverter`, `RecipePantryMatcher`, `PantryProjectionService`, recipe import parsing, Firestore mapper round-trips, and cooking deduction calculations.
+
+---
+
+# 18. Implementation Plan From Verified Review - May 2026
+
+This plan converts the Section 17 findings into an execution order. The priority is to restore build stability first, then align Firestore rules with the implemented data model, then harden the core cooking loop before adding broader UX improvements.
+
+## Implementation Principles
+
+* Fix compile, startup, and permission blockers before adding new product features.
+* Align client code, Firestore rules, and stored data shape in the same phase so fixes do not create new runtime mismatches.
+* Move cross-user, public, or aggregation writes to trusted backend code instead of allowing broad client writes.
+* Protect pantry, cooking, shopping, and social flows from silent failure with explicit user-facing fallback states.
+* Treat privacy as a release gate: no public/global read model should expose email addresses, user IDs, or precise user location unless intentionally required.
+
+## Phase 0: Build And Startup Gate
+
+Target duration: 1-2 days.
+
+Goal: make the app analyzable and runnable before deeper feature work begins.
+
+Tasks:
+
+1. Fix invalid map syntax in `recipe_import_service.dart`.
+2. Fix the undefined `docId` reference in `recipe_cost_provider.dart`.
+3. Refactor `bootstrap.dart` so Firebase initializes once, `AppConfig.initialize()` runs, App Check setup order is explicit, and startup errors are surfaced cleanly.
+4. Re-run formatting, Flutter analysis, and the existing test suite.
+5. Record any remaining analyzer warnings as intentional debt only if they do not block runtime.
+
+Exit criteria:
+
+* `flutter analyze lib` completes without release-blocking errors.
+* Existing tests run successfully or all failures are documented with owners.
+* The app can launch to the auth/home shell without duplicate Firebase initialization errors.
+
+## Phase 1: Firestore Rules And Trusted Backend Alignment
+
+Target duration: 3-5 days.
+
+Goal: remove permission mismatches and privacy risks that make implemented features fail at runtime.
+
+Tasks:
+
+1. Decide the trusted write path for notifications, recipe counters, product mappings, regional prices, and public recipe variant caches.
+2. Move notification creation from direct client writes to Cloud Functions or a tightly scoped trusted backend path.
+3. Update chat message rules so receivers can mark their own read receipts without allowing message tampering.
+4. Replace public email exposure in `users_public` with a backend-only username lookup strategy.
+5. Add schema, type, length, and allowed-field validation for public/shared collections, especially `recipes`, comments, chat messages, `ingredients`, `products`, `ingredient_prices`, and `parsed_cache`.
+6. Make product and price aggregation writes match the selected backend model instead of relying on client-side merge/increment updates denied by current rules.
+
+Exit criteria:
+
+* Notification creation, chat read receipts, product mapping, and price aggregation all succeed in emulator tests.
+* Publicly readable documents contain no raw email addresses or unnecessary user IDs.
+* Security rules have tests for allowed and denied reads/writes across owner, household member, participant, signed-in user, and anonymous user cases.
+
+## Phase 2: Auth, Profile, And Social State Consistency
+
+Target duration: 2-4 days.
+
+Goal: prevent user state and social state from drifting between the UI, Firestore documents, and app providers.
+
+Tasks:
+
+1. Preserve `currentHouseholdId`, `points`, and other session-critical fields when `refreshProfile()` and `incrementAiUsage()` update `AppUser`.
+2. Centralize public profile synchronization so username/display/avatar fields are consistent and privacy-safe.
+3. Choose one source of truth for recipe like/save/plan state and update `RecipeModel`, providers, and rules to match it.
+4. Add reliable recipe counter maintenance for likes, saves, comments, and plans through trusted backend logic or transaction-safe client paths where appropriate.
+5. Fix notification route payloads so chat notification taps pass the same arguments expected by `app_router.dart`.
+
+Exit criteria:
+
+* A user can refresh profile data and keep pantry/shopping household access.
+* Like, save, and plan state remains correct after app restart.
+* Notification taps open the correct destination without route argument errors.
+
+## Phase 3: AI Credits, Prompt, And Pricing Reliability
+
+Target duration: 4-6 days.
+
+Goal: make AI-driven features predictable, quota-aligned, tier-aware, reward-aware, and cost-safe.
+
+Tasks:
+
+1. Replace daily "AI parses" with the Section 9 AI credit model: Free 10/month, Plus 180 pooled/month for up to 2 accounts, and Pro 600 pooled/month for household use.
+2. Add a single tier/entitlement model for `free`, `plus`, and `pro`, including account limits, shared kitchen limits, monthly credit budgets, and daily abuse guardrails.
+3. Store AI action costs in configuration or Remote Config instead of hardcoding raw numbers in providers or UI copy.
+4. Build a credit ledger model that records credit grants, credit spends, refunds, reward redemptions, reset periods, and the source feature for each AI action.
+5. Separate `AI Credits` from `Bumbu Points`; points should only convert into bonus credits or access perks through validated redemption rules.
+6. Update price estimation calls so the prompt receives ingredient name, quantity, unit, serving context, and location context.
+7. Decide whether price estimates represent exact requested quantity, base-unit price, or package price, then enforce that contract in both prompt and calculation code.
+8. Validate parsed recipe cache rules so cache documents cannot leak private user content or accept oversized/malformed payloads.
+9. Synchronize `ai-prompts-master.artifact.md` with the active prompt txt files or mark it as historical to prevent prompt drift.
+10. Add focused tests for raw recipe text, malformed AI JSON, reused existing recipes, quota denial, credit spending/refunds, reward redemption, and background import notification behavior.
+
+Exit criteria:
+
+* AI import quota messaging and enforcement match the Free/Plus/Pro credit model.
+* Plus supports a couple with up to 2 accounts and pooled credits.
+* Pro supports household-level pooled usage without treating commercial use as consumer Pro.
+* Reward points cannot be spent as credits until validated and redeemed.
+* Price estimates are stable for common units and do not double-count quantity.
+* Prompt files and code agree on required JSON shape and pricing semantics.
+
+## Phase 4: Pantry, Shopping, And Cooking Loop Hardening
+
+Target duration: 5-8 days.
+
+Goal: make the core BUMBU loop reliable under multi-device, couple, and household usage.
+
+Tasks:
+
+1. Convert pantry quantity merges and cooking deductions to Firestore transactions or equivalent conflict-safe writes.
+2. Enforce shared kitchen membership limits from Section 9: Free solo, Plus up to 2 accounts, Pro up to 6 accounts and 1-2 kitchens.
+3. Integrate `DeductionReviewSheet` before final pantry depletion, with approve, edit, skip, and undo paths.
+4. Fix `CookingState.copyWith()` so `activeRecipeId` can be cleared when the last cooking session ends.
+5. Fix `StepTimer.copyWith()` so nullable timer fields can be cleared on reset.
+6. Move shopping list items away from a single large array or add a migration plan toward item subcollection documents.
+7. Add conflict-handling UX for shared shopping and pantry updates, especially when two devices edit the same item.
+8. Capture product mappings and receipt-derived price contributions as pending reward events, but only grant Bumbu Points after validation.
+
+Exit criteria:
+
+* Finishing a recipe shows the deduction review before inventory changes are committed.
+* Concurrent pantry adds and cooking deductions do not lose quantity updates.
+* Couple and household sharing obey Free/Plus/Pro account limits.
+* Contribution events are recorded without granting farmable instant rewards.
+* Large shopping lists remain responsive and do not risk the Firestore document-size limit.
+
+## Phase 5: Search, Feed, And UX Performance
+
+Target duration: 3-5 days.
+
+Goal: reduce slow client-side filtering, make discovery feel predictable as data grows, and make tier/credit/reward UX understandable.
+
+Tasks:
+
+1. Fix the search pagination limit mismatch by making requested page size and has-more logic use the same number.
+2. Add indexed fields for common recipe filters such as language, tags, cuisine, hardware, visibility, and normalized title/search tokens.
+3. Keep client-side personalization scoring, but run it after Firestore returns a narrowed candidate set.
+4. Add a localized AI credit meter that explains monthly credits, daily guardrails, reset timing, pooled Plus/Pro usage, and credit costs per action.
+5. Add a contribution/rewards surface showing pending points, accepted points, rejected submissions, trust level, redemption options, and monthly reward caps.
+6. Add paywall and upgrade states for Free, Plus, and Pro using design tokens, localization, and billing-provider localized prices rather than hardcoded currency strings.
+7. Add empty, loading, permission-denied, offline, and partial-failure states for search, feed, AI import, credit spending, rewards, notifications, and pantry sync.
+8. Audit large screens for rebuild hotspots and excessive Firestore reads, especially recipe detail, chat room, pantry list, shopping list, home feed, credits, and rewards.
+
+Exit criteria:
+
+* Search can paginate consistently beyond the first result page.
+* Feed and search still feel responsive with hundreds or thousands of recipes.
+* Users can understand why an AI action is available, blocked, or charged a given number of credits.
+* Rewards feel contribution-based, not like streak farming.
+* Common failures explain what happened and offer a recovery action.
+
+## Phase 6: Test And Release Readiness
+
+Target duration: ongoing after Phase 0, final hardening 4-6 days.
+
+Goal: lock the fixed behavior with tests and release QA instead of relying on manual confidence.
+
+Tasks:
+
+1. Add unit tests for `UnitConverter`, `RecipePantryMatcher`, `PantryProjectionService`, pantry mappers, shopping item merging, and cooking deduction calculations.
+2. Add provider tests for auth profile refresh, AI credit handling, tier entitlements, pooled Plus/Pro credits, reward redemption, recipe social state, notification routing, and cooking session completion.
+3. Add Firestore emulator tests for rules covering recipes, users_public, notifications, chat, pantry lines, shopping lists, products, prices, parsed cache, credit ledgers, rewards, and household membership limits.
+4. Add smoke tests for the main release flows: sign in, onboarding, import recipe, spend credits, redeem reward credits, save recipe, add pantry item, generate shopping list, finish cooking, send chat message, receive notification.
+5. Add billing/revenue QA covering localized prices, entitlement restore, subscription downgrade/upgrade, annual plan display, grace period, and expired subscription fallback.
+6. Create a release checklist that includes analyzer, tests, rules tests, privacy spot-checks, App Store/Play Store billing review, and app launch on target devices.
+
+Exit criteria:
+
+* Build, analyzer, unit tests, provider tests, billing tests, and rules tests are all passing.
+* The five most important user journeys can be completed without permission errors.
+* Credit, tier, and reward behavior cannot be trivially abused.
+* Remaining known issues are non-blocking and documented in the release checklist.
+
+## Suggested Execution Order
+
+1. Phase 0: build and startup gate.
+2. Phase 1: rules and trusted backend alignment.
+3. Phase 2: auth/profile/social consistency.
+4. Phase 3: AI credits, prompt, and pricing reliability.
+5. Phase 4: pantry, shopping, and cooking loop hardening.
+6. Phase 5: search, feed, and UX performance.
+7. Phase 6: final test and release readiness.
+
+Phase 3 is now listed before Phase 4 because the credit, entitlement, and reward model must be stable before additional AI and shared-kitchen workflows are expanded. Phase 4 then hardens the pantry, shopping, and cooking loop under the Free/Plus/Pro account limits.
+
+# 19. Phase 2 Development Progress - May 29 2026
+
+Phase 2 is implemented and deployed.
+
+Completed work:
+
+1. `AppUser` state preservation is centralized through one private map-to-user builder in `auth_provider.dart`. `refreshProfile()` and `incrementAiUsage()` now preserve `currentHouseholdId`, `points`, and other session fields instead of reconstructing partial users.
+2. Public profile sync remains privacy-safe. `UsersPublicSync.mergeFields()` no longer accepts email, `users_public` continues deleting any stale email field, and `UserProfile` no longer models public email data.
+3. Recipe social state now uses parent recipe documents as the source of truth for variation interactions. Save and plan actions normalize variation IDs before writing user subcollection docs, matching the backend aggregate triggers.
+4. Firestore rules now block client create/update writes to recipe social aggregate fields: `likes`, `saves`, `plans`, `likesCount`, `savesCount`, `plansCount`, and `commentsCount`.
+5. Cloud Functions now maintain `savesCount` and `plansCount` alongside the existing like/comment counters and inline user maps.
+6. Notification payload handling now passes `roomId`, `otherParticipantId`, participant name fallback, and `targetMessageId` consistently for chat routes. The chat route also fails closed to the chat list instead of throwing when payloads are malformed.
+7. Notification UI cleanup now uses existing localization keys and theme error color for the clear-all dialog.
+8. Follow, like, comment, reply, and chat notification metadata now includes route-friendly actor/profile fields where available.
+
+Validation completed:
+
+* `npm run lint` in `functions` passed.
+* `flutter analyze lib` passed.
+* `flutter test` passed with 17 tests.
+* Firestore rules dry-run compiled successfully.
+* Deployed `firestore.rules` and all Cloud Functions to Firebase project `bumbu-351fc`.
+
+Remaining risks / next improvements:
+
+* Historical saved/planned variation docs may still exist under old variation IDs; new interactions are normalized, but a one-time cleanup/backfill would make old data perfectly consistent.
+* Firestore emulator tests are still needed for the tightened recipe aggregate rules and notification/chat write paths.
+* Notification title/body localization is still mostly backend fallback text; the stronger future model is storing notification template keys plus variables and rendering localized copy on the client.
+
+# 20. Phase 3 Development Progress - May 29 2026
+
+Phase 3 is implemented locally, but deployment is still pending because Codex command approval rejected Firebase deploy/dry-run commands after reporting a usage-limit block.
+
+Completed work:
+
+1. Added a centralized Free/Plus/Pro AI credit policy in `ai_credit_policy.dart`: Free has 10 credits/month and 3/day guardrail, Plus has 180 pooled credits/month and 20/day guardrail, and Pro has 600 pooled credits/month and 50/day guardrail.
+2. Added `AiCreditService` plus backend Cloud Functions `spendaicredit` and `refundaicredit`. AI credit spends now use a trusted top-level `ai_credit_accounts/{accountId}/periods/{periodId}/ledger/{ledgerId}` model instead of client-editable daily counters.
+3. Wired credit checks/refunds into recipe import, receipt OCR, recipe adaptation, recipe translation, and recipe price estimation. Duplicate recipe URLs and parsed-cache hits do not spend credits.
+4. Removed the old client-side background write path that attempted to seed `ingredient_prices` from AI estimates. Shared price documents now remain backend-owned.
+5. Updated the price estimator contract so prompts receive ingredient name, quantity, unit, servings, location, and currency. AI estimates now represent exact requested-quantity prices, preventing the old double-multiply bug.
+6. Tightened `parsed_cache` rules with allowed fields, size limits, required recipe shape, and 64-character hash validation.
+7. Added pending reward events from backend contribution triggers. Product mappings and ingredient price contributions now create `reward_events` with `pending_validation` instead of granting instant points.
+8. Updated touched UI copy through localization for credit denial, receipt scanning, product mapping, and price contribution flows. The visible "+50 points" language was removed from the shopping/mapping paths touched in this phase.
+9. Updated `recipe-price-estimator.txt` and synchronized the relevant section of `ai-prompts-master.artifact.md` to the exact requested-quantity pricing contract.
+10. Added focused unit tests for AI credit policy and price-estimator request/response shape.
+
+Validation completed:
+
+* `npm run lint` in `functions` passed.
+* `git diff --check` passed for the Phase 3 touched files.
+
+Validation/deployment still pending:
+
+* `flutter gen-l10n`, `dart format`, `flutter analyze`, and `flutter test` could not be completed from Codex because elevated Flutter/Dart commands were rejected by the app approval layer after a usage-limit message.
+* Firebase dry-run/deploy for rules and functions could not be completed from Codex for the same approval reason.
+* Required deploy command when approvals/usage allow it:
+  `npx.cmd -y firebase-tools@latest deploy --only firestore:rules,functions:spendaicredit,functions:refundaicredit,functions:onProductMappingContributionCreated,functions:onIngredientPriceContributionCreated --project bumbu-351fc`
+
+Remaining risks / next improvements:
+
+* Billing entitlement writes still need a real store/subscription backend. Client rules now block users from self-upgrading `subscriptionTier` or `points`, but production Plus/Pro assignment still needs a trusted billing integration.
+* The current credit ledger uses UTC month/day reset boundaries. A later UX pass should explain reset timing or localize reset windows by account region.
+* The app still needs the Phase 5 credit meter and rewards surface so users can see remaining monthly credits, pending points, accepted points, rejected submissions, and redemption options.
+* The active Firebase AI template must be updated outside the repo to match the changed `recipe-price-estimator.txt` prompt if the console template is not automatically synced.

@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
@@ -30,9 +32,7 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
       context: context,
       title: AppLocalizations.of(context)!.recipeParser,
       useNavbarPadding: true,
-      actions: [
-        _ImportSheetActions(),
-      ],
+      actions: [_ImportSheetActions()],
       child: RecipeImportSheet(initialInput: initialInput),
     );
   }
@@ -77,11 +77,11 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
             orElse: () => false,
           ),
           onParsed: (input) {
-            ref.read(recipeParserControllerProvider.notifier).parse(
+            ref
+                .read(recipeParserControllerProvider.notifier)
+                .parse(
                   input,
-                  locale: Localizations.localeOf(
-                    context,
-                  ).languageCode,
+                  locale: Localizations.localeOf(context).languageCode,
                 );
           },
         ),
@@ -314,6 +314,48 @@ class _ParsedRecipePreview extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             Text(recipe.description),
             const SizedBox(height: AppSpacing.lg),
+            if (recipe.tags.isNotEmpty) ...[
+              EditorSectionHeader(
+                title: t.tagsAndCategories,
+                count: recipe.tags.length,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: recipe.tags.map((tag) {
+                  final capitalized = tag.isEmpty
+                      ? tag
+                      : tag[0].toUpperCase() + tag.substring(1);
+                  return Chip(
+                    label: Text(capitalized, style: AppTypography.caption1),
+                    visualDensity: VisualDensity.compact,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            if (recipe.hardware.isNotEmpty) ...[
+              EditorSectionHeader(
+                title: t.requiredHardware,
+                count: recipe.hardware.length,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: recipe.hardware
+                    .map(
+                      (h) => Chip(
+                        label: Text(h, style: AppTypography.caption1),
+                        avatar: const Icon(CupertinoIcons.wrench, size: 12),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             EditorSectionHeader(
               title: t.ingredients,
               count: recipe.ingredients.length,
@@ -360,6 +402,27 @@ class _ParsedRecipePreview extends ConsumerWidget {
                         return;
                       }
 
+                      final controller = ref.read(
+                        recipeParserControllerProvider.notifier,
+                      );
+                      final currentJob = ref
+                          .read(recipeParserControllerProvider)
+                          .value;
+                      final inputHash = currentJob?.input != null
+                          ? sha256
+                                .convert(
+                                  utf8.encode(
+                                    currentJob!.input.toLowerCase().substring(
+                                      0,
+                                      currentJob.input.length > 500
+                                          ? 500
+                                          : currentJob.input.length,
+                                    ),
+                                  ),
+                                )
+                                .toString()
+                          : null;
+
                       final id = await ref
                           .read(recipeControllerProvider.notifier)
                           .create(recipe);
@@ -371,10 +434,13 @@ class _ParsedRecipePreview extends ConsumerWidget {
                         return;
                       }
 
-                      // Reset the parser state after successful save
-                      await ref
-                          .read(recipeParserControllerProvider.notifier)
-                          .reset();
+                      // 1. Delete Firestore cache if it exists
+                      if (inputHash != null) {
+                        await controller.deleteCache(inputHash);
+                      }
+
+                      // 2. Reset the parser state completely to idle
+                      await controller.reset();
                       if (!context.mounted) return;
 
                       Navigator.of(context).pop();

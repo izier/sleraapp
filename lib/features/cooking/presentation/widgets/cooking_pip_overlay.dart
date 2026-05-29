@@ -19,7 +19,8 @@ class CookingPipOverlay extends ConsumerStatefulWidget {
   ConsumerState<CookingPipOverlay> createState() => _CookingPipOverlayState();
 }
 
-class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with SingleTickerProviderStateMixin {
+class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
+    with SingleTickerProviderStateMixin {
   Offset? _offset;
   late final AnimationController _alarmController;
 
@@ -45,7 +46,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
     final isVisible = ref.watch(cookingPipVisibleProvider);
     final isCookingPageActive = ref.watch(isCookingPageActiveProvider);
 
-    if (state.sessions.isEmpty || !isVisible || isCookingPageActive) return const SizedBox.shrink();
+    if (state.sessions.isEmpty || !isVisible || isCookingPageActive) {
+      return const SizedBox.shrink();
+    }
 
     final session = state.activeSession ?? state.sessions.values.first;
     final recipe = session.recipe;
@@ -58,7 +61,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
     // Use global offset if set, otherwise default to bottom right
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.of(context).size;
-    
+
     // Default position: 100px from bottom, AppSpacing.lg from right
     final defaultOffset = Offset(
       screenSize.width - 170 - AppSpacing.lg,
@@ -67,8 +70,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
 
     final currentOffset = _offset ?? globalOffset ?? defaultOffset;
 
-    final activeTimer = session.timers.cast<StepTimer?>().firstWhere((t) => t?.isRunning == true, orElse: () => null);
-    final displayTimer = activeTimer ?? (session.timers.isNotEmpty ? session.timers.first : null);
+    final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
+      (t) => t?.isRunning == true,
+      orElse: () => null,
+    );
+    final displayTimer =
+        activeTimer ??
+        (session.timers.isNotEmpty ? session.timers.first : null);
 
     return Positioned(
       left: currentOffset.dx,
@@ -76,14 +84,21 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
       child: GestureDetector(
         onPanUpdate: (details) {
           final padding = MediaQuery.of(context).padding;
-          final next = currentOffset + details.delta;
-          
+          // Increased sensitivity (1.5x) for smoother release build feel
+          final next = currentOffset + (details.delta * 1.5);
+
           // Enforce strict boundaries based on screen size and system padding
           final topBound = padding.top + AppSpacing.md;
-          final bottomBound = screenSize.height - padding.bottom - 160; // sits comfortably above navigation
+          final bottomBound =
+              screenSize.height -
+              padding.bottom -
+              160; // sits comfortably above navigation
           const leftBound = AppSpacing.md;
-          final rightBound = screenSize.width - 170 - AppSpacing.md; // 170 is width of the PiP container
-          
+          final rightBound =
+              screenSize.width -
+              170 -
+              AppSpacing.md; // 170 is width of the PiP container
+
           setState(() {
             _offset = Offset(
               next.dx.clamp(leftBound, rightBound),
@@ -103,10 +118,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
         },
         onHorizontalDragEnd: (details) {
           if (state.sessions.length <= 1) return;
-          
+
           final ids = state.sessions.keys.toList();
           final currentIndex = ids.indexOf(recipe.id);
-          
+
           String nextId;
           if (details.primaryVelocity! > 0) {
             // Swipe right -> previous
@@ -117,7 +132,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
           } else {
             return;
           }
-          
+
           ref.read(cookingProvider.notifier).setActiveSession(nextId);
         },
         onTap: () {
@@ -130,15 +145,21 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
         child: AnimatedBuilder(
           animation: _alarmController,
           builder: (context, child) {
-            final flashColor = isAlarmActive 
-                ? theme.colorScheme.error.withValues(alpha: _alarmController.value * 0.5)
+            final flashColor = isAlarmActive
+                ? theme.colorScheme.error.withValues(
+                    alpha: _alarmController.value * 0.5,
+                  )
                 : Colors.transparent;
-            
-            final containerColor = isAlarmActive 
+
+            final containerColor = isAlarmActive
                 ? theme.colorScheme.errorContainer.withValues(alpha: 0.9)
-                : (theme.brightness == Brightness.dark 
-                    ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.7) 
-                    : theme.colorScheme.primaryContainer.withValues(alpha: 0.8));
+                : (theme.brightness == Brightness.dark
+                      ? theme.colorScheme.surfaceContainerHigh.withValues(
+                          alpha: 0.7,
+                        )
+                      : theme.colorScheme.primaryContainer.withValues(
+                          alpha: 0.8,
+                        ));
 
             return ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -150,11 +171,21 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                   decoration: BoxDecoration(
                     color: containerColor,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    boxShadow: isAlarmActive 
-                        ? [BoxShadow(color: theme.colorScheme.error.withValues(alpha: 0.5), blurRadius: 10, spreadRadius: 2)]
+                    boxShadow: isAlarmActive
+                        ? [
+                            BoxShadow(
+                              color: theme.colorScheme.error.withValues(
+                                alpha: 0.5,
+                              ),
+                              blurRadius: 10,
+                              spreadRadius: 2,
+                            ),
+                          ]
                         : AppShadows.modal,
                     border: Border.all(
-                      color: isAlarmActive ? theme.colorScheme.error : theme.colorScheme.primary.withValues(alpha: 0.2),
+                      color: isAlarmActive
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary.withValues(alpha: 0.2),
                       width: isAlarmActive ? 2 : 1,
                     ),
                   ),
@@ -165,7 +196,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: flashColor,
-                              borderRadius: BorderRadius.circular(AppRadius.lg - 2),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.lg - 2,
+                              ),
                             ),
                           ),
                         ),
@@ -178,9 +211,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                             Row(
                               children: [
                                 Icon(
-                                  isAlarmActive ? CupertinoIcons.bell_fill : CupertinoIcons.flame_fill, 
-                                  size: 14, 
-                                  color: isAlarmActive ? theme.colorScheme.error : theme.colorScheme.primary,
+                                  isAlarmActive
+                                      ? CupertinoIcons.bell_fill
+                                      : CupertinoIcons.flame_fill,
+                                  size: 14,
+                                  color: isAlarmActive
+                                      ? theme.colorScheme.error
+                                      : theme.colorScheme.primary,
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
@@ -190,9 +227,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
-                                      color: isAlarmActive 
-                                          ? theme.colorScheme.onErrorContainer 
-                                          : (theme.brightness == Brightness.dark ? theme.colorScheme.onSurface : theme.colorScheme.onPrimaryContainer),
+                                      color: isAlarmActive
+                                          ? theme.colorScheme.onErrorContainer
+                                          : (theme.brightness == Brightness.dark
+                                                ? theme.colorScheme.onSurface
+                                                : theme
+                                                      .colorScheme
+                                                      .onPrimaryContainer),
                                     ),
                                   ),
                                 ),
@@ -201,16 +242,35 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                                   padding: EdgeInsets.zero,
                                   onPressed: () {
                                     if (isAlarmActive) {
-                                      ref.read(cookingProvider.notifier).dismissAlarm(recipe.id);
+                                      ref
+                                          .read(cookingProvider.notifier)
+                                          .dismissAlarm(recipe.id);
                                     }
-                                    ref.read(cookingPipVisibleProvider.notifier).state = false;
+                                    ref
+                                            .read(
+                                              cookingPipVisibleProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        false;
                                   },
                                   icon: Icon(
                                     CupertinoIcons.xmark_circle,
                                     size: 16,
-                                    color: (isAlarmActive 
-                                        ? theme.colorScheme.onErrorContainer 
-                                        : (theme.brightness == Brightness.dark ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.onPrimaryContainer)).withValues(alpha: 0.7),
+                                    color:
+                                        (isAlarmActive
+                                                ? theme
+                                                      .colorScheme
+                                                      .onErrorContainer
+                                                : (theme.brightness ==
+                                                          Brightness.dark
+                                                      ? theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant
+                                                      : theme
+                                                            .colorScheme
+                                                            .onPrimaryContainer))
+                                            .withValues(alpha: 0.7),
                                   ),
                                 ),
                               ],
@@ -220,23 +280,36 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
-                                  children: List.generate(state.sessions.length, (index) {
-                                    final isMe = state.sessions.keys.elementAt(index) == recipe.id;
-                                    final dotColor = isAlarmActive 
-                                        ? theme.colorScheme.onErrorContainer 
-                                        : (theme.brightness == Brightness.dark ? theme.colorScheme.onSurface : theme.colorScheme.onPrimaryContainer);
-                                    return Container(
-                                      width: 4,
-                                      height: 4,
-                                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: isMe 
-                                            ? dotColor
-                                            : dotColor.withValues(alpha: 0.3),
-                                      ),
-                                    );
-                                  }),
+                                  children: List.generate(
+                                    state.sessions.length,
+                                    (index) {
+                                      final isMe =
+                                          state.sessions.keys.elementAt(
+                                            index,
+                                          ) ==
+                                          recipe.id;
+                                      final dotColor = isAlarmActive
+                                          ? theme.colorScheme.onErrorContainer
+                                          : (theme.brightness == Brightness.dark
+                                                ? theme.colorScheme.onSurface
+                                                : theme
+                                                      .colorScheme
+                                                      .onPrimaryContainer);
+                                      return Container(
+                                        width: 4,
+                                        height: 4,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: isMe
+                                              ? dotColor
+                                              : dotColor.withValues(alpha: 0.3),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             const SizedBox(height: 2),
@@ -252,23 +325,42 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                               )
                             else if (displayTimer != null) ...[
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     _formatTimer(displayTimer.remaining),
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      fontFamily: 'monospace',
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.brightness == Brightness.dark ? theme.colorScheme.onSurface : theme.colorScheme.onPrimaryContainer,
-                                    ),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontFamily: 'monospace',
+                                          fontWeight: FontWeight.bold,
+                                          color:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? theme.colorScheme.onSurface
+                                              : theme
+                                                    .colorScheme
+                                                    .onPrimaryContainer,
+                                        ),
                                   ),
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
-                                    onPressed: () => ref.read(cookingProvider.notifier).toggleTimer(recipe.id, displayTimer.id),
+                                    onPressed: () => ref
+                                        .read(cookingProvider.notifier)
+                                        .toggleTimer(
+                                          recipe.id,
+                                          displayTimer.id,
+                                        ),
                                     icon: Icon(
-                                      displayTimer.isRunning ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                                      displayTimer.isRunning
+                                          ? CupertinoIcons.pause_fill
+                                          : CupertinoIcons.play_fill,
                                       size: 16,
-                                      color: theme.brightness == Brightness.dark ? theme.colorScheme.onSurface : theme.colorScheme.onPrimaryContainer,
+                                      color: theme.brightness == Brightness.dark
+                                          ? theme.colorScheme.onSurface
+                                          : theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
                                     ),
                                   ),
                                 ],
@@ -277,7 +369,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay> with Sing
                               Text(
                                 'Step ${session.currentStepIndex + 1}/${recipe.steps.length}',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.brightness == Brightness.dark ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.onPrimaryContainer,
+                                  color: theme.brightness == Brightness.dark
+                                      ? theme.colorScheme.onSurfaceVariant
+                                      : theme.colorScheme.onPrimaryContainer,
                                 ),
                               ),
                             ],

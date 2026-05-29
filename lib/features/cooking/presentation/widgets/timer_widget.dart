@@ -20,27 +20,31 @@ class _CookingTimerState extends ConsumerState<CookingTimer> {
     final state = ref.watch(cookingProvider);
     final session = state.sessions[widget.recipeId];
     final t = AppLocalizations.of(context)!;
-    
+
     if (session == null || session.timers.isEmpty) {
       return const SizedBox.shrink();
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: session.timers.map((timer) => _IndividualTimer(
-        recipeId: widget.recipeId, 
-        timer: timer, 
-        t: t,
-        isAlarmActive: session.alarmActive,
-      ),).toList(),
+      children: session.timers
+          .map(
+            (timer) => _IndividualTimer(
+              recipeId: widget.recipeId,
+              timer: timer,
+              t: t,
+              isAlarmActive: session.alarmActive,
+            ),
+          )
+          .toList(),
     );
   }
 }
 
 class _IndividualTimer extends ConsumerWidget {
   const _IndividualTimer({
-    required this.recipeId, 
-    required this.timer, 
+    required this.recipeId,
+    required this.timer,
     required this.t,
     required this.isAlarmActive,
   });
@@ -54,21 +58,27 @@ class _IndividualTimer extends ConsumerWidget {
     final theme = Theme.of(context);
     final minutes = (timer.remaining / 60).floor();
     final seconds = timer.remaining % 60;
-    final timeStr = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    
+    final timeStr =
+        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+
     final isTriggered = isAlarmActive && timer.remaining == 0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         decoration: BoxDecoration(
-          color: isTriggered 
+          color: isTriggered
               ? theme.colorScheme.error
               : theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: isTriggered ? theme.colorScheme.error : theme.colorScheme.primary.withValues(alpha: 0.2),
+            color: isTriggered
+                ? theme.colorScheme.error
+                : theme.colorScheme.primary.withValues(alpha: 0.2),
             width: isTriggered ? 2 : 1,
           ),
         ),
@@ -76,8 +86,8 @@ class _IndividualTimer extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer, 
-              color: isTriggered ? Colors.white : theme.colorScheme.primary, 
+              isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer,
+              color: isTriggered ? Colors.white : theme.colorScheme.primary,
               size: 20,
             ),
             const SizedBox(width: AppSpacing.md),
@@ -99,23 +109,30 @@ class _IndividualTimer extends ConsumerWidget {
                   backgroundColor: Colors.white,
                   foregroundColor: theme.colorScheme.error,
                 ),
-                onPressed: () => ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
+                onPressed: () =>
+                    ref.read(cookingProvider.notifier).dismissAlarm(recipeId),
                 icon: const Icon(CupertinoIcons.bell_slash, size: 16),
                 label: Text(t.dismissAlarm),
               )
             else ...[
               IconButton.filledTonal(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => ref.read(cookingProvider.notifier).toggleTimer(recipeId, timer.id),
+                onPressed: () => ref
+                    .read(cookingProvider.notifier)
+                    .toggleTimer(recipeId, timer.id),
                 icon: Icon(
-                  timer.isRunning ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                  timer.isRunning
+                      ? CupertinoIcons.pause_fill
+                      : CupertinoIcons.play_fill,
                   size: 18,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => ref.read(cookingProvider.notifier).resetTimer(recipeId, timer.id),
+                onPressed: () => ref
+                    .read(cookingProvider.notifier)
+                    .resetTimer(recipeId, timer.id),
                 icon: const Icon(CupertinoIcons.refresh, size: 18),
               ),
             ],
@@ -160,11 +177,16 @@ class _IndividualTimer extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () {
               final totalSeconds = (h * 3600) + (m * 60) + s;
-              ref.read(cookingProvider.notifier).setTimer(recipeId, timer.id, totalSeconds);
+              ref
+                  .read(cookingProvider.notifier)
+                  .setTimer(recipeId, timer.id, totalSeconds);
               Navigator.pop(context);
             },
             child: Text(t.save),

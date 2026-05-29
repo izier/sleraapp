@@ -1,3 +1,5 @@
+// ignore_for_file: experimental_member_use
+
 import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
@@ -120,6 +122,7 @@ class RecipeTranslationService {
           : fallback.quantity,
       unit: raw['unit']?.toString() ?? fallback.unit,
       note: raw['note']?.toString() ?? fallback.note,
+      ingredientId: raw['ingredientId']?.toString() ?? fallback.ingredientId,
     );
   }
 

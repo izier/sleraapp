@@ -1,3 +1,5 @@
+// ignore_for_file: experimental_member_use
+
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,7 +76,10 @@ final recipeTranslationServiceProvider = Provider<RecipeTranslationService>((
 ) {
   final model = ref.watch(recipeTranslationModelProvider);
   final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return RecipeTranslationService(model, remoteConfig.recipeTranslatorTemplateId);
+  return RecipeTranslationService(
+    model,
+    remoteConfig.recipeTranslatorTemplateId,
+  );
 });
 
 /// Dedicated model for adaptation using Firebase Prompt Templates.
@@ -100,21 +105,26 @@ final receiptParserModelProvider = Provider<TemplateGenerativeModel>((ref) {
 final receiptParserServiceProvider = Provider<GeminiReceiptParser>((ref) {
   final model = ref.watch(receiptParserModelProvider);
   final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return GeminiReceiptParser(model, remoteConfig.receiptParserTemplateId);
+  final ai = ref.watch(firebaseAIProvider);
+  return GeminiReceiptParser(model, remoteConfig.receiptParserTemplateId, ai);
 });
 
-final recipePriceEstimatorModelProvider = Provider<TemplateGenerativeModel>((ref) {
+final recipePriceEstimatorModelProvider = Provider<TemplateGenerativeModel>((
+  ref,
+) {
   final ai = ref.watch(firebaseAIProvider);
   return ai.templateGenerativeModel();
 });
 
-final recipePriceEstimatorServiceProvider = Provider<RecipePriceEstimatorService>((
-  ref,
-) {
-  final model = ref.watch(recipePriceEstimatorModelProvider);
-  final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return RecipePriceEstimatorService(model, remoteConfig.recipePriceEstimatorTemplateId);
-});
+final recipePriceEstimatorServiceProvider =
+    Provider<RecipePriceEstimatorService>((ref) {
+      final model = ref.watch(recipePriceEstimatorModelProvider);
+      final remoteConfig = ref.watch(remoteConfigServiceProvider);
+      return RecipePriceEstimatorService(
+        model,
+        remoteConfig.recipePriceEstimatorTemplateId,
+      );
+    });
 
 final openFoodFactsServiceProvider = Provider<OpenFoodFactsService>((ref) {
   return OpenFoodFactsService(ref.watch(recipeWebDioProvider));

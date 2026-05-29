@@ -14,6 +14,7 @@ class IngredientStatusCard extends StatelessWidget {
     required this.icon,
     required this.statusLabel,
     required this.statusColor,
+    this.priceLabel,
     this.onTap,
     this.onLongPress,
     this.trailing,
@@ -23,6 +24,7 @@ class IngredientStatusCard extends StatelessWidget {
 
   final String title;
   final String subtitle;
+  final String? priceLabel;
   final IconData icon;
   final String statusLabel;
   final Color statusColor;
@@ -105,18 +107,35 @@ class IngredientStatusCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   statusLabel,
-                                  style: AppTypography.caption2Emphasized.copyWith(
-                                    color: statusColor,
-                                  ),
+                                  style: AppTypography.caption2Emphasized
+                                      .copyWith(color: statusColor),
                                 ),
                               ),
                             ],
                           ),
-                          Text(
-                            subtitle,
-                            style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  subtitle,
+                                  style: AppTypography.footnote.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (priceLabel != null) ...[
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  priceLabel!,
+                                  style: AppTypography.footnoteEmphasized
+                                      .copyWith(
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),

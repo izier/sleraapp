@@ -39,55 +39,74 @@ class RecipeModel extends Recipe {
     super.variations = const {},
   });
 
-  factory RecipeModel.fromMap(String id, Map<String, dynamic> map,
-      {String? currentUserId,}) {
+  factory RecipeModel.fromMap(
+    String id,
+    Map<String, dynamic>? map, {
+    String? currentUserId,
+  }) {
+    if (map == null) {
+      return RecipeModel(
+        id: id,
+        title: 'Unknown',
+        description: '',
+        ingredients: const [],
+        steps: const [],
+        authorId: '',
+        createdAt: DateTime.now(),
+        servings: 1,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+      );
+    }
     final likes = (map['likes'] as Map? ?? {});
     final saves = (map['saves'] as Map? ?? {});
     final plans = (map['plans'] as Map? ?? {});
 
     return RecipeModel(
       id: id,
-      title: map['title'] ?? '',
-      description: map['description'] ?? '',
-      ingredients: (map['ingredients'] as List<dynamic>? ?? [])
-          .map((e) => IngredientModel.fromMap(e))
+      title: map['title']?.toString() ?? '',
+      description: map['description']?.toString() ?? '',
+      ingredients: (map['ingredients'] as List? ?? [])
+          .map((e) => IngredientModel.fromMap(e as Map<String, dynamic>? ?? {}))
           .toList(),
-      steps: (map['steps'] as List<dynamic>? ?? [])
-          .map((e) => StepModel.fromMap(e))
+      steps: (map['steps'] as List? ?? [])
+          .map((e) => StepModel.fromMap(e as Map<String, dynamic>? ?? {}))
           .toList(),
-      authorId: map['authorId'] ?? '',
+      authorId: map['authorId']?.toString() ?? '',
       createdAt: _dateTimeFromMap(map['createdAt']),
       servings: NumberUtils.safeParseInt(map['servings'], defaultValue: 1),
-      sourceType: map['sourceType'] ?? 'manual',
-      sourceUrl: map['sourceUrl'],
-      sourceAuthor: map['sourceAuthor'],
-      originalLanguage: map['originalLanguage'] ?? 'en',
-      tags: (map['tags'] as List<dynamic>? ?? [])
+      sourceType: map['sourceType']?.toString() ?? 'manual',
+      sourceUrl: map['sourceUrl']?.toString(),
+      sourceAuthor: map['sourceAuthor']?.toString(),
+      originalLanguage: map['originalLanguage']?.toString() ?? 'en',
+      tags: (map['tags'] as List? ?? []).map((e) => e.toString()).toList(),
+      imageUrls: (map['imageUrls'] as List? ?? [])
           .map((e) => e.toString())
           .toList(),
-      imageUrls: (map['imageUrls'] as List<dynamic>? ?? [])
+      videoUrl: map['videoUrl']?.toString(),
+      mainImageUrl: map['mainImageUrl']?.toString(),
+      thumbnailUrl: map['thumbnailUrl']?.toString(),
+      notes: map['notes']?.toString(),
+      portionSize: map['portionSize']?.toString(),
+      hardware: (map['hardware'] as List? ?? [])
           .map((e) => e.toString())
           .toList(),
-      videoUrl: map['videoUrl'],
-      mainImageUrl: map['mainImageUrl'],
-      thumbnailUrl: map['thumbnailUrl'],
-      notes: map['notes'],
-      portionSize: map['portionSize'],
-      hardware: (map['hardware'] as List<dynamic>? ?? [])
-          .map((e) => e.toString())
-          .toList(),
-      originRegion: map['originRegion'],
+      originRegion: map['originRegion']?.toString(),
       likesCount: NumberUtils.safeParseInt(map['likesCount']),
       commentsCount: NumberUtils.safeParseInt(map['commentsCount']),
       isLikedByMe: currentUserId != null && likes[currentUserId] == true,
       isSavedByMe: currentUserId != null && saves[currentUserId] == true,
       isPlanned: currentUserId != null && plans[currentUserId] == true,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
-      variations: (map['variations'] as Map<String, dynamic>? ?? {}).map(
+      variations: (map['variations'] as Map? ?? {}).map(
         (key, value) => MapEntry(
-            key,
-            RecipeModel.fromMap('${id}_var_$key', value as Map<String, dynamic>,
-                currentUserId: currentUserId,),),
+          key.toString(),
+          RecipeModel.fromMap(
+            '${id}_var_$key',
+            value as Map<String, dynamic>?,
+            currentUserId: currentUserId,
+          ),
+        ),
       ),
     );
   }

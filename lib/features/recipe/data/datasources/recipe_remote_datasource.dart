@@ -33,13 +33,26 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<RecipeModel> getRecipe(String id) async {
-    final doc = await firestore.collection('recipes').doc(id).get();
+    final parentId = id.contains('_var_') ? id.split('_var_').first : id;
+    final doc = await firestore.collection('recipes').doc(parentId).get();
 
     if (!doc.exists) {
       throw Exception('Recipe not found');
     }
 
-    return RecipeModel.fromMap(doc.id, doc.data()!);
+    final parent = RecipeModel.fromMap(doc.id, doc.data());
+
+    if (id.contains('_var_')) {
+      final varKey = id.split('_var_').last;
+      if (parent.variations.containsKey(varKey)) {
+        return parent.variations[varKey]! as RecipeModel;
+      }
+      // Fallback to parent if variation not found, or throw?
+      // Let's throw for consistency with original behavior of doc fetch.
+      throw Exception('Recipe variation not found');
+    }
+
+    return parent;
   }
 
   @override

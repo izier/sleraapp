@@ -62,8 +62,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     if (!_seededFields && user != null) {
       _seededFields = true;
       _usernameController.text = user.username;
-      _displayNameController.text =
-          user.displayName.isNotEmpty ? user.displayName : user.username;
+      _displayNameController.text = user.displayName.isNotEmpty
+          ? user.displayName
+          : user.username;
       _bioController.text = user.bio ?? '';
       _locationController.text = user.location ?? '';
       _websiteController.text = user.website ?? '';
@@ -142,7 +143,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   child: Stack(
                     children: [
                       UserAvatar(
-                          url: _localAvatarPath ?? user.avatarUrl, radius: 50,),
+                        url: _localAvatarPath ?? user.avatarUrl,
+                        radius: 50,
+                      ),
                       Positioned(
                         bottom: 0,
                         right: 0,
@@ -212,8 +215,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text(t.socialLinks,
-                    style: Theme.of(context).textTheme.titleSmall,),
+                Text(
+                  t.socialLinks,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _instagramController,
@@ -233,9 +238,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 const SizedBox(height: AppSpacing.xs),
                 TextField(
                   controller: _youtubeController,
-                  decoration: const InputDecoration(
-                    labelText: 'YouTube',
-                  ),
+                  decoration: const InputDecoration(labelText: 'YouTube'),
                 ),
                 const SizedBox(height: AppSpacing.huge),
                 OutlinedButton(
@@ -258,7 +261,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   }
 
   Future<void> _save(
-      BuildContext context, String uid, String? currentAvatarUrl,) async {
+    BuildContext context,
+    String uid,
+    String? currentAvatarUrl,
+  ) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final username = _usernameController.text.trim().toLowerCase();
@@ -289,10 +295,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
       String? avatarUrl = currentAvatarUrl;
       if (_localAvatarPath != null) {
-        avatarUrl = await ref.read(storageServiceProvider).uploadAvatar(
-              userId: uid,
-              filePath: _localAvatarPath!,
-            );
+        avatarUrl = await ref
+            .read(storageServiceProvider)
+            .uploadAvatar(userId: uid, filePath: _localAvatarPath!);
       }
 
       final resolvedDisplay = displayName.isEmpty ? username : displayName;
@@ -335,7 +340,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         uid: uid,
         username: username,
         displayName: resolvedDisplay,
-        email: authUser?.email ?? '',
         avatarUrl: avatarUrl,
         bio: bio,
         location: location,

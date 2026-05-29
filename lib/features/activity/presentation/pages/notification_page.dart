@@ -76,8 +76,9 @@ class NotificationPage extends ConsumerWidget {
                           items.add(
                             Padding(
                               padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.sm,
-                                  horizontal: AppSpacing.xs,),
+                                vertical: AppSpacing.sm,
+                                horizontal: AppSpacing.xs,
+                              ),
                               child: Text(
                                 section,
                                 style: theme.textTheme.titleSmall?.copyWith(
@@ -89,7 +90,8 @@ class NotificationPage extends ConsumerWidget {
                           );
                           for (final notification in grouped[section]!) {
                             items.add(
-                                _NotificationTile(notification: notification),);
+                              _NotificationTile(notification: notification),
+                            );
                           }
                           items.add(const SizedBox(height: AppSpacing.md));
                         }
@@ -104,7 +106,8 @@ class NotificationPage extends ConsumerWidget {
               );
             },
             loading: () => const SliverFillRemaining(
-                child: Center(child: AppleLoadingIndicator()),),
+              child: Center(child: AppleLoadingIndicator()),
+            ),
             error: (e, _) =>
                 SliverFillRemaining(child: Center(child: Text(e.toString()))),
           ),
@@ -114,7 +117,9 @@ class NotificationPage extends ConsumerWidget {
   }
 
   Map<String, List<UserNotification>> _groupNotifications(
-      List<UserNotification> notifications, AppLocalizations t,) {
+    List<UserNotification> notifications,
+    AppLocalizations t,
+  ) {
     final Map<String, List<UserNotification>> grouped = {};
     for (final n in notifications) {
       final label = _getDateLabel(n.timestamp, t);
@@ -138,21 +143,24 @@ class NotificationPage extends ConsumerWidget {
   }
 
   void _showClearAllDialog(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final errorColor = Theme.of(context).colorScheme.error;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear all notifications?'),
-        content: const Text('This action cannot be undone.'),
+        title: Text(t.clearAllNotificationsTitle),
+        content: Text(t.clearAllNotificationsBody),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),),
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () {
               ref.read(notificationControllerProvider).clearAll();
               Navigator.pop(context);
             },
-            child: const Text('Clear All', style: TextStyle(color: Colors.red)),
+            child: Text(t.clearAll, style: TextStyle(color: errorColor)),
           ),
         ],
       ),
@@ -205,13 +213,18 @@ class _NotificationTile extends ConsumerWidget {
                 .markAsRead(notification.id);
             _handleNotificationNavigation(context, notification);
           },
-          leading: _buildIcon(notification.type, theme, notification.metadata,
-              profileAsync.value?.avatarUrl,),
+          leading: _buildIcon(
+            notification.type,
+            theme,
+            notification.metadata,
+            profileAsync.value?.avatarUrl,
+          ),
           title: Text(
             notification.title,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight:
-                  notification.isRead ? FontWeight.normal : FontWeight.bold,
+              fontWeight: notification.isRead
+                  ? FontWeight.normal
+                  : FontWeight.bold,
             ),
           ),
           subtitle: Column(
@@ -222,7 +235,9 @@ class _NotificationTile extends ConsumerWidget {
               Text(
                 _formatTime(notification.timestamp),
                 style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10, color: theme.colorScheme.onSurfaceVariant,),
+                  fontSize: 10,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -242,7 +257,9 @@ class _NotificationTile extends ConsumerWidget {
   }
 
   void _handleNotificationNavigation(
-      BuildContext context, UserNotification notification,) {
+    BuildContext context,
+    UserNotification notification,
+  ) {
     final metadata = notification.metadata;
     final recipeId = metadata['recipeId'] as String?;
     final userId = metadata['userId'] as String?;
@@ -251,11 +268,13 @@ class _NotificationTile extends ConsumerWidget {
       final roomId = metadata['roomId'] as String? ?? metadata['id'] as String?;
       if (roomId != null) {
         final t = AppLocalizations.of(context)!;
-        final otherParticipantName = metadata['otherParticipantName'] as String? ??
+        final otherParticipantName =
+            metadata['otherParticipantName'] as String? ??
             metadata['senderName'] as String? ??
             metadata['name'] as String? ??
             t.chat;
-        final otherParticipantId = metadata['otherParticipantId'] as String? ??
+        final otherParticipantId =
+            metadata['otherParticipantId'] as String? ??
             metadata['senderId'] as String?;
         context.push(
           RouteNames.chatRoom,
@@ -263,6 +282,9 @@ class _NotificationTile extends ConsumerWidget {
             'roomId': roomId,
             'otherParticipantName': otherParticipantName,
             'otherParticipantId': otherParticipantId,
+            'targetMessageId':
+                metadata['targetMessageId']?.toString() ??
+                metadata['messageId']?.toString(),
           },
         );
         return;
@@ -281,8 +303,12 @@ class _NotificationTile extends ConsumerWidget {
     }
   }
 
-  Widget _buildIcon(NotificationType type, ThemeData theme,
-      Map<String, dynamic>? metadata, String? currentAvatarUrl,) {
+  Widget _buildIcon(
+    NotificationType type,
+    ThemeData theme,
+    Map<String, dynamic>? metadata,
+    String? currentAvatarUrl,
+  ) {
     final avatarUrl = currentAvatarUrl ?? metadata?['avatarUrl'] as String?;
     if (avatarUrl != null) {
       return UserAvatar(url: avatarUrl, radius: 20);

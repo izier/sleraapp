@@ -73,7 +73,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   ),
                   title: Text(
                     t.forgotPassword,
-                    style: AppTypography.title3Emphasized.copyWith(fontWeight: FontWeight.bold),
+                    style: AppTypography.title3Emphasized.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 SliverPadding(
@@ -84,13 +86,19 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       const SizedBox(height: AppSpacing.md),
-                      
+
                       // Transition based on success status
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
-                        child: _sent 
-                            ? _buildSuccessView(context, t) 
-                            : _buildFormView(context, t, isDarkMode, isLoading, serverError),
+                        child: _sent
+                            ? _buildSuccessView(context, t)
+                            : _buildFormView(
+                                context,
+                                t,
+                                isDarkMode,
+                                isLoading,
+                                serverError,
+                              ),
                       ),
                     ]),
                   ),
@@ -109,7 +117,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                   child: Container(
                     padding: const EdgeInsets.all(24),
-                    color: isDarkMode ? Colors.black87 : Colors.white.withValues(alpha: 0.9),
+                    color: isDarkMode
+                        ? Colors.black87
+                        : Colors.white.withValues(alpha: 0.9),
                     child: const AppleLoadingIndicator(),
                   ),
                 ),
@@ -122,11 +132,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   }
 
   Widget _buildFormView(
-    BuildContext context, 
-    AppLocalizations t, 
-    bool isDarkMode, 
-    bool isLoading, 
-    String? serverError
+    BuildContext context,
+    AppLocalizations t,
+    bool isDarkMode,
+    bool isLoading,
+    String? serverError,
   ) {
     return ClipRRect(
       key: const ValueKey('form_view'),
@@ -136,10 +146,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+            color: (isDarkMode ? Colors.white : Colors.black).withValues(
+              alpha: 0.03,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
-              color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+              color: (isDarkMode ? Colors.white : Colors.black).withValues(
+                alpha: 0.08,
+              ),
             ),
           ),
           child: Column(
@@ -148,7 +162,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               Text(
                 t.forgotPasswordInstruction,
                 style: AppTypography.footnote.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.7),
                   height: 1.5,
                 ),
               ),
@@ -160,12 +176,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                      color: (isDarkMode ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.03),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(
                         color: _emailError != null
                             ? AppColors.error
-                            : (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                            : (isDarkMode ? Colors.white : Colors.black)
+                                  .withValues(alpha: 0.08),
                       ),
                     ),
                     child: TextField(
@@ -183,13 +201,17 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                           size: 18,
                           color: _emailError != null
                               ? AppColors.error
-                              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.5),
                         ),
                         labelText: t.email,
                         labelStyle: AppTypography.labelMedium.copyWith(
                           color: _emailError != null
                               ? AppColors.error
-                              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.5),
                         ),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
@@ -255,10 +277,12 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               // SUBMIT BUTTON
               AdaptiveButton(
                 color: AppColors.primary,
-                onPressed: isLoading ? null : () {
-                  HapticFeedback.mediumImpact();
-                  _submit();
-                },
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        _submit();
+                      },
                 child: Text(
                   t.sendResetLink,
                   style: AppTypography.buttonLarge.copyWith(
@@ -284,10 +308,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.cardPadding + 8),
           decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+            color: (isDarkMode ? Colors.white : Colors.black).withValues(
+              alpha: 0.03,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
-              color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+              color: (isDarkMode ? Colors.white : Colors.black).withValues(
+                alpha: 0.08,
+              ),
             ),
           ),
           child: Column(
@@ -334,7 +362,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 "We have sent reset instructions to ${const Locale('_').toString() == 'id' ? 'email Anda' : 'your email address'}. Please check your spam inbox if you don't receive it shortly.",
                 textAlign: TextAlign.center,
                 style: AppTypography.footnote.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.6),
                   height: 1.5,
                 ),
               ),
@@ -363,14 +393,16 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   Future<void> _submit() async {
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _emailError = AppLocalizations.of(context)!.errorInvalidEmail);
+      setState(
+        () => _emailError = AppLocalizations.of(context)!.errorInvalidEmail,
+      );
       return;
     }
     setState(() => _emailError = null);
 
     await ref.read(signInStateProvider.notifier).sendPasswordResetEmail(email);
     if (!mounted) return;
-    
+
     if (!ref.read(signInStateProvider).hasError) {
       setState(() => _sent = true);
     }

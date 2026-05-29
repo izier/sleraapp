@@ -44,10 +44,14 @@ class AppScaffold extends StatelessWidget {
     // Ensure status bar is transparent and icons adapt to brightness
     final systemOverlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: statusBarBrightness == Brightness.dark 
-          ? Brightness.light 
+      statusBarIconBrightness: statusBarBrightness == Brightness.dark
+          ? Brightness.light
           : Brightness.dark,
-      statusBarBrightness: statusBarBrightness ?? (theme.brightness == Brightness.dark ? Brightness.dark : Brightness.light),
+      statusBarBrightness:
+          statusBarBrightness ??
+          (theme.brightness == Brightness.dark
+              ? Brightness.dark
+              : Brightness.light),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -90,15 +94,10 @@ class AppScaffold extends StatelessWidget {
                       ),
                     ),
                   ),
-                  
+
                   // Adaptive AppBar Overlay
                   if (appBar != null)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: appBar!,
-                    ),
+                    Positioned(top: 0, left: 0, right: 0, child: appBar!),
                 ],
               ),
             ),

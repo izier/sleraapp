@@ -21,7 +21,9 @@ class PantryQuickParser {
       name: parsed.name,
       amount: parsed.quantity,
       unit: parsed.unit,
-      confidence: parsed.unit.isNotEmpty ? ConfidenceLevel.high : ConfidenceLevel.medium,
+      confidence: parsed.unit.isNotEmpty
+          ? ConfidenceLevel.high
+          : ConfidenceLevel.medium,
     );
   }
 }

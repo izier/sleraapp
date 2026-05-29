@@ -82,7 +82,8 @@ class ProfilePage extends ConsumerWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,),
+                horizontal: AppSpacing.screenPadding,
+              ),
               sliver: SliverToBoxAdapter(
                 child: _ProfileHeader(
                   user: user,
@@ -90,9 +91,7 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppSpacing.md),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
             SliverPersistentHeader(
               pinned: true,
               delegate: SliverTabBarDelegate(
@@ -155,24 +154,34 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
               if (recipes.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
-                        AppSpacing.md, AppSpacing.screenPadding, 0,),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.md,
+                      AppSpacing.screenPadding,
+                      0,
+                    ),
                     child: SearchBar(
                       controller: _searchController,
                       hintText: t.searchForRecipe, // Task 11: Simpler hint
                       leading: const Icon(CupertinoIcons.search, size: 18),
                       onChanged: (v) => setState(() => _query = v),
                       elevation: const WidgetStatePropertyAll(0),
-                      backgroundColor: WidgetStatePropertyAll(theme
-                          .colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5),),
+                      backgroundColor: WidgetStatePropertyAll(
+                        theme.colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
-                      AppSpacing.md, AppSpacing.screenPadding, 0,),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenPadding,
+                    AppSpacing.md,
+                    AppSpacing.screenPadding,
+                    0,
+                  ),
                   child: FilledButton.icon(
                     onPressed: () => context.push(RouteNames.recipeEditor),
                     icon: const Icon(CupertinoIcons.pencil),
@@ -194,8 +203,8 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing
-                              .screenPadding,), // Task 11: Added horizontal margin
+                        horizontal: AppSpacing.screenPadding,
+                      ), // Task 11: Added horizontal margin
                       child: AppEmptyState(
                         icon: CupertinoIcons.doc_text,
                         title: t.profileNoRecipesYetTitle,
@@ -208,21 +217,19 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                 SliverPadding(
                   padding: const EdgeInsets.all(AppSpacing.screenPadding),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final recipe = filtered[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                          child: RecipeCard(
-                            recipe: recipe,
-                            onTap: () => context
-                                .push(RouteNames.recipeDetailPath(recipe.id)),
-                            trailing: _UserRecipeMenuButton(recipe: recipe),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final recipe = filtered[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: RecipeCard(
+                          recipe: recipe,
+                          onTap: () => context.push(
+                            RouteNames.recipeDetailPath(recipe.id),
                           ),
-                        );
-                      },
-                      childCount: filtered.length,
-                    ),
+                          trailing: _UserRecipeMenuButton(recipe: recipe),
+                        ),
+                      );
+                    }, childCount: filtered.length),
                   ),
                 ),
             ],
@@ -245,8 +252,11 @@ class _UserRecipeMenuButton extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical,
-          color: theme.colorScheme.onSurfaceVariant, size: 20,),
+      icon: Icon(
+        CupertinoIcons.ellipsis_vertical,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       onSelected: (value) {
         if (value == 'edit') {
           context.push(RouteNames.recipeEditor, extra: recipe);
@@ -269,8 +279,11 @@ class _UserRecipeMenuButton extends ConsumerWidget {
           value: 'delete',
           child: Row(
             children: [
-              const Icon(CupertinoIcons.trash,
-                  size: 18, color: AppColors.error,),
+              const Icon(
+                CupertinoIcons.trash,
+                size: 18,
+                color: AppColors.error,
+              ),
               const SizedBox(width: 8),
               Text(t.delete, style: const TextStyle(color: AppColors.error)),
             ],
@@ -281,7 +294,10 @@ class _UserRecipeMenuButton extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(
-      BuildContext context, WidgetRef ref, Recipe recipe,) async {
+    BuildContext context,
+    WidgetRef ref,
+    Recipe recipe,
+  ) async {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -290,20 +306,28 @@ class _UserRecipeMenuButton extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: Text(t.deleteRecipe, style: AppTypography.title3Emphasized),
         backgroundColor: theme.colorScheme.surface,
-        content:
-            Text(t.deleteRecipeConfirmation, style: AppTypography.subheadline),
+        content: Text(
+          t.deleteRecipeConfirmation,
+          style: AppTypography.subheadline,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(t.cancel,
-                style: AppTypography.buttonMedium
-                    .copyWith(color: theme.colorScheme.primary),),
+            child: Text(
+              t.cancel,
+              style: AppTypography.buttonMedium.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(t.delete,
-                style: AppTypography.buttonMedium
-                    .copyWith(color: theme.colorScheme.error),),
+            child: Text(
+              t.delete,
+              style: AppTypography.buttonMedium.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
           ),
         ],
       ),
@@ -348,17 +372,23 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
             children: [
               if (recipes.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
-                      AppSpacing.md, AppSpacing.screenPadding, 0,),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenPadding,
+                    AppSpacing.md,
+                    AppSpacing.screenPadding,
+                    0,
+                  ),
                   child: SearchBar(
                     controller: _searchController,
                     hintText: t.searchForRecipe, // Task 11: Simpler hint
                     leading: const Icon(CupertinoIcons.search, size: 18),
                     onChanged: (v) => setState(() => _query = v),
                     elevation: const WidgetStatePropertyAll(0),
-                    backgroundColor: WidgetStatePropertyAll(theme
-                        .colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),),
+                    backgroundColor: WidgetStatePropertyAll(
+                      theme.colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.5,
+                      ),
+                    ),
                   ),
                 ),
               Expanded(
@@ -369,43 +399,42 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                         message: t.tryAnotherSearchOrAddRecipe,
                       )
                     : recipes.isEmpty
-                        ? CustomScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            slivers: [
-                              SliverFillRemaining(
-                                hasScrollBody: false,
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing
-                                            .screenPadding,), // Task 11: Added horizontal margin
-                                    child: AppEmptyState(
-                                      icon: CupertinoIcons.bookmark,
-                                      title: t.noSavedRecipes,
-                                      message: t.yourRecipesWillAppearHere,
-                                    ),
-                                  ),
+                    ? CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.screenPadding,
+                                ), // Task 11: Added horizontal margin
+                                child: AppEmptyState(
+                                  icon: CupertinoIcons.bookmark,
+                                  title: t.noSavedRecipes,
+                                  message: t.yourRecipesWillAppearHere,
                                 ),
                               ),
-                            ],
-                          )
-                        : ListView.separated(
-                            padding:
-                                const EdgeInsets.all(AppSpacing.screenPadding),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.md),
-                            itemBuilder: (context, index) {
-                              final recipe = filtered[index];
-                              return RecipeCard(
-                                recipe: recipe,
-                                onTap: () => context.push(
-                                    RouteNames.recipeDetailPath(recipe.id),),
-                                trailing:
-                                    _SavedRecipeMenuButton(recipe: recipe),
-                              );
-                            },
+                            ),
                           ),
+                        ],
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (context, index) {
+                          final recipe = filtered[index];
+                          return RecipeCard(
+                            recipe: recipe,
+                            onTap: () => context.push(
+                              RouteNames.recipeDetailPath(recipe.id),
+                            ),
+                            trailing: _SavedRecipeMenuButton(recipe: recipe),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
@@ -428,8 +457,11 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical,
-          color: theme.colorScheme.onSurfaceVariant, size: 20,),
+      icon: Icon(
+        CupertinoIcons.ellipsis_vertical,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       onSelected: (value) {
         if (value == 'remove') {
           social.toggleSave(recipe.id, true);
@@ -443,9 +475,9 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
         PopupMenuItem(value: 'planned', child: Text(t.planned)),
         const PopupMenuDivider(),
         PopupMenuItem(
-            value: 'remove',
-            child:
-                Text(t.remove, style: const TextStyle(color: AppColors.error)),),
+          value: 'remove',
+          child: Text(t.remove, style: const TextStyle(color: AppColors.error)),
+        ),
       ],
     );
   }
@@ -479,8 +511,9 @@ class _ProfileHeader extends ConsumerWidget {
                       user.displayName.isEmpty ? user.email : user.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     if (user.username.isNotEmpty) ...[
                       Text(
@@ -568,10 +601,7 @@ class _ProfileDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (user.bio?.isNotEmpty == true) ...[
-          Text(
-            user.bio!,
-            style: AppTypography.subheadline,
-          ),
+          Text(user.bio!, style: AppTypography.subheadline),
           const SizedBox(height: AppSpacing.md),
         ],
         if (user.location?.isNotEmpty == true ||
@@ -584,10 +614,14 @@ class _ProfileDetails extends StatelessWidget {
                 _InfoItem(icon: CupertinoIcons.location, text: user.location!),
               if (user.website?.isNotEmpty == true)
                 InkWell(
-                  onTap: () => launchUrl(Uri.parse(user.website!),
-                      mode: LaunchMode.externalApplication,),
-                  child:
-                      _InfoItem(icon: CupertinoIcons.link, text: user.website!),
+                  onTap: () => launchUrl(
+                    Uri.parse(user.website!),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: _InfoItem(
+                    icon: CupertinoIcons.link,
+                    text: user.website!,
+                  ),
                 ),
             ],
           ),
@@ -654,8 +688,9 @@ class _SocialChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: isDark ? 0.15 : 0.1),
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border:
-              Border.all(color: color.withValues(alpha: isDark ? 0.3 : 0.2)),
+          border: Border.all(
+            color: color.withValues(alpha: isDark ? 0.3 : 0.2),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -664,9 +699,7 @@ class _SocialChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               handle.startsWith('@') ? handle : '@$handle',
-              style: AppTypography.caption2Emphasized.copyWith(
-                color: color,
-              ),
+              style: AppTypography.caption2Emphasized.copyWith(color: color),
             ),
           ],
         ),

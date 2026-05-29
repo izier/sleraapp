@@ -25,9 +25,9 @@ class AppEmptyState extends StatelessWidget {
     this.message,
     this.compact = true,
     this.useSliver = false,
-  })  : icon = CupertinoIcons.hourglass,
-        action = null,
-        isFullPage = false;
+  }) : icon = CupertinoIcons.hourglass,
+       action = null,
+       isFullPage = false;
 
   const AppEmptyState.error({
     super.key,
@@ -36,8 +36,8 @@ class AppEmptyState extends StatelessWidget {
     this.action,
     this.compact = true,
     this.useSliver = false,
-  })  : icon = CupertinoIcons.exclamationmark_circle,
-        isFullPage = false;
+  }) : icon = CupertinoIcons.exclamationmark_circle,
+       isFullPage = false;
 
   final IconData icon;
   final String title;
@@ -62,7 +62,8 @@ class AppEmptyState extends StatelessWidget {
 
   Widget _buildBody(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
 
     Widget content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -115,9 +116,11 @@ class AppEmptyState extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.all(isFullPage
-            ? AppSpacing.xl
-            : (compact ? AppSpacing.base : AppSpacing.xl),),
+        padding: EdgeInsets.all(
+          isFullPage
+              ? AppSpacing.xl
+              : (compact ? AppSpacing.base : AppSpacing.xl),
+        ),
         child: content,
       ),
     );
@@ -125,8 +128,9 @@ class AppEmptyState extends StatelessWidget {
     if (isFullPage || useSliver) {
       return Center(
         child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenPadding,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: card,

@@ -80,8 +80,13 @@ class _HomePageState extends ConsumerState<HomePage> {
       final snapshot = await query.get();
       final user = ref.read(authStateProvider).value;
       final recipes = snapshot.docs
-          .map((doc) =>
-              RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id),)
+          .map(
+            (doc) => RecipeModel.fromMap(
+              doc.id,
+              doc.data(),
+              currentUserId: user?.id,
+            ),
+          )
           .where((r) {
             final blockedUsers = ref.read(blockedUsersProvider).value ?? {};
             return !blockedUsers.contains(r.authorId);
@@ -91,8 +96,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (!mounted) return;
       setState(() {
         _recipes.addAll(recipes);
-        _lastDocument =
-            snapshot.docs.isEmpty ? _lastDocument : snapshot.docs.last;
+        _lastDocument = snapshot.docs.isEmpty
+            ? _lastDocument
+            : snapshot.docs.last;
         _hasMore = snapshot.docs.length == 10;
       });
     } catch (error) {
@@ -124,7 +130,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     final parserState = ref.watch(recipeParserControllerProvider);
     final filter = ref.watch(homeFilterProvider);
     final pantry = ref.watch(pantryLinesProvider).asData?.value ?? [];
-    final personalization = ref.watch(personalizationProvider).asData?.value ?? UserPersonalization.empty();
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
     const matcher = RecipePantryMatcher();
 
     final filteredRecipes = _recipes.where((r) {
@@ -132,8 +140,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       final missingAppliances = r.steps.any((s) {
         final lower = s.instruction.toLowerCase();
         // Very basic heuristic for missing hardware
-        if (!personalization.appliances.contains('Oven') && lower.contains('oven')) return true;
-        if (!personalization.appliances.contains('Air Fryer') && lower.contains('air fryer')) return true;
+        if (!personalization.appliances.contains('Oven') &&
+            lower.contains('oven')) {
+          return true;
+        }
+        if (!personalization.appliances.contains('Air Fryer') &&
+            lower.contains('air fryer')) {
+          return true;
+        }
         return false;
       });
       if (missingAppliances) return false;
@@ -193,8 +207,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onPressed: () => context.pushNamed('notifications'),
                   icon: Consumer(
                     builder: (context, ref, _) {
-                      final unreadCount =
-                          ref.watch(unreadNotificationsCountProvider);
+                      final unreadCount = ref.watch(
+                        unreadNotificationsCountProvider,
+                      );
                       return Badge(
                         isLabelVisible: unreadCount > 0,
                         label: Text('$unreadCount'),
@@ -431,8 +446,11 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical,
-          color: theme.colorScheme.onSurfaceVariant, size: 20,),
+      icon: Icon(
+        CupertinoIcons.ellipsis_vertical,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       onSelected: (value) {
         if (value == 'save') {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
@@ -442,9 +460,11 @@ class _RecipeQuickMenu extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         PopupMenuItem(
-            value: 'save',
-            child: Text(
-                recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),),
+          value: 'save',
+          child: Text(
+            recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
+          ),
+        ),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),

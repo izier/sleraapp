@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -7,18 +8,21 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 class UserPersonalization {
   const UserPersonalization({
     required this.region,
+    this.city,
+    this.district,
+    this.subdistrict,
     required this.unitSystem,
     required this.currency,
     required this.householdSize,
     required this.householdAudience,
     required this.appliances,
-    required this.shoppingFrequency,
+    required this.shoppingHabits,
     required this.preferredStores,
     required this.dietaryPreferences,
     required this.foodProhibitions,
     required this.allergies,
     required this.cuisinePreferences,
-    required this.primaryGoal,
+    required this.primaryGoals,
     required this.mealFocus,
     required this.customTags,
     required this.isComplete,
@@ -28,20 +32,23 @@ class UserPersonalization {
 
   factory UserPersonalization.empty() {
     return const UserPersonalization(
-      region: 'Indonesia',
-      unitSystem: 'Metric',
-      currency: 'IDR',
+      region: '',
+      city: '',
+      district: '',
+      subdistrict: '',
+      unitSystem: '',
+      currency: '',
       householdSize: 1,
       householdAudience: [],
       appliances: [],
-      shoppingFrequency: 'Weekly',
+      shoppingHabits: [],
       preferredStores: [],
       dietaryPreferences: [],
       foodProhibitions: [],
       allergies: [],
       cuisinePreferences: [],
-      primaryGoal: 'Learn to Cook',
-      mealFocus: ['Lunch', 'Dinner'],
+      primaryGoals: [],
+      mealFocus: [],
       customTags: [],
       isComplete: false,
       wasSkipped: false,
@@ -54,12 +61,16 @@ class UserPersonalization {
 
     // Mapping Unit System from Region if missing
     String inferUnits(String region) {
-      if (region == 'USA' || region == 'Liberia' || region == 'Myanmar') return 'Imperial';
+      if (region.isEmpty) return '';
+      if (region == 'USA' || region == 'Liberia' || region == 'Myanmar') {
+        return 'Imperial';
+      }
       return 'Metric';
     }
 
     // Mapping Currency from Region if missing
     String inferCurrency(String region) {
+      if (region.isEmpty) return '';
       if (region == 'USA') return 'USD';
       if (region == 'Indonesia') return 'IDR';
       if (region == 'UK') return 'GBP';
@@ -67,22 +78,42 @@ class UserPersonalization {
       return 'USD';
     }
 
-    final region = data['region']?.toString() ?? 'Indonesia';
+    final region = data['region']?.toString() ?? '';
+
+    // Handle migration from single string fields to lists
+    List<String> getShoppingHabits() {
+      final habits = data['shoppingHabits'];
+      if (habits is List) return _stringList(habits);
+      final legacy = data['shoppingFrequency']?.toString();
+      if (legacy != null && legacy.isNotEmpty) return [legacy];
+      return [];
+    }
+
+    List<String> getPrimaryGoals() {
+      final goals = data['primaryGoals'];
+      if (goals is List) return _stringList(goals);
+      final legacy = data['primaryGoal']?.toString();
+      if (legacy != null && legacy.isNotEmpty) return [legacy];
+      return [];
+    }
 
     return UserPersonalization(
       region: region,
+      city: data['city']?.toString() ?? '',
+      district: data['district']?.toString() ?? '',
+      subdistrict: data['subdistrict']?.toString() ?? '',
       unitSystem: data['unitSystem']?.toString() ?? inferUnits(region),
       currency: data['currency']?.toString() ?? inferCurrency(region),
       householdSize: (data['householdSize'] as num?)?.toInt() ?? 1,
       householdAudience: _stringList(data['householdAudience']),
       appliances: _stringList(data['appliances']),
-      shoppingFrequency: data['shoppingFrequency']?.toString() ?? 'Weekly',
+      shoppingHabits: getShoppingHabits(),
       preferredStores: _stringList(data['preferredStores']),
       dietaryPreferences: _stringList(data['dietaryPreferences']),
       foodProhibitions: _stringList(data['foodProhibitions']),
       allergies: _stringList(data['allergies']),
       cuisinePreferences: _stringList(data['cuisinePreferences']),
-      primaryGoal: data['primaryGoal']?.toString() ?? 'Learn to Cook',
+      primaryGoals: getPrimaryGoals(),
       mealFocus: _stringList(data['mealFocus']),
       customTags: _stringList(data['customTags']),
       isComplete: data['isComplete'] == true,
@@ -92,18 +123,21 @@ class UserPersonalization {
   }
 
   final String region;
+  final String? city;
+  final String? district;
+  final String? subdistrict;
   final String unitSystem;
   final String currency;
   final int householdSize;
   final List<String> householdAudience;
   final List<String> appliances;
-  final String shoppingFrequency;
+  final List<String> shoppingHabits;
   final List<String> preferredStores;
   final List<String> dietaryPreferences;
   final List<String> foodProhibitions;
   final List<String> allergies;
   final List<String> cuisinePreferences;
-  final String primaryGoal;
+  final List<String> primaryGoals;
   final List<String> mealFocus;
   final List<String> customTags;
   final bool isComplete;
@@ -114,9 +148,16 @@ class UserPersonalization {
   List<String> get computedStaples {
     final list = <String>{};
     final r = region.toLowerCase();
-    
+
     if (r.contains('indonesia')) {
-      list.addAll(['Rice', 'Shallots', 'Chili', 'Cooking Oil', 'Salt', 'Sugar']);
+      list.addAll([
+        'Rice',
+        'Shallots',
+        'Chili',
+        'Cooking Oil',
+        'Salt',
+        'Sugar',
+      ]);
     } else if (r.contains('usa')) {
       list.addAll(['Bread', 'Milk', 'Eggs', 'Butter', 'Potatoes', 'Flour']);
     } else if (r.contains('uk') || r.contains('europe')) {
@@ -141,21 +182,37 @@ class UserPersonalization {
 
   bool get needsOnboarding => !isComplete && !wasSkipped && !wasSeen;
 
+  NumberFormat get currencyFormat {
+    final symbol = currency == 'IDR'
+        ? 'Rp'
+        : (currency == 'USD' ? '\$' : currency);
+    return NumberFormat.currency(
+      symbol: symbol,
+      decimalDigits: 0,
+      locale: region == 'Indonesia' ? 'id_ID' : 'en_US',
+    );
+  }
+
+  bool get isMetric => unitSystem == 'Metric';
+
   Map<String, dynamic> toMap({required bool complete, required bool skipped}) {
     return {
       'region': region,
+      'city': city,
+      'district': district,
+      'subdistrict': subdistrict,
       'unitSystem': unitSystem,
       'currency': currency,
       'householdSize': householdSize,
       'householdAudience': householdAudience,
       'appliances': appliances,
-      'shoppingFrequency': shoppingFrequency,
+      'shoppingHabits': shoppingHabits,
       'preferredStores': preferredStores,
       'dietaryPreferences': dietaryPreferences,
       'foodProhibitions': foodProhibitions,
       'allergies': allergies,
       'cuisinePreferences': cuisinePreferences,
-      'primaryGoal': primaryGoal,
+      'primaryGoals': primaryGoals,
       'mealFocus': mealFocus,
       'customTags': customTags,
       'isComplete': complete,
@@ -172,18 +229,21 @@ class UserPersonalization {
 
   UserPersonalization copyWith({
     String? region,
+    String? city,
+    String? district,
+    String? subdistrict,
     String? unitSystem,
     String? currency,
     int? householdSize,
     List<String>? householdAudience,
     List<String>? appliances,
-    String? shoppingFrequency,
+    List<String>? shoppingHabits,
     List<String>? preferredStores,
     List<String>? dietaryPreferences,
     List<String>? foodProhibitions,
     List<String>? allergies,
     List<String>? cuisinePreferences,
-    String? primaryGoal,
+    List<String>? primaryGoals,
     List<String>? mealFocus,
     List<String>? customTags,
     bool? isComplete,
@@ -192,18 +252,21 @@ class UserPersonalization {
   }) {
     return UserPersonalization(
       region: region ?? this.region,
+      city: city ?? this.city,
+      district: district ?? this.district,
+      subdistrict: subdistrict ?? this.subdistrict,
       unitSystem: unitSystem ?? this.unitSystem,
       currency: currency ?? this.currency,
       householdSize: householdSize ?? this.householdSize,
       householdAudience: householdAudience ?? this.householdAudience,
       appliances: appliances ?? this.appliances,
-      shoppingFrequency: shoppingFrequency ?? this.shoppingFrequency,
+      shoppingHabits: shoppingHabits ?? this.shoppingHabits,
       preferredStores: preferredStores ?? this.preferredStores,
       dietaryPreferences: dietaryPreferences ?? this.dietaryPreferences,
       foodProhibitions: foodProhibitions ?? this.foodProhibitions,
       allergies: allergies ?? this.allergies,
       cuisinePreferences: cuisinePreferences ?? this.cuisinePreferences,
-      primaryGoal: primaryGoal ?? this.primaryGoal,
+      primaryGoals: primaryGoals ?? this.primaryGoals,
       mealFocus: mealFocus ?? this.mealFocus,
       customTags: customTags ?? this.customTags,
       isComplete: isComplete ?? this.isComplete,
@@ -213,9 +276,10 @@ class UserPersonalization {
   }
 }
 
-final personalizationProvider = AsyncNotifierProvider<PersonalizationNotifier, UserPersonalization>(() {
-  return PersonalizationNotifier();
-});
+final personalizationProvider =
+    AsyncNotifierProvider<PersonalizationNotifier, UserPersonalization>(() {
+      return PersonalizationNotifier();
+    });
 
 class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
   @override
@@ -277,10 +341,7 @@ class PersonalizationController {
 
   Future<void> markAsSeen() async {
     _dismissForCurrentUser();
-    await _write({
-      'wasSeen': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await _write({'wasSeen': true, 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   Future<void> _write(Map<String, dynamic> data) async {
@@ -291,7 +352,7 @@ class PersonalizationController {
         .collection('preferences')
         .doc(user.id)
         .set(data, SetOptions(merge: true));
-    
+
     // Use the notifier to reload and ensure state is fresh
     await _ref.read(personalizationProvider.notifier).reload();
   }

@@ -20,7 +20,8 @@ class LandingPage extends ConsumerStatefulWidget {
   ConsumerState<LandingPage> createState() => _LandingPageState();
 }
 
-class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProviderStateMixin {
+class _LandingPageState extends ConsumerState<LandingPage>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _slideAnimation;
@@ -32,12 +33,12 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-    
+
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0.0, 0.7, curve: Curves.easeIn),
     );
-    
+
     _slideAnimation = Tween<double>(begin: 40.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _controller,
@@ -91,10 +92,12 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                       filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+                          color: (isDark ? Colors.white : Colors.black)
+                              .withValues(alpha: 0.05),
                           borderRadius: AppRadius.buttonRadius,
                           border: Border.all(
-                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                            color: (isDark ? Colors.white : Colors.black)
+                                .withValues(alpha: 0.08),
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
@@ -104,11 +107,15 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                               vertical: AppSpacing.xs,
                             ),
                             value: locale,
-                            dropdownColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                            dropdownColor: isDark
+                                ? AppColors.surfaceDark
+                                : AppColors.surfaceLight,
                             borderRadius: AppRadius.buttonRadius,
                             icon: Icon(
                               Icons.language,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.6),
                               size: 18,
                             ),
                             items: [
@@ -119,7 +126,9 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                                   child: Text(
                                     t.english,
                                     style: AppTypography.labelMedium.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurface,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -132,7 +141,9 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                                   child: Text(
                                     t.indonesian,
                                     style: AppTypography.labelMedium.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurface,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -142,7 +153,9 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                             onChanged: (value) {
                               if (value != null) {
                                 HapticFeedback.lightImpact();
-                                ref.read(appSettingsProvider.notifier).setLocale(value);
+                                ref
+                                    .read(appSettingsProvider.notifier)
+                                    .setLocale(value);
                               }
                             },
                           ),
@@ -199,11 +212,15 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
                 // Tagline
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
                     child: Text(
                       t.motto,
                       style: AppTypography.title3.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.8),
                         height: 1.4,
                         fontWeight: FontWeight.w500,
                       ),
@@ -267,10 +284,14 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
         filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
         child: Container(
           decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
+            color: (isDark ? Colors.white : Colors.black).withValues(
+              alpha: 0.04,
+            ),
             borderRadius: AppRadius.chipRadius,
             border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.06),
+              color: (isDark ? Colors.white : Colors.black).withValues(
+                alpha: 0.06,
+              ),
             ),
           ),
           padding: const EdgeInsets.symmetric(
@@ -292,7 +313,9 @@ class _LandingPageState extends ConsumerState<LandingPage> with SingleTickerProv
               Text(
                 label,
                 style: AppTypography.labelSmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.8),
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
                 ),

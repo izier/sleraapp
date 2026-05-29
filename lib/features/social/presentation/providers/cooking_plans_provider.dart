@@ -5,7 +5,6 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 
 class PlannedRecipe {
-
   PlannedRecipe({
     required this.recipe,
     required this.type,
@@ -32,16 +31,26 @@ final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
           final data = doc.data();
           final recipeId = data['recipeId'] as String;
           final type = data['type'] as String? ?? 'planned';
-          final plannedAt = (data['plannedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
-          
-          final recipeDoc = await FirebaseFirestore.instance.collection('recipes').doc(recipeId).get();
+          final plannedAt =
+              (data['plannedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+
+          final recipeDoc = await FirebaseFirestore.instance
+              .collection('recipes')
+              .doc(recipeId)
+              .get();
           if (recipeDoc.exists) {
-            final recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data()!, currentUserId: user.id);
-            plans.add(PlannedRecipe(
-              recipe: recipe.copyWith(isPlanned: true),
-              type: type,
-              plannedAt: plannedAt,
-            ),);
+            final recipe = RecipeModel.fromMap(
+              recipeDoc.id,
+              recipeDoc.data()!,
+              currentUserId: user.id,
+            );
+            plans.add(
+              PlannedRecipe(
+                recipe: recipe.copyWith(isPlanned: true),
+                type: type,
+                plannedAt: plannedAt,
+              ),
+            );
           }
         }
         return plans;
@@ -62,9 +71,18 @@ final savedRecipesProvider = StreamProvider<List<Recipe>>((ref) {
         final recipes = <Recipe>[];
         for (final doc in snapshot.docs) {
           final recipeId = doc.data()['recipeId'] as String;
-          final recipeDoc = await FirebaseFirestore.instance.collection('recipes').doc(recipeId).get();
+          final recipeDoc = await FirebaseFirestore.instance
+              .collection('recipes')
+              .doc(recipeId)
+              .get();
           if (recipeDoc.exists) {
-            recipes.add(RecipeModel.fromMap(recipeDoc.id, recipeDoc.data()!, currentUserId: user.id));
+            recipes.add(
+              RecipeModel.fromMap(
+                recipeDoc.id,
+                recipeDoc.data()!,
+                currentUserId: user.id,
+              ),
+            );
           }
         }
         return recipes;

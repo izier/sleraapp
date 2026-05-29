@@ -1,12 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum NotificationType {
-  pantry,
-  cooking,
-  chat,
-  system,
-  alert,
-}
+enum NotificationType { pantry, cooking, chat, system, alert }
 
 class UserNotification {
   const UserNotification({
@@ -57,9 +51,7 @@ class UserNotification {
     };
   }
 
-  UserNotification copyWith({
-    bool? isRead,
-  }) {
+  UserNotification copyWith({bool? isRead}) {
     return UserNotification(
       id: id,
       userId: userId,

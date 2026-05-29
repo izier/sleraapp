@@ -7,7 +7,7 @@ abstract final class PantryLineFirestoreMapper {
   static Map<String, dynamic> toFirestore(PantryLine line) {
     return {
       'householdId': line.householdId,
-      'canonicalIngredientId': line.canonicalIngredientId,
+      'ingredientId': line.ingredientId,
       'displayName': line.displayName,
       'quantity': {
         'value': line.quantityValue,
@@ -23,10 +23,7 @@ abstract final class PantryLineFirestoreMapper {
         'confidence': line.expirationConfidence,
         'source': line.expirationSource,
       },
-      'location': {
-        'type': line.locationType,
-        'label': line.locationLabel,
-      },
+      'location': {'type': line.locationType, 'label': line.locationLabel},
       'category': line.category,
       'storageType': line.storageType,
       'shelfLifeDays': line.shelfLifeDays,
@@ -62,7 +59,10 @@ abstract final class PantryLineFirestoreMapper {
     return PantryLine(
       id: doc.id,
       householdId: d['householdId'] as String? ?? '',
-      canonicalIngredientId: d['canonicalIngredientId'] as String? ?? doc.id,
+      ingredientId:
+          d['ingredientId'] as String? ??
+          d['canonicalIngredientId'] as String? ??
+          doc.id,
       displayName: d['displayName'] as String? ?? '',
       quantityValue: (qty['value'] as num?)?.toDouble() ?? 0,
       quantityUnit: qty['unit'] as String? ?? '',

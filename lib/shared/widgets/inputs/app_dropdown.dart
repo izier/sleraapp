@@ -66,7 +66,8 @@ class AppDropdown<T> extends StatelessWidget {
             prefixIcon: prefixIcon,
             filled: inputTheme.filled,
             fillColor: inputFillColor,
-            contentPadding: inputTheme.contentPadding ??
+            contentPadding:
+                inputTheme.contentPadding ??
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -74,8 +75,10 @@ class AppDropdown<T> extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide:
-                  BorderSide(color: theme.colorScheme.primary, width: 1.5),
+              borderSide: BorderSide(
+                color: theme.colorScheme.primary,
+                width: 1.5,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -83,8 +86,10 @@ class AppDropdown<T> extends StatelessWidget {
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide:
-                  BorderSide(color: theme.colorScheme.error, width: 1.5),
+              borderSide: BorderSide(
+                color: theme.colorScheme.error,
+                width: 1.5,
+              ),
             ),
           ),
         ),

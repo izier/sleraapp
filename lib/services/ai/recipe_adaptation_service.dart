@@ -1,3 +1,5 @@
+// ignore_for_file: experimental_member_use
+
 import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
 import '../../features/recipe/domain/entities/ingredient.dart';
@@ -23,6 +25,7 @@ class RecipeAdaptationService {
               'quantity': i.quantity,
               'unit': i.unit,
               'note': i.note,
+              'ingredientId': i.ingredientId,
             },
           )
           .toList(),
@@ -39,10 +42,7 @@ class RecipeAdaptationService {
 
     final response = await _model.generateContent(
       _templateId,
-      inputs: {
-        'goal': goal,
-        'payload': json.encode(payload),
-      },
+      inputs: {'goal': goal, 'payload': json.encode(payload)},
     );
 
     var text = response.text;
@@ -86,7 +86,8 @@ class RecipeAdaptationService {
 
   Ingredient _ingredientFromMap(Map raw, Ingredient? fallback) {
     return Ingredient(
-      id: raw['id']?.toString() ??
+      id:
+          raw['id']?.toString() ??
           (fallback?.id ?? DateTime.now().millisecondsSinceEpoch.toString()),
       name: raw['name']?.toString() ?? (fallback?.name ?? ''),
       displayName:
@@ -96,6 +97,7 @@ class RecipeAdaptationService {
           : (fallback?.quantity ?? 0.0),
       unit: raw['unit']?.toString() ?? (fallback?.unit ?? ''),
       note: raw['note']?.toString() ?? (fallback?.note ?? ''),
+      ingredientId: raw['ingredientId']?.toString() ?? fallback?.ingredientId,
     );
   }
 

@@ -29,7 +29,11 @@ class RatingSheet extends ConsumerStatefulWidget {
   final RecipeRating? initialRating;
 
   static Future<void> show(
-      BuildContext context, String recipeId, String recipeTitle, {RecipeRating? initialRating}) {
+    BuildContext context,
+    String recipeId,
+    String recipeTitle, {
+    RecipeRating? initialRating,
+  }) {
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
@@ -108,8 +112,9 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               t.youHaveCookedThisRecipe(count),
-              style: AppTypography.labelSmall
-                  .copyWith(color: theme.colorScheme.primary),
+              style: AppTypography.labelSmall.copyWith(
+                color: theme.colorScheme.primary,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -191,9 +196,14 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                           child: Container(
                             padding: const EdgeInsets.all(2),
                             decoration: const BoxDecoration(
-                                color: Colors.black54, shape: BoxShape.circle,),
-                            child: const Icon(CupertinoIcons.xmark,
-                                size: 12, color: Colors.white,),
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.xmark,
+                              size: 12,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -222,23 +232,32 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                     final List<String> imageUrls = [];
                     for (final path in _localImagePaths) {
                       final url = await storage.uploadRecipeImage(
-                          userId: user.id, filePath: path,);
+                        userId: user.id,
+                        filePath: path,
+                      );
                       imageUrls.add(url);
                     }
 
                     final cookCount = cookCountAsync.asData?.value ?? 0;
+                    final parentRecipeId = widget.recipeId.contains('_var_')
+                        ? widget.recipeId.split('_var_').first
+                        : widget.recipeId;
 
                     final rating = RecipeRating(
                       id: widget.initialRating?.id ?? '',
-                      recipeId: widget.recipeId,
+                      recipeId: parentRecipeId,
                       userId: user.id,
                       username: user.username,
                       avatarUrl: user.avatarUrl,
                       rating: (_rating ?? 0).toDouble(),
                       comment: _commentController.text,
                       notes: _notesController.text,
-                      imageUrls: [...?widget.initialRating?.imageUrls, ...imageUrls],
-                      createdAt: widget.initialRating?.createdAt ?? DateTime.now(),
+                      imageUrls: [
+                        ...?widget.initialRating?.imageUrls,
+                        ...imageUrls,
+                      ],
+                      createdAt:
+                          widget.initialRating?.createdAt ?? DateTime.now(),
                       cookCountAtTime: cookCount,
                     );
 
@@ -260,8 +279,8 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                       final errorMessage = e.toString();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                            content:
-                                Text(t.failedToSaveRating(errorMessage)),),
+                          content: Text(t.failedToSaveRating(errorMessage)),
+                        ),
                       );
                     }
                   } finally {

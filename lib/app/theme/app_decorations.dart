@@ -122,9 +122,9 @@ class AppDecorations {
 
   // ── Order Status Badge ────────────────────────────────────────────────────
   static BoxDecoration statusBadge(Color color) => BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: AppRadius.pillRadius,
-      );
+    color: color.withValues(alpha: 0.12),
+    borderRadius: AppRadius.pillRadius,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

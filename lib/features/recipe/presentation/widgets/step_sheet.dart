@@ -140,8 +140,10 @@ class _StepSheetState extends State<StepSheet> {
                           top: AppSpacing.xs,
                           right: AppSpacing.xs,
                           child: GestureDetector(
-                            onTap: () => setState(() =>
-                                _imageUrls = [..._imageUrls]..removeAt(index),),
+                            onTap: () => setState(
+                              () =>
+                                  _imageUrls = [..._imageUrls]..removeAt(index),
+                            ),
                             child: Container(
                               padding: const EdgeInsets.all(AppSpacing.xs),
                               decoration: const BoxDecoration(
@@ -181,10 +183,7 @@ class _StepSheetState extends State<StepSheet> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  t.addTimer,
-                  style: AppTypography.labelLarge,
-                ),
+                child: Text(t.addTimer, style: AppTypography.labelLarge),
               ),
               TextButton.icon(
                 onPressed: () =>
@@ -296,8 +295,10 @@ class _StepSheetState extends State<StepSheet> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: _submit,
-                  child: Text(widget.step == null ? t.addStep : t.saveStep,
-                      style: AppTypography.buttonMedium,),
+                  child: Text(
+                    widget.step == null ? t.addStep : t.saveStep,
+                    style: AppTypography.buttonMedium,
+                  ),
                 ),
               ),
             ],

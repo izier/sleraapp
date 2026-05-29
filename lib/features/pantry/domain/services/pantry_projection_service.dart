@@ -3,7 +3,7 @@ import 'package:bumbu/shared/utils/unit_converter.dart';
 import '../entities/confidence_level.dart';
 import '../entities/pantry_line.dart';
 import '../entities/unit_family.dart';
-import 'pantry_canonical.dart';
+import 'pantry_ingredient.dart';
 import 'pantry_quick_parser.dart';
 
 /// Pure projection: fold events into [PantryLine] updates (client-side P0; move to Cloud Functions later).
@@ -14,8 +14,27 @@ class PantryProjectionService {
     final u = unit.toLowerCase();
     if (u.isEmpty) return UnitFamily.count;
     const mass = {'g', 'kg', 'lb', 'oz', 'mg'};
-    const volume = {'ml', 'l', 'liter', 'cup', 'cups', 'tbsp', 'tsp', 'gal', 'pt'};
-    const countish = {'clove', 'cloves', 'pcs', 'pc', 'piece', 'pieces', 'whole', 'bunch'};
+    const volume = {
+      'ml',
+      'l',
+      'liter',
+      'cup',
+      'cups',
+      'tbsp',
+      'tsp',
+      'gal',
+      'pt',
+    };
+    const countish = {
+      'clove',
+      'cloves',
+      'pcs',
+      'pc',
+      'piece',
+      'pieces',
+      'whole',
+      'bunch',
+    };
     if (mass.contains(u)) return UnitFamily.mass;
     if (volume.contains(u)) return UnitFamily.volume;
     if (countish.contains(u)) return UnitFamily.count;
@@ -28,7 +47,10 @@ class PantryProjectionService {
     ConfidenceLevel level,
   ) {
     return switch (level) {
-      ConfidenceLevel.high => (identity: 0.95, quantity: 0.95), // Always "Ready"
+      ConfidenceLevel.high => (
+        identity: 0.95,
+        quantity: 0.95,
+      ), // Always "Ready"
       ConfidenceLevel.medium => (identity: 0.75, quantity: 0.75),
       ConfidenceLevel.low => (identity: 0.45, quantity: 0.4),
       ConfidenceLevel.empty => (identity: 0.0, quantity: 0.0),
@@ -36,22 +58,22 @@ class PantryProjectionService {
   }
 
   PantryLine mergeSmartParseAdd({
-    required String userId,
+    required String householdId,
     required PantryQuickDraft draft,
     PantryLine? existing,
     required DateTime now,
   }) {
     final nameLower = draft.name.toLowerCase().trim();
-    final canonical = PantryCanonicalIds.localFromDisplayName(nameLower);
+    final ingredientId = PantryIngredientIds.localFromDisplayName(nameLower);
     final unitFamily = inferUnitFamily(draft.unit);
     final analysis = IngredientAnalyzer.analyze(draft.name);
 
     if (existing == null) {
       final norm = UnitConverter.normalize(draft.amount, draft.unit);
       return PantryLine(
-        id: canonical,
-        householdId: userId,
-        canonicalIngredientId: canonical,
+        id: ingredientId,
+        householdId: householdId,
+        ingredientId: ingredientId,
         displayName: nameLower,
         quantityValue: norm.quantity,
         quantityUnit: norm.unit,
@@ -74,12 +96,15 @@ class PantryProjectionService {
     );
 
     return existing.copyWith(
+      householdId: householdId,
       displayName: draft.name,
       quantityValue: merged.quantity,
       quantityUnit: merged.unit,
       unitFamily: inferUnitFamily(merged.unit),
-      quantityConfidence: 0.95, // Always "Ready" for updated items via this path
-      identityConfidence: 0.95, // Always "Ready" for updated items via this path
+      quantityConfidence:
+          0.95, // Always "Ready" for updated items via this path
+      identityConfidence:
+          0.95, // Always "Ready" for updated items via this path
       category: analysis.category,
       storageType: analysis.storageType,
       shelfLifeDays: analysis.shelfLifeDays,

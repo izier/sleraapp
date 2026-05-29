@@ -16,14 +16,22 @@ class UsersPublicSync {
       final Map<String, dynamic> data = {
         'username': private['username']?.toString() ?? '',
         'displayName': private['displayName']?.toString() ?? '',
-        'email': private['email']?.toString() ?? '',
+        'email': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      if (private['avatarUrl'] != null) data['avatarUrl'] = private['avatarUrl'].toString();
-      if (private['bio'] != null) data['bio'] = private['bio'].toString();
-      if (private['location'] != null) data['location'] = private['location'].toString();
-      if (private['website'] != null) data['website'] = private['website'].toString();
+      if (private['avatarUrl'] != null) {
+        data['avatarUrl'] = private['avatarUrl'].toString();
+      }
+      if (private['bio'] != null) {
+        data['bio'] = private['bio'].toString();
+      }
+      if (private['location'] != null) {
+        data['location'] = private['location'].toString();
+      }
+      if (private['website'] != null) {
+        data['website'] = private['website'].toString();
+      }
 
       final socialLinksRaw = private['socialLinks'];
       if (socialLinksRaw is Map && socialLinksRaw.isNotEmpty) {
@@ -38,10 +46,10 @@ class UsersPublicSync {
         }
       }
 
-      await FirebaseFirestore.instance.collection(collection).doc(uid).set(
-        data,
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(uid)
+          .set(data, SetOptions(merge: true));
     } catch (e) {
       // Defensive catch for any interop serialization issues
     }
@@ -51,7 +59,6 @@ class UsersPublicSync {
     required String uid,
     required String username,
     required String displayName,
-    required String email,
     String? avatarUrl,
     String? bio,
     String? location,
@@ -63,7 +70,7 @@ class UsersPublicSync {
       final Map<String, dynamic> data = {
         'username': username,
         'displayName': displayName,
-        'email': email,
+        'email': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
@@ -75,10 +82,10 @@ class UsersPublicSync {
         data['socialLinks'] = Map<String, dynamic>.from(socialLinks);
       }
 
-      await FirebaseFirestore.instance.collection(collection).doc(uid).set(
-        data,
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(uid)
+          .set(data, SetOptions(merge: true));
     } catch (e) {
       // Defensive catch
     }

@@ -43,8 +43,16 @@ class AdaptiveListItem extends StatelessWidget {
     }
 
     return ListTile(
-      title: DefaultTextStyle.merge(style: AppTypography.subheadlineEmphasized, child: title),
-      subtitle: subtitle != null ? DefaultTextStyle.merge(style: AppTypography.footnote, child: subtitle!) : null,
+      title: DefaultTextStyle.merge(
+        style: AppTypography.subheadlineEmphasized,
+        child: title,
+      ),
+      subtitle: subtitle != null
+          ? DefaultTextStyle.merge(
+              style: AppTypography.footnote,
+              child: subtitle!,
+            )
+          : null,
       leading: leading,
       trailing: trailing,
       onTap: onTap,

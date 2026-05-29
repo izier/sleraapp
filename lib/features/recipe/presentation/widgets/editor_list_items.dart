@@ -57,11 +57,7 @@ List<Widget> buildStepTiles({
 }) {
   if (steps.isEmpty) {
     return [
-      AppEmptyState(
-        icon: CupertinoIcons.info,
-        title: t.noSteps,
-        compact: true,
-      ),
+      AppEmptyState(icon: CupertinoIcons.info, title: t.noSteps, compact: true),
     ];
   }
 
@@ -118,7 +114,8 @@ class EditorTile extends StatelessWidget {
     // Steps always show images in the bottom strip for maximum visibility.
     final bool isStep = title.contains(RegExp(r'^\d+\.'));
 
-    final singleLeading = leading ??
+    final singleLeading =
+        leading ??
         (!isStep && imageUrls.length == 1
             ? RecipeImage(
                 url: imageUrls.first,
@@ -133,7 +130,8 @@ class EditorTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,8 +156,10 @@ class EditorTile extends StatelessWidget {
                 ? IconButton(
                     tooltip: tooltip,
                     onPressed: onRemove,
-                    icon: const Icon(CupertinoIcons.minus_circle,
-                        color: AppColors.primary,),
+                    icon: const Icon(
+                      CupertinoIcons.minus_circle,
+                      color: AppColors.primary,
+                    ),
                   )
                 : null,
           ),

@@ -6,7 +6,7 @@ enum RecipeImportStatus {
   processing,
   success,
   error,
-  needsMoreContent
+  needsMoreContent,
 }
 
 class RecipeImportJob {

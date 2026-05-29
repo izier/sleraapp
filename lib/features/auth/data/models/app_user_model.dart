@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:bumbu/core/monetization/ai_credit_policy.dart';
 import '../../domain/entities/app_user.dart';
 
 class AppUserModel extends AppUser {
@@ -10,6 +11,7 @@ class AppUserModel extends AppUser {
     super.avatarUrl,
     super.dailyAiUsage = 0,
     super.lastQuotaReset,
+    super.subscriptionTier = SubscriptionTier.free,
   });
 
   factory AppUserModel.fromFirebaseUser(dynamic user) {
@@ -33,6 +35,9 @@ class AppUserModel extends AppUser {
       avatarUrl: map['avatarUrl']?.toString(),
       dailyAiUsage: map['dailyAiUsage'] is int ? map['dailyAiUsage'] as int : 0,
       lastQuotaReset: _dateTimeFromMap(map['lastQuotaReset']),
+      subscriptionTier: SubscriptionTier.fromId(
+        map['subscriptionTier']?.toString() ?? map['tier']?.toString(),
+      ),
     );
   }
 

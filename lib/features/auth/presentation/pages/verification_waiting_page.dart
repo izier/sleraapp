@@ -18,10 +18,12 @@ class VerificationWaitingPage extends ConsumerStatefulWidget {
   const VerificationWaitingPage({super.key});
 
   @override
-  ConsumerState<VerificationWaitingPage> createState() => _VerificationWaitingPageState();
+  ConsumerState<VerificationWaitingPage> createState() =>
+      _VerificationWaitingPageState();
 }
 
-class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPage> {
+class _VerificationWaitingPageState
+    extends ConsumerState<VerificationWaitingPage> {
   Timer? _verificationTimer;
   Timer? _cooldownTimer;
   int _cooldownSeconds = 0;
@@ -59,10 +61,10 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
   Future<void> _triggerManualCheck() async {
     setState(() => _isChecking = true);
     HapticFeedback.mediumImpact();
-    
+
     // Explicitly call reload and verify auth state
     await ref.read(authStateProvider.notifier).checkEmailVerified();
-    
+
     if (mounted) {
       setState(() => _isChecking = false);
     }
@@ -90,7 +92,9 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                   scrolledUnderElevation: 0,
                   title: Text(
                     t.verifyEmail,
-                    style: AppTypography.title3Emphasized.copyWith(fontWeight: FontWeight.bold),
+                    style: AppTypography.title3Emphasized.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   actions: [
                     IconButton(
@@ -121,12 +125,17 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
                           child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.cardPadding + 8),
+                            padding: const EdgeInsets.all(
+                              AppSpacing.cardPadding + 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                              color: (isDarkMode ? Colors.white : Colors.black)
+                                  .withValues(alpha: 0.03),
                               borderRadius: BorderRadius.circular(AppRadius.lg),
                               border: Border.all(
-                                color: (isDarkMode ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                                color:
+                                    (isDarkMode ? Colors.white : Colors.black)
+                                        .withValues(alpha: 0.08),
                               ),
                             ),
                             child: Column(
@@ -144,7 +153,8 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                           shape: BoxShape.circle,
                                           boxShadow: [
                                             BoxShadow(
-                                              color: AppColors.secondary.withValues(alpha: 0.2),
+                                              color: AppColors.secondary
+                                                  .withValues(alpha: 0.2),
                                               blurRadius: 28,
                                               spreadRadius: 2,
                                             ),
@@ -164,10 +174,11 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                 Text(
                                   t.verificationEmailSent,
                                   textAlign: TextAlign.center,
-                                  style: AppTypography.title3Emphasized.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: -0.2,
-                                  ),
+                                  style: AppTypography.title3Emphasized
+                                      .copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: -0.2,
+                                      ),
                                 ),
                                 const SizedBox(height: AppSpacing.md),
 
@@ -175,19 +186,28 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                   textAlign: TextAlign.center,
                                   text: TextSpan(
                                     style: AppTypography.footnote.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
                                       height: 1.6,
                                     ),
                                     children: [
-                                      const TextSpan(text: 'Please check your email '),
+                                      const TextSpan(
+                                        text: 'Please check your email ',
+                                      ),
                                       TextSpan(
-                                        text: user?.email ?? 'your email address',
+                                        text:
+                                            user?.email ?? 'your email address',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: AppColors.primary,
                                         ),
                                       ),
-                                      const TextSpan(text: ' and click the verification link to continue.'),
+                                      const TextSpan(
+                                        text:
+                                            ' and click the verification link to continue.',
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -200,9 +220,14 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                     const AppleLoadingIndicator(size: 16),
                                     const SizedBox(width: 10),
                                     Text(
-                                      _isChecking ? 'Checking status...' : 'Waiting for verification...',
+                                      _isChecking
+                                          ? 'Checking status...'
+                                          : 'Waiting for verification...',
                                       style: AppTypography.caption1.copyWith(
-                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.5),
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -213,15 +238,22 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                 // CHECK STATUS BUTTON (Usability improvement)
                                 AdaptiveButton(
                                   color: AppColors.primary,
-                                  onPressed: _isChecking ? null : _triggerManualCheck,
+                                  onPressed: _isChecking
+                                      ? null
+                                      : _triggerManualCheck,
                                   child: _isChecking
-                                      ? const AppleLoadingIndicator(size: 18, strokeWidth: 2, color: Colors.white)
+                                      ? const AppleLoadingIndicator(
+                                          size: 18,
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        )
                                       : Text(
                                           'Check Verification Status',
-                                          style: AppTypography.buttonLarge.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                          style: AppTypography.buttonLarge
+                                              .copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                         ),
                                 ),
                                 const SizedBox(height: AppSpacing.md),
@@ -234,15 +266,27 @@ class _VerificationWaitingPageState extends ConsumerState<VerificationWaitingPag
                                       ? null
                                       : () {
                                           HapticFeedback.lightImpact();
-                                          ref.read(signInStateProvider.notifier).sendEmailVerification();
+                                          ref
+                                              .read(
+                                                signInStateProvider.notifier,
+                                              )
+                                              .sendEmailVerification();
                                           _startCooldown();
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
                                             SnackBar(
-                                              behavior: SnackBarBehavior.floating,
-                                              backgroundColor: AppColors.success,
+                                              behavior:
+                                                  SnackBarBehavior.floating,
+                                              backgroundColor:
+                                                  AppColors.success,
                                               content: Row(
                                                 children: [
-                                                  const Icon(CupertinoIcons.check_mark_circled_solid, color: Colors.white),
+                                                  const Icon(
+                                                    CupertinoIcons
+                                                        .check_mark_circled_solid,
+                                                    color: Colors.white,
+                                                  ),
                                                   const SizedBox(width: 8),
                                                   Text(t.verificationEmailSent),
                                                 ],

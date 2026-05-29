@@ -25,6 +25,11 @@ class UnifiedItemData {
     this.storageType,
     this.shelfLifeDays,
     this.locationLabel,
+    this.price,
+    this.currency,
+    this.city,
+    this.district,
+    this.subdistrict,
   });
 
   final String name;
@@ -36,6 +41,11 @@ class UnifiedItemData {
   final String? storageType;
   final int? shelfLifeDays;
   final String? locationLabel;
+  final double? price;
+  final String? currency;
+  final String? city;
+  final String? district;
+  final String? subdistrict;
 }
 
 class UnifiedItemSheet extends ConsumerStatefulWidget {
@@ -52,6 +62,11 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     this.initialStorageType,
     this.initialShelfLifeDays,
     this.initialLocationLabel,
+    this.initialPrice,
+    this.initialCurrency,
+    this.initialCity,
+    this.initialDistrict,
+    this.initialSubdistrict,
     this.unitOptions = const [],
     this.isEditing = false,
   });
@@ -67,6 +82,11 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
   final String? initialStorageType;
   final int? initialShelfLifeDays;
   final String? initialLocationLabel;
+  final double? initialPrice;
+  final String? initialCurrency;
+  final String? initialCity;
+  final String? initialDistrict;
+  final String? initialSubdistrict;
   final List<String> unitOptions;
   final bool isEditing;
 
@@ -83,6 +103,11 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     String? initialStorageType,
     int? initialShelfLifeDays,
     String? initialLocationLabel,
+    double? initialPrice,
+    String? initialCurrency,
+    String? initialCity,
+    String? initialDistrict,
+    String? initialSubdistrict,
     List<String> unitOptions = const [],
     bool isEditing = false,
     bool useNavbarPadding = false,
@@ -103,6 +128,11 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
         initialStorageType: initialStorageType,
         initialShelfLifeDays: initialShelfLifeDays,
         initialLocationLabel: initialLocationLabel,
+        initialPrice: initialPrice,
+        initialCurrency: initialCurrency,
+        initialCity: initialCity,
+        initialDistrict: initialDistrict,
+        initialSubdistrict: initialSubdistrict,
         unitOptions: unitOptions,
         isEditing: isEditing,
       ),
@@ -118,6 +148,10 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   final _smartController = TextEditingController();
   final _nameController = TextEditingController();
   final _qtyController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _districtController = TextEditingController();
+  final _subdistrictController = TextEditingController();
   final _noteController = TextEditingController();
   final _shelfLifeController = TextEditingController();
   final _locationController = TextEditingController();
@@ -131,7 +165,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   @override
   void initState() {
     super.initState();
-    _unit = widget.initialUnit ??
+    _unit =
+        widget.initialUnit ??
         (widget.unitOptions.isNotEmpty ? widget.unitOptions.first : '');
     _status = widget.initialStatus ?? 1.0;
     _category = widget.initialCategory ?? 'Other';
@@ -143,6 +178,10 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
       _showSmart = false;
       _nameController.text = widget.initialName ?? '';
       _qtyController.text = widget.initialQuantity?.toString() ?? '';
+      _priceController.text = widget.initialPrice?.toString() ?? '';
+      _cityController.text = widget.initialCity ?? '';
+      _districtController.text = widget.initialDistrict ?? '';
+      _subdistrictController.text = widget.initialSubdistrict ?? '';
       _noteController.text = widget.initialNote ?? '';
     }
   }
@@ -152,6 +191,10 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     _smartController.dispose();
     _nameController.dispose();
     _qtyController.dispose();
+    _priceController.dispose();
+    _cityController.dispose();
+    _districtController.dispose();
+    _subdistrictController.dispose();
     _noteController.dispose();
     _shelfLifeController.dispose();
     _locationController.dispose();
@@ -195,6 +238,11 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     final name = _nameController.text.trim();
     final qtyText = _qtyController.text.trim().replaceAll(',', '.');
     final qty = double.tryParse(qtyText) ?? 0;
+    final priceText = _priceController.text.trim().replaceAll(',', '.');
+    final price = double.tryParse(priceText);
+    final city = _cityController.text.trim();
+    final district = _districtController.text.trim();
+    final subdistrict = _subdistrictController.text.trim();
     final note = _noteController.text.trim();
 
     Navigator.of(context).pop(
@@ -205,14 +253,20 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         note: note.isNotEmpty ? note : null,
         status: widget.type == UnifiedItemType.pantry ? _status : null,
         category: widget.type != UnifiedItemType.recipe ? _category : null,
-        storageType:
-            widget.type != UnifiedItemType.recipe ? _storageType : null,
+        storageType: widget.type != UnifiedItemType.recipe
+            ? _storageType
+            : null,
         shelfLifeDays: widget.type == UnifiedItemType.pantry
             ? int.tryParse(_shelfLifeController.text)
             : null,
         locationLabel: _locationController.text.isNotEmpty
             ? _locationController.text
             : null,
+        price: price,
+        currency: widget.initialCurrency,
+        city: city.isNotEmpty ? city : null,
+        district: district.isNotEmpty ? district : null,
+        subdistrict: subdistrict.isNotEmpty ? subdistrict : null,
       ),
     );
   }
@@ -273,12 +327,14 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 labelText: t.smart,
                 labelStyle: AppTypography.subheadlineEmphasized,
                 hintText: t.smartHint,
-                hintStyle: AppTypography.subheadline
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                hintStyle: AppTypography.subheadline.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
                 prefixIcon: const Icon(CupertinoIcons.sparkles, size: 20),
                 filled: true,
-                fillColor:
-                    theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+                fillColor: theme.colorScheme.primaryContainer.withValues(
+                  alpha: 0.1,
+                ),
               ),
               validator: (value) {
                 final parsed = UnitConverter.parseSmart(value ?? '');
@@ -304,6 +360,12 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
               _buildStorageDropdown(t, theme),
               const SizedBox(height: AppSpacing.md),
               _buildLocationField(t, theme),
+            ],
+            if (widget.type == UnifiedItemType.shopping) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildPriceField(t, theme),
+              const SizedBox(height: AppSpacing.md),
+              _buildGranularLocationFields(t, theme),
             ],
             const SizedBox(height: AppSpacing.md),
             TextFormField(
@@ -341,7 +403,8 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildBasicFields(AppLocalizations t, ThemeData theme) {
-    final inputFillColor = theme.inputDecorationTheme.fillColor ??
+    final inputFillColor =
+        theme.inputDecorationTheme.fillColor ??
         theme.colorScheme.surfaceContainerHighest;
 
     return Column(
@@ -349,8 +412,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
       children: [
         Text(
           t.ingredientName,
-          style: AppTypography.footnote
-              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: AppTypography.footnote.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         TextFormField(
@@ -360,8 +424,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.ingredientNameHint,
-            hintStyle: AppTypography.subheadline
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           validator: (value) => value == null || value.trim().isEmpty
               ? t.errorEmptyIngredientName
@@ -378,23 +443,26 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 children: [
                   Text(
                     t.quantity,
-                    style: AppTypography.footnote
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: AppTypography.footnote.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   TextFormField(
                     controller: _qtyController,
                     textInputAction: TextInputAction.next,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
                     ],
                     style: AppTypography.subheadline,
                     decoration: InputDecoration(
                       hintText: '0',
-                      hintStyle: AppTypography.subheadline
-                          .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      hintStyle: AppTypography.subheadline.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     validator: (value) {
                       final parsed = double.tryParse(
@@ -416,12 +484,14 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
                 children: [
                   Text(
                     t.unit,
-                    style: AppTypography.footnote
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: AppTypography.footnote.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   SearchAnchor(
-                    viewBackgroundColor: theme.inputDecorationTheme.fillColor ??
+                    viewBackgroundColor:
+                        theme.inputDecorationTheme.fillColor ??
                         theme.colorScheme.surface,
                     dividerColor: theme.colorScheme.outlineVariant,
                     viewShape: RoundedRectangleBorder(
@@ -513,8 +583,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
       children: [
         Text(
           t.pantryShelfLifeDays,
-          style: AppTypography.footnote
-              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: AppTypography.footnote.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         TextFormField(
@@ -524,8 +595,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.pantryShelfLifeHint,
-            hintStyle: AppTypography.subheadline
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -582,8 +654,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
       children: [
         Text(
           t.location,
-          style: AppTypography.footnote
-              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: AppTypography.footnote.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         TextFormField(
@@ -591,9 +664,82 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.shelfLocationHint,
-            hintStyle: AppTypography.subheadline
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPriceField(AppLocalizations t, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.price,
+          style: AppTypography.footnote.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        TextFormField(
+          controller: _priceController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
+          ],
+          style: AppTypography.subheadline,
+          decoration: InputDecoration(
+            hintText: '0.00',
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGranularLocationFields(AppLocalizations t, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.detailedLocation,
+          style: AppTypography.footnote.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _cityController,
+                style: AppTypography.caption1,
+                decoration: InputDecoration(hintText: t.city, isDense: true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                controller: _districtController,
+                style: AppTypography.caption1,
+                decoration: InputDecoration(
+                  hintText: t.district,
+                  isDense: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _subdistrictController,
+          style: AppTypography.caption1,
+          decoration: InputDecoration(hintText: t.subdistrict, isDense: true),
         ),
       ],
     );

@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/firestore_constants.dart';
 import '../../../../features/pantry/domain/entities/pantry_event_types.dart';
 import '../../../../features/pantry/domain/entities/pantry_line.dart';
-import '../../../../features/pantry/domain/services/pantry_canonical.dart';
+import '../../../../features/pantry/domain/services/pantry_ingredient.dart';
 import '../../../../features/pantry/domain/services/pantry_projection_service.dart';
 import '../../../../features/pantry/domain/services/pantry_quick_parser.dart';
+import '../../../../shared/utils/ingredient_analyzer.dart';
 import '../../../mappers/pantry_line_firestore_mapper.dart';
 
 /// Remote pantry: `households/{householdId}/pantry_lines` + `households/{householdId}/pantry_events`.
@@ -31,9 +34,10 @@ class PantryRemoteDataSource {
           .collection(FirestoreConstants.pantryEvents);
 
   Stream<List<PantryLine>> watchLines(String householdId) {
-    return _lines(householdId).orderBy('lastUpdatedAt', descending: true).snapshots().map(
-          (s) => s.docs.map(PantryLineFirestoreMapper.fromDoc).toList(),
-        );
+    return _lines(householdId)
+        .orderBy('lastUpdatedAt', descending: true)
+        .snapshots()
+        .map((s) => s.docs.map(PantryLineFirestoreMapper.fromDoc).toList());
   }
 
   Future<PantryLine?> fetchLine(String householdId, String lineDocId) async {
@@ -49,13 +53,70 @@ class PantryRemoteDataSource {
     required PantryQuickDraft draft,
     double? price,
     String? currency,
+    String? city,
+    String? district,
+    String? subdistrict,
   }) async {
     final now = DateTime.now();
-    final canonical = PantryCanonicalIds.localFromDisplayName(draft.name);
-    final existing = await fetchLine(householdId, canonical);
+    final ingredientId = PantryIngredientIds.localFromDisplayName(draft.name);
+
+    if (ingredientId.isEmpty || ingredientId == 'unknown_ingredient') {
+      if (kDebugMode) {
+        print(
+          '[PantryRemoteDataSource] Invalid ingredientId: $ingredientId for ${draft.name}',
+        );
+      }
+    }
+
+    // Ensure householdId is valid (fallback for race conditions)
+    var activeHouseholdId = householdId;
+    if (activeHouseholdId.isEmpty) {
+      final userDoc = await _firestore.collection('users').doc(userId).get();
+      activeHouseholdId =
+          userDoc.data()?['currentHouseholdId']?.toString() ?? '';
+
+      if (activeHouseholdId.isEmpty) {
+        activeHouseholdId = 'private_$userId';
+      }
+    }
+
+    // 1. Seed generic ingredients dynamically to global /ingredients if unrecognized without redundancy
+    try {
+      final docRef = _firestore.collection('ingredients').doc(ingredientId);
+      final doc = await docRef.get();
+      if (!doc.exists) {
+        final snapshot = await _firestore
+            .collection('ingredients')
+            .where('aliases', arrayContains: draft.name.toLowerCase().trim())
+            .limit(1)
+            .get();
+        if (snapshot.docs.isEmpty) {
+          // Seed the brand new generic ingredient entry dynamically
+          final analysis = IngredientAnalyzer.analyze(draft.name);
+          await docRef.set({
+            'name': draft.name,
+            'localizedNames': {'en': draft.name},
+            'aliases': [draft.name.toLowerCase().trim()],
+            'category': analysis.category,
+            'storageType': analysis.storageType,
+            'shelfLifeDays': analysis.shelfLifeDays,
+            'defaultUnit': draft.unit.isNotEmpty ? draft.unit : 'pcs',
+            'allergenTags': [],
+            'dietaryTags': [],
+          });
+        }
+      }
+    } catch (e) {
+      // Fail silently to guarantee pantry transaction doesn't block on network/rules
+      if (kDebugMode) {
+        print('[PantryRemoteDataSource] Silent error seeding ingredient: $e');
+      }
+    }
+
+    final existing = await fetchLine(activeHouseholdId, ingredientId);
 
     var line = _projection.mergeSmartParseAdd(
-      userId: userId,
+      householdId: activeHouseholdId,
       draft: draft,
       existing: existing,
       now: now,
@@ -66,34 +127,67 @@ class PantryRemoteDataSource {
         lastPurchasePrice: price,
         currency: currency ?? 'IDR',
       );
+
+      // 2. Dynamically populate this purchase price in global community /ingredient_prices
+      unawaited(() async {
+        try {
+          final prefDoc = await _firestore
+              .collection('preferences')
+              .doc(userId)
+              .get();
+          String region = 'Indonesia';
+          String currencyCode = currency ?? 'IDR';
+          if (prefDoc.exists) {
+            region = prefDoc.data()?['region']?.toString() ?? 'Indonesia';
+            currencyCode =
+                prefDoc.data()?['currency']?.toString() ?? currencyCode;
+          }
+
+          final ingredientId = PantryIngredientIds.localFromDisplayName(
+            draft.name,
+          );
+
+          await _firestore.collection('ingredient_price_contributions').add({
+            'ingredientId': ingredientId,
+            'ingredient': draft.name,
+            'region': region,
+            'city': city,
+            'district': district,
+            'subdistrict': subdistrict,
+            'price': price,
+            'unit': draft.unit.isNotEmpty ? draft.unit : 'pcs',
+            'currency': currencyCode,
+            'userId': userId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          // Fail silently under background task so it doesn't block pantry saves
+        }
+      }());
     }
 
     final clientEventId = _uuid.v4();
-    final eventRef = _events(householdId).doc(clientEventId);
+    final eventRef = _events(activeHouseholdId).doc(clientEventId);
 
     final batch = _firestore.batch();
-    batch.set(
-      eventRef,
-      {
-        'type': PantryEventTypes.itemAddedSmartParse,
-        'schemaVersion': 1,
-        'actorUserId': actorUserId,
-        'clientEventId': clientEventId,
-        'createdAt': FieldValue.serverTimestamp(),
-        'processingState': 'processed',
-        'payload': {
-          'displayName': draft.name,
-          'canonicalIngredientId': canonical,
-          'amount': draft.amount,
-          'unit': draft.unit,
-          'parserConfidence': draft.confidence.name,
-        },
+    batch.set(eventRef, {
+      'type': PantryEventTypes.itemAddedSmartParse,
+      'schemaVersion': 1,
+      'actorUserId': actorUserId,
+      'clientEventId': clientEventId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'processingState': 'processed',
+      'payload': {
+        'displayName': draft.name,
+        'ingredientId': ingredientId,
+        'amount': draft.amount,
+        'unit': draft.unit,
+        'parserConfidence': draft.confidence.name,
       },
-      SetOptions(merge: false),
-    );
+    }, SetOptions(merge: false));
 
     batch.set(
-      _lines(householdId).doc(canonical),
+      _lines(activeHouseholdId).doc(ingredientId),
       PantryLineFirestoreMapper.toFirestore(line),
       SetOptions(merge: false),
     );
@@ -115,21 +209,15 @@ class PantryRemoteDataSource {
     final eventRef = _events(householdId).doc(clientEventId);
 
     final batch = _firestore.batch();
-    batch.set(
-      eventRef,
-      {
-        'type': PantryEventTypes.lineConfirmed,
-        'schemaVersion': 1,
-        'actorUserId': actorUserId,
-        'clientEventId': clientEventId,
-        'createdAt': FieldValue.serverTimestamp(),
-        'processingState': 'processed',
-        'payload': {
-          'lineId': lineId,
-        },
-      },
-      SetOptions(merge: false),
-    );
+    batch.set(eventRef, {
+      'type': PantryEventTypes.lineConfirmed,
+      'schemaVersion': 1,
+      'actorUserId': actorUserId,
+      'clientEventId': clientEventId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'processingState': 'processed',
+      'payload': {'lineId': lineId},
+    }, SetOptions(merge: false));
 
     batch.set(
       _lines(householdId).doc(lineId),
@@ -152,7 +240,10 @@ class PantryRemoteDataSource {
     try {
       await _lines(householdId)
           .doc(line.id)
-          .set(PantryLineFirestoreMapper.toFirestore(line), SetOptions(merge: true));
+          .set(
+            PantryLineFirestoreMapper.toFirestore(line),
+            SetOptions(merge: true),
+          );
     } catch (e) {
       throw Exception('Failed to update pantry item: ${e.toString()}');
     }

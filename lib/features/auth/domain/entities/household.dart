@@ -1,7 +1,6 @@
 import '../../../../../core/base/entity.dart';
 
 class Household extends Entity {
-
   factory Household.fromMap(String id, Map<String, dynamic> data) {
     return Household(
       id: id,

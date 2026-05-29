@@ -4,7 +4,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
-import 'package:bumbu/shared/widgets/media/recipe_image_web.dart' if (dart.library.io) 'package:bumbu/shared/widgets/media/recipe_image_stub.dart' as web_image;
+import 'package:bumbu/shared/widgets/media/recipe_image_web.dart'
+    if (dart.library.io) 'package:bumbu/shared/widgets/media/recipe_image_stub.dart'
+    as web_image;
 
 import '../../../app/theme/tokens/app_radius.dart';
 import '../loading/loading_widgets.dart';
@@ -30,7 +32,8 @@ class RecipeImage extends StatelessWidget {
   final bool enableFullscreen;
   final List<String>? galleryUrls;
 
-  bool get _isLocal => url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
+  bool get _isLocal =>
+      url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +56,7 @@ class RecipeImage extends StatelessWidget {
             color: theme.colorScheme.primary.withValues(alpha: 0.2),
             size: ((width != null && width!.isFinite) ? width! : 40) * 0.4,
           ),
-          if (hasUrl)
-            const AppleLoadingIndicator(size: 20),
+          if (hasUrl) const AppleLoadingIndicator(size: 20),
         ],
       ),
     );
@@ -98,10 +100,7 @@ class RecipeImage extends StatelessWidget {
       );
     }
 
-    Widget wrapped = ClipRRect(
-      borderRadius: radius,
-      child: content,
-    );
+    Widget wrapped = ClipRRect(borderRadius: radius, child: content);
 
     if (enableFullscreen) {
       return GestureDetector(
@@ -115,13 +114,13 @@ class RecipeImage extends StatelessWidget {
 
   void _openFullscreen(BuildContext context) {
     if (url == null) return;
-    
+
     final urls = galleryUrls ?? [url!];
     final index = urls.indexOf(url!);
-    
+
     ImageGalleryViewer.show(
-      context, 
-      urls, 
+      context,
+      urls,
       initialIndex: index != -1 ? index : 0,
     );
   }

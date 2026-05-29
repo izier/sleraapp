@@ -3,18 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class AppSettingsState {
-  const AppSettingsState({
-    required this.themeMode,
-    required this.locale,
-  });
+  const AppSettingsState({required this.themeMode, required this.locale});
 
   final ThemeMode themeMode;
   final Locale locale;
 
-  AppSettingsState copyWith({
-    ThemeMode? themeMode,
-    Locale? locale,
-  }) {
+  AppSettingsState copyWith({ThemeMode? themeMode, Locale? locale}) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
       locale: locale ?? this.locale,
@@ -30,8 +24,9 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   @override
   AppSettingsState build() {
     final box = Hive.box(_boxName);
-    
-    final themeIndex = box.get(_themeKey, defaultValue: ThemeMode.system.index) as int;
+
+    final themeIndex =
+        box.get(_themeKey, defaultValue: ThemeMode.system.index) as int;
     final localeCode = box.get(_localeKey, defaultValue: 'en') as String;
 
     return AppSettingsState(
@@ -53,9 +48,10 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   }
 }
 
-final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettingsState>(
-  AppSettingsNotifier.new,
-);
+final appSettingsProvider =
+    NotifierProvider<AppSettingsNotifier, AppSettingsState>(
+      AppSettingsNotifier.new,
+    );
 
 final themeModeProvider = Provider<ThemeMode>((ref) {
   return ref.watch(appSettingsProvider.select((s) => s.themeMode));

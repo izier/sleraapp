@@ -47,8 +47,8 @@ final filteredUsersProvider = Provider<AsyncValue<List<UserProfile>>>((ref) {
   return profilesAsync.whenData((profiles) {
     if (query.isEmpty) return [];
     return profiles.where((profile) {
-      final haystack =
-          '${profile.username} ${profile.displayName}'.toLowerCase();
+      final haystack = '${profile.username} ${profile.displayName}'
+          .toLowerCase();
       return haystack.contains(query);
     }).toList();
   });
@@ -82,8 +82,9 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
 
         final title = recipe.title.toLowerCase();
         final description = recipe.description.toLowerCase();
-        final ingredients =
-            recipe.ingredients.map((e) => e.name.toLowerCase()).join(' ');
+        final ingredients = recipe.ingredients
+            .map((e) => e.name.toLowerCase())
+            .join(' ');
         final haystack = '$title $description $ingredients';
 
         // Check for allergens and prohibitions (Filtering)

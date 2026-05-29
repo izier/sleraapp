@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:flutter/services.dart';
@@ -46,20 +48,29 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
       duration: const Duration(seconds: 2500, milliseconds: 0),
     );
     // Setting anim to repeat every 2.5s with reverse
-    _animationController.duration = const Duration(seconds: 2, milliseconds: 500);
+    _animationController.duration = const Duration(
+      seconds: 2,
+      milliseconds: 500,
+    );
     _animationController.repeat(reverse: true);
 
     _scanPositionAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeInOut,
-      ),
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
 
     _checkPermissionAndInitialize();
   }
 
   Future<void> _checkPermissionAndInitialize() async {
+    final bool isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+    if (!isMobile) {
+      setState(() {
+        _permissionStatus = PermissionStatus.granted;
+        _isPermissionChecked = true;
+      });
+      return;
+    }
+
     try {
       final status = await Permission.camera.status;
       setState(() {
@@ -99,6 +110,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
         cameras.first,
         ResolutionPreset.high,
         enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
       );
 
       await _controller?.initialize();
@@ -143,9 +157,29 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     final camera = _controller?.description;
     if (camera == null) return null;
 
-    // Simplification for brevity, real implementation needs full bytes conversion
-    // For now, using a placeholder logic as this is complex in Dart for yuv420
-    return null;
+    final sensorOrientation = camera.sensorOrientation;
+    final rotation = InputImageRotationValue.fromRawValue(sensorOrientation);
+    if (rotation == null) return null;
+
+    final format = InputImageFormatValue.fromRawValue(image.format.raw);
+    if (format == null) return null;
+
+    if (image.planes.isEmpty) return null;
+
+    final WriteBuffer allBytes = WriteBuffer();
+    for (final Plane plane in image.planes) {
+      allBytes.putUint8List(plane.bytes);
+    }
+    final bytes = allBytes.done().buffer.asUint8List();
+
+    final metadata = InputImageMetadata(
+      size: Size(image.width.toDouble(), image.height.toDouble()),
+      rotation: rotation,
+      format: format,
+      bytesPerRow: image.planes[0].bytesPerRow,
+    );
+
+    return InputImage.fromBytes(bytes: bytes, metadata: metadata);
   }
 
   Future<void> _toggleFlash() async {
@@ -253,10 +287,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                   foregroundColor: AppColors.textSecondaryDark,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 ),
-                child: Text(
-                  t.openSettings,
-                  style: AppTypography.buttonMedium,
-                ),
+                child: Text(t.openSettings, style: AppTypography.buttonMedium),
               ),
               const SizedBox(height: AppSpacing.md),
             ],
@@ -267,15 +298,17 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   }
 
   Widget _buildNoCameraView(AppLocalizations t) {
+    final TextEditingController simController = TextEditingController();
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SizedBox(height: AppSpacing.xl),
               const Icon(
                 Icons.no_photography_rounded,
                 size: 64,
@@ -290,20 +323,59 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
+              Text(
+                'You can still simulate barcode scanning by typing a barcode number below (perfect for emulators):',
+                textAlign: TextAlign.center,
+                style: AppTypography.body.copyWith(
+                  color: AppColors.textSecondaryDark,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              TextField(
+                controller: simController,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Barcode Number (e.g. 3017620422003)',
+                  labelStyle: TextStyle(color: Colors.white70),
+                  enabledBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.white30),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.primary),
+                  ),
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: AppSpacing.lg),
               ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  final code = simController.text.trim();
+                  if (code.isNotEmpty) {
+                    _canScan = false;
+                    widget.onBarcodeDetected(code);
+                    Navigator.of(context).pop();
+                  }
+                },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.surfaceDark,
-                  foregroundColor: AppColors.textOnDark,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   shape: const RoundedRectangleBorder(
                     borderRadius: AppRadius.buttonRadius,
                   ),
                 ),
-                child: Text(
-                  t.back,
+                child: const Text(
+                  'Simulate Scan',
                   style: AppTypography.buttonLarge,
                 ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondaryDark,
+                ),
+                child: Text(t.back, style: AppTypography.buttonMedium),
               ),
             ],
           ),
@@ -403,9 +475,120 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     );
   }
 
+  Widget _buildDesktopSimulationView(AppLocalizations t) {
+    final TextEditingController simController = TextEditingController();
+    return Scaffold(
+      backgroundColor: AppColors.bgDark,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: const Text(
+          'Barcode Scanner (Simulation Mode)',
+          style: TextStyle(color: Colors.white),
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceDark,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.2),
+                        blurRadius: 20,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.developer_board_rounded,
+                    size: 64,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                'Desktop / Web Simulation',
+                textAlign: TextAlign.center,
+                style: AppTypography.title2Emphasized.copyWith(
+                  color: AppColors.textOnDark,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Camera scanning is supported only on physical Android & iOS devices. Enter a barcode manually to simulate scanning:',
+                textAlign: TextAlign.center,
+                style: AppTypography.body.copyWith(
+                  color: AppColors.textSecondaryDark,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              TextField(
+                controller: simController,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Barcode Number (e.g., 3017620422003)',
+                  labelStyle: TextStyle(color: Colors.white70),
+                  enabledBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.white30),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.primary),
+                  ),
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              ElevatedButton(
+                onPressed: () {
+                  final code = simController.text.trim();
+                  if (code.isNotEmpty) {
+                    _canScan = false;
+                    widget.onBarcodeDetected(code);
+                    Navigator.of(context).pop();
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.buttonRadius,
+                  ),
+                ),
+                child: const Text(
+                  'Simulate Scanned Product',
+                  style: AppTypography.buttonLarge,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+
+    final bool isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+    if (!isMobile) {
+      return _buildDesktopSimulationView(t);
+    }
 
     if (!_isPermissionChecked) {
       return const Scaffold(
@@ -437,10 +620,14 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               if (_errorMessage != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
                   child: Text(
                     t.cameraErrorOccurred(_errorMessage ?? ''),
-                    style: AppTypography.footnote.copyWith(color: AppColors.error),
+                    style: AppTypography.footnote.copyWith(
+                      color: AppColors.error,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -607,7 +794,11 @@ class _ScannerOverlayShape extends ShapeBorder {
       Path()
         ..moveTo(left + cornerLength, top)
         ..lineTo(left + r, top)
-        ..arcToPoint(Offset(left, top + r), radius: Radius.circular(r), clockwise: false)
+        ..arcToPoint(
+          Offset(left, top + r),
+          radius: Radius.circular(r),
+          clockwise: false,
+        )
         ..lineTo(left, top + cornerLength),
       cornerPaint,
     );
@@ -617,7 +808,11 @@ class _ScannerOverlayShape extends ShapeBorder {
       Path()
         ..moveTo(right - cornerLength, top)
         ..lineTo(right - r, top)
-        ..arcToPoint(Offset(right, top + r), radius: Radius.circular(r), clockwise: true)
+        ..arcToPoint(
+          Offset(right, top + r),
+          radius: Radius.circular(r),
+          clockwise: true,
+        )
         ..lineTo(right, top + cornerLength),
       cornerPaint,
     );
@@ -627,7 +822,11 @@ class _ScannerOverlayShape extends ShapeBorder {
       Path()
         ..moveTo(left + cornerLength, bottom)
         ..lineTo(left + r, bottom)
-        ..arcToPoint(Offset(left, bottom - r), radius: Radius.circular(r), clockwise: true)
+        ..arcToPoint(
+          Offset(left, bottom - r),
+          radius: Radius.circular(r),
+          clockwise: true,
+        )
         ..lineTo(left, bottom - cornerLength),
       cornerPaint,
     );
@@ -637,7 +836,11 @@ class _ScannerOverlayShape extends ShapeBorder {
       Path()
         ..moveTo(right - cornerLength, bottom)
         ..lineTo(right - r, bottom)
-        ..arcToPoint(Offset(right, bottom - r), radius: Radius.circular(r), clockwise: false)
+        ..arcToPoint(
+          Offset(right, bottom - r),
+          radius: Radius.circular(r),
+          clockwise: false,
+        )
         ..lineTo(right, bottom - cornerLength),
       cornerPaint,
     );

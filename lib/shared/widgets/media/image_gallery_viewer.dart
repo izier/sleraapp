@@ -12,11 +12,16 @@ class ImageGalleryViewer extends StatefulWidget {
   final List<String> urls;
   final int initialIndex;
 
-  static void show(BuildContext context, List<String> urls, {int initialIndex = 0}) {
+  static void show(
+    BuildContext context,
+    List<String> urls, {
+    int initialIndex = 0,
+  }) {
     Navigator.of(context).push(
       CupertinoPageRoute(
         fullscreenDialog: true,
-        builder: (context) => ImageGalleryViewer(urls: urls, initialIndex: initialIndex),
+        builder: (context) =>
+            ImageGalleryViewer(urls: urls, initialIndex: initialIndex),
       ),
     );
   }
@@ -52,7 +57,9 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
           PageView.builder(
             controller: _pageController,
             itemCount: widget.urls.length,
-            physics: _isZooming ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
+            physics: _isZooming
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
             onPageChanged: (index) => setState(() => _currentIndex = index),
             itemBuilder: (context, index) {
               return InteractiveViewer(
@@ -93,7 +100,11 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 28),
+                    icon: const Icon(
+                      CupertinoIcons.xmark,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   if (widget.urls.length > 1)

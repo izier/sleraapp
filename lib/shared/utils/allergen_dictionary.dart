@@ -1,10 +1,44 @@
 class AllergenDictionary {
   static const Map<String, List<String>> _allergenMap = {
     'peanuts': ['peanut', 'kacang tanah', 'selai kacang'],
-    'tree nuts': ['almond', 'walnut', 'cashew', 'pecan', 'hazelnut', 'macadamia', 'pistachio', 'chestnut', 'kacang mete', 'kacang almond'],
+    'tree nuts': [
+      'almond',
+      'walnut',
+      'cashew',
+      'pecan',
+      'hazelnut',
+      'macadamia',
+      'pistachio',
+      'chestnut',
+      'kacang mete',
+      'kacang almond',
+    ],
     'egg': ['egg', 'telur', 'mayonnaise', 'mayo', 'meringue'],
     'soy': ['soy', 'tofu', 'tempeh', 'edamame', 'kecap', 'tahu', 'tempe'],
-    'seafood': ['seafood', 'shrimp', 'lobster', 'crab', 'fish', 'squid', 'clam', 'oyster', 'prawn', 'salmon', 'tuna', 'cod', 'mackerel', 'udang', 'kepiting', 'cumi', 'tiram', 'kerang', 'gurita', 'octopus', 'anchovy', 'ikan'],
+    'seafood': [
+      'seafood',
+      'shrimp',
+      'lobster',
+      'crab',
+      'fish',
+      'squid',
+      'clam',
+      'oyster',
+      'prawn',
+      'salmon',
+      'tuna',
+      'cod',
+      'mackerel',
+      'udang',
+      'kepiting',
+      'cumi',
+      'tiram',
+      'kerang',
+      'gurita',
+      'octopus',
+      'anchovy',
+      'ikan',
+    ],
     'sesame': ['sesame', 'tahini', 'wijen'],
     'mustard': ['mustard', 'mustar', 'biji sesawi'],
     'celery': ['celery', 'seledri'],
@@ -13,25 +47,113 @@ class AllergenDictionary {
   };
 
   static const Map<String, List<String>> _prohibitionMap = {
-    'pork': ['pork', 'babi', 'bacon', 'ham', 'lard', 'pepperoni', 'prosciutto', 'gelatin', 'gelatine'],
-    'alcohol': ['alcohol', 'wine', 'beer', 'rum', 'vodka', 'whiskey', 'bourbon', 'sake', 'mirin', 'cider', 'liqueur', 'brandy', 'alkohol', 'arak', 'bir'],
+    'pork': [
+      'pork',
+      'babi',
+      'bacon',
+      'ham',
+      'lard',
+      'pepperoni',
+      'prosciutto',
+      'gelatin',
+      'gelatine',
+    ],
+    'alcohol': [
+      'alcohol',
+      'wine',
+      'beer',
+      'rum',
+      'vodka',
+      'whiskey',
+      'bourbon',
+      'sake',
+      'mirin',
+      'cider',
+      'liqueur',
+      'brandy',
+      'alkohol',
+      'arak',
+      'bir',
+    ],
     'beef': ['beef', 'daging sapi', 'sapi', 'steak sapi'],
-    'shellfish': ['shellfish', 'shrimp', 'lobster', 'crab', 'prawn', 'oyster', 'clam', 'mussel', 'scallop', 'udang', 'kepiting', 'tiram', 'kerang'],
-    'dairy': ['milk', 'butter', 'cheese', 'yogurt', 'cream', 'whey', 'ghee', 'susu', 'mentega', 'keju', 'krim', 'yoghurt'],
-    'gluten': ['wheat', 'barley', 'rye', 'flour', 'bread', 'pasta', 'semolina', 'gandum', 'tepung gandum', 'tepung terigu', 'roti', 'mie'],
-    'meat': ['meat', 'beef', 'pork', 'lamb', 'mutton', 'venison', 'veal', 'bacon', 'ham', 'daging', 'sapi', 'babi', 'kambing'],
+    'shellfish': [
+      'shellfish',
+      'shrimp',
+      'lobster',
+      'crab',
+      'prawn',
+      'oyster',
+      'clam',
+      'mussel',
+      'scallop',
+      'udang',
+      'kepiting',
+      'tiram',
+      'kerang',
+    ],
+    'dairy': [
+      'milk',
+      'butter',
+      'cheese',
+      'yogurt',
+      'cream',
+      'whey',
+      'ghee',
+      'susu',
+      'mentega',
+      'keju',
+      'krim',
+      'yoghurt',
+    ],
+    'gluten': [
+      'wheat',
+      'barley',
+      'rye',
+      'flour',
+      'bread',
+      'pasta',
+      'semolina',
+      'gandum',
+      'tepung gandum',
+      'tepung terigu',
+      'roti',
+      'mie',
+    ],
+    'meat': [
+      'meat',
+      'beef',
+      'pork',
+      'lamb',
+      'mutton',
+      'venison',
+      'veal',
+      'bacon',
+      'ham',
+      'daging',
+      'sapi',
+      'babi',
+      'kambing',
+    ],
     'poultry': ['chicken', 'turkey', 'duck', 'goose', 'quail', 'ayam', 'bebek'],
-    'added sugar': ['sugar', 'syrup', 'honey', 'molasses', 'gula', 'sirup', 'madu'],
+    'added sugar': [
+      'sugar',
+      'syrup',
+      'honey',
+      'molasses',
+      'gula',
+      'sirup',
+      'madu',
+    ],
   };
 
   /// Returns true if the [haystack] (e.g. recipe text or ingredient name) matches the given [allergy].
   static bool matchesAllergy(String allergy, String haystack) {
     final lowerHaystack = haystack.toLowerCase();
     final lowerAllergy = allergy.toLowerCase();
-    
+
     // Check direct match
     if (lowerHaystack.contains(lowerAllergy)) return true;
-    
+
     // Check dictionary keywords
     final keywords = _allergenMap[lowerAllergy];
     if (keywords != null) {
@@ -46,10 +168,10 @@ class AllergenDictionary {
   static bool matchesProhibition(String prohibition, String haystack) {
     final lowerHaystack = haystack.toLowerCase();
     final lowerProhibition = prohibition.toLowerCase();
-    
+
     // Check direct match
     if (lowerHaystack.contains(lowerProhibition)) return true;
-    
+
     // Check dictionary keywords
     final keywords = _prohibitionMap[lowerProhibition];
     if (keywords != null) {

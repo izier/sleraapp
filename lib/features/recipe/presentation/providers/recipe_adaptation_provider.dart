@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/recipe.dart';
 import '../../data/models/recipe_model.dart';
 
@@ -29,14 +32,18 @@ class RecipeAdaptationState {
   }
 }
 
-final recipeAdaptationProvider = StateNotifierProvider.family<
-    RecipeAdaptationController, RecipeAdaptationState, String>((ref, recipeId) {
-  return RecipeAdaptationController(ref, recipeId);
-});
+final recipeAdaptationProvider =
+    StateNotifierProvider.family<
+      RecipeAdaptationController,
+      RecipeAdaptationState,
+      String
+    >((ref, recipeId) {
+      return RecipeAdaptationController(ref, recipeId);
+    });
 
 class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   RecipeAdaptationController(this.ref, this.recipeId)
-      : super(const RecipeAdaptationState());
+    : super(const RecipeAdaptationState());
   final Ref ref;
   final String recipeId;
 
@@ -68,13 +75,37 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
 
     state = state.copyWith(isAdapting: true, error: null);
 
+    AiCreditSpend? creditSpend;
     try {
+      final user = ref.read(authStateProvider).value;
+      if (user == null) {
+        state = state.copyWith(isAdapting: false, error: 'unauthenticated');
+        return;
+      }
+
+      final creditResult = await ref
+          .read(aiCreditServiceProvider)
+          .spend(
+            user: user,
+            action: AiCreditAction.recipeAdaptation,
+            sourceId: 'recipe_adaptation_${recipe.id}_$normalizedKey',
+          );
+      if (!creditResult.allowed) {
+        state = state.copyWith(
+          isAdapting: false,
+          error: creditResult.reason?.code ?? 'unknown',
+        );
+        return;
+      }
+      creditSpend = creditResult.spend;
+
       final service = ref.read(recipeAdaptationServiceProvider);
       final adapted = await service.adaptRecipe(recipe, goal);
 
       // Save the new variation back to Firestore to the parent recipe
-      final parentDoc =
-          FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+      final parentDoc = FirebaseFirestore.instance
+          .collection('recipes')
+          .doc(recipeId);
 
       // We need to convert the new variation (Recipe) to a Map
       // Using RecipeModel to reuse the toMap logic
@@ -91,18 +122,21 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         originalLanguage: adapted.originalLanguage,
       );
 
-      await parentDoc.update({
-        'variations.$normalizedKey': varModel.toMap(),
-      });
+      await parentDoc.update({'variations.$normalizedKey': varModel.toMap()});
 
       state = state.copyWith(adaptedRecipe: adapted, isAdapting: false);
     } catch (e) {
+      await ref.read(aiCreditServiceProvider).refund(creditSpend);
       state = state.copyWith(isAdapting: false, error: e.toString());
     }
   }
 
   void selectVariation(Recipe variation) {
-    state = state.copyWith(adaptedRecipe: variation, isAdapting: false, error: null);
+    state = state.copyWith(
+      adaptedRecipe: variation,
+      isAdapting: false,
+      error: null,
+    );
   }
 
   void reset() {

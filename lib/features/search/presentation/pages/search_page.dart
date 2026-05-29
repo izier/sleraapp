@@ -10,6 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -70,7 +71,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _tabController = TabController(length: 2, vsync: this);
     _recipeScrollController.addListener(_onRecipeScroll);
     _nestedScrollController.addListener(_onNestedScroll);
-    
+
     // Task 2: Handle initial tag from query params
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tag = GoRouterState.of(context).uri.queryParameters['tag'];
@@ -104,7 +105,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
     // SliverAppBar.large expands to ~152 px; treat it as collapsed once
     // the outer scroll position passes that threshold.
     const collapseThreshold = 100.0;
-    final isCollapsed = _nestedScrollController.hasClients &&
+    final isCollapsed =
+        _nestedScrollController.hasClients &&
         _nestedScrollController.offset >= collapseThreshold;
     if (isCollapsed != _appBarCollapsed) {
       setState(() => _appBarCollapsed = isCollapsed);
@@ -135,23 +137,31 @@ class _SearchPageState extends ConsumerState<SearchPage>
       final snapshot = await q.get();
       final user = ref.read(authStateProvider).value;
       final batch = snapshot.docs
-          .map((doc) =>
-              RecipeModel.fromMap(doc.id, doc.data(), currentUserId: user?.id),)
+          .map(
+            (doc) => RecipeModel.fromMap(
+              doc.id,
+              doc.data(),
+              currentUserId: user?.id,
+            ),
+          )
           .toList();
 
       if (!mounted) return;
       setState(() {
         _recipes.addAll(batch);
-        _lastRecipeDoc =
-            snapshot.docs.isEmpty ? _lastRecipeDoc : snapshot.docs.last;
+        _lastRecipeDoc = snapshot.docs.isEmpty
+            ? _lastRecipeDoc
+            : snapshot.docs.last;
         _recipeHasMore = snapshot.docs.length == 12;
       });
     } catch (e) {
       if (e is FirebaseException && e.code == 'failed-precondition') {
-        debugPrint('\n\n[FIRESTORE INDEX REQUIRED]\n'
-            'The recipe search query requires a composite index.\n'
-            'Click the link below to create it:\n'
-            '${e.message}\n\n');
+        debugPrint(
+          '\n\n[FIRESTORE INDEX REQUIRED]\n'
+          'The recipe search query requires a composite index.\n'
+          'Click the link below to create it:\n'
+          '${e.message}\n\n',
+        );
       }
       if (mounted) setState(() => _recipeError = e);
     } finally {
@@ -168,14 +178,20 @@ class _SearchPageState extends ConsumerState<SearchPage>
       final tags = recipe.tags.join(' ').toLowerCase();
       final author = recipe.sourceAuthor?.toLowerCase() ?? '';
 
-      final matchesQuery = q.isEmpty ||
+      final matchesQuery =
+          q.isEmpty ||
           title.contains(q) ||
           desc.contains(q) ||
           tags.contains(q) ||
           author.contains(q);
 
-      final matchesTags = _selectedTags.isEmpty ||
-          _selectedTags.every((t) => recipe.tags.any((rt) => rt.toLowerCase() == t.toLowerCase()));
+      final matchesTags =
+          _selectedTags.isEmpty ||
+          _selectedTags.every(
+            (t) => recipe.tags.any(
+              (rt) => rt.toLowerCase().contains(t.toLowerCase()),
+            ),
+          );
 
       return matchesQuery && matchesTags;
     }).toList();
@@ -251,7 +267,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
                               _isDebouncing = false;
                             });
                             _loadMoreRecipes(
-                                clear: true,); // Task 13: Refresh list on search
+                              clear: true,
+                            ); // Task 13: Refresh list on search
                           }
                         },
                       );
@@ -259,8 +276,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
                     trailing: [
                       if (_isDebouncing)
                         const Padding(
-                          padding:
-                              EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
                           child: SizedBox(
                             width: 16,
                             height: 16,
@@ -306,7 +324,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),
                           child: SizedBox(
-                              height: 24, child: VerticalDivider(width: 1),),
+                            height: 24,
+                            child: VerticalDivider(width: 1),
+                          ),
                         ),
                         ...[
                           'Budget',
@@ -315,22 +335,28 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           'Healthy',
                           'Vegan',
                           'Halal',
-                        ].map((tag) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: FilterChip(
-                                label: Text(tag),
-                                selected: _selectedTags.contains(tag),
-                                onSelected: (v) {
-                                  setState(() {
-                                    if (v) {
-                                      _selectedTags.add(tag);
-                                    } else {
-                                      _selectedTags.remove(tag);
-                                    }
-                                  });
-                                },
-                              ),
-                            ),),
+                        ].map((tag) {
+                          final label = TagTranslator.translate(
+                            tag,
+                            Localizations.localeOf(context).languageCode,
+                          );
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: FilterChip(
+                              label: Text(label),
+                              selected: _selectedTags.contains(tag),
+                              onSelected: (v) {
+                                setState(() {
+                                  if (v) {
+                                    _selectedTags.add(tag);
+                                  } else {
+                                    _selectedTags.remove(tag);
+                                  }
+                                });
+                              },
+                            ),
+                          );
+                        }),
                       ],
                     ),
                   ),
@@ -548,8 +574,11 @@ class _RecipeQuickMenu extends ConsumerWidget {
     final social = ref.read(socialActionsProvider.notifier);
 
     return PopupMenuButton<String>(
-      icon: Icon(CupertinoIcons.ellipsis_vertical,
-          color: theme.colorScheme.onSurfaceVariant, size: 20,),
+      icon: Icon(
+        CupertinoIcons.ellipsis_vertical,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       onSelected: (value) {
         if (value == 'save') {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
@@ -559,9 +588,11 @@ class _RecipeQuickMenu extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         PopupMenuItem(
-            value: 'save',
-            child: Text(
-                recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,),),
+          value: 'save',
+          child: Text(
+            recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
+          ),
+        ),
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
@@ -592,31 +623,39 @@ class _SearchUserTile extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.xs,),
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         leading: UserAvatar(url: profile.avatarUrl, radius: 24),
         title: Text(
           profile.displayName,
-          style: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
         ),
         subtitle: Row(
           children: [
             Text(
               '@${profile.username}',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            ref.watch(followersCountProvider(profile.id)).when(
+            ref
+                .watch(followersCountProvider(profile.id))
+                .when(
                   data: (followerCount) => Text(
                     '• $followerCount ${t.statFollowers}',
-                    style: theme.textTheme.labelSmall
-                        ?.copyWith(color: theme.colorScheme.primary),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                   loading: () => const SizedBox.shrink(),
                   error: (_, _) => const SizedBox.shrink(),

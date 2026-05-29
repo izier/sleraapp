@@ -57,13 +57,18 @@ class _CustomOptionInputState extends State<CustomOptionInput> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                ),
               ),
               onSubmitted: (_) => _submit(),
             ),
           ),
           IconButton(
-            icon: Icon(CupertinoIcons.add_circled_solid, color: theme.colorScheme.primary),
+            icon: Icon(
+              CupertinoIcons.add_circled_solid,
+              color: theme.colorScheme.primary,
+            ),
             onPressed: _submit,
           ),
         ],

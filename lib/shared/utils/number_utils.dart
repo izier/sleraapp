@@ -20,7 +20,9 @@ class NumberUtils {
     if (value is num) return value.toInt();
     if (value is String) {
       if (value.isEmpty) return defaultValue;
-      return int.tryParse(value) ?? double.tryParse(value.replaceAll(',', '.'))?.toInt() ?? defaultValue;
+      return int.tryParse(value) ??
+          double.tryParse(value.replaceAll(',', '.'))?.toInt() ??
+          defaultValue;
     }
     return defaultValue;
   }

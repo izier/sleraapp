@@ -11,16 +11,16 @@ class EnvConfig {
   final bool enableAnalytics;
 
   static EnvConfig dev() => const EnvConfig(
-        environment: 'dev',
-        apiBaseUrl: 'https://dev.api.bumbu.app',
-        enableLogging: true,
-        enableAnalytics: false,
-      );
+    environment: 'dev',
+    apiBaseUrl: 'https://dev.api.bumbu.app',
+    enableLogging: true,
+    enableAnalytics: false,
+  );
 
   static EnvConfig prod() => const EnvConfig(
-        environment: 'prod',
-        apiBaseUrl: 'https://api.bumbu.app',
-        enableLogging: false,
-        enableAnalytics: true,
-      );
+    environment: 'prod',
+    apiBaseUrl: 'https://api.bumbu.app',
+    enableLogging: false,
+    enableAnalytics: true,
+  );
 }

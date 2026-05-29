@@ -57,10 +57,12 @@ class ProfileMenuPage extends ConsumerWidget {
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     leading: UserAvatar(url: user?.avatarUrl, radius: 24),
-                    title: Text((user?.displayName != null &&
-                            user!.displayName.isNotEmpty)
-                        ? user.displayName
-                        : (user?.username ?? t.notAuthenticated),),
+                    title: Text(
+                      (user?.displayName != null &&
+                              user!.displayName.isNotEmpty)
+                          ? user.displayName
+                          : (user?.username ?? t.notAuthenticated),
+                    ),
                     subtitle: Text(t.profile),
                   ),
                 ),
@@ -114,8 +116,8 @@ class ProfileMenuPage extends ConsumerWidget {
                     onTap: user == null
                         ? null
                         : () => context.push(
-                              '${RouteNames.personalization}?source=settings',
-                            ),
+                            '${RouteNames.personalization}?source=settings',
+                          ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -126,7 +128,9 @@ class ProfileMenuPage extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: theme.colorScheme.outlineVariant),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<Locale>(
@@ -137,16 +141,24 @@ class ProfileMenuPage extends ConsumerWidget {
                         icon: const Icon(CupertinoIcons.chevron_down, size: 16),
                         onChanged: (value) {
                           if (value == null) return;
-                          ref.read(appSettingsProvider.notifier).setLocale(value);
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setLocale(value);
                         },
                         items: [
                           DropdownMenuItem(
                             value: const Locale('en'),
                             child: Row(
                               children: [
-                                const Text('🇺🇸', style: TextStyle(fontSize: 18)),
+                                const Text(
+                                  '🇺🇸',
+                                  style: TextStyle(fontSize: 18),
+                                ),
                                 const SizedBox(width: 12),
-                                Text(t.english, style: AppTypography.subheadline),
+                                Text(
+                                  t.english,
+                                  style: AppTypography.subheadline,
+                                ),
                               ],
                             ),
                           ),
@@ -154,9 +166,15 @@ class ProfileMenuPage extends ConsumerWidget {
                             value: const Locale('id'),
                             child: Row(
                               children: [
-                                const Text('🇮🇩', style: TextStyle(fontSize: 18)),
+                                const Text(
+                                  '🇮🇩',
+                                  style: TextStyle(fontSize: 18),
+                                ),
                                 const SizedBox(width: 12),
-                                Text(t.indonesian, style: AppTypography.subheadline),
+                                Text(
+                                  t.indonesian,
+                                  style: AppTypography.subheadline,
+                                ),
                               ],
                             ),
                           ),
@@ -192,7 +210,9 @@ class ProfileMenuPage extends ConsumerWidget {
                     },
                     onValueChanged: (value) {
                       if (value == null) return;
-                      ref.read(appSettingsProvider.notifier).setThemeMode(value);
+                      ref
+                          .read(appSettingsProvider.notifier)
+                          .setThemeMode(value);
                     },
                   ),
                 ),
@@ -250,8 +270,10 @@ class ProfileMenuPage extends ConsumerWidget {
                       }
                     }
                   },
-                  icon: Icon(CupertinoIcons.person_badge_minus,
-                      color: theme.colorScheme.error,),
+                  icon: Icon(
+                    CupertinoIcons.person_badge_minus,
+                    color: theme.colorScheme.error,
+                  ),
                   label: Text(
                     t.deleteAccount,
                     style: TextStyle(color: theme.colorScheme.error),

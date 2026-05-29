@@ -12,13 +12,17 @@ class IntegratedIngredient {
   });
 
   factory IntegratedIngredient.fromRecipeIngredient(Ingredient ingredient) {
-    var name = ingredient.name.isEmpty ? ingredient.displayName : ingredient.name;
+    var name = ingredient.name.isEmpty
+        ? ingredient.displayName
+        : ingredient.name;
     var quantity = ingredient.quantity;
     var unit = ingredient.unit;
 
     // Heuristic: if name starts with quantity/unit that matches the parsed fields, strip it.
     // Or if name contains quantity and fields are empty, extract them.
-    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(name);
+    final match = RegExp(
+      r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$',
+    ).firstMatch(name);
     if (match != null) {
       final qtyStr = match.group(1);
       if (qtyStr != null) {
@@ -78,7 +82,26 @@ class IntegratedIngredient {
   final String unit;
   final IngredientSource source;
 
-  bool get isAsNeeded => quantity == 0.0 && unit.toLowerCase() == 'secukupnya';
+  IntegratedIngredient copyWith({
+    String? name,
+    String? normalizedName,
+    double? quantity,
+    String? unit,
+    IngredientSource? source,
+  }) {
+    return IntegratedIngredient(
+      name: name ?? this.name,
+      normalizedName: normalizedName ?? this.normalizedName,
+      quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      source: source ?? this.source,
+    );
+  }
+
+  bool get isAsNeeded =>
+      quantity == 0.0 ||
+      unit.toLowerCase() == 'secukupnya' ||
+      unit.toLowerCase() == 'as needed';
 
   String get quantityLabel {
     if (isAsNeeded) return 'secukupnya';

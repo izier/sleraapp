@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
@@ -31,12 +34,14 @@ class RecipeTranslationState {
   }
 }
 
-final recipeTranslationProvider = StateNotifierProvider.family<
-    RecipeTranslationController,
-    RecipeTranslationState,
-    String>((ref, recipeId) {
-  return RecipeTranslationController(ref);
-});
+final recipeTranslationProvider =
+    StateNotifierProvider.family<
+      RecipeTranslationController,
+      RecipeTranslationState,
+      String
+    >((ref, recipeId) {
+      return RecipeTranslationController(ref);
+    });
 
 class RecipeTranslationController
     extends StateNotifier<RecipeTranslationState> {
@@ -51,13 +56,16 @@ class RecipeTranslationController
       final cached =
           recipe.translations[targetLanguage] as Map<String, dynamic>;
       final translated = _mapFromCache(cached, recipe);
-      state =
-          state.copyWith(translatedRecipe: translated, isTranslating: false);
+      state = state.copyWith(
+        translatedRecipe: translated,
+        isTranslating: false,
+      );
       return;
     }
 
     state = state.copyWith(isTranslating: true, error: null);
 
+    AiCreditSpend? creditSpend;
     try {
       // 2. Double-check Firestore directly (in case another user translated it recently)
       final doc = await FirebaseFirestore.instance
@@ -66,23 +74,48 @@ class RecipeTranslationController
           .get();
       final freshData = doc.data();
       if (freshData != null) {
-        final translations =
-            Map<String, dynamic>.from(freshData['translations'] ?? {});
+        final translations = Map<String, dynamic>.from(
+          freshData['translations'] ?? {},
+        );
         if (translations.containsKey(targetLanguage)) {
           final cached = translations[targetLanguage] as Map<String, dynamic>;
           final translated = _mapFromCache(cached, recipe);
 
           // Update local state and the global recipe controller
           state = state.copyWith(
-              translatedRecipe: translated, isTranslating: false,);
-          ref.read(recipeControllerProvider.notifier).updateRecipe(
-                recipe.copyWith(translations: translations),
-              );
+            translatedRecipe: translated,
+            isTranslating: false,
+          );
+          ref
+              .read(recipeControllerProvider.notifier)
+              .updateRecipe(recipe.copyWith(translations: translations));
           return;
         }
       }
 
       // 3. Request AI translation
+      final user = ref.read(authStateProvider).value;
+      if (user == null) {
+        state = state.copyWith(isTranslating: false, error: 'unauthenticated');
+        return;
+      }
+
+      final creditResult = await ref
+          .read(aiCreditServiceProvider)
+          .spend(
+            user: user,
+            action: AiCreditAction.recipeTranslation,
+            sourceId: 'recipe_translation_${recipe.id}_$targetLanguage',
+          );
+      if (!creditResult.allowed) {
+        state = state.copyWith(
+          isTranslating: false,
+          error: creditResult.reason?.code ?? 'unknown',
+        );
+        return;
+      }
+      creditSpend = creditResult.spend;
+
       final service = ref.read(recipeTranslationServiceProvider);
       final translated = await service.translateRecipe(recipe, targetLanguage);
 
@@ -91,21 +124,23 @@ class RecipeTranslationController
       await FirebaseFirestore.instance
           .collection('recipes')
           .doc(recipe.id)
-          .update({
-        'translations.$targetLanguage': cacheData,
-      });
+          .update({'translations.$targetLanguage': cacheData});
 
-      state =
-          state.copyWith(translatedRecipe: translated, isTranslating: false);
+      state = state.copyWith(
+        translatedRecipe: translated,
+        isTranslating: false,
+      );
 
       // Update local recipe controller state to reflect the new translation
-      final updatedTranslations =
-          Map<String, dynamic>.from(recipe.translations);
+      final updatedTranslations = Map<String, dynamic>.from(
+        recipe.translations,
+      );
       updatedTranslations[targetLanguage] = cacheData;
-      ref.read(recipeControllerProvider.notifier).updateRecipe(
-            recipe.copyWith(translations: updatedTranslations),
-          );
+      ref
+          .read(recipeControllerProvider.notifier)
+          .updateRecipe(recipe.copyWith(translations: updatedTranslations));
     } catch (e) {
+      await ref.read(aiCreditServiceProvider).refund(creditSpend);
       state = state.copyWith(isTranslating: false, error: e.toString());
     }
   }
@@ -114,8 +149,9 @@ class RecipeTranslationController
     return original.copyWith(
       title: data['title'] ?? original.title,
       description: data['description'] ?? original.description,
-      ingredients:
-          (data['ingredients'] as List? ?? []).asMap().entries.map((e) {
+      ingredients: (data['ingredients'] as List? ?? []).asMap().entries.map((
+        e,
+      ) {
         final i = e.key;
         final val = e.value as Map;
         if (i >= original.ingredients.length) {
@@ -155,17 +191,15 @@ class RecipeTranslationController
       'title': recipe.title,
       'description': recipe.description,
       'ingredients': recipe.ingredients
-          .map((i) => {
-                'name': i.name,
-                'displayName': i.displayName,
-                'note': i.note,
-              },)
+          .map(
+            (i) => {
+              'name': i.name,
+              'displayName': i.displayName,
+              'note': i.note,
+            },
+          )
           .toList(),
-      'steps': recipe.steps
-          .map((s) => {
-                'instruction': s.instruction,
-              },)
-          .toList(),
+      'steps': recipe.steps.map((s) => {'instruction': s.instruction}).toList(),
     };
   }
 

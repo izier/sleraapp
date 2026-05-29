@@ -62,10 +62,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          t.reportReasonPrompt,
-          style: AppTypography.headline,
-        ),
+        Text(t.reportReasonPrompt, style: AppTypography.headline),
         const SizedBox(height: AppSpacing.md),
         RadioGroup<String>(
           groupValue: _selectedReason,
@@ -101,7 +98,9 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               ? null
               : () async {
                   setState(() => _isSubmitting = true);
-                  await ref.read(socialActionsProvider.notifier).reportContent(
+                  await ref
+                      .read(socialActionsProvider.notifier)
+                      .reportContent(
                         contentId: widget.contentId,
                         contentType: widget.contentType,
                         reason: _selectedReason!,
@@ -109,17 +108,18 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                       );
                   if (!context.mounted) return;
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(t.reportThankYou),
-                    ),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(t.reportThankYou)));
                 },
           child: _isSubmitting
               ? const SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : Text(t.reportSubmit),
         ),

@@ -15,6 +15,8 @@ import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
+import 'package:bumbu/features/pantry/domain/services/pantry_ingredient.dart';
 
 final recipeRepositoryProvider = Provider((ref) {
   return RecipeRepositoryImpl(
@@ -44,8 +46,8 @@ final findRecipeByUrlProvider = Provider((ref) {
 
 final recipeControllerProvider =
     AsyncNotifierProvider<RecipeController, Recipe?>(() {
-  return RecipeController();
-});
+      return RecipeController();
+    });
 
 final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
   final user = ref.watch(authStateProvider).value;
@@ -54,10 +56,13 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
       .doc(id)
       .snapshots()
       .map((snapshot) {
-    if (!snapshot.exists) return null;
-    return RecipeModel.fromMap(snapshot.id, snapshot.data()!,
-        currentUserId: user?.id,);
-  });
+        if (!snapshot.exists) return null;
+        return RecipeModel.fromMap(
+          snapshot.id,
+          snapshot.data()!,
+          currentUserId: user?.id,
+        );
+      });
 });
 
 class RecipeController extends AsyncNotifier<Recipe?> {
@@ -73,8 +78,11 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         final recipe = await ref.read(getRecipeProvider)(id);
         final user = ref.read(authStateProvider).value;
         if (recipe is RecipeModel) {
-          return RecipeModel.fromMap(recipe.id, recipe.toMap(),
-              currentUserId: user?.id,);
+          return RecipeModel.fromMap(
+            recipe.id,
+            recipe.toMap(),
+            currentUserId: user?.id,
+          );
         }
         return recipe;
       } catch (e, st) {
@@ -88,6 +96,53 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     String? createdId;
     state = await AsyncValue.guard(() async {
       try {
+        // 1. Dynamically seed missing ingredients to the global `/ingredients` database
+        // Move to background and catch errors silently to avoid blocking the main create flow
+        unawaited(() async {
+          for (final ing in recipe.ingredients) {
+            try {
+              final cleanSlug = PantryIngredientIds.localFromDisplayName(
+                ing.name,
+              );
+              final docRef = FirebaseFirestore.instance
+                  .collection('ingredients')
+                  .doc(cleanSlug);
+              final doc = await docRef.get();
+              if (!doc.exists) {
+                // Check if it matches an alias
+                final snapshot = await FirebaseFirestore.instance
+                    .collection('ingredients')
+                    .where(
+                      'aliases',
+                      arrayContains: ing.name.toLowerCase().trim(),
+                    )
+                    .limit(1)
+                    .get();
+                if (snapshot.docs.isEmpty) {
+                  // Create a brand new generic ingredient entry dynamically!
+                  final analysis = IngredientAnalyzer.analyze(ing.name);
+                  await docRef.set({
+                    'name': ing.name,
+                    'localizedNames': {'en': ing.name},
+                    'aliases': [ing.name.toLowerCase().trim()],
+                    'category': analysis.category,
+                    'storageType': analysis.storageType,
+                    'shelfLifeDays': analysis.shelfLifeDays,
+                    'defaultUnit': ing.unit.isNotEmpty ? ing.unit : 'pcs',
+                    'allergenTags': [],
+                    'dietaryTags': [],
+                  });
+                }
+              }
+            } catch (e) {
+              if (kDebugMode) {
+                print('RecipeController: Silent seeding error: $e');
+              }
+            }
+          }
+        }());
+
+        // 2. Upload media and create the recipe document
         final uploadedRecipe = await _uploadMedia(recipe);
         final id = await ref.read(createRecipeProvider)(uploadedRecipe);
         createdId = id;
@@ -134,8 +189,11 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     };
 
     return oldUrls
-        .where((url) =>
-            !newUrls.contains(url) && url.startsWith('https://firebasestorage'),)
+        .where(
+          (url) =>
+              !newUrls.contains(url) &&
+              url.startsWith('https://firebasestorage'),
+        )
         .toList();
   }
 
@@ -174,14 +232,16 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         }
       }
 
-      nextSteps.add(Step(
-        index: step.index,
-        instruction: step.instruction,
-        timers: step.timers,
-        videoTimestamp: step.videoTimestamp,
-        imageUrls: nextStepImageUrls,
-        videoUrl: step.videoUrl,
-      ),);
+      nextSteps.add(
+        Step(
+          index: step.index,
+          instruction: step.instruction,
+          timers: step.timers,
+          videoTimestamp: step.videoTimestamp,
+          imageUrls: nextStepImageUrls,
+          videoUrl: step.videoUrl,
+        ),
+      );
     }
 
     // 3. Handle mainImageUrl (avoid duplicate upload if it's already in nextImageUrls)
@@ -260,8 +320,8 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
       .limit(50)
       .snapshots()
       .map((snapshot) {
-    return snapshot.docs
-        .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
-        .toList();
-  });
+        return snapshot.docs
+            .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
+            .toList();
+      });
 });

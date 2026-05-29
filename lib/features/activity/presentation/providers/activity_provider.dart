@@ -39,24 +39,27 @@ final activityProvider = StreamProvider<List<UserActivity>>((ref) {
         }
       })
       .map((snapshot) {
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return UserActivity(
-        id: doc.id,
-        type: ActivityType.values.firstWhere(
-          (e) => e.name == data['type'],
-          orElse: () => ActivityType.social,
-        ),
-        title: data['title'] ?? '',
-        subtitle: data['subtitle'] ?? '',
-        timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        metadata: data['metadata'] as Map<String, dynamic>? ?? {},
-      );
-    }).toList();
-  });
+        return snapshot.docs.map((doc) {
+          final data = doc.data();
+          return UserActivity(
+            id: doc.id,
+            type: ActivityType.values.firstWhere(
+              (e) => e.name == data['type'],
+              orElse: () => ActivityType.social,
+            ),
+            title: data['title'] ?? '',
+            subtitle: data['subtitle'] ?? '',
+            timestamp:
+                (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+            metadata: data['metadata'] as Map<String, dynamic>? ?? {},
+          );
+        }).toList();
+      });
 });
 
-final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
 
@@ -71,10 +74,15 @@ final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref)
           print('FIRESTORE ERROR (shopping_history): $e');
         }
       })
-      .map((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList());
+      .map(
+        (snapshot) =>
+            snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList(),
+      );
 });
 
-final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
 
@@ -89,5 +97,8 @@ final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref) 
           print('FIRESTORE ERROR (cooking_history): $e');
         }
       })
-      .map((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList());
+      .map(
+        (snapshot) =>
+            snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList(),
+      );
 });

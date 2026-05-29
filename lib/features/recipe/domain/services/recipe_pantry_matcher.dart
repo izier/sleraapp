@@ -6,14 +6,14 @@ class RecipePantryMatcher {
   const RecipePantryMatcher();
 
   /// Returns the count of ingredients missing from the recipe based on the pantry.
-  /// 
+  ///
   /// Uses normalized name matching and considers [PantryLine.effectiveConfidence] >= 0.5 as "in stock".
   int countMissing(Recipe recipe, List<PantryLine> pantry) {
     if (recipe.ingredients.isEmpty) return 0;
     if (pantry.isEmpty) return recipe.ingredients.length;
 
     int missing = 0;
-    
+
     // Normalize pantry display names for matching
     final inStockPantry = pantry
         .where((e) => e.effectiveConfidence >= 0.5)
@@ -26,12 +26,13 @@ class RecipePantryMatcher {
 
       bool found = false;
       for (final pantryName in inStockPantry) {
-        if (pantryName.contains(normalizedIng) || normalizedIng.contains(pantryName)) {
+        if (pantryName.contains(normalizedIng) ||
+            normalizedIng.contains(pantryName)) {
           found = true;
           break;
         }
       }
-      
+
       if (!found) {
         missing++;
       }

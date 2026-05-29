@@ -11,7 +11,8 @@ class YouTubeVideoData {
   final String description;
   final String transcript;
 
-  String get combinedContent => 'Title: $title\n\nDescription: $description\n\nTranscript:\n$transcript';
+  String get combinedContent =>
+      'Title: $title\n\nDescription: $description\n\nTranscript:\n$transcript';
 }
 
 class YouTubeService {
@@ -19,7 +20,7 @@ class YouTubeService {
 
   Future<YouTubeVideoData> getVideoData(String urlOrId) async {
     final videoId = _extractId(urlOrId) ?? urlOrId;
-    
+
     try {
       final video = await _yt.videos.get(videoId);
       String transcript = '';
@@ -44,12 +45,15 @@ class YouTubeService {
         transcript: transcript,
       );
     } catch (e) {
-      if (kDebugMode) print('YouTubeService: Internal fetch failed for $videoId: $e');
+      if (kDebugMode) {
+        print('YouTubeService: Internal fetch failed for $videoId: $e');
+      }
       // Return a basic object with just the title if possible, or empty
       // so the AI can use its internal knowledge.
       return YouTubeVideoData(
         title: 'YouTube Video ($videoId)',
-        description: 'Metadata extraction failed. Please use your internal knowledge for this video ID or URL.',
+        description:
+            'Metadata extraction failed. Please use your internal knowledge for this video ID or URL.',
       );
     }
   }

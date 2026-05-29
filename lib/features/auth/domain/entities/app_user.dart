@@ -1,4 +1,5 @@
-import '../../../../../core/base/entity.dart';
+import 'package:bumbu/core/base/entity.dart';
+import 'package:bumbu/core/monetization/ai_credit_policy.dart';
 
 class AppUser extends Entity {
   const AppUser({
@@ -15,6 +16,8 @@ class AppUser extends Entity {
     this.lastQuotaReset,
     this.emailVerified = false,
     this.currentHouseholdId,
+    this.points = 0,
+    this.subscriptionTier = SubscriptionTier.free,
   });
   final String id;
   final String email;
@@ -29,4 +32,43 @@ class AppUser extends Entity {
   final DateTime? lastQuotaReset;
   final bool emailVerified;
   final String? currentHouseholdId;
+  final int points;
+  final SubscriptionTier subscriptionTier;
+
+  AppUser copyWith({
+    String? email,
+    String? username,
+    String? displayName,
+    String? avatarUrl,
+    String? bio,
+    String? location,
+    String? website,
+    Map<String, String>? socialLinks,
+    int? dailyAiUsage,
+    DateTime? lastQuotaReset,
+    bool? emailVerified,
+    String? currentHouseholdId,
+    int? points,
+    SubscriptionTier? subscriptionTier,
+  }) {
+    return AppUser(
+      id: id,
+      email: email ?? this.email,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      bio: bio ?? this.bio,
+      location: location ?? this.location,
+      website: website ?? this.website,
+      socialLinks: socialLinks ?? this.socialLinks,
+      dailyAiUsage: dailyAiUsage ?? this.dailyAiUsage,
+      lastQuotaReset: lastQuotaReset ?? this.lastQuotaReset,
+      emailVerified: emailVerified ?? this.emailVerified,
+      currentHouseholdId: currentHouseholdId ?? this.currentHouseholdId,
+      points: points ?? this.points,
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+    );
+  }
+
+  AppUser copyWithPoints(int points) => copyWith(points: points);
 }

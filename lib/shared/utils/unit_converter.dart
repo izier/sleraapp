@@ -39,21 +39,54 @@ class UnitConverter {
     'dash': 0.6,
     'handful': 30.0,
     'genggam': 30.0,
+    'secukupnya': 0.0,
+    'as needed': 0.0,
   };
 
   static const Map<String, String> _type = {
-    'g': 'mass', 'kg': 'mass', 'mg': 'mass', 'lb': 'mass', 'oz': 'mass', 'ons': 'mass',
-    'ml': 'volume', 'l': 'volume', 'liter': 'volume', 'tsp': 'volume', 'tbsp': 'volume',
-    'cup': 'volume', 'pt': 'volume', 'qt': 'volume', 'gal': 'volume',
-    'pcs': 'count', 'butir': 'count', 'siung': 'count', 'clove': 'count',
-    'bunch': 'count', 'ikat': 'count', 'pack': 'count', 'bungkus': 'count',
-    'slice': 'count', 'potong': 'count', 'can': 'count', 'kaleng': 'count',
-    'jar': 'count', 'bottle': 'count', 'botol': 'count',
-    'pinch': 'volume', 'cubit': 'volume', 'dash': 'volume',
-    'handful': 'mass', 'genggam': 'mass',
+    'g': 'mass',
+    'kg': 'mass',
+    'mg': 'mass',
+    'lb': 'mass',
+    'oz': 'mass',
+    'ons': 'mass',
+    'ml': 'volume',
+    'l': 'volume',
+    'liter': 'volume',
+    'tsp': 'volume',
+    'tbsp': 'volume',
+    'cup': 'volume',
+    'pt': 'volume',
+    'qt': 'volume',
+    'gal': 'volume',
+    'pcs': 'count',
+    'butir': 'count',
+    'siung': 'count',
+    'clove': 'count',
+    'bunch': 'count',
+    'ikat': 'count',
+    'pack': 'count',
+    'bungkus': 'count',
+    'slice': 'count',
+    'potong': 'count',
+    'can': 'count',
+    'kaleng': 'count',
+    'jar': 'count',
+    'bottle': 'count',
+    'botol': 'count',
+    'pinch': 'volume',
+    'cubit': 'volume',
+    'dash': 'volume',
+    'handful': 'mass',
+    'genggam': 'mass',
+    'secukupnya': 'count',
+    'as needed': 'count',
   };
 
-  static ({double quantity, String unit}) normalize(double quantity, String unit) {
+  static ({double quantity, String unit}) normalize(
+    double quantity,
+    String unit,
+  ) {
     final u = unit.toLowerCase().trim();
     final factor = _toBase[u];
     if (factor == null) return (quantity: quantity, unit: unit);
@@ -72,7 +105,12 @@ class UnitConverter {
     return (quantity: quantity, unit: unit);
   }
 
-  static ({double quantity, String unit}) add(double q1, String u1, double q2, String u2) {
+  static ({double quantity, String unit}) add(
+    double q1,
+    String u1,
+    double q2,
+    String u2,
+  ) {
     final n1 = u1.toLowerCase().trim();
     final n2 = u2.toLowerCase().trim();
 
@@ -82,17 +120,17 @@ class UnitConverter {
 
     final type1 = _type[n1];
     final type2 = _type[n2];
-    
+
     if (type1 != null && type1 == type2) {
       final factor1 = _toBase[n1];
       final factor2 = _toBase[n2];
-      
+
       if (factor1 != null && factor2 != null) {
         final base1 = q1 * factor1;
         final base2 = q2 * factor2;
         // For count family, we keep the original unit if they differ (best we can do without more logic)
         if (type1 == 'count') return (quantity: q1 + q2, unit: u1);
-        
+
         return normalize(base1 + base2, type1 == 'mass' ? 'g' : 'ml');
       }
     }
@@ -100,16 +138,40 @@ class UnitConverter {
     return (quantity: q1 + q2, unit: u1);
   }
 
-  static ({double quantity, String unit, String name}) parseSmart(String input) {
+  static ({double quantity, String unit, String name}) parseSmart(
+    String input,
+  ) {
     final s = input.trim();
     if (s.isEmpty) return (quantity: 0, unit: '', name: '');
 
-    // 1. Handle vulgar fractions (½, ¼, etc.)
+    // 1. Handle "secukupnya" or "as needed"
+    final lower = s.toLowerCase();
+    if (lower.contains('secukupnya') || lower.contains('as needed')) {
+      final name = lower
+          .replaceAll('secukupnya', '')
+          .replaceAll('as needed', '')
+          .trim();
+      return (quantity: 0.0, unit: 'secukupnya', name: name);
+    }
+
+    // 1.1 Handle vulgar fractions (½, ¼, etc.)
     var processedInput = s;
     const vulgarFractions = {
-      '½': 0.5, '⅓': 0.33, '⅔': 0.67, '¼': 0.25, '¾': 0.75,
-      '⅕': 0.2, '⅖': 0.4, '⅗': 0.6, '⅘': 0.8, '⅙': 0.17, '⅚': 0.83,
-      '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875
+      '½': 0.5,
+      '⅓': 0.33,
+      '⅔': 0.67,
+      '¼': 0.25,
+      '¾': 0.75,
+      '⅕': 0.2,
+      '⅖': 0.4,
+      '⅗': 0.6,
+      '⅘': 0.8,
+      '⅙': 0.17,
+      '⅚': 0.83,
+      '⅛': 0.125,
+      '⅜': 0.375,
+      '⅝': 0.625,
+      '⅞': 0.875,
     };
     for (final entry in vulgarFractions.entries) {
       processedInput = processedInput.replaceAll(entry.key, ' ${entry.value} ');
@@ -117,7 +179,9 @@ class UnitConverter {
     processedInput = processedInput.replaceAll(RegExp(r'\s+'), ' ').trim();
 
     // 2. Handle mixed numbers like "1 1/2 cups flour" or "1 0.5 cups"
-    final mixedMatch = RegExp(r'^(\d+)\s+(\d+/\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(processedInput);
+    final mixedMatch = RegExp(
+      r'^(\d+)\s+(\d+/\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)(?:\s+(.+))?$',
+    ).firstMatch(processedInput);
     if (mixedMatch != null) {
       final whole = double.parse(mixedMatch.group(1)!);
       final fractionalPart = mixedMatch.group(2)!;
@@ -134,7 +198,9 @@ class UnitConverter {
     }
 
     // 3. Handle standalone fractions like "1/2 cup flour"
-    final fractionMatch = RegExp(r'^(\d+/\d+)\s*([a-zA-Z]*)\s+(.+)$').firstMatch(processedInput);
+    final fractionMatch = RegExp(
+      r'^(\d+/\d+)\s*([a-zA-Z]*)(?:\s+(.+))?$',
+    ).firstMatch(processedInput);
     if (fractionMatch != null) {
       final fracStr = fractionMatch.group(1)!;
       final parts = fracStr.split('/');
@@ -145,18 +211,25 @@ class UnitConverter {
     }
 
     // 4. Handle standard decimals/integers like "500g chicken" or "1.5 l water"
-    final match = RegExp(r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?\s+(.+)$').firstMatch(processedInput);
+    final match = RegExp(
+      r'^(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?(?:\s+(.+))?$',
+    ).firstMatch(processedInput);
     if (match != null) {
       final qtyStr = match.group(1);
       if (qtyStr != null) {
         final qty = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 0;
         final unitCandidate = match.group(2) ?? '';
         final remainder = match.group(3)?.trim() ?? '';
-        
-        if (unitCandidate.isNotEmpty && _toBase.containsKey(unitCandidate.toLowerCase())) {
+
+        if (unitCandidate.isNotEmpty &&
+            _toBase.containsKey(unitCandidate.toLowerCase())) {
           return (quantity: qty, unit: unitCandidate, name: remainder);
         } else {
-          final name = unitCandidate.isNotEmpty ? '$unitCandidate $remainder' : remainder;
+          final name = unitCandidate.isNotEmpty
+              ? (remainder.isNotEmpty
+                    ? '$unitCandidate $remainder'
+                    : unitCandidate)
+              : remainder;
           return (quantity: qty, unit: '', name: name);
         }
       }
@@ -173,7 +246,7 @@ class UnitConverter {
 
     final factorFrom = _toBase[f];
     final factorTo = _toBase[t];
-    
+
     // Exact match in base map
     if (factorFrom != null && factorTo != null) {
       final typeF = _type[f];
@@ -188,13 +261,78 @@ class UnitConverter {
     final isVolF = _type[f] == 'volume';
     final isMassT = _type[t] == 'mass';
     final isVolT = _type[t] == 'volume';
+    final isCountF = _type[f] == 'count';
+    final isCountT = _type[t] == 'count';
 
     if ((isMassF && isVolT) || (isVolF && isMassT)) {
-       // Assume 1g = 1ml (Water density)
-       final baseValue = value * (factorFrom ?? 1.0);
-       return baseValue / (factorTo ?? 1.0);
+      // Assume 1g = 1ml (Water density)
+      final baseValue = value * (factorFrom ?? 1.0);
+      return baseValue / (factorTo ?? 1.0);
+    }
+
+    if ((isCountF && isMassT) || (isMassF && isCountT)) {
+      // Assume 1 piece = 10 grams
+      final grams = isCountF
+          ? value * (factorFrom ?? 1.0) * 10.0
+          : value * (factorFrom ?? 1.0);
+      return grams / (isCountT ? (factorTo ?? 1.0) * 10.0 : (factorTo ?? 1.0));
+    }
+
+    if ((isCountF && isVolT) || (isVolF && isCountT)) {
+      // Assume 1 piece = 10 ml
+      final mls = isCountF
+          ? value * (factorFrom ?? 1.0) * 10.0
+          : value * (factorFrom ?? 1.0);
+      return mls / (isCountT ? (factorTo ?? 1.0) * 10.0 : (factorTo ?? 1.0));
     }
 
     return null;
+  }
+
+  static double _roundSmart(double val) {
+    if ((val - val.roundToDouble()).abs() < 0.01) {
+      return val.roundToDouble();
+    }
+    return double.parse(val.toStringAsFixed(2));
+  }
+
+  static ({double quantity, String unit}) convertForUser(
+    double quantity,
+    String unit,
+    bool isMetric,
+  ) {
+    final u = unit.toLowerCase().trim();
+    final type = _type[u];
+    if (type == null || type == 'count') {
+      return (quantity: _roundSmart(quantity), unit: unit);
+    }
+
+    if (isMetric) {
+      if (type == 'mass') {
+        final g = convert(quantity, unit, 'g') ?? quantity;
+        if (g >= 1000) return (quantity: _roundSmart(g / 1000), unit: 'kg');
+        return (quantity: _roundSmart(g), unit: 'g');
+      } else {
+        final ml = convert(quantity, unit, 'ml') ?? quantity;
+        if (ml >= 1000) return (quantity: _roundSmart(ml / 1000), unit: 'l');
+        return (quantity: _roundSmart(ml), unit: 'ml');
+      }
+    } else {
+      if (type == 'mass') {
+        final lb = convert(quantity, unit, 'lb') ?? quantity;
+        if (lb < 1.0) {
+          final oz = convert(quantity, unit, 'oz') ?? quantity;
+          return (quantity: _roundSmart(oz), unit: 'oz');
+        }
+        return (quantity: _roundSmart(lb), unit: 'lb');
+      } else {
+        final cup = convert(quantity, unit, 'cup') ?? quantity;
+        if (cup < 0.25) {
+          final tbsp = convert(quantity, unit, 'tbsp') ?? quantity;
+          return (quantity: _roundSmart(tbsp), unit: 'tbsp');
+        }
+        return (quantity: _roundSmart(cup), unit: 'cup');
+      }
+    }
   }
 }

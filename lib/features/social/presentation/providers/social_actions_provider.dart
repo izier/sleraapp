@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../activity/domain/entities/user_notification.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 
@@ -8,120 +7,105 @@ class SocialActionsNotifier extends Notifier<void> {
   @override
   void build() {}
 
+  String _parentRecipeId(String recipeId) =>
+      recipeId.contains('_var_') ? recipeId.split('_var_').first : recipeId;
+
   Future<void> toggleLike(String recipeId, bool currentlyLiked) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
-    final batch = FirebaseFirestore.instance.batch();
+    final parentId = _parentRecipeId(recipeId);
+    final likeDoc = FirebaseFirestore.instance
+        .collection('recipes')
+        .doc(parentId)
+        .collection('likes')
+        .doc(user.id);
 
     if (currentlyLiked) {
-      batch.update(doc, {
-        'likesCount': FieldValue.increment(-1),
-        'likes.${user.id}': FieldValue.delete(),
-      });
+      await likeDoc.delete();
     } else {
-      batch.update(doc, {
-        'likesCount': FieldValue.increment(1),
-        'likes.${user.id}': true,
+      await likeDoc.set({
+        'userId': user.id,
+        'createdAt': FieldValue.serverTimestamp(),
       });
-
-      // Item 6: Notification for like
-      final recipeDoc = await doc.get();
-      final authorId = recipeDoc.data()?['authorId'] as String?;
-      final recipeTitle = recipeDoc.data()?['title'] as String? ?? 'your recipe';
-      
-      if (authorId != null && authorId != user.id) {
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'userId': authorId,
-          'title': 'New Like!',
-          'body': '${user.displayName.isNotEmpty ? user.displayName : user.username} liked $recipeTitle',
-          'type': NotificationType.system.name,
-          'timestamp': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'metadata': {
-            'recipeId': recipeId,
-            'likerId': user.id,
-          },
-        });
-      }
     }
-
-    await batch.commit();
   }
 
   Future<void> toggleSave(String recipeId, bool currentlySaved) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final parentId = _parentRecipeId(recipeId);
     final userSaveDoc = FirebaseFirestore.instance
         .collection('users')
         .doc(user.id)
         .collection('saved_recipes')
-        .doc(recipeId);
-
-    final batch = FirebaseFirestore.instance.batch();
+        .doc(parentId);
 
     if (currentlySaved) {
-      batch.update(doc, {'saves.${user.id}': FieldValue.delete()});
-      batch.delete(userSaveDoc);
+      await userSaveDoc.delete();
     } else {
-      batch.update(doc, {'saves.${user.id}': true});
-      batch.set(userSaveDoc, {
-        'recipeId': recipeId,
+      await userSaveDoc.set({
+        'recipeId': parentId,
         'savedAt': FieldValue.serverTimestamp(),
       });
     }
-
-    await batch.commit();
   }
 
-  Future<void> togglePlan(String recipeId, bool currentlyPlanned, {String? type}) async {
+  Future<void> togglePlan(
+    String recipeId,
+    bool currentlyPlanned, {
+    String? type,
+  }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final parentId = _parentRecipeId(recipeId);
     final planDoc = FirebaseFirestore.instance
         .collection('users')
         .doc(user.id)
         .collection('cooking_plans')
-        .doc(recipeId);
-
-    final batch = FirebaseFirestore.instance.batch();
+        .doc(parentId);
 
     if (currentlyPlanned && type == null) {
-      batch.update(doc, {'plans.${user.id}': FieldValue.delete()});
-      batch.delete(planDoc);
-      
-      // Task 5: If this was an active cooking recipe, cancel it
+      await planDoc.delete();
+
       final cooking = ref.read(cookingProvider);
-      if (cooking.sessions.containsKey(recipeId)) {
-        // We can't await inside batch if it's a separate notifier, but we can trigger it
-        ref.read(cookingProvider.notifier).cancelCooking(recipeId);
+      final sessionRecipeId = cooking.sessions.containsKey(parentId)
+          ? parentId
+          : recipeId;
+      if (cooking.sessions.containsKey(sessionRecipeId)) {
+        ref.read(cookingProvider.notifier).cancelCooking(sessionRecipeId);
       }
     } else {
-      batch.update(doc, {'plans.${user.id}': true});
-      batch.set(planDoc, {
-        'recipeId': recipeId,
+      await planDoc.set({
+        'recipeId': parentId,
         'plannedAt': FieldValue.serverTimestamp(),
         'type': type ?? 'planned', // 'cooking', 'active', 'asap', 'planned'
       });
     }
-
-    await batch.commit();
   }
 
   Future<void> editComment(
-      String recipeId, String commentId, String newText,
-      {String? parentId,}) async {
+    String recipeId,
+    String commentId,
+    String newText, {
+    String? parentId,
+  }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null || newText.trim().isEmpty) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final realRecipeId = _parentRecipeId(recipeId);
+    final doc = FirebaseFirestore.instance
+        .collection('recipes')
+        .doc(realRecipeId);
     final commentDoc = parentId == null
         ? doc.collection('comments').doc(commentId)
-        : doc.collection('comments').doc(parentId).collection('replies').doc(commentId);
+        : doc
+              .collection('comments')
+              .doc(parentId)
+              .collection('replies')
+              .doc(commentId);
 
     await commentDoc.update({
       'text': newText.trim(),
@@ -129,27 +113,27 @@ class SocialActionsNotifier extends Notifier<void> {
     });
   }
 
-  Future<void> deleteComment(String recipeId, String commentId,
-      {String? parentId,}) async {
+  Future<void> deleteComment(
+    String recipeId,
+    String commentId, {
+    String? parentId,
+  }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
+    final realRecipeId = _parentRecipeId(recipeId);
+    final doc = FirebaseFirestore.instance
+        .collection('recipes')
+        .doc(realRecipeId);
     final commentDoc = parentId == null
         ? doc.collection('comments').doc(commentId)
-        : doc.collection('comments').doc(parentId).collection('replies').doc(commentId);
+        : doc
+              .collection('comments')
+              .doc(parentId)
+              .collection('replies')
+              .doc(commentId);
 
-    final batch = FirebaseFirestore.instance.batch();
-
-    if (parentId == null) {
-      batch.update(doc, {'commentsCount': FieldValue.increment(-1)});
-    } else {
-      batch.update(doc.collection('comments').doc(parentId),
-          {'replyCount': FieldValue.increment(-1)},);
-    }
-
-    batch.delete(commentDoc);
-    await batch.commit();
+    await commentDoc.delete();
   }
 
   Future<void> deleteRating(String ratingId) async {
@@ -188,9 +172,7 @@ class SocialActionsNotifier extends Notifier<void> {
         .doc(user.id)
         .collection('blocked_users')
         .doc(targetUserId)
-        .set({
-      'blockedAt': FieldValue.serverTimestamp(),
-    });
+        .set({'blockedAt': FieldValue.serverTimestamp()});
   }
 
   Future<void> unblockUser(String targetUserId) async {
@@ -205,26 +187,23 @@ class SocialActionsNotifier extends Notifier<void> {
         .delete();
   }
 
-  Future<void> postComment(String recipeId, String text, {String? parentId}) async {
+  Future<void> postComment(
+    String recipeId,
+    String text, {
+    String? parentId,
+  }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null || text.trim().isEmpty) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
-    final commentDoc = parentId == null 
+    final realRecipeId = _parentRecipeId(recipeId);
+    final doc = FirebaseFirestore.instance
+        .collection('recipes')
+        .doc(realRecipeId);
+    final commentDoc = parentId == null
         ? doc.collection('comments').doc()
         : doc.collection('comments').doc(parentId).collection('replies').doc();
 
-    final batch = FirebaseFirestore.instance.batch();
-    
-    if (parentId == null) {
-      batch.update(doc, {'commentsCount': FieldValue.increment(1)});
-    } else {
-      // For replies, we still use a flat subcollection or proper path
-      // The user wants nested visibility without infinite tree
-      batch.update(doc.collection('comments').doc(parentId), {'replyCount': FieldValue.increment(1)});
-    }
-
-    batch.set(commentDoc, {
+    await commentDoc.set({
       'userId': user.id,
       'username': user.username,
       'displayName': user.displayName,
@@ -235,68 +214,46 @@ class SocialActionsNotifier extends Notifier<void> {
       'likesCount': 0,
       'replyCount': 0,
       'parentId': parentId,
-      'type': 'comment', // Task 9: Default to regular comment
+      'type': 'comment',
     });
-
-    // Item 6: Notification for comment/reply
-    final recipeDoc = await doc.get();
-    final authorId = recipeDoc.data()?['authorId'] as String?;
-    final recipeTitle = recipeDoc.data()?['title'] as String? ?? 'your recipe';
-
-    String recipientId = authorId ?? '';
-    String notifyTitle = 'New Comment!';
-    String notifyBody = '${user.displayName.isNotEmpty ? user.displayName : user.username} commented on $recipeTitle';
-
-    if (parentId != null) {
-      final parentDoc = await doc.collection('comments').doc(parentId).get();
-      recipientId = parentDoc.data()?['userId'] ?? authorId ?? '';
-      notifyTitle = 'New Reply!';
-      notifyBody = '${user.displayName.isNotEmpty ? user.displayName : user.username} replied to your comment';
-    }
-
-    if (recipientId.isNotEmpty && recipientId != user.id) {
-      await FirebaseFirestore.instance.collection('notifications').add({
-        'userId': recipientId,
-        'title': notifyTitle,
-        'body': notifyBody,
-        'type': NotificationType.system.name,
-        'timestamp': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'metadata': {
-          'recipeId': recipeId,
-          'commentId': commentDoc.id,
-          'parentId': parentId,
-        },
-      });
-    }
-
-    await batch.commit();
   }
 
-  Future<void> toggleCommentLike(String recipeId, String commentId, bool currentlyLiked, {String? parentId}) async {
+  Future<void> toggleCommentLike(
+    String recipeId,
+    String commentId,
+    bool currentlyLiked, {
+    String? parentId,
+  }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final doc = FirebaseFirestore.instance.collection('recipes').doc(recipeId);
-    final commentDoc = parentId == null 
-        ? doc.collection('comments').doc(commentId)
-        : doc.collection('comments').doc(parentId).collection('replies').doc(commentId);
+    final realRecipeId = _parentRecipeId(recipeId);
+    final doc = FirebaseFirestore.instance
+        .collection('recipes')
+        .doc(realRecipeId);
 
-    final batch = FirebaseFirestore.instance.batch();
+    final likeDoc = parentId == null
+        ? doc
+              .collection('comments')
+              .doc(commentId)
+              .collection('likes')
+              .doc(user.id)
+        : doc
+              .collection('comments')
+              .doc(parentId)
+              .collection('replies')
+              .doc(commentId)
+              .collection('likes')
+              .doc(user.id);
 
     if (currentlyLiked) {
-      batch.update(commentDoc, {
-        'likesCount': FieldValue.increment(-1),
-        'likes.${user.id}': FieldValue.delete(),
-      });
+      await likeDoc.delete();
     } else {
-      batch.update(commentDoc, {
-        'likesCount': FieldValue.increment(1),
-        'likes.${user.id}': true,
+      await likeDoc.set({
+        'userId': user.id,
+        'createdAt': FieldValue.serverTimestamp(),
       });
     }
-
-    await batch.commit();
   }
 }
 
@@ -317,7 +274,6 @@ final blockedUsersProvider = StreamProvider<Set<String>>((ref) {
 });
 
 class RecipeComment {
-
   RecipeComment({
     required this.id,
     required this.userId,
@@ -344,64 +300,87 @@ class RecipeComment {
   final String? parentId;
 }
 
-final recipeCommentsProvider = StreamProvider.family<List<RecipeComment>, String>((ref, recipeId) {
-  final user = ref.watch(authStateProvider).value;
-  final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
-  
-  return FirebaseFirestore.instance
-      .collection('recipes')
-      .doc(recipeId)
-      .collection('comments')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((snapshot) {
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      final likes = data['likes'] as Map? ?? {};
-      return RecipeComment(
-        id: doc.id,
-        userId: data['userId'] ?? '',
-        username: data['username'] ?? '',
-        displayName: data['displayName'] ?? '',
-        avatarUrl: data['avatarUrl'],
-        text: data['text'] ?? '',
-        createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        likesCount: data['likesCount'] ?? 0,
-        isLikedByMe: user != null && likes[user.id] == true,
-        replyCount: data['replyCount'] ?? 0,
-      );
-    }).where((c) => !blockedUsers.contains(c.userId)).toList();
-  });
-});
+final recipeCommentsProvider =
+    StreamProvider.family<List<RecipeComment>, String>((ref, recipeId) {
+      final user = ref.watch(authStateProvider).value;
+      final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
 
-final commentRepliesProvider = StreamProvider.family<List<RecipeComment>, ({String recipeId, String commentId})>((ref, arg) {
-  final user = ref.watch(authStateProvider).value;
-  final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+      final realRecipeId = recipeId.contains('_var_')
+          ? recipeId.split('_var_').first
+          : recipeId;
 
-  return FirebaseFirestore.instance
-      .collection('recipes')
-      .doc(arg.recipeId)
-      .collection('comments')
-      .doc(arg.commentId)
-      .collection('replies')
-      .orderBy('createdAt', descending: false)
-      .snapshots()
-      .map((snapshot) {
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      final likes = data['likes'] as Map? ?? {};
-      return RecipeComment(
-        id: doc.id,
-        userId: data['userId'] ?? '',
-        username: data['username'] ?? '',
-        displayName: data['displayName'] ?? '',
-        avatarUrl: data['avatarUrl'],
-        text: data['text'] ?? '',
-        createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        likesCount: data['likesCount'] ?? 0,
-        isLikedByMe: user != null && likes[user.id] == true,
-        parentId: arg.commentId,
-      );
-    }).where((c) => !blockedUsers.contains(c.userId)).toList();
-  });
-});
+      return FirebaseFirestore.instance
+          .collection('recipes')
+          .doc(realRecipeId)
+          .collection('comments')
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .map((snapshot) {
+            return snapshot.docs
+                .map((doc) {
+                  final data = doc.data();
+                  final likes = data['likes'] as Map? ?? {};
+                  return RecipeComment(
+                    id: doc.id,
+                    userId: data['userId'] ?? '',
+                    username: data['username'] ?? '',
+                    displayName: data['displayName'] ?? '',
+                    avatarUrl: data['avatarUrl'],
+                    text: data['text'] ?? '',
+                    createdAt:
+                        (data['createdAt'] as Timestamp?)?.toDate() ??
+                        DateTime.now(),
+                    likesCount: data['likesCount'] ?? 0,
+                    isLikedByMe: user != null && likes[user.id] == true,
+                    replyCount: data['replyCount'] ?? 0,
+                  );
+                })
+                .where((c) => !blockedUsers.contains(c.userId))
+                .toList();
+          });
+    });
+
+final commentRepliesProvider =
+    StreamProvider.family<
+      List<RecipeComment>,
+      ({String recipeId, String commentId})
+    >((ref, arg) {
+      final user = ref.watch(authStateProvider).value;
+      final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+
+      final realRecipeId = arg.recipeId.contains('_var_')
+          ? arg.recipeId.split('_var_').first
+          : arg.recipeId;
+
+      return FirebaseFirestore.instance
+          .collection('recipes')
+          .doc(realRecipeId)
+          .collection('comments')
+          .doc(arg.commentId)
+          .collection('replies')
+          .orderBy('createdAt', descending: false)
+          .snapshots()
+          .map((snapshot) {
+            return snapshot.docs
+                .map((doc) {
+                  final data = doc.data();
+                  final likes = data['likes'] as Map? ?? {};
+                  return RecipeComment(
+                    id: doc.id,
+                    userId: data['userId'] ?? '',
+                    username: data['username'] ?? '',
+                    displayName: data['displayName'] ?? '',
+                    avatarUrl: data['avatarUrl'],
+                    text: data['text'] ?? '',
+                    createdAt:
+                        (data['createdAt'] as Timestamp?)?.toDate() ??
+                        DateTime.now(),
+                    likesCount: data['likesCount'] ?? 0,
+                    isLikedByMe: user != null && likes[user.id] == true,
+                    parentId: arg.commentId,
+                  );
+                })
+                .where((c) => !blockedUsers.contains(c.userId))
+                .toList();
+          });
+    });

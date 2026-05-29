@@ -217,29 +217,34 @@ ThemeData get appLightTheme {
         backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceLight),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(8),
-        shadowColor:
-        WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.15)),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: 0.15),
+        ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: AppColors.dividerLight.withValues(alpha: 0.5),),
+              color: AppColors.dividerLight.withValues(alpha: 0.5),
+            ),
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceAlt,
-        contentPadding:
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide:
-          BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.8)),
+          borderSide: BorderSide(
+            color: AppColors.dividerLight.withValues(alpha: 0.8),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -290,8 +295,9 @@ ThemeData get appLightTheme {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
-        borderSide:
-        BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.5)),
+        borderSide: BorderSide(
+          color: AppColors.dividerLight.withValues(alpha: 0.5),
+        ),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: AppRadius.inputRadius,
@@ -591,20 +597,27 @@ ThemeData get appLightTheme {
       displayLarge: AppTypography.largeTitleEmphasized.copyWith(
         color: AppColors.textPrimary,
       ),
-      displayMedium:
-      AppTypography.title1Emphasized.copyWith(color: AppColors.textPrimary),
-      displaySmall:
-      AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineLarge:
-      AppTypography.title2Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineMedium:
-      AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
-      headlineSmall:
-      AppTypography.headline.copyWith(color: AppColors.textPrimary),
-      titleLarge:
-      AppTypography.title3Emphasized.copyWith(color: AppColors.textPrimary),
-      titleMedium:
-      AppTypography.headline.copyWith(color: AppColors.textPrimary),
+      displayMedium: AppTypography.title1Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      displaySmall: AppTypography.title2Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      headlineLarge: AppTypography.title2Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      headlineMedium: AppTypography.title3Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      headlineSmall: AppTypography.headline.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      titleLarge: AppTypography.title3Emphasized.copyWith(
+        color: AppColors.textPrimary,
+      ),
+      titleMedium: AppTypography.headline.copyWith(
+        color: AppColors.textPrimary,
+      ),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimary,
       ),
@@ -633,7 +646,6 @@ ThemeData get appLightTheme {
     focusColor: const Color(0x0FFF383C),
     splashFactory: InkSparkle.splashFactory,
     platform: TargetPlatform.iOS, // Force iOS-like behavior (bouncing scrolls)
-
     // ── Page Transitions ──────────────────────────────────────────────────
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -658,12 +670,12 @@ class _GrubPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-      PageRoute<T> route,
-      BuildContext context,
-      Animation<double> animation,
-      Animation<double> secondaryAnimation,
-      Widget child,
-      ) {
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     final enter = CurvedAnimation(
       parent: animation,
       curve: AppAnimations.enter,
@@ -1032,8 +1044,10 @@ ThemeData get appDarkTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceAltDark,
-        contentPadding:
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -1239,8 +1253,9 @@ ThemeData get appDarkTheme {
       displayMedium: AppTypography.title1Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      displaySmall: AppTypography.title2Emphasized
-          .copyWith(color: AppColors.textPrimaryDark),
+      displaySmall: AppTypography.title2Emphasized.copyWith(
+        color: AppColors.textPrimaryDark,
+      ),
       headlineLarge: AppTypography.title2Emphasized.copyWith(
         color: AppColors.textPrimaryDark,
       ),
@@ -1250,16 +1265,16 @@ ThemeData get appDarkTheme {
       headlineSmall: AppTypography.headline.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      titleLarge: AppTypography.title3Emphasized
-          .copyWith(color: AppColors.textPrimaryDark),
-      titleMedium:
-      AppTypography.headline.copyWith(color: AppColors.textPrimaryDark),
+      titleLarge: AppTypography.title3Emphasized.copyWith(
+        color: AppColors.textPrimaryDark,
+      ),
+      titleMedium: AppTypography.headline.copyWith(
+        color: AppColors.textPrimaryDark,
+      ),
       titleSmall: AppTypography.labelLarge.copyWith(
         color: AppColors.textPrimaryDark,
       ),
-      bodyLarge: AppTypography.body.copyWith(
-        color: AppColors.textPrimaryDark,
-      ),
+      bodyLarge: AppTypography.body.copyWith(color: AppColors.textPrimaryDark),
       bodyMedium: AppTypography.subheadline.copyWith(
         color: AppColors.textPrimaryDark,
       ),

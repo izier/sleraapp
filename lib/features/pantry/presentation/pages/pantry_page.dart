@@ -50,35 +50,47 @@ class PantryPage extends ConsumerWidget {
     );
   }
 
-  void _handleBarcode(BuildContext context, WidgetRef ref, String barcode) async {
+  void _handleBarcode(
+    BuildContext context,
+    WidgetRef ref,
+    String barcode,
+  ) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final off = ref.read(openFoodFactsServiceProvider);
     final user = ref.read(authStateProvider).value;
-    
+
     if (user == null) return;
 
-    messenger.showSnackBar(SnackBar(content: Text(t.lookingUpProduct(barcode))));
-    
+    messenger.showSnackBar(
+      SnackBar(content: Text(t.lookingUpProduct(barcode))),
+    );
+
     final product = await off.lookupBarcode(barcode);
-    
+
     if (product != null) {
-      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
-        userId: user.id,
-        householdId: user.currentHouseholdId!,
-        actorUserId: user.id,
-        draft: (
-          name: product.displayName,
-          amount: 1.0, // Default to 1 pack/unit
-          unit: 'pcs',
-          confidence: ConfidenceLevel.high,
-        ),
-      );
+      await ref
+          .read(pantryRepositoryProvider)
+          .appendSmartParseAdd(
+            userId: user.id,
+            householdId: user.currentHouseholdId!,
+            actorUserId: user.id,
+            draft: (
+              name: product.displayName,
+              amount: 1.0, // Default to 1 pack/unit
+              unit: 'pcs',
+              confidence: ConfidenceLevel.high,
+            ),
+          );
       if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(t.addedProductToPantry(product.displayName))));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.addedProductToPantry(product.displayName))),
+      );
     } else {
       if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(t.productNotFoundTryManual)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.productNotFoundTryManual)),
+      );
     }
   }
 }

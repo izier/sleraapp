@@ -1,3 +1,5 @@
+import '../../../../shared/utils/unit_converter.dart';
+
 class Ingredient {
   const Ingredient({
     required this.id,
@@ -6,7 +8,7 @@ class Ingredient {
     required this.quantity,
     required this.unit,
     this.note,
-    this.canonicalId,
+    this.ingredientId,
   });
   final String id;
   final String name;
@@ -14,26 +16,28 @@ class Ingredient {
   final double quantity;
   final String unit;
   final String? note;
-  final String? canonicalId;
+  final String? ingredientId;
 
   bool get isAsNeeded => quantity == 0.0 && unit.toLowerCase() == 'secukupnya';
 
-  String get formattedDisplayName {
+  String localizedDisplayName(bool isMetric) {
     var formattedName = name.trim();
     if (formattedName.isNotEmpty) {
       formattedName =
           formattedName[0].toUpperCase() + formattedName.substring(1);
     }
 
-    final formattedUnit = unit.trim().toLowerCase();
+    final converted = UnitConverter.convertForUser(quantity, unit, isMetric);
+    var displayQty = converted.quantity;
+    var displayUnit = converted.unit.trim().toLowerCase();
 
     String? formattedQty;
-    if (quantity > 0.0) {
-      formattedQty = _formatQuantity(quantity);
+    if (displayQty > 0.0) {
+      formattedQty = _formatQuantity(displayQty);
     }
 
-    if (formattedUnit == 'secukupnya' ||
-        formattedUnit == 'to taste' ||
+    if (displayUnit == 'secukupnya' ||
+        displayUnit == 'to taste' ||
         formattedName.toLowerCase().contains('secukupnya')) {
       return '$formattedName secukupnya';
     }
@@ -42,8 +46,8 @@ class Ingredient {
     if (formattedQty != null && formattedQty.isNotEmpty) {
       parts.add(formattedQty);
     }
-    if (formattedUnit.isNotEmpty && formattedUnit != 'unit') {
-      parts.add(formattedUnit);
+    if (displayUnit.isNotEmpty && displayUnit != 'unit') {
+      parts.add(displayUnit);
     }
     if (formattedName.isNotEmpty) {
       parts.add(formattedName);
@@ -52,6 +56,9 @@ class Ingredient {
     if (parts.isEmpty) return displayName;
     return parts.join(' ');
   }
+
+  String get formattedDisplayName =>
+      localizedDisplayName(true); // Default to metric
 
   static String _formatQuantity(double value) {
     if (value <= 0) return '';
@@ -85,7 +92,7 @@ class Ingredient {
     double? quantity,
     String? unit,
     String? note,
-    String? canonicalId,
+    String? ingredientId,
   }) {
     return Ingredient(
       id: id ?? this.id,
@@ -94,7 +101,7 @@ class Ingredient {
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
       note: note ?? this.note,
-      canonicalId: canonicalId ?? this.canonicalId,
+      ingredientId: ingredientId ?? this.ingredientId,
     );
   }
 }

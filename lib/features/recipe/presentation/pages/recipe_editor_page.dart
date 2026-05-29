@@ -109,8 +109,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   void _updateDraft() {
     if (widget.recipe != null) return; // Don't draft if editing existing
 
-    final draft =
-        _buildRecipe(authorId: ref.read(authStateProvider).value?.id ?? '');
+    final draft = _buildRecipe(
+      authorId: ref.read(authStateProvider).value?.id ?? '',
+    );
     ref.read(recipeDraftProvider.notifier).updateDraft(draft);
   }
 
@@ -129,7 +130,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       sourceType: widget.recipe?.sourceType ?? 'manual',
       sourceUrl: widget.recipe?.sourceUrl,
       sourceAuthor: widget.recipe?.sourceAuthor,
-      originalLanguage: widget.recipe?.originalLanguage ??
+      originalLanguage:
+          widget.recipe?.originalLanguage ??
           Localizations.localeOf(context).languageCode,
       imageUrls: List.unmodifiable(imageUrls),
       tags: List.unmodifiable(tags),
@@ -435,12 +437,13 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
           style: AppTypography.subheadline,
           decoration: InputDecoration(
             hintText: t.tagHint,
-            hintStyle: AppTypography.subheadline
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           onSubmitted: (val) {
             if (val.trim().isNotEmpty) {
-              setState(() => tags = [...tags, val.trim()]);
+              setState(() => tags = [...tags, val.trim().toLowerCase()]);
               _updateDraft();
             }
             Navigator.pop(context);
@@ -449,21 +452,29 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(t.cancel,
-                style: AppTypography.buttonMedium
-                    .copyWith(color: theme.colorScheme.primary),),
+            child: Text(
+              t.cancel,
+              style: AppTypography.buttonMedium.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           ),
           TextButton(
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
-                setState(() => tags = [...tags, controller.text.trim()]);
+                setState(
+                  () => tags = [...tags, controller.text.trim().toLowerCase()],
+                );
                 _updateDraft();
               }
               Navigator.pop(context);
             },
-            child: Text(t.save,
-                style: AppTypography.buttonMedium
-                    .copyWith(color: theme.colorScheme.primary),),
+            child: Text(
+              t.save,
+              style: AppTypography.buttonMedium.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           ),
         ],
       ),

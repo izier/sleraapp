@@ -17,7 +17,8 @@ class HouseholdSettingsPage extends ConsumerStatefulWidget {
   const HouseholdSettingsPage({super.key});
 
   @override
-  ConsumerState<HouseholdSettingsPage> createState() => _HouseholdSettingsPageState();
+  ConsumerState<HouseholdSettingsPage> createState() =>
+      _HouseholdSettingsPageState();
 }
 
 class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
@@ -35,9 +36,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final t = AppLocalizations.of(context)!;
-    
+
     if (user == null) {
-       return const Scaffold(body: Center(child: AppleLoadingIndicator()));
+      return const Scaffold(body: Center(child: AppleLoadingIndicator()));
     }
 
     if (user.currentHouseholdId == null) {
@@ -52,8 +53,8 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         body: Center(
           child: AppEmptyState(
             icon: CupertinoIcons.house,
-            title: t.storageOther,
-            message: t.chatNoMessagesYet, // Using an existing key as placeholder for "no household"
+            title: t.householdNoHousehold,
+            message: t.householdNoHouseholdMessage,
           ),
         ),
       );
@@ -61,17 +62,24 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
     return Scaffold(
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('households').doc(user.currentHouseholdId).snapshots(),
+        stream: FirebaseFirestore.instance
+            .collection('households')
+            .doc(user.currentHouseholdId)
+            .snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) return const Center(child: AppleLoadingIndicator());
-          
+          if (!snapshot.hasData) {
+            return const Center(child: AppleLoadingIndicator());
+          }
+
           final data = snapshot.data!.data() ?? {};
           final memberIds = List<String>.from(data['memberIds'] ?? []);
           final householdName = data['name']?.toString() ?? t.storageOther;
           final ownerId = data['ownerId']?.toString();
 
           return CustomScrollView(
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             slivers: [
               SliverAppBar.large(
                 backgroundColor: theme.scaffoldBackgroundColor,
@@ -97,14 +105,24 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(t.householdName, style: AppTypography.footnote.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                          Text(
+                            t.householdName,
+                            style: AppTypography.footnote.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: AppSpacing.xs),
-                          Text(householdName, style: AppTypography.headline.copyWith(color: theme.colorScheme.onSurface)),
+                          Text(
+                            householdName,
+                            style: AppTypography.headline.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    
+
                     // Members Section
                     Text(t.members, style: AppTypography.title3Emphasized),
                     const SizedBox(height: AppSpacing.sm),
@@ -117,44 +135,67 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                               memberId: memberIds[i],
                               isOwner: memberIds[i] == ownerId,
                               currentUserId: user.id,
-                              canRemove: user.id == ownerId && memberIds[i] != ownerId,
-                              onRemove: () => _removeMember(user.currentHouseholdId!, memberIds[i]),
+                              canRemove:
+                                  user.id == ownerId && memberIds[i] != ownerId,
+                              onRemove: () => _removeMember(
+                                user.currentHouseholdId!,
+                                memberIds[i],
+                              ),
                             ),
-                            if (i < memberIds.length - 1) const Divider(height: 1, indent: 56),
+                            if (i < memberIds.length - 1)
+                              const Divider(height: 1, indent: 56),
                           ],
                         ],
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    
-                    // Invite Section
-                    Text(t.inviteMember, style: AppTypography.title3Emphasized),
-                    const SizedBox(height: AppSpacing.sm),
-                    _SettingsCard(
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _inviteController,
-                            style: AppTypography.subheadline,
-                            decoration: InputDecoration(
-                              hintText: t.inviteHint,
-                              isDense: true,
-                              filled: true,
-                              fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _isInviting ? null : () => _inviteMember(user.currentHouseholdId!),
-                              icon: _isInviting ? const AppleLoadingIndicator(size: 16) : const Icon(CupertinoIcons.person_add, size: 18),
-                              label: Text(t.invite),
-                            ),
-                          ),
-                        ],
+
+                    // Invite Section (Owner Only)
+                    if (user.id == ownerId) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        t.inviteMember,
+                        style: AppTypography.title3Emphasized,
                       ),
-                    ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _SettingsCard(
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _inviteController,
+                              style: AppTypography.subheadline,
+                              decoration: InputDecoration(
+                                hintText: t.inviteHint,
+                                isDense: true,
+                                filled: true,
+                                fillColor: theme
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                    .withValues(alpha: 0.3),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _isInviting
+                                    ? null
+                                    : () => _inviteMember(
+                                        user.currentHouseholdId!,
+                                      ),
+                                icon: _isInviting
+                                    ? const AppleLoadingIndicator(size: 16)
+                                    : const Icon(
+                                        CupertinoIcons.person_add,
+                                        size: 18,
+                                      ),
+                                label: Text(t.invite),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -173,27 +214,41 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
     setState(() => _isInviting = true);
     try {
-      final userQuery = await FirebaseFirestore.instance.collection('users_public')
-        .where('username', isEqualTo: input.toLowerCase())
-        .limit(1).get();
-        
+      final userQuery = await FirebaseFirestore.instance
+          .collection('users_public')
+          .where('username', isEqualTo: input.toLowerCase())
+          .limit(1)
+          .get();
+
       if (userQuery.docs.isEmpty) {
-         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.errorUserNotFound)));
-         return;
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(t.errorUserNotFound)));
+        }
+        return;
       }
-      
+
       final invitedUserId = userQuery.docs.first.id;
-      
-      await FirebaseFirestore.instance.collection('households').doc(householdId).update({
-        'memberIds': FieldValue.arrayUnion([invitedUserId]),
-      });
-      
-      await FirebaseFirestore.instance.collection('users').doc(invitedUserId).update({
-        'currentHouseholdId': householdId,
-      });
-      
+
+      await FirebaseFirestore.instance
+          .collection('households')
+          .doc(householdId)
+          .update({
+            'memberIds': FieldValue.arrayUnion([invitedUserId]),
+          });
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(invitedUserId)
+          .update({'currentHouseholdId': householdId});
+
       _inviteController.clear();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.memberAdded)));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.memberAdded)));
+      }
     } finally {
       if (mounted) setState(() => _isInviting = false);
     }
@@ -201,11 +256,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
   Future<void> _removeMember(String householdId, String memberId) async {
     // Basic removal logic
-    await FirebaseFirestore.instance.collection('households').doc(householdId).update({
-      'memberIds': FieldValue.arrayRemove([memberId]),
-    });
-    
-    // We should also reset the user's household ID, but that requires write permission 
+    await FirebaseFirestore.instance
+        .collection('households')
+        .doc(householdId)
+        .update({
+          'memberIds': FieldValue.arrayRemove([memberId]),
+        });
+
+    // We should also reset the user's household ID, but that requires write permission
     // on their user doc which the rules now allow if done by a household member.
     await FirebaseFirestore.instance.collection('users').doc(memberId).update({
       'currentHouseholdId': null,
@@ -235,8 +293,8 @@ class _SettingsCard extends StatelessWidget {
 
 class _MemberTile extends StatelessWidget {
   const _MemberTile({
-    required this.memberId, 
-    required this.isOwner, 
+    required this.memberId,
+    required this.isOwner,
     required this.currentUserId,
     required this.canRemove,
     required this.onRemove,
@@ -254,24 +312,45 @@ class _MemberTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      future: FirebaseFirestore.instance.collection('users_public').doc(memberId).get(),
+      future: FirebaseFirestore.instance
+          .collection('users_public')
+          .doc(memberId)
+          .get(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const SizedBox(height: 56);
         final data = snapshot.data!.data() ?? {};
-        final displayName = data['displayName']?.toString() ?? data['username']?.toString() ?? t.unknownUser;
+        final displayName =
+            data['displayName']?.toString() ??
+            data['username']?.toString() ??
+            t.unknownUser;
         final isMe = memberId == currentUserId;
-        
+
         return ListTile(
           leading: UserAvatar(url: data['avatarUrl']?.toString(), radius: 18),
           title: Text(
-            isMe ? '$displayName (${t.profile})' : displayName, 
-            style: AppTypography.labelMedium.copyWith(color: theme.colorScheme.onSurface),
+            isMe ? '$displayName (${t.profile})' : displayName,
+            style: AppTypography.labelMedium.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
           ),
-          subtitle: isOwner ? Text(t.owner, style: AppTypography.caption1.copyWith(color: theme.colorScheme.primary)) : null,
-          trailing: canRemove ? IconButton(
-            icon: Icon(CupertinoIcons.person_badge_minus, size: 18, color: theme.colorScheme.error),
-            onPressed: onRemove,
-          ) : null,
+          subtitle: isOwner
+              ? Text(
+                  t.owner,
+                  style: AppTypography.caption1.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                )
+              : null,
+          trailing: canRemove
+              ? IconButton(
+                  icon: Icon(
+                    CupertinoIcons.person_badge_minus,
+                    size: 18,
+                    color: theme.colorScheme.error,
+                  ),
+                  onPressed: onRemove,
+                )
+              : null,
         );
       },
     );

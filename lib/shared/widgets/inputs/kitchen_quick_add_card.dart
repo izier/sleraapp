@@ -62,7 +62,9 @@ class KitchenQuickAddCard extends StatelessWidget {
                     },
                     decoration: InputDecoration(
                       hintText: primaryHint,
-                      hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      hintStyle: AppTypography.subheadline.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                       prefixIcon: Icon(buttonIcon),
                     ),
                   ),
@@ -78,7 +80,9 @@ class KitchenQuickAddCard extends StatelessWidget {
                       onSubmitted: (_) => onAdd(),
                       decoration: InputDecoration(
                         hintText: secondaryHint,
-                        hintStyle: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        hintStyle: AppTypography.subheadline.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -91,7 +95,10 @@ class KitchenQuickAddCard extends StatelessWidget {
               icon: isAdding
                   ? const AppleSmallLoadingIndicator()
                   : Icon(buttonIcon),
-              label: Text(buttonLabel, style: AppTypography.subheadlineEmphasized),
+              label: Text(
+                buttonLabel,
+                style: AppTypography.subheadlineEmphasized,
+              ),
             ),
           ],
         ),

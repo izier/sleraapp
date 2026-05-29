@@ -12,8 +12,11 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:dio/dio.dart';
 
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/step.dart';
@@ -37,8 +40,8 @@ String _getParsingVideoMessage(String? locale) {
 
 final recipeParserControllerProvider =
     AsyncNotifierProvider<RecipeParserController, RecipeImportJob?>(
-  RecipeParserController.new,
-);
+      RecipeParserController.new,
+    );
 
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
@@ -61,20 +64,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    if (user.dailyAiUsage >= 40) {
-      final jobId = await ref
-          .read(recipeImportServiceProvider)
-          .createJob(userId: user.id, input: trimmed, sourceUrl: null);
-      await ref.read(recipeImportServiceProvider).updateJobStatus(
-            user.id,
-            jobId,
-            RecipeImportStatus.error,
-            error:
-                'Daily AI limit reached (20 imports). Please try again tomorrow.',
-          );
-      return;
-    }
-
     final currentJob = state.value;
     if (currentJob != null && currentJob.isBusy) return;
     if (state is AsyncLoading) return;
@@ -87,7 +76,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         final jobId = await ref
             .read(recipeImportServiceProvider)
             .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-        await ref.read(recipeImportServiceProvider).updateJobStatus(
+        await ref
+            .read(recipeImportServiceProvider)
+            .updateJobStatus(
               user.id,
               jobId,
               RecipeImportStatus.success,
@@ -143,9 +134,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         .convert(
           utf8.encode(
             trimmed.toLowerCase().substring(
-                  0,
-                  trimmed.length > 500 ? 500 : trimmed.length,
-                ),
+              0,
+              trimmed.length > 500 ? 500 : trimmed.length,
+            ),
           ),
         )
         .toString();
@@ -159,12 +150,38 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final jobId = await ref
           .read(recipeImportServiceProvider)
           .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
-      await ref.read(recipeImportServiceProvider).updateJobStatus(
+      await ref
+          .read(recipeImportServiceProvider)
+          .updateJobStatus(
             user.id,
             jobId,
             RecipeImportStatus.success,
             parsedRecipe: RecipeModel.fromMap('', data),
             reusedExistingRecipe: false,
+          );
+      return;
+    }
+
+    final creditAction = _creditActionForSourceUrl(sourceUrl);
+    final creditResult = await ref
+        .read(aiCreditServiceProvider)
+        .spend(
+          user: user,
+          action: creditAction,
+          sourceId: sourceUrl ?? inputHash,
+        );
+
+    if (!creditResult.allowed) {
+      final jobId = await ref
+          .read(recipeImportServiceProvider)
+          .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
+      await ref
+          .read(recipeImportServiceProvider)
+          .updateJobStatus(
+            user.id,
+            jobId,
+            RecipeImportStatus.error,
+            error: _getAiCreditDeniedMessage(locale, creditResult.reason),
           );
       return;
     }
@@ -176,7 +193,15 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         .createJob(userId: user.id, input: trimmed, sourceUrl: sourceUrl);
 
     unawaited(
-      _runParsingJob(jobId, trimmed, sourceUrl, locale, user.id, inputHash),
+      _runParsingJob(
+        jobId,
+        trimmed,
+        sourceUrl,
+        locale,
+        user.id,
+        inputHash,
+        creditResult.spend,
+      ),
     );
   }
 
@@ -189,6 +214,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     String? locale,
     String userId,
     String inputHash,
+    AiCreditSpend? creditSpend,
   ) async {
     final service = ref.read(recipeImportServiceProvider);
 
@@ -205,7 +231,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           RecipeImportStatus.processing,
         );
 
-        final platform = sourceUrl.contains('youtube.com') ||
+        final platform =
+            sourceUrl.contains('youtube.com') ||
             sourceUrl.contains('youtu.be') ||
             sourceUrl.contains('tiktok.com') ||
             sourceUrl.contains('instagram.com') ||
@@ -217,7 +244,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
         if (platform) {
           if (kDebugMode) {
-            print('PARSER: Social video/platform link detected. Calling backend Cloud Function.');
+            print(
+              'PARSER: Social video/platform link detected. Calling backend Cloud Function.',
+            );
           }
           await service.updateJobStatus(
             userId,
@@ -241,7 +270,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             if (response.data != null) {
               backendResult = response.data;
               if (backendResult!['needsMoreContent'] == true) {
-                final extraction = await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
+                final extraction = await ref
+                    .read(webRecipeExtractorProvider)
+                    .extract(sourceUrl);
                 if (extraction != null && extraction.hasRecipeEvidence) {
                   jsonLd = extraction.recipeJson;
                   parserInput = extraction.toPromptEvidence();
@@ -251,14 +282,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             }
           } catch (e) {
             if (kDebugMode) {
-              print('PARSER: Backend Cloud Function call failed: $e. Attempting local client-side fallback.');
+              print(
+                'PARSER: Backend Cloud Function call failed: $e. Attempting local client-side fallback.',
+              );
             }
-            final extraction = await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
+            final extraction = await ref
+                .read(webRecipeExtractorProvider)
+                .extract(sourceUrl);
             if (extraction != null && extraction.hasRecipeEvidence) {
               jsonLd = extraction.recipeJson;
               parserInput = extraction.toPromptEvidence();
               backendResult = null;
             } else {
+              await _refundCredit(creditSpend);
               await service.updateJobStatus(
                 userId,
                 jobId,
@@ -270,10 +306,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           }
         } else {
           // Standard web page: scrape locally (Cookpad, etc.)
-          final extraction =
-              await ref.read(webRecipeExtractorProvider).extract(sourceUrl);
+          final extraction = await ref
+              .read(webRecipeExtractorProvider)
+              .extract(sourceUrl);
 
           if (extraction == null || !extraction.hasRecipeEvidence) {
+            await _refundCredit(creditSpend);
             await service.updateJobStatus(
               userId,
               jobId,
@@ -304,10 +342,22 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         result = backendResult;
       } else {
         if (kDebugMode) print('PARSER: Sending request to Gemini...');
-        await ref.read(authStateProvider.notifier).incrementAiUsage();
         final parser = ref.read(aiServiceProvider);
-        
+
+        final personalization = ref.read(personalizationProvider).asData?.value;
+        final context = personalization != null
+            ? '''
+USER CONTEXT:
+- Dietary: ${personalization.dietaryPreferences.join(', ')}
+- Prohibitions: ${personalization.foodProhibitions.join(', ')}
+- Cuisines: ${personalization.cuisinePreferences.join(', ')}
+'''
+            : '';
+
         final promptBuffer = StringBuffer();
+        if (context.isNotEmpty) {
+          promptBuffer.writeln(context);
+        }
         if (jsonLd != null) {
           promptBuffer.writeln('STRUCTURED DATA (JSON-LD):');
           promptBuffer.writeln(json.encode(jsonLd));
@@ -315,7 +365,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         }
         promptBuffer.writeln('RAW CONTEXT / SCRAPE EVIDENCE:');
         promptBuffer.writeln(parserInput);
-        
+
         result = await parser.process(promptBuffer.toString(), locale: locale);
       }
       if (kDebugMode) {
@@ -325,9 +375,11 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
 
       if (result['needsMoreContent'] == true) {
-        final reason = result['reason']?.toString() ??
+        final reason =
+            result['reason']?.toString() ??
             'Link currently unavailable for parsing.';
 
+        await _refundCredit(creditSpend);
         await service.updateJobStatus(
           userId,
           jobId,
@@ -345,6 +397,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
 
       if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+        await _refundCredit(creditSpend);
         await service.updateJobStatus(
           userId,
           jobId,
@@ -361,7 +414,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         description: recipe.description,
         ingredients: recipe.ingredients,
         steps: recipe.steps,
-        authorId: recipe.authorId,
+        authorId: 'community_contributed', // ✅ System ID for imported recipes
         createdAt: recipe.createdAt,
         servings: recipe.servings,
         sourceType: recipe.sourceType,
@@ -373,6 +426,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         videoUrl: recipe.videoUrl,
         mainImageUrl: recipe.mainImageUrl,
         thumbnailUrl: recipe.thumbnailUrl,
+        hardware: recipe.hardware,
+        originRegion: recipe.originRegion,
       );
 
       await service.updateJobStatus(
@@ -385,13 +440,21 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
       // Task 8: Add notification
       if (locale != null) {
-        final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
-        await NotificationService.createNotification(
-          userId: userId,
-          title: t.recipeParsingFinished,
-          body: t.recipeParsingFinishedBody(model.title),
-          type: NotificationType.system,
-        );
+        try {
+          final t = locale == 'id'
+              ? AppLocalizationsId()
+              : AppLocalizationsEn();
+          await NotificationService.createNotification(
+            userId: userId,
+            title: t.recipeParsingFinished,
+            body: t.recipeParsingFinishedBody(model.title),
+            type: NotificationType.system,
+          );
+        } catch (e) {
+          if (kDebugMode) {
+            print('PARSER: Notification creation failed (silently): $e');
+          }
+        }
       }
 
       unawaited(
@@ -403,27 +466,52 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                 ..remove('createdAt')
                 ..remove('authorId')
                 ..remove('id'),
-            ),
+            )
+            .catchError((e) {
+              if (kDebugMode) {
+                print('PARSER: Cache write failed (silently): $e');
+              }
+            }),
       );
     } catch (e) {
+      await _refundCredit(creditSpend);
       var errorMessage = e.toString();
-      final isAppCheckError = errorMessage.contains('app-check') ||
+      final isAppCheckError =
+          errorMessage.contains('app-check') ||
           errorMessage.contains('appcheck') ||
           errorMessage.contains('attestation failed') ||
-          errorMessage.contains('403');
-      final isRateLimitError = errorMessage.contains('too-many-attempts') ||
-          errorMessage.contains('too many attempts');
+          errorMessage.contains('403') ||
+          errorMessage.contains('AppCheck');
+      final isRateLimitError =
+          errorMessage.contains('too-many-attempts') ||
+          errorMessage.contains('too many attempts') ||
+          errorMessage.contains('429');
 
       if (isAppCheckError) {
-        errorMessage = 'App integrity verification failed (403/Attestation Failed). '
-            'If this is a Play Store version, ensure your App Signing Key SHA-256 is registered in Firebase App Check. '
-            'Check docs/TROUBLESHOOTING_APP_CHECK.md for a detailed fix.';
+        errorMessage =
+            'App integrity verification failed. This usually happens on release builds if App Check or Play Integrity is not fully configured. '
+            'Please ensure your SHA-256 fingerprint is registered in the Firebase Console under App Check.';
       } else if (isRateLimitError) {
-        errorMessage = 'Too many attempts. This is a temporary rate limit from Google Play Integrity. '
-            'Please wait a few minutes and try again.';
+        errorMessage =
+            'Too many attempts. You have reached a temporary rate limit. '
+            'Please wait a few minutes before trying to parse another recipe.';
       } else if (errorMessage.contains('permission-denied') ||
           errorMessage.contains('PERMISSION_DENIED')) {
-        errorMessage = 'Permission denied. Ensure your client is verified and you have not exceeded AI quotas.';
+        // If we have a parsed recipe, it means the main operation succeeded but a background task failed.
+        // We should only show this error if we don't have a result yet.
+        final currentJob = state.value;
+        if (currentJob?.parsedRecipe == null) {
+          errorMessage =
+              'Permission denied. Ensure you are signed in and have sufficient quota for AI features.';
+        } else {
+          // Silent failure for background tasks if main parsing succeeded
+          if (kDebugMode) {
+            print(
+              'PARSER: Background task permission error ignored: $errorMessage',
+            );
+          }
+          return;
+        }
       }
       try {
         await service.updateJobStatus(
@@ -441,16 +529,36 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     }
   }
 
+  Future<void> deleteCache(String hash) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('parsed_cache')
+          .doc(hash)
+          .delete();
+    } catch (e) {
+      if (kDebugMode) print('RecipeParserController: Cache delete failed: $e');
+    }
+  }
+
+  Future<void> _refundCredit(AiCreditSpend? creditSpend) async {
+    await ref.read(aiCreditServiceProvider).refund(creditSpend);
+  }
+
   Future<void> reset() async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
     final currentJob = state.value;
     if (currentJob != null) {
-      await ref
-          .read(recipeImportServiceProvider)
-          .deleteJob(user.id, currentJob.id);
+      try {
+        await ref
+            .read(recipeImportServiceProvider)
+            .deleteJob(user.id, currentJob.id);
+      } catch (e) {
+        if (kDebugMode) print('RecipeParserController: Job delete failed: $e');
+      }
     }
+    state = const AsyncData(null);
   }
 
   Future<void> stop() async {
@@ -482,18 +590,24 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         if (name.trim().isEmpty) continue;
 
         final isAsNeeded = qty == 0.0;
-        final qtyLabel =
-            qty == qty.toInt() ? qty.toInt().toString() : qty.toString();
+        final qtyLabel = qty == qty.toInt()
+            ? qty.toInt().toString()
+            : qty.toString();
         final displayName = isAsNeeded ? name : '$qtyLabel $unit $name'.trim();
+        final note = _cleanNullableText(item['note']);
+        final ingredientId = _cleanNullableText(item['ingredientId']);
 
         ingredients.add(
           Ingredient(
-            id: DateTime.now().microsecondsSinceEpoch.toString() +
+            id:
+                DateTime.now().microsecondsSinceEpoch.toString() +
                 ingredients.length.toString(),
             name: name,
             displayName: displayName,
             quantity: qty,
             unit: unit,
+            note: note,
+            ingredientId: ingredientId,
           ),
         );
       }
@@ -550,17 +664,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final sourceUrl = detectedSourceUrl;
     final originalLanguage =
         result['originalLanguage']?.toString().trim().isNotEmpty == true
-            ? result['originalLanguage'].toString().trim()
-            : fallbackLanguage;
+        ? result['originalLanguage'].toString().trim()
+        : fallbackLanguage;
 
     final tags = (result['tags'] as List? ?? [])
-        .map((e) => e.toString().trim())
+        .map((e) => e.toString().trim().toLowerCase())
         .where((e) => e.isNotEmpty)
-        .map((e) {
-          var tag = e.replaceAll('-', ' ');
-          if (tag.isEmpty) return tag;
-          return tag[0].toUpperCase() + tag.substring(1);
-        })
         .toList();
 
     final mainImg = result['mainImageUrl']?.toString().trim() ?? '';
@@ -575,7 +684,14 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     ]);
 
     final finalMainImg = combined.isNotEmpty ? combined.first : null;
-    final finalImageUrls = combined.isNotEmpty ? combined.sublist(1) : <String>[];
+    final finalImageUrls = combined.isNotEmpty
+        ? combined.sublist(1)
+        : <String>[];
+    final hardware = (result['hardware'] as List? ?? [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final originRegion = _cleanNullableText(result['originRegion']);
 
     return RecipeModel(
       id: '',
@@ -595,6 +711,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       videoUrl: result['videoUrl']?.toString(),
       mainImageUrl: finalMainImg,
       thumbnailUrl: result['thumbnailUrl']?.toString(),
+      hardware: hardware,
+      originRegion: originRegion,
     );
   }
 
@@ -629,8 +747,9 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final direct = double.tryParse(trimmed);
       if (direct != null) return direct;
       // Try fraction: "1/2", "3/4", "1 1/2"
-      final fractionMatch =
-          RegExp(r'^(\d+)?\s*(\d+)/(\d+)$').firstMatch(trimmed);
+      final fractionMatch = RegExp(
+        r'^(\d+)?\s*(\d+)/(\d+)$',
+      ).firstMatch(trimmed);
       if (fractionMatch != null) {
         final whole = int.tryParse(fractionMatch.group(1) ?? '0') ?? 0;
         final num_ = int.tryParse(fractionMatch.group(2) ?? '0') ?? 0;
@@ -646,8 +765,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     if (value == null) return fallback;
     if (value is num) return value.toInt();
     if (value is String) {
-      final parsed = int.tryParse(value.trim()) ??
-          double.tryParse(value.trim())?.toInt();
+      final parsed =
+          int.tryParse(value.trim()) ?? double.tryParse(value.trim())?.toInt();
       return parsed ?? fallback;
     }
     return fallback;
@@ -663,11 +782,16 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       var normalized = url.toLowerCase().trim();
 
       // 1. YouTube specific deduplication (extract video ID)
-      final ytMatch = RegExp(r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)').firstMatch(normalized);
+      final ytMatch = RegExp(
+        r'(?:youtube\.com|img\.youtube\.com|i\.ytimg\.com)\/(?:vi|shorts)\/([^/\?]+)',
+      ).firstMatch(normalized);
       if (ytMatch != null) {
         final videoId = ytMatch.group(1);
         if (seenNormalized.contains('yt_$videoId')) {
-          if (url.contains('maxres') && !result.any((r) => r.contains('maxres') && r.contains(videoId!))) {
+          if (url.contains('maxres') &&
+              !result.any(
+                (r) => r.contains('maxres') && r.contains(videoId!),
+              )) {
             result.removeWhere((r) => r.contains(videoId!));
             result.add(url);
           }
@@ -683,13 +807,23 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       if (baseUri != null) {
         var cleanPath = baseUri.replace(queryParameters: {}).toString();
         cleanPath = cleanPath
-            .replaceAll(RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'), '')
+            .replaceAll(
+              RegExp(r'[-_](?:cropped|crop)(?:\d+x\d+)?(?=\.[a-z]{3,4}$)'),
+              '',
+            )
             .replaceAll(RegExp(r'-\d+x\d+(?=\.[a-z]{3,4}$)'), '');
 
         if (seenNormalized.contains(cleanPath)) {
-          final isCropped = url.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(url);
+          final isCropped =
+              url.toLowerCase().contains('crop') ||
+              RegExp(r'\d+x\d+').hasMatch(url);
           if (!isCropped) {
-            result.removeWhere((r) => r.toLowerCase().contains(cleanPath) || r.toLowerCase().contains('crop') || RegExp(r'\d+x\d+').hasMatch(r));
+            result.removeWhere(
+              (r) =>
+                  r.toLowerCase().contains(cleanPath) ||
+                  r.toLowerCase().contains('crop') ||
+                  RegExp(r'\d+x\d+').hasMatch(r),
+            );
             result.add(url);
           }
           continue;
@@ -701,4 +835,32 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     }
     return result;
   }
+}
+
+AiCreditAction _creditActionForSourceUrl(String? sourceUrl) {
+  if (sourceUrl == null) return AiCreditAction.recipeTextImport;
+  final lower = sourceUrl.toLowerCase();
+  final isVideoOrSocial =
+      lower.contains('youtube.com') ||
+      lower.contains('youtu.be') ||
+      lower.contains('tiktok.com') ||
+      lower.contains('instagram.com') ||
+      lower.contains('x.com') ||
+      lower.contains('twitter.com') ||
+      lower.contains('reddit.com') ||
+      lower.contains('facebook.com') ||
+      lower.contains('pinterest.com');
+  return isVideoOrSocial
+      ? AiCreditAction.recipeVideoImport
+      : AiCreditAction.recipeWebImport;
+}
+
+String _getAiCreditDeniedMessage(String? locale, AiCreditDenialReason? reason) {
+  final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
+  return switch (reason) {
+    AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.unauthenticated => t.notAuthenticated,
+    AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
+    _ => t.aiCreditsInsufficient,
+  };
 }
