@@ -307,6 +307,24 @@ class UnitConverter {
       return (quantity: _roundSmart(quantity), unit: unit);
     }
 
+    // Heuristic: If original unit is already a common culinary unit (tbsp, tsp, cup, pinch, etc.), 
+    // we keep it regardless of region to preserve recipe intent, unless it's a large amount better shown in kg/l.
+    final commonCulinary = [
+      'tbsp',
+      'tsp',
+      'cup',
+      'pinch',
+      'cubit',
+      'dash',
+      'handful',
+      'clove',
+      'butir',
+      'siung'
+    ];
+    if (commonCulinary.contains(u) && quantity < 10.0) {
+      return (quantity: _roundSmart(quantity), unit: unit);
+    }
+
     if (isMetric) {
       if (type == 'mass') {
         final g = convert(quantity, unit, 'g') ?? quantity;

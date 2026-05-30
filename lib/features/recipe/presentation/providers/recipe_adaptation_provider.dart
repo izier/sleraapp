@@ -122,7 +122,9 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         originalLanguage: adapted.originalLanguage,
       );
 
-      await parentDoc.update({'variations.$normalizedKey': varModel.toMap()});
+      await parentDoc.update({
+        'variations.$normalizedKey': varModel.toMap(includeSearchIndex: false),
+      });
 
       state = state.copyWith(adaptedRecipe: adapted, isAdapting: false);
     } catch (e) {

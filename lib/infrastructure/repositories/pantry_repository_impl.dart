@@ -77,7 +77,12 @@ class PantryRepositoryImpl implements PantryRepository {
   Future<void> updateLine({
     required String householdId,
     required PantryLine line,
+    DateTime? expectedLastUpdatedAt,
   }) {
-    return _remote.updateLine(householdId, line);
+    return _remote.updateLine(
+      householdId,
+      line,
+      expectedLastUpdatedAt: expectedLastUpdatedAt,
+    );
   }
 }

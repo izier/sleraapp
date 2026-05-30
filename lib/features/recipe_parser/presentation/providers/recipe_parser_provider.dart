@@ -312,12 +312,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
           if (extraction == null || !extraction.hasRecipeEvidence) {
             await _refundCredit(creditSpend);
+            final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
             await service.updateJobStatus(
               userId,
               jobId,
               RecipeImportStatus.needsMoreContent,
-              error:
-                  'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+              error: t.errorRecipeEvidenceMissing,
             );
             return;
           }
@@ -375,16 +375,16 @@ USER CONTEXT:
       }
 
       if (result['needsMoreContent'] == true) {
-        final reason =
-            result['reason']?.toString() ??
-            'Link currently unavailable for parsing.';
+        final reason = result['reason']?.toString();
+        final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
+        final fallback = t.errorLinkUnavailable;
 
         await _refundCredit(creditSpend);
         await service.updateJobStatus(
           userId,
           jobId,
           RecipeImportStatus.needsMoreContent,
-          error: reason,
+          error: reason ?? fallback,
         );
         return;
       }
@@ -398,12 +398,12 @@ USER CONTEXT:
 
       if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
         await _refundCredit(creditSpend);
+        final t = locale == 'id' ? AppLocalizationsId() : AppLocalizationsEn();
         await service.updateJobStatus(
           userId,
           jobId,
           RecipeImportStatus.error,
-          error:
-              'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.',
+          error: t.errorNoRecipeContent,
         );
         return;
       }
@@ -414,10 +414,10 @@ USER CONTEXT:
         description: recipe.description,
         ingredients: recipe.ingredients,
         steps: recipe.steps,
-        authorId: 'community_contributed', // ✅ System ID for imported recipes
+        authorId: userId, // ✅ User UID for imported recipes (Security Rule Alignment)
         createdAt: recipe.createdAt,
         servings: recipe.servings,
-        sourceType: recipe.sourceType,
+        sourceType: 'imported', // ✅ Explicitly marked as imported
         sourceUrl: recipe.sourceUrl,
         sourceAuthor: recipe.sourceAuthor,
         originalLanguage: recipe.originalLanguage,
@@ -462,7 +462,7 @@ USER CONTEXT:
             .collection('parsed_cache')
             .doc(inputHash)
             .set(
-              model.toMap()
+              model.toMap(includeSearchIndex: false)
                 ..remove('createdAt')
                 ..remove('authorId')
                 ..remove('id'),

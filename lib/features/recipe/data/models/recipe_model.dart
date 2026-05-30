@@ -5,6 +5,7 @@ import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
 import 'ingredient_model.dart';
+import 'recipe_search_index.dart';
 import 'step_model.dart';
 
 class RecipeModel extends Recipe {
@@ -32,12 +33,49 @@ class RecipeModel extends Recipe {
     super.originRegion,
     super.likesCount = 0,
     super.commentsCount = 0,
+    super.savesCount = 0,
+    super.plansCount = 0,
     super.isLikedByMe = false,
     super.isSavedByMe = false,
     super.isPlanned = false,
     super.translations = const {},
     super.variations = const {},
   });
+
+  factory RecipeModel.fromRecipe(Recipe recipe) {
+    return RecipeModel(
+      id: recipe.id,
+      title: recipe.title,
+      description: recipe.description,
+      ingredients: recipe.ingredients,
+      steps: recipe.steps,
+      authorId: recipe.authorId,
+      createdAt: recipe.createdAt,
+      servings: recipe.servings,
+      sourceType: recipe.sourceType,
+      sourceUrl: recipe.sourceUrl,
+      sourceAuthor: recipe.sourceAuthor,
+      originalLanguage: recipe.originalLanguage,
+      tags: recipe.tags,
+      imageUrls: recipe.imageUrls,
+      videoUrl: recipe.videoUrl,
+      mainImageUrl: recipe.mainImageUrl,
+      thumbnailUrl: recipe.thumbnailUrl,
+      notes: recipe.notes,
+      portionSize: recipe.portionSize,
+      hardware: recipe.hardware,
+      originRegion: recipe.originRegion,
+      likesCount: recipe.likesCount,
+      commentsCount: recipe.commentsCount,
+      savesCount: recipe.savesCount,
+      plansCount: recipe.plansCount,
+      isLikedByMe: recipe.isLikedByMe,
+      isSavedByMe: recipe.isSavedByMe,
+      isPlanned: recipe.isPlanned,
+      translations: recipe.translations,
+      variations: recipe.variations,
+    );
+  }
 
   factory RecipeModel.fromMap(
     String id,
@@ -94,6 +132,8 @@ class RecipeModel extends Recipe {
       originRegion: map['originRegion']?.toString(),
       likesCount: NumberUtils.safeParseInt(map['likesCount']),
       commentsCount: NumberUtils.safeParseInt(map['commentsCount']),
+      savesCount: NumberUtils.safeParseInt(map['savesCount']),
+      plansCount: NumberUtils.safeParseInt(map['plansCount']),
       isLikedByMe: currentUserId != null && likes[currentUserId] == true,
       isSavedByMe: currentUserId != null && saves[currentUserId] == true,
       isPlanned: currentUserId != null && plans[currentUserId] == true,
@@ -111,7 +151,7 @@ class RecipeModel extends Recipe {
     );
   }
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap({bool includeSearchIndex = true}) {
     return {
       'title': title,
       'description': description,
@@ -134,32 +174,20 @@ class RecipeModel extends Recipe {
       'hardware': hardware,
       'originRegion': originRegion,
       'translations': translations,
+      // Exclusion of social counts for client writes as they are backend managed
+      // 'likesCount': likesCount,
+      // 'commentsCount': commentsCount,
+      // 'savesCount': savesCount,
+      // 'plansCount': plansCount,
       'variations': variations.map((key, value) {
-        if (value is RecipeModel) return MapEntry(key, value.toMap());
-        // Fallback for generic Recipe entity if it's not a model
-        return MapEntry(key, {
-          'title': value.title,
-          'description': value.description,
-          'ingredients': value.ingredients.map(_ingredientToMap).toList(),
-          'steps': value.steps.map(_stepToMap).toList(),
-          'authorId': value.authorId,
-          'createdAt': Timestamp.fromDate(value.createdAt),
-          'servings': value.servings,
-          'sourceType': value.sourceType,
-          'sourceUrl': value.sourceUrl,
-          'sourceAuthor': value.sourceAuthor,
-          'originalLanguage': value.originalLanguage,
-          'tags': value.tags,
-          'imageUrls': value.imageUrls,
-          'videoUrl': value.videoUrl,
-          'mainImageUrl': value.mainImageUrl,
-          'thumbnailUrl': value.thumbnailUrl,
-          'notes': value.notes,
-          'portionSize': value.portionSize,
-          'hardware': value.hardware,
-          'originRegion': value.originRegion,
-        });
+        return MapEntry(
+          key,
+          RecipeModel.fromRecipe(value).toMap(
+            includeSearchIndex: includeSearchIndex,
+          ),
+        );
       }),
+      if (includeSearchIndex) ...RecipeSearchIndex.fieldsFor(this),
     };
   }
 

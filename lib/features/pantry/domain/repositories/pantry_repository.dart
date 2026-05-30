@@ -30,5 +30,6 @@ abstract class PantryRepository {
   Future<void> updateLine({
     required String householdId,
     required PantryLine line,
+    DateTime? expectedLastUpdatedAt,
   });
 }

@@ -13,6 +13,7 @@ import '../../../../shared/widgets/inputs/amount_adjuster.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/widgets/rating_sheet.dart';
 import '../providers/cooking_provider.dart';
+import '../widgets/deduction_review_sheet.dart';
 import '../widgets/timer_widget.dart';
 
 class CookingPage extends ConsumerStatefulWidget {
@@ -342,10 +343,25 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               } else {
                                 final recipeId = widget.recipe.id;
                                 final recipeTitle = widget.recipe.title;
+                                final approvedAdjustments =
+                                    await DeductionReviewSheet.show(
+                                      context,
+                                      session.recipe,
+                                      {
+                                        ...session.checkedIngredients,
+                                        ...session.adjustedQuantities.keys,
+                                      },
+                                      session.adjustedQuantities,
+                                    );
 
-                                await ref
+                                if (approvedAdjustments == null) return;
+
+                                final completion = await ref
                                     .read(cookingProvider.notifier)
-                                    .finishCooking(recipeId);
+                                    .finishCooking(
+                                      recipeId,
+                                      adjustments: approvedAdjustments,
+                                    );
 
                                 if (context.mounted) {
                                   router.pop();
@@ -353,11 +369,36 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                   messenger.showSnackBar(
                                     SnackBar(
                                       content: Text(t.cookingFinished),
-                                      action: SnackBarAction(
-                                        label: t.tapToView,
-                                        onPressed: () =>
-                                            router.go(RouteNames.activity),
-                                      ),
+                                      action: completion?.pantryChanged == true
+                                          ? SnackBarAction(
+                                              label: t.undo,
+                                              onPressed: () async {
+                                                final restored = await ref
+                                                    .read(
+                                                      cookingProvider.notifier,
+                                                    )
+                                                    .undoPantryDeductions(
+                                                      completion!.historyId,
+                                                    );
+                                                if (!restored ||
+                                                    !messenger.mounted) {
+                                                  return;
+                                                }
+                                                messenger.showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      t.pantryChangesRestored,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          : SnackBarAction(
+                                              label: t.tapToView,
+                                              onPressed: () => router.go(
+                                                RouteNames.activity,
+                                              ),
+                                            ),
                                     ),
                                   );
                                   // Show rating sheet after a small delay
@@ -410,7 +451,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     ),
                   ),
                   child: Material(
-                    color: theme.colorScheme.surfaceContainerHighest,
+                    color: theme.colorScheme.surface,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(AppRadius.xxl),
                     ),

@@ -21,6 +21,7 @@ import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/confidence_level.dart';
 import '../../domain/entities/pantry_item.dart';
 import '../../domain/entities/pantry_line.dart';
+import '../../domain/entities/pantry_write_exception.dart';
 import '../../domain/extensions/pantry_item_ui.dart';
 import '../../domain/mappers/pantry_line_ui_mapper.dart';
 import '../../../../shared/widgets/list_items/probabilistic_pantry_tile.dart';
@@ -238,6 +239,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     );
 
     if (data == null) return;
+    if (!context.mounted) return;
 
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
@@ -257,9 +259,22 @@ class PantryListContent extends ConsumerStatefulWidget {
       lastUpdatedAt: DateTime.now(),
     );
 
-    await ref
-        .read(pantryRepositoryProvider)
-        .updateLine(householdId: user.currentHouseholdId!, line: updated);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(pantryRepositoryProvider)
+          .updateLine(
+            householdId: user.currentHouseholdId!,
+            line: updated,
+            expectedLastUpdatedAt: line.lastUpdatedAt,
+          );
+    } on PantryWriteConflictException {
+      messenger.showSnackBar(SnackBar(content: Text(t.pantryUpdateConflict)));
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
+    }
   }
 }
 

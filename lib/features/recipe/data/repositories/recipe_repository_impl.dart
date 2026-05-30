@@ -9,53 +9,13 @@ class RecipeRepositoryImpl implements RecipeRepository {
 
   @override
   Future<String> createRecipe(Recipe recipe) async {
-    final model = RecipeModel(
-      id: recipe.id,
-      title: recipe.title,
-      description: recipe.description,
-      ingredients: recipe.ingredients,
-      steps: recipe.steps,
-      authorId: recipe.authorId,
-      createdAt: recipe.createdAt,
-      servings: recipe.servings,
-      sourceType: recipe.sourceType,
-      sourceUrl: recipe.sourceUrl,
-      sourceAuthor: recipe.sourceAuthor,
-      originalLanguage: recipe.originalLanguage,
-      tags: recipe.tags,
-      imageUrls: recipe.imageUrls,
-      videoUrl: recipe.videoUrl,
-      mainImageUrl: recipe.mainImageUrl,
-      thumbnailUrl: recipe.thumbnailUrl,
-    );
-
-    final id = await remote.createRecipe(model);
+    final id = await remote.createRecipe(RecipeModel.fromRecipe(recipe));
     return id;
   }
 
   @override
   Future<void> updateRecipe(Recipe recipe) async {
-    final model = RecipeModel(
-      id: recipe.id,
-      title: recipe.title,
-      description: recipe.description,
-      ingredients: recipe.ingredients,
-      steps: recipe.steps,
-      authorId: recipe.authorId,
-      createdAt: recipe.createdAt,
-      servings: recipe.servings,
-      sourceType: recipe.sourceType,
-      sourceUrl: recipe.sourceUrl,
-      sourceAuthor: recipe.sourceAuthor,
-      originalLanguage: recipe.originalLanguage,
-      tags: recipe.tags,
-      imageUrls: recipe.imageUrls,
-      videoUrl: recipe.videoUrl,
-      mainImageUrl: recipe.mainImageUrl,
-      thumbnailUrl: recipe.thumbnailUrl,
-    );
-
-    await remote.updateRecipe(model);
+    await remote.updateRecipe(RecipeModel.fromRecipe(recipe));
   }
 
   @override

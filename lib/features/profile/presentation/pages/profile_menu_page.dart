@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../widgets/account_insights_cards.dart';
 
 class ProfileMenuPage extends ConsumerWidget {
   const ProfileMenuPage({super.key});
@@ -66,6 +67,10 @@ class ProfileMenuPage extends ConsumerWidget {
                     subtitle: Text(t.profile),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                const AiCreditMeterCard(),
+                const SizedBox(height: AppSpacing.md),
+                const RewardSummaryCard(),
                 const SizedBox(height: AppSpacing.md),
                 Material(
                   color: appTheme.cardColor,

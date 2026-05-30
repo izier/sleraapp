@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/constants/firestore_constants.dart';
 import '../../../../features/pantry/domain/entities/pantry_event_types.dart';
 import '../../../../features/pantry/domain/entities/pantry_line.dart';
+import '../../../../features/pantry/domain/entities/pantry_write_exception.dart';
 import '../../../../features/pantry/domain/services/pantry_ingredient.dart';
 import '../../../../features/pantry/domain/services/pantry_projection_service.dart';
 import '../../../../features/pantry/domain/services/pantry_quick_parser.dart';
@@ -113,21 +114,7 @@ class PantryRemoteDataSource {
       }
     }
 
-    final existing = await fetchLine(activeHouseholdId, ingredientId);
-
-    var line = _projection.mergeSmartParseAdd(
-      householdId: activeHouseholdId,
-      draft: draft,
-      existing: existing,
-      now: now,
-    );
-
     if (price != null) {
-      line = line.copyWith(
-        lastPurchasePrice: price,
-        currency: currency ?? 'IDR',
-      );
-
       // 2. Dynamically populate this purchase price in global community /ingredient_prices
       unawaited(() async {
         try {
@@ -168,31 +155,50 @@ class PantryRemoteDataSource {
 
     final clientEventId = _uuid.v4();
     final eventRef = _events(activeHouseholdId).doc(clientEventId);
+    final lineRef = _lines(activeHouseholdId).doc(ingredientId);
 
-    final batch = _firestore.batch();
-    batch.set(eventRef, {
-      'type': PantryEventTypes.itemAddedSmartParse,
-      'schemaVersion': 1,
-      'actorUserId': actorUserId,
-      'clientEventId': clientEventId,
-      'createdAt': FieldValue.serverTimestamp(),
-      'processingState': 'processed',
-      'payload': {
-        'displayName': draft.name,
-        'ingredientId': ingredientId,
-        'amount': draft.amount,
-        'unit': draft.unit,
-        'parserConfidence': draft.confidence.name,
-      },
-    }, SetOptions(merge: false));
+    await _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(lineRef);
+      final existing = snapshot.exists
+          ? PantryLineFirestoreMapper.fromDoc(snapshot)
+          : null;
 
-    batch.set(
-      _lines(activeHouseholdId).doc(ingredientId),
-      PantryLineFirestoreMapper.toFirestore(line),
-      SetOptions(merge: false),
-    );
+      var line = _projection.mergeSmartParseAdd(
+        householdId: activeHouseholdId,
+        draft: draft,
+        existing: existing,
+        now: now,
+      );
 
-    await batch.commit();
+      if (price != null) {
+        line = line.copyWith(
+          lastPurchasePrice: price,
+          currency: currency ?? 'IDR',
+        );
+      }
+
+      transaction.set(eventRef, {
+        'type': PantryEventTypes.itemAddedSmartParse,
+        'schemaVersion': 1,
+        'actorUserId': actorUserId,
+        'clientEventId': clientEventId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'processingState': 'processed',
+        'payload': {
+          'displayName': draft.name,
+          'ingredientId': ingredientId,
+          'amount': draft.amount,
+          'unit': draft.unit,
+          'parserConfidence': draft.confidence.name,
+        },
+      }, SetOptions(merge: false));
+
+      transaction.set(
+        lineRef,
+        PantryLineFirestoreMapper.toFirestore(line),
+        SetOptions(merge: false),
+      );
+    });
   }
 
   Future<void> appendConfirmInStock({
@@ -200,32 +206,37 @@ class PantryRemoteDataSource {
     required String actorUserId,
     required String lineId,
   }) async {
-    final existing = await fetchLine(householdId, lineId);
-    if (existing == null) return;
-
     final now = DateTime.now();
-    final line = _projection.applyConfirmInStock(existing: existing, now: now);
     final clientEventId = _uuid.v4();
     final eventRef = _events(householdId).doc(clientEventId);
+    final lineRef = _lines(householdId).doc(lineId);
 
-    final batch = _firestore.batch();
-    batch.set(eventRef, {
-      'type': PantryEventTypes.lineConfirmed,
-      'schemaVersion': 1,
-      'actorUserId': actorUserId,
-      'clientEventId': clientEventId,
-      'createdAt': FieldValue.serverTimestamp(),
-      'processingState': 'processed',
-      'payload': {'lineId': lineId},
-    }, SetOptions(merge: false));
+    await _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(lineRef);
+      if (!snapshot.exists) return;
 
-    batch.set(
-      _lines(householdId).doc(lineId),
-      PantryLineFirestoreMapper.toFirestore(line),
-      SetOptions(merge: true),
-    );
+      final existing = PantryLineFirestoreMapper.fromDoc(snapshot);
+      final line = _projection.applyConfirmInStock(
+        existing: existing,
+        now: now,
+      );
 
-    await batch.commit();
+      transaction.set(eventRef, {
+        'type': PantryEventTypes.lineConfirmed,
+        'schemaVersion': 1,
+        'actorUserId': actorUserId,
+        'clientEventId': clientEventId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'processingState': 'processed',
+        'payload': {'lineId': lineId},
+      }, SetOptions(merge: false));
+
+      transaction.set(
+        lineRef,
+        PantryLineFirestoreMapper.toFirestore(line),
+        SetOptions(merge: true),
+      );
+    });
   }
 
   Future<void> deleteLine(String householdId, String lineId) async {
@@ -236,17 +247,41 @@ class PantryRemoteDataSource {
     }
   }
 
-  Future<void> updateLine(String householdId, PantryLine line) async {
+  Future<void> updateLine(
+    String householdId,
+    PantryLine line, {
+    DateTime? expectedLastUpdatedAt,
+  }) async {
     try {
-      await _lines(householdId)
-          .doc(line.id)
-          .set(
-            PantryLineFirestoreMapper.toFirestore(line),
-            SetOptions(merge: true),
-          );
+      final lineRef = _lines(householdId).doc(line.id);
+      await _firestore.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(lineRef);
+        if (!snapshot.exists) {
+          throw const PantryWriteConflictException();
+        }
+
+        if (expectedLastUpdatedAt != null) {
+          final current = PantryLineFirestoreMapper.fromDoc(snapshot);
+          if (!_sameInstant(current.lastUpdatedAt, expectedLastUpdatedAt)) {
+            throw const PantryWriteConflictException();
+          }
+        }
+
+        transaction.set(
+          lineRef,
+          PantryLineFirestoreMapper.toFirestore(line),
+          SetOptions(merge: true),
+        );
+      });
+    } on PantryWriteConflictException {
+      rethrow;
     } catch (e) {
       throw Exception('Failed to update pantry item: ${e.toString()}');
     }
+  }
+
+  bool _sameInstant(DateTime a, DateTime b) {
+    return a.toUtc().millisecondsSinceEpoch == b.toUtc().millisecondsSinceEpoch;
   }
 
   /// Legacy path used by older app versions (`pantry/{userId}/items`).

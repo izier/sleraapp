@@ -180,7 +180,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 parserState.when(
                   data: (job) => job != null && job.isBusy
                       ? IconButton(
-                          tooltip: 'Parsing in background...',
+                          tooltip: t.parsingInBackground,
                           onPressed: () => RecipeImportSheet.show(context),
                           icon: const AppleLoadingIndicator(
                             size: 20,

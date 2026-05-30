@@ -33,7 +33,7 @@ class Ingredient {
 
     String? formattedQty;
     if (displayQty > 0.0) {
-      formattedQty = _formatQuantity(displayQty);
+      formattedQty = formatQuantity(displayQty, displayUnit);
     }
 
     if (displayUnit == 'secukupnya' ||
@@ -46,7 +46,10 @@ class Ingredient {
     if (formattedQty != null && formattedQty.isNotEmpty) {
       parts.add(formattedQty);
     }
-    if (displayUnit.isNotEmpty && displayUnit != 'unit') {
+    // Only add unit if it's not empty and not 'unit' AND not already included in formattedQty
+    if (displayUnit.isNotEmpty &&
+        displayUnit != 'unit' &&
+        !(formattedQty?.contains(displayUnit) ?? false)) {
       parts.add(displayUnit);
     }
     if (formattedName.isNotEmpty) {
@@ -60,29 +63,43 @@ class Ingredient {
   String get formattedDisplayName =>
       localizedDisplayName(true); // Default to metric
 
-  static String _formatQuantity(double value) {
+  static String formatQuantity(double value, String unit) {
     if (value <= 0) return '';
-    if (value == value.toInt()) return value.toInt().toString();
+    if (value == value.toInt()) return '${value.toInt().toString()} $unit'.trim();
 
     final fraction = value - value.toInt();
     final whole = value.toInt();
     final wholeStr = whole == 0 ? '' : '$whole ';
 
+    String? fractionStr;
     // Common vulgar fractions with small epsilon for float precision
-    if ((fraction - 0.5).abs() < 0.001) return '${wholeStr}1/2';
-    if ((fraction - 0.25).abs() < 0.001) return '${wholeStr}1/4';
-    if ((fraction - 0.75).abs() < 0.001) return '${wholeStr}3/4';
-    if ((fraction - 0.333).abs() < 0.005) return '${wholeStr}1/3';
-    if ((fraction - 0.666).abs() < 0.005) return '${wholeStr}2/3';
-    if ((fraction - 0.125).abs() < 0.001) return '${wholeStr}1/8';
-    if ((fraction - 0.375).abs() < 0.001) return '${wholeStr}3/8';
-    if ((fraction - 0.625).abs() < 0.001) return '${wholeStr}5/8';
-    if ((fraction - 0.875).abs() < 0.001) return '${wholeStr}7/8';
+    if ((fraction - 0.5).abs() < 0.001) {
+      fractionStr = '${wholeStr}1/2';
+    } else if ((fraction - 0.25).abs() < 0.001) {
+      fractionStr = '${wholeStr}1/4';
+    } else if ((fraction - 0.75).abs() < 0.001) {
+      fractionStr = '${wholeStr}3/4';
+    } else if ((fraction - 0.333).abs() < 0.01) {
+      fractionStr = '${wholeStr}1/3';
+    } else if ((fraction - 0.666).abs() < 0.01) {
+      fractionStr = '${wholeStr}2/3';
+    } else if ((fraction - 0.125).abs() < 0.001) {
+      fractionStr = '${wholeStr}1/8';
+    } else if ((fraction - 0.375).abs() < 0.001) {
+      fractionStr = '${wholeStr}3/8';
+    } else if ((fraction - 0.625).abs() < 0.001) {
+      fractionStr = '${wholeStr}5/8';
+    } else if ((fraction - 0.875).abs() < 0.001) {
+      fractionStr = '${wholeStr}7/8';
+    }
+
+    if (fractionStr != null) {
+      return '$fractionStr $unit'.trim();
+    }
 
     final str = value.toStringAsFixed(2);
-    if (str.endsWith('.00')) return value.toInt().toString();
-    if (str.endsWith('0')) return value.toStringAsFixed(1);
-    return str;
+    if (str.endsWith('.00')) return '${value.toInt().toString()} $unit'.trim();
+    return '$str $unit'.trim();
   }
 
   Ingredient copyWith({

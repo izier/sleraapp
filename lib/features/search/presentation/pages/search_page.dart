@@ -17,12 +17,24 @@ import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/models/recipe_search_index.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart'
     show socialActionsProvider;
+
+const _recipePageSize = 20;
+const _searchTagFilters = [
+  'Budget',
+  'Quick',
+  'Easy',
+  'Healthy',
+  'Vegan',
+  'Halal',
+];
 
 /// Centers empty/error messaging and keeps line length readable on wide layouts.
 Widget _searchMessageShell({required Widget child}) {
@@ -80,9 +92,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
           _selectedTags.add(tag);
         });
       }
+      _loadMoreRecipes(clear: true);
     });
-
-    _loadMoreRecipes();
   }
 
   @override
@@ -125,16 +136,19 @@ class _SearchPageState extends ConsumerState<SearchPage>
       _recipeError = null;
     });
     try {
-      var q = FirebaseFirestore.instance
-          .collection('recipes')
-          .orderBy('createdAt', descending: true);
-
-      q = q.limit(20); // Increased batch size for better local filtering
+      var q = _buildRecipeQuery().limit(_recipePageSize);
 
       final last = _lastRecipeDoc;
       if (last != null) q = q.startAfterDocument(last);
 
-      final snapshot = await q.get();
+      var snapshot = await q.get();
+      if (clear && snapshot.docs.isEmpty && _hasServerFilters) {
+        snapshot = await FirebaseFirestore.instance
+            .collection('recipes')
+            .orderBy('createdAt', descending: true)
+            .limit(_recipePageSize)
+            .get();
+      }
       final user = ref.read(authStateProvider).value;
       final batch = snapshot.docs
           .map(
@@ -152,7 +166,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
         _lastRecipeDoc = snapshot.docs.isEmpty
             ? _lastRecipeDoc
             : snapshot.docs.last;
-        _recipeHasMore = snapshot.docs.length == 12;
+        _recipeHasMore = snapshot.docs.length == _recipePageSize;
       });
     } catch (e) {
       if (e is FirebaseException && e.code == 'failed-precondition') {
@@ -169,7 +183,33 @@ class _SearchPageState extends ConsumerState<SearchPage>
     }
   }
 
-  List<Recipe> get _filteredRecipes {
+  bool get _hasServerFilters {
+    return _query.trim().isNotEmpty || _selectedTags.isNotEmpty;
+  }
+
+  Query<Map<String, dynamic>> _buildRecipeQuery() {
+    final tokens = RecipeSearchIndex.queryTokens(_query);
+    final selectedTagSlugs = _selectedTags
+        .map(RecipeSearchIndex.slug)
+        .where((slug) => slug.isNotEmpty)
+        .take(10)
+        .toList();
+
+    var q = FirebaseFirestore.instance.collection('recipes');
+    if (tokens.isNotEmpty) {
+      return q
+          .where('searchTokens', arrayContainsAny: tokens)
+          .orderBy('createdAt', descending: true);
+    }
+    if (selectedTagSlugs.isNotEmpty) {
+      return q
+          .where('tagSlugs', arrayContainsAny: selectedTagSlugs)
+          .orderBy('createdAt', descending: true);
+    }
+    return q.orderBy('createdAt', descending: true);
+  }
+
+  List<Recipe> _filteredRecipes(UserPersonalization personalization) {
     final q = _query.trim().toLowerCase();
 
     var filtered = _recipes.where((recipe) {
@@ -198,11 +238,51 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
     if (_sortBy == 'popular') {
       filtered.sort((a, b) => b.likesCount.compareTo(a.likesCount));
+    } else if (q.isNotEmpty ||
+        personalization.cuisinePreferences.isNotEmpty ||
+        personalization.dietaryPreferences.isNotEmpty) {
+      filtered.sort((a, b) {
+        final score = _recipeScore(b, q, personalization).compareTo(
+          _recipeScore(a, q, personalization),
+        );
+        if (score != 0) return score;
+        return b.createdAt.compareTo(a.createdAt);
+      });
     } else {
       filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     }
 
     return filtered;
+  }
+
+  double _recipeScore(
+    Recipe recipe,
+    String query,
+    UserPersonalization personalization,
+  ) {
+    var score = 0.0;
+    final title = recipe.title.toLowerCase();
+    final description = recipe.description.toLowerCase();
+    final tags = recipe.tags.join(' ').toLowerCase();
+    final ingredients = recipe.ingredients
+        .map((ingredient) => ingredient.name.toLowerCase())
+        .join(' ');
+    final haystack = '$title $description $tags $ingredients';
+
+    if (query.isNotEmpty) {
+      if (title.contains(query)) score += 10;
+      if (tags.contains(query)) score += 5;
+      if (description.contains(query)) score += 3;
+      if (ingredients.contains(query)) score += 2;
+    }
+
+    for (final cuisine in personalization.cuisinePreferences) {
+      if (haystack.contains(cuisine.toLowerCase())) score += 4;
+    }
+    for (final diet in personalization.dietaryPreferences) {
+      if (haystack.contains(diet.toLowerCase())) score += 2;
+    }
+    return score;
   }
 
   List<UserProfile> _filteredUsers(List<UserProfile> profiles) {
@@ -220,6 +300,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final profilesAsync = ref.watch(userProfilesProvider);
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
 
     return Scaffold(
       body: NestedScrollView(
@@ -254,6 +337,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           _query = '';
                           _isDebouncing = false;
                         });
+                        _loadMoreRecipes(clear: true);
                         return;
                       }
                       setState(() => _isDebouncing = true);
@@ -296,6 +380,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                               _query = '';
                               _isDebouncing = false;
                             });
+                            _loadMoreRecipes(clear: true);
                           },
                           icon: Icon(
                             CupertinoIcons.xmark_circle_fill,
@@ -310,38 +395,35 @@ class _SearchPageState extends ConsumerState<SearchPage>
                     child: Row(
                       children: [
                         FilterChip(
-                          label: const Text('Newest'),
+                          label: Text(t.newest),
                           selected: _sortBy == 'newest',
                           onSelected: (v) => setState(() => _sortBy = 'newest'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         FilterChip(
-                          label: const Text('Popular'),
+                          label: Text(t.popular),
                           selected: _sortBy == 'popular',
                           onSelected: (v) =>
                               setState(() => _sortBy = 'popular'),
                         ),
                         const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
                           child: SizedBox(
                             height: 24,
                             child: VerticalDivider(width: 1),
                           ),
                         ),
-                        ...[
-                          'Budget',
-                          'Quick',
-                          'Easy',
-                          'Healthy',
-                          'Vegan',
-                          'Halal',
-                        ].map((tag) {
+                        ..._searchTagFilters.map((tag) {
                           final label = TagTranslator.translate(
                             tag,
                             Localizations.localeOf(context).languageCode,
                           );
                           return Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.sm,
+                            ),
                             child: FilterChip(
                               label: Text(label),
                               selected: _selectedTags.contains(tag),
@@ -353,6 +435,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                                     _selectedTags.remove(tag);
                                   }
                                 });
+                                _loadMoreRecipes(clear: true);
                               },
                             ),
                           );
@@ -380,9 +463,10 @@ class _SearchPageState extends ConsumerState<SearchPage>
           children: [
             _RecipesTabBody(
               query: _query,
-              recipes: _filteredRecipes,
+              recipes: _filteredRecipes(personalization),
               isLoading: _recipeLoading,
               error: _recipeError,
+              errorMessage: _recipeErrorMessage(t, _recipeError),
               hasBaseList: _recipes.isNotEmpty,
               onRetry: _loadMoreRecipes,
               scrollController: _recipeScrollController,
@@ -484,6 +568,7 @@ class _RecipesTabBody extends StatelessWidget {
     required this.recipes,
     required this.isLoading,
     required this.error,
+    required this.errorMessage,
     required this.hasBaseList,
     required this.onRetry,
     required this.scrollController,
@@ -495,6 +580,7 @@ class _RecipesTabBody extends StatelessWidget {
   final List<Recipe> recipes;
   final bool isLoading;
   final Object? error;
+  final String? errorMessage;
   final bool hasBaseList;
   final VoidCallback onRetry;
   final ScrollController scrollController;
@@ -518,6 +604,7 @@ class _RecipesTabBody extends StatelessWidget {
       return _searchMessageShell(
         child: AppEmptyState.error(
           title: t.couldNotLoadRecipes,
+          message: errorMessage,
           action: OutlinedButton(onPressed: onRetry, child: Text(t.tryAgain)),
         ),
       );
@@ -533,6 +620,8 @@ class _RecipesTabBody extends StatelessWidget {
       );
     }
 
+    final showInlineError = error != null && hasBaseList && !isLoading;
+
     return ListView.separated(
       controller: scrollController,
       physics: const BouncingScrollPhysics(),
@@ -542,10 +631,21 @@ class _RecipesTabBody extends StatelessWidget {
         AppSpacing.groupedPadding,
         AppSpacing.huge + MediaQuery.of(context).padding.bottom,
       ),
-      itemCount: recipes.length + (isLoading ? 1 : 0),
+      itemCount:
+          recipes.length + (isLoading ? 1 : 0) + (showInlineError ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         if (index >= recipes.length) {
+          if (showInlineError) {
+            return AppEmptyState.error(
+              title: t.searchPartialFailureTitle,
+              message: errorMessage ?? t.searchPartialFailureMessage,
+              action: OutlinedButton(
+                onPressed: onRetry,
+                child: Text(t.tryAgain),
+              ),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: AppleLoadingOverlay(message: t.loadingRecipes),
@@ -561,6 +661,19 @@ class _RecipesTabBody extends StatelessWidget {
       },
     );
   }
+}
+
+String? _recipeErrorMessage(AppLocalizations t, Object? error) {
+  if (error == null) return null;
+  if (error is FirebaseException) {
+    return switch (error.code) {
+      'permission-denied' => t.searchPermissionDenied,
+      'unavailable' => t.searchOfflineMessage,
+      'failed-precondition' => t.searchIndexPreparing,
+      _ => t.searchPartialFailureMessage,
+    };
+  }
+  return t.searchPartialFailureMessage;
 }
 
 class _RecipeQuickMenu extends ConsumerWidget {
@@ -652,7 +765,9 @@ class _SearchUserTile extends ConsumerWidget {
                 .watch(followersCountProvider(profile.id))
                 .when(
                   data: (followerCount) => Text(
-                    '• $followerCount ${t.statFollowers}',
+                    followerCount == 1
+                        ? t.followerCountOne
+                        : t.followerCountOther(followerCount),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.primary,
                     ),

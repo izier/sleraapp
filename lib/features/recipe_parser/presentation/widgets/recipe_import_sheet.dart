@@ -202,13 +202,12 @@ class _ImportStatus extends StatelessWidget {
     }
 
     if (job!.reusedExistingRecipe) {
-      return Text(
-        t.existingRecipeFound,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
-      );
+      // Auto-open reused recipes
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.of(context).pop();
+        GoRouter.of(context).push(RouteNames.recipeDetailPath(job!.parsedRecipe!.id));
+      });
+      return const SizedBox.shrink();
     }
 
     return const SizedBox.shrink();

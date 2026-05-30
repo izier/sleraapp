@@ -28,6 +28,8 @@ class Recipe {
     this.originRegion,
     this.likesCount = 0,
     this.commentsCount = 0,
+    this.savesCount = 0,
+    this.plansCount = 0,
     this.isLikedByMe = false,
     this.isSavedByMe = false,
     this.isPlanned = false,
@@ -58,6 +60,8 @@ class Recipe {
   final String? originRegion;
   final int likesCount;
   final int commentsCount;
+  final int savesCount;
+  final int plansCount;
   final bool isLikedByMe;
   final bool isSavedByMe;
   final bool isPlanned;
@@ -88,6 +92,8 @@ class Recipe {
     String? originRegion,
     int? likesCount,
     int? commentsCount,
+    int? savesCount,
+    int? plansCount,
     bool? isLikedByMe,
     bool? isSavedByMe,
     bool? isPlanned,
@@ -118,6 +124,8 @@ class Recipe {
       originRegion: originRegion ?? this.originRegion,
       likesCount: likesCount ?? this.likesCount,
       commentsCount: commentsCount ?? this.commentsCount,
+      savesCount: savesCount ?? this.savesCount,
+      plansCount: plansCount ?? this.plansCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,
       isSavedByMe: isSavedByMe ?? this.isSavedByMe,
       isPlanned: isPlanned ?? this.isPlanned,

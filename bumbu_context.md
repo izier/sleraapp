@@ -812,3 +812,107 @@ Remaining risks / next improvements:
 * The current credit ledger uses UTC month/day reset boundaries. A later UX pass should explain reset timing or localize reset windows by account region.
 * The app still needs the Phase 5 credit meter and rewards surface so users can see remaining monthly credits, pending points, accepted points, rejected submissions, and redemption options.
 * The active Firebase AI template must be updated outside the repo to match the changed `recipe-price-estimator.txt` prompt if the console template is not automatically synced.
+
+# 21. Phase 4 Development Progress - May 30 2026
+
+Phase 4 is implemented and deployed for the core pantry, shopping, cooking, and household reliability paths.
+
+Completed work:
+
+1. Cooking completion now shows `DeductionReviewSheet` before pantry inventory changes. Users can approve, edit ingredient amounts, or skip pantry updates entirely.
+2. Cooking pantry deductions now run inside a Firestore transaction and recalculate against the latest pantry document state, so two devices do not overwrite each other's quantities during recipe completion.
+3. Cooking history now stores pantry deduction snapshots, and the finish snackbar offers an undo action that restores the previous pantry line documents when a deduction was applied.
+4. `CookingState.copyWith()` can now clear `activeRecipeId`, fixing stale active sessions when the last cooking session finishes or is cancelled.
+5. `StepTimer.copyWith()` can now clear `startTime` and `remainingAtStart`, fixing timer reset and pause states that previously kept stale nullable values.
+6. Pantry quick-add merges, confirm-in-stock writes, and manual pantry edits now use Firestore transactions. Manual pantry edits detect stale `lastUpdatedAt` values and show a localized conflict message instead of silently overwriting newer changes.
+7. Shopping list mutations now use transaction-protected reads and writes for add, merge, recipe missing-ingredient generation, toggle, edit, delete, seed essentials, and clear-bought flows. The current array document model remains, but updates are now conflict-retried by Firestore.
+8. Shopping conflict UX now maps transaction conflicts to a localized "changed on another device" message.
+9. Household member limits now follow the Free/Plus/Pro entitlement model locally, in Firestore rules, and in deployed backend functions: Free up to 1 account, Plus up to 2 accounts, Pro up to 6 accounts.
+10. Household invite/remove flows now call trusted backend functions (`invitehouseholdmember`, `removehouseholdmember`) instead of trying to update another user's private `users/{uid}` document from the client.
+11. Firestore rules were tightened so household creates and owner membership updates must keep the owner in `memberIds` and stay within the owner's tier account limit.
+12. Phase 3 credit/reward functions and the Phase 4 household functions were deployed together with the updated Firestore rules to Firebase project `bumbu-351fc`.
+
+Validation completed:
+
+* `dart analyze lib test` passed.
+* `flutter test` passed with 25 tests.
+* `npm.cmd run lint` in `functions` passed.
+* `git diff --check` passed for the Phase 4 touched files.
+* Firebase deploy completed successfully for Firestore rules plus `spendaicredit`, `refundaicredit`, `onProductMappingContributionCreated`, `onIngredientPriceContributionCreated`, `invitehouseholdmember`, and `removehouseholdmember`.
+
+Firestore rules audit:
+
+```json
+{
+  "score": 4,
+  "summary": "Household member limits are now enforced from server-owned user tier data and client self-upgrade remains blocked. The remaining risks are business-logic consistency gaps rather than direct read/write escalation.",
+  "findings": [
+    {
+      "check": "Business Logic vs. Rules",
+      "severity": "minor",
+      "issue": "Rules allow an owner to update household memberIds directly within tier limits, while the preferred app path is the backend invite/remove functions that also synchronize users/{uid}.currentHouseholdId.",
+      "recommendation": "After invite acceptance is implemented, make memberIds backend-only or restrict direct owner updates to non-membership fields."
+    },
+    {
+      "check": "Tier kitchen count",
+      "severity": "minor",
+      "issue": "Free/Plus/Pro account counts are enforced, but the Pro 1-2 kitchen limit still needs a billing-owned household slot aggregate or backend-only create flow.",
+      "recommendation": "Add a trusted household slot counter per owner before supporting multiple shared kitchens."
+    }
+  ]
+}
+```
+
+Shopping list migration plan:
+
+1. Keep the current `shopping_lists/{householdId}.items` array as `array_v1_transactional` for MVP stability.
+2. Add `shopping_lists/{householdId}/items/{itemId}` as the next storage model, with one document per item, item-level `updatedAt`, and per-item conflict detection.
+3. Ship a dual-read provider that prefers the item subcollection when it exists and falls back to the array document for older households.
+4. Add a one-time migration job that copies array items into item documents, marks the parent list with `itemsModel: "subcollection_v2"`, and keeps the array read-only during transition.
+5. After adoption, remove array writes and keep only parent summary fields such as `itemCount`, `checkedCount`, `updatedAt`, and `lastActorId`.
+
+Remaining risks / next improvements:
+
+* Household invitations are still direct-add by username. A more robust public release flow should create pending invites and require the invited user to accept before switching kitchens.
+* Multi-kitchen limits require a trusted billing/subscription backend or owner household-slot aggregate; Firestore rules alone cannot safely count all households owned by a user.
+* Emulator rules tests should be added for Free/Plus/Pro household create/update limits, backend-only membership flows, pantry transaction paths, and shopping list writes.
+* The active Firebase AI console prompt template still needs to be checked against the repo's updated `recipe-price-estimator.txt` if prompt templates are managed manually outside source control.
+
+# 22. Phase 5 Development Progress - May 30 2026
+
+Phase 5 is implemented for the main search, feed visibility, credit, reward, and account-understanding paths.
+
+Completed work:
+
+1. Search pagination now uses one shared page size of 20 for both Firestore `limit()` and `hasMore` detection, fixing the old 20-vs-12 mismatch that could stop pagination early.
+2. Recipe writes now include search/index helper fields: `titleLower`, `searchTokens`, `tagSlugs`, `hardwareSlugs`, `language`, and `visibility`. Parsed-cache writes intentionally exclude these fields so the stricter `parsed_cache` rule shape stays valid.
+3. Search now queries indexed recipe candidates with `searchTokens` or `tagSlugs` before applying client-side filtering and personalization scoring. It still has a first-page fallback for older recipe documents that have not been backfilled yet.
+4. Firestore composite indexes for recipe token search, tag filtering, hardware filtering, language filtering, and visibility filtering were added to `firestore.indexes.json` together with the pre-existing live project indexes.
+5. The new recipe indexes were deployed to Firebase project `bumbu-351fc`.
+6. Recipe repository create/update now preserves notes, portion size, hardware, origin region, translations, and variations instead of dropping those fields during model conversion.
+7. Search UI now uses localized sort labels, localized failure messages for permission/offline/index-building states, and an inline partial-failure retry state when more results fail after some are already shown.
+8. Profile settings now includes a localized AI credit meter showing plan tier, monthly remaining credits, daily guardrail remaining, reset date, pooled-vs-solo usage, and per-action cost summary.
+9. Profile settings now includes a localized Bumbu Points summary showing pending points, accepted points, rejected submissions, trust level, redemption explanation, and monthly reward cap progress.
+10. Upgrade/paywall copy no longer hardcodes prices. The app shows a localized billing-not-configured message until App Store and Play Store product metadata is connected.
+11. The home parser tooltip now uses existing localization instead of a hardcoded string.
+
+Validation completed:
+
+* `flutter gen-l10n` completed successfully.
+* Targeted `dart analyze` passed for the Phase 5 touched Dart files.
+* `flutter test` passed with 25 tests.
+* `firestore.indexes.json` was deployed successfully.
+* Firestore rules compiled successfully during the index deploy. Rules were not changed in Phase 5.
+
+Validation not completed:
+
+* `dart format` could not be completed because the Codex approval layer rejected the elevated formatter command once, and the lower-privilege retry could not read the Pub cache outside the workspace.
+
+Remaining risks / next improvements:
+
+* Existing recipe documents need a one-time backfill so `searchTokens`, `tagSlugs`, `hardwareSlugs`, `language`, and `visibility` are present on historical recipes. The current fallback helps first-page discovery but is not a full migration.
+* The credit meter can show local estimated entitlement before an `ai_credit_accounts` document exists. A backend `getAiCreditSnapshot` endpoint would make the first-load state more precise for pooled accounts that have never spent credits.
+* Billing products still need to be configured outside the codebase so localized store prices and entitlement restore can replace the temporary billing-not-configured message.
+* Reward redemption is intentionally explanatory only. Actual point-to-credit redemption still needs backend validation, anti-abuse limits, and ledger writes.
+* Feed cards still contain known read-heavy surfaces, especially per-card rating streams and saved/planned recipe N+1 reads. These should move toward aggregate fields and batched/provider-level hydration in the next performance pass.
+* Firestore emulator tests are still needed for the new recipe index-field writes, credit account reads, reward event reads, and search failure states.

@@ -316,6 +316,8 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
   return FirebaseFirestore.instance
       .collection('recipes')
       .where('authorId', isEqualTo: userId)
+      .where('sourceType', isNotEqualTo: 'imported') // ✅ Filter out imported recipes from personal list
+      .orderBy('sourceType') // REQUIRED for isNotEqualTo queries in Firestore
       .orderBy('createdAt', descending: true)
       .limit(50)
       .snapshots()

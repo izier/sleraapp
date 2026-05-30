@@ -2,18 +2,17 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import '../../../../services/firebase/notification_service.dart';
 import '../../../../shared/utils/unit_converter.dart';
-import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
-import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+
+const Object _unset = Object();
 
 class StepTimer {
   const StepTimer({
@@ -59,16 +58,20 @@ class StepTimer {
   StepTimer copyWith({
     int? remaining,
     bool? isRunning,
-    DateTime? startTime,
-    int? remainingAtStart,
+    Object? startTime = _unset,
+    Object? remainingAtStart = _unset,
   }) {
     return StepTimer(
       id: id,
       duration: duration,
       remaining: remaining ?? this.remaining,
       isRunning: isRunning ?? this.isRunning,
-      startTime: startTime ?? this.startTime,
-      remainingAtStart: remainingAtStart ?? this.remainingAtStart,
+      startTime: identical(startTime, _unset)
+          ? this.startTime
+          : startTime as DateTime?,
+      remainingAtStart: identical(remainingAtStart, _unset)
+          ? this.remainingAtStart
+          : remainingAtStart as int?,
     );
   }
 
@@ -144,13 +147,41 @@ class CookingState {
 
   CookingState copyWith({
     Map<String, RecipeCookingState>? sessions,
-    String? activeRecipeId,
+    Object? activeRecipeId = _unset,
   }) {
     return CookingState(
       sessions: sessions ?? this.sessions,
-      activeRecipeId: activeRecipeId ?? this.activeRecipeId,
+      activeRecipeId: identical(activeRecipeId, _unset)
+          ? this.activeRecipeId
+          : activeRecipeId as String?,
     );
   }
+}
+
+class CookingCompletionResult {
+  const CookingCompletionResult({
+    required this.historyId,
+    required this.pantryChanged,
+  });
+
+  final String historyId;
+  final bool pantryChanged;
+}
+
+class _CookingPantryDeductionInput {
+  const _CookingPantryDeductionInput({
+    required this.lineId,
+    required this.ingredientId,
+    required this.displayName,
+    required this.quantity,
+    required this.unit,
+  });
+
+  final String lineId;
+  final String ingredientId;
+  final String displayName;
+  final double quantity;
+  final String unit;
 }
 
 class CookingNotifier extends StateNotifier<CookingState> {
@@ -297,158 +328,130 @@ class CookingNotifier extends StateNotifier<CookingState> {
     _persist(recipe.id);
   }
 
-  Future<void> finishCooking(
+  Future<CookingCompletionResult?> finishCooking(
     String recipeId, {
     Map<String, double>? adjustments,
   }) async {
     final session = state.sessions[recipeId];
     final user = ref.read(authStateProvider).value;
-    if (session == null || user == null) return;
+    if (session == null || user == null) return null;
 
     final recipe = session.recipe;
-    final batch = FirebaseFirestore.instance.batch();
-
-    // Use parent recipe ID for plan removal (variations are not separate docs)
+    final firestore = FirebaseFirestore.instance;
     final parentRecipeId = recipeId.contains('_var_')
         ? recipeId.split('_var_').first
         : recipeId;
 
-    // 1. Remove from active sessions
-    batch.delete(
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.id)
-          .collection('active_cooking_sessions')
-          .doc(recipeId),
-    );
-
-    // 2. Remove from plans
-    final planDoc = FirebaseFirestore.instance
+    final activeSessionRef = firestore
+        .collection('users')
+        .doc(user.id)
+        .collection('active_cooking_sessions')
+        .doc(recipeId);
+    final planDoc = firestore
         .collection('users')
         .doc(user.id)
         .collection('cooking_plans')
         .doc(recipeId);
-    batch.delete(planDoc);
-    batch.update(
-      FirebaseFirestore.instance.collection('recipes').doc(parentRecipeId),
-      {'plans.${user.id}': FieldValue.delete()},
-    );
+    final recipeRef = firestore.collection('recipes').doc(parentRecipeId);
+    final historyRef = firestore.collection('cooking_history').doc();
+    final householdId = user.currentHouseholdId;
+    final effectiveAdjustments = adjustments ?? session.adjustedQuantities;
+    final useReviewSelection = adjustments != null;
+    final deductionInputs = <_CookingPantryDeductionInput>[];
 
-    // 3. Add to cooking history
-    final historyRef = FirebaseFirestore.instance
-        .collection('cooking_history')
-        .doc();
-    batch.set(historyRef, {
-      'userId': user.id,
-      'recipeId': recipeId,
-      'recipeTitle': recipe.title,
-      'completedAt': FieldValue.serverTimestamp(),
-    });
+    for (final ingredient in recipe.ingredients) {
+      final wasUsed = useReviewSelection
+          ? effectiveAdjustments.containsKey(ingredient.id)
+          : session.checkedIngredients.contains(ingredient.id) ||
+                effectiveAdjustments.containsKey(ingredient.id);
+      if (!wasUsed) continue;
 
-    // 4. Pantry Reduction Logic
-    try {
-      final pantryLines = await ref.read(pantryLinesProvider.future);
+      final lineId = PantryIngredientIds.localFromDisplayName(ingredient.name);
+      if (lineId.isEmpty || lineId == 'unknown_ingredient') continue;
 
-      // Use provided adjustments, then session adjustments, then recipe defaults
-      final effectiveAdjustments = adjustments ?? session.adjustedQuantities;
-
-      for (final ingredient in recipe.ingredients) {
-        // Only deplete if checked OR explicitly adjusted
-        final wasUsed =
-            session.checkedIngredients.contains(ingredient.id) ||
-            effectiveAdjustments.containsKey(ingredient.id);
-
-        if (!wasUsed) continue;
-
-        final ingredientId = PantryIngredientIds.localFromDisplayName(
-          ingredient.name,
-        );
-        final pantryLine = pantryLines.cast<PantryLine?>().firstWhere(
-          (l) => l?.id == ingredientId,
-          orElse: () => null,
-        );
-
-        if (pantryLine != null && user.currentHouseholdId != null) {
-          final lineRef = FirebaseFirestore.instance
-              .collection('households')
-              .doc(user.currentHouseholdId)
-              .collection('pantry_lines')
-              .doc(ingredientId);
-
-          final recipeUnit = ingredient.unit.toLowerCase().trim();
-          final pantryUnit = pantryLine.quantityUnit.toLowerCase().trim();
-
-          final quantityToConsume =
-              effectiveAdjustments[ingredient.id] ?? ingredient.quantity;
-
-          double? consumedInPantryUnit;
-          if (recipeUnit == pantryUnit) {
-            consumedInPantryUnit = quantityToConsume;
-          } else {
-            // Try conversion
-            consumedInPantryUnit = UnitConverter.convert(
-              quantityToConsume,
-              recipeUnit,
-              pantryUnit,
-            );
-          }
-
-          final updates = <String, dynamic>{
-            'lastUpdatedAt': FieldValue.serverTimestamp(),
-          };
-
-          if (consumedInPantryUnit != null) {
-            final oldQty = pantryLine.quantityValue;
-            final newQty = (oldQty - consumedInPantryUnit).clamp(
-              0.0,
-              double.infinity,
-            );
-
-            final proportionRemaining = oldQty > 0 ? (newQty / oldQty) : 0.0;
-            final newConfidence =
-                (pantryLine.quantityConfidence * proportionRemaining).clamp(
-                  0.0,
-                  1.0,
-                );
-
-            updates['quantity.value'] = newQty;
-            updates['quantityConfidence'] = newConfidence;
-
-            if (newQty <= 0 || newConfidence <= 0.2) {
-              updates['status'] = 'empty';
-            } else if (newConfidence >= 0.8) {
-              updates['status'] = 'in_stock';
-            } else {
-              updates['status'] = 'unsure';
-            }
-          } else {
-            // Units are incompatible (e.g., "1 pinch" vs "500g")
-            // Apply a general confidence penalty because we know SOMETHING was used
-            final penalty = wasUsed ? 0.3 : 0.1;
-            final newQtyConf = (pantryLine.quantityConfidence - penalty).clamp(
-              0.2,
-              1.0,
-            );
-            final newIdConf = (pantryLine.identityConfidence - (penalty * 0.5))
-                .clamp(0.2, 1.0);
-
-            updates['identityConfidence'] = newIdConf;
-            updates['quantityConfidence'] = newQtyConf;
-
-            if (newQtyConf <= 0.2) {
-              updates['status'] =
-                  'unsure'; // Move to unsure rather than empty if we don't know the amount
-            }
-          }
-
-          batch.update(lineRef, updates);
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) print('[CookingNotifier] Pantry reduction error: $e');
+      deductionInputs.add(
+        _CookingPantryDeductionInput(
+          lineId: lineId,
+          ingredientId: ingredient.id,
+          displayName: ingredient.name,
+          quantity: effectiveAdjustments[ingredient.id] ?? ingredient.quantity,
+          unit: ingredient.unit,
+        ),
+      );
     }
 
-    await batch.commit();
+    final result = await firestore.runTransaction<CookingCompletionResult>((
+      transaction,
+    ) async {
+      final lineRefs = <String, DocumentReference<Map<String, dynamic>>>{};
+      if (householdId != null && householdId.isNotEmpty) {
+        for (final input in deductionInputs) {
+          lineRefs.putIfAbsent(
+            input.lineId,
+            () => firestore
+                .collection('households')
+                .doc(householdId)
+                .collection('pantry_lines')
+                .doc(input.lineId),
+          );
+        }
+      }
+
+      final lineSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+      for (final entry in lineRefs.entries) {
+        lineSnapshots[entry.key] = await transaction.get(entry.value);
+      }
+
+      final pantryRestorations = <Map<String, dynamic>>[];
+      final pantryDeductions = <Map<String, dynamic>>[];
+      final workingLines = <String, Map<String, dynamic>>{};
+
+      for (final entry in lineSnapshots.entries) {
+        final snapshot = entry.value;
+        if (!snapshot.exists) continue;
+        final data = snapshot.data();
+        if (data == null) continue;
+        workingLines[entry.key] = _deepCopyLineData(data);
+        pantryRestorations.add({
+          'lineId': entry.key,
+          'data': _deepCopyLineData(data),
+        });
+      }
+
+      for (final input in deductionInputs) {
+        final lineData = workingLines[input.lineId];
+        if (lineData == null) continue;
+        final deduction = _applyCookingDeduction(lineData, input);
+        if (deduction != null) {
+          pantryDeductions.add(deduction);
+        }
+      }
+
+      for (final entry in workingLines.entries) {
+        final lineRef = lineRefs[entry.key];
+        if (lineRef == null) continue;
+        transaction.set(lineRef, entry.value, SetOptions(merge: false));
+      }
+
+      transaction.delete(activeSessionRef);
+      transaction.delete(planDoc);
+      transaction.update(recipeRef, {'plans.${user.id}': FieldValue.delete()});
+      transaction.set(historyRef, {
+        'userId': user.id,
+        'householdId': householdId,
+        'recipeId': recipeId,
+        'recipeTitle': recipe.title,
+        'completedAt': FieldValue.serverTimestamp(),
+        'pantryDeductions': pantryDeductions,
+        'pantryRestorations': pantryRestorations,
+        'pantryDeductionUndone': false,
+      });
+
+      return CookingCompletionResult(
+        historyId: historyRef.id,
+        pantryChanged: pantryRestorations.isNotEmpty,
+      );
+    });
 
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
     nextSessions.remove(recipeId);
@@ -463,6 +466,151 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (nextSessions.isEmpty) {
       ref.read(cookingPipVisibleProvider.notifier).state = false;
     }
+
+    return result;
+  }
+
+  Future<bool> undoPantryDeductions(String historyId) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || historyId.isEmpty) return false;
+
+    final firestore = FirebaseFirestore.instance;
+    final historyRef = firestore.collection('cooking_history').doc(historyId);
+
+    return firestore.runTransaction<bool>((transaction) async {
+      final historySnapshot = await transaction.get(historyRef);
+      if (!historySnapshot.exists) return false;
+
+      final history = historySnapshot.data() ?? const <String, dynamic>{};
+      if (history['userId'] != user.id ||
+          history['pantryDeductionUndone'] == true) {
+        return false;
+      }
+
+      final householdId = history['householdId']?.toString() ?? '';
+      final restorations = history['pantryRestorations'];
+      if (householdId.isEmpty || restorations is! List) return false;
+
+      var restoredAny = false;
+      for (final raw in restorations) {
+        if (raw is! Map) continue;
+        final lineId = raw['lineId']?.toString() ?? '';
+        final data = raw['data'];
+        if (lineId.isEmpty || data is! Map) continue;
+
+        final lineRef = firestore
+            .collection('households')
+            .doc(householdId)
+            .collection('pantry_lines')
+            .doc(lineId);
+        transaction.set(
+          lineRef,
+          Map<String, dynamic>.from(data),
+          SetOptions(merge: false),
+        );
+        restoredAny = true;
+      }
+
+      if (!restoredAny) return false;
+
+      transaction.update(historyRef, {
+        'pantryDeductionUndone': true,
+        'pantryDeductionUndoneAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+  }
+
+  Map<String, dynamic> _deepCopyLineData(Map<String, dynamic> data) {
+    return {
+      for (final entry in data.entries)
+        entry.key: entry.value is Map
+            ? Map<String, dynamic>.from(entry.value as Map)
+            : entry.value,
+    };
+  }
+
+  Map<String, dynamic>? _applyCookingDeduction(
+    Map<String, dynamic> lineData,
+    _CookingPantryDeductionInput input,
+  ) {
+    final quantity = Map<String, dynamic>.from(
+      lineData['quantity'] as Map? ?? const <String, dynamic>{},
+    );
+    final recipeUnit = input.unit.toLowerCase().trim();
+    final pantryUnit = quantity['unit']?.toString().toLowerCase().trim() ?? '';
+    final oldQty = _doubleFromAny(quantity['value']);
+    final quantityConfidence = _doubleFromAny(lineData['quantityConfidence']);
+    final identityConfidence = _doubleFromAny(lineData['identityConfidence']);
+
+    double? consumedInPantryUnit;
+    if (recipeUnit == pantryUnit) {
+      consumedInPantryUnit = input.quantity;
+    } else {
+      consumedInPantryUnit = UnitConverter.convert(
+        input.quantity,
+        recipeUnit,
+        pantryUnit,
+      );
+    }
+
+    lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+
+    if (consumedInPantryUnit != null) {
+      final newQty = (oldQty - consumedInPantryUnit).clamp(
+        0.0,
+        double.infinity,
+      );
+      final proportionRemaining = oldQty > 0 ? (newQty / oldQty) : 0.0;
+      final newConfidence = (quantityConfidence * proportionRemaining).clamp(
+        0.0,
+        1.0,
+      );
+
+      quantity['value'] = newQty;
+      lineData['quantity'] = quantity;
+      lineData['quantityConfidence'] = newConfidence;
+
+      if (newQty <= 0 || newConfidence <= 0.2) {
+        lineData['status'] = 'empty';
+      } else if (newConfidence >= 0.8) {
+        lineData['status'] = 'in_stock';
+      } else {
+        lineData['status'] = 'unsure';
+      }
+
+      return {
+        'ingredientId': input.ingredientId,
+        'lineId': input.lineId,
+        'displayName': input.displayName,
+        'amount': consumedInPantryUnit,
+        'unit': pantryUnit,
+      };
+    }
+
+    final newQtyConf = (quantityConfidence - 0.3).clamp(0.2, 1.0);
+    final newIdConf = (identityConfidence - 0.15).clamp(0.2, 1.0);
+    lineData['identityConfidence'] = newIdConf;
+    lineData['quantityConfidence'] = newQtyConf;
+
+    if (newQtyConf <= 0.2) {
+      lineData['status'] = 'unsure';
+    }
+
+    return {
+      'ingredientId': input.ingredientId,
+      'lineId': input.lineId,
+      'displayName': input.displayName,
+      'amount': input.quantity,
+      'unit': input.unit,
+      'confidencePenalty': 0.3,
+    };
+  }
+
+  double _doubleFromAny(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0;
+    return 0;
   }
 
   List<StepTimer> _createTimersForStep(Recipe recipe, int stepIndex) {
@@ -673,6 +821,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
           : state.activeRecipeId,
     );
 
+    // Ensure providers are reset and PiP is hidden
+    ref.read(isCookingPageActiveProvider.notifier).state = false;
     if (nextSessions.isEmpty) {
       ref.read(cookingPipVisibleProvider.notifier).state = false;
     }

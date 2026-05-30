@@ -1,12 +1,16 @@
 import 'package:bumbu/app/theme/app_theme_extension.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -22,6 +26,11 @@ class HouseholdSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
+  static const _inviteMemberUrl =
+      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/invitehouseholdmember';
+  static const _removeMemberUrl =
+      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/removehouseholdmember';
+
   final _inviteController = TextEditingController();
   bool _isInviting = false;
 
@@ -182,6 +191,8 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                     ? null
                                     : () => _inviteMember(
                                         user.currentHouseholdId!,
+                                        memberIds,
+                                        user.subscriptionTier,
                                       ),
                                 icon: _isInviting
                                     ? const AppleLoadingIndicator(size: 16)
@@ -206,7 +217,11 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     );
   }
 
-  Future<void> _inviteMember(String householdId) async {
+  Future<void> _inviteMember(
+    String householdId,
+    List<String> memberIds,
+    SubscriptionTier tier,
+  ) async {
     final input = _inviteController.text.trim();
     final t = AppLocalizations.of(context)!;
 
@@ -214,6 +229,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
     setState(() => _isInviting = true);
     try {
+      final entitlement = AiCreditPolicy.entitlementFor(tier);
       final userQuery = await FirebaseFirestore.instance
           .collection('users_public')
           .where('username', isEqualTo: input.toLowerCase())
@@ -230,18 +246,38 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       }
 
       final invitedUserId = userQuery.docs.first.id;
+      if (!memberIds.contains(invitedUserId) &&
+          memberIds.length >= entitlement.maxAccounts) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                t.householdMemberLimitReached(entitlement.maxAccounts),
+              ),
+            ),
+          );
+        }
+        return;
+      }
 
-      await FirebaseFirestore.instance
-          .collection('households')
-          .doc(householdId)
-          .update({
-            'memberIds': FieldValue.arrayUnion([invitedUserId]),
-          });
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      if (idToken == null || idToken.isEmpty) {
+        throw StateError('unauthenticated');
+      }
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(invitedUserId)
-          .update({'currentHouseholdId': householdId});
+      await Dio().post<Map<String, dynamic>>(
+        _inviteMemberUrl,
+        data: {'householdId': householdId, 'userId': invitedUserId},
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $idToken',
+            if (appCheckToken != null && appCheckToken.isNotEmpty)
+              'X-Firebase-AppCheck': appCheckToken,
+          },
+        ),
+      );
 
       _inviteController.clear();
       if (mounted) {
@@ -249,25 +285,51 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           context,
         ).showSnackBar(SnackBar(content: Text(t.memberAdded)));
       }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final errorCode = e.response?.data is Map
+          ? (e.response?.data as Map)['error']?.toString()
+          : null;
+      final message = errorCode == 'member-limit'
+          ? t.householdMemberLimitReached(
+              AiCreditPolicy.entitlementFor(tier).maxAccounts,
+            )
+          : t.errorSomethingWentWrong;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _isInviting = false);
     }
   }
 
   Future<void> _removeMember(String householdId, String memberId) async {
-    // Basic removal logic
-    await FirebaseFirestore.instance
-        .collection('households')
-        .doc(householdId)
-        .update({
-          'memberIds': FieldValue.arrayRemove([memberId]),
-        });
+    final t = AppLocalizations.of(context)!;
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      if (idToken == null || idToken.isEmpty) {
+        throw StateError('unauthenticated');
+      }
 
-    // We should also reset the user's household ID, but that requires write permission
-    // on their user doc which the rules now allow if done by a household member.
-    await FirebaseFirestore.instance.collection('users').doc(memberId).update({
-      'currentHouseholdId': null,
-    });
+      await Dio().post<Map<String, dynamic>>(
+        _removeMemberUrl,
+        data: {'householdId': householdId, 'userId': memberId},
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $idToken',
+            if (appCheckToken != null && appCheckToken.isNotEmpty)
+              'X-Firebase-AppCheck': appCheckToken,
+          },
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+    }
   }
 }
 

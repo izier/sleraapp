@@ -578,7 +578,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         Text(
                                           avg > 0
                                               ? avg.toStringAsFixed(1)
-                                              : 'â€”',
+                                              : '—',
                                           style: AppTypography.title3Emphasized
                                               .copyWith(
                                                 color: count > 0
@@ -611,12 +611,19 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                           runSpacing: AppSpacing.xs,
                           children: displayRecipe.tags
                               .map(
-                                (tag) => _DetailTagChip(
-                                  label: TagTranslator.translate(tag, locale),
-                                  onTap: () => context.push(
-                                    '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
-                                  ),
-                                ),
+                                (tag) {
+                                  final translated = TagTranslator.translate(tag, locale);
+                                  final capitalized = translated.isEmpty
+                                      ? translated
+                                      : translated[0].toUpperCase() +
+                                          translated.substring(1).toLowerCase();
+                                  return _DetailTagChip(
+                                    label: capitalized,
+                                    onTap: () => context.push(
+                                      '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
+                                    ),
+                                  );
+                                },
                               )
                               .toList(),
                         ),

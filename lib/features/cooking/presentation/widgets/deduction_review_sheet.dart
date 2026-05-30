@@ -4,21 +4,25 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe/domain/entities/ingredient.dart';
 
 class DeductionReviewSheet extends StatefulWidget {
   const DeductionReviewSheet({
     super.key,
     required this.recipe,
     required this.initialCheckedIds,
+    required this.initialAdjustments,
   });
 
   final Recipe recipe;
   final Set<String> initialCheckedIds;
+  final Map<String, double> initialAdjustments;
 
   static Future<Map<String, double>?> show(
     BuildContext context,
     Recipe recipe,
     Set<String> initialCheckedIds,
+    Map<String, double> initialAdjustments,
   ) {
     return AppBottomSheet.show<Map<String, double>>(
       context: context,
@@ -27,6 +31,7 @@ class DeductionReviewSheet extends StatefulWidget {
       child: DeductionReviewSheet(
         recipe: recipe,
         initialCheckedIds: initialCheckedIds,
+        initialAdjustments: initialAdjustments,
       ),
     );
   }
@@ -44,7 +49,8 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
     super.initState();
     _usedIds = Set.from(widget.initialCheckedIds);
     _adjustments = {
-      for (final ing in widget.recipe.ingredients) ing.id: ing.quantity,
+      for (final ing in widget.recipe.ingredients)
+        ing.id: widget.initialAdjustments[ing.id] ?? ing.quantity,
     };
   }
 
@@ -53,87 +59,109 @@ class _DeductionReviewSheetState extends State<DeductionReviewSheet> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            t.cookingDeductionMessage,
-            style: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return Container(
+      color: theme.colorScheme.surface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text(
+              t.cookingDeductionMessage,
+              style: AppTypography.subheadline.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Flexible(
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: widget.recipe.ingredients.length,
-            itemBuilder: (context, index) {
-              final ingredient = widget.recipe.ingredients[index];
-              final isUsed = _usedIds.contains(ingredient.id);
-              final amount = _adjustments[ingredient.id] ?? 0;
+          const SizedBox(height: AppSpacing.md),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              physics: const BouncingScrollPhysics(),
+              itemCount: widget.recipe.ingredients.length,
+              itemBuilder: (context, index) {
+                final ingredient = widget.recipe.ingredients[index];
+                final isUsed = _usedIds.contains(ingredient.id);
+                final amount = _adjustments[ingredient.id] ?? 0;
 
-              return CheckboxListTile(
-                value: isUsed,
-                onChanged: (val) {
-                  setState(() {
-                    if (val == true) {
-                      _usedIds.add(ingredient.id);
-                    } else {
-                      _usedIds.remove(ingredient.id);
-                    }
-                  });
-                },
-                title: Text(ingredient.name, style: AppTypography.labelLarge),
-                subtitle: isUsed
-                    ? Row(
-                        children: [
-                          Text(
-                            '${t.cookingDeductionUsed}: ',
-                            style: AppTypography.caption1,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: _AmountAdjuster(
-                              value: amount,
-                              unit: ingredient.unit,
-                              onChanged: (val) {
-                                setState(() {
-                                  _adjustments[ingredient.id] = val;
-                                });
-                              },
+                return CheckboxListTile(
+                  value: isUsed,
+                  onChanged: (val) {
+                    setState(() {
+                      if (val == true) {
+                        _usedIds.add(ingredient.id);
+                      } else {
+                        _usedIds.remove(ingredient.id);
+                      }
+                    });
+                  },
+                  title: Text(ingredient.name, style: AppTypography.labelLarge),
+                  subtitle: isUsed
+                      ? Row(
+                          children: [
+                            Text(
+                              '${t.cookingDeductionUsed}: ',
+                              style: AppTypography.caption1,
                             ),
-                          ),
-                        ],
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: _AmountAdjuster(
+                                value: amount,
+                                unit: ingredient.unit,
+                                onChanged: (val) {
+                                  setState(() {
+                                    _adjustments[ingredient.id] = val;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        )
+                      : null,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.huge,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context, <String, double>{}),
+                    child: Text(t.cookingDeductionSkip),
+                  ),
                 ),
-                controlAffinity: ListTileControlAffinity.leading,
-              );
-            },
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      final result = <String, double>{};
+                      for (final id in _usedIds) {
+                        result[id] = _adjustments[id] ?? 0;
+                      }
+                      Navigator.pop(context, result);
+                    },
+                    child: Text(t.confirm),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: FilledButton(
-            onPressed: () {
-              final result = <String, double>{};
-              for (final id in _usedIds) {
-                result[id] = _adjustments[id] ?? 0;
-              }
-              Navigator.pop(context, result);
-            },
-            child: Text(t.confirm),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.huge),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -174,7 +202,7 @@ class _AmountAdjuster extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.xs),
           ),
           child: Text(
-            '${value % 1 == 0 ? value.toInt() : value.toStringAsFixed(2)} $unit',
+            Ingredient.formatQuantity(value, unit),
             style: AppTypography.labelMedium.copyWith(
               fontWeight: FontWeight.bold,
             ),

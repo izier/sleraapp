@@ -40,6 +40,25 @@ service cloud.firestore {
         get(/databases/$(database)/documents/households/$(householdId)).data.ownerId == request.auth.uid;
     }
 
+    function tierMaxAccounts(tier) {
+      return tier == 'pro' ? 6 : (tier == 'plus' ? 2 : 1);
+    }
+
+    function householdMemberLimitForOwner(ownerId) {
+      return exists(/databases/$(database)/documents/users/$(ownerId))
+        ? tierMaxAccounts(
+            get(/databases/$(database)/documents/users/$(ownerId)).data.get('subscriptionTier', 'free')
+          )
+        : 1;
+    }
+
+    function validHouseholdMemberIds(ownerId, memberIds) {
+      return memberIds is list
+        && memberIds.size() > 0
+        && ownerId in memberIds
+        && memberIds.size() <= householdMemberLimitForOwner(ownerId);
+    }
+
     function isRoomParticipant(roomId) {
       return signedIn() &&
         roomId != null &&
@@ -159,6 +178,7 @@ service cloud.firestore {
       && request.resource.data.type in [
         'pantry',
         'cooking',
+        'chat',
         'system',
         'alert'
       ]
@@ -414,7 +434,10 @@ service cloud.firestore {
     match /households/{householdId} {
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
-        && request.auth.uid in request.resource.data.memberIds;
+        && validHouseholdMemberIds(
+          request.auth.uid,
+          request.resource.data.memberIds
+        );
 
       allow read: if isHouseholdMember(householdId);
 
@@ -423,7 +446,14 @@ service cloud.firestore {
       // - Members can update non-sensitive household fields.
       // - Membership changes should ideally go through Cloud Functions.
       allow update: if signedIn() && (
-        isHouseholdOwner(householdId) ||
+        (
+          isHouseholdOwner(householdId) &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          validHouseholdMemberIds(
+            resource.data.ownerId,
+            request.resource.data.memberIds
+          )
+        ) ||
         (
           isHouseholdMember(householdId) &&
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([

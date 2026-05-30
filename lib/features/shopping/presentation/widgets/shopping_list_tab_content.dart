@@ -21,6 +21,13 @@ import '../providers/shopping_list_provider.dart';
 import '../providers/shopping_selection_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 
+String _shoppingErrorMessage(Object error, AppLocalizations t) {
+  if (error is ShoppingListConflictException) {
+    return t.shoppingUpdateConflict;
+  }
+  return t.errorSomethingWentWrong;
+}
+
 class ShoppingListTabContent extends ConsumerStatefulWidget {
   const ShoppingListTabContent({super.key});
 
@@ -150,7 +157,7 @@ class _ShoppingListTabContentState
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(e.toString())));
+          ).showSnackBar(SnackBar(content: Text(_shoppingErrorMessage(e, t))));
         }
       }
       ref.read(selectedShoppingItemIdsProvider.notifier).state = {};
@@ -397,6 +404,7 @@ class _ShoppingListTabContentState
 
   Future<void> _addItem() async {
     if (_isAdding) return;
+    final t = AppLocalizations.of(context)!;
     final input = _itemController.text.trim();
     if (input.isEmpty) return;
 
@@ -418,7 +426,7 @@ class _ShoppingListTabContentState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text(_shoppingErrorMessage(e, t)),
             backgroundColor: AppColors.error,
           ),
         );
@@ -440,10 +448,10 @@ class _ShoppingListTabContentState
       messenger.showSnackBar(
         SnackBar(content: Text(t.shoppingBoughtClearedToPantry(added))),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
+        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
       );
     } finally {
       if (mounted) {
@@ -760,10 +768,10 @@ class _ShoppingItemTile extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(content: Text(t.shoppingBoughtAddedToPantry(item.name))),
       );
-    } catch (_) {
+    } catch (e) {
       if (!context.mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
+        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
       );
     }
   }
@@ -837,7 +845,9 @@ class _ShoppingItemTile extends ConsumerWidget {
                       .read(shoppingListControllerProvider)
                       .deleteItem(item.id);
                 } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(_shoppingErrorMessage(e, t))),
+                  );
                 }
               },
             ),
@@ -919,6 +929,7 @@ class _ShoppingItemTile extends ConsumerWidget {
     );
 
     if (data == null) return;
+    if (!context.mounted) return;
 
     final updated = item.copyWith(
       name: data.name.toLowerCase(),
@@ -933,7 +944,14 @@ class _ShoppingItemTile extends ConsumerWidget {
       subdistrict: data.subdistrict,
     );
 
-    await ref.read(shoppingListControllerProvider).updateItem(updated);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(shoppingListControllerProvider).updateItem(updated);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
+      );
+    }
   }
 
   Widget? _buildBadge(

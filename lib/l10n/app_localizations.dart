@@ -62,8 +62,7 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id'),
+    Locale('id')
   ];
 
   /// No description provided for @appName.
@@ -1220,6 +1217,36 @@ abstract class AppLocalizations {
   /// **'Find your next favorite meal or explore trending flavors.'**
   String get searchRecipesEngage;
 
+  /// No description provided for @searchPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to load these results. Sign in again and retry.'**
+  String get searchPermissionDenied;
+
+  /// No description provided for @searchOfflineMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You appear to be offline. Check your connection and retry.'**
+  String get searchOfflineMessage;
+
+  /// No description provided for @searchIndexPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Search is preparing its index. Try again in a moment.'**
+  String get searchIndexPreparing;
+
+  /// No description provided for @searchPartialFailureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Some results could not load'**
+  String get searchPartialFailureTitle;
+
+  /// No description provided for @searchPartialFailureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The results already shown are safe to browse. Retry to continue loading.'**
+  String get searchPartialFailureMessage;
+
   /// No description provided for @addMissingToShoppingTooltip.
   ///
   /// In en, this message translates to:
@@ -2192,6 +2219,36 @@ abstract class AppLocalizations {
   /// **'Used'**
   String get cookingDeductionUsed;
 
+  /// No description provided for @cookingDeductionSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip pantry update'**
+  String get cookingDeductionSkip;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @pantryChangesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry changes restored.'**
+  String get pantryChangesRestored;
+
+  /// No description provided for @pantryUpdateConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This pantry item changed on another device. Review the latest stock and try again.'**
+  String get pantryUpdateConflict;
+
+  /// No description provided for @shoppingUpdateConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shopping list changed on another device. Review the latest list and try again.'**
+  String get shoppingUpdateConflict;
+
   /// No description provided for @groupByRecipe.
   ///
   /// In en, this message translates to:
@@ -2347,6 +2404,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import to Bumbu Community'**
   String get importToCommunity;
+
+  /// Error message when no recipe evidence is found at a URL
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.'**
+  String get errorRecipeEvidenceMissing;
+
+  /// Error message when a link cannot be parsed
+  ///
+  /// In en, this message translates to:
+  /// **'Link currently unavailable for parsing.'**
+  String get errorLinkUnavailable;
+
+  /// Error message when no ingredients or steps are found
+  ///
+  /// In en, this message translates to:
+  /// **'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.'**
+  String get errorNoRecipeContent;
 
   /// No description provided for @recipeImported.
   ///
@@ -3620,6 +3695,12 @@ abstract class AppLocalizations {
   /// **'Member added!'**
   String get memberAdded;
 
+  /// No description provided for @householdMemberLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current plan supports up to {count} accounts in this kitchen.'**
+  String householdMemberLimitReached(Object count);
+
   /// No description provided for @owner.
   ///
   /// In en, this message translates to:
@@ -3769,10 +3850,195 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Are you sure you want to delete your rating?'**
   String get deleteRatingConfirmation;
+
+  /// No description provided for @aiCreditMeterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI credits'**
+  String get aiCreditMeterTitle;
+
+  /// No description provided for @aiCreditMeterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly credits, daily guardrails, and shared kitchen usage.'**
+  String get aiCreditMeterSubtitle;
+
+  /// No description provided for @subscriptionFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get subscriptionFree;
+
+  /// No description provided for @subscriptionPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus'**
+  String get subscriptionPlus;
+
+  /// No description provided for @subscriptionPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro'**
+  String get subscriptionPro;
+
+  /// No description provided for @subscriptionTierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{tier} plan'**
+  String subscriptionTierLabel(Object tier);
+
+  /// No description provided for @aiCreditEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated'**
+  String get aiCreditEstimated;
+
+  /// No description provided for @aiCreditMonthlyRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {total} monthly credits left'**
+  String aiCreditMonthlyRemaining(Object remaining, Object total);
+
+  /// No description provided for @aiCreditDailyRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {total} daily guardrail left'**
+  String aiCreditDailyRemaining(Object remaining, Object total);
+
+  /// No description provided for @aiCreditResetDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly credits reset on {date}.'**
+  String aiCreditResetDate(Object date);
+
+  /// No description provided for @aiCreditPooled.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus and Pro credits are pooled across the shared kitchen.'**
+  String get aiCreditPooled;
+
+  /// No description provided for @aiCreditSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits are reserved for this account.'**
+  String get aiCreditSolo;
+
+  /// No description provided for @aiCreditCostsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Typical costs'**
+  String get aiCreditCostsTitle;
+
+  /// No description provided for @aiCreditCostSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Text, web imports, receipts, translations, adaptations, and price estimates cost {basicCost} credit. Video and social imports cost {videoCost} credits.'**
+  String aiCreditCostSummary(Object basicCost, Object videoCost);
+
+  /// No description provided for @aiCreditUpgradeCta.
+  ///
+  /// In en, this message translates to:
+  /// **'View plan options'**
+  String get aiCreditUpgradeCta;
+
+  /// No description provided for @aiCreditUsageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit usage could not be loaded right now.'**
+  String get aiCreditUsageUnavailable;
+
+  /// No description provided for @billingProviderNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Localized billing prices will appear after App Store and Play Store products are connected.'**
+  String get billingProviderNotConfigured;
+
+  /// No description provided for @rewardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu Points'**
+  String get rewardsTitle;
+
+  /// No description provided for @rewardsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contribution points stay pending until a submission is validated.'**
+  String get rewardsSubtitle;
+
+  /// No description provided for @rewardPendingPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} pending points'**
+  String rewardPendingPoints(Object points);
+
+  /// No description provided for @rewardAcceptedPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} accepted points'**
+  String rewardAcceptedPoints(Object points);
+
+  /// No description provided for @rewardRejectedSubmissions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rejected submissions'**
+  String rewardRejectedSubmissions(Object count);
+
+  /// No description provided for @rewardTrustLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust level: {level}'**
+  String rewardTrustLevel(Object level);
+
+  /// No description provided for @rewardTrustNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New contributor'**
+  String get rewardTrustNew;
+
+  /// No description provided for @rewardTrustGrowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Growing contributor'**
+  String get rewardTrustGrowing;
+
+  /// No description provided for @rewardTrustTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted contributor'**
+  String get rewardTrustTrusted;
+
+  /// No description provided for @rewardRedemptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Redemption'**
+  String get rewardRedemptionTitle;
+
+  /// No description provided for @rewardRedemptionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.'**
+  String get rewardRedemptionBody;
+
+  /// No description provided for @rewardMonthlyCap.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {cap} monthly reward points counted'**
+  String rewardMonthlyCap(Object cap, Object used);
+
+  /// No description provided for @rewardNoEventsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit price mappings or product mappings to start earning pending points.'**
+  String get rewardNoEventsYet;
+
+  /// No description provided for @rewardLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward activity could not be loaded right now.'**
+  String get rewardLoadError;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -3781,26 +4047,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }
