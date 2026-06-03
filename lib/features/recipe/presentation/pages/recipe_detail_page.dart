@@ -16,6 +16,8 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/tag_translator.dart';
@@ -33,12 +35,15 @@ import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_rating.dart';
 import '../../domain/entities/step.dart';
+import '../../domain/services/variation_goal_catalog.dart';
+import '../../data/services/public_variation_service.dart';
 import '../providers/recipe_provider.dart';
 import '../widgets/rating_list_sheet.dart';
 import '../providers/recipe_translation_provider.dart';
 import '../providers/recipe_adaptation_provider.dart';
 import '../providers/recipe_cost_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
@@ -196,7 +201,27 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
             ...recipe.imageUrls,
           ]);
 
-          final variations = recipe.variations.values.toList();
+          final publicVariations =
+              ref
+                  .watch(publicRecipeVariationsProvider(recipe.id))
+                  .asData
+                  ?.value ??
+              const <Recipe>[];
+          final variations = _mergedVariationList(
+            inlineVariations: recipe.variations.values,
+            publicVariations: publicVariations,
+          );
+          final variationSuggestions = VariationGoalCatalog.suggestions(
+            dietaryPreferences: personalization.dietaryPreferences,
+            foodProhibitions: personalization.foodProhibitions,
+            allergies: personalization.allergies,
+            cuisinePreferences: personalization.cuisinePreferences,
+            primaryGoals: personalization.primaryGoals,
+            appliances: personalization.appliances,
+            mealFocus: personalization.mealFocus,
+            region: personalization.region,
+            householdSize: personalization.householdSize,
+          );
 
           return CustomScrollView(
             physics: const BouncingScrollPhysics(
@@ -324,7 +349,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                 ? CupertinoIcons.sparkles
                                 : CupertinoIcons.sparkles,
                           ),
-                    onPressed: () => _showAdaptationMenu(recipe),
+                    onPressed: () => _showAdaptationMenu(
+                      recipe,
+                      variations,
+                      variationSuggestions,
+                    ),
                   ),
                   _AppBarAction(
                     icon: _isAddingIngredients
@@ -609,23 +638,22 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         Wrap(
                           spacing: AppSpacing.xs,
                           runSpacing: AppSpacing.xs,
-                          children: displayRecipe.tags
-                              .map(
-                                (tag) {
-                                  final translated = TagTranslator.translate(tag, locale);
-                                  final capitalized = translated.isEmpty
-                                      ? translated
-                                      : translated[0].toUpperCase() +
-                                          translated.substring(1).toLowerCase();
-                                  return _DetailTagChip(
-                                    label: capitalized,
-                                    onTap: () => context.push(
-                                      '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
-                                    ),
-                                  );
-                                },
-                              )
-                              .toList(),
+                          children: displayRecipe.tags.map((tag) {
+                            final translated = TagTranslator.translate(
+                              tag,
+                              locale,
+                            );
+                            final capitalized = translated.isEmpty
+                                ? translated
+                                : translated[0].toUpperCase() +
+                                      translated.substring(1).toLowerCase();
+                            return _DetailTagChip(
+                              label: capitalized,
+                              onTap: () => context.push(
+                                '${RouteNames.search}?tag=${Uri.encodeComponent(tag)}',
+                              ),
+                            );
+                          }).toList(),
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
@@ -658,12 +686,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               _showAdapted &&
                                   adaptationState.adaptedRecipe != null
                               ? adaptationState.adaptedRecipe!.title
-                              : 'Original: ${recipe.title}',
+                              : '${t.original}: ${recipe.title}',
                           onTap: () {
                             VariationSelectionSheet.show(
                               context: context,
                               originalRecipe: recipe,
                               variations: variations,
+                              suggestions: variationSuggestions,
                               onSelected: (v) {
                                 setState(() {
                                   if (v == null) {
@@ -680,16 +709,20 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                   }
                                 });
                               },
-                              onGenerate: (goal) {
-                                Navigator.pop(context); // Close the sheet
-                                _adaptRecipe(recipe, goal);
+                              onGenerate: (goal, {goalKey}) {
+                                Navigator.pop(context);
+                                _adaptRecipe(recipe, goal, goalKey: goalKey);
                               },
                             );
                           },
                         )
                       else
                         InkWell(
-                          onTap: () => _showAdaptationMenu(recipe),
+                          onTap: () => _showAdaptationMenu(
+                            recipe,
+                            variations,
+                            variationSuggestions,
+                          ),
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           child: Container(
                             padding: const EdgeInsets.all(AppSpacing.md),
@@ -843,7 +876,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               label: Text(t.personalizeWithAi),
                               onPressed: () => _adaptRecipe(
                                 recipe,
-                                'Personalize this recipe based on my dietary profile and preferences',
+                                t.variationGoalPersonalizedProfile,
                               ),
                               avatar: const Icon(
                                 CupertinoIcons.sparkles,
@@ -1054,7 +1087,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                               );
                                         }
 
+                                        final resolution = costState
+                                            .ingredientResolutions[ing.id];
                                         final rawCost =
+                                            resolution?.estimatedPrice ??
                                             costState.ingredientCosts[ing.id];
                                         final scaledCost = rawCost != null
                                             ? rawCost * finalScale
@@ -1063,6 +1099,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                             scaledCost != null && scaledCost > 0
                                             ? personalization.currencyFormat
                                                   .format(scaledCost)
+                                            : null;
+                                        final priceSourceLabel =
+                                            resolution != null
+                                            ? _recipeCostSourceLabel(
+                                                t,
+                                                resolution.source,
+                                              )
                                             : null;
 
                                         return _IngredientListItem(
@@ -1075,6 +1118,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                           originalName: originalName,
                                           violations: ingViolations,
                                           priceLabel: priceLabel,
+                                          priceSourceLabel: priceSourceLabel,
                                           onTap: () =>
                                               _showIngredientAlternatives(
                                                 ing,
@@ -1142,7 +1186,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         }
                                       }
 
+                                      final resolution = costState
+                                          .ingredientResolutions[ing.id];
                                       final rawCost =
+                                          resolution?.estimatedPrice ??
                                           costState.ingredientCosts[ing.id];
                                       final scaledCost = rawCost != null
                                           ? rawCost * finalScale
@@ -1152,6 +1199,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                           ? personalization.currencyFormat
                                                 .format(scaledCost)
                                           : null;
+                                      final priceSourceLabel =
+                                          resolution != null
+                                          ? _recipeCostSourceLabel(
+                                              t,
+                                              resolution.source,
+                                            )
+                                          : null;
 
                                       return _IngredientListItem(
                                         ingredient: ing,
@@ -1159,6 +1213,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         originalName: originalName,
                                         violations: ingViolations,
                                         priceLabel: priceLabel,
+                                        priceSourceLabel: priceSourceLabel,
                                       );
                                     }).toList(),
                                   ),
@@ -1418,17 +1473,22 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
 
     if (!mounted) return;
 
+    final t = AppLocalizations.of(context)!;
     final newState = ref.read(recipeTranslationProvider(widget.id));
     if (newState.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Translation failed: ${newState.error}')),
+        SnackBar(content: Text(t.translationFailed(newState.error!))),
       );
     } else if (newState.translatedRecipe != null) {
       setState(() => _showTranslated = true);
     }
   }
 
-  void _showAdaptationMenu(Recipe recipe) {
+  void _showAdaptationMenu(
+    Recipe recipe,
+    List<Recipe> variations, [
+    List<VariationGoalSuggestion> suggestions = const [],
+  ]) {
     if (_showAdapted) {
       setState(() => _showAdapted = false);
       return;
@@ -1437,7 +1497,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     VariationSelectionSheet.show(
       context: context,
       originalRecipe: recipe,
-      variations: recipe.variations.values.toList(),
+      variations: variations,
+      suggestions: suggestions,
       onSelected: (v) {
         setState(() {
           if (v == null) {
@@ -1447,48 +1508,75 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           }
         });
       },
-      onGenerate: (goal) {
-        Navigator.pop(context); // Close the sheet
-        _adaptRecipe(recipe, goal);
+      onGenerate: (goal, {goalKey}) {
+        Navigator.pop(context);
+        _adaptRecipe(recipe, goal, goalKey: goalKey);
       },
     );
   }
 
-  Future<void> _adaptRecipe(Recipe recipe, String goal) async {
-    // Check for existing variations first
-    final lowerGoal = goal.toLowerCase();
-    String normalizedKey = goal;
-    if (lowerGoal.contains('halal')) {
-      normalizedKey = 'halal';
-    } else if (lowerGoal.contains('vegan')) {
-      normalizedKey = 'vegan';
-    } else if (lowerGoal.contains('calorie') || lowerGoal.contains('low cal')) {
-      normalizedKey = 'low_cal';
-    } else if (lowerGoal.contains('budget') || lowerGoal.contains('cheap')) {
-      normalizedKey = 'budget';
-    }
+  Future<void> _adaptRecipe(
+    Recipe recipe,
+    String goal, {
+    String? goalKey,
+  }) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final normalizedKey = goalKey ?? normalizedVariationGoalKey(goal);
 
     if (recipe.variations.containsKey(normalizedKey)) {
       setState(() => _showAdapted = true);
-      // We need to manually set the adapted recipe in the provider state or just use the local recipe
-      // Actually, adaptationState.adaptedRecipe is what determines display.
-      // So we should call adapt anyway, it will handle the cache check.
     }
+
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(minutes: 2),
+        content: Row(
+          children: [
+            const AppleSmallLoadingIndicator(),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: Text(t.variationGenerationStarted)),
+          ],
+        ),
+      ),
+    );
 
     final adaptationController = ref.read(
       recipeAdaptationProvider(widget.id).notifier,
     );
-    await adaptationController.adapt(recipe, goal);
+    await adaptationController.adapt(recipe, goal, goalKey: goalKey);
 
     if (!mounted) return;
 
     final newState = ref.read(recipeAdaptationProvider(widget.id));
+    messenger.hideCurrentSnackBar();
     if (newState.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Adaptation failed: ${newState.error}')),
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.adaptationFailed(newState.error!)),
+          action: SnackBarAction(
+            label: t.retry,
+            onPressed: () => _adaptRecipe(recipe, goal, goalKey: goalKey),
+          ),
+        ),
       );
     } else if (newState.adaptedRecipe != null) {
+      final adapted = newState.adaptedRecipe!;
       setState(() => _showAdapted = true);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.variationGenerationFinished(adapted.title)),
+          action: adapted.id.isNotEmpty && adapted.id != recipe.id
+              ? SnackBarAction(
+                  label: t.openRecipe,
+                  onPressed: () {
+                    context.push(RouteNames.recipeDetailPath(adapted.id));
+                  },
+                )
+              : null,
+        ),
+      );
     }
   }
 
@@ -1553,7 +1641,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Text(
-                'No specific alternatives found in our dictionary.',
+                t.noIngredientAlternativesFound,
                 style: AppTypography.footnote.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -1567,8 +1655,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
               onPressed: () {
                 Navigator.pop(context);
                 final goal = violations.isNotEmpty
-                    ? 'Make this recipe safe for ${violations.first} by replacing ${ingredient.name}'
-                    : 'Personalize this recipe';
+                    ? t.variationGoalReplaceUnsafeIngredient(
+                        violations.first,
+                        ingredient.name,
+                      )
+                    : t.variationGoalPersonalizedProfile;
                 _adaptRecipe(recipe, goal);
               },
               icon: const Icon(CupertinoIcons.sparkles, size: 18),
@@ -1724,6 +1815,7 @@ class _IngredientListItem extends ConsumerWidget {
     this.originalName,
     this.violations = const [],
     this.priceLabel,
+    this.priceSourceLabel,
     this.onTap,
   });
   final Ingredient ingredient;
@@ -1733,6 +1825,7 @@ class _IngredientListItem extends ConsumerWidget {
   final String? originalName;
   final List<String> violations;
   final String? priceLabel;
+  final String? priceSourceLabel;
   final VoidCallback? onTap;
 
   @override
@@ -1772,7 +1865,11 @@ class _IngredientListItem extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            ingredient.localizedDisplayName(isMetric),
+                            ingredient.localizedDisplayName(
+                              isMetric,
+                              region: personalization.region,
+                              style: personalization.quantityDisplayStyle,
+                            ),
                             style: AppTypography.subheadline.copyWith(
                               fontWeight: status == 'in_stock'
                                   ? FontWeight.w600
@@ -1863,11 +1960,28 @@ class _IngredientListItem extends ConsumerWidget {
                 ),
               ),
               if (priceLabel != null && priceLabel!.isNotEmpty) ...[
-                Text(
-                  priceLabel!,
-                  style: AppTypography.caption1Emphasized.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      priceLabel!,
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (priceSourceLabel != null &&
+                        priceSourceLabel!.isNotEmpty)
+                      Text(
+                        priceSourceLabel!,
+                        style: AppTypography.caption2.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
                 ),
                 const SizedBox(width: AppSpacing.xs),
               ],
@@ -3249,7 +3363,7 @@ class _RecipeCostSummary extends ConsumerWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                'Could not load AI recipe cost estimates. You can populate ingredient prices manually by tapping the tag icon next to ingredients below.',
+                t.recipeCostLoadError,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onErrorContainer,
                   fontSize: 12,
@@ -3261,7 +3375,15 @@ class _RecipeCostSummary extends ConsumerWidget {
       );
     }
 
-    if (costState.priceCount == 0) return const SizedBox.shrink();
+    if (costState.priceCount == 0 && costState.missingPriceCount == 0) {
+      return const SizedBox.shrink();
+    }
+
+    final hasPrices = costState.priceCount > 0;
+    final totalCost = costState.totalCost * scale;
+    final scaledServings = (recipe.servings * scale).round().clamp(1, 1000);
+    final pricePerServing = totalCost / scaledServings;
+    final sourceLabel = _recipeCostSummaryLabel(t, costState);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -3273,42 +3395,203 @@ class _RecipeCostSummary extends ConsumerWidget {
         ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.totalEstimatedCost, style: AppTypography.caption1),
-                    Text(
-                      costState.isAiEstimated
-                          ? t.recipeCostAiEstimated
-                          : t.recipeCostBasedOnHistory(costState.priceCount),
-                      style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 10,
+          if (hasPrices)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.totalEstimatedCost, style: AppTypography.caption1),
+                      Text(
+                        sourceLabel,
+                        style: AppTypography.caption1.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      personalization.currencyFormat.format(totalCost),
+                      style: AppTypography.title3Emphasized.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      t.recipeCostPerServing(
+                        personalization.currencyFormat.format(pricePerServing),
+                      ),
+                      style: AppTypography.caption2.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                personalization.currencyFormat.format(
-                  costState.totalCost * scale,
-                ),
-                style: AppTypography.title3Emphasized.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
+              ],
+            ),
+          if (costState.missingPriceCount > 0) ...[
+            if (hasPrices) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Divider(
+                height: AppSpacing.md,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
               ),
             ],
-          ),
+            _RecipeCostMissingPriceAction(recipe: recipe, state: costState),
+          ],
         ],
       ),
     );
   }
+}
+
+class _RecipeCostMissingPriceAction extends ConsumerWidget {
+  const _RecipeCostMissingPriceAction({
+    required this.recipe,
+    required this.state,
+  });
+
+  final Recipe recipe;
+  final RecipeCostState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+    final creditCost = AiCreditPolicy.costFor(
+      AiCreditAction.recipePriceEstimate,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              CupertinoIcons.tag,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.recipeCostMissingPrices(state.missingPriceCount),
+                    style: AppTypography.caption1.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    t.recipeCostGenerateCreditHint(creditCost),
+                    style: AppTypography.caption2.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: state.canGenerateNationalEstimate
+                ? () => _generateMissingPrices(context, ref, t)
+                : null,
+            icon: state.isGeneratingNationalEstimate
+                ? const AppleSmallLoadingIndicator()
+                : const Icon(CupertinoIcons.sparkles, size: 16),
+            label: Text(
+              state.isGeneratingNationalEstimate
+                  ? t.recipeCostGeneratingMissing
+                  : t.recipeCostGenerateMissing,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _generateMissingPrices(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations t,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final generatedCount = await ref
+        .read(recipeCostProvider(recipe).notifier)
+        .generateMissingNationalPrices();
+    if (!context.mounted) return;
+
+    final latest = ref.read(recipeCostProvider(recipe));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(_recipeCostGenerationSnack(t, latest, generatedCount)),
+      ),
+    );
+  }
+}
+
+String _recipeCostGenerationSnack(
+  AppLocalizations t,
+  RecipeCostState state,
+  int generatedCount,
+) {
+  if (generatedCount > 0) {
+    return t.recipeCostGeneratedMissing(generatedCount);
+  }
+
+  return switch (state.generationDeniedReason) {
+    AiCreditDenialReason.insufficientCredits => t.aiCreditsInsufficient,
+    AiCreditDenialReason.dailyGuardrail => t.aiCreditsDailyGuardrail,
+    AiCreditDenialReason.unauthenticated => t.notAuthenticated,
+    AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
+    AiCreditDenialReason.invalidAction => t.aiCreditsUnavailable,
+    AiCreditDenialReason.unknown => t.recipeCostNoGeneratedPrices,
+    null => t.recipeCostNoGeneratedPrices,
+  };
+}
+
+String _recipeCostSummaryLabel(AppLocalizations t, RecipeCostState state) {
+  final sources = state.ingredientResolutions.values
+      .map((resolution) => resolution.source)
+      .toSet();
+  if (sources.length > 1) return t.recipeCostSourceMixed;
+  if (sources.length == 1) {
+    return _recipeCostSourceLabel(t, sources.single);
+  }
+  return state.isAiEstimated
+      ? t.recipeCostSourceGeneratedNational
+      : t.recipeCostBasedOnHistory(state.priceCount);
+}
+
+String _recipeCostSourceLabel(AppLocalizations t, IngredientCostSource source) {
+  return switch (source) {
+    IngredientCostSource.pantryLastPurchase => t.recipeCostSourcePantry,
+    IngredientCostSource.manualShopping => t.recipeCostSourceManual,
+    IngredientCostSource.localIndex => t.recipeCostSourceLocalIndex,
+    IngredientCostSource.regionalIndex => t.recipeCostSourceRegionalIndex,
+    IngredientCostSource.generatedNational =>
+      t.recipeCostSourceGeneratedNational,
+  };
 }
 
 List<String> _deduplicateImageUrls(List<String> urls) {
@@ -3460,4 +3743,34 @@ class _HardwareSection extends StatelessWidget {
       ],
     );
   }
+}
+
+List<Recipe> _mergedVariationList({
+  required Iterable<Recipe> inlineVariations,
+  required Iterable<Recipe> publicVariations,
+}) {
+  final byKey = <String, Recipe>{};
+
+  for (final variation in inlineVariations) {
+    final key = variation.goalKey?.isNotEmpty == true
+        ? variation.goalKey!
+        : variation.id;
+    byKey[key] = variation;
+  }
+
+  for (final variation in publicVariations) {
+    final key = variation.goalKey?.isNotEmpty == true
+        ? variation.goalKey!
+        : variation.id;
+    byKey[key] = variation;
+  }
+
+  final result = byKey.values.toList();
+  result.sort((a, b) {
+    final aTemplate = a.variationKind == 'template' ? 0 : 1;
+    final bTemplate = b.variationKind == 'template' ? 0 : 1;
+    if (aTemplate != bTemplate) return aTemplate - bTemplate;
+    return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  });
+  return result;
 }

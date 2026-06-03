@@ -1,4 +1,7 @@
 import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
+import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
+import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:bumbu/features/recipe/domain/entities/step.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -31,4 +34,149 @@ void main() {
 
     expect(cleared.activeRecipeId, isNull);
   });
+
+  test(
+    'parseCookingAdjustedQuantities accepts Firestore int and double values',
+    () {
+      final parsed = parseCookingAdjustedQuantities({
+        'flour': 2,
+        'milk': 1.5,
+        'salt': '0.25',
+        'bad': 'not-a-number',
+      });
+
+      expect(parsed, {'flour': 2.0, 'milk': 1.5, 'salt': 0.25});
+    },
+  );
+
+  test('RecipeCookingState persists restore snapshot and focus modes', () {
+    final state = RecipeCookingState(
+      recipe: _recipe(),
+      currentStepIndex: 1,
+      timers: const [StepTimer(id: 'timer', duration: 60, remaining: 45)],
+      checkedIngredients: const {'rice'},
+      adjustedQuantities: const {'rice': 150},
+      updatedAt: DateTime(2026, 1, 1, 12),
+      handsFreeMode: true,
+      largeTypeMode: true,
+    );
+
+    final map = state.toMap();
+
+    expect(map['handsFreeMode'], isTrue);
+    expect(map['largeTypeMode'], isTrue);
+    expect(map['recipeSnapshotVersion'], 1);
+    expect(map['recipeSnapshot'], isA<Map<String, dynamic>>());
+  });
+
+  test('RecipeCookingState creates primitive local cache payloads', () {
+    final startedAt = DateTime(2026, 1, 1, 12, 30);
+    final state = RecipeCookingState(
+      recipe: _recipe(),
+      currentStepIndex: 1,
+      timers: [
+        StepTimer(
+          id: 'timer',
+          duration: 120,
+          remaining: 90,
+          isRunning: true,
+          startTime: startedAt,
+          remainingAtStart: 90,
+        ),
+      ],
+      checkedIngredients: const {'rice'},
+      adjustedQuantities: const {'rice': 150},
+      updatedAt: DateTime(2026, 1, 1, 12),
+      alarmActive: true,
+      handsFreeMode: true,
+      largeTypeMode: true,
+    );
+
+    final map = state.toCacheMap();
+
+    expect(
+      map['updatedAtMillis'],
+      DateTime(2026, 1, 1, 12).millisecondsSinceEpoch,
+    );
+    expect(
+      (map['timers'] as List).single['startTimeMillis'],
+      startedAt.millisecondsSinceEpoch,
+    );
+    expect((map['recipeSnapshot'] as Map)['createdAt'], isA<String>());
+  });
+
+  test('recipeFromSessionSnapshot restores private cooking recipe data', () {
+    final recipe = _recipe(id: 'private_adapted_recipe');
+    final restored = recipeFromSessionSnapshot(recipe.id, {
+      'recipeSnapshot': recipeSnapshotMap(recipe),
+    });
+
+    expect(restored, isNotNull);
+    expect(restored!.id, recipe.id);
+    expect(restored.title, recipe.title);
+    expect(restored.ingredients.single.name, 'rice');
+    expect(restored.steps.single.timers, [60]);
+  });
+
+  test('cookingSessionFromCacheMap restores cached session state', () {
+    final recipe = _recipe(id: 'cached_recipe');
+    final updatedAt = DateTime(2026, 1, 2, 8);
+    final startedAt = DateTime(2026, 1, 2, 8, 5);
+    final restored = cookingSessionFromCacheMap(recipe.id, {
+      'currentStepIndex': 1,
+      'timers': [
+        {
+          'id': 'timer',
+          'duration': 120,
+          'remaining': 80,
+          'isRunning': true,
+          'startTimeMillis': startedAt.millisecondsSinceEpoch,
+          'remainingAtStart': 80,
+        },
+      ],
+      'checkedIngredients': ['rice'],
+      'adjustedQuantities': {'rice': '125'},
+      'updatedAtMillis': updatedAt.millisecondsSinceEpoch,
+      'alarmActive': true,
+      'handsFreeMode': true,
+      'largeTypeMode': true,
+      'recipeSnapshot': recipeSnapshotMap(recipe),
+    });
+
+    expect(restored, isNotNull);
+    expect(restored!.currentStepIndex, 1);
+    expect(restored.timers.single.startTime, startedAt);
+    expect(restored.checkedIngredients, {'rice'});
+    expect(restored.adjustedQuantities, {'rice': 125.0});
+    expect(restored.updatedAt, updatedAt);
+    expect(restored.alarmActive, isTrue);
+    expect(restored.handsFreeMode, isTrue);
+    expect(restored.largeTypeMode, isTrue);
+  });
+}
+
+Recipe _recipe({String id = 'recipe-1'}) {
+  return Recipe(
+    id: id,
+    title: 'Test rice',
+    description: 'A test recipe',
+    ingredients: const [
+      Ingredient(
+        id: 'rice',
+        name: 'rice',
+        displayName: 'Rice',
+        quantity: 100,
+        unit: 'g',
+      ),
+    ],
+    steps: const [
+      Step(index: 0, instruction: 'Cook rice', timers: [60]),
+    ],
+    authorId: 'user-1',
+    createdAt: DateTime(2026, 1, 1),
+    servings: 1,
+    sourceType: 'manual',
+    originalLanguage: 'en',
+    visibility: 'private',
+  );
 }

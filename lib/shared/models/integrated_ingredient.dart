@@ -1,5 +1,7 @@
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/recipe/domain/entities/ingredient.dart';
+import '../utils/culinary_quantity_formatter.dart';
+import '../utils/culinary_quantity_terms.dart';
 import '../utils/unit_converter.dart';
 
 class IntegratedIngredient {
@@ -99,17 +101,17 @@ class IntegratedIngredient {
   }
 
   bool get isAsNeeded =>
-      quantity == 0.0 ||
-      unit.toLowerCase() == 'secukupnya' ||
-      unit.toLowerCase() == 'as needed';
+      quantity == 0.0 || CulinaryQuantityTerms.isAsNeededUnit(unit);
 
   String get quantityLabel {
-    if (isAsNeeded) return 'secukupnya';
+    if (isAsNeeded) return CulinaryQuantityTerms.asNeededUnit;
     if (quantity <= 0) return '';
-    final amount = quantity == quantity.roundToDouble()
-        ? quantity.round().toString()
-        : quantity.toString();
-    return unit.isEmpty ? amount : '$amount $unit';
+    return CulinaryQuantityFormatter.displayAmount(
+      quantity: quantity,
+      unit: unit,
+      isMetric: true,
+      region: '',
+    );
   }
 
   static String normalizeName(String value) {

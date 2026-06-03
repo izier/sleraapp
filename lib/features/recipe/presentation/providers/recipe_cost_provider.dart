@@ -7,14 +7,21 @@ import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/recipe_price_estimator_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../data/services/recipe_cost_sidecar_service.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
-import '../../../../shared/utils/unit_converter.dart';
+import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import '../../../shopping/domain/entities/regional_price_index.dart';
+import '../../../shopping/domain/services/generated_ingredient_price_cache_service.dart';
+import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
+import '../../../shopping/domain/services/regional_price_index_service.dart';
 import 'package:flutter/foundation.dart';
+
+const Object _recipeCostUnset = Object();
 
 class RegionalPPPService {
   static const Map<String, double> regionMultipliers = {
@@ -46,6 +53,10 @@ class RecipeCostState {
     this.isLoading = false,
     this.error,
     this.ingredientCosts = const {},
+    this.ingredientResolutions = const {},
+    this.missingPriceCount = 0,
+    this.isGeneratingNationalEstimate = false,
+    this.generationDeniedReason,
   });
 
   final double totalCost;
@@ -55,6 +66,13 @@ class RecipeCostState {
   final bool isLoading;
   final String? error;
   final Map<String, double> ingredientCosts;
+  final Map<String, IngredientCostResolution> ingredientResolutions;
+  final int missingPriceCount;
+  final bool isGeneratingNationalEstimate;
+  final AiCreditDenialReason? generationDeniedReason;
+
+  bool get canGenerateNationalEstimate =>
+      missingPriceCount > 0 && !isLoading && !isGeneratingNationalEstimate;
 
   RecipeCostState copyWith({
     double? totalCost,
@@ -62,8 +80,12 @@ class RecipeCostState {
     int? priceCount,
     bool? isAiEstimated,
     bool? isLoading,
-    String? error,
+    Object? error = _recipeCostUnset,
     Map<String, double>? ingredientCosts,
+    Map<String, IngredientCostResolution>? ingredientResolutions,
+    int? missingPriceCount,
+    bool? isGeneratingNationalEstimate,
+    Object? generationDeniedReason = _recipeCostUnset,
   }) {
     return RecipeCostState(
       totalCost: totalCost ?? this.totalCost,
@@ -71,8 +93,17 @@ class RecipeCostState {
       priceCount: priceCount ?? this.priceCount,
       isAiEstimated: isAiEstimated ?? this.isAiEstimated,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      error: identical(error, _recipeCostUnset) ? this.error : error as String?,
       ingredientCosts: ingredientCosts ?? this.ingredientCosts,
+      ingredientResolutions:
+          ingredientResolutions ?? this.ingredientResolutions,
+      missingPriceCount: missingPriceCount ?? this.missingPriceCount,
+      isGeneratingNationalEstimate:
+          isGeneratingNationalEstimate ?? this.isGeneratingNationalEstimate,
+      generationDeniedReason:
+          identical(generationDeniedReason, _recipeCostUnset)
+          ? this.generationDeniedReason
+          : generationDeniedReason as AiCreditDenialReason?,
     );
   }
 }
@@ -92,8 +123,13 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
   final Ref ref;
   final Recipe recipe;
 
-  Future<void> calculate() async {
-    state = state.copyWith(isLoading: true, error: null);
+  Future<int> calculate({bool allowAiGeneration = false}) async {
+    state = state.copyWith(
+      isLoading: !allowAiGeneration,
+      isGeneratingNationalEstimate: allowAiGeneration,
+      error: null,
+      generationDeniedReason: null,
+    );
 
     try {
       final pantryLines = await ref.read(pantryLinesProvider.future);
@@ -101,11 +137,17 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       int count = 0;
       String currency = 'IDR';
       bool anyAi = false;
+      int missingPriceCount = 0;
+      int generatedPriceCount = 0;
+      AiCreditDenialReason? generationDeniedReason;
       final List<Ingredient> missingPriceIngredients = [];
       final Map<String, double> ingredientCosts = {};
+      final Map<String, IngredientCostResolution> ingredientResolutions = {};
 
       for (final ing in recipe.ingredients) {
-        final ingredientId = PantryIngredientIds.localFromDisplayName(ing.name);
+        final ingredientId = ing.ingredientId?.trim().isNotEmpty == true
+            ? ing.ingredientId!.trim()
+            : PantryIngredientIds.localFromDisplayName(ing.name);
         final line = pantryLines.cast<PantryLine?>().firstWhere(
           (l) => l?.id == ingredientId,
           orElse: () => null,
@@ -114,24 +156,22 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         if (line != null &&
             line.lastPurchasePrice != null &&
             line.quantityValue > 0) {
-          double recipeQty = ing.quantity;
-          final recipeUnit = ing.unit.toLowerCase();
-          final pantryUnit = line.quantityUnit.toLowerCase();
-
-          final convertedQty = UnitConverter.convert(
-            recipeQty,
-            recipeUnit,
-            pantryUnit,
+          final resolution = IngredientCostResolver.fromPantryLine(
+            itemId: ing.id,
+            itemName: ing.name,
+            quantity: ing.quantity > 0 ? ing.quantity : 1,
+            unit: ing.unit.isNotEmpty ? ing.unit : 'pcs',
+            line: line,
           );
-          if (convertedQty != null) {
-            recipeQty = convertedQty;
+          if (resolution == null) {
+            missingPriceIngredients.add(ing);
+            continue;
           }
 
-          final ingCost =
-              (line.lastPurchasePrice! / line.quantityValue) * recipeQty;
-          total += ingCost;
-          ingredientCosts[ing.id] = ingCost;
-          currency = line.currency;
+          total += resolution.estimatedPrice;
+          ingredientCosts[ing.id] = resolution.estimatedPrice;
+          ingredientResolutions[ing.id] = resolution;
+          currency = resolution.currency;
           count++;
         } else {
           missingPriceIngredients.add(ing);
@@ -145,30 +185,25 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         final userRegion = personalization.region;
         final currencyCode = personalization.currency;
 
-        final List<IngredientPriceEstimate> estimates = await _fetchEstimates(
+        final resolutionResult = await _fetchResolutions(
           missingPriceIngredients,
           userRegion,
           currencyCode,
+          allowAiGeneration: allowAiGeneration,
         );
 
-        for (final est in estimates) {
-          // Find matching ingredient in recipe to get its quantity
-          final ing = recipe.ingredients.firstWhere(
-            (i) =>
-                i.name.toLowerCase().contains(est.name.toLowerCase()) ||
-                est.name.toLowerCase().contains(i.name.toLowerCase()),
-            orElse: () => recipe.ingredients.firstWhere(
-              (i) =>
-                  missingPriceIngredients.any((missing) => missing.id == i.id),
-            ),
-          );
+        missingPriceCount += resolutionResult.missingCount;
+        generatedPriceCount += resolutionResult.generatedCount;
+        generationDeniedReason = resolutionResult.denialReason;
 
-          final ingCost = _costForEstimate(est, ing);
-          if (ingCost == null) continue;
-          total += ingCost;
-          ingredientCosts[ing.id] = ingCost;
-          currency = est.currency;
-          anyAi = anyAi || est.kind == IngredientPriceKind.exactQuantity;
+        for (final resolution in resolutionResult.resolutions) {
+          total += resolution.estimatedPrice;
+          ingredientCosts[resolution.itemId] = resolution.estimatedPrice;
+          ingredientResolutions[resolution.itemId] = resolution;
+          currency = resolution.currency;
+          anyAi =
+              anyAi ||
+              resolution.source == IngredientCostSource.generatedNational;
           count++;
         }
       }
@@ -179,54 +214,131 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         priceCount: count,
         isAiEstimated: anyAi,
         isLoading: false,
+        isGeneratingNationalEstimate: false,
+        missingPriceCount: missingPriceCount,
+        generationDeniedReason: generationDeniedReason,
         ingredientCosts: ingredientCosts,
+        ingredientResolutions: ingredientResolutions,
       );
+      return generatedPriceCount;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        isGeneratingNationalEstimate: false,
+        error: e.toString(),
+      );
+      return 0;
     }
   }
 
-  Future<List<IngredientPriceEstimate>> _fetchEstimates(
+  Future<int> generateMissingNationalPrices() {
+    if (!state.canGenerateNationalEstimate) {
+      return Future.value(0);
+    }
+    return calculate(allowAiGeneration: true);
+  }
+
+  Future<_ResolutionFetchResult> _fetchResolutions(
     List<Ingredient> ingredients,
     String location,
-    String currency,
-  ) async {
-    final List<IngredientPriceEstimate> results = [];
-    final List<IngredientPriceRequest> toFetchFromAi = [];
+    String currency, {
+    bool allowAiGeneration = false,
+  }) async {
+    final List<IngredientCostResolution> results = [];
+    final List<_PricingRequest> toFetchFromAi = [];
 
     final personalization =
         ref.read(personalizationProvider).value ?? UserPersonalization.empty();
-    final city = personalization.city;
+    final user = ref.read(authStateProvider).value;
+    final city = personalization.city?.trim();
+    final preferredStore = personalization.preferredStores.isEmpty
+        ? ''
+        : personalization.preferredStores.first;
+    final storeType = RegionalPriceIndexService.storeTypeFromPreference(
+      preferredStore,
+    );
 
-    final coll = FirebaseFirestore.instance.collection('ingredient_prices');
+    final indexColl = FirebaseFirestore.instance.collection(
+      'ingredient_price_index',
+    );
+    final legacyColl = FirebaseFirestore.instance.collection(
+      'ingredient_prices',
+    );
+    final sidecar = user == null
+        ? null
+        : await ref
+              .read(recipeCostSidecarServiceProvider)
+              .getFreshSidecar(
+                userId: user.id,
+                recipe: recipe,
+                region: location,
+                currency: currency,
+              );
+    final sidecarResolutions =
+        sidecar?.resolutionsByIngredientRowId ??
+        const <String, IngredientCostResolution>{};
 
+    ingredientLoop:
     for (final ingredient in ingredients) {
       final name = ingredient.name;
-      final ingredientId = PantryIngredientIds.localFromDisplayName(name);
+      final ingredientId = ingredient.ingredientId?.trim().isNotEmpty == true
+          ? ingredient.ingredientId!.trim()
+          : PantryIngredientIds.localFromDisplayName(name);
+      final requestedQuantity = ingredient.quantity > 0
+          ? ingredient.quantity
+          : 1.0;
+      final requestedUnit = ingredient.unit.isNotEmpty
+          ? ingredient.unit
+          : 'pcs';
+      final checkedDocIds = <String>[];
 
-      // 1. Try granular match (Region + City)
-      String? bestDocId;
-      if (city != null && city.isNotEmpty) {
-        final granularId =
-            '${ingredientId}_${location}_${city.toLowerCase().replaceAll(' ', '_')}';
-        bestDocId = granularId;
-      }
+      final indexDocIds = RegionalPriceIndexService.candidateDocIds(
+        ingredientId: ingredientId,
+        region: location,
+        city: city,
+        storeType: storeType,
+      );
+      checkedDocIds.addAll(indexDocIds);
 
-      // 2. Fallback to Region match
-      final regionalId = '${ingredientId}_$location';
-      final checkedDocIds = [?bestDocId, regionalId];
+      final legacyRegion = RegionalPriceIndexService.normalizeIdPart(location);
+      final legacyCity = RegionalPriceIndexService.normalizeIdPart(city ?? '');
+      final legacyDocIds = <String>[
+        if (legacyRegion.isNotEmpty && legacyCity.isNotEmpty)
+          '${ingredientId}_${legacyRegion}_$legacyCity',
+        if (legacyRegion.isNotEmpty) '${ingredientId}_$legacyRegion',
+      ];
+      checkedDocIds.addAll(legacyDocIds);
 
       try {
+        for (final docId in indexDocIds) {
+          final doc = await indexColl.doc(docId).get();
+          if (!doc.exists) continue;
+
+          final index = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
+          if (index.averagePrice <= 0 || !_isFreshPrice(index.updatedAt)) {
+            continue;
+          }
+
+          final resolution = IngredientCostResolver.fromRegionalIndex(
+            itemId: ingredient.id,
+            itemName: name,
+            quantity: requestedQuantity,
+            unit: requestedUnit,
+            index: index,
+          );
+          if (resolution != null) {
+            results.add(resolution);
+            continue ingredientLoop;
+          }
+        }
+
         DocumentSnapshot<Map<String, dynamic>>? doc;
-        if (bestDocId != null) {
-          doc = await coll.doc(bestDocId).get();
+        for (final docId in legacyDocIds) {
+          doc = await legacyColl.doc(docId).get();
+          if (doc.exists) break;
         }
 
-        if (doc == null || !doc.exists) {
-          doc = await coll.doc(regionalId).get();
-        }
-
-        if (doc.exists) {
+        if (doc != null && doc.exists) {
           final data = doc.data()!;
           final updatedAtVal = data['updatedAt'];
           final priceVal = data['price'];
@@ -243,19 +355,31 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
               : (priceVal is String ? double.tryParse(priceVal) : null);
 
           if (price != null) {
-            // Default to now if timestamp is missing so we use the cached price
-            final resolvedUpdatedAt = updatedAt ?? DateTime.now();
-            if (DateTime.now().difference(resolvedUpdatedAt).inDays < 30) {
-              results.add(
-                IngredientPriceEstimate.unitPrice(
-                  name: name,
-                  price: price,
-                  quantity: _cacheUnitQuantity(data['unit']?.toString()),
-                  unit: _cacheUnitName(data['unit']?.toString()),
-                  currency: data['currency']?.toString() ?? 'IDR',
-                ),
+            if (_isFreshPrice(updatedAt, maxAgeDays: 30)) {
+              final unit = data['unit']?.toString();
+              final source = (city != null && city.isNotEmpty)
+                  ? IngredientCostSource.localIndex
+                  : IngredientCostSource.regionalIndex;
+              final resolution = IngredientCostResolver.fromPricedQuantity(
+                itemId: ingredient.id,
+                itemName: name,
+                quantity: requestedQuantity,
+                unit: requestedUnit,
+                pricedQuantity: _cacheUnitQuantity(unit),
+                pricedUnit: _cacheUnitName(unit),
+                estimatedPrice: price,
+                minPrice: price,
+                maxPrice: price,
+                currency: data['currency']?.toString() ?? 'IDR',
+                source: source,
+                confidence: 0.45,
+                sourceId: doc.id,
+                pricedAt: updatedAt,
               );
-              continue;
+              if (resolution != null) {
+                results.add(resolution);
+                continue ingredientLoop;
+              }
             }
           }
         }
@@ -266,67 +390,169 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           );
         }
       }
+
+      final sidecarResolution = sidecarResolutions[ingredient.id];
+      if (sidecarResolution != null && sidecarResolution.estimatedPrice > 0) {
+        results.add(sidecarResolution);
+        continue ingredientLoop;
+      }
+
+      if (user != null) {
+        final cache = await ref
+            .read(generatedIngredientPriceCacheServiceProvider)
+            .getFreshEstimate(
+              userId: user.id,
+              ingredientId: ingredientId,
+              ingredient: name,
+              region: location,
+              currency: currency,
+              quantity: requestedQuantity,
+              unit: requestedUnit,
+            );
+        if (cache != null) {
+          final resolution = IngredientCostResolver.fromGeneratedEstimate(
+            itemId: ingredient.id,
+            itemName: name,
+            quantity: requestedQuantity,
+            unit: requestedUnit,
+            estimate: cache,
+          );
+          if (resolution != null) {
+            results.add(resolution);
+            continue ingredientLoop;
+          }
+        }
+      }
+
       toFetchFromAi.add(
-        IngredientPriceRequest(
-          name: name,
-          quantity: ingredient.quantity > 0 ? ingredient.quantity : 1,
-          unit: ingredient.unit.isNotEmpty ? ingredient.unit : 'pcs',
+        _PricingRequest(
+          ingredient: ingredient,
+          ingredientId: ingredientId,
+          request: IngredientPriceRequest(
+            name: name,
+            quantity: requestedQuantity,
+            unit: requestedUnit,
+          ),
         ),
       );
     }
 
-    if (toFetchFromAi.isNotEmpty) {
-      final user = ref.read(authStateProvider).value;
-      if (user == null) return results;
-
-      final creditResult = await ref
-          .read(aiCreditServiceProvider)
-          .spend(
-            user: user,
-            action: AiCreditAction.recipePriceEstimate,
-            sourceId: 'recipe_cost_${recipe.id}_$location',
-          );
-
-      if (!creditResult.allowed) return results;
-
-      final aiEstimates = await ref
-          .read(recipePriceEstimatorServiceProvider)
-          .estimatePrices(
-            ingredients: toFetchFromAi,
-            location: location,
-            currency: currency,
-            servings: recipe.servings,
-          );
-
-      if (aiEstimates.isEmpty) {
-        await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-      }
-
-      for (final est in aiEstimates) {
-        results.add(est);
-      }
+    if (toFetchFromAi.isEmpty) {
+      return _ResolutionFetchResult(resolutions: results);
     }
 
-    return results;
-  }
-
-  double? _costForEstimate(IngredientPriceEstimate estimate, Ingredient ing) {
-    if (estimate.price <= 0) return null;
-    if (estimate.kind == IngredientPriceKind.exactQuantity) {
-      return estimate.price;
+    if (!allowAiGeneration) {
+      return _ResolutionFetchResult(
+        resolutions: results,
+        missingCount: toFetchFromAi.length,
+      );
     }
 
-    final estimateQuantity = estimate.quantity <= 0 ? 1.0 : estimate.quantity;
-    final estimateUnit = estimate.unit.toLowerCase().trim();
-    final recipeUnit = ing.unit.toLowerCase().trim();
-    final convertedRecipeQuantity = UnitConverter.convert(
-      ing.quantity > 0 ? ing.quantity : 1,
-      recipeUnit.isNotEmpty ? recipeUnit : 'pcs',
-      estimateUnit.isNotEmpty ? estimateUnit : 'pcs',
+    if (user == null) {
+      return _ResolutionFetchResult(
+        resolutions: results,
+        missingCount: toFetchFromAi.length,
+        denialReason: AiCreditDenialReason.unauthenticated,
+      );
+    }
+
+    final creditResult = await ref
+        .read(aiCreditServiceProvider)
+        .spend(
+          user: user,
+          action: AiCreditAction.recipePriceEstimate,
+          sourceId: 'recipe_cost_${recipe.id}_$location',
+        );
+
+    if (!creditResult.allowed) {
+      return _ResolutionFetchResult(
+        resolutions: results,
+        missingCount: toFetchFromAi.length,
+        denialReason: creditResult.reason ?? AiCreditDenialReason.unknown,
+      );
+    }
+
+    final estimator = ref.read(recipePriceEstimatorServiceProvider);
+    final aiEstimates = await estimator.estimatePrices(
+      ingredients: toFetchFromAi.map((item) => item.request).toList(),
+      location: location,
+      currency: currency,
+      servings: recipe.servings,
     );
 
-    if (convertedRecipeQuantity == null) return estimate.price;
-    return estimate.price * (convertedRecipeQuantity / estimateQuantity);
+    if (aiEstimates.isEmpty) {
+      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      return _ResolutionFetchResult(
+        resolutions: results,
+        missingCount: toFetchFromAi.length,
+      );
+    }
+
+    final generatedCaches = <GeneratedIngredientPriceEstimate>[];
+    final matchedRequestIds = <String>{};
+    var generatedResolutionCount = 0;
+    for (final est in aiEstimates) {
+      final request = _matchPricingRequest(
+        est,
+        toFetchFromAi,
+        matchedRequestIds,
+      );
+      if (request == null) continue;
+      matchedRequestIds.add(request.ingredient.id);
+      final estimate = _generatedCacheFromAiEstimate(
+        est,
+        request,
+        user.id,
+        location,
+        currency,
+        estimator.templateVersion,
+      );
+      generatedCaches.add(estimate);
+
+      final resolution = IngredientCostResolver.fromGeneratedEstimate(
+        itemId: request.ingredient.id,
+        itemName: request.ingredient.name,
+        quantity: request.request.quantity,
+        unit: request.request.unit,
+        estimate: estimate,
+      );
+      if (resolution != null) {
+        results.add(resolution);
+        generatedResolutionCount++;
+      }
+    }
+
+    if (generatedCaches.isEmpty) {
+      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      return _ResolutionFetchResult(
+        resolutions: results,
+        missingCount: toFetchFromAi.length,
+      );
+    }
+
+    try {
+      await ref
+          .read(generatedIngredientPriceCacheServiceProvider)
+          .setEstimates(user.id, generatedCaches);
+    } catch (e) {
+      if (kDebugMode) {
+        print('RecipeCostController: generated price cache write failed: $e');
+      }
+    }
+
+    return _ResolutionFetchResult(
+      resolutions: results,
+      missingCount: (toFetchFromAi.length - generatedResolutionCount).clamp(
+        0,
+        toFetchFromAi.length,
+      ),
+      generatedCount: generatedResolutionCount,
+    );
+  }
+
+  bool _isFreshPrice(DateTime? updatedAt, {int maxAgeDays = 45}) {
+    if (updatedAt == null) return true;
+    return DateTime.now().difference(updatedAt).inDays < maxAgeDays;
   }
 
   double _cacheUnitQuantity(String? rawUnit) {
@@ -342,4 +568,119 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     if (match == null) return raw.isEmpty ? 'pcs' : raw;
     return match.group(2) ?? 'pcs';
   }
+}
+
+class _ResolutionFetchResult {
+  const _ResolutionFetchResult({
+    required this.resolutions,
+    this.missingCount = 0,
+    this.generatedCount = 0,
+    this.denialReason,
+  });
+
+  final List<IngredientCostResolution> resolutions;
+  final int missingCount;
+  final int generatedCount;
+  final AiCreditDenialReason? denialReason;
+}
+
+class _PricingRequest {
+  const _PricingRequest({
+    required this.ingredient,
+    required this.ingredientId,
+    required this.request,
+  });
+
+  final Ingredient ingredient;
+  final String ingredientId;
+  final IngredientPriceRequest request;
+}
+
+_PricingRequest? _matchPricingRequest(
+  IngredientPriceEstimate estimate,
+  List<_PricingRequest> requests,
+  Set<String> alreadyMatchedIds,
+) {
+  final estimateName = _normalizedName(estimate.name);
+  if (estimateName.isEmpty) return _firstUnmatched(requests, alreadyMatchedIds);
+
+  for (final request in requests) {
+    if (alreadyMatchedIds.contains(request.ingredient.id)) continue;
+    if (_normalizedName(request.request.name) == estimateName) return request;
+  }
+
+  for (final request in requests) {
+    if (alreadyMatchedIds.contains(request.ingredient.id)) continue;
+    final requestName = _normalizedName(request.request.name);
+    if (requestName.contains(estimateName) ||
+        estimateName.contains(requestName)) {
+      return request;
+    }
+  }
+
+  return _firstUnmatched(requests, alreadyMatchedIds);
+}
+
+_PricingRequest? _firstUnmatched(
+  List<_PricingRequest> requests,
+  Set<String> alreadyMatchedIds,
+) {
+  for (final request in requests) {
+    if (!alreadyMatchedIds.contains(request.ingredient.id)) return request;
+  }
+  return null;
+}
+
+GeneratedIngredientPriceEstimate _generatedCacheFromAiEstimate(
+  IngredientPriceEstimate estimate,
+  _PricingRequest request,
+  String userId,
+  String region,
+  String currency,
+  String templateVersion,
+) {
+  final now = DateTime.now();
+  final requestedQuantity = request.request.quantity > 0
+      ? request.request.quantity
+      : 1.0;
+  final requestedUnit = request.request.unit.isNotEmpty
+      ? request.request.unit
+      : 'pcs';
+  final price = estimate.price;
+  final id = GeneratedIngredientPriceCacheService.estimateId(
+    ingredientId: request.ingredientId,
+    ingredient: request.ingredient.name,
+    region: region,
+    currency: estimate.currency.isNotEmpty ? estimate.currency : currency,
+    quantity: requestedQuantity,
+    unit: requestedUnit,
+  );
+
+  return GeneratedIngredientPriceEstimate(
+    id: id,
+    userId: userId,
+    ingredientId: request.ingredientId,
+    ingredient: request.ingredient.name,
+    region: region,
+    currency: estimate.currency.isNotEmpty ? estimate.currency : currency,
+    quantity: requestedQuantity,
+    unit: requestedUnit,
+    estimatedPrice: price,
+    minPrice: estimate.minPrice ?? price,
+    maxPrice: estimate.maxPrice ?? price,
+    confidence: estimate.confidence,
+    source: 'generated_national',
+    generatedAt: now,
+    expiresAt: now.add(const Duration(days: 14)),
+    model: 'firebase_ai',
+    templateVersion: templateVersion,
+  );
+}
+
+String _normalizedName(String value) {
+  return value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
 }

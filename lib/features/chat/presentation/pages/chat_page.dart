@@ -81,8 +81,7 @@ class ChatPage extends ConsumerWidget {
                         );
 
                         final unreadCount =
-                            ref.watch(unreadRoomCountProvider(room.id)).value ??
-                            0;
+                            room.unreadCounts[currentUser?.id] ?? 0;
 
                         return Column(
                           children: [

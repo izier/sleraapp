@@ -1,5 +1,4 @@
 import 'package:share_plus/share_plus.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +21,7 @@ import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/presentation/widgets/rating_list_sheet.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
@@ -34,12 +34,14 @@ class RecipeCard extends ConsumerWidget {
     this.expanded = false,
     this.trailing,
     this.onTagTap,
+    this.authorProfile,
   });
   final Recipe recipe;
   final VoidCallback? onTap;
   final bool expanded;
   final Widget? trailing;
   final ValueChanged<String>? onTagTap;
+  final UserProfile? authorProfile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,52 +88,13 @@ class RecipeCard extends ConsumerWidget {
           ? translated
           : translated[0].toUpperCase() + translated.substring(1).toLowerCase();
     }).toList();
-    final authorAsync = ref.watch(userProfileProvider(recipe.authorId));
+    final authorAsync = recipe.sourceAuthor == null && authorProfile == null
+        ? ref.watch(userProfileProvider(recipe.authorId))
+        : const AsyncData<UserProfile?>(null);
 
     final actualTrailing = trailing ?? _StandardRecipeMenu(recipe: recipe);
 
-    final ratingWidget = StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('recipe_ratings')
-          .where('recipeId', isEqualTo: recipe.id)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) return const SizedBox.shrink();
-
-        final total = docs.fold<double>(
-          0,
-          (double sum, doc) => sum + (doc.data()['rating'] ?? 0.0),
-        );
-        final avg = total / docs.length;
-
-        return InkWell(
-          onTap: () => RatingListSheet.show(context, recipe.id),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                CupertinoIcons.star_fill,
-                color: AppColors.star,
-                size: 12,
-              ),
-              const SizedBox(width: 2),
-              Text(
-                avg.toStringAsFixed(1),
-                style: AppTypography.footnoteEmphasized.copyWith(fontSize: 11),
-              ),
-              const SizedBox(width: 2),
-              Text(
-                '(${docs.length})',
-                style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    final ratingWidget = _RecipeRatingBadge(recipe: recipe);
 
     if (expanded) {
       return Card(
@@ -245,6 +208,23 @@ class RecipeCard extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.footnoteEmphasized.copyWith(
                                 color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else if (authorProfile != null)
+                      Row(
+                        children: [
+                          UserAvatar(url: authorProfile!.avatarUrl, radius: 10),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              authorProfile!.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.footnote.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -397,6 +377,19 @@ class RecipeCard extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.footnoteEmphasized.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        )
+                      else if (authorProfile != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            authorProfile!.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.footnote.copyWith(
                               color: theme.colorScheme.primary,
                               fontSize: 11,
                             ),
@@ -736,6 +729,41 @@ class _StandardRecipeMenu extends ConsumerWidget {
       title: t.newMessage,
       useNavbarPadding: true,
       child: const UserSearchSheet(),
+    );
+  }
+}
+
+class _RecipeRatingBadge extends StatelessWidget {
+  const _RecipeRatingBadge({required this.recipe});
+  final Recipe recipe;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = recipe.ratingCount;
+    if (count <= 0) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: () => RatingListSheet.show(context, recipe.id),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(CupertinoIcons.star_fill, color: AppColors.star, size: 12),
+          const SizedBox(width: 2),
+          Text(
+            recipe.ratingAverage.toStringAsFixed(1),
+            style: AppTypography.footnoteEmphasized.copyWith(fontSize: 11),
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '($count)',
+            style: AppTypography.caption1.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

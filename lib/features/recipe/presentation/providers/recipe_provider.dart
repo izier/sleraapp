@@ -13,10 +13,9 @@ import '../../domain/usecases/find_recipe_by_url.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
+import '../../data/services/recipe_social_state_hydrator.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
-import 'package:bumbu/features/pantry/domain/services/pantry_ingredient.dart';
 
 final recipeRepositoryProvider = Provider((ref) {
   return RecipeRepositoryImpl(
@@ -55,12 +54,16 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
       .collection('recipes')
       .doc(id)
       .snapshots()
-      .map((snapshot) {
+      .asyncMap((snapshot) async {
         if (!snapshot.exists) return null;
-        return RecipeModel.fromMap(
+        final recipe = RecipeModel.fromMap(
           snapshot.id,
           snapshot.data()!,
           currentUserId: user?.id,
+        );
+        return RecipeSocialStateHydrator.hydrate(
+          recipe: recipe,
+          userId: user?.id,
         );
       });
 });
@@ -77,14 +80,17 @@ class RecipeController extends AsyncNotifier<Recipe?> {
       try {
         final recipe = await ref.read(getRecipeProvider)(id);
         final user = ref.read(authStateProvider).value;
-        if (recipe is RecipeModel) {
-          return RecipeModel.fromMap(
-            recipe.id,
-            recipe.toMap(),
-            currentUserId: user?.id,
-          );
-        }
-        return recipe;
+        final parsed = recipe is RecipeModel
+            ? RecipeModel.fromMap(
+                recipe.id,
+                recipe.toMap(),
+                currentUserId: user?.id,
+              )
+            : recipe;
+        return RecipeSocialStateHydrator.hydrate(
+          recipe: parsed,
+          userId: user?.id,
+        );
       } catch (e, st) {
         throw _sanitizeError(e, st, 'FIRESTORE LOAD ERROR');
       }
@@ -96,54 +102,17 @@ class RecipeController extends AsyncNotifier<Recipe?> {
     String? createdId;
     state = await AsyncValue.guard(() async {
       try {
-        // 1. Dynamically seed missing ingredients to the global `/ingredients` database
-        // Move to background and catch errors silently to avoid blocking the main create flow
-        unawaited(() async {
-          for (final ing in recipe.ingredients) {
-            try {
-              final cleanSlug = PantryIngredientIds.localFromDisplayName(
-                ing.name,
-              );
-              final docRef = FirebaseFirestore.instance
-                  .collection('ingredients')
-                  .doc(cleanSlug);
-              final doc = await docRef.get();
-              if (!doc.exists) {
-                // Check if it matches an alias
-                final snapshot = await FirebaseFirestore.instance
-                    .collection('ingredients')
-                    .where(
-                      'aliases',
-                      arrayContains: ing.name.toLowerCase().trim(),
-                    )
-                    .limit(1)
-                    .get();
-                if (snapshot.docs.isEmpty) {
-                  // Create a brand new generic ingredient entry dynamically!
-                  final analysis = IngredientAnalyzer.analyze(ing.name);
-                  await docRef.set({
-                    'name': ing.name,
-                    'localizedNames': {'en': ing.name},
-                    'aliases': [ing.name.toLowerCase().trim()],
-                    'category': analysis.category,
-                    'storageType': analysis.storageType,
-                    'shelfLifeDays': analysis.shelfLifeDays,
-                    'defaultUnit': ing.unit.isNotEmpty ? ing.unit : 'pcs',
-                    'allergenTags': [],
-                    'dietaryTags': [],
-                  });
-                }
-              }
-            } catch (e) {
-              if (kDebugMode) {
-                print('RecipeController: Silent seeding error: $e');
-              }
-            }
-          }
-        }());
+        final user = ref.read(authStateProvider).value;
+        if (user == null) throw Exception('User not authenticated');
+
+        // Ensure authorId is set to current user for new recipes
+        final recipeWithAuthor =
+            recipe.authorId.isEmpty || recipe.authorId == 'external_source'
+                ? recipe.copyWith(authorId: user.id)
+                : recipe;
 
         // 2. Upload media and create the recipe document
-        final uploadedRecipe = await _uploadMedia(recipe);
+        final uploadedRecipe = await _uploadMedia(recipeWithAuthor);
         final id = await ref.read(createRecipeProvider)(uploadedRecipe);
         createdId = id;
         return uploadedRecipe.copyWith(id: id);
@@ -313,17 +282,31 @@ final userRecipesProvider = StreamProvider.family<List<Recipe>, String>((
   ref,
   userId,
 ) {
-  return FirebaseFirestore.instance
+  final currentUser = ref.watch(authStateProvider).value;
+  var query = FirebaseFirestore.instance
       .collection('recipes')
       .where('authorId', isEqualTo: userId)
-      .where('sourceType', isNotEqualTo: 'imported') // ✅ Filter out imported recipes from personal list
-      .orderBy('sourceType') // REQUIRED for isNotEqualTo queries in Firestore
+      .where(
+        'sourceType',
+        isNotEqualTo: 'imported',
+      ) // ✅ Filter out imported recipes from personal list
+      .orderBy('sourceType'); // REQUIRED for isNotEqualTo queries in Firestore
+
+  if (currentUser?.id != userId) {
+    query = query.where('visibility', isEqualTo: 'public');
+  }
+
+  return query
       .orderBy('createdAt', descending: true)
       .limit(50)
       .snapshots()
-      .map((snapshot) {
-        return snapshot.docs
+      .asyncMap((snapshot) {
+        final recipes = snapshot.docs
             .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
             .toList();
+        return RecipeSocialStateHydrator.hydrateAll(
+          recipes: recipes,
+          userId: currentUser?.id,
+        );
       });
 });

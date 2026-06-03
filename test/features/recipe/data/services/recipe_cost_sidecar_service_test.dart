@@ -1,0 +1,104 @@
+import 'package:bumbu/features/recipe/data/services/recipe_cost_sidecar_service.dart';
+import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
+import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:bumbu/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import 'package:bumbu/features/shopping/domain/services/ingredient_cost_resolver.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('RecipeCostSidecarService', () {
+    test('builds a deterministic recipe cost sidecar id', () {
+      final id = RecipeCostSidecarService.sidecarId(
+        recipeId: 'recipe-1',
+        region: 'Indonesia',
+        currency: 'IDR',
+        servings: 4,
+        ingredientRevision: 'a' * 64,
+      );
+
+      expect(id, 'recipe_1_indonesia_idr_4_${'a' * 64}');
+    });
+
+    test('ingredient revision changes when ingredient quantity changes', () {
+      final first = RecipeCostSidecarService.ingredientRevisionFor(
+        _recipe(quantity: 250),
+      );
+      final second = RecipeCostSidecarService.ingredientRevisionFor(
+        _recipe(quantity: 500),
+      );
+
+      expect(first, isNot(second));
+      expect(first.length, 64);
+      expect(second.length, 64);
+    });
+
+    test('builds sidecar snapshots from generated national estimates', () {
+      final now = DateTime(2026, 6, 1);
+      final recipe = _recipe(quantity: 250);
+      final sidecar = RecipeCostSidecarService.buildFromGeneratedEstimates(
+        userId: 'user-1',
+        recipe: recipe,
+        recipeId: 'recipe-1',
+        region: 'Indonesia',
+        currency: 'IDR',
+        estimates: [
+          GeneratedIngredientPriceEstimate(
+            id: 'soy_sauce_indonesia_idr_250_ml',
+            userId: 'user-1',
+            ingredientId: 'soy_sauce',
+            ingredient: 'Soy sauce',
+            region: 'Indonesia',
+            currency: 'IDR',
+            quantity: 250,
+            unit: 'ml',
+            estimatedPrice: 8000,
+            minPrice: 7000,
+            maxPrice: 9000,
+            confidence: 0.5,
+            source: 'generated_national',
+            generatedAt: now,
+            expiresAt: now.add(const Duration(days: 14)),
+            model: 'firebase_ai',
+            templateVersion: 'recipe-price-estimator',
+          ),
+        ],
+        now: now,
+      );
+
+      expect(sidecar, isNotNull);
+      expect(sidecar!.recipeId, 'recipe-1');
+      expect(sidecar.totalCost, 8000);
+      expect(sidecar.pricePerServing, 2000);
+      expect(sidecar.priceCount, 1);
+      expect(sidecar.sources, ['generated_national']);
+      expect(
+        sidecar.resolutionsByIngredientRowId['ing-1']?.source,
+        IngredientCostSource.generatedNational,
+      );
+    });
+  });
+}
+
+Recipe _recipe({required double quantity}) {
+  return Recipe(
+    id: 'recipe-1',
+    title: 'Soy Sauce Chicken',
+    description: '',
+    ingredients: [
+      Ingredient(
+        id: 'ing-1',
+        name: 'Soy sauce',
+        displayName: '$quantity ml Soy sauce',
+        quantity: quantity,
+        unit: 'ml',
+        ingredientId: 'soy_sauce',
+      ),
+    ],
+    steps: const [],
+    authorId: 'external_source',
+    createdAt: DateTime(2026, 6, 1),
+    servings: 4,
+    sourceType: 'imported',
+    originalLanguage: 'en',
+  );
+}

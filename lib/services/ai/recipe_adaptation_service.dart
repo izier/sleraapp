@@ -12,6 +12,13 @@ class RecipeAdaptationService {
   final TemplateGenerativeModel _model;
   final String _templateId;
 
+  static const _relationshipGrades = {
+    'template_variation',
+    'custom_variation',
+    'major_adaptation',
+    'new_recipe_candidate',
+  };
+
   Future<Recipe> adaptRecipe(Recipe recipe, String goal) async {
     final payload = {
       'title': recipe.title,
@@ -35,9 +42,24 @@ class RecipeAdaptationService {
               'index': s.index,
               'instruction': s.instruction,
               'timers': s.timers,
+              'imageUrls': s.imageUrls,
+              'videoUrl': s.videoUrl,
+              'videoTimestamp': s.videoTimestamp,
             },
           )
           .toList(),
+      'tags': recipe.tags,
+      'imageUrls': recipe.imageUrls,
+      'videoUrl': recipe.videoUrl,
+      'mainImageUrl': recipe.mainImageUrl,
+      'thumbnailUrl': recipe.thumbnailUrl,
+      'hardware': recipe.hardware,
+      'originRegion': recipe.originRegion,
+      'sourceType': recipe.sourceType,
+      'sourceUrl': recipe.sourceUrl,
+      'sourceAuthor': recipe.sourceAuthor,
+      'originalLanguage': recipe.originalLanguage,
+      'visibility': recipe.visibility,
     };
 
     final response = await _model.generateContent(
@@ -59,12 +81,23 @@ class RecipeAdaptationService {
     }
 
     final result = json.decode(text) as Map<String, dynamic>;
+    final relationshipGrade =
+        _normalizedRelationshipGrade(result['relationshipGrade']) ??
+        _fallbackRelationshipGrade(recipe, result, goal);
+    final relationshipReason =
+        _safeString(result['relationshipReason'], maxLength: 240) ??
+        _fallbackRelationshipReason(relationshipGrade);
 
     return recipe.copyWith(
       title: result['title']?.toString() ?? recipe.title,
       description: result['description']?.toString() ?? recipe.description,
       ingredients: _adaptedIngredients(result, recipe),
       steps: _adaptedSteps(result, recipe),
+      tags: _stringListFrom(result['tags']) ?? recipe.tags,
+      hardware: _stringListFrom(result['hardware']) ?? recipe.hardware,
+      originRegion: result['originRegion']?.toString() ?? recipe.originRegion,
+      relationshipGrade: relationshipGrade,
+      relationshipReason: relationshipReason,
     );
   }
 
@@ -116,16 +149,137 @@ class RecipeAdaptationService {
   }
 
   Step _stepFromMap(Map raw, Step? fallback, int index) {
+    List<int> parsedTimers = [];
+    final timersRaw = raw['timers'];
+    if (timersRaw is List) {
+      parsedTimers = timersRaw
+          .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? 0)
+          .where((e) => e > 0)
+          .toList();
+    } else {
+      parsedTimers = fallback?.timers ?? [];
+    }
+
     return Step(
       index: raw['index'] is num
           ? (raw['index'] as num).toInt()
           : (fallback?.index ?? index),
       instruction:
           raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
-      timers: fallback?.timers ?? [],
+      timers: parsedTimers,
       imageUrls: fallback?.imageUrls ?? [],
       videoUrl: fallback?.videoUrl,
       videoTimestamp: fallback?.videoTimestamp,
     );
+  }
+
+  List<String>? _stringListFrom(dynamic raw) {
+    if (raw is! List) return null;
+    return raw.map((value) => value.toString()).toList();
+  }
+
+  String? _normalizedRelationshipGrade(dynamic raw) {
+    final normalized = raw
+        ?.toString()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (normalized == null || normalized.isEmpty) return null;
+    return _relationshipGrades.contains(normalized) ? normalized : null;
+  }
+
+  String _fallbackRelationshipGrade(
+    Recipe original,
+    Map<String, dynamic> result,
+    String goal,
+  ) {
+    if (_isTemplateGoal(goal)) return 'template_variation';
+    if (_hasNewRecipeLanguage(goal)) return 'new_recipe_candidate';
+
+    final overlap = _ingredientOverlap(
+      original.ingredients.map((ingredient) => ingredient.name),
+      (result['ingredients'] as List? ?? const []).map(
+        (ingredient) => ingredient is Map ? ingredient['name'] : null,
+      ),
+    );
+    if (overlap < 0.25 && original.ingredients.length >= 3) {
+      return 'new_recipe_candidate';
+    }
+    if (overlap < 0.45 && original.ingredients.length >= 3) {
+      return 'major_adaptation';
+    }
+    return 'custom_variation';
+  }
+
+  bool _isTemplateGoal(String goal) {
+    final normalized = goal.toLowerCase();
+    return normalized.contains('halal') ||
+        normalized.contains('vegan') ||
+        normalized.contains('low cal') ||
+        normalized.contains('calorie') ||
+        normalized.contains('budget') ||
+        normalized.contains('cheap');
+  }
+
+  bool _hasNewRecipeLanguage(String goal) {
+    final normalized = goal.toLowerCase();
+    return const [
+      'different cuisine',
+      'different dish',
+      'turn into',
+      'convert into',
+      'make it dessert',
+      'make this dessert',
+      'replace all',
+      'change everything',
+      'completely different',
+      'new recipe',
+    ].any(normalized.contains);
+  }
+
+  double _ingredientOverlap(
+    Iterable<dynamic> original,
+    Iterable<dynamic> next,
+  ) {
+    final originalTerms = original
+        .map(_ingredientKey)
+        .where((value) => value.isNotEmpty)
+        .toSet();
+    final nextTerms = next
+        .map(_ingredientKey)
+        .where((value) => value.isNotEmpty)
+        .toSet();
+    if (originalTerms.isEmpty || nextTerms.isEmpty) return 1;
+
+    final shared = originalTerms.intersection(nextTerms).length;
+    final denominator = originalTerms.length < nextTerms.length
+        ? originalTerms.length
+        : nextTerms.length;
+    return denominator == 0 ? 1 : shared / denominator;
+  }
+
+  String _ingredientKey(dynamic value) {
+    final text = value?.toString().toLowerCase() ?? '';
+    return text.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  }
+
+  String _fallbackRelationshipReason(String grade) {
+    switch (grade) {
+      case 'template_variation':
+        return 'Template goal keeps the dish identity close to the original.';
+      case 'major_adaptation':
+        return 'The result changes a major part of the recipe but remains connected.';
+      case 'new_recipe_candidate':
+        return 'The result changes enough of the dish to be treated as inspired.';
+      case 'custom_variation':
+      default:
+        return 'Custom goal keeps the dish identity close to the original.';
+    }
+  }
+
+  String? _safeString(dynamic value, {required int maxLength}) {
+    final text = value?.toString().trim();
+    if (text == null || text.isEmpty) return null;
+    return text.length <= maxLength ? text : text.substring(0, maxLength);
   }
 }

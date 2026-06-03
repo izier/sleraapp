@@ -5,8 +5,12 @@ import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../data/services/public_variation_service.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/services/variation_goal_catalog.dart';
 import '../../data/models/recipe_model.dart';
+
+const Object _unset = Object();
 
 class RecipeAdaptationState {
   const RecipeAdaptationState({
@@ -22,12 +26,12 @@ class RecipeAdaptationState {
   RecipeAdaptationState copyWith({
     Recipe? adaptedRecipe,
     bool? isAdapting,
-    String? error,
+    Object? error = _unset,
   }) {
     return RecipeAdaptationState(
       adaptedRecipe: adaptedRecipe ?? this.adaptedRecipe,
       isAdapting: isAdapting ?? this.isAdapting,
-      error: error ?? this.error,
+      error: identical(error, _unset) ? this.error : error as String?,
     );
   }
 }
@@ -47,21 +51,13 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   final Ref ref;
   final String recipeId;
 
-  Future<void> adapt(Recipe recipe, String goal) async {
+  Future<void> adapt(Recipe recipe, String goal, {String? goalKey}) async {
     if (state.isAdapting) return;
 
-    // Normalize predefined goals for consistency as keys
-    String normalizedKey = goal;
-    final lowerGoal = goal.toLowerCase();
-    if (lowerGoal.contains('halal')) {
-      normalizedKey = 'halal';
-    } else if (lowerGoal.contains('vegan')) {
-      normalizedKey = 'vegan';
-    } else if (lowerGoal.contains('calorie') || lowerGoal.contains('low cal')) {
-      normalizedKey = 'low_cal';
-    } else if (lowerGoal.contains('budget') || lowerGoal.contains('cheap')) {
-      normalizedKey = 'budget';
-    }
+    final normalizedKey = goalKey ?? normalizedVariationGoalKey(goal);
+    final variationKind = isTemplateVariationGoal(normalizedKey)
+        ? 'template'
+        : 'custom';
 
     // Check if variation already exists
     if (recipe.variations.containsKey(normalizedKey)) {
@@ -82,6 +78,41 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
         state = state.copyWith(isAdapting: false, error: 'unauthenticated');
         return;
       }
+      final parentRecipeId = _parentRecipeId(
+        recipe.id.isNotEmpty ? recipe.id : recipeId,
+      );
+      final publicRecipe = recipe.visibility == 'public';
+      if (publicRecipe && variationKind == 'template') {
+        final publicVariation = await _readPublicVariation(
+          parentRecipeId: parentRecipeId,
+          goalKey: normalizedKey,
+        );
+        if (publicVariation != null) {
+          state = state.copyWith(
+            adaptedRecipe: publicVariation,
+            isAdapting: false,
+            error: null,
+          );
+          return;
+        }
+      }
+
+      final isAuthor = recipe.authorId == user.id;
+      if (!isAuthor && !publicRecipe) {
+        final cached = await _readUserAdaptation(
+          userId: user.id,
+          recipeId: parentRecipeId,
+          key: normalizedKey,
+        );
+        if (cached != null) {
+          state = state.copyWith(
+            adaptedRecipe: cached,
+            isAdapting: false,
+            error: null,
+          );
+          return;
+        }
+      }
 
       final creditResult = await ref
           .read(aiCreditServiceProvider)
@@ -101,30 +132,64 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
 
       final service = ref.read(recipeAdaptationServiceProvider);
       final adapted = await service.adaptRecipe(recipe, goal);
+      final cacheData = RecipeModel.fromRecipe(
+        adapted,
+      ).toMap(includeSearchIndex: false);
 
-      // Save the new variation back to Firestore to the parent recipe
-      final parentDoc = FirebaseFirestore.instance
-          .collection('recipes')
-          .doc(recipeId);
+      if (publicRecipe) {
+        final published = await ref
+            .read(publicVariationServiceProvider)
+            .publishVariation(
+              parentRecipe: recipe,
+              variation: adapted.copyWith(
+                parentRecipeId: parentRecipeId,
+                variationKind: variationKind,
+                goalKey: normalizedKey,
+                generatedGoalSummary: goal,
+                relationshipGrade:
+                    adapted.relationshipGrade ??
+                    (variationKind == 'template'
+                        ? 'template_variation'
+                        : 'custom_variation'),
+                relationshipReason: adapted.relationshipReason,
+                inspiredByVariationRequest:
+                    adapted.relationshipGrade == 'new_recipe_candidate'
+                    ? goal
+                    : null,
+              ),
+              goal: goal,
+              goalKey: normalizedKey,
+              variationKind: variationKind,
+            );
+        state = state.copyWith(adaptedRecipe: published, isAdapting: false);
+        return;
+      }
 
-      // We need to convert the new variation (Recipe) to a Map
-      // Using RecipeModel to reuse the toMap logic
-      final varModel = RecipeModel(
-        id: adapted.id,
-        title: adapted.title,
-        description: adapted.description,
-        ingredients: adapted.ingredients,
-        steps: adapted.steps,
-        authorId: adapted.authorId,
-        createdAt: adapted.createdAt,
-        servings: adapted.servings,
-        sourceType: adapted.sourceType,
-        originalLanguage: adapted.originalLanguage,
-      );
-
-      await parentDoc.update({
-        'variations.$normalizedKey': varModel.toMap(includeSearchIndex: false),
-      });
+      if (isAuthor) {
+        // Authors can cache canonical variations on their own recipe document.
+        await FirebaseFirestore.instance
+            .collection('recipes')
+            .doc(parentRecipeId)
+            .update({
+              'variations.$normalizedKey': cacheData,
+              'visibility': recipe.visibility,
+            });
+      } else {
+        // Viewers keep personal AI artifacts under their private user tree.
+        await _userAdaptationRef(
+          userId: user.id,
+          recipeId: parentRecipeId,
+          key: normalizedKey,
+        ).set({
+          'recipeId': recipe.id,
+          'parentRecipeId': parentRecipeId,
+          'key': normalizedKey,
+          'goal': goal,
+          'recipe': cacheData,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
 
       state = state.copyWith(adaptedRecipe: adapted, isAdapting: false);
     } catch (e) {
@@ -144,4 +209,67 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   void reset() {
     state = const RecipeAdaptationState();
   }
+
+  String _parentRecipeId(String id) =>
+      id.contains('_var_') ? id.split('_var_').first : id;
+
+  String _cacheDocId(String recipeId, String key) {
+    final safeKey = key.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return '${_parentRecipeId(recipeId)}_$safeKey';
+  }
+
+  DocumentReference<Map<String, dynamic>> _userAdaptationRef({
+    required String userId,
+    required String recipeId,
+    required String key,
+  }) {
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('recipe_adaptations')
+        .doc(_cacheDocId(recipeId, key));
+  }
+
+  Future<Recipe?> _readUserAdaptation({
+    required String userId,
+    required String recipeId,
+    required String key,
+  }) async {
+    final doc = await _userAdaptationRef(
+      userId: userId,
+      recipeId: recipeId,
+      key: key,
+    ).get();
+    final data = doc.data();
+    final recipeData = data?['recipe'];
+    if (!doc.exists || recipeData is! Map) return null;
+
+    return RecipeModel.fromMap(recipeId, Map<String, dynamic>.from(recipeData));
+  }
+
+  Future<Recipe?> _readPublicVariation({
+    required String parentRecipeId,
+    required String goalKey,
+  }) async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('recipes')
+        .where('parentRecipeId', isEqualTo: parentRecipeId)
+        .where('sourceType', isEqualTo: 'variation')
+        .where('visibility', isEqualTo: 'public')
+        .where('variationKind', isEqualTo: 'template')
+        .where('goalKey', isEqualTo: goalKey)
+        .limit(1)
+        .get();
+    if (snapshot.docs.isEmpty) return null;
+    final doc = snapshot.docs.first;
+    return RecipeModel.fromMap(doc.id, doc.data());
+  }
+}
+
+String normalizedVariationGoalKey(String goal) {
+  return VariationGoalCatalog.normalizedGoalKey(goal);
+}
+
+bool isTemplateVariationGoal(String goalKey) {
+  return VariationGoalCatalog.isTemplateGoalKey(goalKey);
 }

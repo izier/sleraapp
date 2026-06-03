@@ -4,15 +4,19 @@ import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:hive/hive.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import '../../../../services/firebase/notification_service.dart';
 import '../../../../shared/utils/unit_converter.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 
 const Object _unset = Object();
+const String _cookingSessionCacheBox = 'active_cooking_sessions_cache';
 
 class StepTimer {
   const StepTimer({
@@ -27,13 +31,13 @@ class StepTimer {
   factory StepTimer.fromMap(Map<String, dynamic> map) {
     return StepTimer(
       id: map['id'] ?? '',
-      duration: map['duration'] ?? 0,
-      remaining: map['remaining'] ?? 0,
+      duration: intFromCookingValue(map['duration']) ?? 0,
+      remaining: intFromCookingValue(map['remaining']) ?? 0,
       isRunning: map['isRunning'] ?? false,
-      startTime: map['startTime'] != null
-          ? (map['startTime'] as Timestamp).toDate()
-          : null,
-      remainingAtStart: map['remainingAtStart'],
+      startTime: dateTimeFromCookingValue(
+        map['startTime'] ?? map['startTimeMillis'],
+      ),
+      remainingAtStart: intFromCookingValue(map['remainingAtStart']),
     );
   }
 
@@ -51,6 +55,17 @@ class StepTimer {
       'remaining': remaining,
       'isRunning': isRunning,
       'startTime': startTime != null ? Timestamp.fromDate(startTime!) : null,
+      'remainingAtStart': remainingAtStart,
+    };
+  }
+
+  Map<String, dynamic> toCacheMap() {
+    return {
+      'id': id,
+      'duration': duration,
+      'remaining': remaining,
+      'isRunning': isRunning,
+      'startTimeMillis': startTime?.millisecondsSinceEpoch,
       'remainingAtStart': remainingAtStart,
     };
   }
@@ -93,6 +108,8 @@ class RecipeCookingState {
     this.adjustedQuantities = const {},
     required this.updatedAt,
     this.alarmActive = false,
+    this.handsFreeMode = false,
+    this.largeTypeMode = false,
   });
 
   final Recipe recipe;
@@ -102,6 +119,8 @@ class RecipeCookingState {
   final Map<String, double> adjustedQuantities;
   final DateTime updatedAt;
   final bool alarmActive;
+  final bool handsFreeMode;
+  final bool largeTypeMode;
 
   RecipeCookingState copyWith({
     Recipe? recipe,
@@ -111,6 +130,8 @@ class RecipeCookingState {
     Map<String, double>? adjustedQuantities,
     DateTime? updatedAt,
     bool? alarmActive,
+    bool? handsFreeMode,
+    bool? largeTypeMode,
   }) {
     return RecipeCookingState(
       recipe: recipe ?? this.recipe,
@@ -120,6 +141,8 @@ class RecipeCookingState {
       adjustedQuantities: adjustedQuantities ?? this.adjustedQuantities,
       updatedAt: updatedAt ?? this.updatedAt,
       alarmActive: alarmActive ?? this.alarmActive,
+      handsFreeMode: handsFreeMode ?? this.handsFreeMode,
+      largeTypeMode: largeTypeMode ?? this.largeTypeMode,
     );
   }
 
@@ -132,6 +155,26 @@ class RecipeCookingState {
       'adjustedQuantities': adjustedQuantities,
       'updatedAt': Timestamp.fromDate(updatedAt),
       'alarmActive': alarmActive,
+      'handsFreeMode': handsFreeMode,
+      'largeTypeMode': largeTypeMode,
+      'recipeSnapshotVersion': 1,
+      'recipeSnapshot': recipeSnapshotMap(recipe),
+    };
+  }
+
+  Map<String, dynamic> toCacheMap() {
+    return {
+      'recipeId': recipe.id,
+      'currentStepIndex': currentStepIndex,
+      'timers': timers.map((t) => t.toCacheMap()).toList(),
+      'checkedIngredients': checkedIngredients.toList(),
+      'adjustedQuantities': adjustedQuantities,
+      'updatedAtMillis': updatedAt.millisecondsSinceEpoch,
+      'alarmActive': alarmActive,
+      'handsFreeMode': handsFreeMode,
+      'largeTypeMode': largeTypeMode,
+      'recipeSnapshotVersion': 1,
+      'recipeSnapshot': recipeSnapshotMap(recipe),
     };
   }
 }
@@ -200,6 +243,9 @@ class CookingNotifier extends StateNotifier<CookingState> {
       if (user != null) {
         _subscribeToSessions(user.id);
       } else {
+        for (final entry in state.sessions.entries) {
+          unawaited(_cancelSessionTimerAlarms(entry.key, entry.value.timers));
+        }
         _sessionsSubscription?.cancel();
         state = const CookingState();
       }
@@ -208,6 +254,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
   void _subscribeToSessions(String userId) {
     _sessionsSubscription?.cancel();
+    unawaited(_restoreCachedSessions(userId));
     _sessionsSubscription = FirebaseFirestore.instance
         .collection('users')
         .doc(userId)
@@ -217,12 +264,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
           final nextSessions = Map<String, RecipeCookingState>.from(
             state.sessions,
           );
+          final removedSessions = <String, RecipeCookingState>{};
           bool changed = false;
 
           // 1. Handle removals
           final existingIds = snapshot.docs.map((d) => d.id).toSet();
-          nextSessions.removeWhere((id, _) {
+          nextSessions.removeWhere((id, session) {
             if (!existingIds.contains(id)) {
+              removedSessions[id] = session;
               changed = true;
               return true;
             }
@@ -240,28 +289,31 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
             // If we don't have it or it's newer from remote
             if (current == null || updatedAt.isAfter(current.updatedAt)) {
-              final parentRecipeId = recipeId.contains('_var_')
-                  ? recipeId.split('_var_').first
-                  : recipeId;
-              final recipeDoc = await FirebaseFirestore.instance
-                  .collection('recipes')
-                  .doc(parentRecipeId)
-                  .get();
+              var recipe = recipeFromSessionSnapshot(recipeId, data);
 
-              if (recipeDoc.exists) {
-                Recipe recipe = RecipeModel.fromMap(
-                  recipeDoc.id,
-                  recipeDoc.data(),
-                );
+              if (recipe == null) {
+                final parentRecipeId = recipeId.contains('_var_')
+                    ? recipeId.split('_var_').first
+                    : recipeId;
+                final recipeDoc = await FirebaseFirestore.instance
+                    .collection('recipes')
+                    .doc(parentRecipeId)
+                    .get();
 
-                // If it's a variation, extract it
-                if (recipeId.contains('_var_')) {
-                  final varKey = recipeId.split('_var_').last;
-                  if (recipe.variations.containsKey(varKey)) {
-                    recipe = recipe.variations[varKey]!;
+                if (recipeDoc.exists) {
+                  recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data());
+
+                  // If it's a variation, extract it
+                  if (recipeId.contains('_var_')) {
+                    final varKey = recipeId.split('_var_').last;
+                    if (recipe.variations.containsKey(varKey)) {
+                      recipe = recipe.variations[varKey]!;
+                    }
                   }
                 }
+              }
 
+              if (recipe != null) {
                 nextSessions[recipeId] = RecipeCookingState(
                   recipe: recipe,
                   currentStepIndex: data['currentStepIndex'] ?? 0,
@@ -271,11 +323,13 @@ class CookingNotifier extends StateNotifier<CookingState> {
                   checkedIngredients: Set<String>.from(
                     data['checkedIngredients'] ?? [],
                   ),
-                  adjustedQuantities: Map<String, double>.from(
-                    data['adjustedQuantities'] ?? {},
+                  adjustedQuantities: parseCookingAdjustedQuantities(
+                    data['adjustedQuantities'],
                   ),
                   updatedAt: updatedAt,
                   alarmActive: data['alarmActive'] ?? false,
+                  handsFreeMode: data['handsFreeMode'] == true,
+                  largeTypeMode: data['largeTypeMode'] == true,
                 );
                 changed = true;
               }
@@ -289,6 +343,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
                   state.activeRecipeId ??
                   (nextSessions.isNotEmpty ? nextSessions.keys.first : null),
             );
+            for (final entry in removedSessions.entries) {
+              unawaited(
+                _cancelSessionTimerAlarms(entry.key, entry.value.timers),
+              );
+            }
+            for (final entry in nextSessions.entries) {
+              _scheduleRunningTimerAlarms(entry.key, entry.value);
+            }
           }
         });
   }
@@ -298,6 +360,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final session = state.sessions[recipeId];
     if (user == null || session == null) return;
 
+    await _persistCachedSessions(user.id);
+
     await FirebaseFirestore.instance
         .collection('users')
         .doc(user.id)
@@ -306,10 +370,149 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .set(session.toMap());
   }
 
+  Future<void> _restoreCachedSessions(String userId) async {
+    final box = await _openCookingCacheBox();
+    if (box == null) return;
+
+    final cached = box.get(_cacheKey(userId));
+    if (cached is! Map) return;
+
+    final sessionsRaw = cached['sessions'];
+    if (sessionsRaw is! Map) return;
+
+    final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+    var changed = false;
+
+    for (final entry in sessionsRaw.entries) {
+      final recipeId = entry.key.toString();
+      final raw = entry.value;
+      if (recipeId.isEmpty || raw is! Map) continue;
+
+      final session = cookingSessionFromCacheMap(recipeId, raw);
+      if (session == null) continue;
+
+      final current = nextSessions[recipeId];
+      if (current == null || session.updatedAt.isAfter(current.updatedAt)) {
+        nextSessions[recipeId] = session;
+        changed = true;
+      }
+    }
+
+    if (!changed) return;
+
+    final activeRecipeId = cached['activeRecipeId']?.toString();
+    state = state.copyWith(
+      sessions: nextSessions,
+      activeRecipeId:
+          activeRecipeId != null && nextSessions.containsKey(activeRecipeId)
+          ? activeRecipeId
+          : state.activeRecipeId ??
+                (nextSessions.isNotEmpty ? nextSessions.keys.first : null),
+    );
+    for (final entry in nextSessions.entries) {
+      _scheduleRunningTimerAlarms(entry.key, entry.value);
+    }
+  }
+
+  Future<void> _persistCachedSessions(String userId) async {
+    final box = await _openCookingCacheBox();
+    if (box == null) return;
+
+    await box.put(_cacheKey(userId), {
+      'activeRecipeId': state.activeRecipeId,
+      'updatedAtMillis': DateTime.now().millisecondsSinceEpoch,
+      'sessions': {
+        for (final entry in state.sessions.entries)
+          entry.key: entry.value.toCacheMap(),
+      },
+    });
+  }
+
+  Future<void> _deleteCachedSessions(String userId) async {
+    final box = await _openCookingCacheBox();
+    if (box == null) return;
+
+    if (state.sessions.isEmpty) {
+      await box.delete(_cacheKey(userId));
+    } else {
+      await _persistCachedSessions(userId);
+    }
+  }
+
+  Future<Box?> _openCookingCacheBox() async {
+    try {
+      if (Hive.isBoxOpen(_cookingSessionCacheBox)) {
+        return Hive.box(_cookingSessionCacheBox);
+      }
+      return await Hive.openBox(_cookingSessionCacheBox);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _cacheKey(String userId) => 'user_$userId';
+
+  int _timerAlarmId(String recipeId, String timerId) {
+    return cookingTimerNotificationId(recipeId: recipeId, timerId: timerId);
+  }
+
+  Future<void> _scheduleTimerAlarm(
+    String recipeId,
+    RecipeCookingState session,
+    StepTimer timer,
+  ) async {
+    final seconds = timer.currentRemaining;
+    final id = _timerAlarmId(recipeId, timer.id);
+    if (!timer.isRunning || seconds <= 0) {
+      await _cancelTimerAlarm(recipeId, timer.id);
+      return;
+    }
+
+    await ref
+        .read(notificationServiceProvider)
+        .scheduleCookingTimerAlarm(
+          id: id,
+          recipeId: recipeId,
+          recipeTitle: session.recipe.title,
+          timerId: timer.id,
+          seconds: seconds,
+        );
+  }
+
+  Future<void> _cancelTimerAlarm(String recipeId, String timerId) async {
+    await ref
+        .read(notificationServiceProvider)
+        .cancelCookingTimerAlarm(_timerAlarmId(recipeId, timerId));
+  }
+
+  Future<void> _cancelSessionTimerAlarms(
+    String recipeId,
+    Iterable<StepTimer> timers,
+  ) async {
+    await Future.wait([
+      for (final timer in timers) _cancelTimerAlarm(recipeId, timer.id),
+    ]);
+  }
+
+  void _scheduleRunningTimerAlarms(
+    String recipeId,
+    RecipeCookingState session,
+  ) {
+    for (final timer in session.timers) {
+      if (timer.isRunning && timer.currentRemaining > 0) {
+        unawaited(_scheduleTimerAlarm(recipeId, session, timer));
+      }
+    }
+  }
+
   void startCooking(Recipe recipe) {
     final existing = state.sessions[recipe.id];
     if (existing != null) {
       state = state.copyWith(activeRecipeId: recipe.id);
+      final user = ref.read(authStateProvider).value;
+      if (user != null) {
+        unawaited(_persistCachedSessions(user.id));
+      }
       return;
     }
 
@@ -325,7 +528,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       sessions: {...state.sessions, recipe.id: newSession},
       activeRecipeId: recipe.id,
     );
-    _persist(recipe.id);
+    unawaited(_persist(recipe.id));
   }
 
   Future<CookingCompletionResult?> finishCooking(
@@ -338,10 +541,6 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     final recipe = session.recipe;
     final firestore = FirebaseFirestore.instance;
-    final parentRecipeId = recipeId.contains('_var_')
-        ? recipeId.split('_var_').first
-        : recipeId;
-
     final activeSessionRef = firestore
         .collection('users')
         .doc(user.id)
@@ -351,8 +550,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .collection('users')
         .doc(user.id)
         .collection('cooking_plans')
-        .doc(recipeId);
-    final recipeRef = firestore.collection('recipes').doc(parentRecipeId);
+        .doc(_parentRecipeId(recipeId));
+    final legacyVariationPlanDoc = _parentRecipeId(recipeId) == recipeId
+        ? null
+        : firestore
+              .collection('users')
+              .doc(user.id)
+              .collection('cooking_plans')
+              .doc(recipeId);
     final historyRef = firestore.collection('cooking_history').doc();
     final householdId = user.currentHouseholdId;
     final effectiveAdjustments = adjustments ?? session.adjustedQuantities;
@@ -366,19 +571,25 @@ class CookingNotifier extends StateNotifier<CookingState> {
                 effectiveAdjustments.containsKey(ingredient.id);
       if (!wasUsed) continue;
 
-      final lineId = PantryIngredientIds.localFromDisplayName(ingredient.name);
+      final canonicalIngredientId =
+          ingredient.ingredientId?.trim().isNotEmpty == true
+          ? ingredient.ingredientId!.trim()
+          : PantryIngredientIds.localFromDisplayName(ingredient.name);
+      final lineId = canonicalIngredientId;
       if (lineId.isEmpty || lineId == 'unknown_ingredient') continue;
 
       deductionInputs.add(
         _CookingPantryDeductionInput(
           lineId: lineId,
-          ingredientId: ingredient.id,
+          ingredientId: canonicalIngredientId,
           displayName: ingredient.name,
           quantity: effectiveAdjustments[ingredient.id] ?? ingredient.quantity,
           unit: ingredient.unit,
         ),
       );
     }
+
+    final costSnapshot = await _cookingHistoryCostSnapshot(recipe);
 
     final result = await firestore.runTransaction<CookingCompletionResult>((
       transaction,
@@ -435,7 +646,9 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
       transaction.delete(activeSessionRef);
       transaction.delete(planDoc);
-      transaction.update(recipeRef, {'plans.${user.id}': FieldValue.delete()});
+      if (legacyVariationPlanDoc != null) {
+        transaction.delete(legacyVariationPlanDoc);
+      }
       transaction.set(historyRef, {
         'userId': user.id,
         'householdId': householdId,
@@ -445,6 +658,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
         'pantryDeductions': pantryDeductions,
         'pantryRestorations': pantryRestorations,
         'pantryDeductionUndone': false,
+        ...costSnapshot,
       });
 
       return CookingCompletionResult(
@@ -453,6 +667,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       );
     });
 
+    await _cancelSessionTimerAlarms(recipeId, session.timers);
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
     nextSessions.remove(recipeId);
 
@@ -462,12 +677,81 @@ class CookingNotifier extends StateNotifier<CookingState> {
           ? (nextSessions.isNotEmpty ? nextSessions.keys.first : null)
           : state.activeRecipeId,
     );
+    await _deleteCachedSessions(user.id);
 
     if (nextSessions.isEmpty) {
       ref.read(cookingPipVisibleProvider.notifier).state = false;
     }
 
     return result;
+  }
+
+  Future<Map<String, dynamic>> _cookingHistoryCostSnapshot(
+    Recipe recipe,
+  ) async {
+    try {
+      await ref.read(recipeCostProvider(recipe).notifier).calculate();
+      final cost = ref.read(recipeCostProvider(recipe));
+      final servings = recipe.servings <= 0 ? 1 : recipe.servings;
+      final total = cost.totalCost > 0 ? cost.totalCost : 0.0;
+
+      return {
+        'costSnapshotVersion': 1,
+        'costTotal': total,
+        'costCurrency': cost.currency,
+        'costPriceCount': cost.priceCount,
+        'costMissingPriceCount': cost.missingPriceCount,
+        'costPerServing': total / servings,
+        'costServings': servings,
+        'costGeneratedNational': cost.isAiEstimated,
+      };
+    } catch (_) {
+      return {
+        'costSnapshotVersion': 1,
+        'costTotal': 0.0,
+        'costCurrency': 'IDR',
+        'costPriceCount': 0,
+        'costMissingPriceCount': recipe.ingredients.length,
+        'costPerServing': 0.0,
+        'costServings': recipe.servings <= 0 ? 1 : recipe.servings,
+        'costGeneratedNational': false,
+      };
+    }
+  }
+
+  Future<bool> recordLeftovers({
+    required String historyId,
+    required String recipeId,
+    required String recipeTitle,
+    required double servings,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || historyId.isEmpty || servings <= 0) return false;
+
+    var householdId = user.currentHouseholdId;
+    if (householdId == null || householdId.isEmpty) {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.id)
+          .get();
+      householdId = userDoc.data()?['currentHouseholdId']?.toString();
+    }
+    if (householdId == null || householdId.isEmpty) {
+      householdId = 'private_${user.id}';
+    }
+
+    await ref
+        .read(pantryRepositoryProvider)
+        .appendLeftoverDish(
+          userId: user.id,
+          householdId: householdId,
+          actorUserId: user.id,
+          recipeId: recipeId,
+          recipeTitle: recipeTitle,
+          historyId: historyId,
+          servings: servings,
+        );
+    return true;
   }
 
   Future<bool> undoPantryDeductions(String historyId) async {
@@ -638,9 +922,11 @@ class CookingNotifier extends StateNotifier<CookingState> {
       nextChecked.add(ingredientId);
       // Auto-set default quantity if not already adjusted
       if (!nextAdjusted.containsKey(ingredientId)) {
-        final ingredient = session.recipe.ingredients.firstWhere(
+        final ingredientIndex = session.recipe.ingredients.indexWhere(
           (i) => i.id == ingredientId,
         );
+        if (ingredientIndex == -1) return;
+        final ingredient = session.recipe.ingredients[ingredientIndex];
         nextAdjusted[ingredientId] = ingredient.quantity;
       }
     }
@@ -654,7 +940,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    unawaited(_persist(recipeId));
   }
 
   void adjustQuantity(String recipeId, String ingredientId, double amount) {
@@ -672,7 +958,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    unawaited(_persist(recipeId));
   }
 
   void nextStep(String recipeId) {
@@ -680,6 +966,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (session == null) return;
 
     if (session.currentStepIndex < session.recipe.steps.length - 1) {
+      unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
       final nextIndex = session.currentStepIndex + 1;
       final nextSession = session.copyWith(
         currentStepIndex: nextIndex,
@@ -689,7 +976,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       state = state.copyWith(
         sessions: {...state.sessions, recipeId: nextSession},
       );
-      _persist(recipeId);
+      unawaited(_persist(recipeId));
     }
   }
 
@@ -698,6 +985,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (session == null) return;
 
     if (session.currentStepIndex > 0) {
+      unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
       final prevIndex = session.currentStepIndex - 1;
       final nextSession = session.copyWith(
         currentStepIndex: prevIndex,
@@ -707,7 +995,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       state = state.copyWith(
         sessions: {...state.sessions, recipeId: nextSession},
       );
-      _persist(recipeId);
+      unawaited(_persist(recipeId));
     }
   }
 
@@ -715,14 +1003,23 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final session = state.sessions[recipeId];
     if (session == null) return;
 
+    StepTimer? updatedTimer;
+    final now = DateTime.now();
     final nextTimers = session.timers.map((t) {
       if (t.id != timerId) return t;
       final isStarting = !t.isRunning;
-      return t.copyWith(
+      if (isStarting && t.remaining <= 0) {
+        updatedTimer = t;
+        return t;
+      }
+      final nextTimer = t.copyWith(
+        remaining: isStarting ? t.remaining : t.currentRemaining,
         isRunning: isStarting,
-        startTime: isStarting ? DateTime.now() : null,
+        startTime: isStarting ? now : null,
         remainingAtStart: isStarting ? t.remaining : null,
       );
+      updatedTimer = nextTimer;
+      return nextTimer;
     }).toList();
 
     final nextSession = session.copyWith(
@@ -733,20 +1030,32 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    if (updatedTimer != null && updatedTimer!.isRunning) {
+      unawaited(_scheduleTimerAlarm(recipeId, nextSession, updatedTimer!));
+    } else {
+      unawaited(_cancelTimerAlarm(recipeId, timerId));
+    }
+    unawaited(_persist(recipeId));
   }
 
   void setTimer(String recipeId, String timerId, int seconds) {
     final session = state.sessions[recipeId];
     if (session == null) return;
 
+    StepTimer? updatedTimer;
+    final now = DateTime.now();
+    final nextSeconds = seconds < 0 ? 0 : seconds;
     final nextTimers = session.timers.map((t) {
       if (t.id != timerId) return t;
-      return t.copyWith(
-        remaining: seconds,
-        remainingAtStart: t.isRunning ? seconds : t.remainingAtStart,
-        startTime: t.isRunning ? DateTime.now() : t.startTime,
+      final shouldKeepRunning = t.isRunning && nextSeconds > 0;
+      final nextTimer = t.copyWith(
+        remaining: nextSeconds,
+        isRunning: shouldKeepRunning,
+        remainingAtStart: shouldKeepRunning ? nextSeconds : null,
+        startTime: shouldKeepRunning ? now : null,
       );
+      updatedTimer = nextTimer;
+      return nextTimer;
     }).toList();
 
     final nextSession = session.copyWith(
@@ -757,7 +1066,12 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    if (updatedTimer != null && updatedTimer!.isRunning) {
+      unawaited(_scheduleTimerAlarm(recipeId, nextSession, updatedTimer!));
+    } else {
+      unawaited(_cancelTimerAlarm(recipeId, timerId));
+    }
+    unawaited(_persist(recipeId));
   }
 
   void resetTimer(String recipeId, String timerId) {
@@ -782,13 +1096,94 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    unawaited(_cancelTimerAlarm(recipeId, timerId));
+    unawaited(_persist(recipeId));
+  }
+
+  void pauseAllTimers(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextTimers = session.timers.map((t) {
+      if (!t.isRunning) return t;
+      return t.copyWith(
+        remaining: t.currentRemaining,
+        isRunning: false,
+        startTime: null,
+        remainingAtStart: null,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
+    unawaited(_persist(recipeId));
+  }
+
+  void resumeTimers(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final now = DateTime.now();
+    final nextTimers = session.timers.map((t) {
+      if (t.isRunning || t.remaining <= 0) return t;
+      return t.copyWith(
+        isRunning: true,
+        startTime: now,
+        remainingAtStart: t.remaining,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(timers: nextTimers, updatedAt: now);
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _scheduleRunningTimerAlarms(recipeId, nextSession);
+    unawaited(_persist(recipeId));
+  }
+
+  void toggleHandsFreeMode(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextSession = session.copyWith(
+      handsFreeMode: !session.handsFreeMode,
+      updatedAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    unawaited(_persist(recipeId));
+  }
+
+  void toggleLargeTypeMode(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final nextSession = session.copyWith(
+      largeTypeMode: !session.largeTypeMode,
+      updatedAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    unawaited(_persist(recipeId));
   }
 
   Future<void> cancelCooking(String recipeId) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
+    final session = state.sessions[recipeId];
     final batch = FirebaseFirestore.instance.batch();
     batch.delete(
       FirebaseFirestore.instance
@@ -802,15 +1197,23 @@ class CookingNotifier extends StateNotifier<CookingState> {
         .collection('users')
         .doc(user.id)
         .collection('cooking_plans')
-        .doc(recipeId);
+        .doc(_parentRecipeId(recipeId));
     batch.delete(planDoc);
-    batch.update(
-      FirebaseFirestore.instance.collection('recipes').doc(recipeId),
-      {'plans.${user.id}': FieldValue.delete()},
-    );
+    if (_parentRecipeId(recipeId) != recipeId) {
+      batch.delete(
+        FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.id)
+            .collection('cooking_plans')
+            .doc(recipeId),
+      );
+    }
 
     await batch.commit();
 
+    if (session != null) {
+      await _cancelSessionTimerAlarms(recipeId, session.timers);
+    }
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
     nextSessions.remove(recipeId);
 
@@ -820,6 +1223,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
           ? (nextSessions.isNotEmpty ? nextSessions.keys.first : null)
           : state.activeRecipeId,
     );
+    await _deleteCachedSessions(user.id);
 
     // Ensure providers are reset and PiP is hidden
     ref.read(isCookingPageActiveProvider.notifier).state = false;
@@ -832,6 +1236,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (state.sessions.isEmpty) return;
 
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
+    final triggeredRecipeIds = <String>[];
+    final triggeredTimerIdsByRecipe = <String, List<String>>{};
     bool changed = false;
 
     for (final entry in state.sessions.entries) {
@@ -848,7 +1254,15 @@ class CookingNotifier extends StateNotifier<CookingState> {
           final nextRemaining = t.currentRemaining;
           if (nextRemaining == 0 && t.remaining > 0) {
             sessionAlarmTriggered = true;
-            return t.copyWith(remaining: 0, isRunning: false);
+            triggeredTimerIdsByRecipe
+                .putIfAbsent(recipeId, () => <String>[])
+                .add(t.id);
+            return t.copyWith(
+              remaining: 0,
+              isRunning: false,
+              startTime: null,
+              remainingAtStart: null,
+            );
           }
           return t.copyWith(remaining: nextRemaining);
         }
@@ -861,6 +1275,10 @@ class CookingNotifier extends StateNotifier<CookingState> {
       );
 
       if (sessionAlarmTriggered) {
+        triggeredRecipeIds.add(recipeId);
+        for (final timerId in triggeredTimerIdsByRecipe[recipeId] ?? const []) {
+          unawaited(_cancelTimerAlarm(recipeId, timerId));
+        }
         ref
             .read(notificationServiceProvider)
             .showLocalNotification(
@@ -877,6 +1295,9 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     if (changed) {
       state = state.copyWith(sessions: nextSessions);
+      for (final recipeId in triggeredRecipeIds) {
+        unawaited(_persist(recipeId));
+      }
     }
   }
 
@@ -892,7 +1313,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
     );
-    _persist(recipeId);
+    unawaited(_persist(recipeId));
   }
 
   void setActiveSession(String recipeId) {
@@ -920,6 +1341,153 @@ final cookingPipOffsetProvider = StateProvider<Offset?>((ref) => null);
 final cookingPipVisibleProvider = StateProvider<bool>((ref) => true);
 
 final isCookingPageActiveProvider = StateProvider<bool>((ref) => false);
+
+Map<String, dynamic> recipeSnapshotMap(Recipe recipe) {
+  return {
+    'id': recipe.id,
+    'title': recipe.title,
+    'description': recipe.description,
+    'ingredients': recipe.ingredients.map((ingredient) {
+      return {
+        'id': ingredient.id,
+        'name': ingredient.name,
+        'displayName': ingredient.displayName,
+        'quantity': ingredient.quantity,
+        'unit': ingredient.unit,
+        'note': ingredient.note,
+        'ingredientId': ingredient.ingredientId,
+      };
+    }).toList(),
+    'steps': recipe.steps.map((step) {
+      return {
+        'index': step.index,
+        'instruction': step.instruction,
+        'timers': step.timers,
+        'imageUrls': step.imageUrls,
+        'videoUrl': step.videoUrl,
+        'videoTimestamp': step.videoTimestamp,
+      };
+    }).toList(),
+    'authorId': recipe.authorId,
+    'createdAt': recipe.createdAt.toIso8601String(),
+    'servings': recipe.servings,
+    'sourceType': recipe.sourceType,
+    'sourceUrl': recipe.sourceUrl,
+    'sourceAuthor': recipe.sourceAuthor,
+    'originalLanguage': recipe.originalLanguage,
+    'tags': recipe.tags,
+    'imageUrls': recipe.imageUrls,
+    'videoUrl': recipe.videoUrl,
+    'mainImageUrl': recipe.mainImageUrl,
+    'thumbnailUrl': recipe.thumbnailUrl,
+    'notes': recipe.notes,
+    'portionSize': recipe.portionSize,
+    'hardware': recipe.hardware,
+    'originRegion': recipe.originRegion,
+    'visibility': recipe.visibility,
+  };
+}
+
+Recipe? recipeFromSessionSnapshot(String recipeId, Map<String, dynamic> data) {
+  final rawSnapshot = data['recipeSnapshot'];
+  if (rawSnapshot is! Map) return null;
+
+  final snapshot = {
+    for (final entry in rawSnapshot.entries) entry.key.toString(): entry.value,
+  };
+  if (snapshot.isEmpty) return null;
+
+  return RecipeModel.fromMap(recipeId, snapshot);
+}
+
+RecipeCookingState? cookingSessionFromCacheMap(String recipeId, Map raw) {
+  final data = {
+    for (final entry in raw.entries) entry.key.toString(): entry.value,
+  };
+  final recipe = recipeFromSessionSnapshot(recipeId, data);
+  if (recipe == null) return null;
+
+  final timersRaw = data['timers'];
+  final timers = timersRaw is List
+      ? timersRaw
+            .whereType<Map>()
+            .map(
+              (timer) => StepTimer.fromMap({
+                for (final entry in timer.entries)
+                  entry.key.toString(): entry.value,
+              }),
+            )
+            .toList()
+      : const <StepTimer>[];
+
+  final checkedRaw = data['checkedIngredients'];
+  final checkedIngredients = checkedRaw is List
+      ? checkedRaw.map((value) => value.toString()).toSet()
+      : <String>{};
+
+  return RecipeCookingState(
+    recipe: recipe,
+    currentStepIndex: intFromCookingValue(data['currentStepIndex']) ?? 0,
+    timers: timers,
+    checkedIngredients: checkedIngredients,
+    adjustedQuantities: parseCookingAdjustedQuantities(
+      data['adjustedQuantities'],
+    ),
+    updatedAt:
+        dateTimeFromCookingValue(
+          data['updatedAt'] ?? data['updatedAtMillis'],
+        ) ??
+        DateTime.now(),
+    alarmActive: data['alarmActive'] == true,
+    handsFreeMode: data['handsFreeMode'] == true,
+    largeTypeMode: data['largeTypeMode'] == true,
+  );
+}
+
+Map<String, double> parseCookingAdjustedQuantities(dynamic value) {
+  if (value is! Map) return const {};
+
+  final parsed = <String, double>{};
+  for (final entry in value.entries) {
+    final amount = _doubleOrNull(entry.value);
+    if (amount == null) continue;
+    parsed[entry.key.toString()] = amount;
+  }
+  return parsed;
+}
+
+double? _doubleOrNull(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}
+
+int? intFromCookingValue(dynamic value) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value);
+  return null;
+}
+
+DateTime? dateTimeFromCookingValue(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is num) {
+    return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+  }
+  if (value is String) {
+    final parsedDate = DateTime.tryParse(value);
+    if (parsedDate != null) return parsedDate;
+    final parsedMillis = int.tryParse(value);
+    if (parsedMillis != null) {
+      return DateTime.fromMillisecondsSinceEpoch(parsedMillis);
+    }
+  }
+  return null;
+}
+
+String _parentRecipeId(String recipeId) {
+  return recipeId.contains('_var_') ? recipeId.split('_var_').first : recipeId;
+}
 
 final cookCountProvider = StreamProvider.family<int, String>((ref, recipeId) {
   final user = ref.watch(authStateProvider).value;

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
+import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
 
 class SocialActionsNotifier extends Notifier<void> {
   @override
@@ -26,6 +27,7 @@ class SocialActionsNotifier extends Notifier<void> {
     } else {
       await likeDoc.set({
         'userId': user.id,
+        'recipeId': parentId,
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
@@ -56,6 +58,16 @@ class SocialActionsNotifier extends Notifier<void> {
     String recipeId,
     bool currentlyPlanned, {
     String? type,
+    DateTime? plannedFor,
+    int servings = 1,
+    bool leftoversPlanned = false,
+    int leftoverServings = 0,
+    List<String> assigneeIds = const [],
+    double? budgetTarget,
+    String? generatedShoppingGroupId,
+    String shoppingGroupStatus = 'not_generated',
+    String source = 'manual',
+    Map<String, dynamic> trustSummary = const {},
   }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
@@ -78,11 +90,29 @@ class SocialActionsNotifier extends Notifier<void> {
         ref.read(cookingProvider.notifier).cancelCooking(sessionRecipeId);
       }
     } else {
-      await planDoc.set({
-        'recipeId': parentId,
-        'plannedAt': FieldValue.serverTimestamp(),
-        'type': type ?? 'planned', // 'cooking', 'active', 'asap', 'planned'
-      });
+      final householdId =
+          user.currentHouseholdId != null && user.currentHouseholdId!.isNotEmpty
+          ? user.currentHouseholdId!
+          : 'private_${user.id}';
+      await planDoc.set(
+        MealPlanEntryModel.createMap(
+          recipeId: parentId,
+          type: type ?? 'planned',
+          createdBy: user.id,
+          householdId: householdId,
+          servings: servings,
+          plannedFor: plannedFor,
+          leftoversPlanned: leftoversPlanned,
+          leftoverServings: leftoverServings,
+          assigneeIds: assigneeIds.isEmpty ? [user.id] : assigneeIds,
+          budgetTarget: budgetTarget,
+          currency: 'IDR',
+          generatedShoppingGroupId: generatedShoppingGroupId,
+          shoppingGroupStatus: shoppingGroupStatus,
+          source: source,
+          trustSummary: trustSummary,
+        ),
+      );
     }
   }
 

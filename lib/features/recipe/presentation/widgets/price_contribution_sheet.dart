@@ -43,6 +43,7 @@ class _PriceContributionSheetState
   final _priceController = TextEditingController();
   final _storeController = TextEditingController();
   bool _isSubmitting = false;
+  String _storeType = 'unknown';
 
   @override
   void dispose() {
@@ -125,6 +126,35 @@ class _PriceContributionSheetState
             ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: DropdownButtonFormField<String>(
+            initialValue: _storeType,
+            decoration: const InputDecoration(labelText: 'Store type'),
+            items: const [
+              DropdownMenuItem(value: 'unknown', child: Text('Not sure')),
+              DropdownMenuItem(
+                value: 'traditional_market',
+                child: Text('Traditional market'),
+              ),
+              DropdownMenuItem(
+                value: 'supermarket',
+                child: Text('Supermarket'),
+              ),
+              DropdownMenuItem(
+                value: 'specialty',
+                child: Text('Specialty shop'),
+              ),
+              DropdownMenuItem(value: 'online', child: Text('Online delivery')),
+              DropdownMenuItem(value: 'wholesale', child: Text('Wholesale')),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _storeType = value);
+            },
+          ),
+        ),
         const SizedBox(height: AppSpacing.xl),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -162,12 +192,17 @@ class _PriceContributionSheetState
           .add({
             'ingredientId': ingredientId,
             'ingredient': widget.ingredientName,
-            'region': personalization.region,
+            'region': personalization.region.isEmpty
+                ? 'Indonesia'
+                : personalization.region,
             'city': personalization.city,
             'price': price,
             'unit': widget.defaultUnit,
-            'currency': personalization.currency,
+            'currency': personalization.currency.isEmpty
+                ? 'IDR'
+                : personalization.currency,
             'storeName': _storeController.text.trim(),
+            'storeType': _storeType,
             'userId': user.id,
             'createdAt': FieldValue.serverTimestamp(),
           });

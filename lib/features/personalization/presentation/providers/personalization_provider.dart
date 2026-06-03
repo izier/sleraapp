@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
 
 class UserPersonalization {
   const UserPersonalization({
@@ -12,6 +13,7 @@ class UserPersonalization {
     this.district,
     this.subdistrict,
     required this.unitSystem,
+    required this.quantityDisplayStyle,
     required this.currency,
     required this.householdSize,
     required this.householdAudience,
@@ -37,6 +39,7 @@ class UserPersonalization {
       district: '',
       subdistrict: '',
       unitSystem: '',
+      quantityDisplayStyle: QuantityDisplayStyle.fraction,
       currency: '',
       householdSize: 1,
       householdAudience: [],
@@ -103,6 +106,9 @@ class UserPersonalization {
       district: data['district']?.toString() ?? '',
       subdistrict: data['subdistrict']?.toString() ?? '',
       unitSystem: data['unitSystem']?.toString() ?? inferUnits(region),
+      quantityDisplayStyle: QuantityDisplayStyle.fromName(
+        data['quantityDisplayStyle']?.toString(),
+      ),
       currency: data['currency']?.toString() ?? inferCurrency(region),
       householdSize: (data['householdSize'] as num?)?.toInt() ?? 1,
       householdAudience: _stringList(data['householdAudience']),
@@ -127,6 +133,7 @@ class UserPersonalization {
   final String? district;
   final String? subdistrict;
   final String unitSystem;
+  final QuantityDisplayStyle quantityDisplayStyle;
   final String currency;
   final int householdSize;
   final List<String> householdAudience;
@@ -202,6 +209,7 @@ class UserPersonalization {
       'district': district,
       'subdistrict': subdistrict,
       'unitSystem': unitSystem,
+      'quantityDisplayStyle': quantityDisplayStyle.name,
       'currency': currency,
       'householdSize': householdSize,
       'householdAudience': householdAudience,
@@ -233,6 +241,7 @@ class UserPersonalization {
     String? district,
     String? subdistrict,
     String? unitSystem,
+    QuantityDisplayStyle? quantityDisplayStyle,
     String? currency,
     int? householdSize,
     List<String>? householdAudience,
@@ -256,6 +265,7 @@ class UserPersonalization {
       district: district ?? this.district,
       subdistrict: subdistrict ?? this.subdistrict,
       unitSystem: unitSystem ?? this.unitSystem,
+      quantityDisplayStyle: quantityDisplayStyle ?? this.quantityDisplayStyle,
       currency: currency ?? this.currency,
       householdSize: householdSize ?? this.householdSize,
       householdAudience: householdAudience ?? this.householdAudience,

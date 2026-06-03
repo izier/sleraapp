@@ -81,6 +81,33 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
   }
 
+  void _expandIngredientsSheet() {
+    if (!mounted) return;
+    if (_sheetController.isAttached) {
+      _sheetController.animateTo(
+        0.6,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _goPreviousStep(String recipeId) {
+    ref.read(cookingProvider.notifier).previousStep(recipeId);
+    _pageController.previousPage(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _goNextStep(String recipeId) {
+    ref.read(cookingProvider.notifier).nextStep(recipeId);
+    _pageController.nextPage(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
   void _showCancelDialog(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     showDialog(
@@ -146,6 +173,28 @@ class _CookingPageState extends ConsumerState<CookingPage>
             ),
           ),
           actions: [
+            IconButton(
+              icon: Icon(
+                session.largeTypeMode ? Icons.format_size : Icons.text_fields,
+              ),
+              color: isAlarmActive ? AppColors.textOnPrimary : null,
+              tooltip: t.cookingLargeTypeMode,
+              onPressed: () => ref
+                  .read(cookingProvider.notifier)
+                  .toggleLargeTypeMode(widget.recipe.id),
+            ),
+            IconButton(
+              icon: Icon(
+                session.handsFreeMode
+                    ? Icons.touch_app
+                    : Icons.touch_app_outlined,
+              ),
+              color: isAlarmActive ? AppColors.textOnPrimary : null,
+              tooltip: t.cookingHandsFreeMode,
+              onPressed: () => ref
+                  .read(cookingProvider.notifier)
+                  .toggleHandsFreeMode(widget.recipe.id),
+            ),
             if (isAlarmActive)
               IconButton(
                 icon: const Icon(CupertinoIcons.bell_slash_fill),
@@ -254,9 +303,18 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               Text(
                                 step.instruction,
                                 textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  height: 1.5,
-                                ),
+                                style:
+                                    (session.largeTypeMode
+                                            ? theme.textTheme.displaySmall
+                                            : theme.textTheme.headlineSmall)
+                                        ?.copyWith(
+                                          height: session.largeTypeMode
+                                              ? 1.35
+                                              : 1.5,
+                                          fontWeight: session.largeTypeMode
+                                              ? FontWeight.w700
+                                              : null,
+                                        ),
                               ),
                               const SizedBox(
                                 height: AppSpacing.huge * 2,
@@ -268,6 +326,30 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     ),
                   ),
                   CookingTimer(recipeId: widget.recipe.id),
+                  if (session.handsFreeMode) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _HandsFreeControlBar(
+                      canGoBack: session.currentStepIndex > 0,
+                      canGoNext: session.currentStepIndex < steps.length - 1,
+                      hasRunningTimer: session.timers.any(
+                        (timer) => timer.isRunning,
+                      ),
+                      hasPausedTimer: session.timers.any(
+                        (timer) => !timer.isRunning && timer.remaining > 0,
+                      ),
+                      onPrevious: () => _goPreviousStep(widget.recipe.id),
+                      onNext: () => _goNextStep(widget.recipe.id),
+                      onShowIngredients: _expandIngredientsSheet,
+                      onTimerToggle: () {
+                        final notifier = ref.read(cookingProvider.notifier);
+                        if (session.timers.any((timer) => timer.isRunning)) {
+                          notifier.pauseAllTimers(widget.recipe.id);
+                        } else {
+                          notifier.resumeTimers(widget.recipe.id);
+                        }
+                      },
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -298,13 +380,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                     : null,
                               ),
                               onPressed: () {
-                                ref
-                                    .read(cookingProvider.notifier)
-                                    .previousStep(widget.recipe.id);
-                                _pageController.previousPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
+                                _goPreviousStep(widget.recipe.id);
                               },
                               child: Text(t.back),
                             ),
@@ -333,13 +409,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                               final router = GoRouter.of(context);
 
                               if (session.currentStepIndex < steps.length - 1) {
-                                ref
-                                    .read(cookingProvider.notifier)
-                                    .nextStep(widget.recipe.id);
-                                _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
+                                _goNextStep(widget.recipe.id);
                               } else {
                                 final recipeId = widget.recipe.id;
                                 final recipeTitle = widget.recipe.title;
@@ -362,6 +432,38 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                       recipeId,
                                       adjustments: approvedAdjustments,
                                     );
+
+                                if (completion != null && context.mounted) {
+                                  final leftoverServings =
+                                      await _showLeftoverServingsDialog(
+                                        context,
+                                        session.recipe.servings,
+                                      );
+                                  if (leftoverServings != null &&
+                                      leftoverServings > 0) {
+                                    try {
+                                      await ref
+                                          .read(cookingProvider.notifier)
+                                          .recordLeftovers(
+                                            historyId: completion.historyId,
+                                            recipeId: recipeId,
+                                            recipeTitle: recipeTitle,
+                                            servings: leftoverServings
+                                                .toDouble(),
+                                          );
+                                    } catch (_) {
+                                      if (context.mounted) {
+                                        messenger.showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Could not save leftovers. Add them from Pantry when you are ready.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  }
+                                }
 
                                 if (context.mounted) {
                                   router.pop();
@@ -594,6 +696,183 @@ class _CookingPageState extends ConsumerState<CookingPage>
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HandsFreeControlBar extends StatelessWidget {
+  const _HandsFreeControlBar({
+    required this.canGoBack,
+    required this.canGoNext,
+    required this.hasRunningTimer,
+    required this.hasPausedTimer,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onShowIngredients,
+    required this.onTimerToggle,
+  });
+
+  final bool canGoBack;
+  final bool canGoNext;
+  final bool hasRunningTimer;
+  final bool hasPausedTimer;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onShowIngredients;
+  final VoidCallback onTimerToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final canToggleTimer = hasRunningTimer || hasPausedTimer;
+    final timerLabel = hasRunningTimer
+        ? t.cookingPauseTimers
+        : t.cookingResumeTimers;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          _HandsFreeButton(
+            icon: Icons.skip_previous,
+            label: t.back,
+            onPressed: canGoBack ? onPrevious : null,
+          ),
+          _HandsFreeButton(
+            icon: Icons.list_alt,
+            label: t.cookingShowIngredients,
+            onPressed: onShowIngredients,
+          ),
+          _HandsFreeButton(
+            icon: hasRunningTimer ? Icons.pause : Icons.play_arrow,
+            label: timerLabel,
+            onPressed: canToggleTimer ? onTimerToggle : null,
+          ),
+          _HandsFreeButton(
+            icon: Icons.skip_next,
+            label: t.nextStep,
+            onPressed: canGoNext ? onNext : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HandsFreeButton extends StatelessWidget {
+  const _HandsFreeButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 156,
+      height: 52,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    );
+  }
+}
+
+Future<int?> _showLeftoverServingsDialog(
+  BuildContext context,
+  int defaultServings,
+) {
+  return showDialog<int>(
+    context: context,
+    builder: (context) => _LeftoverServingsDialog(
+      initialServings: defaultServings > 1 ? 1 : defaultServings,
+    ),
+  );
+}
+
+class _LeftoverServingsDialog extends StatefulWidget {
+  const _LeftoverServingsDialog({required this.initialServings});
+
+  final int initialServings;
+
+  @override
+  State<_LeftoverServingsDialog> createState() =>
+      _LeftoverServingsDialogState();
+}
+
+class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
+  late int _servings;
+
+  @override
+  void initState() {
+    super.initState();
+    _servings = widget.initialServings.clamp(1, 12).toInt();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      title: const Text('Save leftovers?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Add leftovers to pantry with a 2-day fridge reminder.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Expanded(child: Text(t.servings)),
+              IconButton(
+                onPressed: _servings > 1
+                    ? () => setState(() => _servings--)
+                    : null,
+                icon: const Icon(CupertinoIcons.minus_circle),
+              ),
+              Text(
+                '$_servings',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              IconButton(
+                onPressed: _servings < 12
+                    ? () => setState(() => _servings++)
+                    : null,
+                icon: const Icon(CupertinoIcons.plus_circle),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(0),
+          child: const Text('No leftovers'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_servings),
+          child: Text(t.save),
+        ),
+      ],
     );
   }
 }

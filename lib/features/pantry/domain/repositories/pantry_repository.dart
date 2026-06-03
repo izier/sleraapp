@@ -16,6 +16,16 @@ abstract class PantryRepository {
     String? subdistrict,
   });
 
+  Future<void> appendLeftoverDish({
+    required String userId,
+    required String householdId,
+    required String actorUserId,
+    required String recipeId,
+    required String recipeTitle,
+    required String historyId,
+    required double servings,
+  });
+
   Future<void> confirmLineInStock({
     required String householdId,
     required String actorUserId,

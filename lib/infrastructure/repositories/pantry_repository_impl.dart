@@ -53,6 +53,27 @@ class PantryRepositoryImpl implements PantryRepository {
   }
 
   @override
+  Future<void> appendLeftoverDish({
+    required String userId,
+    required String householdId,
+    required String actorUserId,
+    required String recipeId,
+    required String recipeTitle,
+    required String historyId,
+    required double servings,
+  }) {
+    return _remote.appendLeftoverDish(
+      userId: userId,
+      householdId: householdId,
+      actorUserId: actorUserId,
+      recipeId: recipeId,
+      recipeTitle: recipeTitle,
+      historyId: historyId,
+      servings: servings,
+    );
+  }
+
+  @override
   Future<void> confirmLineInStock({
     required String householdId,
     required String actorUserId,

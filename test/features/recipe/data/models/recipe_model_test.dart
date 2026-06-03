@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bumbu/features/recipe/data/models/recipe_model.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
 
 void main() {
   group('RecipeModel', () {
@@ -20,6 +20,8 @@ void main() {
         commentsCount: 5,
         savesCount: 3,
         plansCount: 2,
+        ratingAverage: 4.5,
+        ratingCount: 8,
       );
 
       final map = recipe.toMap();
@@ -28,6 +30,9 @@ void main() {
       expect(map.containsKey('commentsCount'), isFalse);
       expect(map.containsKey('savesCount'), isFalse);
       expect(map.containsKey('plansCount'), isFalse);
+      expect(map.containsKey('ratingAverage'), isFalse);
+      expect(map.containsKey('ratingCount'), isFalse);
+      expect(map['visibility'], 'public');
     });
 
     test('fromMap should include social aggregate fields', () {
@@ -46,6 +51,8 @@ void main() {
         'commentsCount': 5,
         'savesCount': 3,
         'plansCount': 2,
+        'ratingAverage': 4.5,
+        'ratingCount': 8,
       };
 
       final model = RecipeModel.fromMap('1', map);
@@ -54,6 +61,162 @@ void main() {
       expect(model.commentsCount, 5);
       expect(model.savesCount, 3);
       expect(model.plansCount, 2);
+      expect(model.ratingAverage, 4.5);
+      expect(model.ratingCount, 8);
+      expect(model.visibility, 'public');
+    });
+
+    test('fromMap ignores legacy inline per-user social maps', () {
+      final model = RecipeModel.fromMap('1', {
+        'title': 'Test Recipe',
+        'description': 'Test Description',
+        'ingredients': [],
+        'steps': [],
+        'authorId': 'user1',
+        'createdAt': DateTime.now(),
+        'servings': 1,
+        'sourceType': 'manual',
+        'originalLanguage': 'en',
+        'likes': {'viewer': true},
+        'saves': {'viewer': true},
+        'plans': {'viewer': true},
+      }, currentUserId: 'viewer');
+
+      expect(model.isLikedByMe, isFalse);
+      expect(model.isSavedByMe, isFalse);
+      expect(model.isPlanned, isFalse);
+    });
+
+    test('imported recipes default to private visibility', () {
+      final model = RecipeModel.fromMap('1', {
+        'title': 'Imported Recipe',
+        'description': '',
+        'ingredients': [],
+        'steps': [],
+        'authorId': 'user1',
+        'createdAt': DateTime.now(),
+        'servings': 1,
+        'sourceType': 'imported',
+        'originalLanguage': 'en',
+      });
+
+      expect(model.visibility, 'private');
+      expect(model.toMap()['visibility'], 'private');
+    });
+
+    test('toMap preserves ingredientId from domain ingredients', () {
+      final recipe = RecipeModel(
+        id: '1',
+        title: 'Test Recipe',
+        description: 'Test Description',
+        ingredients: const [
+          Ingredient(
+            id: 'row-1',
+            name: 'Chicken breast',
+            displayName: '200 g Chicken breast',
+            quantity: 200,
+            unit: 'g',
+            ingredientId: 'chicken_breast',
+          ),
+        ],
+        steps: const [],
+        authorId: 'user1',
+        createdAt: DateTime.now(),
+        servings: 1,
+        sourceType: 'imported',
+        originalLanguage: 'en',
+      );
+
+      final ingredients = recipe.toMap()['ingredients'] as List;
+      expect(ingredients.single['ingredientId'], 'chicken_breast');
+    });
+
+    test('round-trips public variation metadata', () {
+      final recipe = RecipeModel.fromMap('variation_1', {
+        'title': 'Halal Test Recipe',
+        'description': '',
+        'ingredients': [],
+        'steps': [],
+        'authorId': 'bumbu_ai',
+        'createdAt': DateTime.now(),
+        'servings': 1,
+        'sourceType': 'variation',
+        'originalLanguage': 'en',
+        'visibility': 'public',
+        'parentRecipeId': 'parent_1',
+        'variationKind': 'template',
+        'goalKey': 'halal',
+        'generatedGoalSummary': 'Halal',
+        'relationshipGrade': 'template_variation',
+        'relationshipReason': 'Preserves the dish while removing conflicts.',
+        'inspiredByRecipeId': 'parent_1',
+        'inspiredByVariationRequest': null,
+      });
+
+      expect(recipe.sourceType, 'variation');
+      expect(recipe.authorId, 'bumbu_ai');
+      expect(recipe.parentRecipeId, 'parent_1');
+      expect(recipe.variationKind, 'template');
+      expect(recipe.goalKey, 'halal');
+      expect(recipe.generatedGoalSummary, 'Halal');
+      expect(recipe.relationshipGrade, 'template_variation');
+      expect(
+        recipe.relationshipReason,
+        'Preserves the dish while removing conflicts.',
+      );
+
+      final map = recipe.toMap();
+      expect(map['sourceType'], 'variation');
+      expect(map['parentRecipeId'], 'parent_1');
+      expect(map['variationKind'], 'template');
+      expect(map['goalKey'], 'halal');
+      expect(map['generatedGoalSummary'], 'Halal');
+      expect(map['relationshipGrade'], 'template_variation');
+      expect(
+        map['relationshipReason'],
+        'Preserves the dish while removing conflicts.',
+      );
+      expect(map['inspiredByRecipeId'], 'parent_1');
+      expect(map['inspiredByVariationRequest'], isNull);
+    });
+
+    test('round-trips inspired recipe relationship metadata', () {
+      final recipe = RecipeModel.fromMap('inspired_1', {
+        'title': 'Lentil Curry Inspired by Fried Chicken',
+        'description': '',
+        'ingredients': [],
+        'steps': [],
+        'authorId': 'bumbu_ai',
+        'createdAt': DateTime.now(),
+        'servings': 1,
+        'sourceType': 'manual',
+        'originalLanguage': 'en',
+        'visibility': 'public',
+        'generatedGoalSummary': 'Turn it into a vegan lentil curry',
+        'relationshipGrade': 'new_recipe_candidate',
+        'relationshipReason': 'Changes the core dish identity.',
+        'inspiredByRecipeId': 'parent_1',
+        'inspiredByVariationRequest': 'Turn it into a vegan lentil curry',
+      });
+
+      expect(recipe.sourceType, 'manual');
+      expect(recipe.relationshipGrade, 'new_recipe_candidate');
+      expect(recipe.relationshipReason, 'Changes the core dish identity.');
+      expect(recipe.inspiredByRecipeId, 'parent_1');
+      expect(
+        recipe.inspiredByVariationRequest,
+        'Turn it into a vegan lentil curry',
+      );
+
+      final map = recipe.toMap();
+      expect(map['sourceType'], 'manual');
+      expect(map['relationshipGrade'], 'new_recipe_candidate');
+      expect(map['relationshipReason'], 'Changes the core dish identity.');
+      expect(map['inspiredByRecipeId'], 'parent_1');
+      expect(
+        map['inspiredByVariationRequest'],
+        'Turn it into a vegan lentil curry',
+      );
     });
   });
 }

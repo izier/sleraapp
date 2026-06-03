@@ -37,6 +37,17 @@ import 'package:bumbu/app/router/route_names.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+Recipe? recipeRouteExtra(Object? extra) => extra is Recipe ? extra : null;
+
+Map<String, dynamic> mapRouteExtra(Object? extra) {
+  if (extra is! Map) return const <String, dynamic>{};
+
+  return {
+    for (final entry in extra.entries)
+      if (entry.key != null) entry.key.toString(): entry.value,
+  };
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final routerNotifier = _AuthRouterNotifier(ref);
 
@@ -132,7 +143,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.recipeEditor,
         builder: (context, state) {
-          final recipe = state.extra is Recipe ? state.extra! as Recipe : null;
+          final recipe = recipeRouteExtra(state.extra);
           return RecipeEditorPage(recipe: recipe);
         },
       ),
@@ -197,7 +208,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'user-profile',
             builder: (context, state) {
-              final profile = state.extra as UserProfile;
+              if (state.extra is! UserProfile) {
+                return const SearchPage();
+              }
+              final profile = state.extra! as UserProfile;
               return UserProfileDetailPage(
                 userId: profile.id,
                 profile: profile,
@@ -276,25 +290,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.cooking,
         builder: (context, state) {
-          final recipe = state.extra as Recipe;
-          return PopScope(
-            onPopInvokedWithResult: (didPop, result) {
-              // Using a provider that doesn't depend on the widget lifecycle
-              // To safely reset the state when leaving the page
-              final container = ProviderScope.containerOf(context);
-              container.read(isCookingPageActiveProvider.notifier).state =
-                  false;
-            },
-            child: CookingPage(recipe: recipe),
-          );
+          final recipe = recipeRouteExtra(state.extra);
+          return _CookingRoutePage(recipe: recipe);
         },
       ),
       GoRoute(
         path: RouteNames.chatRoom,
         builder: (context, state) {
-          final extra = state.extra is Map
-              ? Map<String, dynamic>.from(state.extra! as Map)
-              : const <String, dynamic>{};
+          final extra = mapRouteExtra(state.extra);
           final roomId = extra['roomId']?.toString();
           if (roomId == null || roomId.isEmpty) {
             return const ChatPage();
@@ -324,6 +327,28 @@ class _AuthRouterNotifier extends ChangeNotifier {
     ref.listen(
       personalizationDismissedUserProvider,
       (_, _) => notifyListeners(),
+    );
+  }
+}
+
+class _CookingRoutePage extends ConsumerWidget {
+  const _CookingRoutePage({required this.recipe});
+
+  final Recipe? recipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeRecipe =
+        recipe ?? ref.watch(cookingProvider).activeSession?.recipe;
+    if (activeRecipe == null) {
+      return const ActivityPage();
+    }
+
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        ref.read(isCookingPageActiveProvider.notifier).state = false;
+      },
+      child: CookingPage(recipe: activeRecipe),
     );
   }
 }

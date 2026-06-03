@@ -12,6 +12,7 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
@@ -19,9 +20,12 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/recipe_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
+import '../../../meal_planning/domain/services/pantry_recipe_recommender.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../profile/domain/entities/user_profile.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../providers/home_filter_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -34,6 +38,7 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _scrollController = ScrollController();
   final List<Recipe> _recipes = [];
+  final Map<String, UserProfile> _authorProfiles = {};
 
   DocumentSnapshot<Map<String, dynamic>>? _lastDocument;
   var _isLoading = false;
@@ -69,6 +74,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     try {
       var query = FirebaseFirestore.instance
           .collection('recipes')
+          .where('visibility', isEqualTo: 'public')
           .orderBy('createdAt', descending: true)
           .limit(10);
 
@@ -79,7 +85,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
       final snapshot = await query.get();
       final user = ref.read(authStateProvider).value;
-      final recipes = snapshot.docs
+      final parsedRecipes = snapshot.docs
           .map(
             (doc) => RecipeModel.fromMap(
               doc.id,
@@ -92,9 +98,15 @@ class _HomePageState extends ConsumerState<HomePage> {
             return !blockedUsers.contains(r.authorId);
           })
           .toList();
+      final recipes = await RecipeSocialStateHydrator.hydrateAll(
+        recipes: parsedRecipes,
+        userId: user?.id,
+      );
+      final authorProfiles = await _fetchMissingAuthorProfiles(recipes);
 
       if (!mounted) return;
       setState(() {
+        _authorProfiles.addAll(authorProfiles);
         _recipes.addAll(recipes);
         _lastDocument = snapshot.docs.isEmpty
             ? _lastDocument
@@ -116,6 +128,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     setState(() {
       _recipes.clear();
+      _authorProfiles.clear();
       _lastDocument = null;
       _hasMore = true;
       _error = null;
@@ -134,6 +147,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     const matcher = RecipePantryMatcher();
+    const pantryRecommender = PantryRecipeRecommender();
 
     final filteredRecipes = _recipes.where((r) {
       // Hardware Filter: Hide recipes requiring missing major appliances
@@ -160,6 +174,20 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
       return true;
     }).toList();
+    final pantryRecommendationResult = pantryRecommender.recommend(
+      recipes: filteredRecipes,
+      pantryLines: pantry,
+      profile: PantryRecommendationProfile(
+        allergies: personalization.allergies,
+        foodProhibitions: personalization.foodProhibitions,
+        dietaryPreferences: personalization.dietaryPreferences,
+        currency: personalization.currency.isEmpty
+            ? 'IDR'
+            : personalization.currency,
+      ),
+      limit: 3,
+    );
+    final pantryRecommendations = pantryRecommendationResult.suggestions;
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -248,6 +276,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ),
             ),
+            if (pantryRecommendations.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenPadding,
+                  0,
+                  AppSpacing.screenPadding,
+                  AppSpacing.md,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: _PantryRecommendationBand(
+                    recommendations: pantryRecommendations,
+                  ),
+                ),
+              ),
             if (_error != null && _recipes.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -306,6 +348,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     final recipe = filteredRecipes[index];
                     return RecipeCard(
                       recipe: recipe,
+                      authorProfile: _authorProfiles[recipe.authorId],
                       onTap: () =>
                           context.push(RouteNames.recipeDetailPath(recipe.id)),
                       trailing: _RecipeQuickMenu(recipe: recipe),
@@ -328,6 +371,183 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onLoadMore: _loadMore,
                   t: t,
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<Map<String, UserProfile>> _fetchMissingAuthorProfiles(
+    Iterable<Recipe> recipes,
+  ) {
+    final authorIds = recipes
+        .where((recipe) => recipe.sourceAuthor == null)
+        .map((recipe) => recipe.authorId)
+        .where((id) => id.isNotEmpty && !_authorProfiles.containsKey(id))
+        .toSet();
+    return ref.read(socialServiceProvider).fetchUserProfilesByIds(authorIds);
+  }
+}
+
+class _PantryRecommendationBand extends StatelessWidget {
+  const _PantryRecommendationBand({required this.recommendations});
+
+  final List<PantryRecipeRecommendation> recommendations;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.24),
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: theme.colorScheme.secondary.withValues(alpha: 0.18),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  CupertinoIcons.clock,
+                  size: 18,
+                  color: theme.colorScheme.secondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Cook from pantry soon',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final recommendation in recommendations) ...[
+                    _PantryRecommendationTile(recommendation: recommendation),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PantryRecommendationTile extends StatelessWidget {
+  const _PantryRecommendationTile({required this.recommendation});
+
+  final PantryRecipeRecommendation recommendation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final recipe = recommendation.recipe;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+      child: Container(
+        width: 248,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              recipe.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              recommendation.primaryExplanation,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _TinyInfoChip(
+                  icon: CupertinoIcons.checkmark_seal,
+                  label: recommendation.isReadyFromPantry
+                      ? 'Ready'
+                      : '${recommendation.missingIngredients.length} missing',
+                ),
+                if (recommendation.expiringIngredients.isNotEmpty)
+                  const _TinyInfoChip(
+                    icon: CupertinoIcons.timer,
+                    label: 'Use soon',
+                  ),
+                if (recommendation.uncertainIngredients.isNotEmpty)
+                  const _TinyInfoChip(
+                    icon: CupertinoIcons.question_circle,
+                    label: 'Check pantry',
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TinyInfoChip extends StatelessWidget {
+  const _TinyInfoChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

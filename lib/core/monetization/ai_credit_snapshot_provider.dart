@@ -5,39 +5,40 @@ import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import 'ai_credit_policy.dart';
 
-final aiCreditSnapshotProvider =
-    StreamProvider.autoDispose<AiCreditSnapshot>((ref) async* {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) {
-        yield AiCreditSnapshot.guest(DateTime.now());
-        return;
-      }
+final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
+  ref,
+) async* {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) {
+    yield AiCreditSnapshot.guest(DateTime.now());
+    return;
+  }
 
-      final fallback = AiCreditSnapshot.fromLocalUser(user, DateTime.now());
-      yield fallback;
+  final fallback = AiCreditSnapshot.fromLocalUser(user, DateTime.now());
+  yield fallback;
 
-      final periodRef = FirebaseFirestore.instance
-          .collection('ai_credit_accounts')
-          .doc(fallback.accountId)
-          .collection('periods')
-          .doc(fallback.periodId);
+  final periodRef = FirebaseFirestore.instance
+      .collection('ai_credit_accounts')
+      .doc(fallback.accountId)
+      .collection('periods')
+      .doc(fallback.periodId);
 
-      try {
-        await for (final snapshot in periodRef.snapshots()) {
-          yield AiCreditSnapshot.fromPeriodDoc(
-            user: user,
-            now: DateTime.now(),
-            periodData: snapshot.data(),
-          );
-        }
-      } on FirebaseException catch (error) {
-        if (error.code == 'permission-denied' || error.code == 'not-found') {
-          yield fallback.copyWith(isEstimated: true);
-          return;
-        }
-        rethrow;
-      }
-    });
+  try {
+    await for (final snapshot in periodRef.snapshots()) {
+      yield AiCreditSnapshot.fromPeriodDoc(
+        user: user,
+        now: DateTime.now(),
+        periodData: snapshot.data(),
+      );
+    }
+  } on FirebaseException catch (error) {
+    if (error.code == 'permission-denied' || error.code == 'not-found') {
+      yield fallback.copyWith(isEstimated: true);
+      return;
+    }
+    rethrow;
+  }
+});
 
 class AiCreditSnapshot {
   const AiCreditSnapshot({
@@ -83,9 +84,7 @@ class AiCreditSnapshot {
       monthlyGranted: entitlement.monthlyCredits,
       monthlyUsed: 0,
       dailyGuardrail: entitlement.dailyGuardrail,
-      dailyUsed: user.dailyAiUsage
-          .clamp(0, entitlement.dailyGuardrail)
-          .toInt(),
+      dailyUsed: user.dailyAiUsage.clamp(0, entitlement.dailyGuardrail).toInt(),
       monthlyResetAt: _nextMonth(now),
       dailyResetAt: _nextDay(now),
       isEstimated: true,
@@ -109,15 +108,13 @@ class AiCreditSnapshot {
       periodId: AiCreditPolicy.periodId(now),
       tier: user.subscriptionTier,
       entitlement: entitlement,
-      monthlyGranted:
-          _intFromAny(data['monthlyGranted']) == 0
-              ? entitlement.monthlyCredits
-              : _intFromAny(data['monthlyGranted']),
+      monthlyGranted: _intFromAny(data['monthlyGranted']) == 0
+          ? entitlement.monthlyCredits
+          : _intFromAny(data['monthlyGranted']),
       monthlyUsed: _intFromAny(data['monthlyUsed']),
-      dailyGuardrail:
-          _intFromAny(data['dailyGuardrail']) == 0
-              ? entitlement.dailyGuardrail
-              : _intFromAny(data['dailyGuardrail']),
+      dailyGuardrail: _intFromAny(data['dailyGuardrail']) == 0
+          ? entitlement.dailyGuardrail
+          : _intFromAny(data['dailyGuardrail']),
       dailyUsed: dailyUsed,
       monthlyResetAt: _nextMonth(now),
       dailyResetAt: _nextDay(now),
@@ -172,11 +169,13 @@ class AiCreditSnapshot {
   }
 
   static DateTime _nextMonth(DateTime value) {
-    return DateTime(value.year, value.month + 1);
+    final utc = value.toUtc();
+    return DateTime.utc(utc.year, utc.month + 1);
   }
 
   static DateTime _nextDay(DateTime value) {
-    return DateTime(value.year, value.month, value.day + 1);
+    final utc = value.toUtc();
+    return DateTime.utc(utc.year, utc.month, utc.day + 1);
   }
 
   static int _intFromAny(dynamic value) {

@@ -8,6 +8,11 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../domain/entities/chat_message.dart';
 
+const _chatBatchWriteLimit = 450;
+const _chatReadPageLimit = 400;
+const _chatSearchRoomLimit = 20;
+const _chatSearchMessageLimit = 50;
+
 final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
@@ -39,6 +44,10 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
             lastMessage: data['lastMessage'],
             lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
             isHouseholdRoom: data['isHouseholdRoom'] == true,
+            unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
+              (key, value) =>
+                  MapEntry(key.toString(), value is num ? value.toInt() : 0),
+            ),
           );
         }).toList();
 
@@ -53,24 +62,6 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
 
         return rooms;
       });
-});
-
-final unreadRoomCountProvider = StreamProvider.autoDispose.family<int, String>((
-  ref,
-  roomId,
-) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(0);
-
-  return FirebaseFirestore.instance
-      .collection('chat_rooms')
-      .doc(roomId)
-      .collection('messages')
-      .where('senderId', isNotEqualTo: user.id)
-      .where('isRead', isEqualTo: false)
-      .snapshots()
-      .map((s) => s.docs.length)
-      .handleError((e) => 0);
 });
 
 final chatMessagesProvider = StreamProvider.autoDispose
@@ -122,6 +113,7 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
           .collection('chat_rooms')
           .where('participantIds', arrayContains: user.id)
           .orderBy('lastMessageTime', descending: true)
+          .limit(_chatSearchRoomLimit)
           .get();
 
       final results = <ChatSearchResult>[];
@@ -143,7 +135,7 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
         final messages = await roomDoc.reference
             .collection('messages')
             .orderBy('timestamp', descending: true)
-            .limit(100)
+            .limit(_chatSearchMessageLimit)
             .get();
 
         for (final messageDoc in messages.docs) {
@@ -210,6 +202,16 @@ class ChatController {
       final roomRef = FirebaseFirestore.instance
           .collection('chat_rooms')
           .doc(roomId);
+      final roomSnapshot = await roomRef.get();
+      final participantIds = List<String>.from(
+        roomSnapshot.data()?['participantIds'] ?? [],
+      );
+      final unreadCountUpdates = <String, Object>{'unreadCounts.${user.id}': 0};
+      for (final participantId in participantIds) {
+        if (participantId == user.id) continue;
+        unreadCountUpdates['unreadCounts.$participantId'] =
+            FieldValue.increment(1);
+      }
 
       final payload = {
         'senderId': user.id,
@@ -227,6 +229,7 @@ class ChatController {
       await roomRef.update({
         'lastMessage': text.isEmpty && type == 'image' ? 'Photo' : text,
         'lastMessageTime': FieldValue.serverTimestamp(),
+        ...unreadCountUpdates,
       });
     } finally {
       // Remove from sending state
@@ -263,6 +266,7 @@ class ChatController {
         user.id: user.displayName.isNotEmpty ? user.displayName : user.username,
         otherUserId: otherUserName,
       },
+      'unreadCounts': {user.id: 0, otherUserId: 0},
       'lastMessageTime': FieldValue.serverTimestamp(),
     });
 
@@ -273,39 +277,26 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final batch = FirebaseFirestore.instance.batch();
-    var hasUpdates = false;
-
-    final unreadMessages = await FirebaseFirestore.instance
+    final unreadMessages = FirebaseFirestore.instance
         .collection('chat_rooms')
         .doc(roomId)
         .collection('messages')
         .where('senderId', isNotEqualTo: user.id)
-        .where('isRead', isEqualTo: false)
-        .get();
-
-    for (final doc in unreadMessages.docs) {
-      batch.update(doc.reference, {'isRead': true});
-      hasUpdates = true;
-    }
+        .where('isRead', isEqualTo: false);
+    await _markQueryAsRead(unreadMessages);
 
     // Also mark notifications for this room as read
-    final unreadNotifications = await FirebaseFirestore.instance
+    final unreadNotifications = FirebaseFirestore.instance
         .collection('notifications')
         .where('userId', isEqualTo: user.id)
         .where('type', isEqualTo: 'chat')
         .where('metadata.roomId', isEqualTo: roomId)
-        .where('isRead', isEqualTo: false)
-        .get();
+        .where('isRead', isEqualTo: false);
+    await _markQueryAsRead(unreadNotifications);
 
-    for (final doc in unreadNotifications.docs) {
-      batch.update(doc.reference, {'isRead': true});
-      hasUpdates = true;
-    }
-
-    if (hasUpdates) {
-      await batch.commit();
-    }
+    await _commitReadUpdates([
+      FirebaseFirestore.instance.collection('chat_rooms').doc(roomId),
+    ], user.id);
   }
 
   Future<void> deleteMessage({
@@ -363,6 +354,35 @@ class ChatController {
 }
 
 final chatControllerProvider = Provider((ref) => ChatController(ref));
+
+Future<void> _markQueryAsRead(Query<Map<String, dynamic>> query) async {
+  var snapshot = await query.limit(_chatReadPageLimit).get();
+  while (snapshot.docs.isNotEmpty) {
+    await _commitReadUpdates(
+      snapshot.docs.map((doc) => doc.reference).toList(),
+      '',
+    );
+    if (snapshot.docs.length < _chatReadPageLimit) return;
+    snapshot = await query.limit(_chatReadPageLimit).get();
+  }
+}
+
+Future<void> _commitReadUpdates(
+  List<DocumentReference<Map<String, dynamic>>> refs,
+  String userId,
+) async {
+  for (var i = 0; i < refs.length; i += _chatBatchWriteLimit) {
+    final batch = FirebaseFirestore.instance.batch();
+    for (final ref in refs.skip(i).take(_chatBatchWriteLimit)) {
+      if (ref.parent.id == 'chat_rooms') {
+        batch.update(ref, {'unreadCounts.$userId': 0});
+      } else {
+        batch.update(ref, {'isRead': true});
+      }
+    }
+    await batch.commit();
+  }
+}
 
 class ChatSearchResult {
   const ChatSearchResult({

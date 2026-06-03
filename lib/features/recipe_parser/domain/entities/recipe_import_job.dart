@@ -1,4 +1,5 @@
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 
 enum RecipeImportStatus {
   idle,
@@ -21,6 +22,8 @@ class RecipeImportJob {
     required this.createdAt,
     this.updatedAt,
     this.reusedExistingRecipe = false,
+    this.nationalPriceEstimates = const [],
+    this.priceEstimateSummary = const {},
   });
 
   final String id;
@@ -33,6 +36,8 @@ class RecipeImportJob {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final bool reusedExistingRecipe;
+  final List<GeneratedIngredientPriceEstimate> nationalPriceEstimates;
+  final Map<String, dynamic> priceEstimateSummary;
 
   bool get isBusy =>
       status == RecipeImportStatus.checkingDuplicate ||
@@ -49,6 +54,8 @@ class RecipeImportJob {
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? reusedExistingRecipe,
+    List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
+    Map<String, dynamic>? priceEstimateSummary,
   }) {
     return RecipeImportJob(
       id: id ?? this.id,
@@ -61,6 +68,9 @@ class RecipeImportJob {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       reusedExistingRecipe: reusedExistingRecipe ?? this.reusedExistingRecipe,
+      nationalPriceEstimates:
+          nationalPriceEstimates ?? this.nationalPriceEstimates,
+      priceEstimateSummary: priceEstimateSummary ?? this.priceEstimateSummary,
     );
   }
 }

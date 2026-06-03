@@ -81,12 +81,14 @@ class _AiCreditMeter extends StatelessWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final resetDate = DateFormat.yMMMd(locale).format(snapshot.monthlyResetAt);
+    final resetDate = DateFormat.yMMMd(
+      locale,
+    ).add_Hm().format(snapshot.monthlyResetAt.toLocal());
     final monthlyValue = snapshot.monthlyGranted <= 0
         ? 0.0
         : (snapshot.monthlyUsed / snapshot.monthlyGranted)
-            .clamp(0.0, 1.0)
-            .toDouble();
+              .clamp(0.0, 1.0)
+              .toDouble();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,8 +103,7 @@ class _AiCreditMeter extends StatelessWidget {
                 ),
               ),
             ),
-            if (snapshot.isEstimated)
-              _StatusPill(label: t.aiCreditEstimated),
+            if (snapshot.isEstimated) _StatusPill(label: t.aiCreditEstimated),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -147,6 +148,13 @@ class _AiCreditMeter extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
+          t.aiCreditResetUtcNote,
+          style: AppTypography.caption1.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
           snapshot.isPooled ? t.aiCreditPooled : t.aiCreditSolo,
           style: AppTypography.footnote.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -165,6 +173,15 @@ class _AiCreditMeter extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.base),
+        Text(t.planOptionsTitle, style: AppTypography.footnoteEmphasized),
+        const SizedBox(height: AppSpacing.xs),
+        ...SubscriptionTier.values.map(
+          (tier) => Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: _PlanOptionRow(tier: tier, isCurrent: tier == snapshot.tier),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.base),
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
@@ -178,6 +195,104 @@ class _AiCreditMeter extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PlanOptionRow extends StatelessWidget {
+  const _PlanOptionRow({required this.tier, required this.isCurrent});
+
+  final SubscriptionTier tier;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final entitlement = AiCreditPolicy.entitlementFor(tier);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: isCurrent
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.22)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: isCurrent
+              ? theme.colorScheme.primary
+              : theme.colorScheme.outlineVariant,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _tierLabel(t, tier),
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: isCurrent
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (isCurrent)
+                  Icon(
+                    CupertinoIcons.checkmark_seal_fill,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _TinyPlanFact(
+                  label: t.planOptionCredits(entitlement.monthlyCredits),
+                ),
+                _TinyPlanFact(
+                  label: t.planOptionDaily(entitlement.dailyGuardrail),
+                ),
+                _TinyPlanFact(
+                  label: t.planOptionAccounts(entitlement.maxAccounts),
+                ),
+                _TinyPlanFact(
+                  label: t.planOptionKitchens(entitlement.maxKitchens),
+                ),
+                _TinyPlanFact(
+                  label: entitlement.isPooled
+                      ? t.planOptionPooled
+                      : t.planOptionSolo,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TinyPlanFact extends StatelessWidget {
+  const _TinyPlanFact({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Text(
+      label,
+      style: AppTypography.caption2.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }
@@ -285,9 +400,7 @@ class _InsightCard extends StatelessWidget {
               children: [
                 Icon(icon, color: theme.colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(title, style: AppTypography.headline),
-                ),
+                Expanded(child: Text(title, style: AppTypography.headline)),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),

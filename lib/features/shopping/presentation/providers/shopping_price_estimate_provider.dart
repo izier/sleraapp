@@ -1,0 +1,183 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../shared/models/integrated_ingredient.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../pantry/domain/services/pantry_ingredient.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../domain/entities/regional_price_index.dart';
+import '../../domain/services/generated_ingredient_price_cache_service.dart';
+import '../../domain/services/ingredient_cost_resolver.dart';
+import '../../domain/services/regional_price_index_service.dart';
+import 'shopping_list_provider.dart';
+
+final shoppingTripPriceEstimateProvider =
+    FutureProvider.autoDispose<ShoppingTripPriceEstimate>((ref) async {
+      final items = await ref.watch(shoppingListProvider.future);
+      final personalization =
+          ref.watch(personalizationProvider).value ??
+          UserPersonalization.empty();
+      final remaining = items.where((item) => !item.isChecked).toList();
+      final manualEstimates = <ShoppingItemPriceEstimate>[];
+      final indexedCandidates = <ShoppingListItem, List<String>>{};
+      final generatedCandidates = <ShoppingListItem>[];
+      final docIds = <String>[];
+      final region = personalization.region.trim();
+      final city = personalization.city?.trim();
+      final user = ref.watch(authStateProvider).value;
+      final preferredStore = personalization.preferredStores.isEmpty
+          ? ''
+          : personalization.preferredStores.first;
+      final storeType = RegionalPriceIndexService.storeTypeFromPreference(
+        preferredStore,
+      );
+
+      for (final item in remaining) {
+        final price = item.price ?? 0;
+        if (price > 0) {
+          manualEstimates.add(
+            RegionalPriceIndexService.manualEstimate(
+              itemId: item.id,
+              itemName: item.name,
+              price: price,
+              currency: item.currency,
+            ),
+          );
+          continue;
+        }
+
+        if (region.isEmpty) continue;
+
+        final ingredientId = (item.ingredientId?.isNotEmpty ?? false)
+            ? item.ingredientId!
+            : PantryIngredientIds.localFromDisplayName(item.name);
+        final candidates = RegionalPriceIndexService.candidateDocIds(
+          ingredientId: ingredientId,
+          region: region,
+          city: city,
+          storeType: storeType,
+        );
+        if (candidates.isEmpty) continue;
+
+        indexedCandidates[item] = candidates;
+        docIds.addAll(candidates);
+      }
+
+      final indexes = await _fetchRegionalIndexes(docIds);
+      final estimates = [...manualEstimates];
+      var missing = remaining.length - manualEstimates.length;
+
+      for (final entry in indexedCandidates.entries) {
+        RegionalPriceIndex? index;
+        for (final id in entry.value) {
+          index = indexes[id];
+          if (index != null) break;
+        }
+        if (index == null) {
+          generatedCandidates.add(entry.key);
+          continue;
+        }
+        final quantity = _priceQuantity(entry.key);
+
+        estimates.add(
+          RegionalPriceIndexService.estimateFromQuantity(
+            itemId: entry.key.id,
+            itemName: entry.key.name,
+            quantity: quantity.quantity,
+            unit: quantity.unit,
+            index: index,
+          ),
+        );
+        missing--;
+      }
+
+      if (user != null && region.isNotEmpty) {
+        for (final item in generatedCandidates) {
+          final quantity = _priceQuantity(item);
+          final ingredientId = (item.ingredientId?.isNotEmpty ?? false)
+              ? item.ingredientId!
+              : PantryIngredientIds.localFromDisplayName(item.name);
+          final cache = await ref
+              .read(generatedIngredientPriceCacheServiceProvider)
+              .getFreshEstimate(
+                userId: user.id,
+                ingredientId: ingredientId,
+                ingredient: item.name,
+                region: region,
+                currency: personalization.currency,
+                quantity: quantity.quantity,
+                unit: quantity.unit,
+              );
+          if (cache == null) continue;
+          final resolution = IngredientCostResolver.fromGeneratedEstimate(
+            itemId: item.id,
+            itemName: item.name,
+            quantity: quantity.quantity,
+            unit: quantity.unit,
+            estimate: cache,
+          );
+          if (resolution == null) continue;
+          estimates.add(resolution.toShoppingEstimate());
+          missing--;
+        }
+      }
+
+      return ShoppingTripPriceEstimate(
+        items: estimates,
+        region: region,
+        city: city,
+        storeType: storeType,
+        currency: personalization.currency.isEmpty
+            ? 'IDR'
+            : personalization.currency,
+        missingItemCount: _clampInt(missing, 0, remaining.length),
+        budgetFocused: RegionalPriceIndexService.isBudgetFocused(
+          primaryGoals: personalization.primaryGoals,
+          shoppingHabits: personalization.shoppingHabits,
+        ),
+      );
+    });
+
+({double quantity, String unit}) _priceQuantity(ShoppingListItem item) {
+  if (item.quantityValue > 0 || item.quantityUnit.isNotEmpty) {
+    return (quantity: item.quantityValue, unit: item.quantityUnit);
+  }
+  final parsed = IntegratedIngredient.parseQuantity(item.quantity);
+  return (quantity: parsed.quantity, unit: parsed.unit);
+}
+
+Future<Map<String, RegionalPriceIndex>> _fetchRegionalIndexes(
+  Iterable<String> docIds,
+) async {
+  final uniqueIds = docIds.toSet().where((id) => id.isNotEmpty).toList();
+  if (uniqueIds.isEmpty) return const {};
+
+  final indexes = <String, RegionalPriceIndex>{};
+  final collection = FirebaseFirestore.instance.collection(
+    'ingredient_price_index',
+  );
+
+  for (final chunk in _chunks(uniqueIds, 10)) {
+    final snapshot = await collection
+        .where(FieldPath.documentId, whereIn: chunk)
+        .get();
+    for (final doc in snapshot.docs) {
+      indexes[doc.id] = RegionalPriceIndex.fromMap(doc.id, doc.data());
+    }
+  }
+
+  return indexes;
+}
+
+Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {
+  for (var i = 0; i < values.length; i += size) {
+    final end = i + size > values.length ? values.length : i + size;
+    yield values.sublist(i, end);
+  }
+}
+
+int _clampInt(int value, int min, int max) {
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}

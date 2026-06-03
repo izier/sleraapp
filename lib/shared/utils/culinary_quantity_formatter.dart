@@ -1,0 +1,199 @@
+import 'culinary_quantity_terms.dart';
+import 'unit_converter.dart';
+
+enum QuantityDisplayStyle {
+  fraction,
+  decimal;
+
+  static QuantityDisplayStyle fromName(String? value) {
+    return switch (value) {
+      'decimal' => QuantityDisplayStyle.decimal,
+      _ => QuantityDisplayStyle.fraction,
+    };
+  }
+}
+
+class CulinaryQuantityFormatter {
+  const CulinaryQuantityFormatter._();
+
+  static const _fractionDenominators = [2, 3, 4, 5];
+
+  static String displayIngredient({
+    required String name,
+    required String displayName,
+    required double quantity,
+    required String unit,
+    required bool isMetric,
+    required String region,
+    QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+  }) {
+    final cleanName = _titleCaseIngredient(
+      CulinaryQuantityTerms.stripAsNeededPhrases(
+        name.trim().isEmpty ? displayName : name,
+      ),
+    );
+    final fallbackName = cleanName.isEmpty ? displayName : cleanName;
+
+    if (_isAsNeeded(quantity, unit, name)) {
+      return '$fallbackName ${asNeededLabel(region)}'.trim();
+    }
+
+    final amount = displayAmount(
+      quantity: quantity,
+      unit: unit,
+      isMetric: isMetric,
+      region: region,
+      style: style,
+    );
+
+    if (amount.isEmpty) return fallbackName;
+    return '$amount $fallbackName'.trim();
+  }
+
+  static String displayStoredQuantity({
+    required String quantity,
+    required bool isMetric,
+    required String region,
+    QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+  }) {
+    final parsed = UnitConverter.parseSmart(quantity);
+    if (parsed.name.isNotEmpty && parsed.quantity == 1 && parsed.unit.isEmpty) {
+      return quantity;
+    }
+    return displayAmount(
+      quantity: parsed.quantity,
+      unit: parsed.unit,
+      isMetric: isMetric,
+      region: region,
+      style: style,
+    );
+  }
+
+  static String displayAmount({
+    required double quantity,
+    required String unit,
+    required bool isMetric,
+    required String region,
+    QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+  }) {
+    if (_isAsNeeded(quantity, unit, '')) return asNeededLabel(region);
+    if (quantity <= 0) return '';
+
+    final converted = UnitConverter.convertForUser(quantity, unit, isMetric);
+    final displayUnit = displayUnitForRegion(converted.unit, region);
+    final displayQuantity = formatNumber(converted.quantity, style: style);
+    if (displayQuantity.isEmpty) return '';
+    return '$displayQuantity $displayUnit'.trim();
+  }
+
+  static String formatNumber(
+    double value, {
+    QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+  }) {
+    if (value <= 0) return '';
+    if (style == QuantityDisplayStyle.decimal) {
+      return _formatDecimal(value);
+    }
+    return _formatFraction(value);
+  }
+
+  static String asNeededLabel(String region) {
+    return region.toLowerCase().contains('indonesia')
+        ? 'secukupnya'
+        : 'to taste';
+  }
+
+  static String displayUnitForRegion(String unit, String region) {
+    final u = unit.trim();
+    final lower = u.toLowerCase();
+    final isIndonesia = region.toLowerCase().contains('indonesia');
+    if (!isIndonesia) return u;
+
+    return switch (lower) {
+      'tbsp' => 'sdm',
+      'tsp' => 'sdt',
+      'clove' => 'siung',
+      'pcs' => 'buah',
+      'piece' => 'buah',
+      'pieces' => 'buah',
+      'bunch' => 'ikat',
+      'pack' => 'bungkus',
+      'bag' => 'bungkus',
+      'sack' => 'karung',
+      'carton' => 'karton',
+      'box' => 'kotak',
+      'bulb' => 'bonggol',
+      'dozen' => 'lusin',
+      'bottle' => 'botol',
+      'can' => 'kaleng',
+      'jar' => 'jar',
+      _ => u,
+    };
+  }
+
+  static bool _isAsNeeded(double quantity, String unit, String text) {
+    return (quantity == 0 && CulinaryQuantityTerms.isAsNeededUnit(unit)) ||
+        CulinaryQuantityTerms.isAsNeededUnit(unit) ||
+        CulinaryQuantityTerms.containsAsNeededPhrase(text);
+  }
+
+  static String _formatDecimal(double value) {
+    if ((value - value.roundToDouble()).abs() < 0.005) {
+      return value.round().toString();
+    }
+    return value
+        .toStringAsFixed(2)
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
+  static String _formatFraction(double value) {
+    final whole = value.floor();
+    final fraction = value - whole;
+    if (fraction < 0.01) return whole.toString();
+
+    var bestNumerator = 0;
+    var bestDenominator = 1;
+    var bestDelta = double.infinity;
+    for (final denominator in _fractionDenominators) {
+      final numerator = (fraction * denominator).round();
+      final delta = (fraction - numerator / denominator).abs();
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        bestNumerator = numerator;
+        bestDenominator = denominator;
+      }
+    }
+
+    if (bestNumerator <= 0) {
+      bestNumerator = 1;
+      bestDenominator = 5;
+    }
+
+    if (bestNumerator >= bestDenominator) {
+      return (whole + 1).toString();
+    }
+
+    final reduced = _reduce(bestNumerator, bestDenominator);
+    if (whole == 0) return '${reduced.$1}/${reduced.$2}';
+    return '$whole ${reduced.$1}/${reduced.$2}';
+  }
+
+  static (int, int) _reduce(int numerator, int denominator) {
+    var a = numerator.abs();
+    var b = denominator.abs();
+    while (b != 0) {
+      final temp = b;
+      b = a % b;
+      a = temp;
+    }
+    if (a <= 1) return (numerator, denominator);
+    return (numerator ~/ a, denominator ~/ a);
+  }
+
+  static String _titleCaseIngredient(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed[0].toUpperCase() + trimmed.substring(1);
+  }
+}

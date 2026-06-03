@@ -133,6 +133,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
       originalLanguage:
           widget.recipe?.originalLanguage ??
           Localizations.localeOf(context).languageCode,
+      visibility: widget.recipe?.visibility ?? 'public',
       imageUrls: List.unmodifiable(imageUrls),
       tags: List.unmodifiable(tags),
       mainImageUrl: imageUrls.isNotEmpty ? imageUrls.first : null,

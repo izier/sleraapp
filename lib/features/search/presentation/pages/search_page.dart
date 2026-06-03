@@ -22,6 +22,7 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/models/recipe_search_index.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart'
     show socialActionsProvider;
@@ -65,6 +66,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
   var _appBarCollapsed = false;
 
   final List<Recipe> _recipes = [];
+  final Map<String, UserProfile> _authorProfiles = {};
   DocumentSnapshot<Map<String, dynamic>>? _lastRecipeDoc;
   Timer? _searchDebounce;
   var _query = '';
@@ -129,6 +131,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     setState(() {
       if (clear) {
         _recipes.clear();
+        _authorProfiles.clear();
         _lastRecipeDoc = null;
         _recipeHasMore = true;
       }
@@ -145,12 +148,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
       if (clear && snapshot.docs.isEmpty && _hasServerFilters) {
         snapshot = await FirebaseFirestore.instance
             .collection('recipes')
+            .where('visibility', isEqualTo: 'public')
             .orderBy('createdAt', descending: true)
             .limit(_recipePageSize)
             .get();
       }
       final user = ref.read(authStateProvider).value;
-      final batch = snapshot.docs
+      final parsedBatch = snapshot.docs
           .map(
             (doc) => RecipeModel.fromMap(
               doc.id,
@@ -159,9 +163,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
             ),
           )
           .toList();
+      final batch = await RecipeSocialStateHydrator.hydrateAll(
+        recipes: parsedBatch,
+        userId: user?.id,
+      );
+      final authorProfiles = await _fetchMissingAuthorProfiles(batch);
 
       if (!mounted) return;
       setState(() {
+        _authorProfiles.addAll(authorProfiles);
         _recipes.addAll(batch);
         _lastRecipeDoc = snapshot.docs.isEmpty
             ? _lastRecipeDoc
@@ -187,6 +197,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return _query.trim().isNotEmpty || _selectedTags.isNotEmpty;
   }
 
+  Future<Map<String, UserProfile>> _fetchMissingAuthorProfiles(
+    Iterable<Recipe> recipes,
+  ) {
+    final authorIds = recipes
+        .where((recipe) => recipe.sourceAuthor == null)
+        .map((recipe) => recipe.authorId)
+        .where((id) => id.isNotEmpty && !_authorProfiles.containsKey(id))
+        .toSet();
+    return ref.read(socialServiceProvider).fetchUserProfilesByIds(authorIds);
+  }
+
   Query<Map<String, dynamic>> _buildRecipeQuery() {
     final tokens = RecipeSearchIndex.queryTokens(_query);
     final selectedTagSlugs = _selectedTags
@@ -195,7 +216,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
         .take(10)
         .toList();
 
-    var q = FirebaseFirestore.instance.collection('recipes');
+    var q = FirebaseFirestore.instance
+        .collection('recipes')
+        .where('visibility', isEqualTo: 'public');
     if (tokens.isNotEmpty) {
       return q
           .where('searchTokens', arrayContainsAny: tokens)
@@ -242,9 +265,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
         personalization.cuisinePreferences.isNotEmpty ||
         personalization.dietaryPreferences.isNotEmpty) {
       filtered.sort((a, b) {
-        final score = _recipeScore(b, q, personalization).compareTo(
-          _recipeScore(a, q, personalization),
-        );
+        final score = _recipeScore(
+          b,
+          q,
+          personalization,
+        ).compareTo(_recipeScore(a, q, personalization));
         if (score != 0) return score;
         return b.createdAt.compareTo(a.createdAt);
       });
@@ -464,6 +489,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
             _RecipesTabBody(
               query: _query,
               recipes: _filteredRecipes(personalization),
+              authorProfiles: _authorProfiles,
               isLoading: _recipeLoading,
               error: _recipeError,
               errorMessage: _recipeErrorMessage(t, _recipeError),
@@ -566,6 +592,7 @@ class _RecipesTabBody extends StatelessWidget {
   const _RecipesTabBody({
     required this.query,
     required this.recipes,
+    required this.authorProfiles,
     required this.isLoading,
     required this.error,
     required this.errorMessage,
@@ -578,6 +605,7 @@ class _RecipesTabBody extends StatelessWidget {
 
   final String query;
   final List<Recipe> recipes;
+  final Map<String, UserProfile> authorProfiles;
   final bool isLoading;
   final Object? error;
   final String? errorMessage;
@@ -654,6 +682,7 @@ class _RecipesTabBody extends StatelessWidget {
         final recipe = recipes[index];
         return RecipeCard(
           recipe: recipe,
+          authorProfile: authorProfiles[recipe.authorId],
           onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
           trailing: _RecipeQuickMenu(recipe: recipe),
           onTagTap: onTagTap,

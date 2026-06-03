@@ -35,11 +35,22 @@ class RecipeModel extends Recipe {
     super.commentsCount = 0,
     super.savesCount = 0,
     super.plansCount = 0,
+    super.ratingAverage = 0,
+    super.ratingCount = 0,
     super.isLikedByMe = false,
     super.isSavedByMe = false,
     super.isPlanned = false,
     super.translations = const {},
     super.variations = const {},
+    super.visibility = 'public',
+    super.parentRecipeId,
+    super.variationKind,
+    super.goalKey,
+    super.generatedGoalSummary,
+    super.relationshipGrade,
+    super.relationshipReason,
+    super.inspiredByRecipeId,
+    super.inspiredByVariationRequest,
   });
 
   factory RecipeModel.fromRecipe(Recipe recipe) {
@@ -69,11 +80,22 @@ class RecipeModel extends Recipe {
       commentsCount: recipe.commentsCount,
       savesCount: recipe.savesCount,
       plansCount: recipe.plansCount,
+      ratingAverage: recipe.ratingAverage,
+      ratingCount: recipe.ratingCount,
       isLikedByMe: recipe.isLikedByMe,
       isSavedByMe: recipe.isSavedByMe,
       isPlanned: recipe.isPlanned,
       translations: recipe.translations,
       variations: recipe.variations,
+      visibility: recipe.visibility,
+      parentRecipeId: recipe.parentRecipeId,
+      variationKind: recipe.variationKind,
+      goalKey: recipe.goalKey,
+      generatedGoalSummary: recipe.generatedGoalSummary,
+      relationshipGrade: recipe.relationshipGrade,
+      relationshipReason: recipe.relationshipReason,
+      inspiredByRecipeId: recipe.inspiredByRecipeId,
+      inspiredByVariationRequest: recipe.inspiredByVariationRequest,
     );
   }
 
@@ -96,9 +118,8 @@ class RecipeModel extends Recipe {
         originalLanguage: 'en',
       );
     }
-    final likes = (map['likes'] as Map? ?? {});
-    final saves = (map['saves'] as Map? ?? {});
-    final plans = (map['plans'] as Map? ?? {});
+    final sourceType = map['sourceType']?.toString() ?? 'manual';
+    final visibility = _normalizeVisibility(map['visibility'], sourceType);
 
     return RecipeModel(
       id: id,
@@ -113,7 +134,7 @@ class RecipeModel extends Recipe {
       authorId: map['authorId']?.toString() ?? '',
       createdAt: _dateTimeFromMap(map['createdAt']),
       servings: NumberUtils.safeParseInt(map['servings'], defaultValue: 1),
-      sourceType: map['sourceType']?.toString() ?? 'manual',
+      sourceType: sourceType,
       sourceUrl: map['sourceUrl']?.toString(),
       sourceAuthor: map['sourceAuthor']?.toString(),
       originalLanguage: map['originalLanguage']?.toString() ?? 'en',
@@ -134,10 +155,21 @@ class RecipeModel extends Recipe {
       commentsCount: NumberUtils.safeParseInt(map['commentsCount']),
       savesCount: NumberUtils.safeParseInt(map['savesCount']),
       plansCount: NumberUtils.safeParseInt(map['plansCount']),
-      isLikedByMe: currentUserId != null && likes[currentUserId] == true,
-      isSavedByMe: currentUserId != null && saves[currentUserId] == true,
-      isPlanned: currentUserId != null && plans[currentUserId] == true,
+      ratingAverage: NumberUtils.safeParseDouble(map['ratingAverage']),
+      ratingCount: NumberUtils.safeParseInt(map['ratingCount']),
+      isLikedByMe: false,
+      isSavedByMe: false,
+      isPlanned: false,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
+      visibility: visibility,
+      parentRecipeId: map['parentRecipeId']?.toString(),
+      variationKind: map['variationKind']?.toString(),
+      goalKey: map['goalKey']?.toString(),
+      generatedGoalSummary: map['generatedGoalSummary']?.toString(),
+      relationshipGrade: map['relationshipGrade']?.toString(),
+      relationshipReason: map['relationshipReason']?.toString(),
+      inspiredByRecipeId: map['inspiredByRecipeId']?.toString(),
+      inspiredByVariationRequest: map['inspiredByVariationRequest']?.toString(),
       variations: (map['variations'] as Map? ?? {}).map(
         (key, value) => MapEntry(
           key.toString(),
@@ -151,8 +183,98 @@ class RecipeModel extends Recipe {
     );
   }
 
+  @override
+  RecipeModel copyWith({
+    String? id,
+    String? title,
+    String? description,
+    List<Ingredient>? ingredients,
+    List<Step>? steps,
+    String? authorId,
+    DateTime? createdAt,
+    int? servings,
+    String? sourceType,
+    String? sourceUrl,
+    String? sourceAuthor,
+    String? originalLanguage,
+    List<String>? tags,
+    List<String>? imageUrls,
+    String? videoUrl,
+    String? mainImageUrl,
+    String? thumbnailUrl,
+    String? notes,
+    String? portionSize,
+    List<String>? hardware,
+    String? originRegion,
+    int? likesCount,
+    int? commentsCount,
+    int? savesCount,
+    int? plansCount,
+    double? ratingAverage,
+    int? ratingCount,
+    bool? isLikedByMe,
+    bool? isSavedByMe,
+    bool? isPlanned,
+    Map<String, dynamic>? translations,
+    Map<String, Recipe>? variations,
+    String? visibility,
+    String? parentRecipeId,
+    String? variationKind,
+    String? goalKey,
+    String? generatedGoalSummary,
+    String? relationshipGrade,
+    String? relationshipReason,
+    String? inspiredByRecipeId,
+    String? inspiredByVariationRequest,
+  }) {
+    return RecipeModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      ingredients: ingredients ?? this.ingredients,
+      steps: steps ?? this.steps,
+      authorId: authorId ?? this.authorId,
+      createdAt: createdAt ?? this.createdAt,
+      servings: servings ?? this.servings,
+      sourceType: sourceType ?? this.sourceType,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      sourceAuthor: sourceAuthor ?? this.sourceAuthor,
+      originalLanguage: originalLanguage ?? this.originalLanguage,
+      tags: tags ?? this.tags,
+      imageUrls: imageUrls ?? this.imageUrls,
+      videoUrl: videoUrl ?? this.videoUrl,
+      mainImageUrl: mainImageUrl ?? this.mainImageUrl,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      notes: notes ?? this.notes,
+      portionSize: portionSize ?? this.portionSize,
+      hardware: hardware ?? this.hardware,
+      originRegion: originRegion ?? this.originRegion,
+      likesCount: likesCount ?? this.likesCount,
+      commentsCount: commentsCount ?? this.commentsCount,
+      savesCount: savesCount ?? this.savesCount,
+      plansCount: plansCount ?? this.plansCount,
+      ratingAverage: ratingAverage ?? this.ratingAverage,
+      ratingCount: ratingCount ?? this.ratingCount,
+      isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+      isSavedByMe: isSavedByMe ?? this.isSavedByMe,
+      isPlanned: isPlanned ?? this.isPlanned,
+      translations: translations ?? this.translations,
+      variations: variations ?? this.variations,
+      visibility: visibility ?? this.visibility,
+      parentRecipeId: parentRecipeId ?? this.parentRecipeId,
+      variationKind: variationKind ?? this.variationKind,
+      goalKey: goalKey ?? this.goalKey,
+      generatedGoalSummary: generatedGoalSummary ?? this.generatedGoalSummary,
+      relationshipGrade: relationshipGrade ?? this.relationshipGrade,
+      relationshipReason: relationshipReason ?? this.relationshipReason,
+      inspiredByRecipeId: inspiredByRecipeId ?? this.inspiredByRecipeId,
+      inspiredByVariationRequest:
+          inspiredByVariationRequest ?? this.inspiredByVariationRequest,
+    );
+  }
+
   Map<String, dynamic> toMap({bool includeSearchIndex = true}) {
-    return {
+    final data = {
       'title': title,
       'description': description,
       'ingredients': ingredients.map(_ingredientToMap).toList(),
@@ -174,21 +296,32 @@ class RecipeModel extends Recipe {
       'hardware': hardware,
       'originRegion': originRegion,
       'translations': translations,
-      // Exclusion of social counts for client writes as they are backend managed
-      // 'likesCount': likesCount,
-      // 'commentsCount': commentsCount,
-      // 'savesCount': savesCount,
-      // 'plansCount': plansCount,
+      'visibility': visibility,
+      'parentRecipeId': parentRecipeId,
+      'variationKind': variationKind,
+      'goalKey': goalKey,
+      'generatedGoalSummary': generatedGoalSummary,
+      'relationshipGrade': relationshipGrade,
+      'relationshipReason': relationshipReason,
+      'inspiredByRecipeId': inspiredByRecipeId,
+      'inspiredByVariationRequest': inspiredByVariationRequest,
       'variations': variations.map((key, value) {
         return MapEntry(
           key,
-          RecipeModel.fromRecipe(value).toMap(
-            includeSearchIndex: includeSearchIndex,
-          ),
+          RecipeModel.fromRecipe(
+            value,
+          ).toMap(includeSearchIndex: includeSearchIndex),
         );
       }),
-      if (includeSearchIndex) ...RecipeSearchIndex.fieldsFor(this),
     };
+
+    if (includeSearchIndex) {
+      final indexFields = RecipeSearchIndex.fieldsFor(this);
+      // Ensure we don't have duplicate visibility or unexpected fields
+      data.addAll(indexFields);
+    }
+
+    return data;
   }
 
   Map<String, dynamic> _ingredientToMap(Ingredient ingredient) {
@@ -203,6 +336,7 @@ class RecipeModel extends Recipe {
       'quantity': ingredient.quantity,
       'unit': ingredient.unit,
       'note': ingredient.note,
+      'ingredientId': ingredient.ingredientId,
     };
   }
 
@@ -229,5 +363,15 @@ class RecipeModel extends Recipe {
     }
 
     return DateTime.now();
+  }
+
+  static String _normalizeVisibility(dynamic value, String sourceType) {
+    final visibility = value?.toString();
+    if (visibility == 'public' ||
+        visibility == 'private' ||
+        visibility == 'draft') {
+      return visibility!;
+    }
+    return sourceType == 'imported' ? 'private' : 'public';
   }
 }

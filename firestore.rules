@@ -74,11 +74,29 @@ service cloud.firestore {
         request.resource.data[field].size() <= maxSize;
     }
 
+    function validRelationshipGrade() {
+      return !('relationshipGrade' in request.resource.data) ||
+        request.resource.data.relationshipGrade == null ||
+        request.resource.data.relationshipGrade in [
+          'template_variation',
+          'custom_variation',
+          'major_adaptation',
+          'new_recipe_candidate'
+        ];
+    }
+
     function requiredString(field, maxSize) {
       return field in request.resource.data &&
         request.resource.data[field] is string &&
         request.resource.data[field].size() > 0 &&
         request.resource.data[field].size() <= maxSize;
+    }
+
+    function validUsernameValue(value) {
+      return value is string &&
+        value.size() >= 3 &&
+        value.size() <= 50 &&
+        value.matches('^[a-z0-9._]+$');
     }
 
     function requiredPositiveNumber(field, maxValue) {
@@ -108,6 +126,27 @@ service cloud.firestore {
         request.resource.data[field] is timestamp;
     }
 
+    function validOptionalBool(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] is bool;
+    }
+
+    function numberInRange(field, minValue, maxValue) {
+      return field in request.resource.data &&
+        request.resource.data[field] is number &&
+        request.resource.data[field] >= minValue &&
+        request.resource.data[field] <= maxValue;
+    }
+
+    function optionalNumberInRange(field, minValue, maxValue) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] is number &&
+        request.resource.data[field] >= minValue &&
+        request.resource.data[field] <= maxValue;
+    }
+
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
@@ -120,19 +159,574 @@ service cloud.firestore {
         'likesCount',
         'savesCount',
         'plansCount',
-        'commentsCount'
+        'commentsCount',
+        'ratingAverage',
+        'ratingCount',
+        'ratingTotal'
       ];
     }
 
-    function validRecipeAuthorCreate() {
-      return request.resource.data.authorId == request.auth.uid
-        && !request.resource.data.keys().hasAny(recipeSocialAggregateFields());
+    function validRecipeBase(recipeId) {
+      return requiredString('title', 300)
+        && validString('description', 3000)
+        && requiredString('authorId', 128)
+        && request.resource.data.createdAt is timestamp
+        && numberInRange('servings', 0, 1000)
+        && request.resource.data.sourceType in ['manual', 'imported', 'variation']
+        && validString('sourceUrl', 1500)
+        && validString('sourceAuthor', 300)
+        && validString('originalLanguage', 100)
+        && request.resource.data.ingredients is list
+        && request.resource.data.ingredients.size() <= 120
+        && request.resource.data.steps is list
+        && request.resource.data.steps.size() <= 100
+        && validOptionalList('tags', 30)
+        && validOptionalList('imageUrls', 30)
+        && validString('videoUrl', 1500)
+        && validString('mainImageUrl', 1500)
+        && validString('thumbnailUrl', 1500)
+        && validString('notes', 3000)
+        && validString('portionSize', 100)
+        && validOptionalList('hardware', 30)
+        && validString('originRegion', 200)
+        && validOptionalMap('translations', 20)
+        && validOptionalMap('variations', 20)
+        && validString('parentRecipeId', 160)
+        && (
+          !('variationKind' in request.resource.data) ||
+          request.resource.data.variationKind == null ||
+          request.resource.data.variationKind in ['template', 'custom']
+        )
+        && validString('goalKey', 120)
+        && validString('generatedGoalSummary', 300)
+        && validRelationshipGrade()
+        && validString('relationshipReason', 500)
+        && validString('inspiredByRecipeId', 160)
+        && validString('inspiredByVariationRequest', 300)
+        && validString('titleLower', 330)
+        && validOptionalList('searchTokens', 150)
+        && validOptionalList('tagSlugs', 50)
+        && validOptionalList('hardwareSlugs', 50)
+        && validString('language', 100)
+        && request.resource.data.visibility in ['public', 'private', 'draft']
+        && optionalNumberInRange('ratingAverage', 0, 5)
+        && optionalNumberInRange('ratingCount', 0, 1000000)
+        && optionalNumberInRange('ratingTotal', 0, 5000000)
+        && (
+          !('id' in request.resource.data) ||
+          request.resource.data.id == null ||
+          request.resource.data.id == recipeId
+        );
     }
 
-    function validRecipeAuthorUpdate() {
+    function validRecipeCreate(recipeId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'title',
+          'description',
+          'ingredients',
+          'steps',
+          'authorId',
+          'createdAt',
+          'servings',
+          'sourceType',
+          'sourceUrl',
+          'sourceAuthor',
+          'originalLanguage',
+          'tags',
+          'imageUrls',
+          'videoUrl',
+          'mainImageUrl',
+          'thumbnailUrl',
+          'notes',
+          'portionSize',
+          'hardware',
+          'originRegion',
+          'translations',
+          'variations',
+          'parentRecipeId',
+          'variationKind',
+          'goalKey',
+          'generatedGoalSummary',
+          'relationshipGrade',
+          'relationshipReason',
+          'inspiredByRecipeId',
+          'inspiredByVariationRequest',
+          'titleLower',
+          'searchTokens',
+          'tagSlugs',
+          'hardwareSlugs',
+          'language',
+          'visibility'
+        ])
+        && validRecipeBase(recipeId);
+    }
+
+    function validRecipeUpdate(recipeId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'title',
+          'description',
+          'ingredients',
+          'steps',
+          'authorId',
+          'createdAt',
+          'servings',
+          'sourceType',
+          'sourceUrl',
+          'sourceAuthor',
+          'originalLanguage',
+          'tags',
+          'imageUrls',
+          'videoUrl',
+          'mainImageUrl',
+          'thumbnailUrl',
+          'notes',
+          'portionSize',
+          'hardware',
+          'originRegion',
+          'translations',
+          'variations',
+          'parentRecipeId',
+          'variationKind',
+          'goalKey',
+          'generatedGoalSummary',
+          'relationshipGrade',
+          'relationshipReason',
+          'inspiredByRecipeId',
+          'inspiredByVariationRequest',
+          'titleLower',
+          'searchTokens',
+          'tagSlugs',
+          'hardwareSlugs',
+          'language',
+          'visibility',
+          'likes',
+          'saves',
+          'plans',
+          'likesCount',
+          'savesCount',
+          'plansCount',
+          'commentsCount',
+          'ratingAverage',
+          'ratingCount',
+          'ratingTotal'
+        ])
+        && validRecipeBase(recipeId);
+    }
+
+    function recipeReadable() {
+      return resource.data.get('visibility', '') == 'public' ||
+        (
+          !('visibility' in resource.data) &&
+          resource.data.get('sourceType', 'manual') == 'manual'
+        ) ||
+        (
+          signedIn() &&
+          resource.data.authorId == request.auth.uid
+        );
+    }
+
+    function recipeDocReadable(recipeId) {
+      return exists(/databases/$(database)/documents/recipes/$(recipeId)) &&
+        (
+          get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('visibility', '') == 'public' ||
+          (
+            !('visibility' in get(/databases/$(database)/documents/recipes/$(recipeId)).data) &&
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.get('sourceType', 'manual') == 'manual'
+          ) ||
+          (
+            signedIn() &&
+            get(/databases/$(database)/documents/recipes/$(recipeId)).data.authorId == request.auth.uid
+          )
+        );
+    }
+
+    function validRecipeAuthorCreate(recipeId) {
+      return request.resource.data.authorId == request.auth.uid
+        && request.resource.data.sourceType != 'variation'
+        && !request.resource.data.keys().hasAny(recipeSocialAggregateFields())
+        && validRecipeCreate(recipeId);
+    }
+
+    function validRecipeAuthorUpdate(recipeId) {
       return resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(recipeSocialAggregateFields());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(recipeSocialAggregateFields())
+        && validRecipeUpdate(recipeId);
+    }
+
+    function validRecipeActionDoc(userId, recipeId) {
+      return request.resource.data.keys().hasOnly(['userId', 'recipeId', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.auth.uid == userId
+        && (
+          !('recipeId' in request.resource.data) ||
+          request.resource.data.recipeId == recipeId
+        )
+        && validOptionalTimestamp('createdAt');
+    }
+
+    function validSavedRecipe(recipeId) {
+      return request.resource.data.keys().hasOnly(['recipeId', 'savedAt'])
+        && request.resource.data.recipeId == recipeId
+        && validOptionalTimestamp('savedAt');
+    }
+
+    function validCookingPlan(recipeId) {
+      return request.resource.data.keys().hasOnly([
+          'recipeId',
+          'plannedAt',
+          'type',
+          'plannedFor',
+          'servings',
+          'leftoversPlanned',
+          'leftoverServings',
+          'householdId',
+          'assigneeIds',
+          'budgetTarget',
+          'currency',
+          'generatedShoppingGroupId',
+          'shoppingGroupStatus',
+          'createdBy',
+          'updatedAt',
+          'source',
+          'trustSummary'
+        ])
+        && request.resource.data.recipeId == recipeId
+        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned']
+        && validOptionalTimestamp('plannedAt')
+        && validOptionalTimestamp('plannedFor')
+        && optionalNumberInRange('servings', 1, 100)
+        && validOptionalBool('leftoversPlanned')
+        && optionalNumberInRange('leftoverServings', 0, 100)
+        && (
+          !('householdId' in request.resource.data) ||
+          request.resource.data.householdId == null ||
+          request.resource.data.householdId == '' ||
+          isHouseholdMember(request.resource.data.householdId)
+        )
+        && validOptionalList('assigneeIds', 20)
+        && optionalNumberInRange('budgetTarget', 0, 1000000000)
+        && validString('currency', 10)
+        && validString('generatedShoppingGroupId', 160)
+        && (
+          !('shoppingGroupStatus' in request.resource.data) ||
+          request.resource.data.shoppingGroupStatus == null ||
+          request.resource.data.shoppingGroupStatus in [
+            'not_generated',
+            'generated',
+            'synced',
+            'stale'
+          ]
+        )
+        && (
+          !('createdBy' in request.resource.data) ||
+          request.resource.data.createdBy == request.auth.uid
+        )
+        && validOptionalTimestamp('updatedAt')
+        && (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == null ||
+          request.resource.data.source in [
+            'manual',
+            'pantry_recommendation',
+            'shopping_generated'
+          ]
+        )
+        && validOptionalMap('trustSummary', 20);
+    }
+
+    function validActiveCookingSession(recipeId) {
+      return request.resource.data.keys().hasOnly([
+          'recipeId',
+          'currentStepIndex',
+          'timers',
+          'checkedIngredients',
+          'adjustedQuantities',
+          'updatedAt',
+          'alarmActive',
+          'handsFreeMode',
+          'largeTypeMode',
+          'recipeSnapshotVersion',
+          'recipeSnapshot'
+        ])
+        && request.resource.data.recipeId == recipeId
+        && numberInRange('currentStepIndex', 0, 500)
+        && validOptionalList('timers', 100)
+        && validOptionalList('checkedIngredients', 200)
+        && validOptionalMap('adjustedQuantities', 200)
+        && validOptionalTimestamp('updatedAt')
+        && validOptionalBool('alarmActive')
+        && validOptionalBool('handsFreeMode')
+        && validOptionalBool('largeTypeMode')
+        && optionalNumberInRange('recipeSnapshotVersion', 1, 10)
+        && validOptionalMap('recipeSnapshot', 80);
+    }
+
+    function validBlockedUser(targetUserId) {
+      return targetUserId != request.auth.uid
+        && request.resource.data.keys().hasOnly(['blockedAt'])
+        && validOptionalTimestamp('blockedAt');
+    }
+
+    function validRecipeImportJob(userId, jobId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'userId',
+          'input',
+          'sourceUrl',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'error',
+          'parsedRecipe',
+          'reusedExistingRecipe',
+          'nationalPriceEstimates',
+          'priceEstimateSummary'
+        ])
+        && request.resource.data.id == jobId
+        && request.resource.data.userId == userId
+        && requiredString('input', 20000)
+        && validString('sourceUrl', 1500)
+        && request.resource.data.status in [
+          'idle',
+          'checkingDuplicate',
+          'processing',
+          'success',
+          'error',
+          'needsMoreContent'
+        ]
+        && validOptionalTimestamp('createdAt')
+        && validOptionalTimestamp('updatedAt')
+        && validString('error', 1000)
+        && validOptionalMap('parsedRecipe', 40)
+        && validOptionalBool('reusedExistingRecipe')
+        && validOptionalList('nationalPriceEstimates', 120)
+        && validOptionalMap('priceEstimateSummary', 20);
+    }
+
+    function validUserRecipeAdaptation() {
+      return request.resource.data.keys().hasOnly([
+          'recipeId',
+          'parentRecipeId',
+          'key',
+          'goal',
+          'recipe',
+          'createdAt',
+          'updatedAt'
+        ])
+        && requiredString('recipeId', 160)
+        && requiredString('parentRecipeId', 160)
+        && requiredString('key', 80)
+        && validString('goal', 300)
+        && request.resource.data.recipe is map
+        && request.resource.data.recipe.keys().size() <= 40
+        && validOptionalTimestamp('createdAt')
+        && validOptionalTimestamp('updatedAt');
+    }
+
+    function validUserRecipeTranslation() {
+      return request.resource.data.keys().hasOnly([
+          'recipeId',
+          'parentRecipeId',
+          'targetLanguage',
+          'translation',
+          'createdAt',
+          'updatedAt'
+        ])
+        && requiredString('recipeId', 160)
+        && requiredString('parentRecipeId', 160)
+        && requiredString('targetLanguage', 20)
+        && request.resource.data.translation is map
+        && request.resource.data.translation.keys().size() <= 8
+        && validOptionalTimestamp('createdAt')
+        && validOptionalTimestamp('updatedAt');
+    }
+
+    function validIngredientDocument() {
+      return request.resource.data.keys().hasOnly([
+          'name',
+          'localizedNames',
+          'aliases',
+          'category',
+          'storageType',
+          'shelfLifeDays',
+          'defaultUnit',
+          'allergenTags',
+          'dietaryTags',
+          'createdAt'
+        ])
+        && requiredString('name', 160)
+        && validOptionalMap('localizedNames', 20)
+        && validOptionalList('aliases', 80)
+        && validString('category', 80)
+        && validString('storageType', 80)
+        && numberInRange('shelfLifeDays', 0, 3650)
+        && validString('defaultUnit', 40)
+        && validOptionalList('allergenTags', 40)
+        && validOptionalList('dietaryTags', 40)
+        && validOptionalTimestamp('createdAt');
+    }
+
+    function validProductCanonicalDocument() {
+      return request.resource.data.keys().hasOnly([
+          'name',
+          'ingredientId',
+          'aliases',
+          'brand',
+          'barcode',
+          'createdAt'
+        ])
+        && requiredString('name', 200)
+        && requiredString('ingredientId', 160)
+        && validOptionalList('aliases', 80)
+        && validString('brand', 120)
+        && validString('barcode', 80)
+        && validOptionalTimestamp('createdAt');
+    }
+
+    function validPantryLine(householdId) {
+      return request.resource.data.keys().hasOnly([
+          'householdId',
+          'ingredientId',
+          'displayName',
+          'quantity',
+          'quantityConfidence',
+          'identityConfidence',
+          'expiration',
+          'location',
+          'category',
+          'storageType',
+          'shelfLifeDays',
+          'lastEventAt',
+          'lastUpdatedAt',
+          'status',
+          'schemaVersion',
+          'lastPurchasePrice',
+          'barcode',
+          'currency'
+        ])
+        && request.resource.data.householdId == householdId
+        && requiredString('ingredientId', 160)
+        && requiredString('displayName', 160)
+        && request.resource.data.quantity is map
+        && request.resource.data.quantity.keys().size() <= 4
+        && numberInRange('quantityConfidence', 0, 1)
+        && numberInRange('identityConfidence', 0, 1)
+        && validOptionalMap('expiration', 6)
+        && validOptionalMap('location', 6)
+        && validString('category', 80)
+        && validString('storageType', 80)
+        && numberInRange('shelfLifeDays', 0, 3650)
+        && validOptionalTimestamp('lastEventAt')
+        && validOptionalTimestamp('lastUpdatedAt')
+        && (
+          !('status' in request.resource.data) ||
+          request.resource.data.status == null ||
+          request.resource.data.status in ['in_stock', 'unsure', 'empty']
+        )
+        && optionalNumberInRange('schemaVersion', 1, 20)
+        && optionalNumberInRange('lastPurchasePrice', 0, 1000000000)
+        && validString('barcode', 80)
+        && validString('currency', 10);
+    }
+
+    function validPantryEvent() {
+      return request.resource.data.keys().hasOnly([
+          'type',
+          'schemaVersion',
+          'actorUserId',
+          'clientEventId',
+          'createdAt',
+          'processingState',
+          'payload'
+        ])
+        && requiredString('type', 80)
+        && optionalNumberInRange('schemaVersion', 1, 20)
+        && request.resource.data.actorUserId == request.auth.uid
+        && requiredString('clientEventId', 160)
+        && validOptionalTimestamp('createdAt')
+        && validString('processingState', 40)
+        && validOptionalMap('payload', 30);
+    }
+
+    function validShoppingList(householdId) {
+      return request.resource.data.keys().hasOnly([
+        'householdId',
+        'itemCount',
+        'checkedCount',
+        'updatedAt',
+        'lastActorId'
+      ])
+        && request.resource.data.householdId == householdId
+        && numberInRange('itemCount', 0, 5000)
+        && numberInRange('checkedCount', 0, 5000)
+        && request.resource.data.checkedCount <= request.resource.data.itemCount
+        && validOptionalTimestamp('updatedAt')
+        && request.resource.data.lastActorId == request.auth.uid;
+    }
+
+    function validShoppingListItem(itemId) {
+      return request.resource.data.keys().hasOnly([
+        'id',
+        'name',
+        'quantity',
+        'quantityValue',
+        'quantityUnit',
+        'quantityIntent',
+        'recipeNeededQuantityValue',
+        'recipeNeededQuantityUnit',
+        'recipeNeededQuantityLabel',
+        'category',
+        'storageType',
+        'isChecked',
+        'pantrySynced',
+        'createdAt',
+        'recipeId',
+        'recipeTitle',
+        'price',
+        'currency',
+        'warning',
+        'ingredientId',
+        'needsMapping',
+        'city',
+        'district',
+        'subdistrict'
+      ])
+      && requiredString('id', 80)
+      && request.resource.data.id == itemId
+      && requiredString('name', 200)
+      && validString('quantity', 80)
+      && optionalNumberInRange('quantityValue', 0, 1000000000)
+      && validString('quantityUnit', 80)
+      && (
+        !('quantityIntent' in request.resource.data) ||
+        request.resource.data.quantityIntent == null ||
+        request.resource.data.quantityIntent in [
+          'measured',
+          'as_needed',
+          'unspecified'
+        ]
+      )
+      && optionalNumberInRange('recipeNeededQuantityValue', 0, 1000000000)
+      && validString('recipeNeededQuantityUnit', 80)
+      && validString('recipeNeededQuantityLabel', 120)
+      && validString('category', 80)
+      && validString('storageType', 80)
+      && request.resource.data.isChecked is bool
+      && request.resource.data.pantrySynced is bool
+      && request.resource.data.createdAt is number
+      && validString('recipeId', 128)
+      && validString('recipeTitle', 200)
+      && optionalNumberInRange('price', 0, 1000000000)
+      && validString('currency', 10)
+      && validString('warning', 1000)
+      && validString('ingredientId', 160)
+      && validOptionalBool('needsMapping')
+      && validString('city', 80)
+      && validString('district', 80)
+      && validString('subdistrict', 80);
     }
 
     function validPublicProfile() {
@@ -147,6 +741,7 @@ service cloud.firestore {
         'socialLinks'
       ])
       && requiredString('username', 50)
+      && validUsernameValue(request.resource.data.username)
       && validString('displayName', 100)
       && validString('bio', 1000)
       && validString('avatarUrl', 1000)
@@ -154,6 +749,42 @@ service cloud.firestore {
       && validString('website', 500)
       && validOptionalMap('socialLinks', 20)
       && validOptionalTimestamp('updatedAt');
+    }
+
+    function validUsernameReservation(usernameLower) {
+      return usernameLower.matches('^[a-z0-9._]{3,50}$')
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && requiredString('userId', 128)
+        && request.resource.data.createdAt is timestamp
+        && validOptionalTimestamp('updatedAt')
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == usernameLower;
+    }
+
+    function usernameReservationExistsAfter(username) {
+      return existsAfter(/databases/$(database)/documents/usernames/$(username))
+        && getAfter(/databases/$(database)/documents/usernames/$(username)).data.userId == request.auth.uid;
+    }
+
+    function publicUsernameMatchesPrivateUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.username == request.resource.data.username;
+    }
+
+    function validCurrentHouseholdIdForSelf() {
+      return !('currentHouseholdId' in request.resource.data) ||
+        request.resource.data.currentHouseholdId == null ||
+        request.resource.data.currentHouseholdId == '' ||
+        request.resource.data.currentHouseholdId == 'private_' + request.auth.uid ||
+        (
+          existsAfter(/databases/$(database)/documents/households/$(request.resource.data.currentHouseholdId)) &&
+          request.auth.uid in getAfter(/databases/$(database)/documents/households/$(request.resource.data.currentHouseholdId)).data.memberIds
+        );
     }
 
     function validNotificationReadUpdate() {
@@ -201,7 +832,11 @@ service cloud.firestore {
       && request.resource.data.senderId == request.auth.uid
       && requiredString('senderId', 128)
       && validString('text', 2000)
-      && validString('type', 30)
+      && (
+        !('type' in request.resource.data) ||
+        request.resource.data.type == null ||
+        request.resource.data.type in ['text', 'image', 'recipe']
+      )
       && validString('imageUrl', 1000)
       && validString('recipeId', 128)
       && validString('recipeTitle', 200)
@@ -243,6 +878,7 @@ service cloud.firestore {
         'unit',
         'currency',
         'storeName',
+        'storeType',
         'userId',
         'createdAt'
       ])
@@ -257,8 +893,554 @@ service cloud.firestore {
       && validString('unit', 40)
       && validString('currency', 10)
       && validString('storeName', 160)
+      && (
+        !('storeType' in request.resource.data) ||
+        request.resource.data.storeType == null ||
+        request.resource.data.storeType in [
+          'traditional_market',
+          'supermarket',
+          'specialty',
+          'online',
+          'wholesale',
+          'unknown'
+        ]
+      )
       && requiredString('userId', 128)
       && validOptionalTimestamp('createdAt');
+    }
+
+    function validDeletionRequest() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'uid',
+        'type',
+        'status',
+        'reason',
+        'details',
+        'email',
+        'createdAt',
+        'requestedAt',
+        'source'
+      ])
+      && (
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.uid == request.auth.uid
+      )
+      && validString('userId', 128)
+      && validString('uid', 128)
+      && validString('type', 40)
+      && (
+        !('status' in request.resource.data) ||
+        request.resource.data.status == null ||
+        request.resource.data.status == 'pending'
+      )
+      && validString('reason', 500)
+      && validString('details', 2000)
+      && validString('email', 320)
+      && validString('source', 80)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('requestedAt');
+    }
+
+    function validPreferenceDocument() {
+      return request.resource.data.keys().hasOnly([
+        'region',
+        'city',
+        'district',
+        'subdistrict',
+        'unitSystem',
+        'quantityDisplayStyle',
+        'currency',
+        'householdSize',
+        'householdAudience',
+        'appliances',
+        'shoppingHabits',
+        'shoppingFrequency',
+        'preferredStores',
+        'dietaryPreferences',
+        'foodProhibitions',
+        'allergies',
+        'cuisinePreferences',
+        'primaryGoals',
+        'primaryGoal',
+        'mealFocus',
+        'customTags',
+        'isComplete',
+        'wasSkipped',
+        'wasSeen',
+        'updatedAt'
+      ])
+      && validString('region', 80)
+      && validString('city', 80)
+      && validString('district', 80)
+      && validString('subdistrict', 80)
+      && (
+        !('unitSystem' in request.resource.data) ||
+        request.resource.data.unitSystem == null ||
+        request.resource.data.unitSystem in ['Metric', 'Imperial', '']
+      )
+      && (
+        !('quantityDisplayStyle' in request.resource.data) ||
+        request.resource.data.quantityDisplayStyle == null ||
+        request.resource.data.quantityDisplayStyle in ['fraction', 'decimal']
+      )
+      && validString('currency', 10)
+      && optionalNumberInRange('householdSize', 1, 30)
+      && validOptionalList('householdAudience', 20)
+      && validOptionalList('appliances', 40)
+      && validOptionalList('shoppingHabits', 30)
+      && validString('shoppingFrequency', 80)
+      && validOptionalList('preferredStores', 40)
+      && validOptionalList('dietaryPreferences', 40)
+      && validOptionalList('foodProhibitions', 40)
+      && validOptionalList('allergies', 60)
+      && validOptionalList('cuisinePreferences', 60)
+      && validOptionalList('primaryGoals', 40)
+      && validString('primaryGoal', 120)
+      && validOptionalList('mealFocus', 40)
+      && validOptionalList('customTags', 80)
+      && validOptionalBool('isComplete')
+      && validOptionalBool('wasSkipped')
+      && validOptionalBool('wasSeen')
+      && validOptionalTimestamp('updatedAt');
+    }
+
+    function validHouseholdMealPlan(householdId) {
+      return request.resource.data.keys().hasOnly([
+          'recipeId',
+          'plannedAt',
+          'type',
+          'plannedFor',
+          'servings',
+          'leftoversPlanned',
+          'leftoverServings',
+          'householdId',
+          'assigneeIds',
+          'budgetTarget',
+          'currency',
+          'generatedShoppingGroupId',
+          'shoppingGroupStatus',
+          'createdBy',
+          'updatedAt',
+          'source',
+          'trustSummary'
+        ])
+        && requiredString('recipeId', 160)
+        && request.resource.data.householdId == householdId
+        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned']
+        && validOptionalTimestamp('plannedAt')
+        && validOptionalTimestamp('plannedFor')
+        && optionalNumberInRange('servings', 1, 100)
+        && validOptionalBool('leftoversPlanned')
+        && optionalNumberInRange('leftoverServings', 0, 100)
+        && validOptionalList('assigneeIds', 20)
+        && optionalNumberInRange('budgetTarget', 0, 1000000000)
+        && validString('currency', 10)
+        && validString('generatedShoppingGroupId', 160)
+        && (
+          !('shoppingGroupStatus' in request.resource.data) ||
+          request.resource.data.shoppingGroupStatus == null ||
+          request.resource.data.shoppingGroupStatus in [
+            'not_generated',
+            'generated',
+            'synced',
+            'stale'
+          ]
+        )
+        && validString('createdBy', 128)
+        && validOptionalTimestamp('updatedAt')
+        && (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == null ||
+          request.resource.data.source in [
+            'manual',
+            'pantry_recommendation',
+            'shopping_generated'
+          ]
+        )
+        && validOptionalMap('trustSummary', 20);
+    }
+
+    function validCommentDocument() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'username',
+        'displayName',
+        'avatarUrl',
+        'text',
+        'createdAt',
+        'updatedAt',
+        'likes',
+        'likesCount',
+        'replyCount',
+        'parentId',
+        'type'
+      ])
+      && requiredString('userId', 128)
+      && validString('username', 50)
+      && validString('displayName', 100)
+      && validString('avatarUrl', 1000)
+      && requiredString('text', 2000)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('updatedAt')
+      && validOptionalMap('likes', 10000)
+      && optionalNumberInRange('likesCount', 0, 1000000)
+      && optionalNumberInRange('replyCount', 0, 1000000)
+      && validString('parentId', 160)
+      && (
+        !('type' in request.resource.data) ||
+        request.resource.data.type == null ||
+        request.resource.data.type in ['comment', 'reply']
+      );
+    }
+
+    function validCommentCreate() {
+      return validCommentDocument()
+        && request.resource.data.userId == request.auth.uid
+        && (
+          !('parentId' in request.resource.data) ||
+          request.resource.data.parentId == null
+        )
+        && (
+          !('likesCount' in request.resource.data) ||
+          request.resource.data.likesCount == 0
+        )
+        && (
+          !('replyCount' in request.resource.data) ||
+          request.resource.data.replyCount == 0
+        );
+    }
+
+    function validReplyCreate(commentId) {
+      return validCommentDocument()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.parentId == commentId
+        && (
+          !('likesCount' in request.resource.data) ||
+          request.resource.data.likesCount == 0
+        )
+        && (
+          !('replyCount' in request.resource.data) ||
+          request.resource.data.replyCount == 0
+        );
+    }
+
+    function validCommentOwnerTextUpdate() {
+      return validCommentDocument()
+        && request.resource.data.userId == resource.data.userId
+        && onlyChanges(['text', 'updatedAt']);
+    }
+
+    function validCommentLike(userId) {
+      return request.resource.data.keys().hasOnly(['userId', 'createdAt'])
+        && request.auth.uid == userId
+        && request.resource.data.userId == userId
+        && validOptionalTimestamp('createdAt');
+    }
+
+    function validRecipeRating() {
+      return request.resource.data.keys().hasOnly([
+        'recipeId',
+        'userId',
+        'username',
+        'avatarUrl',
+        'rating',
+        'comment',
+        'notes',
+        'imageUrls',
+        'createdAt',
+        'cookCountAtTime'
+      ])
+      && requiredString('recipeId', 160)
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && validString('username', 50)
+      && validString('avatarUrl', 1000)
+      && numberInRange('rating', 0, 5)
+      && validString('comment', 3000)
+      && validString('notes', 3000)
+      && validOptionalList('imageUrls', 12)
+      && validOptionalTimestamp('createdAt')
+      && optionalNumberInRange('cookCountAtTime', 0, 10000);
+    }
+
+    function validReportCreate() {
+      return request.resource.data.keys().hasOnly([
+        'reporterId',
+        'contentId',
+        'contentType',
+        'reason',
+        'details',
+        'status',
+        'createdAt'
+      ])
+      && request.resource.data.reporterId == request.auth.uid
+      && requiredString('reporterId', 128)
+      && requiredString('contentId', 200)
+      && request.resource.data.contentType in [
+        'comment',
+        'rating',
+        'recipe',
+        'user',
+        'media',
+        'chat'
+      ]
+      && requiredString('reason', 120)
+      && validString('details', 2000)
+      && request.resource.data.status == 'pending'
+      && validOptionalTimestamp('createdAt');
+    }
+
+    function validMediaDocument() {
+      return request.resource.data.keys().hasOnly([
+        'authorId',
+        'type',
+        'url',
+        'thumbnailUrl',
+        'recipeId',
+        'caption',
+        'createdAt',
+        'updatedAt',
+        'durationSeconds',
+        'width',
+        'height',
+        'visibility',
+        'status',
+        'metadata'
+      ])
+      && request.resource.data.authorId == request.auth.uid
+      && requiredString('authorId', 128)
+      && request.resource.data.type in ['image', 'video']
+      && requiredString('url', 1500)
+      && validString('thumbnailUrl', 1500)
+      && validString('recipeId', 160)
+      && validString('caption', 2000)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('updatedAt')
+      && optionalNumberInRange('durationSeconds', 0, 86400)
+      && optionalNumberInRange('width', 0, 10000)
+      && optionalNumberInRange('height', 0, 10000)
+      && (
+        !('visibility' in request.resource.data) ||
+        request.resource.data.visibility == null ||
+        request.resource.data.visibility in ['public', 'private', 'draft']
+      )
+      && (
+        !('status' in request.resource.data) ||
+        request.resource.data.status == null ||
+        request.resource.data.status in ['active', 'processing', 'hidden', 'deleted']
+      )
+      && validOptionalMap('metadata', 30);
+    }
+
+    function mediaReadable() {
+      return resource.data.get('visibility', '') == 'public' ||
+        (
+          signedIn() &&
+          resource.data.authorId == request.auth.uid
+        );
+    }
+
+    function validShoppingHistory() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'householdId',
+        'completedAt',
+        'items',
+        'costSnapshotVersion',
+        'costTotal',
+        'costCurrency',
+        'costItemCount',
+        'costPricedItemCount'
+      ])
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && (
+        !('householdId' in request.resource.data) ||
+        request.resource.data.householdId == null ||
+        isHouseholdMember(request.resource.data.householdId)
+      )
+      && validOptionalTimestamp('completedAt')
+      && validOptionalList('items', 500)
+      && optionalNumberInRange('costSnapshotVersion', 1, 10)
+      && optionalNumberInRange('costTotal', 0, 1000000000000)
+      && validString('costCurrency', 12)
+      && optionalNumberInRange('costItemCount', 0, 500)
+      && optionalNumberInRange('costPricedItemCount', 0, 500)
+      && (
+        !('costPricedItemCount' in request.resource.data) ||
+        !('costItemCount' in request.resource.data) ||
+        request.resource.data.costPricedItemCount <= request.resource.data.costItemCount
+      );
+    }
+
+    function validCookingHistory() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'householdId',
+        'recipeId',
+        'recipeTitle',
+        'completedAt',
+        'pantryDeductions',
+        'pantryRestorations',
+        'pantryDeductionUndone',
+        'pantryDeductionUndoneAt',
+        'leftoversRecorded',
+        'leftoverLineId',
+        'leftoverServings',
+        'leftoversRecordedAt',
+        'costSnapshotVersion',
+        'costTotal',
+        'costCurrency',
+        'costPriceCount',
+        'costMissingPriceCount',
+        'costPerServing',
+        'costServings',
+        'costGeneratedNational'
+      ])
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && validString('householdId', 128)
+      && (
+        !('householdId' in request.resource.data) ||
+        request.resource.data.householdId == null ||
+        request.resource.data.householdId == '' ||
+        isHouseholdMember(request.resource.data.householdId)
+      )
+      && validString('recipeId', 160)
+      && validString('recipeTitle', 240)
+      && validOptionalTimestamp('completedAt')
+      && validOptionalList('pantryDeductions', 200)
+      && validOptionalList('pantryRestorations', 200)
+      && validOptionalBool('pantryDeductionUndone')
+      && validOptionalTimestamp('pantryDeductionUndoneAt')
+      && validOptionalBool('leftoversRecorded')
+      && validString('leftoverLineId', 160)
+      && optionalNumberInRange('leftoverServings', 0, 100)
+      && validOptionalTimestamp('leftoversRecordedAt')
+      && optionalNumberInRange('costSnapshotVersion', 1, 10)
+      && optionalNumberInRange('costTotal', 0, 1000000000000)
+      && validString('costCurrency', 12)
+      && optionalNumberInRange('costPriceCount', 0, 200)
+      && optionalNumberInRange('costMissingPriceCount', 0, 200)
+      && optionalNumberInRange('costPerServing', 0, 1000000000000)
+      && optionalNumberInRange('costServings', 0, 1000)
+      && validOptionalBool('costGeneratedNational');
+    }
+
+    function validCookingHistoryUndoUpdate() {
+      return validCookingHistory()
+        && onlyChanges(['pantryDeductionUndone', 'pantryDeductionUndoneAt'])
+        && request.resource.data.pantryDeductionUndone == true;
+    }
+
+    function validCookingHistoryLeftoverUpdate() {
+      return validCookingHistory()
+        && onlyChanges([
+          'leftoversRecorded',
+          'leftoverLineId',
+          'leftoverServings',
+          'leftoversRecordedAt'
+        ])
+        && request.resource.data.leftoversRecorded == true;
+    }
+
+    function validActivityDocument() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'type',
+        'title',
+        'subtitle',
+        'timestamp',
+        'metadata'
+      ])
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && request.resource.data.type in ['cooking', 'shopping', 'social']
+      && requiredString('title', 200)
+      && validString('subtitle', 1000)
+      && validOptionalTimestamp('timestamp')
+      && validOptionalMap('metadata', 30);
+    }
+
+    function validChatRoomDocument() {
+      return request.resource.data.keys().hasOnly([
+        'participantIds',
+        'participantNames',
+        'lastMessage',
+        'lastMessageTime',
+        'isHouseholdRoom',
+        'unreadCounts',
+        'householdId'
+      ])
+      && request.resource.data.participantIds is list
+      && request.resource.data.participantIds.size() >= 2
+      && request.resource.data.participantIds.size() <= 20
+      && request.auth.uid in request.resource.data.participantIds
+      && validOptionalMap('participantNames', 20)
+      && validString('lastMessage', 2000)
+      && validOptionalTimestamp('lastMessageTime')
+      && validOptionalBool('isHouseholdRoom')
+      && validOptionalMap('unreadCounts', 20)
+      && validString('householdId', 128);
+    }
+
+    function validChatRoomCreate() {
+      return validChatRoomDocument();
+    }
+
+    function validChatRoomUpdate() {
+      return validChatRoomDocument()
+        && request.resource.data.participantIds == resource.data.participantIds
+        && onlyChanges(['lastMessage', 'lastMessageTime', 'unreadCounts']);
+    }
+
+    function validFollowCreate(followId) {
+      return request.resource.data.keys().hasOnly([
+        'followerId',
+        'followingId',
+        'createdAt'
+      ])
+      && request.resource.data.followerId == request.auth.uid
+      && request.resource.data.followingId != request.auth.uid
+      && requiredString('followerId', 128)
+      && requiredString('followingId', 128)
+      && followId == request.resource.data.followerId + '_' + request.resource.data.followingId
+      && validOptionalTimestamp('createdAt');
+    }
+
+    function validCollectionDocument() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'title',
+        'description',
+        'recipeIds',
+        'visibility',
+        'coverImageUrl',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && requiredString('title', 160)
+      && validString('description', 2000)
+      && validOptionalList('recipeIds', 500)
+      && (
+        !('visibility' in request.resource.data) ||
+        request.resource.data.visibility == null ||
+        request.resource.data.visibility in ['public', 'private']
+      )
+      && validString('coverImageUrl', 1500)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('updatedAt');
+    }
+
+    function collectionReadable() {
+      return resource.data.get('visibility', '') == 'public' ||
+        (
+          signedIn() &&
+          resource.data.userId == request.auth.uid
+        );
     }
 
     function validParsedCacheCreate(hash) {
@@ -311,6 +1493,102 @@ service cloud.firestore {
         && validOptionalMap('variations', 20);
     }
 
+    function validGeneratedPriceEstimate(userId, estimateId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'userId',
+          'ingredientId',
+          'ingredient',
+          'region',
+          'currency',
+          'quantity',
+          'unit',
+          'estimatedPrice',
+          'minPrice',
+          'maxPrice',
+          'confidence',
+          'source',
+          'generatedAt',
+          'expiresAt',
+          'model',
+          'templateVersion'
+        ])
+        && requiredString('id', 400)
+        && request.resource.data.id == estimateId
+        && request.resource.data.userId == userId
+        && requiredString('userId', 128)
+        && requiredString('ingredientId', 160)
+        && requiredString('ingredient', 160)
+        && requiredString('region', 80)
+        && validString('currency', 10)
+        && numberInRange('quantity', 0.000001, 1000000000)
+        && validString('unit', 80)
+        && requiredPositiveNumber('estimatedPrice', 1000000000)
+        && requiredPositiveNumber('minPrice', 1000000000)
+        && requiredPositiveNumber('maxPrice', 1000000000)
+        && request.resource.data.minPrice <= request.resource.data.estimatedPrice
+        && request.resource.data.estimatedPrice <= request.resource.data.maxPrice
+        && numberInRange('confidence', 0, 1)
+        && request.resource.data.source == 'generated_national'
+        && request.resource.data.generatedAt is timestamp
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.resource.data.generatedAt
+        && validString('model', 80)
+        && validString('templateVersion', 160);
+    }
+
+    function validRecipeCostSidecar(userId, sidecarId) {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'userId',
+          'recipeId',
+          'region',
+          'currency',
+          'servings',
+          'ingredientRevision',
+          'totalCost',
+          'totalMin',
+          'totalMax',
+          'pricePerServing',
+          'priceCount',
+          'sources',
+          'ingredientCosts',
+          'generatedAt',
+          'updatedAt',
+          'expiresAt',
+          'sourceJobId',
+          'sourceUrl',
+          'schemaVersion'
+        ])
+        && requiredString('id', 400)
+        && request.resource.data.id == sidecarId
+        && request.resource.data.userId == userId
+        && requiredString('userId', 128)
+        && requiredString('recipeId', 160)
+        && requiredString('region', 80)
+        && validString('currency', 10)
+        && numberInRange('servings', 1, 1000)
+        && requiredString('ingredientRevision', 80)
+        && request.resource.data.ingredientRevision.matches('^[a-f0-9]{64}$')
+        && requiredPositiveNumber('totalCost', 1000000000)
+        && requiredPositiveNumber('totalMin', 1000000000)
+        && requiredPositiveNumber('totalMax', 1000000000)
+        && requiredPositiveNumber('pricePerServing', 1000000000)
+        && request.resource.data.totalMin <= request.resource.data.totalCost
+        && request.resource.data.totalCost <= request.resource.data.totalMax
+        && numberInRange('priceCount', 1, 120)
+        && validOptionalList('sources', 8)
+        && request.resource.data.ingredientCosts is list
+        && request.resource.data.ingredientCosts.size() <= 120
+        && request.resource.data.generatedAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.resource.data.generatedAt
+        && validString('sourceJobId', 160)
+        && validString('sourceUrl', 1500)
+        && optionalNumberInRange('schemaVersion', 1, 20);
+    }
+
     function canReadAiCreditAccount(accountId) {
       return signedIn()
         && exists(/databases/$(database)/documents/ai_credit_accounts/$(accountId))
@@ -328,22 +1606,105 @@ service cloud.firestore {
     }
 
     function validPrivateUserCreate() {
-      return (
+      return request.resource.data.keys().hasOnly([
+        'email',
+        'username',
+        'displayName',
+        'createdAt',
+        'dailyAiUsage',
+        'lastQuotaReset',
+        'subscriptionTier',
+        'tier',
+        'points',
+        'avatarUrl',
+        'bio',
+        'location',
+        'website',
+        'socialLinks',
+        'emailVerified',
+        'currentHouseholdId'
+      ])
+      && validString('email', 320)
+      && requiredString('username', 50)
+      && validUsernameValue(request.resource.data.username)
+      && validString('displayName', 100)
+      && request.resource.data.createdAt is timestamp
+      && (
+        !('dailyAiUsage' in request.resource.data) ||
+        request.resource.data.dailyAiUsage == 0
+      )
+      && validOptionalTimestamp('lastQuotaReset')
+      && validString('avatarUrl', 1000)
+      && validString('bio', 1000)
+      && validString('location', 100)
+      && validString('website', 500)
+      && validOptionalMap('socialLinks', 20)
+      && validOptionalBool('emailVerified')
+      && validCurrentHouseholdIdForSelf()
+      && (
         !('subscriptionTier' in request.resource.data) ||
         request.resource.data.subscriptionTier == 'free'
       )
-      && !('tier' in request.resource.data)
+      && (
+        !('tier' in request.resource.data) ||
+        request.resource.data.tier == 'free'
+      )
       && (
         !('points' in request.resource.data) ||
         request.resource.data.points == 0
-      );
+      )
+      && usernameReservationExistsAfter(request.resource.data.username);
     }
 
     function validPrivateUserUpdate() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      return request.resource.data.keys().hasOnly([
+        'email',
+        'username',
+        'displayName',
+        'createdAt',
+        'dailyAiUsage',
+        'lastQuotaReset',
         'subscriptionTier',
         'tier',
-        'points'
+        'points',
+        'avatarUrl',
+        'bio',
+        'location',
+        'website',
+        'socialLinks',
+        'emailVerified',
+        'currentHouseholdId'
+      ])
+      && validString('email', 320)
+      && requiredString('username', 50)
+      && validUsernameValue(request.resource.data.username)
+      && validString('displayName', 100)
+      && request.resource.data.createdAt is timestamp
+      && optionalNumberInRange('dailyAiUsage', 0, 1000000)
+      && validOptionalTimestamp('lastQuotaReset')
+      && (
+        !('subscriptionTier' in request.resource.data) ||
+        request.resource.data.subscriptionTier in ['free', 'plus', 'pro']
+      )
+      && (
+        !('tier' in request.resource.data) ||
+        request.resource.data.tier in ['free', 'plus', 'pro']
+      )
+      && optionalNumberInRange('points', 0, 1000000000)
+      && validString('avatarUrl', 1000)
+      && validString('bio', 1000)
+      && validString('location', 100)
+      && validString('website', 500)
+      && validOptionalMap('socialLinks', 20)
+      && validOptionalBool('emailVerified')
+      && validCurrentHouseholdIdForSelf()
+      && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'email',
+        'createdAt',
+        'subscriptionTier',
+        'tier',
+        'points',
+        'username'
       ]);
     }
 
@@ -352,10 +1713,7 @@ service cloud.firestore {
     // --------------------
     match /account_deletion_requests/{requestId} {
       allow create: if signedIn()
-        && (
-          request.resource.data.userId == request.auth.uid ||
-          request.resource.data.uid == request.auth.uid
-        );
+        && validDeletionRequest();
 
       allow read: if signedIn()
         && (
@@ -368,10 +1726,7 @@ service cloud.firestore {
 
     match /data_deletion_requests/{requestId} {
       allow create: if signedIn()
-        && (
-          request.resource.data.userId == request.auth.uid ||
-          request.resource.data.uid == request.auth.uid
-        );
+        && validDeletionRequest();
 
       allow read: if signedIn()
         && (
@@ -392,16 +1747,12 @@ service cloud.firestore {
         isHouseholdMember(resource.data.get('householdId', ''))
       );
 
-      allow create: if signedIn() && (
-        request.resource.data.userId == request.auth.uid ||
-        request.resource.data.householdId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
-      );
+      allow create, update: if false;
 
-      allow update, delete: if signedIn() && (
+      allow delete: if signedIn() && (
         resource.data.userId == request.auth.uid ||
         resource.data.householdId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
+        isHouseholdMember(resource.data.get('householdId', ''))
       );
     }
 
@@ -415,16 +1766,12 @@ service cloud.firestore {
         isHouseholdMember(resource.data.get('householdId', ''))
       );
 
-      allow create: if signedIn() && (
-        request.resource.data.userId == request.auth.uid ||
-        request.resource.data.householdId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
-      );
+      allow create, update: if false;
 
-      allow update, delete: if signedIn() && (
+      allow delete: if signedIn() && (
         resource.data.userId == request.auth.uid ||
         resource.data.householdId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
+        isHouseholdMember(resource.data.get('householdId', ''))
       );
     }
 
@@ -469,15 +1816,23 @@ service cloud.firestore {
       allow delete: if isHouseholdOwner(householdId);
 
       match /pantry_lines/{lineId} {
-        allow read, write: if isHouseholdMember(householdId);
+        allow read: if isHouseholdMember(householdId);
+        allow create, update: if isHouseholdMember(householdId)
+          && validPantryLine(householdId);
+        allow delete: if isHouseholdMember(householdId);
       }
 
       match /pantry_events/{eventId} {
-        allow read, write: if isHouseholdMember(householdId);
+        allow read: if isHouseholdMember(householdId);
+        allow create, update: if isHouseholdMember(householdId)
+          && validPantryEvent();
+        allow delete: if isHouseholdMember(householdId);
       }
 
       match /meal_plans/{planId} {
-        allow read, write: if isHouseholdMember(householdId);
+        allow read, delete: if isHouseholdMember(householdId);
+        allow create, update: if isHouseholdMember(householdId)
+          && validHouseholdMealPlan(householdId);
       }
     }
 
@@ -485,69 +1840,82 @@ service cloud.firestore {
     // Recipes
     // --------------------
     match /recipes/{id} {
-      allow read: if true;
+      allow get, list: if recipeReadable();
 
       allow create: if signedIn()
-        && validRecipeAuthorCreate();
+        && validRecipeAuthorCreate(id);
 
       // Author can edit recipe.
       // Non-author writes to social/aggregate fields are blocked here.
       // Likes, saves, comments, ratings should be separate docs or Cloud Function updates.
       allow update: if signedIn()
-        && validRecipeAuthorUpdate();
+        && validRecipeAuthorUpdate(id);
 
       allow delete: if signedIn()
         && resource.data.authorId == request.auth.uid;
 
       match /likes/{userId} {
-        allow read: if true;
-        allow create, delete: if signedIn() && request.auth.uid == userId;
+        allow read: if recipeDocReadable(id);
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
+        allow delete: if signedIn() && request.auth.uid == userId;
       }
 
       match /saves/{userId} {
         allow read: if signedIn() && request.auth.uid == userId;
-        allow create, delete: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
+        allow delete: if signedIn() && request.auth.uid == userId;
       }
 
       match /plans/{userId} {
         allow read: if signedIn() && request.auth.uid == userId;
-        allow create, delete: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
+        allow delete: if signedIn() && request.auth.uid == userId;
       }
 
       match /comments/{commentId} {
-        allow read: if true;
+        allow read: if recipeDocReadable(id);
 
         allow create: if signedIn()
-          && request.resource.data.userId == request.auth.uid;
+          && validCommentCreate();
 
         allow update: if signedIn()
           && resource.data.userId == request.auth.uid
-          && request.resource.data.userId == resource.data.userId;
+          && validCommentOwnerTextUpdate();
 
         allow delete: if signedIn()
           && resource.data.userId == request.auth.uid;
 
         match /likes/{userId} {
-          allow read: if true;
-          allow create, delete: if signedIn() && request.auth.uid == userId;
+          allow read: if recipeDocReadable(id);
+          allow create: if signedIn()
+            && validCommentLike(userId);
+          allow delete: if signedIn() && request.auth.uid == userId;
         }
 
         match /replies/{replyId} {
-          allow read: if true;
+          allow read: if recipeDocReadable(id);
 
           allow create: if signedIn()
-            && request.resource.data.userId == request.auth.uid;
+            && validReplyCreate(commentId);
 
           allow update: if signedIn()
             && resource.data.userId == request.auth.uid
-            && request.resource.data.userId == resource.data.userId;
+            && validCommentOwnerTextUpdate();
 
           allow delete: if signedIn()
             && resource.data.userId == request.auth.uid;
 
           match /likes/{userId} {
-            allow read: if true;
-            allow create, delete: if signedIn() && request.auth.uid == userId;
+            allow read: if recipeDocReadable(id);
+            allow create: if signedIn()
+              && validCommentLike(userId);
+            allow delete: if signedIn() && request.auth.uid == userId;
           }
         }
       }
@@ -557,14 +1925,15 @@ service cloud.firestore {
     // Media & Short-form Videos
     // --------------------
     match /media/{mediaId} {
-      allow read: if true;
+      allow read: if mediaReadable();
 
       allow create: if signedIn()
-        && request.resource.data.authorId == request.auth.uid;
+        && validMediaDocument();
 
       allow update: if signedIn()
         && resource.data.authorId == request.auth.uid
-        && request.resource.data.authorId == resource.data.authorId;
+        && request.resource.data.authorId == resource.data.authorId
+        && validMediaDocument();
 
       allow delete: if signedIn()
         && resource.data.authorId == request.auth.uid;
@@ -575,7 +1944,7 @@ service cloud.firestore {
     // --------------------
     match /reports/{reportId} {
       allow create: if signedIn()
-        && request.resource.data.reporterId == request.auth.uid;
+        && validReportCreate();
 
       allow read, update, delete: if false;
     }
@@ -604,14 +1973,19 @@ service cloud.firestore {
     // Recipe Ratings
     // --------------------
     match /recipe_ratings/{ratingId} {
-      allow read: if true;
+      allow read: if recipeDocReadable(resource.data.recipeId);
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && validRecipeRating();
 
-      allow update, delete: if signedIn()
+      allow update: if signedIn()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == resource.data.userId;
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.recipeId == resource.data.recipeId
+        && validRecipeRating();
+
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
     }
 
     // --------------------
@@ -654,7 +2028,8 @@ service cloud.firestore {
     // --------------------
     match /ingredients/{id} {
       allow read: if true;
-      allow create: if signedIn();
+      allow create: if signedIn()
+        && validIngredientDocument();
       allow update, delete: if false;
     }
 
@@ -665,13 +2040,15 @@ service cloud.firestore {
 
     match /ingredients_canonical/{id} {
       allow read: if true;
-      allow create: if signedIn();
+      allow create: if signedIn()
+        && validIngredientDocument();
       allow update, delete: if false;
     }
 
     match /products_canonical/{id} {
       allow read: if true;
-      allow create: if signedIn();
+      allow create: if signedIn()
+        && validProductCanonicalDocument();
       allow update, delete: if false;
     }
 
@@ -705,13 +2082,31 @@ service cloud.firestore {
     }
 
     // --------------------
+    // Username Reservation
+    // --------------------
+    match /usernames/{usernameLower} {
+      allow read: if true;
+      allow create: if signedIn()
+        && validUsernameReservation(usernameLower);
+      allow update: if false;
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    // --------------------
     // Public user profile
     // --------------------
     match /users_public/{userId} {
       allow read: if true;
 
-      allow create, update: if isSelf(userId)
-        && validPublicProfile();
+      allow create: if isSelf(userId)
+        && validPublicProfile()
+        && publicUsernameMatchesPrivateUser(userId);
+
+      allow update: if isSelf(userId)
+        && validPublicProfile()
+        && publicUsernameMatchesPrivateUser(userId)
+        && request.resource.data.username == resource.data.username;
 
       allow delete: if isSelf(userId);
     }
@@ -730,20 +2125,96 @@ service cloud.firestore {
 
       allow delete: if isSelf(userId);
 
+      match /saved_recipes/{recipeId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validSavedRecipe(recipeId);
+      }
+
+      match /cooking_plans/{recipeId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validCookingPlan(recipeId);
+      }
+
+      match /active_cooking_sessions/{recipeId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validActiveCookingSession(recipeId);
+      }
+
+      match /recipe_imports/{jobId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validRecipeImportJob(userId, jobId);
+      }
+
+      match /recipe_adaptations/{recipeId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validUserRecipeAdaptation();
+      }
+
+      match /recipe_translations/{recipeId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validUserRecipeTranslation();
+      }
+
+      match /generated_price_estimates/{estimateId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validGeneratedPriceEstimate(userId, estimateId);
+      }
+
+      match /recipe_cost_sidecars/{sidecarId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validRecipeCostSidecar(userId, sidecarId);
+      }
+
+      match /blocked_users/{targetUserId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validBlockedUser(targetUserId);
+      }
+
+      match /pantry_lines/{lineId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if false;
+      }
+
+      match /pantry_events/{eventId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if false;
+      }
+
       match /{allPaths=**} {
-        allow read, write: if isSelf(userId);
+        allow read, write: if false;
       }
     }
 
     match /preferences/{userId} {
-      allow read, write: if isSelf(userId);
+      allow read, delete: if isSelf(userId);
+      allow create, update: if isSelf(userId)
+        && validPreferenceDocument();
     }
 
     // --------------------
     // Shopping List & History
     // --------------------
     match /shopping_lists/{householdId} {
-      allow read, write: if isHouseholdMember(householdId);
+      allow read: if isHouseholdMember(householdId);
+      allow create, update: if isHouseholdMember(householdId)
+        && validShoppingList(householdId);
+      allow delete: if isHouseholdMember(householdId);
+
+      match /items/{itemId} {
+        allow read: if isHouseholdMember(householdId);
+        allow create, update: if isHouseholdMember(householdId)
+          && validShoppingListItem(itemId);
+        allow delete: if isHouseholdMember(householdId);
+      }
     }
 
     match /shopping_history/{id} {
@@ -752,12 +2223,12 @@ service cloud.firestore {
         isHouseholdMember(resource.data.get('householdId', ''))
       );
 
-      allow create: if signedIn() && (
-        request.resource.data.userId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
-      );
+      allow create: if signedIn()
+        && validShoppingHistory();
 
-      allow update, delete: if signedIn()
+      allow update: if false;
+
+      allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
     }
 
@@ -767,12 +2238,17 @@ service cloud.firestore {
         isHouseholdMember(resource.data.get('householdId', ''))
       );
 
-      allow create: if signedIn() && (
-        request.resource.data.userId == request.auth.uid ||
-        isHouseholdMember(request.resource.data.get('householdId', ''))
-      );
+      allow create: if signedIn()
+        && validCookingHistory();
 
-      allow update, delete: if signedIn()
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && (
+          validCookingHistoryUndoUpdate() ||
+          validCookingHistoryLeftoverUpdate()
+        );
+
+      allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
     }
 
@@ -784,10 +2260,16 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && validActivityDocument();
 
-      allow update, delete: if signedIn()
+      allow update: if false;
+
+      allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
+    }
+
+    match /recipe_variation_audits/{id} {
+      allow read, write: if false;
     }
 
     // --------------------
@@ -798,11 +2280,11 @@ service cloud.firestore {
         && request.auth.uid in resource.data.participantIds;
 
       allow create: if signedIn()
-        && request.auth.uid in request.resource.data.participantIds;
+        && validChatRoomCreate();
 
       allow update: if signedIn()
         && request.auth.uid in resource.data.participantIds
-        && request.resource.data.participantIds == resource.data.participantIds;
+        && validChatRoomUpdate();
 
       allow delete: if false;
 
@@ -827,8 +2309,7 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if signedIn()
-        && request.resource.data.followerId == request.auth.uid
-        && request.resource.data.followingId != request.auth.uid;
+        && validFollowCreate(followId);
 
       allow delete: if signedIn()
         && (
@@ -843,14 +2324,18 @@ service cloud.firestore {
     // Collections / Folders
     // --------------------
     match /collections/{id} {
-      allow read: if true;
+      allow read: if collectionReadable();
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && validCollectionDocument();
 
-      allow update, delete: if signedIn()
+      allow update: if signedIn()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == resource.data.userId;
+        && request.resource.data.userId == resource.data.userId
+        && validCollectionDocument();
+
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
     }
   }
 }

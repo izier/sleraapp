@@ -1,3 +1,5 @@
+import 'culinary_quantity_terms.dart';
+
 class UnitConverter {
   static const Map<String, double> _toBase = {
     // Mass (base: g)
@@ -13,12 +15,16 @@ class UnitConverter {
     'liter': 1000.0,
     'tsp': 5.0,
     'tbsp': 15.0,
+    'sdt': 5.0,
+    'sdm': 15.0,
     'cup': 240.0,
+    'gelas': 240.0,
     'pt': 473.176,
     'qt': 946.353,
     'gal': 3785.41,
     // Count (base: pcs)
     'pcs': 1.0,
+    'buah': 1.0,
     'butir': 1.0,
     'siung': 1.0,
     'clove': 1.0,
@@ -26,6 +32,15 @@ class UnitConverter {
     'ikat': 1.0,
     'pack': 1.0,
     'bungkus': 1.0,
+    'bag': 1.0,
+    'sack': 1.0,
+    'sachet': 1.0,
+    'pouch': 1.0,
+    'carton': 1.0,
+    'box': 1.0,
+    'bulb': 1.0,
+    'head': 1.0,
+    'dozen': 12.0,
     'slice': 1.0,
     'potong': 1.0,
     'can': 1.0,
@@ -41,6 +56,8 @@ class UnitConverter {
     'genggam': 30.0,
     'secukupnya': 0.0,
     'as needed': 0.0,
+    'to taste': 0.0,
+    'sesuai selera': 0.0,
   };
 
   static const Map<String, String> _type = {
@@ -55,11 +72,15 @@ class UnitConverter {
     'liter': 'volume',
     'tsp': 'volume',
     'tbsp': 'volume',
+    'sdt': 'volume',
+    'sdm': 'volume',
     'cup': 'volume',
+    'gelas': 'volume',
     'pt': 'volume',
     'qt': 'volume',
     'gal': 'volume',
     'pcs': 'count',
+    'buah': 'count',
     'butir': 'count',
     'siung': 'count',
     'clove': 'count',
@@ -67,6 +88,15 @@ class UnitConverter {
     'ikat': 'count',
     'pack': 'count',
     'bungkus': 'count',
+    'bag': 'count',
+    'sack': 'count',
+    'sachet': 'count',
+    'pouch': 'count',
+    'carton': 'count',
+    'box': 'count',
+    'bulb': 'count',
+    'head': 'count',
+    'dozen': 'count',
     'slice': 'count',
     'potong': 'count',
     'can': 'count',
@@ -81,6 +111,8 @@ class UnitConverter {
     'genggam': 'mass',
     'secukupnya': 'count',
     'as needed': 'count',
+    'to taste': 'count',
+    'sesuai selera': 'count',
   };
 
   static ({double quantity, String unit}) normalize(
@@ -144,13 +176,9 @@ class UnitConverter {
     final s = input.trim();
     if (s.isEmpty) return (quantity: 0, unit: '', name: '');
 
-    // 1. Handle "secukupnya" or "as needed"
     final lower = s.toLowerCase();
-    if (lower.contains('secukupnya') || lower.contains('as needed')) {
-      final name = lower
-          .replaceAll('secukupnya', '')
-          .replaceAll('as needed', '')
-          .trim();
+    if (CulinaryQuantityTerms.containsAsNeededPhrase(lower)) {
+      final name = CulinaryQuantityTerms.stripAsNeededPhrases(lower);
       return (quantity: 0.0, unit: 'secukupnya', name: name);
     }
 
@@ -307,7 +335,7 @@ class UnitConverter {
       return (quantity: _roundSmart(quantity), unit: unit);
     }
 
-    // Heuristic: If original unit is already a common culinary unit (tbsp, tsp, cup, pinch, etc.), 
+    // Heuristic: If original unit is already a common culinary unit (tbsp, tsp, cup, pinch, etc.),
     // we keep it regardless of region to preserve recipe intent, unless it's a large amount better shown in kg/l.
     final commonCulinary = [
       'tbsp',
@@ -317,9 +345,13 @@ class UnitConverter {
       'cubit',
       'dash',
       'handful',
+      'genggam',
       'clove',
       'butir',
-      'siung'
+      'siung',
+      'sdt',
+      'sdm',
+      'gelas',
     ];
     if (commonCulinary.contains(u) && quantity < 10.0) {
       return (quantity: _roundSmart(quantity), unit: unit);

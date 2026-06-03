@@ -1,5 +1,6 @@
 import '../entities/confidence_level.dart';
 import '../entities/pantry_item.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
 
 extension PantryItemUi on PantryItem {
   /// Tile confidence in 0–1 (matches [ProbabilisticPantryTile] conventions).
@@ -16,18 +17,17 @@ extension PantryItemUi on PantryItem {
       if (amount == 1) return 'On hand';
       return _formatAmount(amount);
     }
-    final n = _formatAmount(amount);
-    // Compact suffix for metric/imperial abbreviations (500g, 2ml).
-    if (unit.length <= 2) return '$n$unit';
-    return '$n $unit';
+    return CulinaryQuantityFormatter.displayAmount(
+      quantity: amount,
+      unit: unit,
+      isMetric: true,
+      region: '',
+    );
   }
 
   bool get isProbabilisticUi => confidence != ConfidenceLevel.high;
 }
 
 String _formatAmount(double amount) {
-  if (amount == amount.roundToDouble()) {
-    return amount.round().toString();
-  }
-  return amount.toString();
+  return CulinaryQuantityFormatter.formatNumber(amount);
 }

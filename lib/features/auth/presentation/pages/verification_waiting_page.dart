@@ -98,7 +98,7 @@ class _VerificationWaitingPageState
                   ),
                   actions: [
                     IconButton(
-                      tooltip: 'Logout',
+                      tooltip: t.logout,
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         ref.read(authStateProvider.notifier).logout();
@@ -182,33 +182,17 @@ class _VerificationWaitingPageState
                                 ),
                                 const SizedBox(height: AppSpacing.md),
 
-                                RichText(
+                                Text(
+                                  t.verificationInstruction(
+                                    user?.email ?? t.email,
+                                  ),
                                   textAlign: TextAlign.center,
-                                  text: TextSpan(
-                                    style: AppTypography.footnote.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.7),
-                                      height: 1.6,
-                                    ),
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Please check your email ',
-                                      ),
-                                      TextSpan(
-                                        text:
-                                            user?.email ?? 'your email address',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                      const TextSpan(
-                                        text:
-                                            ' and click the verification link to continue.',
-                                      ),
-                                    ],
+                                  style: AppTypography.footnote.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.7),
+                                    height: 1.6,
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xl),
@@ -221,8 +205,8 @@ class _VerificationWaitingPageState
                                     const SizedBox(width: 10),
                                     Text(
                                       _isChecking
-                                          ? 'Checking status...'
-                                          : 'Waiting for verification...',
+                                          ? t.verificationCheckingStatus
+                                          : t.verificationWaitingStatus,
                                       style: AppTypography.caption1.copyWith(
                                         color: Theme.of(context)
                                             .colorScheme
@@ -248,7 +232,7 @@ class _VerificationWaitingPageState
                                           color: Colors.white,
                                         )
                                       : Text(
-                                          'Check Verification Status',
+                                          t.checkVerificationStatus,
                                           style: AppTypography.buttonLarge
                                               .copyWith(
                                                 color: Colors.white,
@@ -296,8 +280,10 @@ class _VerificationWaitingPageState
                                         },
                                   child: Text(
                                     _cooldownSeconds > 0
-                                        ? 'Resend Email in ${_cooldownSeconds}s'
-                                        : 'Resend Verification Email',
+                                        ? t.resendEmailCountdown(
+                                            _cooldownSeconds,
+                                          )
+                                        : t.resendVerificationEmail,
                                     style: AppTypography.buttonMedium.copyWith(
                                       fontWeight: FontWeight.bold,
                                     ),

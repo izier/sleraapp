@@ -218,7 +218,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final controller = ref.read(chatControllerProvider);
 
     for (final id in ids) {
-      final msg = messages.firstWhere((m) => m.id == id);
+      final messageIndex = messages.indexWhere((m) => m.id == id);
+      if (messageIndex == -1) continue;
+      final msg = messages[messageIndex];
       await controller.deleteMessage(roomId: widget.roomId, message: msg);
     }
 

@@ -6,11 +6,41 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 import '../../app/router/app_router.dart';
 import '../../app/router/route_names.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/activity/domain/entities/user_notification.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+
+const int _cookingTimerNotificationBase = 100000;
+const int _cookingTimerNotificationRange = 800000;
+
+bool _timeZonesInitialized = false;
+
+int cookingTimerNotificationId({
+  required String recipeId,
+  required String timerId,
+}) {
+  const offsetBasis = 2166136261;
+  const prime = 16777619;
+  var hash = offsetBasis;
+
+  for (final unit in '$recipeId|$timerId'.codeUnits) {
+    hash ^= unit;
+    hash = (hash * prime) & 0x7fffffff;
+  }
+
+  return _cookingTimerNotificationBase +
+      (hash % _cookingTimerNotificationRange);
+}
+
+void _ensureTimeZonesInitialized() {
+  if (_timeZonesInitialized) return;
+  tz_data.initializeTimeZones();
+  _timeZonesInitialized = true;
+}
 
 class NotificationService {
   NotificationService(this._ref);
@@ -64,6 +94,11 @@ class NotificationService {
               _stringValue(data, 'messageId'),
         },
       );
+      return;
+    }
+
+    if (type == NotificationType.cooking.name) {
+      context.push(RouteNames.cooking);
       return;
     }
 
@@ -183,6 +218,56 @@ class NotificationService {
         metadata: metadata,
       );
     }
+  }
+
+  Future<void> scheduleCookingTimerAlarm({
+    required int id,
+    required String recipeId,
+    required String recipeTitle,
+    required String timerId,
+    required int seconds,
+  }) async {
+    if (seconds <= 0) {
+      await cancelCookingTimerAlarm(id);
+      return;
+    }
+
+    _ensureTimeZonesInitialized();
+
+    const androidDetails = AndroidNotificationDetails(
+      'cooking_alarms',
+      'Cooking Alarms',
+      importance: Importance.max,
+      priority: Priority.high,
+      showWhen: true,
+    );
+    const iosDetails = DarwinNotificationDetails();
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+    final scheduledDate = tz.TZDateTime.from(
+      DateTime.now().add(Duration(seconds: seconds)),
+      tz.local,
+    );
+
+    await _localNotifications.zonedSchedule(
+      id: id,
+      title: 'Timer Finished!',
+      body: '$recipeTitle: A step is ready.',
+      scheduledDate: scheduledDate,
+      notificationDetails: details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: json.encode({
+        'type': NotificationType.cooking.name,
+        'recipeId': recipeId,
+        'timerId': timerId,
+      }),
+    );
+  }
+
+  Future<void> cancelCookingTimerAlarm(int id) async {
+    await _localNotifications.cancel(id: id);
   }
 
   Future<void> saveNotification({

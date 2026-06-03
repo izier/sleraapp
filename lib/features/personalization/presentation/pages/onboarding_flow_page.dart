@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
 import '../../../../app/router/route_names.dart';
@@ -23,6 +24,8 @@ class OnboardingFlowPage extends ConsumerStatefulWidget {
 }
 
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
+  static const _totalSteps = 9;
+
   final PageController _pageController = PageController();
   int _currentStep = 0;
   bool _isSaving = false;
@@ -37,7 +40,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   void _next() {
     HapticFeedback.mediumImpact();
-    if (_currentStep < 7) {
+    if (_currentStep < _totalSteps - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOutCubic,
@@ -58,6 +61,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _save() async {
+    final t = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
     final isFromSettings =
         GoRouterState.of(context).uri.queryParameters['source'] == 'settings';
@@ -75,7 +79,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save: $e'),
+            content: Text(t.personalizationSaveFailed(e.toString())),
             backgroundColor: AppColors.error,
           ),
         );
@@ -86,6 +90,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _skip() async {
+    final t = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
     try {
       await ref.read(personalizationControllerProvider).skip();
@@ -96,7 +101,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to skip: $e'),
+            content: Text(t.personalizationSkipFailed(e.toString())),
             backgroundColor: AppColors.error,
           ),
         );
@@ -147,7 +152,10 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       Row(
                         children: [
                           Text(
-                            'Step ${_currentStep + 1} of 8',
+                            t.onboardingStepProgress(
+                              _currentStep + 1,
+                              _totalSteps,
+                            ),
                             style: AppTypography.caption2Emphasized.copyWith(
                               color: theme.colorScheme.primary,
                             ),
@@ -181,7 +189,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.full),
                         child: LinearProgressIndicator(
-                          value: (_currentStep + 1) / 8,
+                          value: (_currentStep + 1) / _totalSteps,
                           minHeight: 6,
                           backgroundColor:
                               theme.colorScheme.surfaceContainerHighest,
@@ -204,6 +212,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         region: _data.region,
                         onChanged: (v) =>
                             setState(() => _data = _data.copyWith(region: v)),
+                      ),
+                      _QuantityDisplayStep(
+                        style: _data.quantityDisplayStyle,
+                        onChanged: (v) => setState(
+                          () => _data = _data.copyWith(quantityDisplayStyle: v),
+                        ),
                       ),
                       _HouseholdStep(
                         size: _data.householdSize,
@@ -285,8 +299,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                               ),
                             ),
                             onPressed: _isSaving ? null : _back,
-                            child: const Text(
-                              'Back',
+                            child: Text(
+                              t.back,
                               style: AppTypography.buttonMedium,
                             ),
                           ),
@@ -309,7 +323,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                                   color: Colors.white,
                                 )
                               : Text(
-                                  _currentStep == 7 ? 'Complete' : 'Continue',
+                                  _currentStep == _totalSteps - 1
+                                      ? t.complete
+                                      : t.continueAction,
                                   style: AppTypography.buttonLarge.copyWith(
                                     color: Colors.white,
                                   ),
@@ -394,20 +410,54 @@ class _RegionStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Where do you live?',
-      subtitle: 'This auto-sets your currency, unit system, and local staples.',
+      title: t.personalizationRegionTitle,
+      subtitle: t.personalizationRegionSubtitle,
       useCenter: false,
       child: Column(
         children: _regions.map((r) {
           return PersonalizationOptionTile(
-            label: r.$1,
+            label: _regionLabel(t, r.$1),
             emoji: r.$2,
             isSelected: region == r.$1,
             onTap: () => onChanged(r.$1),
             type: SelectionType.radio,
           );
         }).toList(),
+      ),
+    );
+  }
+}
+
+class _QuantityDisplayStep extends StatelessWidget {
+  const _QuantityDisplayStep({required this.style, required this.onChanged});
+
+  final QuantityDisplayStyle style;
+  final ValueChanged<QuantityDisplayStyle> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return _StepContainer(
+      title: t.quantityDisplayTitle,
+      subtitle: t.quantityDisplaySubtitle,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PersonalizationOptionTile(
+            label: t.quantityDisplayFraction,
+            isSelected: style == QuantityDisplayStyle.fraction,
+            onTap: () => onChanged(QuantityDisplayStyle.fraction),
+            type: SelectionType.radio,
+          ),
+          PersonalizationOptionTile(
+            label: t.quantityDisplayDecimal,
+            isSelected: style == QuantityDisplayStyle.decimal,
+            onTap: () => onChanged(QuantityDisplayStyle.decimal),
+            type: SelectionType.radio,
+          ),
+        ],
       ),
     );
   }
@@ -421,9 +471,10 @@ class _HouseholdStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Household Size',
-      subtitle: 'We will use this to auto-scale recipe portions.',
+      title: t.householdSizeTitle,
+      subtitle: t.householdSizeSubtitle,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -443,7 +494,7 @@ class _HouseholdStep extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            size == 1 ? 'Person' : 'People',
+            size == 1 ? t.personSingular : t.personPlural,
             style: AppTypography.headline.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -491,17 +542,17 @@ class _HardwareStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Kitchen Hardware',
-      subtitle:
-          'Recipes requiring missing gear will be deprioritized or adapted.',
+      title: t.hardwareTitle,
+      subtitle: t.hardwareSubtitle,
       useCenter: false,
       child: Column(
         children: [
           ..._options.map((o) {
             final isSelected = selected.contains(o);
             return PersonalizationOptionTile(
-              label: o,
+              label: _hardwareLabel(t, o),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(selected);
@@ -523,7 +574,7 @@ class _HardwareStep extends StatelessWidget {
           }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
-            hintText: 'Add custom hardware (e.g. Wok)',
+            hintText: t.hardwareCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(selected)..add(val);
               onChanged(next);
@@ -555,15 +606,16 @@ class _HabitStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Shopping Habits',
-      subtitle: 'How do you usually get your groceries?',
+      title: t.shoppingHabitsTitle,
+      subtitle: t.shoppingHabitsSubtitle,
       useCenter: false,
       child: Column(
         children: _habits.map((h) {
           final isSelected = selected.contains(h.$1);
           return PersonalizationOptionTile(
-            label: h.$1,
+            label: _shoppingHabitLabel(t, h.$1),
             icon: h.$2,
             isSelected: isSelected,
             onTap: () {
@@ -605,16 +657,17 @@ class _DietaryStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Eating Style',
-      subtitle: 'Choose one or more that best describes you.',
+      title: t.personalizationEatingStyle,
+      subtitle: t.personalizationIntro,
       useCenter: false,
       child: Column(
         children: [
           ..._options.map((o) {
             final isSelected = selected.contains(o);
             return PersonalizationOptionTile(
-              label: o,
+              label: _dietaryLabel(t, o),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(selected);
@@ -636,7 +689,7 @@ class _DietaryStep extends StatelessWidget {
           }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
-            hintText: 'Add custom goal (e.g. Anti-Inflammatory)',
+            hintText: t.dietaryCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(selected)..add(val);
               onChanged(next);
@@ -688,19 +741,20 @@ class _RestrictionsStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Restrictions',
-      subtitle: 'What should BUMBU never show you?',
+      title: t.restrictionsTitle,
+      subtitle: t.restrictionsSubtitle,
       useCenter: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Prohibitions', style: AppTypography.headline),
+          Text(t.prohibitions, style: AppTypography.headline),
           const SizedBox(height: AppSpacing.sm),
           ..._prohibitionOptions.map((p) {
             final isSelected = prohibitions.contains(p);
             return PersonalizationOptionTile(
-              label: p,
+              label: _prohibitionLabel(t, p),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(prohibitions);
@@ -724,19 +778,19 @@ class _RestrictionsStep extends StatelessWidget {
           }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
-            hintText: 'Add other prohibition',
+            hintText: t.prohibitionCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(prohibitions)..add(val);
               onProhibitionsChanged(next);
             },
           ),
           const SizedBox(height: AppSpacing.xl),
-          const Text('Allergies', style: AppTypography.headline),
+          Text(t.allergies, style: AppTypography.headline),
           const SizedBox(height: AppSpacing.sm),
           ..._allergyOptions.map((a) {
             final isSelected = allergies.contains(a);
             return PersonalizationOptionTile(
-              label: a,
+              label: _allergyLabel(t, a),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(allergies);
@@ -758,7 +812,7 @@ class _RestrictionsStep extends StatelessWidget {
           }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
-            hintText: 'Add other allergy',
+            hintText: t.allergyCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(allergies)..add(val);
               onAllergiesChanged(next);
@@ -819,19 +873,20 @@ class _CuisineGoalStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Flavors & Goals',
-      subtitle: 'Tell us what you love and what you want to achieve.',
+      title: t.cuisineGoalsTitle,
+      subtitle: t.cuisineGoalsSubtitle,
       useCenter: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Favorite Cuisines', style: AppTypography.headline),
+          Text(t.favoriteCuisines, style: AppTypography.headline),
           const SizedBox(height: AppSpacing.sm),
           ..._cuisineOptions.map((c) {
             final isSelected = cuisines.contains(c);
             return PersonalizationOptionTile(
-              label: c,
+              label: _cuisineLabel(t, c),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(cuisines);
@@ -853,19 +908,19 @@ class _CuisineGoalStep extends StatelessWidget {
           }),
           const SizedBox(height: AppSpacing.md),
           CustomOptionInput(
-            hintText: 'Add other cuisine',
+            hintText: t.cuisineCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(cuisines)..add(val);
               onCuisinesChanged(next);
             },
           ),
           const SizedBox(height: AppSpacing.xl),
-          const Text('Primary Goals', style: AppTypography.headline),
+          Text(t.primaryGoals, style: AppTypography.headline),
           const SizedBox(height: AppSpacing.sm),
           ..._goalOptions.map((g) {
             final isSelected = goals.contains(g);
             return PersonalizationOptionTile(
-              label: g,
+              label: _goalLabel(t, g),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(goals);
@@ -902,15 +957,16 @@ class _MealFocusStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: 'Meal Focus',
-      subtitle: 'Which meals do you cook most often?',
+      title: t.mealFocusTitle,
+      subtitle: t.mealFocusSubtitle,
       useCenter: false,
       child: Column(
         children: _options.map((m) {
           final isSelected = focus.contains(m);
           return PersonalizationOptionTile(
-            label: m,
+            label: _mealLabel(t, m),
             isSelected: isSelected,
             onTap: () {
               final next = Set<String>.from(focus);
@@ -922,4 +978,175 @@ class _MealFocusStep extends StatelessWidget {
       ),
     );
   }
+}
+
+String _regionLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Indonesia' => t.regionIndonesia,
+    'USA' => t.regionUsa,
+    'UK' => t.regionUk,
+    'Europe' => t.regionEurope,
+    'Australia' => t.regionAustralia,
+    'Japan' => t.regionJapan,
+    'Korea' => t.regionKorea,
+    'Mexico' => t.regionMexico,
+    'India' => t.regionIndia,
+    'Other' => t.regionOther,
+    _ => value,
+  };
+}
+
+String _hardwareLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Oven' => t.hardwareOven,
+    'Air Fryer' => t.hardwareAirFryer,
+    'Slow Cooker' => t.hardwareSlowCooker,
+    'Instant Pot' => t.hardwareInstantPot,
+    'Microwave' => t.hardwareMicrowave,
+    'Blender' => t.hardwareBlender,
+    'Food Processor' => t.hardwareFoodProcessor,
+    'Rice Cooker' => t.hardwareRiceCooker,
+    'Toaster' => t.hardwareToaster,
+    'Grill' => t.hardwareGrill,
+    'Steamer' => t.hardwareSteamer,
+    'Kettle' => t.hardwareKettle,
+    'Immersion Blender' => t.hardwareImmersionBlender,
+    'Pressure Cooker' => t.hardwarePressureCooker,
+    'Kitchen Scale' => t.hardwareKitchenScale,
+    'Meat Thermometer' => t.hardwareMeatThermometer,
+    'Wok' => t.hardwareWok,
+    'Cast Iron Skillet' => t.hardwareCastIronSkillet,
+    _ => value,
+  };
+}
+
+String _shoppingHabitLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Daily Fresh' => t.shoppingDailyFresh,
+    'Weekly Shopping' => t.shoppingWeekly,
+    'Bi-weekly' => t.shoppingBiweekly,
+    'Monthly Bulk' => t.shoppingMonthlyBulk,
+    'Online Delivery' => t.shoppingOnlineDelivery,
+    'Farmer\'s Market' => t.shoppingFarmersMarket,
+    'Bulk Shopping' => t.shoppingBulk,
+    'Prep in Batches' => t.shoppingPrepBatches,
+    'Budget Conscious' => t.shoppingBudgetConscious,
+    'Organic Preferred' => t.shoppingOrganicPreferred,
+    _ => value,
+  };
+}
+
+String _dietaryLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Balanced' => t.dietaryBalanced,
+    'Vegetarian' => t.dietaryVegetarian,
+    'Vegan' => t.dietaryVegan,
+    'Keto' => t.dietaryKeto,
+    'Paleo' => t.dietaryPaleo,
+    'Low Carb' => t.dietaryLowCarb,
+    'High Protein' => t.dietaryHighProtein,
+    'Halal' => t.dietaryHalal,
+    'Kosher' => t.dietaryKosher,
+    'Gluten-Free' => t.dietaryGlutenFree,
+    'Dairy-Free' => t.dietaryDairyFree,
+    'Low-Fodmap' => t.dietaryLowFodmap,
+    'Pescatarian' => t.dietaryPescatarian,
+    'Jain' => t.dietaryJain,
+    'High Fiber' => t.dietaryHighFiber,
+    'Low Sodium' => t.dietaryLowSodium,
+    'Mediterranean' => t.dietaryMediterranean,
+    _ => value,
+  };
+}
+
+String _prohibitionLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Pork' => t.prohibitionPork,
+    'Alcohol' => t.prohibitionAlcohol,
+    'Beef' => t.prohibitionBeef,
+    'Gluten' => t.prohibitionGluten,
+    'Dairy' => t.prohibitionDairy,
+    'Sugar' => t.prohibitionSugar,
+    'Shellfish' => t.prohibitionShellfish,
+    'Poultry' => t.prohibitionPoultry,
+    'Caffeine' => t.prohibitionCaffeine,
+    'Artificial Sweeteners' => t.prohibitionArtificialSweeteners,
+    _ => value,
+  };
+}
+
+String _allergyLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Peanuts' => t.allergyPeanuts,
+    'Tree Nuts' => t.allergyTreeNuts,
+    'Seafood' => t.allergySeafood,
+    'Soy' => t.allergySoy,
+    'Egg' => t.allergyEgg,
+    'Sesame' => t.allergySesame,
+    'Mustard' => t.allergyMustard,
+    'Celery' => t.allergyCelery,
+    'Lupin' => t.allergyLupin,
+    'Sulphites' => t.allergySulphites,
+    'Coriander / Cilantro' => t.allergyCorianderCilantro,
+    _ => value,
+  };
+}
+
+String _cuisineLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Indonesian' => t.cuisineIndonesian,
+    'Japanese' => t.cuisineJapanese,
+    'Italian' => t.cuisineItalian,
+    'Mexican' => t.cuisineMexican,
+    'Indian' => t.cuisineIndian,
+    'Chinese' => t.cuisineChinese,
+    'French' => t.cuisineFrench,
+    'Thai' => t.cuisineThai,
+    'Mediterranean' => t.cuisineMediterranean,
+    'African' => t.cuisineAfrican,
+    'Vietnamese' => t.cuisineVietnamese,
+    'Middle Eastern' => t.cuisineMiddleEastern,
+    'Korean' => t.cuisineKorean,
+    'Spanish' => t.cuisineSpanish,
+    'Greek' => t.cuisineGreek,
+    'Turkish' => t.cuisineTurkish,
+    'Brazilian' => t.cuisineBrazilian,
+    _ => value,
+  };
+}
+
+String _goalLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Save Money' => t.goalSaveMoney,
+    'Save Time' => t.goalSaveTime,
+    'Learn to Cook' => t.goalLearnToCook,
+    'Healthy Living' => t.goalHealthyLiving,
+    'Meal Prep' => t.goalMealPrep,
+    'Try New Flavors' => t.goalTryNewFlavors,
+    'Reduce Waste' => t.goalReduceWaste,
+    'Cooking for Kids' => t.goalCookingForKids,
+    'Eat More Veggies' => t.goalEatMoreVeggies,
+    'Build Muscle' => t.goalBuildMuscle,
+    'Reduce Sugar' => t.goalReduceSugar,
+    'Master Techniques' => t.goalMasterTechniques,
+    _ => value,
+  };
+}
+
+String _mealLabel(AppLocalizations t, String value) {
+  return switch (value) {
+    'Breakfast' => t.mealBreakfast,
+    'Brunch' => t.mealBrunch,
+    'Lunch' => t.mealLunch,
+    'Dinner' => t.mealDinner,
+    'Snacks' => t.mealSnacks,
+    'Desserts' => t.mealDesserts,
+    'Appetizers' => t.mealAppetizers,
+    'Drinks' => t.mealDrinks,
+    'Baking' => t.mealBaking,
+    'Midnight Snack' => t.mealMidnightSnack,
+    'Pre-Workout' => t.mealPreWorkout,
+    'Post-Workout' => t.mealPostWorkout,
+    _ => value,
+  };
 }

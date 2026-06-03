@@ -1,18 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
+import '../../../meal_planning/domain/entities/meal_plan_entry.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 
 class PlannedRecipe {
-  PlannedRecipe({
-    required this.recipe,
-    required this.type,
-    required this.plannedAt,
-  });
+  PlannedRecipe({required this.recipe, required this.plan});
   final Recipe recipe;
-  final String type; // 'cooking', 'active', 'asap', 'planned'
-  final DateTime plannedAt;
+  final MealPlanEntry plan;
+
+  String get type => plan.type;
+  DateTime get plannedAt => plan.plannedAt;
+  int get servings => plan.servings;
+  DateTime? get plannedFor => plan.plannedFor;
+  bool get leftoversPlanned => plan.leftoversPlanned;
+  int get leftoverServings => plan.leftoverServings;
 }
 
 final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
@@ -29,26 +34,25 @@ final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
         final plans = <PlannedRecipe>[];
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          final recipeId = data['recipeId'] as String;
-          final type = data['type'] as String? ?? 'planned';
-          final plannedAt =
-              (data['plannedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final plan = MealPlanEntryModel.fromMap(doc.id, data);
 
           final recipeDoc = await FirebaseFirestore.instance
               .collection('recipes')
-              .doc(recipeId)
+              .doc(plan.recipeId)
               .get();
           if (recipeDoc.exists) {
-            final recipe = RecipeModel.fromMap(
-              recipeDoc.id,
-              recipeDoc.data()!,
-              currentUserId: user.id,
+            final recipe = await RecipeSocialStateHydrator.hydrate(
+              recipe: RecipeModel.fromMap(
+                recipeDoc.id,
+                recipeDoc.data()!,
+                currentUserId: user.id,
+              ),
+              userId: user.id,
             );
             plans.add(
               PlannedRecipe(
                 recipe: recipe.copyWith(isPlanned: true),
-                type: type,
-                plannedAt: plannedAt,
+                plan: plan,
               ),
             );
           }
@@ -76,13 +80,15 @@ final savedRecipesProvider = StreamProvider<List<Recipe>>((ref) {
               .doc(recipeId)
               .get();
           if (recipeDoc.exists) {
-            recipes.add(
-              RecipeModel.fromMap(
+            final recipe = await RecipeSocialStateHydrator.hydrate(
+              recipe: RecipeModel.fromMap(
                 recipeDoc.id,
                 recipeDoc.data()!,
                 currentUserId: user.id,
               ),
+              userId: user.id,
             );
+            recipes.add(recipe.copyWith(isSavedByMe: true));
           }
         }
         return recipes;

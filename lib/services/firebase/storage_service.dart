@@ -4,9 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
+import '../media/image_optimization_service.dart';
+
 class StorageService {
-  StorageService(this._storage);
+  StorageService(this._storage, {ImageOptimizationService? imageOptimizer})
+    : _imageOptimizer = imageOptimizer ?? const ImageOptimizationService();
+
   final FirebaseStorage _storage;
+  final ImageOptimizationService _imageOptimizer;
 
   Future<String> uploadRecipeImage({
     required String userId,
@@ -18,13 +23,16 @@ class StorageService {
 
     final xFile = XFile(filePath);
     final bytes = await xFile.readAsBytes();
+    final optimized = await _imageOptimizer.optimizeRecipeImage(
+      bytes,
+      originalPath: filePath,
+    );
 
-    final info = _resolveFileInfo(filePath);
-    final fileName = '${const Uuid().v4()}.${info.extension}';
+    final fileName = '${const Uuid().v4()}.${optimized.extension}';
     final ref = _storage.ref().child('recipes/$userId/$fileName');
 
-    final metadata = SettableMetadata(contentType: info.mimeType);
-    await ref.putData(bytes, metadata);
+    final metadata = SettableMetadata(contentType: optimized.mimeType);
+    await ref.putData(optimized.bytes, metadata);
 
     return await ref.getDownloadURL();
   }
@@ -119,5 +127,8 @@ class _FileInfo {
 }
 
 final storageServiceProvider = Provider<StorageService>((ref) {
-  return StorageService(FirebaseStorage.instance);
+  return StorageService(
+    FirebaseStorage.instance,
+    imageOptimizer: ref.watch(imageOptimizationServiceProvider),
+  );
 });

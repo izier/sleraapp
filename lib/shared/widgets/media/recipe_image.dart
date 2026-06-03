@@ -32,14 +32,15 @@ class RecipeImage extends StatelessWidget {
   final bool enableFullscreen;
   final List<String>? galleryUrls;
 
-  bool get _isLocal =>
-      url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
+  bool _isLocalUrl(String value) =>
+      !value.startsWith('http') && !value.startsWith('blob:');
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final radius = borderRadius ?? AppRadius.cardRadius;
-    final hasUrl = url != null && url!.trim().isNotEmpty;
+    final cleanUrl = url?.trim();
+    final hasUrl = cleanUrl != null && cleanUrl.isNotEmpty;
 
     Widget placeholder = Container(
       width: width,
@@ -65,10 +66,11 @@ class RecipeImage extends StatelessWidget {
       return placeholder;
     }
 
+    final imageUrl = cleanUrl;
     Widget content;
-    if (!kIsWeb && _isLocal) {
+    if (!kIsWeb && _isLocalUrl(imageUrl)) {
       content = Image.file(
-        File(url!),
+        File(imageUrl),
         width: width,
         height: height,
         fit: fit,
@@ -77,16 +79,16 @@ class RecipeImage extends StatelessWidget {
           return placeholder;
         },
       );
-    } else if (kIsWeb && url!.startsWith('http')) {
+    } else if (kIsWeb && imageUrl.startsWith('http')) {
       content = web_image.WebRecipeImage(
-        url: url!,
+        url: imageUrl,
         width: width,
         height: height,
         fit: fit,
       );
     } else {
       content = CachedNetworkImage(
-        imageUrl: url!,
+        imageUrl: imageUrl,
         width: width,
         height: height,
         fit: fit,
@@ -113,10 +115,11 @@ class RecipeImage extends StatelessWidget {
   }
 
   void _openFullscreen(BuildContext context) {
-    if (url == null) return;
+    final cleanUrl = url?.trim();
+    if (cleanUrl == null || cleanUrl.isEmpty) return;
 
-    final urls = galleryUrls ?? [url!];
-    final index = urls.indexOf(url!);
+    final urls = galleryUrls ?? [cleanUrl];
+    final index = urls.indexOf(cleanUrl);
 
     ImageGalleryViewer.show(
       context,

@@ -15,6 +15,7 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
@@ -132,8 +133,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
                             const SizedBox(height: AppSpacing.sm),
                             Text(
                               _isLogin
-                                  ? 'Welcome back! Enter your details below'
-                                  : 'Join Bumbu and start cooking with AI',
+                                  ? t.authLoginSubtitle
+                                  : t.authRegisterSubtitle,
                               style: AppTypography.subheadline.copyWith(
                                 color: Theme.of(
                                   context,
@@ -437,7 +438,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                   ),
                                 ),
                                 TextSpan(
-                                  text: _isLogin ? 'Register' : 'Log In',
+                                  text: _isLogin ? t.createAccount : t.login,
                                   style: const TextStyle(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.bold,
@@ -641,7 +642,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
       _emailError = null;
     }
 
-    if (!_isLogin && username.length < 3) {
+    if (!_isLogin && !UsernamePolicy.isValid(username)) {
       _usernameError = t.errorUsernameMinLength;
       hasError = true;
     } else {

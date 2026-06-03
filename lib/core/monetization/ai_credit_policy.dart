@@ -114,13 +114,15 @@ class AiCreditPolicy {
   }
 
   static String periodId(DateTime value) {
-    final month = value.month.toString().padLeft(2, '0');
-    return '${value.year}-$month';
+    final utc = value.toUtc();
+    final month = utc.month.toString().padLeft(2, '0');
+    return '${utc.year}-$month';
   }
 
   static String dayId(DateTime value) {
-    final month = value.month.toString().padLeft(2, '0');
-    final day = value.day.toString().padLeft(2, '0');
-    return '${value.year}-$month-$day';
+    final utc = value.toUtc();
+    final month = utc.month.toString().padLeft(2, '0');
+    final day = utc.day.toString().padLeft(2, '0');
+    return '${utc.year}-$month-$day';
   }
 }

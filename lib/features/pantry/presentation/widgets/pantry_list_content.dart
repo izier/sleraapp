@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -276,6 +277,19 @@ class PantryListContent extends ConsumerStatefulWidget {
       );
     }
   }
+}
+
+String _pantryQuantityLabel(
+  PantryLine line,
+  UserPersonalization personalization,
+) {
+  return CulinaryQuantityFormatter.displayAmount(
+    quantity: line.quantityValue,
+    unit: line.quantityUnit,
+    isMetric: personalization.isMetric,
+    region: personalization.region,
+    style: personalization.quantityDisplayStyle,
+  );
 }
 
 class _PantryListContentState extends ConsumerState<PantryListContent> {
@@ -566,7 +580,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: item.displayAmountLabel,
+                    amount: _pantryQuantityLabel(line, personalization),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -616,7 +630,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: item.displayAmountLabel,
+                    amount: _pantryQuantityLabel(line, personalization),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -663,7 +677,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: item.displayAmountLabel,
+                    amount: _pantryQuantityLabel(line, personalization),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -698,7 +712,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       );
                       return ProbabilisticPantryTile(
                         name: item.name,
-                        amount: item.displayAmountLabel,
+                        amount: _pantryQuantityLabel(line, personalization),
                         confidence: item.confidence01,
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,

@@ -27,6 +27,7 @@ class RecipeTranslationService {
               'quantity': i.quantity,
               'unit': i.unit,
               'note': i.note,
+              'ingredientId': i.ingredientId,
             },
           )
           .toList(),
@@ -36,9 +37,21 @@ class RecipeTranslationService {
               'index': s.index,
               'instruction': s.instruction,
               'timers': s.timers,
+              'imageUrls': s.imageUrls,
+              'videoUrl': s.videoUrl,
+              'videoTimestamp': s.videoTimestamp,
             },
           )
           .toList(),
+      'tags': recipe.tags,
+      'imageUrls': recipe.imageUrls,
+      'videoUrl': recipe.videoUrl,
+      'mainImageUrl': recipe.mainImageUrl,
+      'thumbnailUrl': recipe.thumbnailUrl,
+      'sourceType': recipe.sourceType,
+      'sourceUrl': recipe.sourceUrl,
+      'sourceAuthor': recipe.sourceAuthor,
+      'visibility': recipe.visibility,
     };
 
     final response = await _model.generateContent(
@@ -93,6 +106,7 @@ class RecipeTranslationService {
       description: result['description']?.toString() ?? recipe.description,
       ingredients: _translatedIngredients(result, recipe),
       steps: _translatedSteps(result, recipe),
+      tags: _stringListFrom(result['tags']) ?? recipe.tags,
     );
   }
 
@@ -135,20 +149,38 @@ class RecipeTranslationService {
         _stepFromMap(
           i < raw.length && raw[i] is Map ? raw[i] as Map : const {},
           fallback.steps[i],
+          i,
         ),
     ];
   }
 
-  Step _stepFromMap(Map raw, Step fallback) {
+  Step _stepFromMap(Map raw, Step? fallback, int index) {
+    List<int> parsedTimers = [];
+    final timersRaw = raw['timers'];
+    if (timersRaw is List) {
+      parsedTimers = timersRaw
+          .map((e) => e is num ? e.toInt() : int.tryParse(e.toString()) ?? 0)
+          .where((e) => e > 0)
+          .toList();
+    } else {
+      parsedTimers = fallback?.timers ?? [];
+    }
+
     return Step(
       index: raw['index'] is num
           ? (raw['index'] as num).toInt()
-          : fallback.index,
-      instruction: raw['instruction']?.toString() ?? fallback.instruction,
-      timers: fallback.timers,
-      imageUrls: fallback.imageUrls,
-      videoUrl: fallback.videoUrl,
-      videoTimestamp: fallback.videoTimestamp,
+          : (fallback?.index ?? index),
+      instruction:
+          raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
+      timers: parsedTimers,
+      imageUrls: fallback?.imageUrls ?? [],
+      videoUrl: fallback?.videoUrl,
+      videoTimestamp: fallback?.videoTimestamp,
     );
+  }
+
+  List<String>? _stringListFrom(dynamic raw) {
+    if (raw is! List) return null;
+    return raw.map((value) => value.toString()).toList();
   }
 }

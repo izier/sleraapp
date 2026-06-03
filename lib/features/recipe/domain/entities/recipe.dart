@@ -2,7 +2,7 @@ import 'ingredient.dart';
 import 'step.dart';
 
 class Recipe {
-  // manual | imported
+  // manual | imported | variation
 
   const Recipe({
     required this.id,
@@ -30,11 +30,22 @@ class Recipe {
     this.commentsCount = 0,
     this.savesCount = 0,
     this.plansCount = 0,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
     this.isLikedByMe = false,
     this.isSavedByMe = false,
     this.isPlanned = false,
     this.translations = const {},
     this.variations = const {},
+    this.visibility = 'public',
+    this.parentRecipeId,
+    this.variationKind,
+    this.goalKey,
+    this.generatedGoalSummary,
+    this.relationshipGrade,
+    this.relationshipReason,
+    this.inspiredByRecipeId,
+    this.inspiredByVariationRequest,
   });
 
   final String id;
@@ -62,11 +73,22 @@ class Recipe {
   final int commentsCount;
   final int savesCount;
   final int plansCount;
+  final double ratingAverage;
+  final int ratingCount;
   final bool isLikedByMe;
   final bool isSavedByMe;
   final bool isPlanned;
   final Map<String, dynamic> translations;
   final Map<String, Recipe> variations;
+  final String visibility;
+  final String? parentRecipeId;
+  final String? variationKind;
+  final String? goalKey;
+  final String? generatedGoalSummary;
+  final String? relationshipGrade;
+  final String? relationshipReason;
+  final String? inspiredByRecipeId;
+  final String? inspiredByVariationRequest;
 
   Recipe copyWith({
     String? id,
@@ -94,11 +116,22 @@ class Recipe {
     int? commentsCount,
     int? savesCount,
     int? plansCount,
+    double? ratingAverage,
+    int? ratingCount,
     bool? isLikedByMe,
     bool? isSavedByMe,
     bool? isPlanned,
     Map<String, dynamic>? translations,
     Map<String, Recipe>? variations,
+    String? visibility,
+    String? parentRecipeId,
+    String? variationKind,
+    String? goalKey,
+    String? generatedGoalSummary,
+    String? relationshipGrade,
+    String? relationshipReason,
+    String? inspiredByRecipeId,
+    String? inspiredByVariationRequest,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -126,11 +159,23 @@ class Recipe {
       commentsCount: commentsCount ?? this.commentsCount,
       savesCount: savesCount ?? this.savesCount,
       plansCount: plansCount ?? this.plansCount,
+      ratingAverage: ratingAverage ?? this.ratingAverage,
+      ratingCount: ratingCount ?? this.ratingCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,
       isSavedByMe: isSavedByMe ?? this.isSavedByMe,
       isPlanned: isPlanned ?? this.isPlanned,
       translations: translations ?? this.translations,
       variations: variations ?? this.variations,
+      visibility: visibility ?? this.visibility,
+      parentRecipeId: parentRecipeId ?? this.parentRecipeId,
+      variationKind: variationKind ?? this.variationKind,
+      goalKey: goalKey ?? this.goalKey,
+      generatedGoalSummary: generatedGoalSummary ?? this.generatedGoalSummary,
+      relationshipGrade: relationshipGrade ?? this.relationshipGrade,
+      relationshipReason: relationshipReason ?? this.relationshipReason,
+      inspiredByRecipeId: inspiredByRecipeId ?? this.inspiredByRecipeId,
+      inspiredByVariationRequest:
+          inspiredByVariationRequest ?? this.inspiredByVariationRequest,
     );
   }
 }

@@ -4,6 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/user_notification.dart';
 
+const _notificationStreamLimit = 100;
+const _notificationMaintenancePageSize = 400;
+const _firestoreBatchWriteLimit = 450;
+const _activityNotificationTypes = ['pantry', 'cooking', 'system', 'alert'];
+
 final notificationsProvider =
     StreamProvider.autoDispose<List<UserNotification>>((ref) {
       final user = ref.watch(authStateProvider).value;
@@ -12,13 +17,13 @@ final notificationsProvider =
       return FirebaseFirestore.instance
           .collection('notifications')
           .where('userId', isEqualTo: user.id)
+          .where('type', whereIn: _activityNotificationTypes)
           .orderBy('timestamp', descending: true)
+          .limit(_notificationStreamLimit)
           .snapshots()
           .map((snapshot) {
             return snapshot.docs
                 .map((doc) => UserNotification.fromMap(doc.id, doc.data()))
-                // Exclude chat message notifications from Activity page
-                .where((n) => n.type != NotificationType.chat)
                 .toList();
           })
           .handleError((error) {
@@ -48,12 +53,13 @@ final chatNotificationsProvider =
       return FirebaseFirestore.instance
           .collection('notifications')
           .where('userId', isEqualTo: user.id)
+          .where('type', isEqualTo: NotificationType.chat.name)
           .orderBy('timestamp', descending: true)
+          .limit(_notificationStreamLimit)
           .snapshots()
           .map((snapshot) {
             return snapshot.docs
                 .map((doc) => UserNotification.fromMap(doc.id, doc.data()))
-                .where((n) => n.type == NotificationType.chat)
                 .toList();
           })
           .handleError((error) {
@@ -98,39 +104,54 @@ class NotificationController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final unread = await FirebaseFirestore.instance
+    var unread = await FirebaseFirestore.instance
         .collection('notifications')
         .where('userId', isEqualTo: user.id)
+        .where('type', whereIn: _activityNotificationTypes)
         .where('isRead', isEqualTo: false)
+        .limit(_notificationMaintenancePageSize)
         .get();
 
-    if (unread.docs.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (final doc in unread.docs) {
-      batch.update(doc.reference, {'isRead': true});
+    while (unread.docs.isNotEmpty) {
+      await _commitInChunks(unread.docs, (batch, ref) {
+        batch.update(ref, {'isRead': true});
+      });
+      if (unread.docs.length < _notificationMaintenancePageSize) return;
+      unread = await FirebaseFirestore.instance
+          .collection('notifications')
+          .where('userId', isEqualTo: user.id)
+          .where('type', whereIn: _activityNotificationTypes)
+          .where('isRead', isEqualTo: false)
+          .limit(_notificationMaintenancePageSize)
+          .get();
     }
-    await batch.commit();
   }
 
   Future<void> markAllChatAsRead() async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final unread = await FirebaseFirestore.instance
+    var unread = await FirebaseFirestore.instance
         .collection('notifications')
         .where('userId', isEqualTo: user.id)
         .where('type', isEqualTo: NotificationType.chat.name)
         .where('isRead', isEqualTo: false)
+        .limit(_notificationMaintenancePageSize)
         .get();
 
-    if (unread.docs.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (final doc in unread.docs) {
-      batch.update(doc.reference, {'isRead': true});
+    while (unread.docs.isNotEmpty) {
+      await _commitInChunks(unread.docs, (batch, ref) {
+        batch.update(ref, {'isRead': true});
+      });
+      if (unread.docs.length < _notificationMaintenancePageSize) return;
+      unread = await FirebaseFirestore.instance
+          .collection('notifications')
+          .where('userId', isEqualTo: user.id)
+          .where('type', isEqualTo: NotificationType.chat.name)
+          .where('isRead', isEqualTo: false)
+          .limit(_notificationMaintenancePageSize)
+          .get();
     }
-    await batch.commit();
   }
 
   Future<void> deleteNotification(String id) async {
@@ -144,18 +165,39 @@ class NotificationController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final all = await FirebaseFirestore.instance
+    var all = await FirebaseFirestore.instance
         .collection('notifications')
         .where('userId', isEqualTo: user.id)
+        .where('type', whereIn: _activityNotificationTypes)
+        .limit(_notificationMaintenancePageSize)
         .get();
 
-    if (all.docs.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (final doc in all.docs) {
-      batch.delete(doc.reference);
+    while (all.docs.isNotEmpty) {
+      await _commitInChunks(all.docs, (batch, ref) {
+        batch.delete(ref);
+      });
+      if (all.docs.length < _notificationMaintenancePageSize) return;
+      all = await FirebaseFirestore.instance
+          .collection('notifications')
+          .where('userId', isEqualTo: user.id)
+          .where('type', whereIn: _activityNotificationTypes)
+          .limit(_notificationMaintenancePageSize)
+          .get();
     }
-    await batch.commit();
+  }
+
+  Future<void> _commitInChunks(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    void Function(WriteBatch batch, DocumentReference<Map<String, dynamic>> ref)
+    apply,
+  ) async {
+    for (var i = 0; i < docs.length; i += _firestoreBatchWriteLimit) {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in docs.skip(i).take(_firestoreBatchWriteLimit)) {
+        apply(batch, doc.reference);
+      }
+      await batch.commit();
+    }
   }
 }
 

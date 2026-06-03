@@ -8,6 +8,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/culinary_quantity_terms.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
@@ -17,7 +19,9 @@ import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
+import '../../domain/entities/regional_price_index.dart';
 import '../providers/shopping_list_provider.dart';
+import '../providers/shopping_price_estimate_provider.dart';
 import '../providers/shopping_selection_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 
@@ -26,6 +30,12 @@ String _shoppingErrorMessage(Object error, AppLocalizations t) {
     return t.shoppingUpdateConflict;
   }
   return t.errorSomethingWentWrong;
+}
+
+String _shoppingQuantityIntent(double quantity, String unit) {
+  if (CulinaryQuantityTerms.isAsNeededUnit(unit)) return 'as_needed';
+  if (quantity > 0) return 'measured';
+  return 'unspecified';
 }
 
 class ShoppingListTabContent extends ConsumerStatefulWidget {
@@ -58,6 +68,15 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
         'clove',
         'bunch',
         'pack',
+        'bag',
+        'sack',
+        'sachet',
+        'pouch',
+        'carton',
+        'box',
+        'bulb',
+        'head',
+        'dozen',
         'can',
         'jar',
         'bottle',
@@ -130,7 +149,7 @@ class _ShoppingListTabContentState
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.delete),
-        content: Text('Delete ${selected.length} items?'),
+        content: Text(t.deleteSelectedItemsConfirmation(selected.length)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -201,6 +220,15 @@ class _ShoppingListTabContentState
         ),
       ),
       data: (items) {
+        final tripEstimate = ref
+            .watch(shoppingTripPriceEstimateProvider)
+            .asData
+            ?.value;
+        final estimateItems =
+            tripEstimate?.items ?? const <ShoppingItemPriceEstimate>[];
+        final priceEstimateByItemId = {
+          for (final estimate in estimateItems) estimate.itemId: estimate,
+        };
         final filteredItems = _searchQuery.isEmpty
             ? items
             : items
@@ -333,6 +361,7 @@ class _ShoppingListTabContentState
                       final item = unchecked[index];
                       return _ShoppingItemTile(
                         item: item,
+                        priceEstimate: priceEstimateByItemId[item.id],
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,
                         onSelectionChanged: (v) => _toggleSelection(item.id),
@@ -367,6 +396,7 @@ class _ShoppingListTabContentState
                       final item = checked[index];
                       return _ShoppingItemTile(
                         item: item,
+                        priceEstimate: priceEstimateByItemId[item.id],
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,
                         onSelectionChanged: (v) => _toggleSelection(item.id),
@@ -386,6 +416,7 @@ class _ShoppingListTabContentState
                         final item = group.value[index];
                         return _ShoppingItemTile(
                           item: item,
+                          priceEstimate: priceEstimateByItemId[item.id],
                           isSelected: selectedIds.contains(item.id),
                           selectionMode: isSelectionMode,
                           onSelectionChanged: (v) => _toggleSelection(item.id),
@@ -445,9 +476,13 @@ class _ShoppingListTabContentState
           .read(shoppingListControllerProvider)
           .clearBoughtItemsToPantry();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.shoppingBoughtClearedToPantry(added))),
-      );
+      final message = added.keptForRetry > 0
+          ? t.shoppingBoughtPartiallyClearedToPantry(
+              added.addedToPantry,
+              added.keptForRetry,
+            )
+          : t.shoppingBoughtClearedToPantry(added.addedToPantry);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
@@ -669,6 +704,7 @@ class _SummaryVerticalDivider extends StatelessWidget {
 class _ShoppingItemTile extends ConsumerWidget {
   const _ShoppingItemTile({
     required this.item,
+    this.priceEstimate,
     this.isSelected = false,
     this.selectionMode = false,
     this.onSelectionChanged,
@@ -676,6 +712,7 @@ class _ShoppingItemTile extends ConsumerWidget {
   });
 
   final ShoppingListItem item;
+  final ShoppingItemPriceEstimate? priceEstimate;
   final bool isSelected;
   final bool selectionMode;
   final ValueChanged<bool?>? onSelectionChanged;
@@ -688,9 +725,36 @@ class _ShoppingItemTile extends ConsumerWidget {
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
     final statusColor = item.isChecked ? AppColors.success : AppColors.warning;
 
+    final estimatedPrice = priceEstimate?.estimatedPrice ?? 0;
     final priceLabel = item.price != null && item.price! > 0
         ? personalization.currencyFormat.format(item.price)
+        : estimatedPrice > 0
+        ? personalization.currencyFormat.format(estimatedPrice)
         : null;
+    final quantityLabel = item.quantity.isEmpty
+        ? ''
+        : CulinaryQuantityFormatter.displayStoredQuantity(
+            quantity: item.quantity,
+            isMetric: personalization.isMetric,
+            region: personalization.region,
+            style: personalization.quantityDisplayStyle,
+          );
+    final recipeCoverageLabel =
+        item.recipeId != null &&
+            (item.recipeNeededQuantityValue > 0 ||
+                item.recipeNeededQuantityUnit.isNotEmpty)
+        ? CulinaryQuantityFormatter.displayAmount(
+            quantity: item.recipeNeededQuantityValue,
+            unit: item.recipeNeededQuantityUnit,
+            isMetric: personalization.isMetric,
+            region: personalization.region,
+            style: personalization.quantityDisplayStyle,
+          )
+        : '';
+    final recipeCoverageSubtitle =
+        recipeCoverageLabel.isNotEmpty && recipeCoverageLabel != quantityLabel
+        ? t.shoppingRecipeCoverage(recipeCoverageLabel)
+        : '';
 
     String getLabel(String key) {
       return switch (key) {
@@ -717,7 +781,8 @@ class _ShoppingItemTile extends ConsumerWidget {
       child: IngredientStatusCard(
         title: item.name.capitalizeAll(),
         subtitle: [
-          if (item.quantity.isNotEmpty) item.quantity,
+          if (quantityLabel.isNotEmpty) quantityLabel,
+          if (recipeCoverageSubtitle.isNotEmpty) recipeCoverageSubtitle,
           getLabel(item.category),
         ].join(' - '),
         icon: item.isChecked
@@ -911,6 +976,15 @@ class _ShoppingItemTile extends ConsumerWidget {
         'clove',
         'bunch',
         'pack',
+        'bag',
+        'sack',
+        'sachet',
+        'pouch',
+        'carton',
+        'box',
+        'bulb',
+        'head',
+        'dozen',
         'can',
         'jar',
         'bottle',
@@ -931,11 +1005,15 @@ class _ShoppingItemTile extends ConsumerWidget {
     if (data == null) return;
     if (!context.mounted) return;
 
+    final updatedQuantity = data.unit.isNotEmpty
+        ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
+        : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}';
     final updated = item.copyWith(
       name: data.name.toLowerCase(),
-      quantity: data.unit.isNotEmpty
-          ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
-          : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
+      quantity: updatedQuantity,
+      quantityValue: data.quantity,
+      quantityUnit: data.unit,
+      quantityIntent: _shoppingQuantityIntent(data.quantity, data.unit),
       category: data.category,
       storageType: data.storageType,
       price: data.price,
@@ -970,6 +1048,23 @@ class _ShoppingItemTile extends ConsumerWidget {
         label: t.shoppingNeedsMapping,
         color: Theme.of(context).colorScheme.secondary,
         icon: CupertinoIcons.sparkles,
+      );
+    }
+
+    if (item.warning == 'pantry_sync_failed') {
+      return _ShoppingBadge(
+        label: t.shoppingPutAwayFailedBadge,
+        color: Theme.of(context).colorScheme.error,
+        icon: CupertinoIcons.arrow_clockwise_circle_fill,
+      );
+    }
+
+    final warning = item.warning;
+    if (warning != null && warning.isNotEmpty) {
+      return _ShoppingBadge(
+        label: warning,
+        color: Theme.of(context).colorScheme.error,
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
       );
     }
 
@@ -1015,15 +1110,13 @@ class _ShoppingSummary extends ConsumerWidget {
       0,
       (double sum, item) => sum + (item.price ?? 0),
     );
+    final tripEstimateAsync = ref.watch(shoppingTripPriceEstimateProvider);
 
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final personalization = ref.watch(personalizationProvider).value;
     final formattedTotalPrice =
-        ref
-            .watch(personalizationProvider)
-            .value
-            ?.currencyFormat
-            .format(totalPrice) ??
+        personalization?.currencyFormat.format(totalPrice) ??
         NumberFormat.currency(
           symbol: items.firstOrNull?.currency ?? 'IDR',
           decimalDigits: 0,
@@ -1064,27 +1157,141 @@ class _ShoppingSummary extends ConsumerWidget {
               ),
             ],
           ),
-          if (totalPrice > 0) ...[
+          if (totalPrice > 0 ||
+              (tripEstimateAsync.asData?.value.estimatedItemCount ?? 0) >
+                  0) ...[
             const SizedBox(height: AppSpacing.md),
             const Divider(height: 1),
             const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  t.totalPrice,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            if (totalPrice > 0) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    t.totalPrice,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                Text(
-                  formattedTotalPrice,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
+                  Text(
+                    formattedTotalPrice,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ],
+            tripEstimateAsync.maybeWhen(
+              data: (estimate) {
+                final inferredItemCount =
+                    estimate.indexedItemCount + estimate.generatedItemCount;
+                if (inferredItemCount == 0) {
+                  return const SizedBox.shrink();
+                }
+                final formatter =
+                    personalization?.currencyFormat ??
+                    NumberFormat.currency(
+                      symbol: estimate.currency,
+                      decimalDigits: 0,
+                    );
+                final label =
+                    estimate.indexedItemCount == 0 &&
+                        estimate.generatedItemCount > 0
+                    ? t.shoppingGeneratedNationalEstimate
+                    : estimate.storeType == 'unknown'
+                    ? t.shoppingRegionalEstimate
+                    : t.shoppingPreferredStoreEstimate;
+                final range =
+                    '${formatter.format(estimate.totalMin)} - '
+                    '${formatter.format(estimate.totalMax)}';
+                return Padding(
+                  padding: EdgeInsets.only(
+                    top: totalPrice > 0 ? AppSpacing.sm : 0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(
+                                  '$inferredItemCount '
+                                  '${t.shoppingEstimatedPriceCoverage}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  formatter.format(estimate.totalEstimated),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  '${t.shoppingEstimatedRange}: $range',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (estimate.hasBudgetWarning) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.exclamationmark_triangle,
+                              size: 14,
+                              color: theme.colorScheme.tertiary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                t.shoppingBudgetWatch,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.tertiary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+              orElse: () => const SizedBox.shrink(),
             ),
           ],
         ],
@@ -1126,7 +1333,7 @@ class _ProductMappingSheetState extends ConsumerState<_ProductMappingSheet> {
             height: 200,
             child: Center(
               child: Text(
-                'No ingredients seeded yet.',
+                t.noIngredientsSeededYet,
                 style: theme.textTheme.bodyMedium,
               ),
             ),

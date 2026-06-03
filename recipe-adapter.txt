@@ -11,7 +11,15 @@ LOGIC:
 2. HARDWARE: If the goal involves an appliance change, rewrite the steps for the available hardware.
 3. CONSISTENCY: Ensure adjusted quantities maintain the recipe's balance.
 4. TITLE & NOTES: Update the title to reflect the adaptation. Use the "description" to briefly note major changes.
-5. FORMATTING: Return ONLY the raw updated JSON matching the BUMBU Recipe schema.
+5. IDENTITY PRESERVATION: Preserve recipe IDs, ingredient row IDs, ingredientId values, source fields, URLs, visibility, media fields, timers, imageUrls, videoUrl, videoTimestamp, tags, hardware, and originalLanguage unless the adaptation goal explicitly requires a change.
+6. INGREDIENT CHANGES: If replacing an ingredient, keep the original row id when it is a direct substitute and update ingredientId to the new canonical ingredient. If removing or adding a row, keep the schema complete.
+7. RELATIONSHIP CLASSIFICATION: Add top-level "relationshipGrade" and "relationshipReason" fields.
+   - Use "template_variation" when the goal is a supported template such as halal, vegan, low calorie, or budget and the dish remains recognizably the same recipe.
+   - Use "custom_variation" when a custom request changes details while preserving the dish identity, core technique, and most core ingredients.
+   - Use "major_adaptation" when the result is still connected to the parent recipe but changes a major axis such as protein, cooking method, structure, or cuisine direction.
+   - Use "new_recipe_candidate" when the request creates a different dish, changes the cuisine identity, core protein/base, cooking method, structure, or most ingredients/steps.
+   - Keep "relationshipReason" short, factual, and under 240 characters.
+8. FORMATTING: Return ONLY the raw updated JSON matching the BUMBU Recipe schema. Do not include markdown fences or explanations.
 
 {{role "user"}}
 Adapt this recipe JSON to meet this goal: "{{goal}}"

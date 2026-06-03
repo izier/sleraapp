@@ -359,7 +359,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                "We have sent reset instructions to ${const Locale('_').toString() == 'id' ? 'email Anda' : 'your email address'}. Please check your spam inbox if you don't receive it shortly.",
+                t.resetLinkSentDetail,
                 textAlign: TextAlign.center,
                 style: AppTypography.footnote.copyWith(
                   color: Theme.of(

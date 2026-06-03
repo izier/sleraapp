@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -28,35 +29,43 @@ class WebRecipeExtraction {
   final List<Map<String, String>>? pageImages;
 
   bool get hasRecipeEvidence {
-    if (videoPlatform != null) return true;
-
     final j = recipeJson;
     if (j != null) {
-      final ingredients = j['recipeIngredient'];
-      final instructions = j['recipeInstructions'];
-      if (ingredients is List && ingredients.isNotEmpty) return true;
-      if (instructions is List && instructions.isNotEmpty) return true;
+      final ingredients =
+          _listValue(j, 'recipeIngredient') ?? _listValue(j, 'ingredients');
+      final instructions =
+          _listValue(j, 'recipeInstructions') ??
+          _listValue(j, 'instructions') ??
+          _listValue(j, 'directions') ??
+          _listValue(j, 'steps');
+      if (ingredients != null &&
+          ingredients.isNotEmpty &&
+          instructions != null &&
+          instructions.isNotEmpty) {
+        return true;
+      }
     }
 
-    final text = pageText;
-    if (text == null) return false;
+    final evidenceText = [
+      pageText,
+      transcript,
+    ].whereType<String>().where((text) => text.trim().isNotEmpty).join('\n');
+    if (evidenceText.isEmpty) return false;
 
-    // Strict evidence check: require at least one keyword from both groups
-    // or multiple occurrences of recipe keywords.
     final hasIngredientKeyword = RegExp(
-      r'\b(ingredient|ingredients|bahan|bahan-bahan|composition)\b',
+      r'\b(ingredient|ingredients|bahan|bahan-bahan|komposisi|composition)\b',
       caseSensitive: false,
-    ).hasMatch(text);
+    ).hasMatch(evidenceText);
 
     final hasInstructionKeyword = RegExp(
-      r'\b(cara|method|instructions|steps|langkah|directions|preparation|pembuatan|langkah-langkah)\b',
+      r'\b(cara|method|instructions|steps|langkah|directions|preparation|pembuatan|langkah-langkah|how to make)\b',
       caseSensitive: false,
-    ).hasMatch(text);
+    ).hasMatch(evidenceText);
 
     final hasRecipeKeyword = RegExp(
-      r'\b(resep|recipe|serves|servings|prep\s*time|cook\s*time|total\s*time)\b',
+      r'\b(resep|recipe|serves|servings|yield|prep\s*time|cook\s*time|total\s*time)\b',
       caseSensitive: false,
-    ).hasMatch(text);
+    ).hasMatch(evidenceText);
 
     return (hasIngredientKeyword && hasInstructionKeyword) ||
         (hasRecipeKeyword && (hasIngredientKeyword || hasInstructionKeyword));
@@ -77,13 +86,13 @@ class WebRecipeExtraction {
 
     if (recipeJson != null) {
       buffer
-        ..writeln('STRUCTURED RECIPE JSON-LD:')
+        ..writeln('STRUCTURED RECIPE DATA:')
         ..writeln(json.encode(recipeJson));
     }
 
-    if (pageText != null && recipeJson == null) {
+    if (pageText != null && pageText!.trim().isNotEmpty) {
       buffer
-        ..writeln('VISIBLE PAGE TEXT / CAPTION EXCERPT:')
+        ..writeln('VISIBLE PAGE TEXT / RECIPE EXCERPT:')
         ..writeln(pageText);
     }
 
@@ -107,6 +116,11 @@ class WebRecipeExtraction {
 
     return buffer.toString();
   }
+
+  static List<dynamic>? _listValue(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    return value is List ? value : null;
+  }
 }
 
 class WebRecipeExtractor {
@@ -114,294 +128,116 @@ class WebRecipeExtractor {
 
   final Dio _dio;
 
-  // Increased to capture more recipe content from larger pages like AllRecipes, Epicurious
-  static const _maxPageTextLength = 8000;
+  static const _maxPageTextLength = 12000;
+  static const _maxRegionLength = 36000;
 
   Future<WebRecipeExtraction?> extract(String url) async {
     try {
-      if (kDebugMode) {
-        print('PARSER: Scraping URL — $url');
-      }
-
-      final isYouTube = url.contains('youtube.com') || url.contains('youtu.be');
-      String? videoId;
-      String? videoPlatform;
-
-      if (isYouTube) {
-        videoPlatform = 'youtube';
-        try {
-          const pat =
-              r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^?&#\s]+)';
-          final match = RegExp(pat).firstMatch(url);
-          if (match != null) {
-            videoId = match.group(1);
-          }
-        } catch (_) {}
-      }
-
-      // ── YouTube fast-path via Invidious API (Web only) ──────────────────
-      // On Android/iOS the device uses the user's real IP, so m.youtube.com
-      // serves the full page directly — Invidious is unnecessary overhead.
-      // On Web, every request goes through a shared proxy IP that YouTube
-      // blocks with a GDPR consent page, so we need Invidious as a bypass.
-      if (isYouTube && videoId != null && kIsWeb) {
-        final invidiousResult = await _tryInvidiousApi(
-          videoId,
-          url,
-          videoPlatform,
-        );
-        if (invidiousResult != null) return invidiousResult;
-        if (kDebugMode) {
-          print(
-            'PARSER: All Invidious instances failed. '
-            'Falling back to proxy HTML scraping…',
-          );
-        }
-      }
-
-      // ── Standard HTML scraping (non-YouTube, or Invidious fallback) ─────
-      // For YouTube we still try the candidate chain so that the proxy-based
-      // path is available as a last resort.
-      final candidates = (isYouTube && videoId != null)
-          ? [
-              'https://m.youtube.com/watch?v=$videoId',
-              'https://www.youtube.com/watch?v=$videoId',
-            ]
-          : <String>[url];
-
-      String? html;
-      String? youtubeTitle;
-      String? youtubeDescription;
-
-      for (final candidate in candidates) {
-        var requestUrl = candidate;
-        if (kIsWeb) {
-          requestUrl =
-              'https://corsproxy.io/?${Uri.encodeComponent(candidate)}';
-        }
-
-        try {
-          final response = await _dio.get<String>(
-            requestUrl,
-            options: Options(
-              followRedirects: true,
-              responseType: ResponseType.plain,
-              validateStatus: (status) => status != null && status < 500,
-              headers: kIsWeb
-                  ? null
-                  : {
-                      'Accept':
-                          'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                      'Accept-Language': 'en-US,en;q=0.5',
-                      'Cache-Control': 'no-cache',
-                    },
-            ),
-          );
-
-          if (response.statusCode != 200) {
-            if (kDebugMode) {
-              print('PARSER: HTTP ${response.statusCode} for $candidate');
-            }
-            continue;
-          }
-
-          final body = response.data;
-          if (body == null || body.trim().isEmpty) continue;
-
-          if (isYouTube) {
-            // Only accept pages that actually contain ytInitialPlayerResponse.
-            // Consent / error pages lack it and must be skipped.
-            final playerMatch = RegExp(
-              r'ytInitialPlayerResponse\s*=\s*({.+?});',
-              dotAll: true,
-            ).firstMatch(body);
-
-            if (playerMatch != null) {
-              try {
-                final playerJson = json.decode(playerMatch.group(1)!);
-                final details =
-                    (playerJson['videoDetails'] as Map?)
-                        ?.cast<String, dynamic>() ??
-                    {};
-                youtubeTitle = details['title']?.toString();
-                youtubeDescription = details['shortDescription']?.toString();
-                if (kDebugMode) {
-                  print(
-                    'PARSER: ytInitialPlayerResponse found via $candidate — '
-                    'descLen=${youtubeDescription?.length ?? 0}',
-                  );
-                }
-                html = body;
-                break;
-              } catch (_) {}
-            } else {
-              if (kDebugMode) {
-                print(
-                  'PARSER: ytInitialPlayerResponse NOT found via $candidate '
-                  '(consent/error page, textLen=${body.length}). '
-                  'Trying next candidate…',
-                );
-              }
-              continue;
-            }
-          } else {
-            html = body;
-            break;
-          }
-        } catch (_) {
-          continue;
-        }
-      }
-
-      if (html == null || html.trim().isEmpty) return null;
-
-      // Extract all evidence layers from the HTML
-      final jsonLd = _extractRecipeJsonLd(html);
-      final metaImages = _extractMetaImages(html);
-      final pageImages = _extractPageImages(html);
-      final title = _firstNonEmpty([
-        youtubeTitle,
-        _metaContent(html, 'og:title'),
-        _tagText(html, 'title'),
-      ]);
-      final author = _firstNonEmpty([
-        _metaContent(html, 'article:author'),
-        _metaNameContent(html, 'author'),
-        _schemaAuthor(jsonLd),
-      ]);
-      final pageText = _firstNonEmpty([
-        youtubeDescription,
-        _extractRecipeRegionText(html),
-        _visibleText(html),
-        _metaNameContent(html, 'description'),
-      ]);
+      final sourceUri = Uri.tryParse(url);
+      if (sourceUri == null || !sourceUri.hasScheme) return null;
 
       if (kDebugMode) {
-        print(
-          'PARSER: Scrape complete — jsonLd=${jsonLd != null}, '
-          'ytDesc=${youtubeDescription != null}, '
-          'textLen=${pageText?.length ?? 0}, '
-          'metaImages=${metaImages.length}, '
-          'pageImages=${pageImages.length}',
-        );
-        if (pageText != null && pageText.isNotEmpty) {
-          final preview = pageText.length > 300
-              ? '${pageText.substring(0, 300)}…'
-              : pageText;
-          print('PARSER: Page text preview: $preview');
-        }
+        debugPrint('PARSER: Scraping URL - $url');
       }
 
-      return WebRecipeExtraction(
-        sourceUrl: url,
-        title: title,
-        author: author,
-        recipeJson: jsonLd,
-        pageText: pageText,
-        videoPlatform: videoPlatform,
-        videoId: videoId,
-        metaImages: metaImages,
-        pageImages: pageImages,
+      if (_isVideoOnlyHost(sourceUri.host)) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          videoPlatform: _videoPlatformFor(sourceUri.host),
+          videoId: _videoIdFromUrl(url),
+        );
+      }
+
+      final requestUrl = kIsWeb
+          ? 'https://corsproxy.io/?${Uri.encodeComponent(url)}'
+          : url;
+      final response = await _dio.get<String>(
+        requestUrl,
+        options: Options(
+          followRedirects: true,
+          responseType: ResponseType.plain,
+          validateStatus: (status) => status != null && status < 500,
+          headers: kIsWeb
+              ? null
+              : {
+                  'Accept':
+                      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                  'Accept-Language': 'en-US,en;q=0.8,id;q=0.7',
+                  'Cache-Control': 'no-cache',
+                },
+        ),
       );
+
+      if (response.statusCode != 200) {
+        if (kDebugMode) {
+          debugPrint('PARSER: HTTP ${response.statusCode} for $url');
+        }
+        return null;
+      }
+
+      final html = response.data;
+      if (html == null || html.trim().isEmpty) return null;
+      return extractFromHtml(url, html);
     } catch (e) {
-      debugPrint('WebRecipeExtractor: Pipeline extraction failed — $e');
+      debugPrint('WebRecipeExtractor: extraction failed - $e');
       return null;
     }
   }
 
-  /// Fetches YouTube video metadata (title, description, author) from a
-  /// public Invidious instance's JSON API.
-  ///
-  /// Invidious is CORS-friendly and does not serve GDPR consent pages,
-  /// making it the most reliable YouTube metadata source for web clients.
-  /// Multiple instances are tried in sequence so a single outage doesn't
-  /// break parsing.
-  Future<WebRecipeExtraction?> _tryInvidiousApi(
-    String videoId,
-    String originalUrl,
-    String? videoPlatform,
-  ) async {
-    // Public Invidious instances ordered by reliability.
-    // See https://api.invidious.io for the full list of active instances.
-    const instances = [
-      'https://inv.tux.pizza',
-      'https://invidious.projectsegfau.lt',
-      'https://iv.ggtyler.dev',
-      'https://yt.artemislena.eu',
-      'https://invidious.nerdvpn.de',
-    ];
+  @visibleForTesting
+  WebRecipeExtraction? extractFromHtml(String sourceUrl, String html) {
+    if (html.trim().isEmpty) return null;
 
-    for (final instance in instances) {
-      try {
-        final directApiUrl =
-            '$instance/api/v1/videos/$videoId'
-            '?fields=title,description,author';
+    final baseUri = Uri.tryParse(sourceUrl);
+    final title = _firstNonEmpty([
+      _metaContent(html, 'og:title'),
+      _metaNameContent(html, 'twitter:title'),
+      _tagText(html, 'title'),
+    ]);
+    final recipeJson = _extractStructuredRecipeData(html, title: title);
+    final author = _firstNonEmpty([
+      _metaContent(html, 'article:author'),
+      _metaNameContent(html, 'author'),
+      _schemaAuthor(recipeJson),
+      _firstOrNull(_extractItemPropValues(html, const ['author'])),
+    ]);
+    final pageText = _firstNonEmpty([
+      _extractRecipeRegionText(html),
+      _visibleText(html),
+      _metaNameContent(html, 'description'),
+      _metaContent(html, 'og:description'),
+    ]);
+    final metaImages = _extractMetaImages(html, baseUri);
+    final pageImages = _extractPageImages(html, baseUri);
 
-        // Invidious instances don't include Access-Control-Allow-Origin
-        // headers, so Chrome blocks direct XHR calls from a web app.
-        // corsproxy.io → Invidious is a server-to-server request (no CORS
-        // restriction, no GDPR consent wall), and corsproxy.io injects the
-        // required CORS headers so the browser accepts the response.
-        final apiUrl = kIsWeb
-            ? 'https://corsproxy.io/?${Uri.encodeComponent(directApiUrl)}'
-            : directApiUrl;
-
-        if (kDebugMode) {
-          print('PARSER: Trying Invidious API → $instance');
-        }
-
-        final response = await _dio.get<String>(
-          apiUrl,
-          options: Options(
-            responseType: ResponseType.plain,
-            // Short per-instance timeouts so a dead instance doesn't stall
-            // the entire fallback chain. 8 s connect + 12 s receive.
-            connectTimeout: const Duration(seconds: 8),
-            receiveTimeout: const Duration(seconds: 12),
-          ),
-        );
-
-        final body = response.data;
-        if (body == null || body.trim().isEmpty) continue;
-
-        final data = json.decode(body) as Map<String, dynamic>;
-        final title = data['title']?.toString();
-        final description = data['description']?.toString();
-        final author = data['author']?.toString();
-
-        if (kDebugMode) {
-          print(
-            'PARSER: Invidious success via $instance — '
-            'title="$title", descLen=${description?.length ?? 0}',
-          );
-        }
-
-        // A non-empty description is the minimum bar for a useful extraction.
-        if (description != null && description.isNotEmpty) {
-          return WebRecipeExtraction(
-            sourceUrl: originalUrl,
-            title: title,
-            author: author,
-            recipeJson: null,
-            pageText: description,
-            videoPlatform: videoPlatform,
-            videoId: videoId,
-            metaImages: const [],
-            pageImages: const [],
-          );
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          print('PARSER: Invidious instance $instance failed — $e');
-        }
-        continue;
-      }
+    if (kDebugMode) {
+      debugPrint(
+        'PARSER: Scrape complete - structured=${recipeJson != null}, '
+        'textLen=${pageText?.length ?? 0}, '
+        'metaImages=${metaImages.length}, pageImages=${pageImages.length}',
+      );
     }
 
-    return null; // All instances exhausted
+    return WebRecipeExtraction(
+      sourceUrl: sourceUrl,
+      title: title,
+      author: author,
+      recipeJson: recipeJson,
+      pageText: pageText,
+      metaImages: metaImages,
+      pageImages: pageImages,
+    );
   }
 
-  // ─── JSON-LD ─────────────────────────────────────────────────────────────
+  Map<String, dynamic>? _extractStructuredRecipeData(
+    String html, {
+    String? title,
+  }) {
+    return _extractRecipeJsonLd(html) ??
+        _extractApplicationJsonRecipe(html) ??
+        _extractMicrodataRecipe(html, title: title) ??
+        _extractHeadingRecipe(html, title: title);
+  }
 
   Map<String, dynamic>? _extractRecipeJsonLd(String html) {
     final matches = RegExp(
@@ -411,23 +247,105 @@ class WebRecipeExtractor {
     ).allMatches(html);
 
     for (final match in matches) {
-      final raw = _decodeHtml(match.group(1) ?? '').trim();
-      if (raw.isEmpty) continue;
-      try {
-        final decoded = json.decode(raw);
-        final recipe = _findRecipeNode(decoded);
-        if (recipe != null) return recipe;
-      } catch (_) {
-        continue;
-      }
+      final raw = _cleanJsonScript(match.group(1) ?? '');
+      final decoded = _tryDecodeJson(raw);
+      final recipe = _findRecipeNode(decoded);
+      if (recipe != null) return _normaliseRecipeNode(recipe);
     }
     return null;
   }
 
-  Map<String, dynamic>? _findRecipeNode(dynamic value) {
+  Map<String, dynamic>? _extractApplicationJsonRecipe(String html) {
+    final scripts = RegExp(
+      r'''<script[^>]*(?:type=["']application\/json["']|id=["']__(?:NEXT|NUXT)_DATA__["'])[^>]*>(.*?)<\/script>''',
+      caseSensitive: false,
+      dotAll: true,
+    ).allMatches(html);
+
+    for (final match in scripts) {
+      final raw = _cleanJsonScript(match.group(1) ?? '');
+      final decoded = _tryDecodeJson(raw);
+      final recipe = _findRecipeNode(decoded) ?? _findRecipeLikeMap(decoded);
+      if (recipe != null) return _normaliseRecipeNode(recipe);
+    }
+
+    final inlineScripts = RegExp(
+      r'''<script[^>]*>(.*?)<\/script>''',
+      caseSensitive: false,
+      dotAll: true,
+    ).allMatches(html);
+
+    for (final match in inlineScripts) {
+      final raw = _decodeHtml(match.group(1) ?? '');
+      if (!RegExp(
+        r'recipeIngredient|recipeInstructions|ingredients|directions|instructions',
+        caseSensitive: false,
+      ).hasMatch(raw)) {
+        continue;
+      }
+
+      final objectStart = raw.indexOf('{');
+      if (objectStart == -1) continue;
+      final jsonText = _balancedJsonObject(raw, objectStart);
+      if (jsonText == null) continue;
+      final decoded = _tryDecodeJson(jsonText);
+      final recipe = _findRecipeNode(decoded) ?? _findRecipeLikeMap(decoded);
+      if (recipe != null) return _normaliseRecipeNode(recipe);
+    }
+
+    return null;
+  }
+
+  Map<String, dynamic>? _extractMicrodataRecipe(String html, {String? title}) {
+    final ingredients = _extractItemPropValues(html, const [
+      'recipeIngredient',
+      'ingredients',
+    ]);
+    final instructions = _extractItemPropValues(html, const [
+      'recipeInstructions',
+      'instructions',
+      'directions',
+    ]);
+
+    if (ingredients.isEmpty || instructions.isEmpty) return null;
+
+    final name = _firstOrNull(_extractItemPropValues(html, const ['name']));
+    final recipeYield = _firstOrNull(
+      _extractItemPropValues(html, const ['recipeYield', 'yield']),
+    );
+    final imageValues = _extractItemPropValues(html, const ['image']);
+    final image = _firstOrNull(imageValues);
+
+    return {
+      '@type': 'Recipe',
+      if ((name ?? title)?.trim().isNotEmpty == true) 'name': name ?? title,
+      'recipeIngredient': ingredients,
+      'recipeInstructions': instructions,
+      ...recipeYield == null ? const {} : {'recipeYield': recipeYield},
+      ...image == null ? const {} : {'image': image},
+    };
+  }
+
+  Map<String, dynamic>? _extractHeadingRecipe(String html, {String? title}) {
+    final text = _stripTagsToText(html);
+    final sections = _extractRecipeSections(text);
+    final ingredients = sections.ingredients;
+    final instructions = sections.instructions;
+    if (ingredients.isEmpty || instructions.isEmpty) return null;
+
+    return {
+      '@type': 'Recipe',
+      ...title == null ? const {} : {'name': title},
+      'recipeIngredient': ingredients,
+      'recipeInstructions': instructions,
+    };
+  }
+
+  Map<String, dynamic>? _findRecipeNode(dynamic value, [int depth = 0]) {
+    if (depth > 30) return null;
     if (value is List) {
       for (final item in value) {
-        final recipe = _findRecipeNode(item);
+        final recipe = _findRecipeNode(item, depth + 1);
         if (recipe != null) return recipe;
       }
       return null;
@@ -436,9 +354,70 @@ class WebRecipeExtractor {
       final map = value.map((k, v) => MapEntry(k.toString(), v));
       if (_isRecipeType(map['@type'])) return map;
       final graph = map['@graph'];
-      if (graph != null) return _findRecipeNode(graph);
+      if (graph != null) {
+        final recipe = _findRecipeNode(graph, depth + 1);
+        if (recipe != null) return recipe;
+      }
+      for (final entry in map.entries) {
+        final recipe = _findRecipeNode(entry.value, depth + 1);
+        if (recipe != null) return recipe;
+      }
     }
     return null;
+  }
+
+  Map<String, dynamic>? _findRecipeLikeMap(dynamic value, [int depth = 0]) {
+    if (depth > 30) return null;
+    if (value is List) {
+      for (final item in value) {
+        final recipe = _findRecipeLikeMap(item, depth + 1);
+        if (recipe != null) return recipe;
+      }
+      return null;
+    }
+    if (value is Map) {
+      final map = value.map((k, v) => MapEntry(k.toString(), v));
+      final hasIngredients =
+          map['recipeIngredient'] is List || map['ingredients'] is List;
+      final hasInstructions =
+          map['recipeInstructions'] is List ||
+          map['instructions'] is List ||
+          map['directions'] is List ||
+          map['steps'] is List;
+      if (hasIngredients && hasInstructions) return map;
+      for (final entry in map.entries) {
+        final recipe = _findRecipeLikeMap(entry.value, depth + 1);
+        if (recipe != null) return recipe;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _normaliseRecipeNode(Map<String, dynamic> raw) {
+    final ingredients = _stringListFrom(
+      raw['recipeIngredient'] ?? raw['ingredients'],
+    );
+    final instructions = _instructionListFrom(
+      raw['recipeInstructions'] ??
+          raw['instructions'] ??
+          raw['directions'] ??
+          raw['steps'],
+    );
+    final name = _firstNonEmpty([
+      raw['name']?.toString(),
+      raw['headline']?.toString(),
+      raw['title']?.toString(),
+    ]);
+
+    return {
+      ...raw,
+      '@type': raw['@type'] ?? 'Recipe',
+      ...name == null ? const {} : {'name': name},
+      if (ingredients.isNotEmpty) 'recipeIngredient': ingredients,
+      if (instructions.isNotEmpty) 'recipeInstructions': instructions,
+      if (raw['recipeYield'] == null && raw['yield'] != null)
+        'recipeYield': raw['yield'],
+    };
   }
 
   bool _isRecipeType(dynamic type) {
@@ -448,13 +427,9 @@ class WebRecipeExtractor {
           t == 'http://schema.org/recipe' ||
           t == 'https://schema.org/recipe';
     }
-    if (type is List) {
-      return type.any((t) => _isRecipeType(t));
-    }
+    if (type is List) return type.any(_isRecipeType);
     return false;
   }
-
-  // ─── Author from JSON-LD ─────────────────────────────────────────────────
 
   String? _schemaAuthor(Map<String, dynamic>? jsonLd) {
     if (jsonLd == null) return null;
@@ -464,32 +439,23 @@ class WebRecipeExtractor {
     }
     if (author is Map) {
       final name = author['name']?.toString().trim();
-      return (name != null && name.isNotEmpty) ? name : null;
+      return name?.isNotEmpty == true ? name : null;
     }
-    if (author is List && author.isNotEmpty) {
-      final first = author.first;
-      if (first is String) return first.trim().isNotEmpty ? first.trim() : null;
-      if (first is Map) {
-        final name = first['name']?.toString().trim();
-        return (name != null && name.isNotEmpty) ? name : null;
+    if (author is List) {
+      for (final item in author) {
+        if (item is String && item.trim().isNotEmpty) return item.trim();
+        if (item is Map) {
+          final name = item['name']?.toString().trim();
+          if (name?.isNotEmpty == true) return name;
+        }
       }
     }
     return null;
   }
 
-  // ─── Recipe-Region Text Extraction ───────────────────────────────────────
-  // Attempts to isolate the recipe body region on sites like AllRecipes,
-  // Food.com, Epicurious, etc. by looking for known semantic containers
-  // before falling back to generic visible-text extraction.
-
   String? _extractRecipeRegionText(String html) {
-    // Look for schema.org itemtype="Recipe" or common recipe CSS class/id names
-    // These patterns use simple character classes to avoid Dart raw-string escape issues.
-    final itemtypePattern = RegExp(
-      '<[^>]+itemtype=[^>]*schema.org/Recipe[^>]*>',
-      caseSensitive: false,
-    );
-    final classIdKeywords = [
+    final candidates = <String>[];
+    final keywords = [
       'wprm-recipe',
       'tasty-recipe',
       'mv-recipe',
@@ -500,58 +466,151 @@ class WebRecipeExtractor {
       'recipe-detail',
       'recipe-show',
       'recipe-main',
-      'recipe_image',
-      'ingredients',
-      'steps',
       'recipe__ingredients',
       'recipe__directions',
       'recipe-instructions',
       'ingredients-section',
       'ingredients-list',
       'directions-section',
+      'method-section',
+      'structured-ingredients',
+      'mntl-recipe',
+      'allrecipes',
     ];
 
-    // Try schema.org itemtype first
-    final itemtypeMatch = itemtypePattern.firstMatch(html);
+    final itemtypeMatch = RegExp(
+      '<[^>]+itemtype=[^>]*schema.org/Recipe[^>]*>',
+      caseSensitive: false,
+    ).firstMatch(html);
     if (itemtypeMatch != null) {
-      final start = itemtypeMatch.start;
-      // Take up to 20000 chars after the opening tag as the recipe region
-      final end = (start + 20000).clamp(0, html.length);
-      final region = html.substring(start, end);
-      if (region.length > 200) {
-        final text = _stripTagsToText(region);
-        if (text.length > 100) {
-          return text.length > _maxPageTextLength
-              ? text.substring(0, _maxPageTextLength)
-              : text;
-        }
-      }
+      candidates.add(_regionFrom(html, itemtypeMatch.start));
     }
 
-    // Try class/id keyword matching
-    for (final keyword in classIdKeywords) {
-      final idx = html.indexOf(keyword);
+    for (final keyword in keywords) {
+      final idx = html.toLowerCase().indexOf(keyword.toLowerCase());
       if (idx == -1) continue;
-      // Find the start of the enclosing tag (search backwards for '<')
       final tagStart = html.lastIndexOf('<', idx);
-      if (tagStart == -1) continue;
-      // Take up to 20000 chars from the tag start
-      final end = (tagStart + 20000).clamp(0, html.length);
-      final region = html.substring(tagStart, end);
-      if (region.length > 200) {
-        final text = _stripTagsToText(region);
-        if (text.length > 100) {
-          return text.length > _maxPageTextLength
-              ? text.substring(0, _maxPageTextLength)
-              : text;
-        }
-      }
+      candidates.add(_regionFrom(html, tagStart == -1 ? idx : tagStart));
     }
 
-    return null;
+    final visible = _stripTagsToText(html);
+    final sections = _extractRecipeSections(visible);
+    if (sections.ingredients.isNotEmpty || sections.instructions.isNotEmpty) {
+      candidates.add(
+        [
+          if (sections.ingredients.isNotEmpty) 'Ingredients:',
+          ...sections.ingredients,
+          if (sections.instructions.isNotEmpty) 'Instructions:',
+          ...sections.instructions,
+        ].join('\n'),
+      );
+    }
+
+    final useful =
+        candidates.map(_stripTagsToText).where(_looksLikeRecipeText).toList()
+          ..sort((a, b) => b.length.compareTo(a.length));
+    if (useful.isEmpty) return null;
+
+    final best = useful.first;
+    return best.length > _maxPageTextLength
+        ? best.substring(0, _maxPageTextLength)
+        : best;
   }
 
-  // ─── Generic Visible Text ─────────────────────────────────────────────────
+  String _regionFrom(String html, int start) {
+    final safeStart = start.clamp(0, html.length);
+    final end = (safeStart + _maxRegionLength).clamp(0, html.length);
+    return html.substring(safeStart, end);
+  }
+
+  ({List<String> ingredients, List<String> instructions})
+  _extractRecipeSections(String text) {
+    final lines = text
+        .split('\n')
+        .map(_cleanSectionLine)
+        .where((line) => line.isNotEmpty)
+        .toList();
+
+    final ingredientStart = _sectionStart(lines, _ingredientHeading);
+    final instructionStart = _sectionStart(lines, _instructionHeading);
+
+    final ingredients = ingredientStart == -1
+        ? <String>[]
+        : _collectSectionLines(lines, ingredientStart + 1);
+    final instructions = instructionStart == -1
+        ? <String>[]
+        : _collectSectionLines(lines, instructionStart + 1);
+
+    return (
+      ingredients: ingredients.take(120).toList(),
+      instructions: instructions.take(100).toList(),
+    );
+  }
+
+  int _sectionStart(List<String> lines, bool Function(String) matcher) {
+    for (var i = 0; i < lines.length; i++) {
+      if (matcher(lines[i].toLowerCase())) return i;
+    }
+    return -1;
+  }
+
+  List<String> _collectSectionLines(List<String> lines, int start) {
+    final values = <String>[];
+    for (var i = start; i < lines.length; i++) {
+      final line = lines[i];
+      final lower = line.toLowerCase();
+      if (values.isNotEmpty && _stopHeading(lower)) break;
+      if (_boilerplateLine(lower)) continue;
+      if (line.length > 240) {
+        if (values.length >= 2) break;
+        continue;
+      }
+      values.add(line);
+      if (values.length >= 120) break;
+    }
+    return values;
+  }
+
+  bool _ingredientHeading(String line) {
+    return RegExp(
+      r'^(ingredients?|bahan(?:-bahan)?|komposisi)(\s*:)?$',
+      caseSensitive: false,
+    ).hasMatch(line);
+  }
+
+  bool _instructionHeading(String line) {
+    return RegExp(
+      r'^(instructions?|directions?|method|preparation|steps?|cara membuat|cara|langkah(?:-langkah)?|metode)(\s*:)?$',
+      caseSensitive: false,
+    ).hasMatch(line);
+  }
+
+  bool _stopHeading(String line) {
+    return _ingredientHeading(line) ||
+        _instructionHeading(line) ||
+        RegExp(
+          r'^(nutrition|notes?|tips?|comments?|reviews?|related|recommended|share|rating|storage|equipment|alat)(\s*:)?$',
+          caseSensitive: false,
+        ).hasMatch(line);
+  }
+
+  bool _boilerplateLine(String line) {
+    return RegExp(
+      r'^(advertisement|ads?|skip to content|jump to recipe|print recipe|save recipe|share|subscribe|login|sign in)$',
+      caseSensitive: false,
+    ).hasMatch(line);
+  }
+
+  String _cleanSectionLine(String value) {
+    return _decodeHtml(value)
+        .replaceAll(RegExp(r'^\s*(?:[-*•]+|\d+[.)]|step\s+\d+[:.)]?)\s*'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  bool _looksLikeRecipeText(String text) {
+    return WebRecipeExtraction(sourceUrl: '', pageText: text).hasRecipeEvidence;
+  }
 
   String? _visibleText(String html) {
     final text = _stripTagsToText(html);
@@ -575,23 +634,53 @@ class WebRecipeExtractor {
           RegExp(r'<noscript[\s\S]*?<\/noscript>', caseSensitive: false),
           ' ',
         )
-        // Turn block-level elements into newlines for readability
         .replaceAll(
           RegExp(
-            r'<(?:br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/td)[^>]*>',
+            r'<(?:br|\/p|\/div|\/li|\/ol|\/ul|\/h[1-6]|\/tr|\/td|\/section|\/article)[^>]*>',
             caseSensitive: false,
           ),
           '\n',
         )
         .replaceAll(RegExp(r'<[^>]+>'), ' ');
-    text = _decodeHtml(text)
+    return _decodeHtml(text)
         .replaceAll(RegExp(r'[ \t]+'), ' ')
+        .replaceAll(RegExp(r'\n\s+'), '\n')
         .replaceAll(RegExp(r'\n{3,}'), '\n\n')
         .trim();
-    return text;
   }
 
-  // ─── HTML Helpers ─────────────────────────────────────────────────────────
+  List<String> _extractItemPropValues(String html, List<String> props) {
+    final propPattern = props.map(RegExp.escape).join('|');
+    final values = <String>[];
+    final tagPattern = RegExp(
+      '<[^>]+itemprop=["\'](?:$propPattern)["\'][^>]*>',
+      caseSensitive: false,
+    );
+
+    for (final match in tagPattern.allMatches(html)) {
+      final tag = match.group(0) ?? '';
+      final attr =
+          _attributeValue(tag, 'content') ??
+          _attributeValue(tag, 'src') ??
+          _attributeValue(tag, 'href');
+      if (attr != null && attr.trim().isNotEmpty) {
+        values.add(_cleanText(attr)!);
+        continue;
+      }
+
+      final closeStart = html.indexOf('>', match.end - 1);
+      if (closeStart == -1) continue;
+      final closeTag = RegExp(
+        r'</[^>]+>',
+      ).firstMatch(html.substring(closeStart));
+      if (closeTag == null) continue;
+      final inner = html.substring(closeStart + 1, closeStart + closeTag.start);
+      final text = _cleanText(_stripTagsToText(inner));
+      if (text != null && text.isNotEmpty) values.add(text);
+    }
+
+    return _dedupe(values);
+  }
 
   String? _tagText(String html, String tagName) {
     final match = RegExp(
@@ -603,7 +692,6 @@ class WebRecipeExtractor {
   }
 
   String? _metaContent(String html, String property) {
-    // Handle both attribute orders: property="…" content="…" and content="…" property="…"
     final patterns = [
       RegExp(
         '<meta[^>]+property=["\']${RegExp.escape(property)}["\'][^>]+content=["\']([^"\']+)["\'][^>]*>',
@@ -614,9 +702,9 @@ class WebRecipeExtractor {
         caseSensitive: false,
       ),
     ];
-    for (final p in patterns) {
-      final m = p.firstMatch(html);
-      if (m != null) return _cleanText(m.group(1));
+    for (final pattern in patterns) {
+      final match = pattern.firstMatch(html);
+      if (match != null) return _cleanText(match.group(1));
     }
     return null;
   }
@@ -632,11 +720,188 @@ class WebRecipeExtractor {
         caseSensitive: false,
       ),
     ];
-    for (final p in patterns) {
-      final m = p.firstMatch(html);
-      if (m != null) return _cleanText(m.group(1));
+    for (final pattern in patterns) {
+      final match = pattern.firstMatch(html);
+      if (match != null) return _cleanText(match.group(1));
     }
     return null;
+  }
+
+  List<String> _extractMetaImages(String html, Uri? baseUri) {
+    final images = <String>[];
+    final patterns = [
+      RegExp(
+        r"""<meta[^>]+(?:property|name)=["'](?:og:image|og:image:url|twitter:image)["'][^>]+content=["']([^"']+)["']""",
+        caseSensitive: false,
+      ),
+      RegExp(
+        r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|og:image:url|twitter:image)["']""",
+        caseSensitive: false,
+      ),
+    ];
+
+    for (final pattern in patterns) {
+      for (final match in pattern.allMatches(html)) {
+        final resolved = _resolveUrl(match.group(1), baseUri);
+        if (resolved != null) images.add(resolved);
+      }
+    }
+    return _dedupe(images).take(12).toList();
+  }
+
+  List<Map<String, String>> _extractPageImages(String html, Uri? baseUri) {
+    final images = <Map<String, String>>[];
+    final matches = RegExp(
+      r'''<img\b[^>]*>''',
+      caseSensitive: false,
+    ).allMatches(html);
+
+    for (final match in matches) {
+      final tag = match.group(0) ?? '';
+      final src =
+          _attributeValue(tag, 'src') ??
+          _attributeValue(tag, 'data-src') ??
+          _attributeValue(tag, 'data-lazy-src') ??
+          _attributeValue(tag, 'data-original') ??
+          _srcFromSrcSet(
+            _attributeValue(tag, 'srcset') ??
+                _attributeValue(tag, 'data-srcset'),
+          );
+      final resolved = _resolveUrl(src, baseUri);
+      if (resolved == null) continue;
+      final alt = _cleanText(_attributeValue(tag, 'alt')) ?? '';
+      if (images.any((image) => image['src'] == resolved)) continue;
+      images.add({'src': resolved, 'alt': alt});
+      if (images.length >= 30) break;
+    }
+    return images;
+  }
+
+  String? _attributeValue(String tag, String name) {
+    final match = RegExp(
+      '$name=["\']([^"\']*)["\']',
+      caseSensitive: false,
+    ).firstMatch(tag);
+    return match?.group(1);
+  }
+
+  String? _srcFromSrcSet(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final first = value.split(',').first.trim();
+    if (first.isEmpty) return null;
+    return first.split(RegExp(r'\s+')).first;
+  }
+
+  String? _resolveUrl(String? value, Uri? baseUri) {
+    final raw = value?.trim();
+    if (raw == null || raw.isEmpty || raw.startsWith('data:')) return null;
+    final decoded = _decodeHtml(raw);
+    if (decoded.startsWith('//')) {
+      return '${baseUri?.scheme ?? 'https'}:$decoded';
+    }
+    final uri = Uri.tryParse(decoded);
+    if (uri == null) return null;
+    if (uri.hasScheme) return uri.toString();
+    if (baseUri == null) return null;
+    return baseUri.resolveUri(uri).toString();
+  }
+
+  String? _balancedJsonObject(String text, int start) {
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+    String? quote;
+
+    for (var i = start; i < text.length; i++) {
+      final char = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (char == '\\') {
+          escaped = true;
+        } else if (char == quote) {
+          inString = false;
+          quote = null;
+        }
+        continue;
+      }
+
+      if (char == '"' || char == "'") {
+        inString = true;
+        quote = char;
+      } else if (char == '{') {
+        depth++;
+      } else if (char == '}') {
+        depth--;
+        if (depth == 0) return text.substring(start, i + 1);
+      }
+    }
+    return null;
+  }
+
+  String _cleanJsonScript(String raw) {
+    return _decodeHtml(raw)
+        .replaceAll(RegExp(r'^\s*<!--'), '')
+        .replaceAll(RegExp(r'-->\s*$'), '')
+        .trim()
+        .replaceAll(RegExp(r';\s*$'), '');
+  }
+
+  dynamic _tryDecodeJson(String raw) {
+    if (raw.trim().isEmpty) return null;
+    try {
+      return json.decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<String> _stringListFrom(dynamic value) {
+    if (value is List) {
+      return value
+          .map((item) => item?.toString().trim() ?? '')
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    if (value is String && value.trim().isNotEmpty) return [value.trim()];
+    return const [];
+  }
+
+  List<dynamic> _instructionListFrom(dynamic value) {
+    if (value is List) {
+      return value
+          .map((item) {
+            if (item is Map) {
+              final text =
+                  item['text'] ??
+                  item['name'] ??
+                  item['description'] ??
+                  item['instruction'];
+              if (text != null) return {'text': text.toString()};
+              final nested = _instructionListFrom(item['itemListElement']);
+              if (nested.isNotEmpty) return nested;
+            }
+            return item?.toString().trim();
+          })
+          .expand((item) => item is List ? item : [item])
+          .where((item) => item != null && item.toString().trim().isNotEmpty)
+          .toList();
+    }
+    if (value is Map) return _instructionListFrom(value['itemListElement']);
+    if (value is String && value.trim().isNotEmpty) return [value.trim()];
+    return const [];
+  }
+
+  List<String> _dedupe(Iterable<String> values) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final value in values) {
+      final clean = value.trim();
+      if (clean.isEmpty) continue;
+      final key = clean.toLowerCase();
+      if (seen.add(key)) result.add(clean);
+    }
+    return result;
   }
 
   String? _firstNonEmpty(List<String?> values) {
@@ -644,6 +909,10 @@ class WebRecipeExtractor {
       if (value != null && value.trim().isNotEmpty) return value.trim();
     }
     return null;
+  }
+
+  String? _firstOrNull(List<String> values) {
+    return values.isEmpty ? null : values.first;
   }
 
   String? _cleanText(String? value) {
@@ -668,69 +937,49 @@ class WebRecipeExtractor {
         .replaceAll('&lsquo;', "'")
         .replaceAll('&rdquo;', '"')
         .replaceAll('&ldquo;', '"')
-        .replaceAll('&mdash;', '—')
-        .replaceAll('&ndash;', '–')
+        .replaceAll('&mdash;', '-')
+        .replaceAll('&ndash;', '-')
         .replaceAll('&frac12;', '1/2')
         .replaceAll('&frac14;', '1/4')
         .replaceAll('&frac34;', '3/4')
         .replaceAllMapped(RegExp(r'&#(\d+);'), (match) {
-          final code = int.parse(match.group(1)!);
-          return String.fromCharCode(code);
+          final code = int.tryParse(match.group(1)!);
+          return code == null ? match.group(0)! : String.fromCharCode(code);
         })
         .replaceAllMapped(RegExp(r'&#x([a-fA-F0-9]+);'), (match) {
-          final code = int.parse(match.group(1)!, radix: 16);
-          return String.fromCharCode(code);
+          final code = int.tryParse(match.group(1)!, radix: 16);
+          return code == null ? match.group(0)! : String.fromCharCode(code);
         });
   }
 
-  // ─── Image Extraction ─────────────────────────────────────────────────────
-
-  List<String> _extractMetaImages(String html) {
-    final images = <String>[];
-
-    final patterns = [
-      RegExp(
-        r"""<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']""",
-        caseSensitive: false,
-      ),
-      RegExp(
-        r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']""",
-        caseSensitive: false,
-      ),
-    ];
-
-    for (final pattern in patterns) {
-      for (final match in pattern.allMatches(html)) {
-        final val = match.group(1);
-        if (val != null && val.startsWith('http') && !images.contains(val)) {
-          images.add(val);
-        }
-      }
-    }
-    return images;
+  bool _isVideoOnlyHost(String host) {
+    final lower = host.toLowerCase();
+    return lower.contains('youtube.com') ||
+        lower.contains('youtu.be') ||
+        lower.contains('tiktok.com') ||
+        lower.contains('instagram.com') ||
+        lower.contains('facebook.com') ||
+        lower.contains('x.com') ||
+        lower.contains('twitter.com');
   }
 
-  List<Map<String, String>> _extractPageImages(String html) {
-    final images = <Map<String, String>>[];
-    final matches = RegExp(
-      r"""<img[^>]+src=["']([^"']+)["']""",
-      caseSensitive: false,
-    ).allMatches(html);
-    for (final match in matches) {
-      final src = match.group(1);
-      if (src != null && src.startsWith('http')) {
-        var alt = '';
-        final imgTag = match.group(0) ?? '';
-        final altMatch = RegExp(
-          r"""alt=["']([^"']*)["']""",
-          caseSensitive: false,
-        ).firstMatch(imgTag);
-        if (altMatch != null) {
-          alt = altMatch.group(1) ?? '';
-        }
-        images.add({'src': src, 'alt': alt});
-      }
+  String? _videoPlatformFor(String host) {
+    final lower = host.toLowerCase();
+    if (lower.contains('youtube') || lower.contains('youtu.be')) {
+      return 'youtube';
     }
-    return images.take(30).toList();
+    if (lower.contains('tiktok')) return 'tiktok';
+    if (lower.contains('instagram')) return 'instagram';
+    if (lower.contains('facebook')) return 'facebook';
+    if (lower.contains('x.com') || lower.contains('twitter')) return 'x';
+    return null;
+  }
+
+  String? _videoIdFromUrl(String url) {
+    final youtube = RegExp(
+      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^?&#\s]+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    return youtube?.group(1);
   }
 }

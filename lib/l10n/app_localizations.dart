@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,17 +84,18 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id')
+    Locale('id'),
   ];
 
   /// No description provided for @appName.
@@ -1265,6 +1268,12 @@ abstract class AppLocalizations {
   /// **'Added {count} missing ingredients to your shopping list.'**
   String shoppingRecipeIngredientsAdded(Object count);
 
+  /// No description provided for @shoppingRecipeCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers {quantity}'**
+  String shoppingRecipeCoverage(Object quantity);
+
   /// No description provided for @shoppingBoughtAddedToPantry.
   ///
   /// In en, this message translates to:
@@ -1360,6 +1369,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} bought items moved to pantry.'**
   String shoppingBoughtClearedToPantry(Object count);
+
+  /// No description provided for @shoppingBoughtPartiallyClearedToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'{moved} bought items moved to pantry. {kept} items stayed in your shopping list so you can retry.'**
+  String shoppingBoughtPartiallyClearedToPantry(Object kept, Object moved);
+
+  /// No description provided for @shoppingPutAwayFailedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry put away'**
+  String get shoppingPutAwayFailedBadge;
 
   /// No description provided for @pantryInStock.
   ///
@@ -1618,6 +1639,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your current progress will be lost.'**
   String get cancelCookingProgressLost;
+
+  /// No description provided for @cookingHandsFreeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands-free mode'**
+  String get cookingHandsFreeMode;
+
+  /// No description provided for @cookingLargeTypeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Large type mode'**
+  String get cookingLargeTypeMode;
+
+  /// No description provided for @cookingShowIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredients'**
+  String get cookingShowIngredients;
+
+  /// No description provided for @cookingPauseTimers.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause timers'**
+  String get cookingPauseTimers;
+
+  /// No description provided for @cookingResumeTimers.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume timers'**
+  String get cookingResumeTimers;
 
   /// No description provided for @confirm.
   ///
@@ -1930,6 +1981,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A long time ago'**
   String get longTimeAgo;
+
+  /// No description provided for @activityStatsThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get activityStatsThisMonth;
+
+  /// No description provided for @activityStatsShoppingSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping spend'**
+  String get activityStatsShoppingSpend;
+
+  /// No description provided for @activityStatsCookingCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking cost'**
+  String get activityStatsCookingCost;
+
+  /// No description provided for @activityStatsCooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooked'**
+  String get activityStatsCooked;
+
+  /// No description provided for @activityStatsCookedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cooked'**
+  String activityStatsCookedCount(Object count);
+
+  /// No description provided for @activityStatsAverageServing.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg / serving'**
+  String get activityStatsAverageServing;
+
+  /// No description provided for @activityStatsNoPriceData.
+  ///
+  /// In en, this message translates to:
+  /// **'No price yet'**
+  String get activityStatsNoPriceData;
+
+  /// No description provided for @activityStatsMissingPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ingredient prices still missing from cooked recipes.'**
+  String activityStatsMissingPrices(Object count);
 
   /// No description provided for @shoppingHistory.
   ///
@@ -2375,6 +2474,360 @@ abstract class AppLocalizations {
   /// **'Start cooking'**
   String get personalizationStartCooking;
 
+  /// No description provided for @onboardingStepProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String onboardingStepProgress(Object current, Object total);
+
+  /// No description provided for @continueAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueAction;
+
+  /// No description provided for @complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete'**
+  String get complete;
+
+  /// No description provided for @personalizationSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save: {error}'**
+  String personalizationSaveFailed(Object error);
+
+  /// No description provided for @personalizationSkipFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to skip: {error}'**
+  String personalizationSkipFailed(Object error);
+
+  /// No description provided for @personalizationRegionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where do you live?'**
+  String get personalizationRegionTitle;
+
+  /// No description provided for @personalizationRegionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This auto-sets your currency, unit system, and local staples.'**
+  String get personalizationRegionSubtitle;
+
+  /// No description provided for @quantityDisplayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How should BUMBU show quantities?'**
+  String get quantityDisplayTitle;
+
+  /// No description provided for @quantityDisplaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the style that feels easiest while cooking.'**
+  String get quantityDisplaySubtitle;
+
+  /// No description provided for @quantityDisplayFraction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fractions (1 1/2 cups)'**
+  String get quantityDisplayFraction;
+
+  /// No description provided for @quantityDisplayDecimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Decimals (1.50 cups)'**
+  String get quantityDisplayDecimal;
+
+  /// No description provided for @regionIndonesia.
+  ///
+  /// In en, this message translates to:
+  /// **'Indonesia'**
+  String get regionIndonesia;
+
+  /// No description provided for @regionUsa.
+  ///
+  /// In en, this message translates to:
+  /// **'USA'**
+  String get regionUsa;
+
+  /// No description provided for @regionUk.
+  ///
+  /// In en, this message translates to:
+  /// **'UK'**
+  String get regionUk;
+
+  /// No description provided for @regionEurope.
+  ///
+  /// In en, this message translates to:
+  /// **'Europe'**
+  String get regionEurope;
+
+  /// No description provided for @regionAustralia.
+  ///
+  /// In en, this message translates to:
+  /// **'Australia'**
+  String get regionAustralia;
+
+  /// No description provided for @regionJapan.
+  ///
+  /// In en, this message translates to:
+  /// **'Japan'**
+  String get regionJapan;
+
+  /// No description provided for @regionKorea.
+  ///
+  /// In en, this message translates to:
+  /// **'Korea'**
+  String get regionKorea;
+
+  /// No description provided for @regionMexico.
+  ///
+  /// In en, this message translates to:
+  /// **'Mexico'**
+  String get regionMexico;
+
+  /// No description provided for @regionIndia.
+  ///
+  /// In en, this message translates to:
+  /// **'India'**
+  String get regionIndia;
+
+  /// No description provided for @regionOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get regionOther;
+
+  /// No description provided for @householdSizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Household size'**
+  String get householdSizeTitle;
+
+  /// No description provided for @householdSizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu uses this to auto-scale recipe portions.'**
+  String get householdSizeSubtitle;
+
+  /// No description provided for @personSingular.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get personSingular;
+
+  /// No description provided for @personPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get personPlural;
+
+  /// No description provided for @hardwareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen hardware'**
+  String get hardwareTitle;
+
+  /// No description provided for @hardwareSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes requiring missing gear will be deprioritized or adapted.'**
+  String get hardwareSubtitle;
+
+  /// No description provided for @hardwareCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom hardware'**
+  String get hardwareCustomHint;
+
+  /// No description provided for @shoppingHabitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping habits'**
+  String get shoppingHabitsTitle;
+
+  /// No description provided for @shoppingHabitsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you usually get your groceries?'**
+  String get shoppingHabitsSubtitle;
+
+  /// No description provided for @dietaryCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom eating style'**
+  String get dietaryCustomHint;
+
+  /// No description provided for @restrictionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrictions'**
+  String get restrictionsTitle;
+
+  /// No description provided for @restrictionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What should Bumbu never show you?'**
+  String get restrictionsSubtitle;
+
+  /// No description provided for @prohibitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Prohibitions'**
+  String get prohibitions;
+
+  /// No description provided for @allergies.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergies'**
+  String get allergies;
+
+  /// No description provided for @prohibitionCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add other prohibition'**
+  String get prohibitionCustomHint;
+
+  /// No description provided for @allergyCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add other allergy'**
+  String get allergyCustomHint;
+
+  /// No description provided for @cuisineGoalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flavors and goals'**
+  String get cuisineGoalsTitle;
+
+  /// No description provided for @cuisineGoalsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what you love and what you want to achieve.'**
+  String get cuisineGoalsSubtitle;
+
+  /// No description provided for @favoriteCuisines.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite cuisines'**
+  String get favoriteCuisines;
+
+  /// No description provided for @primaryGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary goals'**
+  String get primaryGoals;
+
+  /// No description provided for @cuisineCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add other cuisine'**
+  String get cuisineCustomHint;
+
+  /// No description provided for @mealFocusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal focus'**
+  String get mealFocusTitle;
+
+  /// No description provided for @mealFocusSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which meals do you cook most often?'**
+  String get mealFocusSubtitle;
+
+  /// No description provided for @verificationInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check {email} and click the verification link to continue.'**
+  String verificationInstruction(Object email);
+
+  /// No description provided for @verificationCheckingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking status...'**
+  String get verificationCheckingStatus;
+
+  /// No description provided for @verificationWaitingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for verification...'**
+  String get verificationWaitingStatus;
+
+  /// No description provided for @checkVerificationStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Check verification status'**
+  String get checkVerificationStatus;
+
+  /// No description provided for @resendEmailCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend email in {seconds}s'**
+  String resendEmailCountdown(Object seconds);
+
+  /// No description provided for @resendVerificationEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend verification email'**
+  String get resendVerificationEmail;
+
+  /// No description provided for @authLoginSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your details and get back to your kitchen.'**
+  String get authLoginSubtitle;
+
+  /// No description provided for @authRegisterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your Bumbu profile and start cooking with AI.'**
+  String get authRegisterSubtitle;
+
+  /// No description provided for @planOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Available plans'**
+  String get planOptionsTitle;
+
+  /// No description provided for @planOptionCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'{monthly} monthly credits'**
+  String planOptionCredits(Object monthly);
+
+  /// No description provided for @planOptionDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'{daily} daily guardrail'**
+  String planOptionDaily(Object daily);
+
+  /// No description provided for @planOptionAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} account(s)'**
+  String planOptionAccounts(Object count);
+
+  /// No description provided for @planOptionKitchens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} kitchen(s)'**
+  String planOptionKitchens(Object count);
+
+  /// No description provided for @planOptionPooled.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared kitchen credits'**
+  String get planOptionPooled;
+
+  /// No description provided for @planOptionSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Single account credits'**
+  String get planOptionSolo;
+
   /// No description provided for @recipeParser.
   ///
   /// In en, this message translates to:
@@ -2390,7 +2843,7 @@ abstract class AppLocalizations {
   /// No description provided for @pasteLinkOrText.
   ///
   /// In en, this message translates to:
-  /// **'Paste a recipe link or recipe text...'**
+  /// **'Paste a recipe link...'**
   String get pasteLinkOrText;
 
   /// No description provided for @aiParsedResult.
@@ -2414,8 +2867,14 @@ abstract class AppLocalizations {
   /// Error message when a link cannot be parsed
   ///
   /// In en, this message translates to:
-  /// **'Link currently unavailable for parsing.'**
+  /// **'This recipe link is not supported yet. Try another recipe URL.'**
   String get errorLinkUnavailable;
+
+  /// Error message when recipe import input is not exactly one URL
+  ///
+  /// In en, this message translates to:
+  /// **'Paste only one recipe URL to import.'**
+  String get errorRecipeUrlRequired;
 
   /// Error message when no ingredients or steps are found
   ///
@@ -2450,7 +2909,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeImportHint.
   ///
   /// In en, this message translates to:
-  /// **'BUMBU checks existing source links first, then parses in the background.'**
+  /// **'BUMBU checks existing source links first, then parses supported recipe pages in the background.'**
   String get recipeImportHint;
 
   /// No description provided for @checkingExistingRecipe.
@@ -2470,6 +2929,22 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This source was already imported'**
   String get existingRecipeFound;
+
+  /// No description provided for @recipeImportPriceCoverageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredient price preview'**
+  String get recipeImportPriceCoverageTitle;
+
+  /// No description provided for @recipeImportPriceCoverageSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} ingredients estimated. Priced subtotal: {amount}'**
+  String recipeImportPriceCoverageSummary(
+    Object count,
+    Object total,
+    Object amount,
+  );
 
   /// No description provided for @translateRecipe.
   ///
@@ -2777,6 +3252,396 @@ abstract class AppLocalizations {
   /// **'Quick meals'**
   String get cuisineQuickMeals;
 
+  /// No description provided for @hardwareOven.
+  ///
+  /// In en, this message translates to:
+  /// **'Oven'**
+  String get hardwareOven;
+
+  /// No description provided for @hardwareAirFryer.
+  ///
+  /// In en, this message translates to:
+  /// **'Air fryer'**
+  String get hardwareAirFryer;
+
+  /// No description provided for @hardwareSlowCooker.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow cooker'**
+  String get hardwareSlowCooker;
+
+  /// No description provided for @hardwareInstantPot.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Pot'**
+  String get hardwareInstantPot;
+
+  /// No description provided for @hardwareMicrowave.
+  ///
+  /// In en, this message translates to:
+  /// **'Microwave'**
+  String get hardwareMicrowave;
+
+  /// No description provided for @hardwareBlender.
+  ///
+  /// In en, this message translates to:
+  /// **'Blender'**
+  String get hardwareBlender;
+
+  /// No description provided for @hardwareFoodProcessor.
+  ///
+  /// In en, this message translates to:
+  /// **'Food processor'**
+  String get hardwareFoodProcessor;
+
+  /// No description provided for @hardwareRiceCooker.
+  ///
+  /// In en, this message translates to:
+  /// **'Rice cooker'**
+  String get hardwareRiceCooker;
+
+  /// No description provided for @hardwareToaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Toaster'**
+  String get hardwareToaster;
+
+  /// No description provided for @hardwareGrill.
+  ///
+  /// In en, this message translates to:
+  /// **'Grill'**
+  String get hardwareGrill;
+
+  /// No description provided for @hardwareSteamer.
+  ///
+  /// In en, this message translates to:
+  /// **'Steamer'**
+  String get hardwareSteamer;
+
+  /// No description provided for @hardwareKettle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kettle'**
+  String get hardwareKettle;
+
+  /// No description provided for @hardwareImmersionBlender.
+  ///
+  /// In en, this message translates to:
+  /// **'Immersion blender'**
+  String get hardwareImmersionBlender;
+
+  /// No description provided for @hardwarePressureCooker.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure cooker'**
+  String get hardwarePressureCooker;
+
+  /// No description provided for @hardwareKitchenScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen scale'**
+  String get hardwareKitchenScale;
+
+  /// No description provided for @hardwareMeatThermometer.
+  ///
+  /// In en, this message translates to:
+  /// **'Meat thermometer'**
+  String get hardwareMeatThermometer;
+
+  /// No description provided for @hardwareWok.
+  ///
+  /// In en, this message translates to:
+  /// **'Wok'**
+  String get hardwareWok;
+
+  /// No description provided for @hardwareCastIronSkillet.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast iron skillet'**
+  String get hardwareCastIronSkillet;
+
+  /// No description provided for @shoppingDailyFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily fresh'**
+  String get shoppingDailyFresh;
+
+  /// No description provided for @shoppingWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly shopping'**
+  String get shoppingWeekly;
+
+  /// No description provided for @shoppingBiweekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bi-weekly'**
+  String get shoppingBiweekly;
+
+  /// No description provided for @shoppingMonthlyBulk.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly bulk'**
+  String get shoppingMonthlyBulk;
+
+  /// No description provided for @shoppingOnlineDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Online delivery'**
+  String get shoppingOnlineDelivery;
+
+  /// No description provided for @shoppingFarmersMarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Farmer\'s market'**
+  String get shoppingFarmersMarket;
+
+  /// No description provided for @shoppingBulk.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk shopping'**
+  String get shoppingBulk;
+
+  /// No description provided for @shoppingPrepBatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Prep in batches'**
+  String get shoppingPrepBatches;
+
+  /// No description provided for @shoppingBudgetConscious.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget conscious'**
+  String get shoppingBudgetConscious;
+
+  /// No description provided for @shoppingOrganicPreferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Organic preferred'**
+  String get shoppingOrganicPreferred;
+
+  /// No description provided for @dietaryGlutenFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Gluten-free'**
+  String get dietaryGlutenFree;
+
+  /// No description provided for @dietaryDairyFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Dairy-free'**
+  String get dietaryDairyFree;
+
+  /// No description provided for @dietaryLowFodmap.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-FODMAP'**
+  String get dietaryLowFodmap;
+
+  /// No description provided for @dietaryPescatarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Pescatarian'**
+  String get dietaryPescatarian;
+
+  /// No description provided for @dietaryHighFiber.
+  ///
+  /// In en, this message translates to:
+  /// **'High fiber'**
+  String get dietaryHighFiber;
+
+  /// No description provided for @dietaryLowSodium.
+  ///
+  /// In en, this message translates to:
+  /// **'Low sodium'**
+  String get dietaryLowSodium;
+
+  /// No description provided for @prohibitionCaffeine.
+  ///
+  /// In en, this message translates to:
+  /// **'Caffeine'**
+  String get prohibitionCaffeine;
+
+  /// No description provided for @prohibitionArtificialSweeteners.
+  ///
+  /// In en, this message translates to:
+  /// **'Artificial sweeteners'**
+  String get prohibitionArtificialSweeteners;
+
+  /// No description provided for @allergyCorianderCilantro.
+  ///
+  /// In en, this message translates to:
+  /// **'Coriander / cilantro'**
+  String get allergyCorianderCilantro;
+
+  /// No description provided for @cuisineSpanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get cuisineSpanish;
+
+  /// No description provided for @cuisineGreek.
+  ///
+  /// In en, this message translates to:
+  /// **'Greek'**
+  String get cuisineGreek;
+
+  /// No description provided for @cuisineTurkish.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkish'**
+  String get cuisineTurkish;
+
+  /// No description provided for @cuisineBrazilian.
+  ///
+  /// In en, this message translates to:
+  /// **'Brazilian'**
+  String get cuisineBrazilian;
+
+  /// No description provided for @goalSaveMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Save money'**
+  String get goalSaveMoney;
+
+  /// No description provided for @goalSaveTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Save time'**
+  String get goalSaveTime;
+
+  /// No description provided for @goalLearnToCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn to cook'**
+  String get goalLearnToCook;
+
+  /// No description provided for @goalHealthyLiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy living'**
+  String get goalHealthyLiving;
+
+  /// No description provided for @goalMealPrep.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal prep'**
+  String get goalMealPrep;
+
+  /// No description provided for @goalTryNewFlavors.
+  ///
+  /// In en, this message translates to:
+  /// **'Try new flavors'**
+  String get goalTryNewFlavors;
+
+  /// No description provided for @goalReduceWaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce waste'**
+  String get goalReduceWaste;
+
+  /// No description provided for @goalCookingForKids.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking for kids'**
+  String get goalCookingForKids;
+
+  /// No description provided for @goalEatMoreVeggies.
+  ///
+  /// In en, this message translates to:
+  /// **'Eat more veggies'**
+  String get goalEatMoreVeggies;
+
+  /// No description provided for @goalBuildMuscle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build muscle'**
+  String get goalBuildMuscle;
+
+  /// No description provided for @goalReduceSugar.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce sugar'**
+  String get goalReduceSugar;
+
+  /// No description provided for @goalMasterTechniques.
+  ///
+  /// In en, this message translates to:
+  /// **'Master techniques'**
+  String get goalMasterTechniques;
+
+  /// No description provided for @mealBreakfast.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakfast'**
+  String get mealBreakfast;
+
+  /// No description provided for @mealBrunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Brunch'**
+  String get mealBrunch;
+
+  /// No description provided for @mealLunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Lunch'**
+  String get mealLunch;
+
+  /// No description provided for @mealDinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Dinner'**
+  String get mealDinner;
+
+  /// No description provided for @mealSnacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Snacks'**
+  String get mealSnacks;
+
+  /// No description provided for @mealDesserts.
+  ///
+  /// In en, this message translates to:
+  /// **'Desserts'**
+  String get mealDesserts;
+
+  /// No description provided for @mealAppetizers.
+  ///
+  /// In en, this message translates to:
+  /// **'Appetizers'**
+  String get mealAppetizers;
+
+  /// No description provided for @mealDrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Drinks'**
+  String get mealDrinks;
+
+  /// No description provided for @mealBaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Baking'**
+  String get mealBaking;
+
+  /// No description provided for @mealMidnightSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight snack'**
+  String get mealMidnightSnack;
+
+  /// No description provided for @mealPreWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-workout'**
+  String get mealPreWorkout;
+
+  /// No description provided for @mealPostWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Post-workout'**
+  String get mealPostWorkout;
+
   /// No description provided for @skillBeginner.
   ///
   /// In en, this message translates to:
@@ -2903,6 +3768,12 @@ abstract class AppLocalizations {
   /// **'Password reset link sent! Please check your email inbox.'**
   String get resetLinkSent;
 
+  /// No description provided for @resetLinkSentDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent reset instructions to your email address. Please check your spam inbox if you do not receive it shortly.'**
+  String get resetLinkSentDetail;
+
   /// No description provided for @backToLogin.
   ///
   /// In en, this message translates to:
@@ -2956,6 +3827,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total Price'**
   String get totalPrice;
+
+  /// No description provided for @shoppingRegionalEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regional estimate'**
+  String get shoppingRegionalEstimate;
+
+  /// No description provided for @shoppingGeneratedNationalEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'National generated estimate'**
+  String get shoppingGeneratedNationalEstimate;
+
+  /// No description provided for @shoppingEstimatedRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated range'**
+  String get shoppingEstimatedRange;
+
+  /// No description provided for @shoppingRegionalPriceCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'items estimated from local prices'**
+  String get shoppingRegionalPriceCoverage;
+
+  /// No description provided for @shoppingEstimatedPriceCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'items estimated'**
+  String get shoppingEstimatedPriceCoverage;
+
+  /// No description provided for @shoppingBudgetWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget watch: store prices may vary'**
+  String get shoppingBudgetWatch;
+
+  /// No description provided for @shoppingPreferredStoreEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferred-store estimate'**
+  String get shoppingPreferredStoreEstimate;
 
   /// No description provided for @detailedLocation.
   ///
@@ -3335,6 +4248,12 @@ abstract class AppLocalizations {
   /// **'Clear All'**
   String get clearAll;
 
+  /// No description provided for @markAllNotificationsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get markAllNotificationsRead;
+
   /// No description provided for @loadingImportStatus.
   ///
   /// In en, this message translates to:
@@ -3395,6 +4314,189 @@ abstract class AppLocalizations {
   /// **'Use AI to create a personalized version of this recipe!'**
   String get noVariationsYetSubtitle;
 
+  /// No description provided for @variationPeanutFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Peanut-free'**
+  String get variationPeanutFree;
+
+  /// No description provided for @variationSeafoodFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Seafood-free'**
+  String get variationSeafoodFree;
+
+  /// No description provided for @variationEggFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Egg-free'**
+  String get variationEggFree;
+
+  /// No description provided for @variationPorkFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Pork-free'**
+  String get variationPorkFree;
+
+  /// No description provided for @variationAlcoholFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Alcohol-free'**
+  String get variationAlcoholFree;
+
+  /// No description provided for @variationFaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster'**
+  String get variationFaster;
+
+  /// No description provided for @variationBeginnerFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginner friendly'**
+  String get variationBeginnerFriendly;
+
+  /// No description provided for @variationKidFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Kid friendly'**
+  String get variationKidFriendly;
+
+  /// No description provided for @variationUseLeftovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Use leftovers'**
+  String get variationUseLeftovers;
+
+  /// No description provided for @variationPantryFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry friendly'**
+  String get variationPantryFriendly;
+
+  /// No description provided for @variationAirFryer.
+  ///
+  /// In en, this message translates to:
+  /// **'Air fryer'**
+  String get variationAirFryer;
+
+  /// No description provided for @variationRiceCooker.
+  ///
+  /// In en, this message translates to:
+  /// **'Rice cooker'**
+  String get variationRiceCooker;
+
+  /// No description provided for @variationOvenFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Oven-free'**
+  String get variationOvenFree;
+
+  /// No description provided for @variationNoBlender.
+  ///
+  /// In en, this message translates to:
+  /// **'No blender'**
+  String get variationNoBlender;
+
+  /// No description provided for @variationForOne.
+  ///
+  /// In en, this message translates to:
+  /// **'For one'**
+  String get variationForOne;
+
+  /// No description provided for @variationFamilySize.
+  ///
+  /// In en, this message translates to:
+  /// **'Family size'**
+  String get variationFamilySize;
+
+  /// No description provided for @variationLocalPantrySwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Local pantry swap'**
+  String get variationLocalPantrySwap;
+
+  /// No description provided for @variationCuisineStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'{cuisine} style'**
+  String variationCuisineStyle(Object cuisine);
+
+  /// No description provided for @variationGoalDietary.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe for {label} while preserving the dish identity.'**
+  String variationGoalDietary(Object label);
+
+  /// No description provided for @variationGoalFreeFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe to be {label} while preserving the dish identity.'**
+  String variationGoalFreeFrom(Object label);
+
+  /// No description provided for @variationGoalEquipment.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe for {label} cooking while preserving the dish identity.'**
+  String variationGoalEquipment(Object label);
+
+  /// No description provided for @variationGoalHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe for {label} while preserving the dish identity.'**
+  String variationGoalHousehold(Object label);
+
+  /// No description provided for @variationGoalCuisine.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe into a {label} version while preserving the dish identity.'**
+  String variationGoalCuisine(Object label);
+
+  /// No description provided for @variationGoalLocalPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe for a local pantry in {region} while preserving the dish identity.'**
+  String variationGoalLocalPantry(Object region);
+
+  /// No description provided for @variationGoalGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt this recipe to be {label} while preserving the dish identity.'**
+  String variationGoalGeneral(Object label);
+
+  /// No description provided for @variationGoalPersonalizedProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalize this recipe based on my dietary profile and kitchen preferences.'**
+  String get variationGoalPersonalizedProfile;
+
+  /// No description provided for @variationGoalReplaceUnsafeIngredient.
+  ///
+  /// In en, this message translates to:
+  /// **'Make this recipe safe for {restriction} by replacing {ingredient}.'**
+  String variationGoalReplaceUnsafeIngredient(
+    Object restriction,
+    Object ingredient,
+  );
+
+  /// No description provided for @variationGenerationStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating a variation...'**
+  String get variationGenerationStarted;
+
+  /// No description provided for @variationGenerationFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated {title}'**
+  String variationGenerationFinished(Object title);
+
+  /// No description provided for @noIngredientAlternativesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No specific alternatives found yet.'**
+  String get noIngredientAlternativesFound;
+
   /// No description provided for @newMessage.
   ///
   /// In en, this message translates to:
@@ -3428,7 +4530,7 @@ abstract class AppLocalizations {
   /// No description provided for @videoParsingFailed.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t extract the recipe from this cooking video. Please verify the URL or try copying the recipe text directly.'**
+  /// **'Video recipe links are not supported yet. Try a recipe page URL.'**
   String get videoParsingFailed;
 
   /// No description provided for @parsingVideoReceipt.
@@ -3646,6 +4748,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Based on your history ({count} ingredients)'**
   String recipeCostBasedOnHistory(Object count);
+
+  /// No description provided for @recipeCostLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load recipe cost estimates. You can populate ingredient prices manually by tapping the tag icon next to ingredients below.'**
+  String get recipeCostLoadError;
+
+  /// No description provided for @recipeCostPerServing.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} / serving'**
+  String recipeCostPerServing(Object amount);
+
+  /// No description provided for @recipeCostSourcePantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Local pantry price'**
+  String get recipeCostSourcePantry;
+
+  /// No description provided for @recipeCostSourceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual shopping price'**
+  String get recipeCostSourceManual;
+
+  /// No description provided for @recipeCostSourceLocalIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Local price'**
+  String get recipeCostSourceLocalIndex;
+
+  /// No description provided for @recipeCostSourceRegionalIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Regional price'**
+  String get recipeCostSourceRegionalIndex;
+
+  /// No description provided for @recipeCostSourceGeneratedNational.
+  ///
+  /// In en, this message translates to:
+  /// **'National generated estimate'**
+  String get recipeCostSourceGeneratedNational;
+
+  /// No description provided for @recipeCostSourceMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed price sources'**
+  String get recipeCostSourceMixed;
+
+  /// No description provided for @recipeCostMissingPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ingredient prices missing'**
+  String recipeCostMissingPrices(Object count);
+
+  /// No description provided for @recipeCostGenerateCreditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {cost} AI credit for national estimates'**
+  String recipeCostGenerateCreditHint(Object cost);
+
+  /// No description provided for @recipeCostGenerateMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate missing prices'**
+  String get recipeCostGenerateMissing;
+
+  /// No description provided for @recipeCostGeneratingMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimating prices...'**
+  String get recipeCostGeneratingMissing;
+
+  /// No description provided for @recipeCostGeneratedMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated {count} missing prices'**
+  String recipeCostGeneratedMissing(Object count);
+
+  /// No description provided for @recipeCostNoGeneratedPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'No new prices were generated. Add local prices manually or try again later.'**
+  String get recipeCostNoGeneratedPrices;
 
   /// No description provided for @addedProductToPantry.
   ///
@@ -3911,6 +5097,12 @@ abstract class AppLocalizations {
   /// **'Monthly credits reset on {date}.'**
   String aiCreditResetDate(Object date);
 
+  /// No description provided for @aiCreditResetUtcNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu follows the backend UTC reset window; the time above is shown in your local time.'**
+  String get aiCreditResetUtcNote;
+
   /// No description provided for @aiCreditPooled.
   ///
   /// In en, this message translates to:
@@ -4036,9 +5228,16 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reward activity could not be loaded right now.'**
   String get rewardLoadError;
+
+  /// No description provided for @noIngredientsSeededYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No ingredients have been seeded yet.'**
+  String get noIngredientsSeededYet;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -4047,25 +5246,26 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

@@ -33,18 +33,31 @@ class IngredientPriceEstimate {
     required this.quantity,
     required this.unit,
     required this.currency,
+    this.minPrice,
+    this.maxPrice,
+    this.confidence = 0.45,
     this.kind = IngredientPriceKind.exactQuantity,
   });
 
   factory IngredientPriceEstimate.fromJson(Map<String, dynamic> json) {
     final rawPrice = json['estimatedPrice'] ?? json['price'];
     final rawQuantity = json['requestedQuantity'] ?? json['quantity'];
+    final price = _safeDouble(rawPrice);
     return IngredientPriceEstimate(
       name: json['ingredient']?.toString() ?? '',
-      price: rawPrice is num ? rawPrice.toDouble() : 0.0,
-      quantity: rawQuantity is num ? rawQuantity.toDouble() : 1.0,
+      price: price,
+      quantity: _safeDouble(rawQuantity, fallback: 1),
       unit: json['unit']?.toString() ?? '',
       currency: json['currency']?.toString() ?? 'IDR',
+      minPrice: _safeDouble(
+        json['minPrice'] ?? json['minimumPrice'],
+        fallback: price,
+      ),
+      maxPrice: _safeDouble(
+        json['maxPrice'] ?? json['maximumPrice'],
+        fallback: price,
+      ),
+      confidence: _safeConfidence(json['confidence']),
       kind: IngredientPriceKind.exactQuantity,
     );
   }
@@ -62,6 +75,9 @@ class IngredientPriceEstimate {
       quantity: quantity,
       unit: unit,
       currency: currency,
+      minPrice: price,
+      maxPrice: price,
+      confidence: 0.65,
       kind: IngredientPriceKind.unitPrice,
     );
   }
@@ -71,6 +87,9 @@ class IngredientPriceEstimate {
   final double quantity;
   final String unit;
   final String currency;
+  final double? minPrice;
+  final double? maxPrice;
+  final double confidence;
   final IngredientPriceKind kind;
 }
 
@@ -79,6 +98,8 @@ class RecipePriceEstimatorService {
 
   final TemplateGenerativeModel _model;
   final String _templateId;
+
+  String get templateVersion => _templateId;
 
   Future<List<IngredientPriceEstimate>> estimatePrices({
     required List<IngredientPriceRequest> ingredients,
@@ -125,4 +146,23 @@ class RecipePriceEstimatorService {
       return [];
     }
   }
+}
+
+double _safeDouble(dynamic value, {double fallback = 0}) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? fallback;
+  return fallback;
+}
+
+double _safeConfidence(dynamic value) {
+  if (value is num) return value.toDouble().clamp(0, 1);
+  if (value is String) {
+    final parsed = double.tryParse(value);
+    if (parsed != null) return parsed.clamp(0, 1);
+    final normalized = value.toLowerCase().trim();
+    if (normalized == 'high') return 0.8;
+    if (normalized == 'medium') return 0.55;
+    if (normalized == 'low') return 0.3;
+  }
+  return 0.45;
 }

@@ -36,12 +36,12 @@ class NotificationPage extends ConsumerWidget {
                 onPressed: () =>
                     ref.read(notificationControllerProvider).markAllAsRead(),
                 icon: const Icon(CupertinoIcons.checkmark_circle, size: 22),
-                tooltip: 'Mark all as read',
+                tooltip: t.markAllNotificationsRead,
               ),
               IconButton(
                 onPressed: () => _showClearAllDialog(context, ref),
                 icon: const Icon(CupertinoIcons.trash, size: 22),
-                tooltip: 'Clear all',
+                tooltip: t.clearAll,
               ),
             ],
           ),

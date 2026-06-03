@@ -5,6 +5,8 @@ import '../../../../core/firestore/users_public_sync.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/user_profile.dart';
 
+const _firestoreWhereInLimit = 30;
+
 /// Searchable public profiles (`users_public`). Private data stays in `users`.
 final userProfilesProvider = FutureProvider<List<UserProfile>>((ref) async {
   final user = ref.watch(authStateProvider).value;
@@ -37,6 +39,31 @@ String followDocId({required String followerId, required String followingId}) {
 
 class SocialService {
   const SocialService();
+
+  Future<Map<String, UserProfile>> fetchUserProfilesByIds(
+    Iterable<String> ids,
+  ) async {
+    final uniqueIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (uniqueIds.isEmpty) return const {};
+
+    final profiles = <String, UserProfile>{};
+    for (var i = 0; i < uniqueIds.length; i += _firestoreWhereInLimit) {
+      final chunk = uniqueIds.skip(i).take(_firestoreWhereInLimit).toList();
+      final snapshot = await FirebaseFirestore.instance
+          .collection(UsersPublicSync.collection)
+          .where(FieldPath.documentId, whereIn: chunk)
+          .get();
+      for (final doc in snapshot.docs) {
+        profiles[doc.id] = UserProfile.fromMap(doc.id, doc.data());
+      }
+    }
+
+    return profiles;
+  }
 
   Stream<bool> isFollowing({
     required String followerId,
@@ -83,14 +110,10 @@ class SocialService {
         .map((doc) => doc.get('followerId') as String)
         .toList();
 
-    // Firestore "in" query limited to 30 items. For a full app, we'd batch this or use a different sync strategy.
-    final usersSnapshot = await FirebaseFirestore.instance
-        .collection(UsersPublicSync.collection)
-        .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-        .get();
-
-    return usersSnapshot.docs
-        .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+    final profilesById = await fetchUserProfilesByIds(userIds);
+    return userIds
+        .map((id) => profilesById[id])
+        .whereType<UserProfile>()
         .toList();
   }
 
@@ -107,13 +130,10 @@ class SocialService {
         .map((doc) => doc.get('followingId') as String)
         .toList();
 
-    final usersSnapshot = await FirebaseFirestore.instance
-        .collection(UsersPublicSync.collection)
-        .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-        .get();
-
-    return usersSnapshot.docs
-        .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+    final profilesById = await fetchUserProfilesByIds(userIds);
+    return userIds
+        .map((id) => profilesById[id])
+        .whereType<UserProfile>()
         .toList();
   }
 }
@@ -178,6 +198,7 @@ final followersProvider = StreamProvider.family<List<UserProfile>, String>((
   ref,
   userId,
 ) {
+  final socialService = ref.watch(socialServiceProvider);
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followingId', isEqualTo: userId)
@@ -189,13 +210,12 @@ final followersProvider = StreamProvider.family<List<UserProfile>, String>((
             .map((doc) => doc.get('followerId') as String)
             .toList();
 
-        final usersSnapshot = await FirebaseFirestore.instance
-            .collection(UsersPublicSync.collection)
-            .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-            .get();
-
-        return usersSnapshot.docs
-            .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+        final profilesById = await socialService.fetchUserProfilesByIds(
+          userIds,
+        );
+        return userIds
+            .map((id) => profilesById[id])
+            .whereType<UserProfile>()
             .toList();
       });
 });
@@ -204,6 +224,7 @@ final followingProvider = StreamProvider.family<List<UserProfile>, String>((
   ref,
   userId,
 ) {
+  final socialService = ref.watch(socialServiceProvider);
   return FirebaseFirestore.instance
       .collection('follows')
       .where('followerId', isEqualTo: userId)
@@ -215,13 +236,12 @@ final followingProvider = StreamProvider.family<List<UserProfile>, String>((
             .map((doc) => doc.get('followingId') as String)
             .toList();
 
-        final usersSnapshot = await FirebaseFirestore.instance
-            .collection(UsersPublicSync.collection)
-            .where(FieldPath.documentId, whereIn: userIds.take(30).toList())
-            .get();
-
-        return usersSnapshot.docs
-            .map((doc) => UserProfile.fromMap(doc.id, doc.data()))
+        final profilesById = await socialService.fetchUserProfilesByIds(
+          userIds,
+        );
+        return userIds
+            .map((id) => profilesById[id])
+            .whereType<UserProfile>()
             .toList();
       });
 });

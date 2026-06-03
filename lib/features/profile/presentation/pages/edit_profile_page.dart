@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,7 @@ import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../auth/domain/services/username_policy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
@@ -24,6 +27,9 @@ class EditProfilePage extends ConsumerStatefulWidget {
 }
 
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
+  static const _updateUsernameUrl =
+      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/updateusername';
+
   final _usernameController = TextEditingController();
   final _displayNameController = TextEditingController();
   final _bioController = TextEditingController();
@@ -123,7 +129,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               TextButton(
                 onPressed: _saving
                     ? null
-                    : () => _save(context, user.id, user.avatarUrl),
+                    : () => _save(
+                        context,
+                        user.id,
+                        user.username,
+                        user.avatarUrl,
+                      ),
                 child: _saving
                     ? const AppleLoadingIndicator(size: 16)
                     : Text(t.save),
@@ -263,34 +274,25 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   Future<void> _save(
     BuildContext context,
     String uid,
+    String currentUsername,
     String? currentAvatarUrl,
   ) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final username = _usernameController.text.trim().toLowerCase();
+    var username = UsernamePolicy.normalize(_usernameController.text);
     final displayName = _displayNameController.text.trim();
+    final usernameChanged =
+        username != UsernamePolicy.normalize(currentUsername);
 
-    if (username.length < 3 || username.contains('@')) {
+    if (!UsernamePolicy.isValid(username)) {
       setState(() => _usernameError = t.errorUsernameMinLength);
       return;
     }
 
     setState(() => _saving = true);
     try {
-      final taken = await FirebaseFirestore.instance
-          .collection(UsersPublicSync.collection)
-          .where('username', isEqualTo: username)
-          .limit(1)
-          .get();
-
-      if (taken.docs.isNotEmpty && taken.docs.first.id != uid) {
-        if (mounted) {
-          setState(() {
-            _usernameError = t.errorUsernameAlreadyUsed;
-            _saving = false;
-          });
-        }
-        return;
+      if (usernameChanged) {
+        username = await _updateUsername(username);
       }
 
       String? avatarUrl = currentAvatarUrl;
@@ -314,13 +316,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       };
 
       final updateMap = {
-        'username': username,
         'displayName': resolvedDisplay,
         'avatarUrl': avatarUrl,
         'bio': bio,
         'location': location,
         'website': website,
         'socialLinks': socialLinks,
+        'updatedAt': FieldValue.serverTimestamp(),
       };
 
       await FirebaseFirestore.instance
@@ -352,6 +354,18 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(t.profileUpdated)));
       context.pop();
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final statusCode = e.response?.statusCode;
+      if (statusCode == 409) {
+        setState(() => _usernameError = t.errorUsernameAlreadyUsed);
+      } else if (statusCode == 400) {
+        setState(() => _usernameError = t.errorUsernameMinLength);
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text(t.errorSomethingWentWrong)),
+        );
+      }
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(
@@ -361,5 +375,31 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<String> _updateUsername(String username) async {
+    final authUser = FirebaseAuth.instance.currentUser;
+    final idToken = await authUser?.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      throw StateError('Missing auth token.');
+    }
+
+    final appCheckToken = await FirebaseAppCheck.instance.getToken();
+    final response = await Dio().post<Map<String, dynamic>>(
+      _updateUsernameUrl,
+      data: {'username': username},
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $idToken',
+          'Content-Type': 'application/json',
+          if (appCheckToken != null && appCheckToken.isNotEmpty)
+            'X-Firebase-AppCheck': appCheckToken,
+        },
+      ),
+    );
+
+    return UsernamePolicy.normalize(
+      response.data?['username']?.toString() ?? username,
+    );
   }
 }

@@ -32,6 +32,7 @@ class ChatRoom {
     this.lastMessage,
     this.lastMessageTime,
     this.isHouseholdRoom = false,
+    this.unreadCounts = const {},
   });
 
   final String id;
@@ -40,4 +41,5 @@ class ChatRoom {
   final String? lastMessage;
   final DateTime? lastMessageTime;
   final bool isHouseholdRoom;
+  final Map<String, int> unreadCounts;
 }

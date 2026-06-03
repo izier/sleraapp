@@ -2,8 +2,13 @@ const {onRequest} = require("firebase-functions/v2/https");
 const {
   onDocumentCreated,
   onDocumentDeleted,
+  onDocumentWritten,
 } = require("firebase-functions/v2/firestore");
-const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {
+  getFirestore,
+  FieldPath,
+  FieldValue,
+} = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
 const {initializeApp} = require("firebase-admin/app");
 const logger = require("firebase-functions/logger");
@@ -19,6 +24,12 @@ const path = require("path");
 const os = require("os");
 
 const {YoutubeTranscript} = require("youtube-transcript");
+const {
+  dayId: priceDayId,
+  moderatePriceContribution,
+  nextPriceAggregate,
+  normalizePriceContribution,
+} = require("./price_intelligence");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
@@ -1036,6 +1047,10 @@ const NOTIFICATION_TYPE = {
 const USERNAME_LOOKUP_REGION = "asia-southeast2";
 const AI_CREDIT_REGION = "asia-southeast2";
 const HOUSEHOLD_REGION = "asia-southeast2";
+const RECIPE_IMPORT_REGION = "asia-southeast2";
+const VARIATION_REGION = "asia-southeast2";
+const SOURCE_IMPORT_AUTHOR_ID = "external_source";
+const BUMBU_VARIATION_AUTHOR_ID = "bumbu_ai";
 
 const AI_TIERS = {
   free: {
@@ -1082,6 +1097,22 @@ function safeString(value, maxSize = 200) {
 }
 
 /**
+ * @param {*} value Raw username.
+ * @return {string}
+ */
+function normalizeUsername(value) {
+  return safeString(value, 50).toLowerCase();
+}
+
+/**
+ * @param {string} username Normalized username.
+ * @return {boolean}
+ */
+function validUsername(username) {
+  return /^[a-z0-9._]{3,50}$/.test(username);
+}
+
+/**
  * @param {*} value Raw value.
  * @return {string}
  */
@@ -1090,6 +1121,424 @@ function normalizedIdPart(value) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "");
+}
+
+/**
+ * @param {*} value Raw tag/search value.
+ * @return {string}
+ */
+function recipeSlug(value) {
+  return safeString(value, 120)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * @param {string} text Searchable text.
+ * @param {number=} maxTokens Token cap.
+ * @return {Array<string>}
+ */
+function recipeTokensForText(text, maxTokens = 80) {
+  const normalized = safeString(text, 10000)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  if (!normalized) return [];
+
+  const tokens = new Set();
+  for (const word of normalized.split(/\s+/)) {
+    if (word.length < 2) continue;
+    tokens.add(word);
+
+    if (word.length >= 4) {
+      const prefixLimit = Math.min(word.length, 12);
+      for (let end = 3; end <= prefixLimit; end++) {
+        tokens.add(word.substring(0, end));
+      }
+    }
+
+    if (tokens.size >= maxTokens) break;
+  }
+
+  return Array.from(tokens).slice(0, maxTokens);
+}
+
+/**
+ * @param {Object} data Recipe document data.
+ * @return {string}
+ */
+function normalizedRecipeVisibility(data) {
+  if (["public", "private", "draft"].includes(data.visibility)) {
+    return data.visibility;
+  }
+  return data.sourceType === "imported" ? "private" : "public";
+}
+
+/**
+ * @param {Object} data Recipe document data.
+ * @return {Object}
+ */
+function recipeSearchIndexFields(data) {
+  const tags = Array.isArray(data.tags) ? data.tags.map(String) : [];
+  const hardware = Array.isArray(data.hardware) ?
+    data.hardware.map(String) :
+    [];
+  const ingredients = Array.isArray(data.ingredients) ?
+    data.ingredients.map((ingredient) => safeString(ingredient.name, 160)) :
+    [];
+  const searchableText = [
+    data.title,
+    data.description,
+    data.sourceAuthor,
+    data.originRegion,
+    data.originalLanguage,
+    ...tags,
+    ...hardware,
+    ...ingredients,
+  ].filter(Boolean).join(" ");
+
+  return {
+    titleLower: safeString(data.title, 240).toLowerCase(),
+    searchTokens: recipeTokensForText(searchableText, 120),
+    tagSlugs: Array.from(new Set(tags.map(recipeSlug))).filter(Boolean)
+        .slice(0, 40),
+    hardwareSlugs: Array.from(new Set(hardware.map(recipeSlug)))
+        .filter(Boolean)
+        .slice(0, 40),
+    language: safeString(data.originalLanguage || "en", 20).toLowerCase(),
+    visibility: normalizedRecipeVisibility(data),
+  };
+}
+
+/**
+ * @param {*} value Raw value.
+ * @param {number=} fallback Fallback number.
+ * @return {number}
+ */
+function safeNumber(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * @param {*} value Raw value.
+ * @param {number} min Minimum value.
+ * @param {number} max Maximum value.
+ * @param {number=} fallback Fallback integer.
+ * @return {number}
+ */
+function clampedInt(value, min, max, fallback = min) {
+  const parsed = Math.trunc(safeNumber(value, fallback));
+  return Math.min(Math.max(parsed, min), max);
+}
+
+/**
+ * @param {*} value Raw URL.
+ * @param {number=} maxSize Max URL length.
+ * @return {string|null}
+ */
+function safeHttpUrl(value, maxSize = 1500) {
+  const text = safeString(value, maxSize);
+  if (!text) return null;
+  try {
+    const url = new URL(text);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.toString();
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * @param {*} value Raw list.
+ * @param {number} maxItems Item cap.
+ * @param {number} maxSize String cap.
+ * @return {Array<string>}
+ */
+function cleanStringList(value, maxItems, maxSize) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const seen = new Set();
+  for (const item of value) {
+    const text = safeString(item, maxSize);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(text);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+/**
+ * @param {*} value Raw list.
+ * @param {number} maxItems Item cap.
+ * @return {Array<string>}
+ */
+function cleanHttpUrlList(value, maxItems) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const seen = new Set();
+  for (const item of value) {
+    const url = safeHttpUrl(item);
+    if (!url) continue;
+    const key = url.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(url);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+/**
+ * @param {*} value Raw ingredients.
+ * @return {Array<Object>}
+ */
+function cleanRecipeIngredients(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const name = safeString(item.name, 160);
+    if (!name) continue;
+    const unit = safeString(item.unit, 40);
+    const quantity = safeNumber(item.quantity, 0);
+    const displayName = safeString(
+        item.displayName || `${quantity || ""} ${unit} ${name}`.trim(),
+        220,
+    );
+    result.push({
+      id: safeString(item.id, 120) || `ingredient_${result.length}`,
+      name,
+      displayName: displayName || name,
+      quantity,
+      unit,
+      note: safeString(item.note, 500) || null,
+      ingredientId: safeString(item.ingredientId, 160) || null,
+    });
+    if (result.length >= 120) break;
+  }
+  return result;
+}
+
+/**
+ * @param {*} value Raw steps.
+ * @return {Array<Object>}
+ */
+function cleanRecipeSteps(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const instruction = safeString(item.instruction, 2000);
+    if (!instruction) continue;
+    const rawTimers = Array.isArray(item.timers) ? item.timers : [];
+    const timers = rawTimers
+        .map((timer) => clampedInt(timer, 0, 86400, 0))
+        .filter((timer) => timer > 0)
+        .slice(0, 20);
+    const videoUrl = safeHttpUrl(item.videoUrl);
+    const timestamp = clampedInt(item.videoTimestamp, 0, 86400, 0);
+    result.push({
+      index: result.length,
+      instruction,
+      timers,
+      imageUrls: cleanHttpUrlList(item.imageUrls, 12),
+      videoUrl,
+      videoTimestamp: timestamp > 0 ? timestamp : null,
+    });
+    if (result.length >= 100) break;
+  }
+  return result;
+}
+
+/**
+ * @param {*} raw Raw recipe payload from the client preview.
+ * @return {Object}
+ */
+function cleanParsedRecipeImport(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const sourceUrl = safeHttpUrl(source.sourceUrl);
+  if (!sourceUrl) return {recipe: null, error: "invalid_source_url"};
+
+  const ingredients = cleanRecipeIngredients(source.ingredients);
+  const steps = cleanRecipeSteps(source.steps);
+  if (ingredients.length === 0 || steps.length === 0) {
+    return {recipe: null, error: "recipe_content_missing"};
+  }
+
+  const title = safeString(source.title, 300);
+  if (!title) return {recipe: null, error: "title_missing"};
+
+  const imageUrls = cleanHttpUrlList(source.imageUrls, 30);
+  const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
+    (imageUrls.length > 0 ? imageUrls[0] : null);
+  const remainingImageUrls = mainImageUrl ?
+    imageUrls.filter((url) => url !== mainImageUrl) :
+    imageUrls;
+
+  const recipe = {
+    title,
+    description: safeString(source.description, 3000),
+    ingredients,
+    steps,
+    authorId: SOURCE_IMPORT_AUTHOR_ID,
+    createdAt: FieldValue.serverTimestamp(),
+    servings: clampedInt(source.servings, 1, 100, 1),
+    sourceType: "imported",
+    sourceUrl,
+    sourceAuthor: safeString(source.sourceAuthor, 300) || null,
+    originalLanguage: safeString(source.originalLanguage, 100) || "en",
+    tags: cleanStringList(source.tags, 30, 50).map((tag) => tag.toLowerCase()),
+    imageUrls: remainingImageUrls.slice(0, 29),
+    videoUrl: safeHttpUrl(source.videoUrl),
+    mainImageUrl,
+    thumbnailUrl: safeHttpUrl(source.thumbnailUrl),
+    notes: safeString(source.notes, 3000) || null,
+    portionSize: safeString(source.portionSize, 100) || null,
+    hardware: cleanStringList(source.hardware, 30, 80),
+    originRegion: safeString(source.originRegion, 200) || null,
+    translations: source.translations && typeof source.translations === "object" ?
+      source.translations :
+      {},
+    variations: {},
+    visibility: "public",
+  };
+
+  Object.assign(recipe, recipeSearchIndexFields(recipe));
+  return {recipe, error: null};
+}
+
+const RELATIONSHIP_GRADES = new Set([
+  "template_variation",
+  "custom_variation",
+  "major_adaptation",
+  "new_recipe_candidate",
+]);
+
+/**
+ * @param {*} value Raw relationship grade.
+ * @param {string} variationKind Sanitized requested variation kind.
+ * @return {string}
+ */
+function normalizedRelationshipGrade(value, variationKind) {
+  const normalized = safeString(value, 80)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+  if (RELATIONSHIP_GRADES.has(normalized)) return normalized;
+  return variationKind === "template" ?
+    "template_variation" :
+    "custom_variation";
+}
+
+/**
+ * @param {string} grade Normalized relationship grade.
+ * @return {string}
+ */
+function defaultRelationshipReason(grade) {
+  if (grade === "new_recipe_candidate") {
+    return "The generated result is better treated as an inspired recipe.";
+  }
+  if (grade === "major_adaptation") {
+    return "The generated result changes a major part of the recipe.";
+  }
+  return "The generated result remains connected to the parent recipe.";
+}
+
+/**
+ * @param {*} raw Raw variation payload from the client AI preview.
+ * @param {Object} parent Parent public recipe document data.
+ * @param {Object} meta Sanitized variation metadata.
+ * @return {Object}
+ */
+function cleanPublicVariationRecipe(raw, parent, meta) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const relationshipGrade = normalizedRelationshipGrade(
+      source.relationshipGrade,
+      meta.variationKind,
+  );
+  const relationshipReason = safeString(source.relationshipReason, 500) ||
+    defaultRelationshipReason(relationshipGrade);
+  const inspiredRecipe = relationshipGrade === "new_recipe_candidate";
+
+  const ingredients = cleanRecipeIngredients(source.ingredients);
+  const steps = cleanRecipeSteps(source.steps);
+  if (ingredients.length === 0 || steps.length === 0) {
+    return {recipe: null, error: "recipe_content_missing"};
+  }
+
+  const title = safeString(source.title, 300);
+  if (!title) return {recipe: null, error: "title_missing"};
+
+  const sourceImageUrls = cleanHttpUrlList(source.imageUrls, 30);
+  const parentImageUrls = cleanHttpUrlList(parent.imageUrls, 30);
+  const imageUrls = sourceImageUrls.length > 0 ? sourceImageUrls : parentImageUrls;
+  const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
+    safeHttpUrl(parent.mainImageUrl) ||
+    (imageUrls.length > 0 ? imageUrls[0] : null);
+  const remainingImageUrls = mainImageUrl ?
+    imageUrls.filter((url) => url !== mainImageUrl) :
+    imageUrls;
+
+  const recipe = {
+    title,
+    description: safeString(source.description, 3000) ||
+      safeString(parent.description, 3000),
+    ingredients,
+    steps,
+    authorId: BUMBU_VARIATION_AUTHOR_ID,
+    createdAt: FieldValue.serverTimestamp(),
+    servings: clampedInt(source.servings, 1, 100, parent.servings || 1),
+    sourceType: inspiredRecipe ? "manual" : "variation",
+    sourceUrl: safeHttpUrl(source.sourceUrl) || safeHttpUrl(parent.sourceUrl),
+    sourceAuthor: "BUMBU",
+    originalLanguage: safeString(
+        source.originalLanguage || parent.originalLanguage || "en",
+        100,
+    ),
+    tags: cleanStringList(source.tags, 30, 50).map((tag) => tag.toLowerCase()),
+    imageUrls: remainingImageUrls.slice(0, 29),
+    videoUrl: safeHttpUrl(source.videoUrl) || safeHttpUrl(parent.videoUrl),
+    mainImageUrl,
+    thumbnailUrl: safeHttpUrl(source.thumbnailUrl) ||
+      safeHttpUrl(parent.thumbnailUrl),
+    notes: safeString(source.notes, 3000) || null,
+    portionSize: safeString(source.portionSize, 100) ||
+      safeString(parent.portionSize, 100) ||
+      null,
+    hardware: cleanStringList(source.hardware, 30, 80),
+    originRegion: safeString(source.originRegion || parent.originRegion, 200) ||
+      null,
+    translations: {},
+    variations: {},
+    visibility: "public",
+    parentRecipeId: inspiredRecipe ? null : meta.parentRecipeId,
+    variationKind: inspiredRecipe ? null : meta.variationKind,
+    goalKey: inspiredRecipe ? null : meta.goalKey,
+    generatedGoalSummary: meta.goal,
+    relationshipGrade,
+    relationshipReason,
+    inspiredByRecipeId: inspiredRecipe ? meta.parentRecipeId : null,
+    inspiredByVariationRequest: inspiredRecipe ? meta.goal : null,
+  };
+
+  Object.assign(recipe, recipeSearchIndexFields(recipe));
+  return {recipe, error: null};
+}
+
+/**
+ * @param {string} parentRecipeId Parent recipe id.
+ * @param {string} goalKey Sanitized goal key.
+ * @return {string}
+ */
+function templateVariationDocId(parentRecipeId, goalKey) {
+  return `${normalizedIdPart(parentRecipeId)}_var_${normalizedIdPart(goalKey)}`;
 }
 
 /**
@@ -1263,29 +1712,118 @@ exports.resolveusername = onRequest(
         return res.status(405).json({error: "method-not-allowed"});
       }
 
-      const username = safeString(req.body && req.body.username, 50)
-          .toLowerCase();
+      const username = normalizeUsername(req.body && req.body.username);
 
-      if (!username || username.includes("@") || username.length < 3) {
+      if (!validUsername(username)) {
         return res.status(400).json({error: "invalid-username"});
       }
 
-      const snapshot = await db
-          .collection("users")
-          .where("username", "==", username)
-          .limit(1)
-          .get();
+      const reservationDoc = await db.collection("usernames").doc(username).get();
+      const reservation = reservationDoc.data() || {};
+      const userId = safeString(reservation.userId, 128);
 
-      if (snapshot.empty) {
+      if (!reservationDoc.exists || !userId) {
         return res.status(404).json({error: "username-not-found"});
       }
 
-      const email = safeString(snapshot.docs[0].data().email, 320);
+      const userDoc = await db.collection("users").doc(userId).get();
+      const email = safeString((userDoc.data() || {}).email, 320);
       if (!email.includes("@")) {
         return res.status(404).json({error: "email-not-found"});
       }
 
       return res.status(200).json({email});
+    },
+);
+
+exports.updateusername = onRequest(
+    {
+      cors: true,
+      region: USERNAME_LOOKUP_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const username = normalizeUsername(req.body && req.body.username);
+      if (!validUsername(username)) {
+        return res.status(400).json({error: "invalid-username"});
+      }
+
+      const result = await db.runTransaction(async (transaction) => {
+        const userRef = db.collection("users").doc(decoded.uid);
+        const publicRef = db.collection("users_public").doc(decoded.uid);
+        const usernameRef = db.collection("usernames").doc(username);
+
+        const userSnapshot = await transaction.get(userRef);
+        const usernameSnapshot = await transaction.get(usernameRef);
+        if (!userSnapshot.exists) {
+          return {status: 404, body: {error: "user-not-found"}};
+        }
+
+        const userData = userSnapshot.data() || {};
+        const currentUsername = normalizeUsername(userData.username);
+
+        if (usernameSnapshot.exists) {
+          const ownerId = safeString(usernameSnapshot.data().userId, 128);
+          if (ownerId !== decoded.uid) {
+            return {status: 409, body: {error: "username-already-in-use"}};
+          }
+        }
+
+        if (currentUsername && currentUsername !== username) {
+          const currentUsernameRef = db.collection("usernames").doc(currentUsername);
+          const currentUsernameSnapshot = await transaction.get(currentUsernameRef);
+          const ownerId = currentUsernameSnapshot.exists ?
+            safeString(currentUsernameSnapshot.data().userId, 128) :
+            "";
+
+          if (ownerId === decoded.uid) {
+            transaction.delete(currentUsernameRef);
+          }
+        }
+
+        const now = FieldValue.serverTimestamp();
+        transaction.set(
+            usernameRef,
+            {
+              userId: decoded.uid,
+              createdAt: usernameSnapshot.exists ?
+                usernameSnapshot.data().createdAt || now :
+                now,
+              updatedAt: now,
+            },
+            {merge: true},
+        );
+        transaction.set(
+            userRef,
+            {
+              username,
+              updatedAt: now,
+            },
+            {merge: true},
+        );
+        transaction.set(
+            publicRef,
+            {
+              username,
+              displayName: safeString(userData.displayName, 100) || username,
+              updatedAt: now,
+            },
+            {merge: true},
+        );
+
+        return {status: 200, body: {username}};
+      });
+
+      return res.status(result.status).json(result.body);
     },
 );
 
@@ -1645,6 +2183,227 @@ exports.refundaicredit = onRequest(
     },
 );
 
+exports.importparsedrecipe = onRequest(
+    {
+      cors: true,
+      region: RECIPE_IMPORT_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const payload = req.body && (req.body.recipe || req.body);
+      const cleaned = cleanParsedRecipeImport(payload);
+      if (cleaned.error || !cleaned.recipe) {
+        return res.status(400).json({error: cleaned.error || "invalid_recipe"});
+      }
+
+      try {
+        const existing = await db
+            .collection("recipes")
+            .where("sourceUrl", "==", cleaned.recipe.sourceUrl)
+            .where("visibility", "==", "public")
+            .limit(1)
+            .get();
+        if (!existing.empty) {
+          return res.status(200).json({recipeId: existing.docs[0].id});
+        }
+
+        const doc = db.collection("recipes").doc();
+        await doc.set({
+          id: doc.id,
+          ...cleaned.recipe,
+        });
+
+        return res.status(200).json({recipeId: doc.id});
+      } catch (error) {
+        logger.error("Parsed recipe import failed", {
+          message: error.message,
+          userId: decoded.uid,
+          sourceUrl: cleaned.recipe.sourceUrl,
+        });
+        return res.status(500).json({error: "internal"});
+      }
+    },
+);
+
+exports.publishpublicvariation = onRequest(
+    {
+      cors: true,
+      region: VARIATION_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const body = req.body || {};
+      const parentRecipeId = safeString(body.parentRecipeId, 160);
+      const requestedKind = safeString(body.variationKind, 40).toLowerCase();
+      const variationKind = requestedKind === "template" ?
+        "template" :
+        "custom";
+      const goal = safeString(body.goal, 300);
+      const goalKey = normalizedIdPart(body.goalKey || goal || "custom");
+      if (!parentRecipeId || !goal || !goalKey) {
+        return res.status(400).json({error: "invalid_variation_request"});
+      }
+
+      try {
+        const parentRef = db.collection("recipes").doc(parentRecipeId);
+        const parentDoc = await parentRef.get();
+        const parent = parentDoc.data() || {};
+        if (!parentDoc.exists || parent.visibility !== "public") {
+          return res.status(404).json({error: "parent_not_found"});
+        }
+        if (parent.sourceType === "variation") {
+          return res.status(400).json({error: "nested_variation"});
+        }
+
+        const cleaned = cleanPublicVariationRecipe(body.recipe, parent, {
+          parentRecipeId,
+          variationKind,
+          goalKey,
+          goal,
+        });
+        if (cleaned.error || !cleaned.recipe) {
+          return res.status(400).json({
+            error: cleaned.error || "invalid_variation",
+          });
+        }
+
+        const recipes = db.collection("recipes");
+        const publishedAs = cleaned.recipe.sourceType === "manual" ?
+          "inspired_recipe" :
+          "variation";
+        const usesTemplateSlot = publishedAs === "variation" &&
+          variationKind === "template";
+        const docRef = usesTemplateSlot ?
+          recipes.doc(templateVariationDocId(parentRecipeId, goalKey)) :
+          recipes.doc();
+
+        const result = await db.runTransaction(async (transaction) => {
+          const existingDoc = await transaction.get(docRef);
+          if (existingDoc.exists) {
+            const existing = existingDoc.data() || {};
+            return {
+              recipeId: docRef.id,
+              reusedExisting: true,
+              publishedAs: "variation",
+              relationshipGrade: existing.relationshipGrade ||
+                cleaned.recipe.relationshipGrade,
+            };
+          }
+
+          transaction.set(docRef, {
+            id: docRef.id,
+            ...cleaned.recipe,
+          });
+          transaction.set(
+              db.collection("recipe_variation_audits").doc(docRef.id),
+              {
+                recipeId: docRef.id,
+                parentRecipeId,
+                requesterUserId: decoded.uid,
+                variationKind,
+                goalKey,
+                goal,
+                publishedAs,
+                relationshipGrade: cleaned.recipe.relationshipGrade,
+                relationshipReason: cleaned.recipe.relationshipReason,
+                createdAt: FieldValue.serverTimestamp(),
+              },
+              {merge: false},
+          );
+          return {
+            recipeId: docRef.id,
+            reusedExisting: false,
+            publishedAs,
+            relationshipGrade: cleaned.recipe.relationshipGrade,
+          };
+        });
+
+        return res.status(200).json(result);
+      } catch (error) {
+        logger.error("Public variation publish failed", {
+          message: error.message,
+          userId: decoded.uid,
+          parentRecipeId,
+          goalKey,
+        });
+        return res.status(500).json({error: "internal"});
+      }
+    },
+);
+
+exports.backfillrecipesearchindex = onRequest(async (req, res) => {
+  try {
+    const decoded = await verifyRequestUser(req);
+    if (!decoded) {
+      return res.status(401).json({updated: 0, reason: "unauthenticated"});
+    }
+
+    if (decoded.admin !== true) {
+      return res.status(403).json({updated: 0, reason: "forbidden"});
+    }
+
+    const limit = Math.min(
+        Math.max(Number(req.query.limit || 200), 1),
+        400,
+    );
+    const after = safeString(req.query.after, 200);
+    let query = db
+        .collection("recipes")
+        .orderBy(FieldPath.documentId())
+        .limit(limit);
+
+    if (after) {
+      query = query.startAfter(after);
+    }
+
+    const snapshot = await query.get();
+    if (snapshot.empty) {
+      return res.status(200).json({updated: 0, done: true});
+    }
+
+    const batch = db.batch();
+    let updated = 0;
+    let nextAfter = "";
+
+    snapshot.docs.forEach((doc) => {
+      const data = doc.data() || {};
+      batch.set(doc.ref, recipeSearchIndexFields(data), {merge: true});
+      updated++;
+      nextAfter = doc.id;
+    });
+
+    await batch.commit();
+    return res.status(200).json({
+      updated,
+      done: snapshot.size < limit,
+      nextAfter,
+    });
+  } catch (error) {
+    logger.error("Recipe search index backfill failed", {
+      message: error.message,
+    });
+    return res.status(500).json({updated: 0, reason: "internal"});
+  }
+});
+
 exports.onFollowCreated = onDocumentCreated(
     "follows/{followId}",
     async (event) => {
@@ -1773,57 +2532,198 @@ exports.onIngredientPriceContributionCreated = onDocumentCreated(
       const data = event.data && event.data.data();
       if (!data) return;
 
-      const ingredientId = normalizedIdPart(data.ingredientId);
-      const ingredient = safeString(data.ingredient, 160);
-      const region = safeString(data.region, 80) || "Indonesia";
-      const city = safeString(data.city, 80);
-      const unit = safeString(data.unit, 40) || "pcs";
-      const currency = safeString(data.currency, 10) || "IDR";
-      const price = Number(data.price);
+      const contribution = normalizePriceContribution(data);
+      const contributionRef = event.data.ref;
+      const dailyRef = db.collection("price_contribution_user_daily").doc(
+          [
+            contribution.userId,
+            priceDayId(new Date()),
+          ].filter(Boolean).join("_"),
+      );
+      const fingerprintRef = db
+          .collection("price_contribution_fingerprints")
+          .doc(contribution.fingerprint || event.params.contributionId);
+      const indexTargets = contribution.indexTargets || [];
+      const indexRefs = indexTargets.map((target) =>
+        db.collection("ingredient_price_index").doc(target.id),
+      );
+      const legacyDocId = ingredientPriceDocId({
+        ingredientId: contribution.ingredientId,
+        region: contribution.region,
+        city: contribution.city,
+      });
+      const legacyRef = db.collection("ingredient_prices").doc(legacyDocId);
 
-      if (!ingredientId || !ingredient || !Number.isFinite(price) ||
-        price <= 0) {
-        return;
-      }
+      const result = await db.runTransaction(async (transaction) => {
+        const dailySnapshot = await transaction.get(dailyRef);
+        const fingerprintSnapshot = await transaction.get(fingerprintRef);
+        const indexSnapshots = [];
+        for (const ref of indexRefs) {
+          indexSnapshots.push(await transaction.get(ref));
+        }
+        const legacySnapshot = await transaction.get(legacyRef);
 
-      const docId = ingredientPriceDocId({ingredientId, region, city});
-      if (!docId) return;
+        const existingForModeration = indexSnapshots
+            .filter((snapshot) => snapshot.exists)
+            .map((snapshot) => snapshot.data() || {})
+            .sort((a, b) =>
+              Number(b.sampleCount || 0) - Number(a.sampleCount || 0),
+            )[0] || null;
+        const daily = dailySnapshot.exists ? dailySnapshot.data() || {} : {};
+        const decision = moderatePriceContribution(contribution, {
+          dailyCount: Number(daily.count || 0),
+          duplicate: fingerprintSnapshot.exists,
+          existingIndex: existingForModeration,
+        });
 
-      const ref = db.collection("ingredient_prices").doc(docId);
-
-      await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(ref);
-        const current = snapshot.exists ? snapshot.data() : {};
-        const sampleCount = Number(current.sampleCount || 0);
-        const currentPrice = Number(current.price || 0);
-        const nextSampleCount = sampleCount + 1;
-        const nextPrice =
-          ((currentPrice * sampleCount) + price) / nextSampleCount;
-
-        transaction.set(ref, {
-          ingredientId,
-          ingredient,
-          region,
-          city,
-          price: nextPrice,
-          unit,
-          currency,
-          sampleCount: nextSampleCount,
+        transaction.set(contributionRef, {
+          status: decision.status,
+          moderationReason: decision.reason,
+          normalizedPrice: contribution.price,
+          normalizedUnit: contribution.unit,
+          regionKey: contribution.regionKey,
+          cityKey: contribution.cityKey,
+          storeType: contribution.storeType,
+          fingerprint: contribution.fingerprint,
+          indexDocIds: contribution.indexDocIds,
+          reviewedAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         }, {merge: true});
+
+        if (decision.reason !== "invalid_payload") {
+          transaction.set(dailyRef, {
+            userId: contribution.userId,
+            dayId: contribution.dayId,
+            count: FieldValue.increment(1),
+            updatedAt: FieldValue.serverTimestamp(),
+          }, {merge: true});
+        }
+
+        if (
+          decision.reason !== "invalid_payload" &&
+          decision.reason !== "duplicate_submission"
+        ) {
+          transaction.set(fingerprintRef, {
+            contributionId: event.params.contributionId,
+            userId: contribution.userId,
+            ingredientId: contribution.ingredientId,
+            createdAt: FieldValue.serverTimestamp(),
+          }, {merge: false});
+        }
+
+        if (!decision.indexable) {
+          return decision;
+        }
+
+        for (let i = 0; i < indexRefs.length; i++) {
+          const current = indexSnapshots[i].exists ?
+            indexSnapshots[i].data() || {} :
+            {};
+          const aggregate = nextPriceAggregate(
+              current,
+              contribution,
+              indexTargets[i],
+          );
+          const payload = {
+            ...aggregate,
+            updatedAt: FieldValue.serverTimestamp(),
+            lastContributionId: event.params.contributionId,
+          };
+          transaction.set(indexRefs[i], payload, {merge: true});
+        }
+
+        if (indexRefs.length > 0) {
+          const legacyCurrent = legacySnapshot.exists ?
+            legacySnapshot.data() || {} :
+            {};
+          const legacyAggregate = nextPriceAggregate(
+              legacyCurrent,
+              contribution,
+              {
+                includeCity: Boolean(contribution.cityKey),
+                includeStoreType: false,
+              },
+          );
+          transaction.set(legacyRef, {
+            ...legacyAggregate,
+            updatedAt: FieldValue.serverTimestamp(),
+            lastContributionId: event.params.contributionId,
+            // Keep the previous recipe cost cache shape available.
+            price: legacyAggregate.averagePrice,
+          }, {merge: true});
+        }
+
+        return decision;
       });
 
-      await createPendingRewardEvent({
-        userId: safeString(data.userId, 128),
-        type: "ingredient_price",
-        sourceId: event.params.contributionId,
-        points: 10,
-        metadata: {
-          ingredientId,
-          region,
-          city,
-        },
-      });
+      if (result.status === "accepted") {
+        await createPendingRewardEvent({
+          userId: contribution.userId,
+          type: "ingredient_price",
+          sourceId: event.params.contributionId,
+          points: 10,
+          metadata: {
+            ingredientId: contribution.ingredientId,
+            region: contribution.region,
+            city: contribution.city,
+            storeType: contribution.storeType,
+          },
+        });
+      }
+    },
+);
+
+/**
+ * @param {string} recipeId Recipe document id.
+ * @return {Promise<void>}
+ */
+async function updateRecipeRatingAggregate(recipeId) {
+  const safeRecipeId = safeString(recipeId, 180);
+  if (!safeRecipeId) return;
+
+  const ratings = await db
+      .collection("recipe_ratings")
+      .where("recipeId", "==", safeRecipeId)
+      .get();
+
+  let ratingTotal = 0;
+  ratings.docs.forEach((doc) => {
+    const rating = Number((doc.data() || {}).rating || 0);
+    if (Number.isFinite(rating)) {
+      ratingTotal += rating;
+    }
+  });
+
+  const ratingCount = ratings.size;
+  const ratingAverage = ratingCount > 0 ? ratingTotal / ratingCount : 0;
+
+  await db.collection("recipes").doc(safeRecipeId).set({
+    ratingAverage,
+    ratingCount,
+    ratingTotal,
+  }, {merge: true});
+}
+
+exports.onRecipeRatingWritten = onDocumentWritten(
+    "recipe_ratings/{ratingId}",
+    async (event) => {
+      if (!event.data) return;
+
+      const before = event.data.before.exists ?
+        event.data.before.data() :
+        null;
+      const after = event.data.after.exists ?
+        event.data.after.data() :
+        null;
+
+      const recipeIds = new Set([
+        before && before.recipeId,
+        after && after.recipeId,
+      ].map((id) => safeString(id, 180)).filter(Boolean));
+
+      await Promise.all(
+          Array.from(recipeIds).map(updateRecipeRatingAggregate),
+      );
     },
 );
 
@@ -1834,7 +2734,6 @@ exports.onRecipeLikeCreated = onDocumentCreated("recipes/{recipeId}/likes/{userI
 
   await recipeRef.update({
     likesCount: FieldValue.increment(1),
-    [`likes.${userId}`]: true,
   });
 
   // Notify author
@@ -1866,43 +2765,38 @@ exports.onRecipeLikeCreated = onDocumentCreated("recipes/{recipeId}/likes/{userI
 });
 
 exports.onRecipeLikeDeleted = onDocumentDeleted("recipes/{recipeId}/likes/{userId}", async (event) => {
-  const {recipeId, userId} = event.params;
+  const {recipeId} = event.params;
   await db.collection("recipes").doc(recipeId).update({
     likesCount: FieldValue.increment(-1),
-    [`likes.${userId}`]: FieldValue.delete(),
   });
 });
 
 // SAVES
 exports.onRecipeSaveCreated = onDocumentCreated("users/{userId}/saved_recipes/{recipeId}", async (event) => {
-  const {recipeId, userId} = event.params;
+  const {recipeId} = event.params;
   await db.collection("recipes").doc(recipeId).update({
-    [`saves.${userId}`]: true,
     savesCount: FieldValue.increment(1),
   });
 });
 
 exports.onRecipeSaveDeleted = onDocumentDeleted("users/{userId}/saved_recipes/{recipeId}", async (event) => {
-  const {recipeId, userId} = event.params;
+  const {recipeId} = event.params;
   await db.collection("recipes").doc(recipeId).update({
-    [`saves.${userId}`]: FieldValue.delete(),
     savesCount: FieldValue.increment(-1),
   });
 });
 
 // PLANS
 exports.onRecipePlanCreated = onDocumentCreated("users/{userId}/cooking_plans/{recipeId}", async (event) => {
-  const {recipeId, userId} = event.params;
+  const {recipeId} = event.params;
   await db.collection("recipes").doc(recipeId).update({
-    [`plans.${userId}`]: true,
     plansCount: FieldValue.increment(1),
   });
 });
 
 exports.onRecipePlanDeleted = onDocumentDeleted("users/{userId}/cooking_plans/{recipeId}", async (event) => {
-  const {recipeId, userId} = event.params;
+  const {recipeId} = event.params;
   await db.collection("recipes").doc(recipeId).update({
-    [`plans.${userId}`]: FieldValue.delete(),
     plansCount: FieldValue.increment(-1),
   });
 });

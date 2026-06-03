@@ -18,11 +18,40 @@ import '../../../../core/utils/logger.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../domain/entities/app_user.dart';
+import '../../domain/services/username_policy.dart';
 
 final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
       return AuthNotifier(ref);
     });
+
+class _EmailRegistrationBootstrap {
+  _EmailRegistrationBootstrap._();
+
+  static Completer<void>? _pending;
+
+  static void begin() {
+    _pending = Completer<void>();
+  }
+
+  static void complete() {
+    final pending = _pending;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
+    _pending = null;
+  }
+
+  static Future<void> waitIfPending() async {
+    final pending = _pending;
+    if (pending == null) return;
+    try {
+      await pending.future.timeout(const Duration(seconds: 8));
+    } catch (_) {
+      _pending = null;
+    }
+  }
+}
 
 class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   AuthNotifier(this._ref) : super(const AsyncLoading()) {
@@ -61,9 +90,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         final docRef = _firestore.collection('users').doc(user.uid);
 
         // Initial setup and ensuring doc exists
-        final doc = await docRef.get();
+        var doc = await docRef.get();
         if (!doc.exists) {
-          await _createInitialUserDocument(user);
+          await _EmailRegistrationBootstrap.waitIfPending();
+          doc = await docRef.get();
+          if (!doc.exists) {
+            await _createInitialUserDocument(user);
+          }
         }
 
         _userDocSubscription = docRef.snapshots().listen(
@@ -129,13 +162,17 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   Future<Map<String, dynamic>> _createInitialUserDocument(User user) async {
     final doc = _firestore.collection('users').doc(user.uid);
     final email = user.email ?? '';
-    final fallbackUsername = email.contains('@')
+    final usernameSeed = email.contains('@')
         ? email.split('@').first
-        : 'user${user.uid.substring(0, 6)}';
+        : (user.displayName ?? 'user');
+    final fallbackUsername = UsernamePolicy.fallbackFromSeed(
+      seed: usernameSeed,
+      uid: user.uid,
+    );
 
     final payload = {
       'email': email,
-      'username': fallbackUsername.toLowerCase(),
+      'username': fallbackUsername,
       'displayName': user.displayName ?? fallbackUsername,
       'createdAt': FieldValue.serverTimestamp(),
       'dailyAiUsage': 0,
@@ -143,8 +180,31 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       'subscriptionTier': SubscriptionTier.free.id,
     };
 
-    await doc.set(payload);
-    return payload;
+    final reservationRef = _firestore
+        .collection('usernames')
+        .doc(fallbackUsername);
+
+    return _firestore.runTransaction((transaction) async {
+      final userSnapshot = await transaction.get(doc);
+      if (userSnapshot.exists) {
+        return userSnapshot.data() ?? payload;
+      }
+
+      final reservationSnapshot = await transaction.get(reservationRef);
+      final ownerId = reservationSnapshot.data()?['userId']?.toString();
+      if (reservationSnapshot.exists && ownerId != user.uid) {
+        throw const AuthException(AuthErrorType.usernameAlreadyInUse);
+      }
+
+      if (!reservationSnapshot.exists) {
+        transaction.set(reservationRef, {
+          'userId': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(doc, payload);
+      return payload;
+    });
   }
 
   Future<void> logout() async {
@@ -280,20 +340,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           );
         }
 
-        // 3.5 Delete shopping list associated with the household
-        // IMPORTANT: Must happen BEFORE deleting the household document due to rule dependencies
-        try {
-          await _firestore
-              .collection('shopping_lists')
-              .doc(householdId)
-              .delete();
-        } catch (e, st) {
-          Logger.error(
-            'Error deleting shopping list in household cleanup',
-            e,
-            st,
-          );
-        }
+        await _deleteShoppingListTree(householdId, 'household shopping list');
 
         // Delete household document itself
         try {
@@ -376,6 +423,26 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
       // 7. Delete Core Profile Docs
       try {
+        final userDoc = await _firestore.collection('users').doc(uid).get();
+        final localUsername = appUser?.username;
+        final username = UsernamePolicy.normalize(
+          localUsername != null && localUsername.isNotEmpty
+              ? localUsername
+              : userDoc.data()?['username']?.toString() ?? '',
+        );
+        if (UsernamePolicy.isValid(username)) {
+          final reservation = await _firestore
+              .collection('usernames')
+              .doc(username)
+              .get();
+          if (reservation.data()?['userId'] == uid) {
+            await reservation.reference.delete();
+          }
+        }
+      } catch (e, st) {
+        Logger.error('Error deleting username reservation in cleanup', e, st);
+      }
+      try {
         await _firestore.collection('users').doc(uid).delete();
       } catch (e, st) {
         Logger.error('Error deleting users doc in cleanup', e, st);
@@ -390,15 +457,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       } catch (e, st) {
         Logger.error('Error deleting preferences doc in cleanup', e, st);
       }
-      try {
-        await _firestore.collection('shopping_lists').doc(uid).delete();
-      } catch (e, st) {
-        Logger.error(
-          'Error deleting shopping_lists legacy doc in cleanup',
-          e,
-          st,
-        );
-      }
+      await _deleteShoppingListTree(uid, 'legacy shopping list');
+      await _deleteShoppingListTree('private_$uid', 'private shopping list');
 
       // Delete top-level pantry lines that query matches
       try {
@@ -429,6 +489,19 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       Logger.error('Account deletion error', e, st);
       state = AsyncError(e, st);
       rethrow;
+    }
+  }
+
+  Future<void> _deleteShoppingListTree(String householdId, String label) async {
+    try {
+      final listRef = _firestore.collection('shopping_lists').doc(householdId);
+      final items = await listRef.collection('items').get();
+      for (final doc in items.docs) {
+        await doc.reference.delete();
+      }
+      await listRef.delete();
+    } catch (e, st) {
+      Logger.error('Error deleting $label in cleanup', e, st);
     }
   }
 
@@ -609,6 +682,8 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
   }) async {
     state = const AsyncLoading();
     User? createdUser;
+    String? reservedUsername;
+    var bootstrapStarted = false;
     try {
       if (!email.contains('@')) {
         throw const AuthException(AuthErrorType.invalidEmail);
@@ -618,39 +693,29 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         throw const AuthException(AuthErrorType.weakPassword);
       }
 
-      final normalizedUsername = username.trim().toLowerCase();
-      if (normalizedUsername.length < 3 || normalizedUsername.contains('@')) {
+      final normalizedUsername = UsernamePolicy.normalize(username);
+      reservedUsername = normalizedUsername;
+      if (!UsernamePolicy.isValid(normalizedUsername)) {
         throw const AuthException(AuthErrorType.invalidCredential);
       }
+
+      _EmailRegistrationBootstrap.begin();
+      bootstrapStarted = true;
 
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
       createdUser = credential.user;
-      if (createdUser == null) {
+      final newUser = createdUser;
+      if (newUser == null) {
         throw const AuthException(AuthErrorType.unknown);
-      }
-
-      // Check username while authenticated so Firestore rules can allow the query.
-      final usernameTaken = await _firestore
-          .collection(UsersPublicSync.collection)
-          .where('username', isEqualTo: normalizedUsername)
-          .limit(1)
-          .get();
-      if (usernameTaken.docs.isNotEmpty) {
-        await createdUser.delete();
-        throw const AuthException(AuthErrorType.usernameAlreadyInUse);
       }
 
       final trimmedDisplay = displayName.trim();
       final resolvedDisplay = trimmedDisplay.isEmpty
           ? normalizedUsername
           : trimmedDisplay;
-      await createdUser.updateDisplayName(resolvedDisplay);
-
-      // Auto-send verification email
-      unawaited(createdUser.sendEmailVerification());
 
       final privateUser = {
         'email': email,
@@ -661,21 +726,63 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         'lastQuotaReset': FieldValue.serverTimestamp(),
         'subscriptionTier': SubscriptionTier.free.id,
       };
-      await _firestore
-          .collection('users')
-          .doc(createdUser.uid)
-          .set(privateUser);
-      await UsersPublicSync.mergeFromPrivateMap(createdUser.uid, privateUser);
+
+      final reservationRef = _firestore
+          .collection('usernames')
+          .doc(normalizedUsername);
+      final userRef = _firestore.collection('users').doc(newUser.uid);
+
+      await _firestore.runTransaction((transaction) async {
+        final reservationSnapshot = await transaction.get(reservationRef);
+        if (reservationSnapshot.exists) {
+          throw const AuthException(AuthErrorType.usernameAlreadyInUse);
+        }
+
+        transaction.set(reservationRef, {
+          'userId': newUser.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        transaction.set(userRef, privateUser);
+      });
+
+      await newUser.updateDisplayName(resolvedDisplay);
+
+      // Auto-send verification email
+      unawaited(newUser.sendEmailVerification());
+
+      await UsersPublicSync.mergeFromPrivateMap(newUser.uid, privateUser);
       state = const AsyncData(null);
     } on AuthException catch (e, st) {
+      await _deletePartialRegistration(createdUser, reservedUsername);
       state = AsyncError(e, st);
     } catch (e, st) {
       Logger.error('Auth register failed', e, st);
-      try {
-        await createdUser?.delete();
-      } catch (_) {}
+      await _deletePartialRegistration(createdUser, reservedUsername);
       state = AsyncError(_mapRegistrationError(e), st);
+    } finally {
+      if (bootstrapStarted) {
+        _EmailRegistrationBootstrap.complete();
+      }
     }
+  }
+
+  Future<void> _deletePartialRegistration(User? user, String? username) async {
+    if (user == null) return;
+
+    try {
+      await _firestore.collection('users').doc(user.uid).delete();
+    } catch (_) {}
+
+    if (username != null && username.isNotEmpty) {
+      try {
+        await _firestore.collection('usernames').doc(username).delete();
+      } catch (_) {}
+    }
+
+    try {
+      await user.delete();
+    } catch (_) {}
   }
 
   AuthException _mapRegistrationError(Object e) {
@@ -697,12 +804,16 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
   Future<String> _emailForIdentifier(String identifier) async {
     final value = identifier.trim();
     if (value.contains('@')) return value;
+    final username = UsernamePolicy.normalize(value);
+    if (!UsernamePolicy.isValid(username)) {
+      throw const AuthException(AuthErrorType.userNotFound);
+    }
 
     try {
       final appCheckToken = await FirebaseAppCheck.instance.getToken();
       final response = await Dio().post<Map<String, dynamic>>(
         _resolveUsernameUrl,
-        data: {'username': value.toLowerCase()},
+        data: {'username': username},
         options: Options(
           headers: {
             'Content-Type': 'application/json',

@@ -16,7 +16,22 @@ EXTRACTION LOGIC:
    - Normalize numeric values (remove currency symbols and thousands separators).
    - Ignore non-grocery noise if possible.
 
-FORMATTING: Return ONLY raw JSON.
+FORMATTING: Return ONLY raw JSON matching this schema. "price" is the line total, not unit price.
+{
+  "storeName": "string or null",
+  "total": float,
+  "currency": "ISO 4217",
+  "date": "YYYY-MM-DD or null",
+  "items": [
+    {
+      "name": "string",
+      "quantity": float,
+      "unit": "string",
+      "price": float,
+      "category": "Produce|Protein|Pantry|Dairy|Frozen|Beverages|Household|Other"
+    }
+  ]
+}
 
 {{role "user"}}
 Process this receipt image:

@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
@@ -16,9 +14,11 @@ import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../recipe/domain/entities/recipe.dart';
-import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../recipe/presentation/widgets/editor_list_items.dart';
 import '../../../recipe/presentation/widgets/editor_section_header.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../providers/recipe_parser_provider.dart';
 
@@ -76,6 +76,9 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
             data: (job) => job?.isBusy ?? false,
             orElse: () => false,
           ),
+          keyboardType: TextInputType.url,
+          maxLines: 1,
+          textInputAction: TextInputAction.go,
           onParsed: (input) {
             ref
                 .read(recipeParserControllerProvider.notifier)
@@ -88,9 +91,9 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
         const SizedBox(height: AppSpacing.md),
         state.when(
           data: (job) => _ImportStatus(job: job, t: t),
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: _StatusRow(text: 'Loading import status...'),
+          loading: () => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: _StatusRow(text: t.parsingInBackground),
           ),
           error: (err, _) => Text(
             err.toString(),
@@ -106,6 +109,8 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                   child: _ParsedRecipePreview(
                     recipe: job!.parsedRecipe!,
                     reusedExistingRecipe: job.reusedExistingRecipe,
+                    sourceJobId: job.id,
+                    nationalPriceEstimates: job.nationalPriceEstimates,
                   ),
                 )
               : const SizedBox.shrink(),
@@ -205,7 +210,9 @@ class _ImportStatus extends StatelessWidget {
       // Auto-open reused recipes
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Navigator.of(context).pop();
-        GoRouter.of(context).push(RouteNames.recipeDetailPath(job!.parsedRecipe!.id));
+        GoRouter.of(
+          context,
+        ).push(RouteNames.recipeDetailPath(job!.parsedRecipe!.id));
       });
       return const SizedBox.shrink();
     }
@@ -240,22 +247,42 @@ class _StatusRow extends StatelessWidget {
   }
 }
 
-class _ParsedRecipePreview extends ConsumerWidget {
+class _ParsedRecipePreview extends ConsumerStatefulWidget {
   const _ParsedRecipePreview({
     required this.recipe,
     required this.reusedExistingRecipe,
+    required this.sourceJobId,
+    required this.nationalPriceEstimates,
   });
 
   final Recipe recipe;
   final bool reusedExistingRecipe;
+  final String sourceJobId;
+  final List<GeneratedIngredientPriceEstimate> nationalPriceEstimates;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ParsedRecipePreview> createState() =>
+      _ParsedRecipePreviewState();
+}
+
+class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
+  var _isImporting = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final appTheme = theme.extension<AppThemeExtension>()!;
-    final isSaving = ref.watch(
-      recipeControllerProvider.select((state) => state.isLoading),
+    final recipe = widget.recipe;
+    final reusedExistingRecipe = widget.reusedExistingRecipe;
+    final isSaving = _isImporting;
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final priceCoverage = _ImportPriceCoverage.fromEstimates(
+      estimates: widget.nationalPriceEstimates,
+      ingredientCount: recipe.ingredients.length,
+      servings: recipe.servings,
     );
 
     return DecoratedBox(
@@ -312,6 +339,13 @@ class _ParsedRecipePreview extends ConsumerWidget {
             ],
             const SizedBox(height: AppSpacing.md),
             Text(recipe.description),
+            if (priceCoverage.hasPrices) ...[
+              const SizedBox(height: AppSpacing.md),
+              _ImportPriceCoverageRow(
+                coverage: priceCoverage,
+                formatAmount: personalization.currencyFormat.format,
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             if (recipe.tags.isNotEmpty) ...[
               EditorSectionHeader(
@@ -404,41 +438,33 @@ class _ParsedRecipePreview extends ConsumerWidget {
                       final controller = ref.read(
                         recipeParserControllerProvider.notifier,
                       );
-                      final currentJob = ref
-                          .read(recipeParserControllerProvider)
-                          .value;
-                      final inputHash = currentJob?.input != null
-                          ? sha256
-                                .convert(
-                                  utf8.encode(
-                                    currentJob!.input.toLowerCase().substring(
-                                      0,
-                                      currentJob.input.length > 500
-                                          ? 500
-                                          : currentJob.input.length,
-                                    ),
-                                  ),
-                                )
-                                .toString()
-                          : null;
 
-                      final id = await ref
-                          .read(recipeControllerProvider.notifier)
-                          .create(recipe);
-                      if (!context.mounted) return;
-                      if (id == null) {
+                      setState(() => _isImporting = true);
+                      final String id;
+                      try {
+                        final personalization =
+                            ref.read(personalizationProvider).asData?.value ??
+                            UserPersonalization.empty();
+                        id = await ref
+                            .read(recipeImportServiceProvider)
+                            .importParsedRecipe(
+                              recipe,
+                              nationalPriceEstimates:
+                                  widget.nationalPriceEstimates,
+                              sourceJobId: widget.sourceJobId,
+                              region: personalization.region,
+                              currency: personalization.currency,
+                            );
+                      } catch (_) {
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(t.errorSomethingWentWrong)),
                         );
+                        setState(() => _isImporting = false);
                         return;
                       }
+                      if (!context.mounted) return;
 
-                      // 1. Delete Firestore cache if it exists
-                      if (inputHash != null) {
-                        await controller.deleteCache(inputHash);
-                      }
-
-                      // 2. Reset the parser state completely to idle
                       await controller.reset();
                       if (!context.mounted) return;
 
@@ -464,4 +490,97 @@ class _ParsedRecipePreview extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _ImportPriceCoverageRow extends StatelessWidget {
+  const _ImportPriceCoverageRow({
+    required this.coverage,
+    required this.formatAmount,
+  });
+
+  final _ImportPriceCoverage coverage;
+  final String Function(num) formatAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(CupertinoIcons.tag, size: 18, color: theme.colorScheme.primary),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.recipeImportPriceCoverageTitle,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                t.recipeImportPriceCoverageSummary(
+                  coverage.pricedCount,
+                  coverage.ingredientCount,
+                  formatAmount(coverage.subtotal),
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (coverage.pricePerServing > 0)
+                Text(
+                  t.recipeCostPerServing(
+                    formatAmount(coverage.pricePerServing),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ImportPriceCoverage {
+  const _ImportPriceCoverage({
+    required this.pricedCount,
+    required this.ingredientCount,
+    required this.subtotal,
+    required this.pricePerServing,
+  });
+
+  factory _ImportPriceCoverage.fromEstimates({
+    required List<GeneratedIngredientPriceEstimate> estimates,
+    required int ingredientCount,
+    required int servings,
+  }) {
+    final subtotal = estimates.fold<double>(
+      0,
+      (total, estimate) => total + estimate.estimatedPrice,
+    );
+    final safeServings = servings <= 0 ? 1 : servings;
+
+    return _ImportPriceCoverage(
+      pricedCount: estimates.length,
+      ingredientCount: ingredientCount,
+      subtotal: subtotal,
+      pricePerServing: subtotal > 0 ? subtotal / safeServings : 0,
+    );
+  }
+
+  final int pricedCount;
+  final int ingredientCount;
+  final double subtotal;
+  final double pricePerServing;
+
+  bool get hasPrices => pricedCount > 0 && subtotal > 0;
 }

@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/models/recipe_search_index.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 
@@ -63,10 +65,14 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
   if (query.isEmpty) return [];
 
   final tokens = RecipeSearchIndex.queryTokens(query);
-  var recipeQuery = FirebaseFirestore.instance.collection('recipes').limit(60);
+  var recipeQuery = FirebaseFirestore.instance
+      .collection('recipes')
+      .where('visibility', isEqualTo: 'public')
+      .limit(60);
   if (tokens.isNotEmpty) {
     recipeQuery = FirebaseFirestore.instance
         .collection('recipes')
+        .where('visibility', isEqualTo: 'public')
         .where('searchTokens', arrayContainsAny: tokens)
         .orderBy('createdAt', descending: true)
         .limit(60);
@@ -79,14 +85,20 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
     if (error.code != 'failed-precondition') rethrow;
     snapshot = await FirebaseFirestore.instance
         .collection('recipes')
+        .where('visibility', isEqualTo: 'public')
         .orderBy('createdAt', descending: true)
         .limit(100)
         .get();
   }
 
-  final allRecipes = snapshot.docs
+  final user = ref.watch(authStateProvider).value;
+  final parsedRecipes = snapshot.docs
       .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
       .toList();
+  final allRecipes = await RecipeSocialStateHydrator.hydrateAll(
+    recipes: parsedRecipes,
+    userId: user?.id,
+  );
 
   final personalization =
       personalizationAsync.asData?.value ?? UserPersonalization.empty();

@@ -3,13 +3,11 @@ import '../../domain/entities/recipe.dart';
 class RecipeSearchIndex {
   const RecipeSearchIndex._();
 
-  static const publicVisibility = 'public';
-
   static Map<String, dynamic> fieldsFor(Recipe recipe) {
     final tagSlugs = recipe.tags.map(slug).where((value) => value.isNotEmpty);
-    final hardwareSlugs = recipe.hardware.map(slug).where(
-      (value) => value.isNotEmpty,
-    );
+    final hardwareSlugs = recipe.hardware
+        .map(slug)
+        .where((value) => value.isNotEmpty);
 
     final searchableText = [
       recipe.title,
@@ -28,7 +26,7 @@ class RecipeSearchIndex {
       'tagSlugs': tagSlugs.toSet().take(40).toList(),
       'hardwareSlugs': hardwareSlugs.toSet().take(40).toList(),
       'language': recipe.originalLanguage.trim().toLowerCase(),
-      'visibility': publicVisibility,
+      'visibility': recipe.visibility,
     };
   }
 
@@ -49,10 +47,10 @@ class RecipeSearchIndex {
     bool includePrefixes = true,
     int maxTokens = 80,
   }) {
-    final normalized = text
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ');
+    final normalized = text.trim().toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]+'),
+      ' ',
+    );
     if (normalized.isEmpty) return const [];
 
     final tokens = <String>{};

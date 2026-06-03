@@ -40,5 +40,12 @@ void main() {
       expect(AiCreditPolicy.costFor(AiCreditAction.receiptOcr), 1);
       expect(AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate), 1);
     });
+
+    test('uses UTC period and day ids to match backend ledgers', () {
+      final localLateNight = DateTime.parse('2026-05-31T23:30:00-05:00');
+
+      expect(AiCreditPolicy.periodId(localLateNight), '2026-06');
+      expect(AiCreditPolicy.dayId(localLateNight), '2026-06-01');
+    });
   });
 }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/recipe_model.dart';
 
@@ -16,14 +17,67 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<String> createRecipe(RecipeModel recipe) async {
-    final doc = firestore.collection('recipes').doc();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception('User not authenticated');
 
+    final doc = firestore.collection('recipes').doc();
     final data = recipe.toMap();
+
+    // FORCE rule-compliant values for sensitive identity fields
+    data['authorId'] = user.uid;
+    data['createdAt'] = FieldValue.serverTimestamp();
     data['id'] = doc.id;
+    data['sourceType'] = recipe.sourceType == 'imported'
+        ? 'imported'
+        : 'manual';
+    data['visibility'] = recipe.visibility;
+
+    // Strict whitelist matching firestore.rules validRecipeCreate hasOnly list
+    final allowedKeys = {
+      'id',
+      'title',
+      'description',
+      'ingredients',
+      'steps',
+      'authorId',
+      'createdAt',
+      'servings',
+      'sourceType',
+      'sourceUrl',
+      'sourceAuthor',
+      'originalLanguage',
+      'tags',
+      'imageUrls',
+      'videoUrl',
+      'mainImageUrl',
+      'thumbnailUrl',
+      'notes',
+      'portionSize',
+      'hardware',
+      'originRegion',
+      'translations',
+      'variations',
+      'titleLower',
+      'searchTokens',
+      'tagSlugs',
+      'hardwareSlugs',
+      'language',
+      'visibility',
+      'parentRecipeId',
+      'variationKind',
+      'goalKey',
+      'generatedGoalSummary',
+      'relationshipGrade',
+      'relationshipReason',
+      'inspiredByRecipeId',
+      'inspiredByVariationRequest',
+    };
+
+    data.removeWhere((key, value) => !allowedKeys.contains(key));
 
     await doc.set(data);
 
-    return doc.id; // ✅ REQUIRED
+    return doc.id;
   }
 
   @override
@@ -60,6 +114,7 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
     final snapshot = await firestore
         .collection('recipes')
         .where('sourceUrl', isEqualTo: url)
+        .where('visibility', isEqualTo: 'public')
         .limit(1)
         .get();
 
