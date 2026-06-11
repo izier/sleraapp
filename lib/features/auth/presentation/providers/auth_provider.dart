@@ -11,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../core/firestore/users_public_sync.dart';
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
@@ -95,59 +96,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
           await _EmailRegistrationBootstrap.waitIfPending();
           doc = await docRef.get();
           if (!doc.exists) {
+            if (_requiresUsernameSetup(user)) {
+              state = AsyncData(_appUserFromPrivateMap(user, null));
+              return;
+            }
             await _createInitialUserDocument(user);
           }
         }
 
-        _userDocSubscription = docRef.snapshots().listen(
-          (snapshot) async {
-            if (!snapshot.exists || !mounted) return;
-            final data = snapshot.data()!;
-
-            final rawReset = data['lastQuotaReset'];
-            final lastReset = _dateTimeFromAny(rawReset);
-            var usage = data['dailyAiUsage'] is int
-                ? data['dailyAiUsage'] as int
-                : 0;
-
-            // Daily Reset Logic
-            final now = DateTime.now();
-            if (lastReset == null ||
-                lastReset.year != now.year ||
-                lastReset.month != now.month ||
-                lastReset.day != now.day) {
-              usage = 0;
-              unawaited(
-                docRef.update({
-                  'dailyAiUsage': 0,
-                  'lastQuotaReset': FieldValue.serverTimestamp(),
-                }),
-              );
-            }
-
-            final appUser = _appUserFromPrivateMap(
-              user,
-              data,
-              dailyAiUsage: usage,
-              lastQuotaReset: lastReset,
-            );
-
-            // Auto-setup private household if missing
-            if (appUser.currentHouseholdId == null ||
-                appUser.currentHouseholdId!.isEmpty) {
-              unawaited(_ensurePrivateHousehold(appUser));
-            }
-
-            state = AsyncData(appUser);
-            if (FirebaseAuth.instance.currentUser != null) {
-              unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
-            }
-          },
-          onError: (e, st) {
-            Logger.error('User doc subscription error', e, st);
-            state = AsyncError(e, st);
-          },
-        );
+        _startUserDocSubscription(user, docRef);
       } catch (e, st) {
         Logger.error('Auth state change error', e, st);
         state = AsyncError(e, st);
@@ -159,30 +116,78 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     });
   }
 
+  void _startUserDocSubscription(
+    User user,
+    DocumentReference<Map<String, dynamic>> docRef,
+  ) {
+    _userDocSubscription?.cancel();
+    _userDocSubscription = docRef.snapshots().listen(
+      (snapshot) async {
+        if (!snapshot.exists || !mounted) return;
+        final data = snapshot.data()!;
+
+        final rawReset = data['lastQuotaReset'];
+        final lastReset = _dateTimeFromAny(rawReset);
+        var usage = data['dailyAiUsage'] is int
+            ? data['dailyAiUsage'] as int
+            : 0;
+
+        // Daily Reset Logic
+        final now = DateTime.now();
+        if (lastReset == null ||
+            lastReset.year != now.year ||
+            lastReset.month != now.month ||
+            lastReset.day != now.day) {
+          usage = 0;
+        }
+
+        final appUser = _appUserFromPrivateMap(
+          user,
+          data,
+          dailyAiUsage: usage,
+          lastQuotaReset: lastReset,
+        );
+
+        // Auto-setup private household if missing
+        if (appUser.currentHouseholdId == null ||
+            appUser.currentHouseholdId!.isEmpty) {
+          unawaited(_ensurePrivateHousehold(appUser));
+        }
+
+        state = AsyncData(appUser);
+        if (FirebaseAuth.instance.currentUser != null) {
+          unawaited(UsersPublicSync.mergeFromPrivateMap(user.uid, data));
+        }
+      },
+      onError: (e, st) {
+        Logger.error('User doc subscription error', e, st);
+        state = AsyncError(e, st);
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> _createInitialUserDocument(User user) async {
     final doc = _firestore.collection('users').doc(user.uid);
     final email = user.email ?? '';
     final usernameSeed = email.contains('@')
         ? email.split('@').first
         : (user.displayName ?? 'user');
-    final fallbackUsername = UsernamePolicy.fallbackFromSeed(
+    final username = UsernamePolicy.fallbackFromSeed(
       seed: usernameSeed,
       uid: user.uid,
     );
 
     final payload = {
       'email': email,
-      'username': fallbackUsername,
-      'displayName': user.displayName ?? fallbackUsername,
+      'username': username,
+      'displayName': user.displayName ?? username,
       'createdAt': FieldValue.serverTimestamp(),
       'dailyAiUsage': 0,
       'lastQuotaReset': FieldValue.serverTimestamp(),
       'subscriptionTier': SubscriptionTier.free.id,
     };
 
-    final reservationRef = _firestore
-        .collection('usernames')
-        .doc(fallbackUsername);
+    final reservationRef = _firestore.collection('usernames').doc(username);
 
     return _firestore.runTransaction((transaction) async {
       final userSnapshot = await transaction.get(doc);
@@ -205,6 +210,64 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       transaction.set(doc, payload);
       return payload;
     });
+  }
+
+  bool _requiresUsernameSetup(User user) {
+    final providerIds = user.providerData
+        .map((info) => info.providerId)
+        .toSet();
+    return providerIds.contains('google.com') ||
+        providerIds.contains('apple.com');
+  }
+
+  Future<void> completeOAuthUsername(String value) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    final username = UsernamePolicy.normalize(value);
+    if (!UsernamePolicy.isValid(username)) {
+      throw const AuthException(AuthErrorType.invalidCredential);
+    }
+
+    final userRef = _firestore.collection('users').doc(user.uid);
+    final usernameRef = _firestore.collection('usernames').doc(username);
+    final payload = {
+      'email': user.email ?? '',
+      'username': username,
+      'displayName': user.displayName ?? username,
+      'createdAt': FieldValue.serverTimestamp(),
+      'dailyAiUsage': 0,
+      'lastQuotaReset': FieldValue.serverTimestamp(),
+      'subscriptionTier': SubscriptionTier.free.id,
+    };
+
+    try {
+      await _firestore.runTransaction((transaction) async {
+        final userSnapshot = await transaction.get(userRef);
+        if (userSnapshot.exists) return;
+
+        final reservationSnapshot = await transaction.get(usernameRef);
+        final ownerId = reservationSnapshot.data()?['userId']?.toString();
+        if (reservationSnapshot.exists && ownerId != user.uid) {
+          throw const AuthException(AuthErrorType.usernameAlreadyInUse);
+        }
+
+        if (!reservationSnapshot.exists) {
+          transaction.set(usernameRef, {
+            'userId': user.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+        transaction.set(userRef, payload);
+      });
+
+      await UsersPublicSync.mergeFromPrivateMap(user.uid, payload);
+      _startUserDocSubscription(user, userRef);
+      await refreshProfile();
+    } catch (e, st) {
+      Logger.error('Complete OAuth username failed', e, st);
+      throw mapFirebaseAuthException(e);
+    }
   }
 
   Future<void> logout() async {
@@ -561,21 +624,28 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     if (user == null) return;
 
     final nextUsage = user.dailyAiUsage + 1;
-    await _firestore.collection('users').doc(user.id).update({
-      'dailyAiUsage': nextUsage,
-    });
-
-    // Update local state for immediate feedback without dropping profile fields.
+    // Legacy dailyAiUsage is now read-only compatibility state. New AI spend
+    // must go through the credit ledger/account flow.
     state = AsyncData(user.copyWith(dailyAiUsage: nextUsage));
   }
 
   Future<void> checkEmailVerified() async {
     final user = _auth.currentUser;
     if (user == null) return;
-    await user.reload();
-    final updatedUser = _auth.currentUser;
-    if (updatedUser != null && updatedUser.emailVerified) {
-      await refreshProfile();
+
+    try {
+      await user.reload();
+      final updatedUser = _auth.currentUser;
+      if (updatedUser != null && updatedUser.emailVerified) {
+        await refreshProfile();
+      }
+    } on FirebaseAuthException catch (e, st) {
+      Logger.error('Email verification reload failed', e, st);
+      if (e.code != 'network-request-failed') {
+        state = AsyncError(mapFirebaseAuthException(e), st);
+      }
+    } catch (e, st) {
+      Logger.error('Email verification check failed', e, st);
     }
   }
 
@@ -620,13 +690,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   Future<void> rewardPoints(int amount) async {
     final user = state.value;
     if (user == null) return;
+    if (amount <= 0) return;
 
-    await _firestore.collection('users').doc(user.id).update({
-      'points': FieldValue.increment(amount),
-    });
-
-    // Update local state
-    state = AsyncData(user.copyWithPoints(user.points + amount));
+    Logger.error(
+      'Client rewardPoints ignored; reward grants are backend-owned reward_events.',
+    );
   }
 
   @override
@@ -647,9 +715,6 @@ final signInStateProvider =
 
 class SignInNotifier extends StateNotifier<AsyncValue<void>> {
   SignInNotifier(Ref _) : super(const AsyncData(null));
-
-  static const _resolveUsernameUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/resolveusername';
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -812,7 +877,7 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final appCheckToken = await FirebaseAppCheck.instance.getToken();
       final response = await Dio().post<Map<String, dynamic>>(
-        _resolveUsernameUrl,
+        CloudFunctionsConfig.endpoint('resolveusername'),
         data: {'username': username},
         options: Options(
           headers: {
@@ -858,10 +923,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         try {
           final account = await googleSignIn.authenticate();
           final auth = account.authentication;
-          final credential = GoogleAuthProvider.credential(
+          final googleCredential = GoogleAuthProvider.credential(
             idToken: auth.idToken,
           );
-          await _auth.signInWithCredential(credential);
+          await _auth.signInWithCredential(googleCredential);
         } catch (_) {
           throw const AuthException(AuthErrorType.cancelled);
         }

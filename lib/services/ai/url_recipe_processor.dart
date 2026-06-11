@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:bumbu/core/utils/logger.dart';
 
 // Added missing relative imports so the compiler can resolve the classes
 import 'ai_service.dart';
@@ -21,17 +21,17 @@ class UrlRecipeProcessor {
     final trimmedUrl = url.trim();
     if (trimmedUrl.isEmpty) return _notEnoughEvidence;
 
-    debugPrint('PARSER: URL-only mode. Sending raw URL to Gemini.');
+    Logger.log('PARSER: URL-only mode. Sending raw URL to Gemini.');
 
     try {
       // 1. Try passing the raw URL directly to take advantage of your console's Google Search grounding
       return await _aiService.process(trimmedUrl, locale: locale);
     } catch (e, st) {
-      debugPrint('PARSER: Primary Gemini grounding parse failed — $e');
+      Logger.error('PARSER: Primary Gemini grounding parse failed', e, st);
 
       // 2. Fallback: Local content scrape via WebRecipeExtractor before trying AI process again
       try {
-        debugPrint(
+        Logger.log(
           'PARSER: Falling back to local text extraction via WebRecipeExtractor.',
         );
         final extraction = await _extractor.extract(trimmedUrl);
@@ -42,13 +42,14 @@ class UrlRecipeProcessor {
               'URL: $trimmedUrl\n\nEXTRACTED EVIDENCE CONTENT:\n$extractedContent';
           return await _aiService.process(enrichedEvidence, locale: locale);
         }
-      } catch (extractorError) {
-        debugPrint(
-          'PARSER: Local fallback extraction failed — $extractorError',
+      } catch (extractorError, extractorStackTrace) {
+        Logger.error(
+          'PARSER: Local fallback extraction failed',
+          extractorError,
+          extractorStackTrace,
         );
       }
 
-      debugPrintStack(stackTrace: st);
       return _notEnoughEvidence;
     }
   }

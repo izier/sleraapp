@@ -12,34 +12,164 @@ import '../../app/router/app_router.dart';
 import '../../app/router/route_names.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/activity/domain/entities/user_notification.dart';
+import '../../features/activity/domain/services/notification_navigation_target.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 
 const int _cookingTimerNotificationBase = 100000;
 const int _cookingTimerNotificationRange = 800000;
+const int _notificationDedupeIdBase = 900000;
+const int _notificationDedupeIdRange = 90000;
+const Duration defaultPantryExpiryCheckDebounce = Duration(seconds: 20);
 
 bool _timeZonesInitialized = false;
+
+int stableNotificationHash(String key) {
+  const offsetBasis = 2166136261;
+  const prime = 16777619;
+  var hash = offsetBasis;
+
+  for (final unit in key.codeUnits) {
+    hash ^= unit;
+    hash = (hash * prime) & 0x7fffffff;
+  }
+
+  return hash;
+}
 
 int cookingTimerNotificationId({
   required String recipeId,
   required String timerId,
 }) {
-  const offsetBasis = 2166136261;
-  const prime = 16777619;
-  var hash = offsetBasis;
+  return _cookingTimerNotificationBase +
+      (stableNotificationHash('$recipeId|$timerId') %
+          _cookingTimerNotificationRange);
+}
 
-  for (final unit in '$recipeId|$timerId'.codeUnits) {
-    hash ^= unit;
-    hash = (hash * prime) & 0x7fffffff;
+int dedupedLocalNotificationId(String dedupeKey) {
+  return _notificationDedupeIdBase +
+      (stableNotificationHash(dedupeKey) % _notificationDedupeIdRange);
+}
+
+String notificationDedupeDocId(String dedupeKey) {
+  return 'dedupe_${stableNotificationHash(dedupeKey)}';
+}
+
+String pantryExpiryDedupeKey({
+  required DateTime date,
+  required Iterable<PantryLine> items,
+}) {
+  final day = _dayKey(date);
+  final itemKeys =
+      items
+          .map((item) {
+            final expiration = item.expirationExpected;
+            final expirationDay = expiration != null ? _dayKey(expiration) : '';
+            return '${item.id}:$expirationDay';
+          })
+          .where((key) => key.trim().isNotEmpty)
+          .toList()
+        ..sort();
+  return 'pantry_expiry:$day:${itemKeys.join('|')}';
+}
+
+List<PantryLine> expiringPantryItems({
+  required Iterable<PantryLine> items,
+  required DateTime now,
+}) {
+  final expiringItems = <PantryLine>[];
+
+  for (final item in items) {
+    final expiration = item.expirationExpected;
+    if (expiration == null) continue;
+
+    final difference = expiration.difference(now).inDays;
+    if (difference >= 0 && difference <= 3) {
+      expiringItems.add(item);
+    }
   }
 
-  return _cookingTimerNotificationBase +
-      (hash % _cookingTimerNotificationRange);
+  return expiringItems;
+}
+
+String? pantryExpiryCheckSignature({
+  required DateTime date,
+  required Iterable<PantryLine> items,
+}) {
+  final expiringItems = expiringPantryItems(items: items, now: date);
+  if (expiringItems.isEmpty) return null;
+  return pantryExpiryDedupeKey(date: date, items: expiringItems);
+}
+
+String _dayKey(DateTime date) {
+  final local = date.toLocal();
+  final month = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  return '${local.year}-$month-$day';
 }
 
 void _ensureTimeZonesInitialized() {
   if (_timeZonesInitialized) return;
   tz_data.initializeTimeZones();
   _timeZonesInitialized = true;
+}
+
+class PantryExpiryNotificationScheduler {
+  PantryExpiryNotificationScheduler({
+    required Future<void> Function(List<PantryLine> items) checkExpiringItems,
+    Duration debounceDuration = defaultPantryExpiryCheckDebounce,
+    DateTime Function()? now,
+  }) : _checkExpiringItems = checkExpiringItems,
+       _debounceDuration = debounceDuration,
+       _now = now ?? DateTime.now;
+
+  final Future<void> Function(List<PantryLine> items) _checkExpiringItems;
+  final Duration _debounceDuration;
+  final DateTime Function() _now;
+
+  Timer? _timer;
+  String? _pendingSignature;
+  String? _lastDispatchedSignature;
+
+  void schedule(List<PantryLine> items) {
+    final date = _now();
+    final expiringItems = expiringPantryItems(items: items, now: date);
+
+    if (expiringItems.isEmpty) {
+      _clearPending();
+      return;
+    }
+
+    final signature = pantryExpiryDedupeKey(date: date, items: expiringItems);
+    if (signature == _pendingSignature ||
+        signature == _lastDispatchedSignature) {
+      return;
+    }
+
+    final snapshot = List<PantryLine>.unmodifiable(expiringItems);
+    _pendingSignature = signature;
+    _timer?.cancel();
+    _timer = Timer(_debounceDuration, () async {
+      final dispatchSignature = _pendingSignature;
+      _clearPending();
+      if (dispatchSignature == null ||
+          dispatchSignature == _lastDispatchedSignature) {
+        return;
+      }
+
+      _lastDispatchedSignature = dispatchSignature;
+      await _checkExpiringItems(snapshot);
+    });
+  }
+
+  void _clearPending() {
+    _timer?.cancel();
+    _timer = null;
+    _pendingSignature = null;
+  }
+
+  void dispose() {
+    _clearPending();
+  }
 }
 
 class NotificationService {
@@ -72,47 +202,16 @@ class NotificationService {
     final context = rootNavigatorKey.currentContext;
     if (context == null) return;
 
-    final type = _stringValue(data, 'type');
-    final roomId =
-        _stringValue(data, 'roomId') ??
-        (type == 'chat' ? _stringValue(data, 'id') : null);
-    if (type == 'chat' && roomId != null && roomId.isNotEmpty) {
-      context.push(
-        RouteNames.chatRoom,
-        extra: {
-          'roomId': roomId,
-          'otherParticipantName':
-              _stringValue(data, 'otherParticipantName') ??
-              _stringValue(data, 'senderName') ??
-              _stringValue(data, 'name') ??
-              '',
-          'otherParticipantId':
-              _stringValue(data, 'otherParticipantId') ??
-              _stringValue(data, 'senderId'),
-          'targetMessageId':
-              _stringValue(data, 'targetMessageId') ??
-              _stringValue(data, 'messageId'),
-        },
-      );
-      return;
-    }
+    final target = notificationNavigationTarget(
+      type: notificationTypeFromMetadata(data),
+      metadata: data,
+    );
+    if (target == null) return;
 
-    if (type == NotificationType.cooking.name) {
-      context.push(RouteNames.cooking);
-      return;
-    }
-
-    final recipeId =
-        _stringValue(data, 'recipeId') ??
-        (type == 'recipe' ? _stringValue(data, 'id') : null);
-
-    if (recipeId != null && recipeId.isNotEmpty) {
-      context.push(RouteNames.recipeDetailPath(recipeId));
-      return;
-    }
-
-    if (type == 'pantry') {
-      context.push(RouteNames.pantry);
+    if (target.replace) {
+      context.go(target.location, extra: target.extra);
+    } else {
+      context.push(target.location, extra: target.extra);
     }
   }
 
@@ -188,7 +287,20 @@ class NotificationService {
     bool saveToHistory = false,
     NotificationType type = NotificationType.system,
     Map<String, dynamic> metadata = const {},
+    String? dedupeKey,
   }) async {
+    var savedBeforeDisplay = false;
+    if (saveToHistory && dedupeKey != null) {
+      savedBeforeDisplay = await saveNotification(
+        title: title,
+        body: body,
+        type: type,
+        metadata: metadata,
+        dedupeKey: dedupeKey,
+      );
+      if (!savedBeforeDisplay) return;
+    }
+
     final androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
@@ -203,14 +315,16 @@ class NotificationService {
     );
 
     await _localNotifications.show(
-      id: DateTime.now().millisecondsSinceEpoch % 1000000,
+      id: dedupeKey != null
+          ? dedupedLocalNotificationId(dedupeKey)
+          : DateTime.now().millisecondsSinceEpoch % 1000000,
       title: title,
       body: body,
       notificationDetails: details,
       payload: payload,
     );
 
-    if (saveToHistory) {
+    if (saveToHistory && !savedBeforeDisplay) {
       await saveNotification(
         title: title,
         body: body,
@@ -270,27 +384,52 @@ class NotificationService {
     await _localNotifications.cancel(id: id);
   }
 
-  Future<void> saveNotification({
+  Future<bool> saveNotification({
     required String title,
     required String body,
     required NotificationType type,
     Map<String, dynamic> metadata = const {},
+    String? dedupeKey,
   }) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null) return;
+    if (user == null) return true;
 
     try {
-      await FirebaseFirestore.instance.collection('notifications').add({
+      final notificationMetadata = Map<String, dynamic>.from(metadata);
+      if (dedupeKey != null && dedupeKey.isNotEmpty) {
+        notificationMetadata['dedupeKey'] = dedupeKey;
+      }
+
+      final data = {
         'userId': user.id,
         'title': title,
         'body': body,
         'type': type.name,
         'timestamp': FieldValue.serverTimestamp(),
         'isRead': false,
-        'metadata': metadata,
+        'metadata': notificationMetadata,
+      };
+
+      if (dedupeKey == null || dedupeKey.isEmpty) {
+        await FirebaseFirestore.instance.collection('notifications').add(data);
+        return true;
+      }
+
+      final docRef = FirebaseFirestore.instance
+          .collection('notifications')
+          .doc(notificationDedupeDocId('${user.id}:$dedupeKey'));
+      return await FirebaseFirestore.instance.runTransaction<bool>((
+        transaction,
+      ) async {
+        final existing = await transaction.get(docRef);
+        if (existing.exists) return false;
+        transaction.set(docRef, data);
+        return true;
       });
     } catch (_) {
-      // Ignore background errors
+      // Ignore background errors. A history-write failure should not suppress
+      // the local alert that triggered it.
+      return true;
     }
   }
 
@@ -300,18 +439,11 @@ class NotificationService {
 
   Future<void> checkExpiringItems(List<PantryLine> items) async {
     final now = DateTime.now();
-    int expiringSoonCount = 0;
+    final expiringItems = expiringPantryItems(items: items, now: now);
 
-    for (final item in items) {
-      if (item.expirationExpected != null) {
-        final difference = item.expirationExpected!.difference(now).inDays;
-        if (difference >= 0 && difference <= 3) {
-          expiringSoonCount++;
-        }
-      }
-    }
-
-    if (expiringSoonCount > 0) {
+    if (expiringItems.isNotEmpty) {
+      final expiringSoonCount = expiringItems.length;
+      final dedupeKey = pantryExpiryDedupeKey(date: now, items: expiringItems);
       await showLocalNotification(
         title: 'Pantry Alert',
         body: 'You have $expiringSoonCount items expiring soon!',
@@ -319,6 +451,11 @@ class NotificationService {
         channelName: 'Pantry Alerts',
         saveToHistory: true,
         type: NotificationType.pantry,
+        metadata: {
+          'pantryLineIds': expiringItems.map((item) => item.id).toList(),
+          'dedupeScope': 'per_item_per_day',
+        },
+        dedupeKey: dedupeKey,
       );
     }
   }

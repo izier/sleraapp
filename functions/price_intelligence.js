@@ -316,6 +316,9 @@ function nextPriceAggregate(current, contribution, target = {}) {
   const confidence = nextSampleCount >= 8 ?
     "high" :
     (nextSampleCount >= 3 ? "medium" : "low");
+  const trustLevel = nextSampleCount >= 8 ?
+    "trusted" :
+    (nextSampleCount >= 3 ? "growing" : "new");
   const scopedCity = target.includeCity ? contribution.city : "";
   const scopedCityKey = target.includeCity ? contribution.cityKey : "";
   const scopedStoreType = target.includeStoreType ?
@@ -347,6 +350,10 @@ function nextPriceAggregate(current, contribution, target = {}) {
     currency: contribution.currency,
     sampleCount: nextSampleCount,
     confidence,
+    provenanceSource: "community_price_contribution",
+    provenanceKind: "user_confirmed",
+    trustLevel,
+    generated: false,
   };
 }
 

@@ -19,6 +19,7 @@ class RecipeEditorBody extends StatelessWidget {
     required this.descController,
     required this.notesController,
     required this.portionSizeController,
+    required this.videoUrlController,
     required this.servings,
     required this.ingredients,
     required this.steps,
@@ -43,6 +44,7 @@ class RecipeEditorBody extends StatelessWidget {
   final TextEditingController descController;
   final TextEditingController notesController;
   final TextEditingController portionSizeController;
+  final TextEditingController videoUrlController;
   final int servings;
   final List<Ingredient> ingredients;
   final List<Step> steps;
@@ -184,6 +186,19 @@ class RecipeEditorBody extends StatelessWidget {
               labelText: t.recipeNotes,
               labelStyle: AppTypography.subheadlineEmphasized,
               hintText: t.recipeNotesHint,
+              hintStyle: AppTypography.subheadline.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextFormField(
+            controller: videoUrlController,
+            style: AppTypography.subheadline,
+            decoration: InputDecoration(
+              labelText: t.recipeVideoUrl,
+              labelStyle: AppTypography.subheadlineEmphasized,
+              hintText: t.videoUrlHint,
               hintStyle: AppTypography.subheadline.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

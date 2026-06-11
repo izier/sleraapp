@@ -1,10 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/entities/app_user.dart';
+import '../config/cloud_functions_config.dart';
+import '../utils/logger.dart';
 import 'ai_credit_policy.dart';
 
 final aiCreditServiceProvider = Provider<AiCreditService>((ref) {
@@ -152,9 +153,6 @@ class AiCreditService {
        _auth = auth,
        _appCheck = appCheck;
 
-  static const _baseUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net';
-
   final Dio _dio;
   final FirebaseAuth _auth;
   final FirebaseAppCheck _appCheck;
@@ -174,7 +172,7 @@ class AiCreditService {
 
     try {
       final response = await _dio.post<Map<String, dynamic>>(
-        '$_baseUrl/spendaicredit',
+        CloudFunctionsConfig.endpoint('spendaicredit'),
         data: {
           'action': action.id,
           'sourceId': sourceId,
@@ -212,10 +210,8 @@ class AiCreditService {
         remainingMonthly: remainingMonthly,
         remainingDaily: remainingDaily,
       );
-    } catch (e) {
-      if (kDebugMode) {
-        print('AiCreditService.spend failed: $e');
-      }
+    } catch (e, st) {
+      Logger.error('AiCreditService.spend failed', e, st);
       return AiCreditSpendResult.denied(
         action: action,
         reason: AiCreditDenialReason.unavailable,
@@ -231,7 +227,7 @@ class AiCreditService {
 
     try {
       await _dio.post<Map<String, dynamic>>(
-        '$_baseUrl/refundaicredit',
+        CloudFunctionsConfig.endpoint('refundaicredit'),
         data: {
           'accountId': spend.accountId,
           'periodId': spend.periodId,
@@ -239,10 +235,8 @@ class AiCreditService {
         },
         options: Options(headers: await _headers(idToken)),
       );
-    } catch (e) {
-      if (kDebugMode) {
-        print('AiCreditService.refund failed: $e');
-      }
+    } catch (e, st) {
+      Logger.error('AiCreditService.refund failed', e, st);
     }
   }
 

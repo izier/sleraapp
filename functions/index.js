@@ -8,6 +8,7 @@ const {
   getFirestore,
   FieldPath,
   FieldValue,
+  Timestamp,
 } = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
 const {initializeApp} = require("firebase-admin/app");
@@ -19,6 +20,7 @@ const {GoogleAIFileManager} = require("@google/generative-ai/server");
 
 const axios = require("axios");
 const cheerio = require("cheerio");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -104,6 +106,7 @@ JSON SCHEMA:
       "instruction": "",
       "timers": [],
       "imageUrls": [],
+      "videoUrls": [],
       "videoTimestamp": 0
     }
   ],
@@ -1319,7 +1322,8 @@ function cleanRecipeIngredients(value) {
       quantity,
       unit,
       note: safeString(item.note, 500) || null,
-      ingredientId: safeString(item.ingredientId, 160) || null,
+      ingredientId: safeString(item.ingredientId, 160) ||
+        normalizedIdPart(name),
     });
     if (result.length >= 120) break;
   }
@@ -1342,14 +1346,20 @@ function cleanRecipeSteps(value) {
         .map((timer) => clampedInt(timer, 0, 86400, 0))
         .filter((timer) => timer > 0)
         .slice(0, 20);
+
+    const stepVideoUrls = cleanHttpUrlList(item.videoUrls, 12);
     const videoUrl = safeHttpUrl(item.videoUrl);
+    if (stepVideoUrls.length === 0 && videoUrl) {
+      stepVideoUrls.push(videoUrl);
+    }
+
     const timestamp = clampedInt(item.videoTimestamp, 0, 86400, 0);
     result.push({
       index: result.length,
       instruction,
       timers,
       imageUrls: cleanHttpUrlList(item.imageUrls, 12),
-      videoUrl,
+      videoUrls: stepVideoUrls,
       videoTimestamp: timestamp > 0 ? timestamp : null,
     });
     if (result.length >= 100) break;
@@ -1412,6 +1422,232 @@ function cleanParsedRecipeImport(raw) {
 
   Object.assign(recipe, recipeSearchIndexFields(recipe));
   return {recipe, error: null};
+}
+
+/**
+ * @param {*} value Raw generated estimates.
+ * @param {string} region Region from import request.
+ * @param {string} currency Currency from import request.
+ * @return {Array<Object>}
+ */
+function cleanGeneratedNationalEstimates(value, region, currency) {
+  if (!Array.isArray(value)) return [];
+  const cleanRegion = safeString(region, 80);
+  const cleanCurrency = safeString(currency, 10).toUpperCase();
+  if (!cleanRegion || !cleanCurrency) return [];
+
+  const result = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const ingredient = safeString(item.ingredient, 160);
+    const ingredientId = safeString(item.ingredientId, 160) ||
+      normalizedIdPart(ingredient);
+    const estimatedPrice = safeNumber(item.estimatedPrice || item.price, 0);
+    if (!ingredient || !ingredientId || estimatedPrice <= 0) continue;
+
+    const estimateRegion = safeString(item.region || cleanRegion, 80);
+    const estimateCurrency = safeString(
+        item.currency || cleanCurrency,
+        10,
+    ).toUpperCase();
+    if (estimateRegion !== cleanRegion || estimateCurrency !== cleanCurrency) {
+      continue;
+    }
+
+    const minPrice = safeNumber(item.minPrice, estimatedPrice);
+    const maxPrice = safeNumber(item.maxPrice, estimatedPrice);
+    result.push({
+      id: safeString(item.id, 400) ||
+        [
+          ingredientId,
+          normalizedIdPart(cleanRegion),
+          normalizedIdPart(cleanCurrency),
+          normalizedIdPart(item.quantity || 1),
+          normalizedIdPart(item.unit || "pcs"),
+        ].filter(Boolean).join("_"),
+      ingredientId,
+      ingredient,
+      region: cleanRegion,
+      currency: cleanCurrency,
+      quantity: Math.max(safeNumber(item.quantity, 1), 0.000001),
+      unit: safeString(item.unit, 80) || "pcs",
+      estimatedPrice,
+      minPrice: Math.min(minPrice, estimatedPrice),
+      maxPrice: Math.max(maxPrice, estimatedPrice),
+      confidence: Math.min(Math.max(safeNumber(item.confidence, 0.45), 0), 1),
+    });
+    if (result.length >= 120) break;
+  }
+  return result;
+}
+
+/**
+ * @param {Object} recipe Cleaned recipe.
+ * @return {string}
+ */
+function recipeIngredientRevision(recipe) {
+  const payload = Array.isArray(recipe.ingredients) ?
+    recipe.ingredients.map((ingredient) => ({
+      id: safeString(ingredient.id, 120),
+      ingredientId: safeString(ingredient.ingredientId, 160) || null,
+      name: safeString(ingredient.name, 160).toLowerCase(),
+      quantity: safeNumber(ingredient.quantity, 0),
+      unit: safeString(ingredient.unit, 40).toLowerCase(),
+    })) :
+    [];
+  return crypto
+      .createHash("sha256")
+      .update(JSON.stringify(payload))
+      .digest("hex");
+}
+
+/**
+ * @param {string} recipeId Recipe id.
+ * @param {string} region Region.
+ * @param {string} currency Currency.
+ * @param {number} servings Servings.
+ * @param {string} ingredientRevision Revision hash.
+ * @return {string}
+ */
+function recipeCostSidecarId(
+    recipeId,
+    region,
+    currency,
+    servings,
+    ingredientRevision,
+) {
+  return [
+    normalizedIdPart(recipeId),
+    normalizedIdPart(region),
+    normalizedIdPart(currency),
+    String(servings),
+    ingredientRevision,
+  ].filter(Boolean).join("_");
+}
+
+/**
+ * @param {Object} ingredient Recipe ingredient.
+ * @param {Map<string, Object>} estimateMap Estimates by identity.
+ * @return {Object|null}
+ */
+function matchedGeneratedEstimate(ingredient, estimateMap) {
+  const ingredientId = safeString(ingredient.ingredientId, 160).toLowerCase();
+  if (ingredientId && estimateMap.has(ingredientId)) {
+    return estimateMap.get(ingredientId);
+  }
+  const name = normalizedIdPart(ingredient.name);
+  if (name && estimateMap.has(name)) return estimateMap.get(name);
+
+  for (const [key, estimate] of estimateMap.entries()) {
+    if (!name || !key) continue;
+    if (name === key || name.includes(key) || key.includes(name)) {
+      return estimate;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {Object} params Build params.
+ * @return {Object|null}
+ */
+function buildGeneratedRecipeCostSidecar(params) {
+  const recipe = params.recipe;
+  const recipeId = safeString(params.recipeId, 160);
+  const region = safeString(params.region, 80);
+  const currency = safeString(params.currency, 10).toUpperCase();
+  const estimates = params.estimates || [];
+  if (!recipeId || !region || !currency || estimates.length === 0) return null;
+
+  const estimateMap = new Map();
+  for (const estimate of estimates) {
+    estimateMap.set(safeString(estimate.id, 400).toLowerCase(), estimate);
+    estimateMap.set(safeString(estimate.ingredientId, 160).toLowerCase(),
+        estimate);
+    estimateMap.set(normalizedIdPart(estimate.ingredient), estimate);
+  }
+
+  const ingredientCosts = [];
+  for (const ingredient of recipe.ingredients || []) {
+    const estimate = matchedGeneratedEstimate(ingredient, estimateMap);
+    if (!estimate) continue;
+    ingredientCosts.push({
+      ingredientRowId: safeString(ingredient.id, 120),
+      ingredientId: safeString(estimate.ingredientId, 160),
+      ingredient: safeString(ingredient.name, 160),
+      quantity: Math.max(safeNumber(ingredient.quantity, 1), 0.000001),
+      unit: safeString(ingredient.unit, 80) || "pcs",
+      estimatedPrice: estimate.estimatedPrice,
+      minPrice: estimate.minPrice,
+      maxPrice: estimate.maxPrice,
+      currency: estimate.currency,
+      source: "generated_national",
+      confidence: estimate.confidence,
+      sourceId: estimate.id,
+    });
+    if (ingredientCosts.length >= 120) break;
+  }
+  if (ingredientCosts.length === 0) return null;
+
+  const totalCost = ingredientCosts.reduce(
+      (total, item) => total + item.estimatedPrice,
+      0,
+  );
+  const totalMin = ingredientCosts.reduce(
+      (total, item) => total + item.minPrice,
+      0,
+  );
+  const totalMax = ingredientCosts.reduce(
+      (total, item) => total + item.maxPrice,
+      0,
+  );
+  const servings = Math.max(clampedInt(recipe.servings, 1, 1000, 1), 1);
+  const ingredientRevision = recipeIngredientRevision(recipe);
+  const id = recipeCostSidecarId(
+      recipeId,
+      region,
+      currency,
+      servings,
+      ingredientRevision,
+  );
+  const now = new Date();
+  const expires = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+  return {
+    id,
+    userId: "parser_import",
+    recipeId,
+    region,
+    currency,
+    servings,
+    ingredientRevision,
+    totalCost,
+    totalMin,
+    totalMax,
+    pricePerServing: totalCost / servings,
+    priceCount: ingredientCosts.length,
+    sources: ["generated_national"],
+    ingredientCosts,
+    generatedAt: Timestamp.fromDate(now),
+    updatedAt: Timestamp.fromDate(now),
+    expiresAt: Timestamp.fromDate(expires),
+    sourceJobId: safeString(params.sourceJobId, 160) || null,
+    sourceUrl: safeHttpUrl(recipe.sourceUrl),
+    schemaVersion: 1,
+  };
+}
+
+/**
+ * @param {Object} params Persist params.
+ * @return {Promise<void>}
+ */
+async function writeGeneratedRecipeCostSidecar(params) {
+  const sidecar = buildGeneratedRecipeCostSidecar(params);
+  if (!sidecar) return;
+  await db
+      .collection("recipe_generated_price_sidecars")
+      .doc(sidecar.id)
+      .set(sidecar, {merge: true});
 }
 
 const RELATIONSHIP_GRADES = new Set([
@@ -2199,11 +2435,20 @@ exports.importparsedrecipe = onRequest(
         return res.status(401).json({error: "unauthenticated"});
       }
 
-      const payload = req.body && (req.body.recipe || req.body);
+      const body = req.body || {};
+      const payload = body.recipe || body;
       const cleaned = cleanParsedRecipeImport(payload);
       if (cleaned.error || !cleaned.recipe) {
         return res.status(400).json({error: cleaned.error || "invalid_recipe"});
       }
+      const priceRegion = safeString(body.priceRegion, 80);
+      const priceCurrency = safeString(body.priceCurrency, 10).toUpperCase();
+      const sourceJobId = safeString(body.sourceJobId, 160);
+      const generatedEstimates = cleanGeneratedNationalEstimates(
+          body.nationalPriceEstimates,
+          priceRegion,
+          priceCurrency,
+      );
 
       try {
         const existing = await db
@@ -2213,13 +2458,30 @@ exports.importparsedrecipe = onRequest(
             .limit(1)
             .get();
         if (!existing.empty) {
-          return res.status(200).json({recipeId: existing.docs[0].id});
+          const existingDoc = existing.docs[0];
+          await writeGeneratedRecipeCostSidecar({
+            recipeId: existingDoc.id,
+            recipe: existingDoc.data() || cleaned.recipe,
+            region: priceRegion,
+            currency: priceCurrency,
+            estimates: generatedEstimates,
+            sourceJobId,
+          });
+          return res.status(200).json({recipeId: existingDoc.id});
         }
 
         const doc = db.collection("recipes").doc();
         await doc.set({
           id: doc.id,
           ...cleaned.recipe,
+        });
+        await writeGeneratedRecipeCostSidecar({
+          recipeId: doc.id,
+          recipe: {id: doc.id, ...cleaned.recipe},
+          region: priceRegion,
+          currency: priceCurrency,
+          estimates: generatedEstimates,
+          sourceJobId,
         });
 
         return res.status(200).json({recipeId: doc.id});
@@ -2502,25 +2764,83 @@ exports.onProductMappingContributionCreated = onDocumentCreated(
       const productId = normalizedIdPart(data.productId || data.name);
       const name = safeString(data.name, 160).toLowerCase();
       const ingredientId = normalizedIdPart(data.ingredientId);
+      const userId = safeString(data.userId, 128);
 
-      if (!productId || !name || !ingredientId) return;
+      if (!productId || !name || !ingredientId || !userId) {
+        await event.data.ref.set({
+          status: "rejected",
+          moderationReason: "invalid_payload",
+          reviewedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+        return;
+      }
 
-      await db.collection("products").doc(productId).set({
-        name,
-        ingredientId,
-        aliases: FieldValue.arrayUnion(name),
-        contributorCount: FieldValue.increment(1),
-        updatedAt: FieldValue.serverTimestamp(),
-      }, {merge: true});
+      const contributionRef = event.data.ref;
+      const productRef = db.collection("products").doc(productId);
+      const agreementQuery = db.collection("product_mapping_contributions")
+          .where("productId", "==", productId)
+          .where("ingredientId", "==", ingredientId)
+          .limit(25);
+
+      const result = await db.runTransaction(async (transaction) => {
+        const agreementSnapshot = await transaction.get(agreementQuery);
+        const contributorIds = new Set();
+        agreementSnapshot.docs.forEach((doc) => {
+          const contribution = doc.data() || {};
+          const contributionUserId = safeString(contribution.userId, 128);
+          if (contributionUserId) contributorIds.add(contributionUserId);
+        });
+        contributorIds.add(userId);
+
+        const contributorCount = contributorIds.size;
+        const status = contributorCount >= 2 ? "accepted" : "pending";
+        const moderationReason = status === "accepted" ?
+          "community_confirmed" :
+          "needs_independent_confirmation";
+
+        transaction.set(contributionRef, {
+          productId,
+          name,
+          ingredientId,
+          status,
+          moderationReason,
+          contributorCount,
+          reviewedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+
+        if (status !== "accepted") {
+          return {status, contributorCount};
+        }
+
+        transaction.set(productRef, {
+          name,
+          ingredientId,
+          aliases: FieldValue.arrayUnion(name),
+          contributorCount,
+          provenanceSource: "product_mapping_contribution",
+          provenanceKind: "community_confirmed",
+          moderationStatus: "accepted",
+          trustLevel: contributorCount >= 5 ? "trusted" : "growing",
+          generated: false,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+        return {status, contributorCount};
+      });
+
+      if (result.status !== "accepted") return;
 
       await createPendingRewardEvent({
-        userId: safeString(data.userId, 128),
+        userId,
         type: "product_mapping",
         sourceId: event.params.contributionId,
         points: 25,
         metadata: {
           productId,
           ingredientId,
+          trustLevel: result.contributorCount >= 5 ? "trusted" : "growing",
+          moderationStatus: "accepted",
         },
       });
     },

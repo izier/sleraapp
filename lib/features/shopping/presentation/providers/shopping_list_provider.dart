@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,6 +154,7 @@ class ShoppingListItem {
   }
 
   ShoppingListItem copyWith({
+    String? id,
     String? name,
     String? quantity,
     double? quantityValue,
@@ -176,7 +179,7 @@ class ShoppingListItem {
     String? subdistrict,
   }) {
     return ShoppingListItem(
-      id: id,
+      id: id ?? this.id,
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       quantityValue: quantityValue ?? this.quantityValue,
@@ -237,6 +240,22 @@ String _shoppingIdentityKey({String? ingredientId, required String name}) {
     return id;
   }
   return IntegratedIngredient.normalizeName(name);
+}
+
+String _shoppingItemIdentityKey(ShoppingListItem item) {
+  return _shoppingIdentityKey(ingredientId: item.ingredientId, name: item.name);
+}
+
+@visibleForTesting
+String shoppingListItemDocumentId(ShoppingListItem item) {
+  final identityKey = _shoppingItemIdentityKey(item);
+  final stateKey = item.isChecked ? 'checked' : 'open';
+  final digest = sha256.convert(utf8.encode('$stateKey:$identityKey'));
+  return 'item_${digest.toString().substring(0, 32)}';
+}
+
+ShoppingListItem _canonicalShoppingItem(ShoppingListItem item) {
+  return item.copyWith(id: shoppingListItemDocumentId(item));
 }
 
 String _quantityIntentFor(double quantity, String unit) {
@@ -380,25 +399,51 @@ Map<String, int> shoppingListItemCounts(Iterable<ShoppingListItem> items) {
   return {'itemCount': itemCount, 'checkedCount': checkedCount};
 }
 
-final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null || user.currentHouseholdId == null) {
-    return Stream.value(const []);
+@visibleForTesting
+bool shoppingItemMapsEqual(
+  Map<String, dynamic> first,
+  Map<String, dynamic> second,
+) {
+  if (first.length != second.length) return false;
+  for (final entry in first.entries) {
+    if (!second.containsKey(entry.key) || second[entry.key] != entry.value) {
+      return false;
+    }
   }
+  return true;
+}
 
-  return FirebaseFirestore.instance
-      .collection('shopping_lists')
-      .doc(user.currentHouseholdId)
-      .collection('items')
-      .snapshots()
-      .map((snapshot) {
-        final items = snapshot.docs
-            .map((doc) => ShoppingListItem.fromMap(doc.data()))
-            .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
-            .toList();
-        items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-        return items;
-      });
+final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
+  final auth = ref.watch(authStateProvider);
+  return auth.when(
+    data: (user) {
+      if (user == null) {
+        return Stream.value(const <ShoppingListItem>[]);
+      }
+      return ref
+          .watch(pantryHouseholdIdProvider(user).future)
+          .asStream()
+          .asyncExpand((householdId) {
+            return FirebaseFirestore.instance
+                .collection('shopping_lists')
+                .doc(householdId)
+                .collection('items')
+                .snapshots()
+                .map((snapshot) {
+                  final items = snapshot.docs
+                      .map((doc) => ShoppingListItem.fromMap(doc.data()))
+                      .where(
+                        (item) => item.id.isNotEmpty && item.name.isNotEmpty,
+                      )
+                      .toList();
+                  items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+                  return items;
+                });
+          });
+    },
+    loading: () => const Stream.empty(),
+    error: (e, st) => Stream.error(e, st),
+  );
 });
 
 final shoppingListControllerProvider = Provider<ShoppingListController>((ref) {
@@ -483,21 +528,23 @@ class ShoppingListController {
       needsMapping: resolvedNeedsMapping,
     );
 
-    await _mutateItems<void>((items) {
-      mergeShoppingItemIntoList(items, item);
-    });
+    await _mergeShoppingItems([item]);
   }
 
   Future<int> processReceiptImage(Uint8List imageBytes) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return 0;
 
+    final optimizedImage = await _ref
+        .read(imageOptimizationServiceProvider)
+        .optimizeReceiptImage(imageBytes);
+    final receiptHash = sha256.convert(optimizedImage.bytes).toString();
     final creditResult = await _ref
         .read(aiCreditServiceProvider)
         .spend(
           user: user,
           action: AiCreditAction.receiptOcr,
-          sourceId: 'receipt_${DateTime.now().millisecondsSinceEpoch}',
+          sourceId: 'receipt_$receiptHash',
         );
     if (!creditResult.allowed) {
       throw AiCreditException(
@@ -505,78 +552,71 @@ class ShoppingListController {
       );
     }
 
-    final optimizedImage = await _ref
-        .read(imageOptimizationServiceProvider)
-        .optimizeReceiptImage(imageBytes);
+    var refunded = false;
+    Future<void> refundOnce() async {
+      if (refunded) return;
+      refunded = true;
+      await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+    }
+
     final parser = _ref.read(receiptParserServiceProvider);
     final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
-    final data = await (() async {
-      try {
-        return await parser.parse(optimizedImage.bytes);
-      } catch (_) {
-        await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-        rethrow;
-      }
-    }());
-    if (data == null || data.items.isEmpty) {
-      await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-      return 0;
-    }
-
-    final personalization =
-        _ref.read(personalizationProvider).asData?.value ??
-        UserPersonalization.empty();
-    final now = DateTime.now().microsecondsSinceEpoch;
-    final nextItems = <ShoppingListItem>[];
-
-    for (final receiptItem in data.items) {
-      final input =
-          '${receiptItem.quantity} ${receiptItem.unit} ${receiptItem.name}';
-      final parsed = UnitConverter.parseSmart(input);
-      if (parsed.name.isEmpty) continue;
-
-      final analysis = IngredientAnalyzer.analyze(parsed.name);
-      final ingredientId = await pantryIngredientService
-          .resolveBrandToIngredient(parsed.name);
-      final quantity = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
-      nextItems.add(
-        ShoppingListItem(
-          id: '${now + nextItems.length}',
-          name: parsed.name,
-          quantity: quantity,
-          quantityValue: parsed.quantity,
-          quantityUnit: parsed.unit,
-          quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
-          category: receiptItem.category.isNotEmpty
-              ? receiptItem.category
-              : analysis.category,
-          storageType: analysis.storageType,
-          isChecked: true,
-          pantrySynced: false,
-          createdAt: now + nextItems.length,
-          price: receiptItem.price,
-          currency: data.currency,
-          warning: _personalizationWarning(parsed.name, personalization),
-          ingredientId: ingredientId,
-          needsMapping: ingredientId == null,
-        ),
-      );
-    }
-
-    if (nextItems.isEmpty) {
-      await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-      return 0;
-    }
-
     try {
-      return await _mutateItems<int>((items) {
-        for (final item in nextItems) {
-          mergeShoppingItemIntoList(items, item);
-        }
-        return nextItems.length;
-      });
+      final data = await parser.parse(optimizedImage.bytes);
+      if (data == null || data.items.isEmpty) {
+        await refundOnce();
+        return 0;
+      }
+
+      final personalization =
+          _ref.read(personalizationProvider).asData?.value ??
+          UserPersonalization.empty();
+      final now = DateTime.now().microsecondsSinceEpoch;
+      final nextItems = <ShoppingListItem>[];
+
+      for (final receiptItem in data.items) {
+        final input =
+            '${receiptItem.quantity} ${receiptItem.unit} ${receiptItem.name}';
+        final parsed = UnitConverter.parseSmart(input);
+        if (parsed.name.isEmpty) continue;
+
+        final analysis = IngredientAnalyzer.analyze(parsed.name);
+        final ingredientId = await pantryIngredientService
+            .resolveBrandToIngredient(parsed.name);
+        final quantity = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
+        nextItems.add(
+          ShoppingListItem(
+            id: '${now + nextItems.length}',
+            name: parsed.name,
+            quantity: quantity,
+            quantityValue: parsed.quantity,
+            quantityUnit: parsed.unit,
+            quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
+            category: receiptItem.category.isNotEmpty
+                ? receiptItem.category
+                : analysis.category,
+            storageType: analysis.storageType,
+            isChecked: true,
+            pantrySynced: false,
+            createdAt: now + nextItems.length,
+            price: receiptItem.price,
+            currency: data.currency,
+            warning: _personalizationWarning(parsed.name, personalization),
+            ingredientId: ingredientId,
+            needsMapping: ingredientId == null,
+          ),
+        );
+      }
+
+      if (nextItems.isEmpty) {
+        await refundOnce();
+        return 0;
+      }
+
+      await _mergeShoppingItems(nextItems);
+      return nextItems.length;
     } catch (_) {
-      await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      await refundOnce();
       rethrow;
     }
   }
@@ -588,199 +628,183 @@ class ShoppingListController {
   }) async {
     final personalization =
         _ref.read(personalizationProvider).value ?? UserPersonalization.empty();
-    return _mutateItems<int>((currentItems) {
-      // Map of normalized name to total quantity in base units
-      final Map<String, ({double quantity, String unit})> shoppingQuantities =
-          {};
-      for (final item in currentItems) {
-        if (item.isChecked) continue;
-        final coverage = _shoppingRecipeCoverageQuantity(item);
-        final norm = UnitConverter.normalize(coverage.quantity, coverage.unit);
+    final currentItems = await _currentItems();
+    // Map of normalized name to total quantity in base units
+    final Map<String, ({double quantity, String unit})> shoppingQuantities = {};
+    for (final item in currentItems) {
+      if (item.isChecked) continue;
+      final coverage = _shoppingRecipeCoverageQuantity(item);
+      final norm = UnitConverter.normalize(coverage.quantity, coverage.unit);
 
-        final key = _shoppingIdentityKey(
-          ingredientId: item.ingredientId,
-          name: item.name,
+      final key = _shoppingIdentityKey(
+        ingredientId: item.ingredientId,
+        name: item.name,
+      );
+      final existing = shoppingQuantities[key];
+      if (existing == null) {
+        shoppingQuantities[key] = (quantity: norm.quantity, unit: norm.unit);
+      } else {
+        final added = UnitConverter.add(
+          existing.quantity,
+          existing.unit,
+          norm.quantity,
+          norm.unit,
         );
-        final existing = shoppingQuantities[key];
-        if (existing == null) {
-          shoppingQuantities[key] = (quantity: norm.quantity, unit: norm.unit);
-        } else {
-          final added = UnitConverter.add(
-            existing.quantity,
-            existing.unit,
-            norm.quantity,
-            norm.unit,
-          );
-          shoppingQuantities[key] = (
-            quantity: added.quantity,
-            unit: added.unit,
-          );
-        }
+        shoppingQuantities[key] = (quantity: added.quantity, unit: added.unit);
+      }
+    }
+
+    final Map<String, ({double quantity, String unit})> pantryQuantities = {};
+    for (final line in pantryLines) {
+      if (line.quantityValue <= 0 || line.identityConfidence < 0.8) continue;
+      final norm = UnitConverter.normalize(
+        line.quantityValue,
+        line.quantityUnit,
+      );
+
+      final key = _shoppingIdentityKey(
+        ingredientId: line.ingredientId.isNotEmpty
+            ? line.ingredientId
+            : line.id,
+        name: line.displayName,
+      );
+      final existing = pantryQuantities[key];
+      if (existing == null) {
+        pantryQuantities[key] = (quantity: norm.quantity, unit: norm.unit);
+      } else {
+        final added = UnitConverter.add(
+          existing.quantity,
+          existing.unit,
+          norm.quantity,
+          norm.unit,
+        );
+        pantryQuantities[key] = (quantity: added.quantity, unit: added.unit);
+      }
+    }
+
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final nextItems = <ShoppingListItem>[];
+    var addedCount = 0;
+
+    for (final ingredient in recipe.ingredients) {
+      final scaledQty = ingredient.quantity * scale;
+      if (scaledQty <= 0 &&
+          ingredient.unit.toLowerCase() != 'secukupnya' &&
+          ingredient.unit.toLowerCase() != 'as needed') {
+        continue;
       }
 
-      final Map<String, ({double quantity, String unit})> pantryQuantities = {};
-      for (final line in pantryLines) {
-        if (line.quantityValue <= 0 || line.identityConfidence < 0.8) continue;
-        final norm = UnitConverter.normalize(
-          line.quantityValue,
-          line.quantityUnit,
-        );
+      final integrated = IntegratedIngredient.fromRecipeIngredient(
+        ingredient.copyWith(quantity: scaledQty),
+      );
+      final canonicalIngredientId = _recipeIngredientIdFor(ingredient);
+      final key = _shoppingIdentityKey(
+        ingredientId: canonicalIngredientId,
+        name: integrated.name,
+      );
+      if (key.isEmpty) continue;
 
-        final key = _shoppingIdentityKey(
-          ingredientId: line.ingredientId.isNotEmpty
-              ? line.ingredientId
-              : line.id,
-          name: line.displayName,
-        );
-        final existing = pantryQuantities[key];
-        if (existing == null) {
-          pantryQuantities[key] = (quantity: norm.quantity, unit: norm.unit);
-        } else {
-          final added = UnitConverter.add(
-            existing.quantity,
-            existing.unit,
-            norm.quantity,
-            norm.unit,
-          );
-          pantryQuantities[key] = (quantity: added.quantity, unit: added.unit);
-        }
+      final reqNorm = UnitConverter.normalize(
+        integrated.quantity,
+        integrated.unit,
+      );
+
+      double available = 0;
+      String baseUnit = reqNorm.unit;
+
+      // Check Pantry
+      final inPantry = pantryQuantities[key];
+      if (inPantry != null) {
+        available +=
+            UnitConverter.convert(inPantry.quantity, inPantry.unit, baseUnit) ??
+            0;
       }
 
-      final now = DateTime.now().microsecondsSinceEpoch;
-      final nextItems = [...currentItems];
-      var addedCount = 0;
+      // Check Shopping List (already planned)
+      final inShopping = shoppingQuantities[key];
+      if (inShopping != null) {
+        available +=
+            UnitConverter.convert(
+              inShopping.quantity,
+              inShopping.unit,
+              baseUnit,
+            ) ??
+            0;
+      }
 
-      for (final ingredient in recipe.ingredients) {
-        final scaledQty = ingredient.quantity * scale;
-        if (scaledQty <= 0 &&
-            ingredient.unit.toLowerCase() != 'secukupnya' &&
-            ingredient.unit.toLowerCase() != 'as needed') {
-          continue;
-        }
-
-        final integrated = IntegratedIngredient.fromRecipeIngredient(
-          ingredient.copyWith(quantity: scaledQty),
+      if (available < reqNorm.quantity ||
+          (reqNorm.quantity == 0 && available == 0)) {
+        final needed = (reqNorm.quantity - available).clamp(
+          0.0,
+          double.infinity,
         );
-        final canonicalIngredientId = _recipeIngredientIdFor(ingredient);
-        final key = _shoppingIdentityKey(
+        if (needed <= 0 && reqNorm.quantity > 0) continue;
+
+        final analysis = IngredientAnalyzer.analyze(integrated.name);
+        final recipeNeededQuantity = needed > 0
+            ? (quantity: needed, unit: baseUnit)
+            : (quantity: reqNorm.quantity, unit: baseUnit);
+        final purchaseQuantity = _purchaseQuantityFor(
+          integrated.copyWith(
+            quantity: needed > 0 ? needed : integrated.quantity,
+          ),
           ingredientId: canonicalIngredientId,
-          name: integrated.name,
-        );
-        if (key.isEmpty) continue;
-
-        final reqNorm = UnitConverter.normalize(
-          integrated.quantity,
-          integrated.unit,
+          region: personalization.region,
+          category: analysis.category,
+          storageType: analysis.storageType,
+          shoppingHabits: personalization.shoppingHabits,
         );
 
-        double available = 0;
-        String baseUnit = reqNorm.unit;
-
-        // Check Pantry
-        final inPantry = pantryQuantities[key];
-        if (inPantry != null) {
-          available +=
-              UnitConverter.convert(
-                inPantry.quantity,
-                inPantry.unit,
-                baseUnit,
-              ) ??
-              0;
-        }
-
-        // Check Shopping List (already planned)
-        final inShopping = shoppingQuantities[key];
-        if (inShopping != null) {
-          available +=
-              UnitConverter.convert(
-                inShopping.quantity,
-                inShopping.unit,
-                baseUnit,
-              ) ??
-              0;
-        }
-
-        if (available < reqNorm.quantity ||
-            (reqNorm.quantity == 0 && available == 0)) {
-          final needed = (reqNorm.quantity - available).clamp(
-            0.0,
-            double.infinity,
-          );
-          if (needed <= 0 && reqNorm.quantity > 0) continue;
-
-          final analysis = IngredientAnalyzer.analyze(integrated.name);
-          final recipeNeededQuantity = needed > 0
-              ? (quantity: needed, unit: baseUnit)
-              : (quantity: reqNorm.quantity, unit: baseUnit);
-          final purchaseQuantity = _purchaseQuantityFor(
-            integrated.copyWith(
-              quantity: needed > 0 ? needed : integrated.quantity,
+        nextItems.add(
+          ShoppingListItem(
+            id: '${now + addedCount}',
+            name: integrated.name,
+            quantity: purchaseQuantity.quantityLabel,
+            quantityValue: purchaseQuantity.quantity,
+            quantityUnit: purchaseQuantity.unit,
+            quantityIntent: purchaseQuantity.intent,
+            recipeNeededQuantityValue: recipeNeededQuantity.quantity,
+            recipeNeededQuantityUnit: recipeNeededQuantity.unit,
+            recipeNeededQuantityLabel: _shoppingQuantityLabel(
+              recipeNeededQuantity.quantity,
+              recipeNeededQuantity.unit,
             ),
-            ingredientId: canonicalIngredientId,
-            region: personalization.region,
             category: analysis.category,
             storageType: analysis.storageType,
-            shoppingHabits: personalization.shoppingHabits,
-          );
+            isChecked: false,
+            pantrySynced: false,
+            createdAt: now + addedCount,
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+            ingredientId: canonicalIngredientId,
+            needsMapping: canonicalIngredientId == null,
+          ),
+        );
+        addedCount++;
 
-          nextItems.add(
-            ShoppingListItem(
-              id: '${now + addedCount}',
-              name: integrated.name,
-              quantity: purchaseQuantity.quantityLabel,
-              quantityValue: purchaseQuantity.quantity,
-              quantityUnit: purchaseQuantity.unit,
-              quantityIntent: purchaseQuantity.intent,
-              recipeNeededQuantityValue: recipeNeededQuantity.quantity,
-              recipeNeededQuantityUnit: recipeNeededQuantity.unit,
-              recipeNeededQuantityLabel: _shoppingQuantityLabel(
-                recipeNeededQuantity.quantity,
-                recipeNeededQuantity.unit,
-              ),
-              category: analysis.category,
-              storageType: analysis.storageType,
-              isChecked: false,
-              pantrySynced: false,
-              createdAt: now + addedCount,
-              recipeId: recipe.id,
-              recipeTitle: recipe.title,
-              ingredientId: canonicalIngredientId,
-              needsMapping: canonicalIngredientId == null,
-            ),
-          );
-          addedCount++;
-
-          // Update local tracking to avoid adding same ingredient multiple times for same recipe (though rare)
-          shoppingQuantities[key] = (
-            quantity: available + needed,
-            unit: baseUnit,
-          );
-        }
+        // Update local tracking to avoid adding same ingredient multiple times for same recipe (though rare)
+        shoppingQuantities[key] = (
+          quantity: available + needed,
+          unit: baseUnit,
+        );
       }
+    }
 
-      if (addedCount > 0) {
-        currentItems
-          ..clear()
-          ..addAll(nextItems);
-      }
-      return addedCount;
-    });
+    if (nextItems.isNotEmpty) {
+      await _mergeShoppingItems(nextItems);
+    }
+    return addedCount;
   }
 
   Future<void> updateItem(ShoppingListItem item) async {
-    await _mutateItems<void>((items) {
-      final index = items.indexWhere((i) => i.id == item.id);
-      if (index == -1) return;
-      items[index] = item;
-    });
+    await _mutateExistingItem(item);
   }
 
   Future<bool> toggleItem(String id, bool isChecked) async {
-    await _mutateItems<void>((items) {
-      final index = items.indexWhere((item) => item.id == id);
-      if (index == -1) return;
-      items[index] = items[index].copyWith(isChecked: isChecked);
-    });
+    await _mutateExistingItemById(
+      id,
+      (item) => item.copyWith(isChecked: isChecked),
+    );
     return false;
   }
 
@@ -843,13 +867,12 @@ class ShoppingListController {
     }
 
     try {
-      await _mutateItems<void>((items) {
-        for (var i = 0; i < items.length; i++) {
-          if (!failedIds.contains(items[i].id)) continue;
-          items[i] = items[i].copyWith(warning: 'pantry_sync_failed');
-        }
-        items.removeWhere((item) => completedIds.contains(item.id));
-      });
+      await _commitPutAwayItemUpdates(
+        completedItems: bought
+            .where((item) => completedIds.contains(item.id))
+            .toList(),
+        failedItems: bought.where((item) => failedIds.contains(item.id)),
+      );
     } catch (e) {
       if (kDebugMode) print('[ShoppingListController] Error clearing list: $e');
       if (_isConflictError(e)) {
@@ -865,9 +888,7 @@ class ShoppingListController {
   }
 
   Future<void> deleteItem(String id) async {
-    await _mutateItems<void>((items) {
-      items.removeWhere((item) => item.id == id);
-    });
+    await _deleteExistingItem(id);
   }
 
   Future<void> resolveMapping({
@@ -951,27 +972,27 @@ class ShoppingListController {
       return true;
     }).toList();
 
-    await _mutateItems<void>((items) {
-      if (items.isNotEmpty) return;
-      for (var i = 0; i < filteredSeeds.length; i++) {
-        final seed = filteredSeeds[i];
-        final parsed = IntegratedIngredient.parseQuantity(seed.$2);
-        items.add(
-          ShoppingListItem(
-            id: '${now + i}',
-            name: seed.$1,
-            quantity: seed.$2,
-            quantityValue: parsed.quantity,
-            quantityUnit: parsed.unit,
-            quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
-            category: seed.$3,
-            isChecked: false,
-            pantrySynced: false,
-            createdAt: now + i,
-          ),
-        );
-      }
-    });
+    final seedItems = <ShoppingListItem>[];
+    for (var i = 0; i < filteredSeeds.length; i++) {
+      final seed = filteredSeeds[i];
+      final parsed = IntegratedIngredient.parseQuantity(seed.$2);
+      seedItems.add(
+        ShoppingListItem(
+          id: '${now + i}',
+          name: seed.$1,
+          quantity: seed.$2,
+          quantityValue: parsed.quantity,
+          quantityUnit: parsed.unit,
+          quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
+          category: seed.$3,
+          isChecked: false,
+          pantrySynced: false,
+          createdAt: now + i,
+        ),
+      );
+    }
+
+    await _seedShoppingItemsIfEmpty(seedItems);
   }
 
   String? _personalizationWarning(
@@ -1013,8 +1034,144 @@ class ShoppingListController {
     }
   }
 
-  Future<T> _mutateItems<T>(
-    T Function(List<ShoppingListItem> items) mutate,
+  Future<void> _mergeShoppingItems(List<ShoppingListItem> items) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+    if (items.isEmpty) return;
+
+    try {
+      final householdId = await _resolveHouseholdId(user);
+      final db = FirebaseFirestore.instance;
+      final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemsRef = listRef.collection('items');
+      final mergedCandidates = _mergeCandidateItems(items);
+      if (mergedCandidates.isEmpty) return;
+
+      await db.runTransaction<void>((transaction) async {
+        final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        for (final item in mergedCandidates) {
+          final itemRef = itemsRef.doc(item.id);
+          snapshots[item.id] = await transaction.get(itemRef);
+        }
+
+        var itemCountDelta = 0;
+        var checkedCountDelta = 0;
+
+        for (final candidate in mergedCandidates) {
+          final snapshot = snapshots[candidate.id];
+          final data = snapshot?.data();
+          final existing = data == null || snapshot?.exists != true
+              ? null
+              : ShoppingListItem.fromMap(data);
+
+          var next = candidate;
+          if (existing != null &&
+              existing.id.isNotEmpty &&
+              existing.name.isNotEmpty) {
+            final merged = [existing];
+            mergeShoppingItemIntoList(merged, candidate);
+            next = merged.single.copyWith(id: candidate.id);
+          } else {
+            itemCountDelta++;
+            if (candidate.isChecked) checkedCountDelta++;
+          }
+
+          final nextMap = next.toMap();
+          if (data == null || !shoppingItemMapsEqual(data, nextMap)) {
+            transaction.set(itemsRef.doc(next.id), nextMap);
+          }
+        }
+
+        transaction.set(
+          listRef,
+          _shoppingListSummaryDelta(
+            householdId: householdId,
+            userId: user.id,
+            itemCountDelta: itemCountDelta,
+            checkedCountDelta: checkedCountDelta,
+          ),
+          SetOptions(merge: true),
+        );
+      });
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      if (_isConflictError(e)) {
+        throw const ShoppingListConflictException();
+      }
+      rethrow;
+    }
+  }
+
+  List<ShoppingListItem> _mergeCandidateItems(List<ShoppingListItem> items) {
+    final merged = <ShoppingListItem>[];
+    for (final item in items) {
+      if (item.id.isEmpty || item.name.isEmpty) continue;
+      mergeShoppingItemIntoList(merged, _canonicalShoppingItem(item));
+    }
+    return merged.map(_canonicalShoppingItem).toList();
+  }
+
+  Future<void> _seedShoppingItemsIfEmpty(List<ShoppingListItem> items) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+    if (items.isEmpty) return;
+
+    try {
+      final householdId = await _resolveHouseholdId(user);
+      final db = FirebaseFirestore.instance;
+      final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemsRef = listRef.collection('items');
+      final mergedSeeds = _mergeCandidateItems(items);
+      if (mergedSeeds.isEmpty) return;
+
+      await db.runTransaction<void>((transaction) async {
+        final listSnapshot = await transaction.get(listRef);
+        final itemCount =
+            (listSnapshot.data()?['itemCount'] as num?)?.toInt() ?? 0;
+        if (itemCount > 0) return;
+
+        final existingSeedSnapshots =
+            <DocumentSnapshot<Map<String, dynamic>>>[];
+        for (final seed in mergedSeeds) {
+          existingSeedSnapshots.add(
+            await transaction.get(itemsRef.doc(seed.id)),
+          );
+        }
+        if (existingSeedSnapshots.any((snapshot) => snapshot.exists)) return;
+
+        for (final seed in mergedSeeds) {
+          transaction.set(itemsRef.doc(seed.id), seed.toMap());
+        }
+
+        final counts = shoppingListItemCounts(mergedSeeds);
+        transaction.set(listRef, {
+          'householdId': householdId,
+          'itemCount': counts['itemCount'],
+          'checkedCount': counts['checkedCount'],
+          'lastActorId': user.id,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      if (_isConflictError(e)) {
+        throw const ShoppingListConflictException();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _mutateExistingItem(ShoppingListItem item) async {
+    await _mutateExistingItemById(item.id, (_) => item);
+  }
+
+  Future<void> _mutateExistingItemById(
+    String id,
+    ShoppingListItem Function(ShoppingListItem item) mutate,
   ) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) {
@@ -1025,41 +1182,79 @@ class ShoppingListController {
       final householdId = await _resolveHouseholdId(user);
       final db = FirebaseFirestore.instance;
       final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemRef = listRef.collection('items').doc(id);
       final itemsRef = listRef.collection('items');
 
-      final snapshot = await itemsRef.get();
-      final items = snapshot.docs
-          .map((doc) => ShoppingListItem.fromMap(doc.data()))
-          .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
-          .toList();
-      final result = mutate(items);
-      final nextById = {
-        for (final item in items)
-          if (item.id.isNotEmpty && item.name.isNotEmpty) item.id: item,
-      };
+      await db.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(itemRef);
+        final data = snapshot.data();
+        if (!snapshot.exists || data == null) return;
 
-      final batch = db.batch();
-      final nextIds = nextById.keys.toSet();
-      for (final doc in snapshot.docs) {
-        if (!nextIds.contains(doc.id)) {
-          batch.delete(doc.reference);
+        final previous = ShoppingListItem.fromMap(data);
+        if (previous.id.isEmpty || previous.name.isEmpty) return;
+
+        final next = _canonicalShoppingItem(mutate(previous));
+        if (next.id.isEmpty || next.name.isEmpty) return;
+
+        if (next.id == id) {
+          final nextMap = next.toMap();
+          if (!shoppingItemMapsEqual(data, nextMap)) {
+            transaction.set(itemRef, nextMap);
+          }
+
+          final checkedDelta =
+              (next.isChecked ? 1 : 0) - (previous.isChecked ? 1 : 0);
+          transaction.set(
+            listRef,
+            checkedDelta == 0
+                ? _shoppingListSummaryTouch(
+                    householdId: householdId,
+                    userId: user.id,
+                  )
+                : _shoppingListSummaryDelta(
+                    householdId: householdId,
+                    userId: user.id,
+                    checkedCountDelta: checkedDelta,
+                  ),
+            SetOptions(merge: true),
+          );
+          return;
         }
-      }
-      for (final item in nextById.values) {
-        batch.set(itemsRef.doc(item.id), item.toMap());
-      }
 
-      final counts = shoppingListItemCounts(nextById.values);
-      batch.set(listRef, {
-        'householdId': householdId,
-        'itemCount': counts['itemCount'],
-        'checkedCount': counts['checkedCount'],
-        'lastActorId': user.id,
-        'updatedAt': FieldValue.serverTimestamp(),
+        final targetRef = itemsRef.doc(next.id);
+        final targetSnapshot = await transaction.get(targetRef);
+        final targetData = targetSnapshot.data();
+        final target = targetData == null || !targetSnapshot.exists
+            ? null
+            : ShoppingListItem.fromMap(targetData);
+
+        var writeItem = next;
+        if (target != null && target.id.isNotEmpty && target.name.isNotEmpty) {
+          final merged = [target];
+          mergeShoppingItemIntoList(merged, next);
+          writeItem = merged.single.copyWith(id: next.id);
+        }
+
+        transaction.delete(itemRef);
+        transaction.set(targetRef, writeItem.toMap());
+
+        final oldChecked = previous.isChecked ? 1 : 0;
+        final newChecked = next.isChecked ? 1 : 0;
+        final itemCountDelta = target == null ? 0 : -1;
+        final checkedCountDelta = target == null
+            ? newChecked - oldChecked
+            : -oldChecked;
+        transaction.set(
+          listRef,
+          _shoppingListSummaryDelta(
+            householdId: householdId,
+            userId: user.id,
+            itemCountDelta: itemCountDelta,
+            checkedCountDelta: checkedCountDelta,
+          ),
+          SetOptions(merge: true),
+        );
       });
-
-      await batch.commit();
-      return result;
     } catch (e) {
       if (kDebugMode) print('[ShoppingListController] Write error: $e');
       if (_isConflictError(e)) {
@@ -1067,6 +1262,135 @@ class ShoppingListController {
       }
       rethrow;
     }
+  }
+
+  Future<void> _deleteExistingItem(String id) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    try {
+      final householdId = await _resolveHouseholdId(user);
+      final db = FirebaseFirestore.instance;
+      final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemRef = listRef.collection('items').doc(id);
+
+      await db.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(itemRef);
+        final data = snapshot.data();
+        if (!snapshot.exists || data == null) return;
+
+        final item = ShoppingListItem.fromMap(data);
+        transaction.delete(itemRef);
+        transaction.set(
+          listRef,
+          _shoppingListSummaryDelta(
+            householdId: householdId,
+            userId: user.id,
+            itemCountDelta: -1,
+            checkedCountDelta: item.isChecked ? -1 : 0,
+          ),
+          SetOptions(merge: true),
+        );
+      });
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      if (_isConflictError(e)) {
+        throw const ShoppingListConflictException();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _commitPutAwayItemUpdates({
+    required Iterable<ShoppingListItem> completedItems,
+    required Iterable<ShoppingListItem> failedItems,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    final completed = completedItems.toList();
+    final failed = failedItems.toList();
+    if (completed.isEmpty && failed.isEmpty) return;
+
+    final householdId = await _resolveHouseholdId(user);
+    final db = FirebaseFirestore.instance;
+    final listRef = db.collection('shopping_lists').doc(householdId);
+    final itemsRef = listRef.collection('items');
+
+    await db.runTransaction<void>((transaction) async {
+      final completedSnapshots = <DocumentSnapshot<Map<String, dynamic>>>[];
+      for (final item in completed) {
+        completedSnapshots.add(await transaction.get(itemsRef.doc(item.id)));
+      }
+
+      final failedSnapshots = <DocumentSnapshot<Map<String, dynamic>>>[];
+      for (final item in failed) {
+        failedSnapshots.add(await transaction.get(itemsRef.doc(item.id)));
+      }
+
+      var deletedCount = 0;
+      var deletedCheckedCount = 0;
+
+      for (final snapshot in completedSnapshots) {
+        final data = snapshot.data();
+        if (!snapshot.exists || data == null) continue;
+
+        final existing = ShoppingListItem.fromMap(data);
+        transaction.delete(snapshot.reference);
+        deletedCount++;
+        if (existing.isChecked) deletedCheckedCount++;
+      }
+
+      for (final snapshot in failedSnapshots) {
+        if (!snapshot.exists) continue;
+        transaction.set(snapshot.reference, {
+          'warning': 'pantry_sync_failed',
+        }, SetOptions(merge: true));
+      }
+
+      transaction.set(
+        listRef,
+        _shoppingListSummaryDelta(
+          householdId: householdId,
+          userId: user.id,
+          itemCountDelta: -deletedCount,
+          checkedCountDelta: -deletedCheckedCount,
+        ),
+        SetOptions(merge: true),
+      );
+    });
+  }
+
+  Map<String, dynamic> _shoppingListSummaryTouch({
+    required String householdId,
+    required String userId,
+  }) {
+    return {
+      'householdId': householdId,
+      'itemCount': FieldValue.increment(0),
+      'checkedCount': FieldValue.increment(0),
+      'lastActorId': userId,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Map<String, dynamic> _shoppingListSummaryDelta({
+    required String householdId,
+    required String userId,
+    int itemCountDelta = 0,
+    int checkedCountDelta = 0,
+  }) {
+    return {
+      ..._shoppingListSummaryTouch(householdId: householdId, userId: userId),
+      if (itemCountDelta != 0)
+        'itemCount': FieldValue.increment(itemCountDelta),
+      if (checkedCountDelta != 0)
+        'checkedCount': FieldValue.increment(checkedCountDelta),
+    };
   }
 
   Future<String> _resolveHouseholdId(AppUser user) async {

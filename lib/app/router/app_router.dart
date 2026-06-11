@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:bumbu/features/activity/presentation/pages/notification_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/auth_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/forgot_password_page.dart';
+import 'package:bumbu/features/auth/presentation/pages/username_setup_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/verification_waiting_page.dart';
 import 'package:bumbu/features/auth/presentation/pages/landing_page.dart';
 import 'package:bumbu/features/auth/presentation/providers/auth_provider.dart';
@@ -18,6 +19,7 @@ import 'package:bumbu/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/profile_menu_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/profile_page.dart';
+import 'package:bumbu/features/profile/presentation/pages/settings_detail_pages.dart';
 import 'package:bumbu/features/profile/presentation/pages/user_profile_detail_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/social_user_list_page.dart';
 import 'package:bumbu/features/profile/domain/entities/user_profile.dart';
@@ -48,6 +50,68 @@ Map<String, dynamic> mapRouteExtra(Object? extra) {
   };
 }
 
+String? appRedirectLocation({
+  required bool authIsLoading,
+  required bool isLoggedIn,
+  required bool emailVerified,
+  required bool hasUsername,
+  required String location,
+  required bool personalizationKnown,
+  required bool personalizationComplete,
+  required bool personalizationSkipped,
+  required bool personalizationSeen,
+  required bool personalizationDismissedForUser,
+  bool isFromSettings = false,
+}) {
+  if (authIsLoading) return null;
+
+  final isSplash = location == RouteNames.splash;
+  final isLanding = location == RouteNames.landing;
+  final isVerifyEmail = location == RouteNames.verifyEmail;
+  final isUsernameSetup = location == RouteNames.usernameSetup;
+  final isForgotPassword = location == RouteNames.forgotPassword;
+  final isAuthRoot = location.startsWith(RouteNames.auth);
+  final isGuestAuth = isAuthRoot || isForgotPassword || isVerifyEmail;
+  final isOnboarding =
+      location == RouteNames.onboarding ||
+      location == RouteNames.personalization;
+
+  if (!isLoggedIn) {
+    if (isLanding || isGuestAuth) return null;
+    return RouteNames.landing;
+  }
+
+  if (!hasUsername) {
+    return isUsernameSetup ? null : RouteNames.usernameSetup;
+  }
+
+  if (!emailVerified) {
+    return isVerifyEmail ? null : RouteNames.verifyEmail;
+  }
+
+  if (personalizationKnown) {
+    final alreadyHandled =
+        personalizationComplete ||
+        personalizationSkipped ||
+        personalizationSeen;
+    final needsOnboarding = !alreadyHandled && !personalizationDismissedForUser;
+
+    if (needsOnboarding && !isOnboarding) {
+      return RouteNames.onboarding;
+    }
+
+    if (alreadyHandled && isOnboarding && !isFromSettings) {
+      return RouteNames.home;
+    }
+  }
+
+  if (isSplash || isLanding || isGuestAuth || isUsernameSetup) {
+    return RouteNames.home;
+  }
+
+  return null;
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final routerNotifier = _AuthRouterNotifier(ref);
 
@@ -62,57 +126,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (authState.isLoading) return null;
 
       final user = authState.value;
-      final isLoggedIn = user != null;
       final location = state.matchedLocation;
-
-      final isSplash = location == RouteNames.splash;
-      final isLanding = location == RouteNames.landing;
-      final isAuth =
-          location.startsWith(RouteNames.auth) ||
-          location == RouteNames.forgotPassword ||
-          location == RouteNames.verifyEmail;
-
-      if (!isLoggedIn) {
-        // Guest pages are Landing and Auth
-        if (isLanding || isAuth) return null;
-        // Redirect anything else (like Home or Splash) to Landing
-        return RouteNames.landing;
-      }
-
-      // If logged in but not verified, redirect to verify-email
-      if (!user.emailVerified && location != RouteNames.verifyEmail) {
-        return RouteNames.verifyEmail;
-      }
-
-      // If logged in and verified, check onboarding
       final personalizationAsync = ref.read(personalizationProvider);
-      if (personalizationAsync.hasValue) {
-        final data = personalizationAsync.value!;
-        final dismissedUserId = ref.read(personalizationDismissedUserProvider);
+      final personalization = personalizationAsync.hasValue
+          ? personalizationAsync.value
+          : null;
+      final dismissedUserId = ref.read(personalizationDismissedUserProvider);
+      final isFromSettings = state.uri.queryParameters['source'] == 'settings';
 
-        // Comprehensive check for onboarding completion or skip
-        final alreadyHandled =
-            data.isComplete || data.wasSkipped || data.wasSeen;
-        final justDismissed = dismissedUserId == user.id;
-        final needsOnboarding = !alreadyHandled && !justDismissed;
-
-        if (needsOnboarding && location != RouteNames.onboarding) {
-          return RouteNames.onboarding;
-        }
-
-        // Prevent going back to onboarding if already handled
-        if (alreadyHandled && location == RouteNames.onboarding) {
-          return RouteNames.home;
-        }
-      }
-
-      // If logged in and verified, don't allow guest pages or verify-email
-      if (isSplash || isLanding || isAuth) {
-        return RouteNames.home;
-      }
-
-      return null;
+      return appRedirectLocation(
+        authIsLoading: false,
+        isLoggedIn: user != null,
+        emailVerified: user?.emailVerified ?? false,
+        hasUsername: user?.username.trim().isNotEmpty == true,
+        location: location,
+        personalizationKnown: personalizationAsync.hasValue,
+        personalizationComplete: personalization?.isComplete ?? false,
+        personalizationSkipped: personalization?.wasSkipped ?? false,
+        personalizationSeen: personalization?.wasSeen ?? false,
+        personalizationDismissedForUser:
+            user != null && dismissedUserId == user.id,
+        isFromSettings: isFromSettings,
+      );
     },
+    errorBuilder: (context, state) => const _RouteFallbackPage(),
     routes: [
       // ───────── CORE ─────────
       GoRoute(
@@ -130,6 +167,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.forgotPassword,
         builder: (context, state) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: RouteNames.usernameSetup,
+        builder: (context, state) => const UsernameSetupPage(),
       ),
       GoRoute(
         path: RouteNames.notifications,
@@ -158,6 +199,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.householdSettings,
         builder: (context, state) => const HouseholdSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.accountSettings,
+        builder: (context, state) => const AccountSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.preferencesSettings,
+        builder: (context, state) => const PreferencesSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.aiCreditsSettings,
+        builder: (context, state) => const AiCreditsSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.bumbuPointsSettings,
+        builder: (context, state) => const BumbuPointsSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.privacySafetySettings,
+        builder: (context, state) => const PrivacySafetySettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.notificationSettings,
+        builder: (context, state) => const NotificationSettingsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.billingPlansSettings,
+        builder: (context, state) => const BillingPlansSettingsPage(),
       ),
       GoRoute(
         path: RouteNames.onboarding,
@@ -327,6 +396,28 @@ class _AuthRouterNotifier extends ChangeNotifier {
     ref.listen(
       personalizationDismissedUserProvider,
       (_, _) => notifyListeners(),
+    );
+  }
+}
+
+class _RouteFallbackPage extends ConsumerWidget {
+  const _RouteFallbackPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider).value;
+    final target = user == null
+        ? RouteNames.landing
+        : (user.emailVerified ? RouteNames.home : RouteNames.verifyEmail);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) {
+        context.go(target);
+      }
+    });
+
+    return const Scaffold(
+      body: Center(child: CircularProgressIndicator.adaptive()),
     );
   }
 }

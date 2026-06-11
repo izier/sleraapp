@@ -39,6 +39,7 @@ void main() {
       expect(AiCreditPolicy.costFor(AiCreditAction.recipeVideoImport), 3);
       expect(AiCreditPolicy.costFor(AiCreditAction.receiptOcr), 1);
       expect(AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate), 1);
+      expect(AiCreditPolicy.costFor(AiCreditAction.recipeTranslation), 0);
     });
 
     test('uses UTC period and day ids to match backend ledgers', () {

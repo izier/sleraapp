@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'dart:convert';
 
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
@@ -22,6 +24,75 @@ import '../../../shopping/domain/services/regional_price_index_service.dart';
 import 'package:flutter/foundation.dart';
 
 const Object _recipeCostUnset = Object();
+
+class RecipeCostRequest {
+  RecipeCostRequest._({
+    required this.recipe,
+    required this.region,
+    required this.currency,
+    required this.ingredientRevision,
+  }) : stableKey = _stableKeyFor(
+         recipe: recipe,
+         region: region,
+         currency: currency,
+         ingredientRevision: ingredientRevision,
+       );
+
+  factory RecipeCostRequest.forRecipe(
+    Recipe recipe, {
+    String? region,
+    String? currency,
+  }) {
+    return RecipeCostRequest._(
+      recipe: recipe,
+      region: region?.trim() ?? '',
+      currency: currency?.trim() ?? '',
+      ingredientRevision: RecipeCostSidecarService.ingredientRevisionFor(
+        recipe,
+      ),
+    );
+  }
+
+  final Recipe recipe;
+  final String region;
+  final String currency;
+  final String ingredientRevision;
+  final String stableKey;
+
+  static String _stableKeyFor({
+    required Recipe recipe,
+    required String region,
+    required String currency,
+    required String ingredientRevision,
+  }) {
+    final recipeIdentity = recipe.id.trim().isNotEmpty
+        ? recipe.id.trim()
+        : (recipe.sourceUrl?.trim().isNotEmpty == true
+              ? recipe.sourceUrl!.trim()
+              : recipe.title.trim());
+    final raw = [
+      recipeIdentity,
+      recipe.sourceType,
+      recipe.servings,
+      region.toLowerCase(),
+      currency.toUpperCase(),
+      ingredientRevision,
+    ].join('|');
+    return sha256.convert(utf8.encode(raw)).toString();
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is RecipeCostRequest && other.stableKey == stableKey;
+  }
+
+  @override
+  int get hashCode => stableKey.hashCode;
+
+  @override
+  String toString() => 'RecipeCostRequest($stableKey)';
+}
 
 class RegionalPPPService {
   static const Map<String, double> regionMultipliers = {
@@ -57,6 +128,7 @@ class RecipeCostState {
     this.missingPriceCount = 0,
     this.isGeneratingNationalEstimate = false,
     this.generationDeniedReason,
+    this.generationRefunded = false,
   });
 
   final double totalCost;
@@ -70,6 +142,7 @@ class RecipeCostState {
   final int missingPriceCount;
   final bool isGeneratingNationalEstimate;
   final AiCreditDenialReason? generationDeniedReason;
+  final bool generationRefunded;
 
   bool get canGenerateNationalEstimate =>
       missingPriceCount > 0 && !isLoading && !isGeneratingNationalEstimate;
@@ -86,6 +159,7 @@ class RecipeCostState {
     int? missingPriceCount,
     bool? isGeneratingNationalEstimate,
     Object? generationDeniedReason = _recipeCostUnset,
+    bool? generationRefunded,
   }) {
     return RecipeCostState(
       totalCost: totalCost ?? this.totalCost,
@@ -104,16 +178,19 @@ class RecipeCostState {
           identical(generationDeniedReason, _recipeCostUnset)
           ? this.generationDeniedReason
           : generationDeniedReason as AiCreditDenialReason?,
+      generationRefunded: generationRefunded ?? this.generationRefunded,
     );
   }
 }
 
 final recipeCostProvider =
-    StateNotifierProvider.family<RecipeCostController, RecipeCostState, Recipe>(
-      (ref, recipe) {
-        return RecipeCostController(ref, recipe);
-      },
-    );
+    StateNotifierProvider.family<
+      RecipeCostController,
+      RecipeCostState,
+      RecipeCostRequest
+    >((ref, request) {
+      return RecipeCostController(ref, request.recipe);
+    });
 
 class RecipeCostController extends StateNotifier<RecipeCostState> {
   RecipeCostController(this.ref, this.recipe) : super(const RecipeCostState()) {
@@ -129,6 +206,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       isGeneratingNationalEstimate: allowAiGeneration,
       error: null,
       generationDeniedReason: null,
+      generationRefunded: false,
     );
 
     try {
@@ -140,6 +218,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       int missingPriceCount = 0;
       int generatedPriceCount = 0;
       AiCreditDenialReason? generationDeniedReason;
+      var generationRefunded = false;
       final List<Ingredient> missingPriceIngredients = [];
       final Map<String, double> ingredientCosts = {};
       final Map<String, IngredientCostResolution> ingredientResolutions = {};
@@ -195,6 +274,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         missingPriceCount += resolutionResult.missingCount;
         generatedPriceCount += resolutionResult.generatedCount;
         generationDeniedReason = resolutionResult.denialReason;
+        generationRefunded = resolutionResult.refunded;
 
         for (final resolution in resolutionResult.resolutions) {
           total += resolution.estimatedPrice;
@@ -217,6 +297,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         isGeneratingNationalEstimate: false,
         missingPriceCount: missingPriceCount,
         generationDeniedReason: generationDeniedReason,
+        generationRefunded: generationRefunded,
         ingredientCosts: ingredientCosts,
         ingredientResolutions: ingredientResolutions,
       );
@@ -274,9 +355,13 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
                 region: location,
                 currency: currency,
               );
-    final sidecarResolutions =
-        sidecar?.resolutionsByIngredientRowId ??
-        const <String, IngredientCostResolution>{};
+    final publicGeneratedSidecar = await ref
+        .read(recipeCostSidecarServiceProvider)
+        .getFreshPublicGeneratedSidecar(
+          recipe: recipe,
+          region: location,
+          currency: currency,
+        );
 
     ingredientLoop:
     for (final ingredient in ingredients) {
@@ -391,7 +476,19 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         }
       }
 
-      final sidecarResolution = sidecarResolutions[ingredient.id];
+      final sidecarResolution =
+          (sidecar == null
+              ? null
+              : RecipeCostSidecarService.resolutionForIngredient(
+                  ingredient: ingredient,
+                  sidecar: sidecar,
+                )) ??
+          (publicGeneratedSidecar == null
+              ? null
+              : RecipeCostSidecarService.resolutionForIngredient(
+                  ingredient: ingredient,
+                  sidecar: publicGeneratedSidecar,
+                ));
       if (sidecarResolution != null && sidecarResolution.estimatedPrice > 0) {
         results.add(sidecarResolution);
         continue ingredientLoop;
@@ -461,7 +558,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         .spend(
           user: user,
           action: AiCreditAction.recipePriceEstimate,
-          sourceId: 'recipe_cost_${recipe.id}_$location',
+          sourceId: _recipeCostPriceSourceId(location, currency),
         );
 
     if (!creditResult.allowed) {
@@ -472,19 +569,27 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
       );
     }
 
+    final creditSpend = creditResult.spend;
     final estimator = ref.read(recipePriceEstimatorServiceProvider);
-    final aiEstimates = await estimator.estimatePrices(
-      ingredients: toFetchFromAi.map((item) => item.request).toList(),
-      location: location,
-      currency: currency,
-      servings: recipe.servings,
-    );
+    final List<IngredientPriceEstimate> aiEstimates;
+    try {
+      aiEstimates = await estimator.estimatePrices(
+        ingredients: toFetchFromAi.map((item) => item.request).toList(),
+        location: location,
+        currency: currency,
+        servings: recipe.servings,
+      );
+    } catch (_) {
+      await ref.read(aiCreditServiceProvider).refund(creditSpend);
+      rethrow;
+    }
 
     if (aiEstimates.isEmpty) {
-      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      await ref.read(aiCreditServiceProvider).refund(creditSpend);
       return _ResolutionFetchResult(
         resolutions: results,
         missingCount: toFetchFromAi.length,
+        refunded: true,
       );
     }
 
@@ -523,10 +628,11 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     }
 
     if (generatedCaches.isEmpty) {
-      await ref.read(aiCreditServiceProvider).refund(creditResult.spend);
+      await ref.read(aiCreditServiceProvider).refund(creditSpend);
       return _ResolutionFetchResult(
         resolutions: results,
         missingCount: toFetchFromAi.length,
+        refunded: true,
       );
     }
 
@@ -568,6 +674,25 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
     if (match == null) return raw.isEmpty ? 'pcs' : raw;
     return match.group(2) ?? 'pcs';
   }
+
+  String _recipeCostPriceSourceId(String location, String currency) {
+    final stableKey = [
+      recipe.id,
+      recipe.sourceUrl ?? '',
+      location,
+      currency,
+      recipe.servings,
+      for (final ingredient in recipe.ingredients)
+        [
+          ingredient.ingredientId ?? ingredient.id,
+          ingredient.name,
+          ingredient.quantity,
+          ingredient.unit,
+        ].join(':'),
+    ].join('|').toLowerCase();
+    final hash = sha256.convert(utf8.encode(stableKey)).toString();
+    return 'recipe_cost_price_$hash';
+  }
 }
 
 class _ResolutionFetchResult {
@@ -576,12 +701,14 @@ class _ResolutionFetchResult {
     this.missingCount = 0,
     this.generatedCount = 0,
     this.denialReason,
+    this.refunded = false,
   });
 
   final List<IngredientCostResolution> resolutions;
   final int missingCount;
   final int generatedCount;
   final AiCreditDenialReason? denialReason;
+  final bool refunded;
 }
 
 class _PricingRequest {

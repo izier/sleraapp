@@ -1,0 +1,348 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
+import '../../../core/utils/logger.dart';
+import '../../../l10n/app_localizations.dart';
+import '../modals/app_bottom_sheet.dart';
+
+class VoiceItemCaptureSheet extends StatefulWidget {
+  const VoiceItemCaptureSheet({super.key, required this.languageCode});
+
+  final String languageCode;
+
+  static Future<String?> show({
+    required BuildContext context,
+    required String languageCode,
+  }) {
+    final t = AppLocalizations.of(context)!;
+    return AppBottomSheet.show<String>(
+      context: context,
+      title: t.voiceItemTitle,
+      useNavbarPadding: true,
+      child: VoiceItemCaptureSheet(languageCode: languageCode),
+    );
+  }
+
+  @override
+  State<VoiceItemCaptureSheet> createState() => _VoiceItemCaptureSheetState();
+}
+
+class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
+  final SpeechToText _speech = SpeechToText();
+  final List<String> _recordedSegments = [];
+  String _currentSessionTranscript = '';
+  bool _isListening = false;
+  bool _isInitializing = true;
+  bool _permissionDenied = false;
+  bool _speechAvailable = true;
+  bool _isListeningIntentionally = false;
+
+  String get _transcript {
+    final list = [..._recordedSegments];
+    if (_currentSessionTranscript.isNotEmpty) {
+      list.add(_currentSessionTranscript);
+    }
+    return list.join(', ');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_initAndListen());
+  }
+
+  Future<void> _initAndListen() async {
+    setState(() {
+      _isInitializing = true;
+      _permissionDenied = false;
+      _speechAvailable = true;
+    });
+
+    try {
+      final status = await Permission.microphone.request();
+      if (!status.isGranted) {
+        if (!mounted) return;
+        setState(() {
+          _permissionDenied = true;
+          _isInitializing = false;
+          _isListening = false;
+        });
+        return;
+      }
+
+      final initialized = await _speech.initialize(
+        onStatus: (status) {
+          Logger.log('Voice item STT status: $status');
+          if (!mounted) return;
+          if (status == 'notListening' || status == 'done') {
+            _commitCurrentSession();
+            setState(() => _isListening = false);
+            if (_isListeningIntentionally) {
+              unawaited(_startListening(clearTranscript: false));
+            }
+          } else if (status == 'listening') {
+            setState(() => _isListening = true);
+          }
+        },
+        onError: (error) {
+          Logger.error('Voice item STT error', error);
+          if (!mounted) return;
+          _commitCurrentSession();
+          setState(() => _isListening = false);
+          if (_isListeningIntentionally) {
+            unawaited(_startListening(clearTranscript: false));
+          }
+        },
+      );
+
+      if (!mounted) return;
+      if (!initialized) {
+        setState(() {
+          _speechAvailable = false;
+          _isInitializing = false;
+          _isListening = false;
+        });
+        return;
+      }
+
+      setState(() {
+        _isInitializing = false;
+        _isListeningIntentionally = true;
+      });
+      await _startListening(clearTranscript: false);
+    } catch (error, stackTrace) {
+      Logger.error('Voice item STT init failed', error, stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _speechAvailable = false;
+        _isInitializing = false;
+        _isListening = false;
+      });
+    }
+  }
+
+  void _commitCurrentSession() {
+    final cur = _currentSessionTranscript.trim();
+    if (cur.isNotEmpty) {
+      final parts = cur
+          .replaceAll(RegExp(r'\s+(?:and|dan)\s+', caseSensitive: false), ',')
+          .split(RegExp(r'[,;\n]+'))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty);
+      _recordedSegments.addAll(parts);
+      _currentSessionTranscript = '';
+    }
+  }
+
+  Future<void> _startListening({required bool clearTranscript}) async {
+    if (_isInitializing || _permissionDenied || !_speechAvailable) return;
+    if (_speech.isListening) return;
+    if (clearTranscript) {
+      setState(() {
+        _recordedSegments.clear();
+        _currentSessionTranscript = '';
+      });
+    }
+
+    _isListeningIntentionally = true;
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() => _currentSessionTranscript = result.recognizedWords.trim());
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: _voiceLocaleId(widget.languageCode),
+          listenFor: const Duration(seconds: 40),
+          pauseFor: const Duration(seconds: 6),
+          cancelOnError: false,
+        ),
+      );
+    } catch (e, stackTrace) {
+      Logger.error('Voice item STT listen failed', e, stackTrace);
+    }
+
+    if (mounted) {
+      setState(() => _isListening = _speech.isListening);
+    }
+  }
+
+  Future<void> _stopListening() async {
+    _isListeningIntentionally = false;
+    await _speech.stop();
+    _commitCurrentSession();
+    if (mounted) {
+      setState(() {
+        _isListening = false;
+      });
+    }
+  }
+
+  Future<void> _toggleListening() async {
+    if (_isListening) {
+      await _stopListening();
+    } else {
+      _isListeningIntentionally = true;
+      await _startListening(clearTranscript: false);
+    }
+  }
+
+  Future<void> _retry() async {
+    if (_permissionDenied) {
+      await openAppSettings();
+      return;
+    }
+    if (!_speechAvailable) {
+      await _initAndListen();
+      return;
+    }
+    await _startListening(clearTranscript: true);
+  }
+
+  @override
+  void dispose() {
+    _isListeningIntentionally = false;
+    _speech.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+    final transcript = _transcript.trim();
+    final canReview = transcript.isNotEmpty;
+    final statusText = _permissionDenied
+        ? t.voiceItemPermissionDenied
+        : !_speechAvailable
+        ? t.voiceItemUnavailable
+        : _isListening
+        ? t.voiceItemListening
+        : t.voiceItemTapToStart;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: appTheme.cardColor,
+            borderRadius: AppRadius.cardRadius,
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: _isInitializing || _permissionDenied || !_speechAvailable
+                      ? null
+                      : _toggleListening,
+                  borderRadius: AppRadius.cardRadius,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _isListening
+                                ? theme.colorScheme.primaryContainer
+                                : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: AppRadius.cardRadius,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: Icon(
+                              _permissionDenied
+                                  ? CupertinoIcons.mic_slash_fill
+                                  : CupertinoIcons.mic_fill,
+                              color: _isListening
+                                  ? theme.colorScheme.onPrimaryContainer
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            statusText,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  t.voiceItemTranscriptLabel,
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  transcript.isEmpty ? t.voiceItemEmptyTranscript : transcript,
+                  style: AppTypography.headline.copyWith(
+                    color: transcript.isEmpty
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  t.voiceItemExample(
+                    widget.languageCode.toLowerCase().startsWith('id')
+                        ? 'tambah dua telur'
+                        : 'add two eggs',
+                  ),
+                  style: AppTypography.footnote.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        FilledButton.icon(
+          onPressed: canReview
+              ? () => Navigator.of(context).pop(transcript)
+              : null,
+          icon: const Icon(CupertinoIcons.checkmark_circle),
+          label: Text(t.voiceItemReview),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: _isInitializing ? null : _retry,
+          icon: Icon(
+            _permissionDenied
+                ? CupertinoIcons.settings
+                : CupertinoIcons.arrow_clockwise,
+          ),
+          label: Text(t.voiceItemTryAgain),
+        ),
+      ],
+    );
+  }
+}
+
+String _voiceLocaleId(String languageCode) {
+  final normalized = languageCode.trim().replaceAll('-', '_').toLowerCase();
+  if (normalized.startsWith('id')) return 'id_ID';
+  if (normalized.startsWith('en')) return 'en_US';
+  return 'en_US';
+}

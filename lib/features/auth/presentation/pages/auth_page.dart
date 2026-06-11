@@ -15,6 +15,7 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
@@ -109,17 +110,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
                   ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      const SizedBox(height: AppSpacing.sm),
+                      Image.asset(AppConstants.logo, height: 200),
+
+                      const SizedBox(height: AppSpacing.xxl),
+
                       // Header Section
-                      Center(
+                      Align(
+                        alignment: Alignment.center,
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Image.asset(
-                              AppConstants.logobgprimary,
-                              width: 80,
-                              height: 80,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
                             Text(
                               _isLogin
                                   ? t.logInToYourAccount
@@ -144,203 +144,198 @@ class _AuthPageState extends ConsumerState<AuthPage>
                           ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
 
-                      // Glassmorphic Card wrapping the inputs
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
-                          child: Container(
-                            padding: const EdgeInsets.all(
-                              AppSpacing.cardPadding,
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // Form panel in GlassContainer
+                      GlassContainer(
+                        padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // EMAIL/USERNAME FIELD
+                            _buildTextField(
+                              controller: _emailController,
+                              labelText: _isLogin
+                                  ? t.emailOrUsernameLogin
+                                  : t.email,
+                              errorText: _emailError,
+                              icon: CupertinoIcons.mail,
+                              keyboardType: _isLogin
+                                  ? TextInputType.text
+                                  : TextInputType.emailAddress,
+                              onChanged: (_) {
+                                if (_emailError != null) {
+                                  setState(() => _emailError = null);
+                                }
+                              },
                             ),
-                            decoration: BoxDecoration(
-                              color: (isDarkMode ? Colors.white : Colors.black)
-                                  .withValues(alpha: 0.03),
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                              border: Border.all(
-                                color:
-                                    (isDarkMode ? Colors.white : Colors.black)
-                                        .withValues(alpha: 0.08),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // EMAIL/USERNAME FIELD
-                                _buildTextField(
-                                  controller: _emailController,
-                                  labelText: _isLogin
-                                      ? t.emailOrUsernameLogin
-                                      : t.email,
-                                  errorText: _emailError,
-                                  icon: CupertinoIcons.mail,
-                                  keyboardType: _isLogin
-                                      ? TextInputType.text
-                                      : TextInputType.emailAddress,
-                                  onChanged: (_) {
-                                    if (_emailError != null) {
-                                      setState(() => _emailError = null);
-                                    }
-                                  },
-                                ),
-                                const SizedBox(height: AppSpacing.md),
+                            const SizedBox(height: AppSpacing.md),
 
-                                // REGISTRATION ADDITIONAL FIELDS
-                                AnimatedCrossFade(
-                                  duration: const Duration(milliseconds: 250),
-                                  crossFadeState: !_isLogin
-                                      ? CrossFadeState.showFirst
-                                      : CrossFadeState.showSecond,
-                                  firstCurve: Curves.easeInOutCubic,
-                                  secondCurve: Curves.easeInOutCubic,
-                                  firstChild: Column(
-                                    children: [
-                                      _buildTextField(
-                                        controller: _usernameController,
-                                        labelText: t.username,
-                                        errorText: _usernameError,
-                                        icon: CupertinoIcons.at,
-                                        onChanged: (_) {
-                                          if (_usernameError != null) {
-                                            setState(
-                                              () => _usernameError = null,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      _buildTextField(
-                                        controller: _displayNameController,
-                                        labelText: t.displayName,
-                                        icon: CupertinoIcons.person_crop_circle,
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                    ],
-                                  ),
-                                  secondChild: const SizedBox.shrink(),
-                                ),
-
-                                // PASSWORD FIELD
-                                _buildTextField(
-                                  controller: _passwordController,
-                                  labelText: t.password,
-                                  errorText: _passwordError,
-                                  icon: CupertinoIcons.lock,
-                                  obscureText: _isObscured,
-                                  onChanged: (_) {
-                                    if (_passwordError != null) {
-                                      setState(() => _passwordError = null);
-                                    }
-                                    if (_passwordConfirmError != null) {
-                                      setState(
-                                        () => _passwordConfirmError = null,
-                                      );
-                                    }
-                                  },
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _isObscured
-                                          ? CupertinoIcons.eye_slash
-                                          : CupertinoIcons.eye,
-                                      size: 18,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.5),
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _isObscured = !_isObscured,
-                                    ),
-                                  ),
-                                ),
-
-                                // CONFIRM PASSWORD (REGISTER ONLY)
-                                if (!_isLogin) ...[
-                                  const SizedBox(height: AppSpacing.md),
+                            // REGISTRATION ADDITIONAL FIELDS
+                            AnimatedCrossFade(
+                              duration: const Duration(milliseconds: 250),
+                              crossFadeState: !_isLogin
+                                  ? CrossFadeState.showFirst
+                                  : CrossFadeState.showSecond,
+                              firstCurve: Curves.easeInOutCubic,
+                              secondCurve: Curves.easeInOutCubic,
+                              firstChild: Column(
+                                children: [
                                   _buildTextField(
-                                    controller: _passwordConfirmController,
-                                    labelText: t.confirmPassword,
-                                    errorText: _passwordConfirmError,
-                                    icon: CupertinoIcons.lock_shield,
-                                    obscureText: _isObscured,
+                                    controller: _usernameController,
+                                    labelText: t.username,
+                                    errorText: _usernameError,
+                                    icon: CupertinoIcons.at,
                                     onChanged: (_) {
-                                      if (_passwordConfirmError != null) {
-                                        setState(
-                                          () => _passwordConfirmError = null,
-                                        );
+                                      if (_usernameError != null) {
+                                        setState(() => _usernameError = null);
                                       }
                                     },
                                   ),
-                                ],
-
-                                // Server-side Error Display
-                                if (serverError != null) ...[
                                   const SizedBox(height: AppSpacing.md),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md,
-                                      vertical: AppSpacing.sm,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.error.withValues(
-                                        alpha: 0.08,
-                                      ),
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                      border: Border.all(
-                                        color: AppColors.error.withValues(
-                                          alpha: 0.2,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          CupertinoIcons
-                                              .exclamationmark_circle_fill,
-                                          color: AppColors.error,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            serverError,
-                                            style: AppTypography.labelSmall
-                                                .copyWith(
-                                                  color: AppColors.error,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  _buildTextField(
+                                    controller: _displayNameController,
+                                    labelText: t.displayName,
+                                    icon: CupertinoIcons.person_crop_circle,
                                   ),
+                                  const SizedBox(height: AppSpacing.md),
                                 ],
-                                const SizedBox(height: AppSpacing.lg),
+                              ),
+                              secondChild: const SizedBox.shrink(),
+                            ),
 
-                                // SUBMIT CTA BUTTON
-                                AdaptiveButton(
-                                  color: AppColors.primary,
-                                  onPressed: isLoading
-                                      ? null
-                                      : () {
-                                          HapticFeedback.mediumImpact();
-                                          _submit();
-                                        },
-                                  child: Text(
-                                    _isLogin ? t.login : t.createAccount,
-                                    style: AppTypography.buttonLarge.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
+                            // PASSWORD FIELD
+                            _buildTextField(
+                              controller: _passwordController,
+                              labelText: t.password,
+                              errorText: _passwordError,
+                              icon: CupertinoIcons.lock,
+                              obscureText: _isObscured,
+                              onChanged: (_) {
+                                if (_passwordError != null) {
+                                  setState(() => _passwordError = null);
+                                }
+                                if (_passwordConfirmError != null) {
+                                  setState(() => _passwordConfirmError = null);
+                                }
+                              },
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _isObscured
+                                      ? CupertinoIcons.eye_slash
+                                      : CupertinoIcons.eye,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.5),
+                                ),
+                                onPressed: () =>
+                                    setState(() => _isObscured = !_isObscured),
+                              ),
+                            ),
+
+                            // CONFIRM PASSWORD (REGISTER ONLY)
+                            if (!_isLogin) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              _buildTextField(
+                                controller: _passwordConfirmController,
+                                labelText: t.confirmPassword,
+                                errorText: _passwordConfirmError,
+                                icon: CupertinoIcons.lock_shield,
+                                obscureText: _isObscured,
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _isObscured
+                                        ? CupertinoIcons.eye_slash
+                                        : CupertinoIcons.eye,
+                                    size: 18,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _isObscured = !_isObscured,
+                                  ),
+                                ),
+                                onChanged: (_) {
+                                  if (_passwordConfirmError != null) {
+                                    setState(
+                                      () => _passwordConfirmError = null,
+                                    );
+                                  }
+                                },
+                              ),
+                            ],
+
+                            // Server-side Error Display
+                            if (serverError != null) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(
+                                    alpha: 0.08,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.error.withValues(
+                                      alpha: 0.2,
                                     ),
                                   ),
                                 ),
-                              ],
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons
+                                          .exclamationmark_circle_fill,
+                                      color: AppColors.error,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(
+                                      child: Text(
+                                        serverError,
+                                        style: AppTypography.labelSmall
+                                            .copyWith(
+                                              color: AppColors.error,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // SUBMIT CTA BUTTON
+                            AdaptiveButton(
+                              color: AppColors.primary,
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      HapticFeedback.mediumImpact();
+                                      _submit();
+                                    },
+                              child: Container(
+                                alignment: Alignment.center,
+                                width: double.infinity,
+                                child: Text(
+                                  _isLogin ? t.login : t.createAccount,
+                                  style: AppTypography.buttonLarge.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xl),
@@ -358,7 +353,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                       ),
                       const SizedBox(height: AppSpacing.md),
 
-                      // SOCIAL BUTTONS
+                      // SOCIAL BUTTONS in glassmorphic rows
                       Row(
                         children: [
                           Expanded(
@@ -457,42 +452,35 @@ class _AuthPageState extends ConsumerState<AuthPage>
             ),
           ),
 
-          // LOADING OVERLAY
+          // GLASSMORPHIC LOADING OVERLAY
           if (isLoading) ...[
-            const ModalBarrier(dismissible: false, color: Colors.black45),
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
+            Positioned.fill(
+              child: ClipRect(
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 20,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDarkMode
-                          ? Colors.black87
-                          : Colors.white.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(
-                        color: (isDarkMode ? Colors.white : Colors.black)
-                            .withValues(alpha: 0.1),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const AppleLoadingIndicator(size: 28),
-                        const SizedBox(height: 12),
-                        Text(
-                          t.loading,
-                          style: AppTypography.labelMedium.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
+                    color: Colors.black.withValues(alpha: 0.3),
+                    child: Center(
+                      child: GlassContainer(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 24,
                         ),
-                      ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AppleLoadingIndicator(size: 28),
+                            const SizedBox(height: 12),
+                            Text(
+                              t.loading,
+                              style: AppTypography.labelMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -521,9 +509,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
         Container(
           decoration: BoxDecoration(
             color: (isDarkMode ? Colors.white : Colors.black).withValues(
-              alpha: 0.03,
+              alpha: 0.04,
             ),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: AppRadius.inputRadius,
             border: Border.all(
               color: errorText != null
                   ? AppColors.error
@@ -588,33 +576,26 @@ class _AuthPageState extends ConsumerState<AuthPage>
     required VoidCallback? onPressed,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        side: BorderSide(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        backgroundColor: (isDark ? Colors.white : Colors.black).withValues(
-          alpha: 0.02,
-        ),
-      ),
-      onPressed: onPressed,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset(iconPath, width: 20, height: 20),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: AppTypography.buttonMedium.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontWeight: FontWeight.bold,
+    return GestureDetector(
+      onTap: onPressed,
+      child: GlassContainer(
+        borderRadius: AppRadius.inputRadius,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(iconPath, width: 20, height: 20),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: AppTypography.buttonMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

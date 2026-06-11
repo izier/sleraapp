@@ -2,8 +2,8 @@
 
 import 'dart:convert';
 
+import 'package:bumbu/core/utils/logger.dart';
 import 'package:firebase_ai/firebase_ai.dart';
-import 'package:flutter/foundation.dart';
 
 import 'ai_service.dart';
 
@@ -15,7 +15,7 @@ class GeminiRecipeParser implements AIService {
 
   @override
   Future<Map<String, dynamic>> process(String input, {String? locale}) async {
-    debugPrint('PARSER: Using recipe template ID: $_templateId');
+    Logger.log('PARSER: Using recipe template ID: $_templateId');
 
     final response = await _model.generateContent(
       _templateId,

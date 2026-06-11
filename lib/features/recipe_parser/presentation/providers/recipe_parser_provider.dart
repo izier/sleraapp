@@ -33,6 +33,12 @@ final recipeParserControllerProvider =
       RecipeParserController.new,
     );
 
+final latestRecipeImportJobProvider = StreamProvider.autoDispose
+    .family<RecipeImportJob?, String>((ref, userId) {
+      final service = ref.watch(recipeImportServiceProvider);
+      return service.watchLatestJob(userId);
+    });
+
 final isImportSheetVisibleProvider = StateProvider<bool>((ref) => false);
 
 class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
@@ -41,10 +47,21 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     final user = ref.watch(authStateProvider).value;
     if (user == null) return null;
 
-    final service = ref.watch(recipeImportServiceProvider);
-    return ref.watch(
-      StreamProvider((ref) => service.watchLatestJob(user.id)).future,
-    );
+    final latestJobProvider = latestRecipeImportJobProvider(user.id);
+    ref.listen<AsyncValue<RecipeImportJob?>>(latestJobProvider, (
+      previous,
+      next,
+    ) {
+      if (next.hasValue) {
+        state = AsyncData(next.value);
+        return;
+      }
+      if (next.hasError) {
+        state = AsyncError(next.error!, next.stackTrace ?? StackTrace.current);
+      }
+    }, fireImmediately: true);
+
+    return ref.read(latestJobProvider).asData?.value;
   }
 
   Future<void> parse(String input, {String? locale}) async {
@@ -81,7 +98,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           .updateJobStatus(
             user.id,
             jobId,
-            RecipeImportStatus.success,
+            RecipeImportStatus.imported,
             parsedRecipe: existing is RecipeModel
                 ? existing
                 : RecipeModel.fromMap(existing.id, {
@@ -107,7 +124,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                             'instruction': e.instruction,
                             'timers': e.timers,
                             'imageUrls': e.imageUrls,
-                            'videoUrl': e.videoUrl,
+                            'videoUrls': e.videoUrls,
                             'videoTimestamp': e.videoTimestamp,
                           },
                         )
@@ -126,6 +143,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
                     'thumbnailUrl': existing.thumbnailUrl,
                     'translations': existing.translations,
                   }),
+            importedRecipeId: existing.id,
             reusedExistingRecipe: true,
           );
       return;
@@ -168,19 +186,14 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final priceEstimates = await _estimateNationalPricesForJob(
         recipe: cachedRecipe,
         userId: user.id,
-        jobId: jobId,
       );
-      await ref
-          .read(recipeImportServiceProvider)
-          .updateJobStatus(
-            user.id,
-            jobId,
-            RecipeImportStatus.success,
-            parsedRecipe: cachedRecipe,
-            reusedExistingRecipe: false,
-            nationalPriceEstimates: priceEstimates,
-            priceEstimateSummary: _priceEstimateSummary(priceEstimates),
-          );
+      await _completeParsedRecipeImport(
+        userId: user.id,
+        jobId: jobId,
+        recipe: cachedRecipe,
+        nationalPriceEstimates: priceEstimates,
+        locale: locale,
+      );
       return;
     }
 
@@ -294,20 +307,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       if (kDebugMode) print('PARSER: Sending request to Gemini...');
       final parser = ref.read(aiServiceProvider);
 
-      final personalization = ref.read(personalizationProvider).asData?.value;
-      final context = personalization != null
-          ? '''
-USER CONTEXT:
-- Dietary: ${personalization.dietaryPreferences.join(', ')}
-- Prohibitions: ${personalization.foodProhibitions.join(', ')}
-- Cuisines: ${personalization.cuisinePreferences.join(', ')}
-'''
-          : '';
-
       final promptBuffer = StringBuffer();
-      if (context.isNotEmpty) {
-        promptBuffer.writeln(context);
-      }
       if (jsonLd != null) {
         promptBuffer.writeln('STRUCTURED DATA (JSON-LD):');
         promptBuffer.writeln(json.encode(jsonLd));
@@ -380,35 +380,15 @@ USER CONTEXT:
       final priceEstimates = await _estimateNationalPricesForJob(
         recipe: model,
         userId: userId,
+      );
+
+      await _completeParsedRecipeImport(
+        userId: userId,
         jobId: jobId,
-      );
-
-      await service.updateJobStatus(
-        userId,
-        jobId,
-        RecipeImportStatus.success,
-        parsedRecipe: model,
-        reusedExistingRecipe: false,
+        recipe: model,
         nationalPriceEstimates: priceEstimates,
-        priceEstimateSummary: _priceEstimateSummary(priceEstimates),
+        locale: locale,
       );
-
-      // Task 8: Add notification
-      if (locale != null) {
-        try {
-          final notificationText = _localizationsFor(locale);
-          await NotificationService.createNotification(
-            userId: userId,
-            title: notificationText.recipeParsingFinished,
-            body: notificationText.recipeParsingFinishedBody(model.title),
-            type: NotificationType.system,
-          );
-        } catch (e) {
-          if (kDebugMode) {
-            print('PARSER: Notification creation failed (silently): $e');
-          }
-        }
-      }
 
       unawaited(
         FirebaseFirestore.instance
@@ -487,11 +467,94 @@ USER CONTEXT:
     await ref.read(aiCreditServiceProvider).refund(creditSpend);
   }
 
+  Future<void> _completeParsedRecipeImport({
+    required String userId,
+    required String jobId,
+    required RecipeModel recipe,
+    required List<GeneratedIngredientPriceEstimate> nationalPriceEstimates,
+    required String? locale,
+  }) async {
+    final service = ref.read(recipeImportServiceProvider);
+    final priceSummary = _priceEstimateSummary(nationalPriceEstimates);
+
+    await service.updateJobStatus(
+      userId,
+      jobId,
+      RecipeImportStatus.importing,
+      parsedRecipe: recipe,
+      reusedExistingRecipe: false,
+      nationalPriceEstimates: nationalPriceEstimates,
+      priceEstimateSummary: priceSummary,
+    );
+
+    try {
+      final personalization =
+          ref.read(personalizationProvider).asData?.value ??
+          UserPersonalization.empty();
+      final region = personalization.region.trim().isNotEmpty
+          ? personalization.region
+          : priceSummary['region']?.toString();
+      final currency = personalization.currency.trim().isNotEmpty
+          ? personalization.currency
+          : priceSummary['currency']?.toString();
+      final recipeId = await service.importParsedRecipe(
+        recipe,
+        nationalPriceEstimates: nationalPriceEstimates,
+        sourceJobId: jobId,
+        region: region,
+        currency: currency,
+      );
+      final importedRecipe = recipe.copyWith(id: recipeId);
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.imported,
+        parsedRecipe: importedRecipe,
+        importedRecipeId: recipeId,
+        reusedExistingRecipe: false,
+        nationalPriceEstimates: nationalPriceEstimates,
+        priceEstimateSummary: priceSummary,
+      );
+
+      if (locale != null) {
+        try {
+          final notificationText = _localizationsFor(locale);
+          await NotificationService.createNotification(
+            userId: userId,
+            title: notificationText.recipeParsingFinished,
+            body: notificationText.recipeParsingFinishedBody(recipe.title),
+            type: NotificationType.system,
+            metadata: {
+              'recipeId': recipeId,
+              'sourceJobId': jobId,
+              if (recipe.sourceUrl != null) 'sourceUrl': recipe.sourceUrl,
+            },
+          );
+        } catch (e) {
+          if (kDebugMode) {
+            print('PARSER: Notification creation failed (silently): $e');
+          }
+        }
+      }
+    } catch (e) {
+      await service.updateJobStatus(
+        userId,
+        jobId,
+        RecipeImportStatus.importError,
+        error: _importErrorMessage(e),
+        parsedRecipe: recipe,
+        reusedExistingRecipe: false,
+        nationalPriceEstimates: nationalPriceEstimates,
+        priceEstimateSummary: priceSummary,
+      );
+    }
+  }
+
   Future<List<GeneratedIngredientPriceEstimate>> _estimateNationalPricesForJob({
     required RecipeModel recipe,
     required String userId,
-    required String jobId,
   }) async {
+    AiCreditSpend? creditSpend;
     try {
       final user = ref.read(authStateProvider).value;
       if (user == null) return const [];
@@ -556,9 +619,14 @@ USER CONTEXT:
           .spend(
             user: user,
             action: AiCreditAction.recipePriceEstimate,
-            sourceId: 'recipe_import_price_${jobId}_$region',
+            sourceId: _recipeImportPriceSourceId(
+              recipe: recipe,
+              region: region,
+              currency: currency,
+            ),
           );
       if (!creditResult.allowed) return cached;
+      creditSpend = creditResult.spend;
 
       final estimator = ref.read(recipePriceEstimatorServiceProvider);
       final aiEstimates = await estimator.estimatePrices(
@@ -600,11 +668,34 @@ USER CONTEXT:
       }
       return [...cached, ...generated];
     } catch (e) {
+      await _refundCredit(creditSpend);
       if (kDebugMode) {
         print('PARSER: National price estimate enrichment failed: $e');
       }
       return const [];
     }
+  }
+
+  String _recipeImportPriceSourceId({
+    required RecipeModel recipe,
+    required String region,
+    required String currency,
+  }) {
+    final stableKey = [
+      recipe.sourceUrl ?? recipe.title,
+      region,
+      currency,
+      recipe.servings,
+      for (final ingredient in recipe.ingredients)
+        [
+          ingredient.ingredientId ?? ingredient.id,
+          ingredient.name,
+          ingredient.quantity,
+          ingredient.unit,
+        ].join(':'),
+    ].join('|').toLowerCase();
+    final hash = sha256.convert(utf8.encode(stableKey)).toString();
+    return 'recipe_import_price_$hash';
   }
 
   Future<void> reset() async {
@@ -720,6 +811,23 @@ USER CONTEXT:
             }
           }
 
+          final List<String> stepVideos = [];
+          if (stepData['videoUrls'] is List) {
+            stepVideos.addAll(
+              (stepData['videoUrls'] as List)
+                  .map((e) => e.toString().trim())
+                  .where(
+                    (e) => e.isNotEmpty && e.length < 1500 && _isHttpUrl(e),
+                  )
+                  .take(12),
+            );
+          } else if (stepData['videoUrl'] != null) {
+            final u = stepData['videoUrl'].toString().trim();
+            if (u.isNotEmpty && u.length < 1500 && _isHttpUrl(u)) {
+              stepVideos.add(u);
+            }
+          }
+
           steps.add(
             Step(
               index: steps.length,
@@ -728,6 +836,7 @@ USER CONTEXT:
                   : instruction,
               timers: timers.take(20).toList(),
               imageUrls: stepImages,
+              videoUrls: stepVideos,
               videoTimestamp: _safeToInt(stepData['videoTimestamp']) > 0
                   ? _safeToInt(stepData['videoTimestamp'])
                   : null,
@@ -758,7 +867,7 @@ USER CONTEXT:
       originalLanguage = originalLanguage.substring(0, 2);
     }
 
-    final tags = (result['tags'] as List? ?? [])
+    final rawTags = (result['tags'] as List? ?? [])
         .map((e) => e.toString().trim().toLowerCase())
         .where((e) => e.isNotEmpty && e.length < 50)
         .take(30)
@@ -790,6 +899,12 @@ USER CONTEXT:
     final rawTitle = result['title']?.toString().trim() ?? 'Untitled Recipe';
     final rawDescription = result['description']?.toString().trim() ?? '';
     final rawNotes = result['notes']?.toString().trim() ?? '';
+    final tags = _sanitizeRecipeTags(
+      rawTags,
+      title: rawTitle,
+      description: rawDescription,
+      ingredients: ingredients.map((ingredient) => ingredient.name),
+    );
 
     final videoUrlRaw = result['videoUrl']?.toString().trim() ?? '';
     final thumbnailUrlRaw = result['thumbnailUrl']?.toString().trim() ?? '';
@@ -952,6 +1067,36 @@ USER CONTEXT:
       result.add(url);
     }
     return result;
+  }
+
+  static List<String> _sanitizeRecipeTags(
+    List<String> tags, {
+    required String title,
+    required String description,
+    required Iterable<String> ingredients,
+  }) {
+    final evidence = _normalizedEvidence(
+      [title, description, ...ingredients].join(' '),
+    );
+    final hasExplicitPork = RegExp(
+      r'(^| )(pork|babi|bacon|ham|lard|pepperoni|prosciutto|pancetta|porcine)( |$)',
+    ).hasMatch(evidence);
+
+    return tags
+        .where((tag) {
+          final normalized = _normalizedEvidence(tag);
+          if (normalized == 'contains pork' && !hasExplicitPork) return false;
+          return true;
+        })
+        .toList(growable: false);
+  }
+
+  static String _normalizedEvidence(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   static bool _isHttpUrl(String value) {
@@ -1126,4 +1271,19 @@ String _getAiCreditDeniedMessage(String? locale, AiCreditDenialReason? reason) {
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     _ => t.aiCreditsInsufficient,
   };
+}
+
+String _importErrorMessage(Object error) {
+  final text = error.toString();
+  if (text.contains('not-authenticated')) {
+    return 'Recipe parsed, but import could not finish because you are not signed in.';
+  }
+  if (text.contains('recipe-import-failed')) {
+    return 'Recipe parsed, but BUMBU could not save the imported recipe.';
+  }
+  if (text.contains('permission-denied') ||
+      text.contains('PERMISSION_DENIED')) {
+    return 'Recipe parsed, but BUMBU could not save it because of a permission issue.';
+  }
+  return 'Recipe parsed, but import failed. Try opening the parser again or retry later.';
 }

@@ -55,8 +55,11 @@ class AllergenDictionary {
       'lard',
       'pepperoni',
       'prosciutto',
-      'gelatin',
-      'gelatine',
+      'pancetta',
+      'pork gelatin',
+      'porcine gelatin',
+      'pork gelatine',
+      'porcine gelatine',
     ],
     'alcohol': [
       'alcohol',
@@ -148,17 +151,16 @@ class AllergenDictionary {
 
   /// Returns true if the [haystack] (e.g. recipe text or ingredient name) matches the given [allergy].
   static bool matchesAllergy(String allergy, String haystack) {
-    final lowerHaystack = haystack.toLowerCase();
     final lowerAllergy = allergy.toLowerCase();
 
     // Check direct match
-    if (lowerHaystack.contains(lowerAllergy)) return true;
+    if (_containsKeyword(haystack, lowerAllergy)) return true;
 
     // Check dictionary keywords
     final keywords = _allergenMap[lowerAllergy];
     if (keywords != null) {
       for (final keyword in keywords) {
-        if (lowerHaystack.contains(keyword)) return true;
+        if (_containsKeyword(haystack, keyword)) return true;
       }
     }
     return false;
@@ -166,19 +168,44 @@ class AllergenDictionary {
 
   /// Returns true if the [haystack] matches the given [prohibition].
   static bool matchesProhibition(String prohibition, String haystack) {
-    final lowerHaystack = haystack.toLowerCase();
     final lowerProhibition = prohibition.toLowerCase();
 
     // Check direct match
-    if (lowerHaystack.contains(lowerProhibition)) return true;
+    if (_containsKeyword(haystack, lowerProhibition)) return true;
 
     // Check dictionary keywords
     final keywords = _prohibitionMap[lowerProhibition];
     if (keywords != null) {
       for (final keyword in keywords) {
-        if (lowerHaystack.contains(keyword)) return true;
+        if (_containsKeyword(haystack, keyword)) return true;
       }
     }
     return false;
+  }
+
+  static bool _containsKeyword(String haystack, String keyword) {
+    final normalizedHaystack = _normalizeForMatch(haystack);
+    final normalizedKeyword = _normalizeForMatch(keyword);
+    if (normalizedHaystack.isEmpty || normalizedKeyword.isEmpty) return false;
+
+    final escaped = RegExp.escape(normalizedKeyword);
+    final negatedPattern = RegExp(
+      r'(^| )(?:no|without|free from) ' +
+          escaped +
+          r'( |$)|(^| )' +
+          escaped +
+          r' free( |$)',
+    );
+    if (negatedPattern.hasMatch(normalizedHaystack)) return false;
+
+    return RegExp(r'(^| )' + escaped + r'( |$)').hasMatch(normalizedHaystack);
+  }
+
+  static String _normalizeForMatch(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 }

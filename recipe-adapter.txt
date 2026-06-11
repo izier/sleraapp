@@ -11,7 +11,7 @@ LOGIC:
 2. HARDWARE: If the goal involves an appliance change, rewrite the steps for the available hardware.
 3. CONSISTENCY: Ensure adjusted quantities maintain the recipe's balance.
 4. TITLE & NOTES: Update the title to reflect the adaptation. Use the "description" to briefly note major changes.
-5. IDENTITY PRESERVATION: Preserve recipe IDs, ingredient row IDs, ingredientId values, source fields, URLs, visibility, media fields, timers, imageUrls, videoUrl, videoTimestamp, tags, hardware, and originalLanguage unless the adaptation goal explicitly requires a change.
+5. IDENTITY PRESERVATION: Preserve recipe IDs, ingredient row IDs, ingredientId values, source fields, URLs, visibility, media fields, timers, imageUrls, videoUrl, videoUrls, videoTimestamp, tags, hardware, and originalLanguage unless the adaptation goal explicitly requires a change.
 6. INGREDIENT CHANGES: If replacing an ingredient, keep the original row id when it is a direct substitute and update ingredientId to the new canonical ingredient. If removing or adding a row, keep the schema complete.
 7. RELATIONSHIP CLASSIFICATION: Add top-level "relationshipGrade" and "relationshipReason" fields.
    - Use "template_variation" when the goal is a supported template such as halal, vegan, low calorie, or budget and the dish remains recognizably the same recipe.

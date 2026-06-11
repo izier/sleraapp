@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/utils/kitchen_quantity_stepper.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
@@ -186,7 +187,7 @@ class _AmountAdjuster extends StatelessWidget {
         IconButton(
           icon: const Icon(CupertinoIcons.minus_circle, size: 20),
           onPressed: value > 0
-              ? () => onChanged((value - 0.25).clamp(0, 9999))
+              ? () => onChanged(KitchenQuantityStepper.decrement(value, unit))
               : null,
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
@@ -210,7 +211,9 @@ class _AmountAdjuster extends StatelessWidget {
         ),
         IconButton(
           icon: const Icon(CupertinoIcons.plus_circle, size: 20),
-          onPressed: () => onChanged(value + 0.25),
+          onPressed: () => onChanged(
+            KitchenQuantityStepper.increment(value, unit),
+          ),
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),

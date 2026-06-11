@@ -12,6 +12,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -27,9 +28,6 @@ class EditProfilePage extends ConsumerStatefulWidget {
 }
 
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
-  static const _updateUsernameUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/updateusername';
-
   final _usernameController = TextEditingController();
   final _displayNameController = TextEditingController();
   final _bioController = TextEditingController();
@@ -386,7 +384,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
     final appCheckToken = await FirebaseAppCheck.instance.getToken();
     final response = await Dio().post<Map<String, dynamic>>(
-      _updateUsernameUrl,
+      CloudFunctionsConfig.endpoint('updateusername'),
       data: {'username': username},
       options: Options(
         headers: {

@@ -43,7 +43,7 @@ class RecipeAdaptationService {
               'instruction': s.instruction,
               'timers': s.timers,
               'imageUrls': s.imageUrls,
-              'videoUrl': s.videoUrl,
+              'videoUrls': s.videoUrls,
               'videoTimestamp': s.videoTimestamp,
             },
           )
@@ -168,7 +168,7 @@ class RecipeAdaptationService {
           raw['instruction']?.toString() ?? (fallback?.instruction ?? ''),
       timers: parsedTimers,
       imageUrls: fallback?.imageUrls ?? [],
-      videoUrl: fallback?.videoUrl,
+      videoUrls: fallback?.videoUrls ?? const [],
       videoTimestamp: fallback?.videoTimestamp,
     );
   }

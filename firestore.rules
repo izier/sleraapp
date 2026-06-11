@@ -345,6 +345,10 @@ service cloud.firestore {
     function validRecipeAuthorCreate(recipeId) {
       return request.resource.data.authorId == request.auth.uid
         && request.resource.data.sourceType != 'variation'
+        && (
+          request.resource.data.sourceType != 'imported' ||
+          request.resource.data.visibility != 'public'
+        )
         && !request.resource.data.keys().hasAny(recipeSocialAggregateFields())
         && validRecipeCreate(recipeId);
     }
@@ -352,6 +356,10 @@ service cloud.firestore {
     function validRecipeAuthorUpdate(recipeId) {
       return resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
+        && (
+          request.resource.data.sourceType != 'imported' ||
+          request.resource.data.visibility != 'public'
+        )
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(recipeSocialAggregateFields())
         && validRecipeUpdate(recipeId);
     }
@@ -481,6 +489,7 @@ service cloud.firestore {
           'updatedAt',
           'error',
           'parsedRecipe',
+          'importedRecipeId',
           'reusedExistingRecipe',
           'nationalPriceEstimates',
           'priceEstimateSummary'
@@ -493,6 +502,9 @@ service cloud.firestore {
           'idle',
           'checkingDuplicate',
           'processing',
+          'importing',
+          'imported',
+          'importError',
           'success',
           'error',
           'needsMoreContent'
@@ -501,6 +513,7 @@ service cloud.firestore {
         && validOptionalTimestamp('updatedAt')
         && validString('error', 1000)
         && validOptionalMap('parsedRecipe', 40)
+        && validString('importedRecipeId', 160)
         && validOptionalBool('reusedExistingRecipe')
         && validOptionalList('nationalPriceEstimates', 120)
         && validOptionalMap('priceEstimateSummary', 20);
@@ -818,7 +831,7 @@ service cloud.firestore {
       && validOptionalTimestamp('timestamp');
     }
 
-    function validChatMessageCreate() {
+    function validChatMessageCreate(roomId) {
       return request.resource.data.keys().hasOnly([
         'senderId',
         'text',
@@ -827,7 +840,10 @@ service cloud.firestore {
         'timestamp',
         'isRead',
         'recipeId',
-        'recipeTitle'
+        'recipeTitle',
+        'replyToId',
+        'replyToText',
+        'replyToSenderName'
       ])
       && request.resource.data.senderId == request.auth.uid
       && requiredString('senderId', 128)
@@ -840,6 +856,15 @@ service cloud.firestore {
       && validString('imageUrl', 1000)
       && validString('recipeId', 128)
       && validString('recipeTitle', 200)
+      && validString('replyToId', 128)
+      && validString('replyToText', 500)
+      && validString('replyToSenderName', 120)
+      && (
+        !('replyToId' in request.resource.data) ||
+        request.resource.data.replyToId == null ||
+        request.resource.data.replyToId == '' ||
+        exists(/databases/$(database)/documents/chat_rooms/$(roomId)/messages/$(request.resource.data.replyToId))
+      )
       && request.resource.data.isRead is bool
       && validOptionalTimestamp('timestamp');
     }
@@ -863,7 +888,14 @@ service cloud.firestore {
       && requiredString('name', 160)
       && requiredString('ingredientId', 160)
       && requiredString('userId', 128)
-      && validOptionalTimestamp('createdAt');
+      && validOptionalTimestamp('createdAt')
+      && !request.resource.data.keys().hasAny([
+        'status',
+        'moderationReason',
+        'contributorCount',
+        'trustLevel',
+        'points'
+      ]);
     }
 
     function validIngredientPriceContribution() {
@@ -905,6 +937,17 @@ service cloud.firestore {
           'unknown'
         ]
       )
+      && !request.resource.data.keys().hasAny([
+        'status',
+        'moderationReason',
+        'normalizedPrice',
+        'normalizedUnit',
+        'fingerprint',
+        'indexDocIds',
+        'reviewedAt',
+        'trustLevel',
+        'points'
+      ])
       && requiredString('userId', 128)
       && validOptionalTimestamp('createdAt');
     }
@@ -1185,7 +1228,14 @@ service cloud.firestore {
         'media',
         'chat'
       ]
-      && requiredString('reason', 120)
+      && request.resource.data.reason in [
+        'Spam',
+        'Inappropriate',
+        'Harassment',
+        'Hate Speech',
+        'False Information',
+        'Other'
+      ]
       && validString('details', 2000)
       && request.resource.data.status == 'pending'
       && validOptionalTimestamp('createdAt');
@@ -1517,7 +1567,7 @@ service cloud.firestore {
         && request.resource.data.id == estimateId
         && request.resource.data.userId == userId
         && requiredString('userId', 128)
-        && requiredString('ingredientId', 160)
+        && validString('ingredientId', 160)
         && requiredString('ingredient', 160)
         && requiredString('region', 80)
         && validString('currency', 10)
@@ -1603,6 +1653,15 @@ service cloud.firestore {
             && isHouseholdMember(get(/databases/$(database)/documents/ai_credit_accounts/$(accountId)).data.ownerId)
           )
         );
+    }
+
+    function isSelfUserAiCreditAccount(accountId) {
+      return signedIn() && accountId == 'user_' + request.auth.uid;
+    }
+
+    function canReadAiCreditPeriod(accountId) {
+      return canReadAiCreditAccount(accountId)
+        || isSelfUserAiCreditAccount(accountId);
     }
 
     function validPrivateUserCreate() {
@@ -1704,6 +1763,8 @@ service cloud.firestore {
         'subscriptionTier',
         'tier',
         'points',
+        'dailyAiUsage',
+        'lastQuotaReset',
         'username'
       ]);
     }
@@ -1840,7 +1901,12 @@ service cloud.firestore {
     // Recipes
     // --------------------
     match /recipes/{id} {
-      allow get, list: if recipeReadable();
+      allow get: if recipeReadable();
+      allow list: if resource.data.visibility == 'public' ||
+        (
+          signedIn() &&
+          resource.data.authorId == request.auth.uid
+        );
 
       allow create: if signedIn()
         && validRecipeAuthorCreate(id);
@@ -1859,6 +1925,9 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
+        allow update: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
       }
 
@@ -1867,12 +1936,18 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
+        allow update: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
       }
 
       match /plans/{userId} {
         allow read: if signedIn() && request.auth.uid == userId;
         allow create: if signedIn()
+          && request.auth.uid == userId
+          && validRecipeActionDoc(userId, id);
+        allow update: if signedIn()
           && request.auth.uid == userId
           && validRecipeActionDoc(userId, id);
         allow delete: if signedIn() && request.auth.uid == userId;
@@ -2007,11 +2082,11 @@ service cloud.firestore {
       allow write: if false;
 
       match /periods/{periodId} {
-        allow read: if canReadAiCreditAccount(accountId);
+        allow read: if canReadAiCreditPeriod(accountId);
         allow write: if false;
 
         match /ledger/{ledgerId} {
-          allow read: if canReadAiCreditAccount(accountId);
+          allow read: if canReadAiCreditPeriod(accountId);
           allow write: if false;
         }
       }
@@ -2028,9 +2103,7 @@ service cloud.firestore {
     // --------------------
     match /ingredients/{id} {
       allow read: if true;
-      allow create: if signedIn()
-        && validIngredientDocument();
-      allow update, delete: if false;
+      allow write: if false;
     }
 
     match /products/{id} {
@@ -2040,16 +2113,12 @@ service cloud.firestore {
 
     match /ingredients_canonical/{id} {
       allow read: if true;
-      allow create: if signedIn()
-        && validIngredientDocument();
-      allow update, delete: if false;
+      allow write: if false;
     }
 
     match /products_canonical/{id} {
       allow read: if true;
-      allow create: if signedIn()
-        && validProductCanonicalDocument();
-      allow update, delete: if false;
+      allow write: if false;
     }
 
     match /ingredient_prices/{id} {
@@ -2072,6 +2141,11 @@ service cloud.firestore {
     }
 
     match /ingredient_price_index/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /recipe_generated_price_sidecars/{id} {
       allow read: if true;
       allow write: if false;
     }
@@ -2130,6 +2204,7 @@ service cloud.firestore {
         allow create, update: if isSelf(userId)
           && validSavedRecipe(recipeId);
       }
+
 
       match /cooking_plans/{recipeId} {
         allow read, delete: if isSelf(userId);
@@ -2292,7 +2367,7 @@ service cloud.firestore {
         allow read: if isRoomParticipant(roomId);
 
         allow create: if isRoomParticipant(roomId)
-          && validChatMessageCreate();
+          && validChatMessageCreate(roomId);
 
         allow update: if isRoomParticipant(roomId)
           && validChatReadReceiptUpdate();

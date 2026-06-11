@@ -9,6 +9,7 @@ import '../../data/services/public_variation_service.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
 import '../../data/models/recipe_model.dart';
+import 'recipe_provider.dart';
 
 const Object _unset = Object();
 
@@ -54,6 +55,19 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   Future<void> adapt(Recipe recipe, String goal, {String? goalKey}) async {
     if (state.isAdapting) return;
 
+    final isVariationDerived = recipe.sourceType == 'variation' ||
+        (recipe.parentRecipeId != null && recipe.parentRecipeId!.isNotEmpty) ||
+        (recipe.inspiredByRecipeId != null && recipe.inspiredByRecipeId!.isNotEmpty) ||
+        recipe.variationKind != null;
+
+    if (isVariationDerived) {
+      state = state.copyWith(
+        isAdapting: false,
+        error: 'variation_ception_blocked',
+      );
+      return;
+    }
+
     final normalizedKey = goalKey ?? normalizedVariationGoalKey(goal);
     final variationKind = isTemplateVariationGoal(normalizedKey)
         ? 'template'
@@ -98,7 +112,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
       }
 
       final isAuthor = recipe.authorId == user.id;
-      if (!isAuthor && !publicRecipe) {
+      if (!isAuthor && !publicRecipe && variationKind == 'template') {
         final cached = await _readUserAdaptation(
           userId: user.id,
           recipeId: parentRecipeId,
@@ -132,6 +146,34 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
 
       final service = ref.read(recipeAdaptationServiceProvider);
       final adapted = await service.adaptRecipe(recipe, goal);
+
+      if (variationKind == 'custom') {
+        final newDocRef = FirebaseFirestore.instance.collection('recipes').doc();
+        final userOwnedAdapted = adapted.copyWith(
+          id: newDocRef.id,
+          authorId: user.id,
+          sourceType: 'manual',
+          parentRecipeId: null,
+          variationKind: 'custom',
+          goalKey: normalizedKey,
+          generatedGoalSummary: goal,
+          inspiredByRecipeId: parentRecipeId,
+          inspiredByVariationRequest: goal,
+          visibility: recipe.visibility,
+          createdAt: DateTime.now(),
+        );
+        final cacheData = RecipeModel.fromRecipe(
+          userOwnedAdapted,
+        ).toMap(includeSearchIndex: true);
+
+        await newDocRef.set(cacheData);
+
+        ref.invalidate(userRecipesProvider(user.id));
+
+        state = state.copyWith(adaptedRecipe: userOwnedAdapted, isAdapting: false);
+        return;
+      }
+
       final cacheData = RecipeModel.fromRecipe(
         adapted,
       ).toMap(includeSearchIndex: false);

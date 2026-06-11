@@ -24,7 +24,7 @@ class OnboardingFlowPage extends ConsumerStatefulWidget {
 }
 
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
-  static const _totalSteps = 9;
+  static const _totalSteps = 11;
 
   final PageController _pageController = PageController();
   int _currentStep = 0;
@@ -247,27 +247,31 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           ),
                         ),
                       ),
-                      _RestrictionsStep(
+                      _FoodProhibitionsStep(
                         prohibitions: _data.foodProhibitions.toSet(),
-                        allergies: _data.allergies.toSet(),
-                        onProhibitionsChanged: (v) => setState(
+                        onChanged: (v) => setState(
                           () => _data = _data.copyWith(
                             foodProhibitions: v.toList(),
                           ),
                         ),
-                        onAllergiesChanged: (v) => setState(
+                      ),
+                      _AllergiesStep(
+                        allergies: _data.allergies.toSet(),
+                        onChanged: (v) => setState(
                           () => _data = _data.copyWith(allergies: v.toList()),
                         ),
                       ),
-                      _CuisineGoalStep(
+                      _CuisineStep(
                         cuisines: _data.cuisinePreferences.toSet(),
-                        goals: _data.primaryGoals.toSet(),
-                        onCuisinesChanged: (v) => setState(
+                        onChanged: (v) => setState(
                           () => _data = _data.copyWith(
                             cuisinePreferences: v.toList(),
                           ),
                         ),
-                        onGoalsChanged: (v) => setState(
+                      ),
+                      _GoalStep(
+                        goals: _data.primaryGoals.toSet(),
+                        onChanged: (v) => setState(
                           () =>
                               _data = _data.copyWith(primaryGoals: v.toList()),
                         ),
@@ -701,19 +705,16 @@ class _DietaryStep extends StatelessWidget {
   }
 }
 
-class _RestrictionsStep extends StatelessWidget {
-  const _RestrictionsStep({
+class _FoodProhibitionsStep extends StatelessWidget {
+  const _FoodProhibitionsStep({
     required this.prohibitions,
-    required this.allergies,
-    required this.onProhibitionsChanged,
-    required this.onAllergiesChanged,
+    required this.onChanged,
   });
-  final Set<String> prohibitions;
-  final Set<String> allergies;
-  final ValueChanged<Set<String>> onProhibitionsChanged;
-  final ValueChanged<Set<String>> onAllergiesChanged;
 
-  static const _prohibitionOptions = [
+  final Set<String> prohibitions;
+  final ValueChanged<Set<String>> onChanged;
+
+  static const _options = [
     'Pork',
     'Alcohol',
     'Beef',
@@ -725,7 +726,60 @@ class _RestrictionsStep extends StatelessWidget {
     'Caffeine',
     'Artificial Sweeteners',
   ];
-  static const _allergyOptions = [
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return _StepContainer(
+      title: t.prohibitions,
+      subtitle: t.prohibitionsSubtitle,
+      useCenter: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ..._options.map((p) {
+            final isSelected = prohibitions.contains(p);
+            return PersonalizationOptionTile(
+              label: _prohibitionLabel(t, p),
+              isSelected: isSelected,
+              onTap: () {
+                final next = Set<String>.from(prohibitions);
+                isSelected ? next.remove(p) : next.add(p);
+                onChanged(next);
+              },
+            );
+          }),
+          ...prohibitions.where((p) => !_options.contains(p)).map((p) {
+            return PersonalizationOptionTile(
+              label: p,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(prohibitions)..remove(p);
+                onChanged(next);
+              },
+            );
+          }),
+          const SizedBox(height: AppSpacing.md),
+          CustomOptionInput(
+            hintText: t.prohibitionCustomHint,
+            onAdd: (val) {
+              final next = Set<String>.from(prohibitions)..add(val);
+              onChanged(next);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AllergiesStep extends StatelessWidget {
+  const _AllergiesStep({required this.allergies, required this.onChanged});
+
+  final Set<String> allergies;
+  final ValueChanged<Set<String>> onChanged;
+
+  static const _options = [
     'Peanuts',
     'Tree Nuts',
     'Seafood',
@@ -743,51 +797,13 @@ class _RestrictionsStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: t.restrictionsTitle,
-      subtitle: t.restrictionsSubtitle,
+      title: t.allergies,
+      subtitle: t.allergiesSubtitle,
       useCenter: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.prohibitions, style: AppTypography.headline),
-          const SizedBox(height: AppSpacing.sm),
-          ..._prohibitionOptions.map((p) {
-            final isSelected = prohibitions.contains(p);
-            return PersonalizationOptionTile(
-              label: _prohibitionLabel(t, p),
-              isSelected: isSelected,
-              onTap: () {
-                final next = Set<String>.from(prohibitions);
-                isSelected ? next.remove(p) : next.add(p);
-                onProhibitionsChanged(next);
-              },
-            );
-          }),
-          // Custom Prohibitions
-          ...prohibitions.where((p) => !_prohibitionOptions.contains(p)).map((
-            p,
-          ) {
-            return PersonalizationOptionTile(
-              label: p,
-              isSelected: true,
-              onTap: () {
-                final next = Set<String>.from(prohibitions)..remove(p);
-                onProhibitionsChanged(next);
-              },
-            );
-          }),
-          const SizedBox(height: AppSpacing.md),
-          CustomOptionInput(
-            hintText: t.prohibitionCustomHint,
-            onAdd: (val) {
-              final next = Set<String>.from(prohibitions)..add(val);
-              onProhibitionsChanged(next);
-            },
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text(t.allergies, style: AppTypography.headline),
-          const SizedBox(height: AppSpacing.sm),
-          ..._allergyOptions.map((a) {
+          ..._options.map((a) {
             final isSelected = allergies.contains(a);
             return PersonalizationOptionTile(
               label: _allergyLabel(t, a),
@@ -795,18 +811,17 @@ class _RestrictionsStep extends StatelessWidget {
               onTap: () {
                 final next = Set<String>.from(allergies);
                 isSelected ? next.remove(a) : next.add(a);
-                onAllergiesChanged(next);
+                onChanged(next);
               },
             );
           }),
-          // Custom Allergies
-          ...allergies.where((a) => !_allergyOptions.contains(a)).map((a) {
+          ...allergies.where((a) => !_options.contains(a)).map((a) {
             return PersonalizationOptionTile(
               label: a,
               isSelected: true,
               onTap: () {
                 final next = Set<String>.from(allergies)..remove(a);
-                onAllergiesChanged(next);
+                onChanged(next);
               },
             );
           }),
@@ -815,7 +830,7 @@ class _RestrictionsStep extends StatelessWidget {
             hintText: t.allergyCustomHint,
             onAdd: (val) {
               final next = Set<String>.from(allergies)..add(val);
-              onAllergiesChanged(next);
+              onChanged(next);
             },
           ),
         ],
@@ -824,19 +839,13 @@ class _RestrictionsStep extends StatelessWidget {
   }
 }
 
-class _CuisineGoalStep extends StatelessWidget {
-  const _CuisineGoalStep({
-    required this.cuisines,
-    required this.goals,
-    required this.onCuisinesChanged,
-    required this.onGoalsChanged,
-  });
-  final Set<String> cuisines;
-  final Set<String> goals;
-  final ValueChanged<Set<String>> onCuisinesChanged;
-  final ValueChanged<Set<String>> onGoalsChanged;
+class _CuisineStep extends StatelessWidget {
+  const _CuisineStep({required this.cuisines, required this.onChanged});
 
-  static const _cuisineOptions = [
+  final Set<String> cuisines;
+  final ValueChanged<Set<String>> onChanged;
+
+  static const _options = [
     'Indonesian',
     'Japanese',
     'Italian',
@@ -856,7 +865,59 @@ class _CuisineGoalStep extends StatelessWidget {
     'Brazilian',
   ];
 
-  static const _goalOptions = [
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return _StepContainer(
+      title: t.favoriteCuisines,
+      subtitle: t.favoriteCuisinesSubtitle,
+      useCenter: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ..._options.map((c) {
+            final isSelected = cuisines.contains(c);
+            return PersonalizationOptionTile(
+              label: _cuisineLabel(t, c),
+              isSelected: isSelected,
+              onTap: () {
+                final next = Set<String>.from(cuisines);
+                isSelected ? next.remove(c) : next.add(c);
+                onChanged(next);
+              },
+            );
+          }),
+          ...cuisines.where((c) => !_options.contains(c)).map((c) {
+            return PersonalizationOptionTile(
+              label: c,
+              isSelected: true,
+              onTap: () {
+                final next = Set<String>.from(cuisines)..remove(c);
+                onChanged(next);
+              },
+            );
+          }),
+          const SizedBox(height: AppSpacing.md),
+          CustomOptionInput(
+            hintText: t.cuisineCustomHint,
+            onAdd: (val) {
+              final next = Set<String>.from(cuisines)..add(val);
+              onChanged(next);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalStep extends StatelessWidget {
+  const _GoalStep({required this.goals, required this.onChanged});
+
+  final Set<String> goals;
+  final ValueChanged<Set<String>> onChanged;
+
+  static const _options = [
     'Save Money',
     'Save Time',
     'Learn to Cook',
@@ -875,49 +936,13 @@ class _CuisineGoalStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     return _StepContainer(
-      title: t.cuisineGoalsTitle,
-      subtitle: t.cuisineGoalsSubtitle,
+      title: t.primaryGoals,
+      subtitle: t.primaryGoalsSubtitle,
       useCenter: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.favoriteCuisines, style: AppTypography.headline),
-          const SizedBox(height: AppSpacing.sm),
-          ..._cuisineOptions.map((c) {
-            final isSelected = cuisines.contains(c);
-            return PersonalizationOptionTile(
-              label: _cuisineLabel(t, c),
-              isSelected: isSelected,
-              onTap: () {
-                final next = Set<String>.from(cuisines);
-                isSelected ? next.remove(c) : next.add(c);
-                onCuisinesChanged(next);
-              },
-            );
-          }),
-          // Custom Cuisines
-          ...cuisines.where((c) => !_cuisineOptions.contains(c)).map((c) {
-            return PersonalizationOptionTile(
-              label: c,
-              isSelected: true,
-              onTap: () {
-                final next = Set<String>.from(cuisines)..remove(c);
-                onCuisinesChanged(next);
-              },
-            );
-          }),
-          const SizedBox(height: AppSpacing.md),
-          CustomOptionInput(
-            hintText: t.cuisineCustomHint,
-            onAdd: (val) {
-              final next = Set<String>.from(cuisines)..add(val);
-              onCuisinesChanged(next);
-            },
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text(t.primaryGoals, style: AppTypography.headline),
-          const SizedBox(height: AppSpacing.sm),
-          ..._goalOptions.map((g) {
+          ..._options.map((g) {
             final isSelected = goals.contains(g);
             return PersonalizationOptionTile(
               label: _goalLabel(t, g),
@@ -925,7 +950,7 @@ class _CuisineGoalStep extends StatelessWidget {
               onTap: () {
                 final next = Set<String>.from(goals);
                 isSelected ? next.remove(g) : next.add(g);
-                onGoalsChanged(next);
+                onChanged(next);
               },
             );
           }),

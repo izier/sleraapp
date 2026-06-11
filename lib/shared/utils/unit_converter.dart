@@ -4,7 +4,11 @@ class UnitConverter {
   static const Map<String, double> _toBase = {
     // Mass (base: g)
     'g': 1.0,
+    'gram': 1.0,
+    'grams': 1.0,
     'kg': 1000.0,
+    'kilogram': 1000.0,
+    'kilograms': 1000.0,
     'mg': 0.001,
     'ons': 100.0,
     'lb': 453.59,
@@ -13,6 +17,7 @@ class UnitConverter {
     'ml': 1.0,
     'l': 1000.0,
     'liter': 1000.0,
+    'liters': 1000.0,
     'tsp': 5.0,
     'tbsp': 15.0,
     'sdt': 5.0,
@@ -34,18 +39,24 @@ class UnitConverter {
     'bungkus': 1.0,
     'bag': 1.0,
     'sack': 1.0,
+    'karung': 1.0,
     'sachet': 1.0,
     'pouch': 1.0,
     'carton': 1.0,
+    'karton': 1.0,
     'box': 1.0,
+    'kotak': 1.0,
     'bulb': 1.0,
+    'bonggol': 1.0,
     'head': 1.0,
     'dozen': 12.0,
+    'lusin': 12.0,
     'slice': 1.0,
     'potong': 1.0,
     'can': 1.0,
     'kaleng': 1.0,
     'jar': 1.0,
+    'toples': 1.0,
     'botol': 1.0,
     'bottle': 1.0,
     // Small volume
@@ -62,7 +73,11 @@ class UnitConverter {
 
   static const Map<String, String> _type = {
     'g': 'mass',
+    'gram': 'mass',
+    'grams': 'mass',
     'kg': 'mass',
+    'kilogram': 'mass',
+    'kilograms': 'mass',
     'mg': 'mass',
     'lb': 'mass',
     'oz': 'mass',
@@ -70,6 +85,7 @@ class UnitConverter {
     'ml': 'volume',
     'l': 'volume',
     'liter': 'volume',
+    'liters': 'volume',
     'tsp': 'volume',
     'tbsp': 'volume',
     'sdt': 'volume',
@@ -90,18 +106,24 @@ class UnitConverter {
     'bungkus': 'count',
     'bag': 'count',
     'sack': 'count',
+    'karung': 'count',
     'sachet': 'count',
     'pouch': 'count',
     'carton': 'count',
+    'karton': 'count',
     'box': 'count',
+    'kotak': 'count',
     'bulb': 'count',
+    'bonggol': 'count',
     'head': 'count',
     'dozen': 'count',
+    'lusin': 'count',
     'slice': 'count',
     'potong': 'count',
     'can': 'count',
     'kaleng': 'count',
     'jar': 'count',
+    'toples': 'count',
     'bottle': 'count',
     'botol': 'count',
     'pinch': 'volume',
@@ -170,12 +192,42 @@ class UnitConverter {
     return (quantity: q1 + q2, unit: u1);
   }
 
-  static ({double quantity, String unit, String name}) parseSmart(
+  static ({double quantity, String unit, String name, bool isRemove}) parseSmart(
     String input,
   ) {
-    final s = input.trim();
-    if (s.isEmpty) return (quantity: 0, unit: '', name: '');
+    var isRemove = false;
+    var trimmed = input.trim();
+    final removePattern = RegExp(
+      r'^(please\s+)?(remove|delete|erase|discard|hapus|buang|hilangkan|tolong\s+hapus(kan)?|tolong\s+buang)\s+',
+      caseSensitive: false,
+    );
+    if (removePattern.hasMatch(trimmed)) {
+      isRemove = true;
+      trimmed = trimmed.replaceFirst(removePattern, '').trim();
+    }
 
+    final s = _normalizeVoiceLikeInput(trimmed);
+    if (s.isEmpty) return (quantity: 0.0, unit: '', name: '', isRemove: isRemove);
+
+    final raw = _parseSmartRaw(s);
+
+    var cleanedName = raw.name.trim();
+    final fillerPattern = RegExp(r'^(of|dari)\s+', caseSensitive: false);
+    if (fillerPattern.hasMatch(cleanedName)) {
+      cleanedName = cleanedName.replaceFirst(fillerPattern, '').trim();
+    }
+
+    return (
+      quantity: raw.quantity,
+      unit: raw.unit,
+      name: cleanedName,
+      isRemove: isRemove,
+    );
+  }
+
+  static ({double quantity, String unit, String name}) _parseSmartRaw(
+    String s,
+  ) {
     final lower = s.toLowerCase();
     if (CulinaryQuantityTerms.containsAsNeededPhrase(lower)) {
       final name = CulinaryQuantityTerms.stripAsNeededPhrases(lower);
@@ -265,6 +317,137 @@ class UnitConverter {
 
     // 5. Fallback: "chicken" -> qty 1, unit "", name "chicken"
     return (quantity: 1, unit: '', name: s);
+  }
+
+  static List<({double quantity, String unit, String name, bool isRemove})> parseSmartBatch(
+    String input,
+  ) {
+    final normalized = _normalizeVoiceLikeInput(input);
+    if (normalized.isEmpty) return const [];
+
+    final initialParts = normalized
+        .replaceAll(RegExp(r'\s+(?:and|dan)\s+', caseSensitive: false), ',')
+        .split(RegExp(r'[,;\n]+'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+
+    final parts = <String>[];
+    for (final part in initialParts) {
+      parts.addAll(_splitByNumericTransitions(part));
+    }
+
+    final parsed = parts
+        .map(parseSmart)
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList();
+    if (parsed.isNotEmpty) return parsed;
+
+    final single = parseSmart(input);
+    return single.name.trim().isEmpty ? const [] : [single];
+  }
+
+  static List<String> _splitByNumericTransitions(String text) {
+    final words = text.split(' ').where((w) => w.trim().isNotEmpty).toList();
+    if (words.isEmpty) return const [];
+
+    final segments = <String>[];
+    var current = <String>[];
+
+    final prepositions = const {
+      'of', 'dari', 'with', 'dengan', 'or', 'atau', 'and', 'dan'
+    };
+
+    for (var i = 0; i < words.length; i++) {
+      final word = words[i];
+      final cleanWord = word.replaceAll(',', '.');
+      final isNumeric = double.tryParse(cleanWord) != null || RegExp(r'^\d+/\d+$').hasMatch(word);
+
+      if (current.isNotEmpty && isNumeric) {
+        final lastWord = current.last.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+        final lastWordIsNumeric = double.tryParse(current.last.replaceAll(',', '.')) != null ||
+            RegExp(r'^\d+/\d+$').hasMatch(current.last);
+
+        if (!lastWordIsNumeric && !prepositions.contains(lastWord)) {
+          segments.add(current.join(' '));
+          current = [word];
+          continue;
+        }
+      }
+      current.add(word);
+    }
+
+    if (current.isNotEmpty) {
+      segments.add(current.join(' '));
+    }
+
+    return segments;
+  }
+
+  static String _normalizeVoiceLikeInput(String input) {
+    var value = input.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (value.isEmpty) return '';
+
+    var lower = value.toLowerCase();
+    final leadingCommands = [
+      RegExp(r'^(please\s+)?add\s+'),
+      RegExp(r'^(please\s+)?put\s+'),
+      RegExp(r'^(i\s+)?bought\s+'),
+      RegExp(r'^(i\s+)?buy\s+'),
+      RegExp(r'^(saya|aku)\s+beli\s+'),
+      RegExp(r'^(tolong\s+)?tambah(kan)?\s+'),
+      RegExp(r'^(tolong\s+)?masuk(kan|in)?\s+'),
+    ];
+    for (final command in leadingCommands) {
+      lower = lower.replaceFirst(command, '');
+    }
+
+    final trailingDestinations = [
+      RegExp(r'\s+to\s+(the\s+)?(pantry|shopping|shopping list)$'),
+      RegExp(r'\s+ke\s+(stok|dapur|pantry|belanja|daftar belanja)$'),
+    ];
+    for (final destination in trailingDestinations) {
+      lower = lower.replaceFirst(destination, '');
+    }
+
+    final words = lower.split(' ');
+    for (var i = 0; i < words.length; i++) {
+      final number = _spokenNumberValue(words[i]);
+      if (number != null) {
+        words[i] = number.toString();
+      }
+    }
+    lower = words.join(' ');
+
+    return lower.trim();
+  }
+
+  static int? _spokenNumberValue(String word) {
+    return const {
+      'a': 1,
+      'an': 1,
+      'one': 1,
+      'two': 2,
+      'three': 3,
+      'four': 4,
+      'five': 5,
+      'six': 6,
+      'seven': 7,
+      'eight': 8,
+      'nine': 9,
+      'ten': 10,
+      'satu': 1,
+      'sebuah': 1,
+      'dua': 2,
+      'tiga': 3,
+      'empat': 4,
+      'lima': 5,
+      'enam': 6,
+      'tujuh': 7,
+      'delapan': 8,
+      'sembilan': 9,
+      'sepuluh': 10,
+    }[word.trim().toLowerCase()];
   }
 
   static double? convert(double value, String fromUnit, String toUnit) {

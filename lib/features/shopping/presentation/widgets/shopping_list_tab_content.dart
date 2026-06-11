@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/cupertino.dart';
@@ -8,6 +10,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/culinary_quantity_terms.dart';
 import '../../../../shared/utils/unit_converter.dart';
@@ -17,6 +20,8 @@ import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
+import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../../domain/entities/regional_price_index.dart';
@@ -334,6 +339,8 @@ class _ShoppingListTabContentState
                 buttonLabel: t.shoppingAddItem,
                 buttonIcon: CupertinoIcons.cart_badge_plus,
                 onAdd: _addItem,
+                onVoiceInput: () => unawaited(_addFromVoice(t)),
+                voiceTooltip: t.voiceItemTitle,
               ),
             const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
@@ -452,6 +459,83 @@ class _ShoppingListTabContentState
           );
       if (mounted) {
         _itemController.clear();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_shoppingErrorMessage(e, t)),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isAdding = false);
+    }
+  }
+
+  Future<void> _addFromVoice(AppLocalizations t) async {
+    if (_isAdding) return;
+    final locale = ref.read(localeProvider);
+    final transcript = await VoiceItemCaptureSheet.show(
+      context: context,
+      languageCode: locale.languageCode,
+    );
+    if (!mounted || transcript == null || transcript.trim().isEmpty) return;
+
+    final parsedBatch = UnitConverter.parseSmartBatch(transcript);
+    final itemsToReview = parsedBatch.isNotEmpty
+        ? parsedBatch
+        : [UnitConverter.parseSmart(transcript)];
+
+    final reviewedItems = await VoiceItemBatchReviewSheet.show(
+      context: context,
+      title: t.shoppingQuickAddTitle,
+      items: [
+        for (final parsed in itemsToReview)
+          UnifiedItemData(
+            name: parsed.name,
+            quantity: parsed.quantity,
+            unit: parsed.unit,
+            isRemove: parsed.isRemove,
+          ),
+      ],
+    );
+    if (!mounted || reviewedItems == null) return;
+    await _addReviewedShoppingItems(reviewedItems, t);
+  }
+
+  Future<void> _addReviewedShoppingItems(
+    List<UnifiedItemData> items,
+    AppLocalizations t,
+  ) async {
+    if (_isAdding) return;
+    final validItems = items
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList(growable: false);
+    if (validItems.isEmpty) return;
+
+    setState(() => _isAdding = true);
+    try {
+      final controller = ref.read(shoppingListControllerProvider);
+      final currentItems = ref.read(shoppingListProvider).value ?? [];
+      for (final data in validItems) {
+        if (data.isRemove) {
+          final nameLower = data.name.toLowerCase().trim();
+          final matching = currentItems.where((item) => item.name.toLowerCase().trim() == nameLower).toList();
+          for (final item in matching) {
+            await controller.deleteItem(item.id);
+          }
+        } else {
+          await controller.addItem(
+            name: data.name.toLowerCase(),
+            quantity: data.unit.isNotEmpty
+                ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
+                : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
+            category: data.category,
+            storageType: data.storageType,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -723,20 +807,39 @@ class _ShoppingItemTile extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final statusColor = item.isChecked ? AppColors.success : AppColors.warning;
 
     final estimatedPrice = priceEstimate?.estimatedPrice ?? 0;
-    final priceLabel = item.price != null && item.price! > 0
-        ? personalization.currencyFormat.format(item.price)
-        : estimatedPrice > 0
-        ? personalization.currencyFormat.format(estimatedPrice)
-        : null;
+    final estimatedCurrency = priceEstimate?.currency ?? 'IDR';
+    final double basePrice = item.price != null && item.price! > 0
+        ? item.price!
+        : (estimatedPrice > 0 ? estimatedPrice.toDouble() : 0.0);
+    final String baseCurrency = item.price != null && item.price! > 0
+        ? item.currency
+        : estimatedCurrency;
+
+    final String? priceLabel;
+    if (basePrice > 0) {
+      final unitPriceStr = _formatShoppingCurrency(basePrice, baseCurrency, personalization);
+      final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
+      if (qty > 1.0) {
+        final totalCost = basePrice * qty;
+        final totalCostStr = _formatShoppingCurrency(totalCost, baseCurrency, personalization);
+        priceLabel = '$unitPriceStr (Total: $totalCostStr)';
+      } else {
+        priceLabel = unitPriceStr;
+      }
+    } else {
+      priceLabel = null;
+    }
     final quantityLabel = item.quantity.isEmpty
         ? ''
         : CulinaryQuantityFormatter.displayStoredQuantity(
             quantity: item.quantity,
             isMetric: personalization.isMetric,
             region: personalization.region,
+            languageCode: languageCode,
             style: personalization.quantityDisplayStyle,
           );
     final recipeCoverageLabel =
@@ -748,6 +851,7 @@ class _ShoppingItemTile extends ConsumerWidget {
             unit: item.recipeNeededQuantityUnit,
             isMetric: personalization.isMetric,
             region: personalization.region,
+            languageCode: languageCode,
             style: personalization.quantityDisplayStyle,
           )
         : '';
@@ -1108,19 +1212,21 @@ class _ShoppingSummary extends ConsumerWidget {
     final done = items.length - remaining;
     final totalPrice = items.fold<double>(
       0,
-      (double sum, item) => sum + (item.price ?? 0),
+      (double sum, item) {
+        final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
+        return sum + ((item.price ?? 0) * qty);
+      },
     );
     final tripEstimateAsync = ref.watch(shoppingTripPriceEstimateProvider);
 
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider).value;
-    final formattedTotalPrice =
-        personalization?.currencyFormat.format(totalPrice) ??
-        NumberFormat.currency(
-          symbol: items.firstOrNull?.currency ?? 'IDR',
-          decimalDigits: 0,
-        ).format(totalPrice);
+    final formattedTotalPrice = _formatShoppingCurrency(
+      totalPrice,
+      items.firstOrNull?.currency ?? '',
+      personalization ?? UserPersonalization.empty(),
+    );
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -1190,12 +1296,6 @@ class _ShoppingSummary extends ConsumerWidget {
                 if (inferredItemCount == 0) {
                   return const SizedBox.shrink();
                 }
-                final formatter =
-                    personalization?.currencyFormat ??
-                    NumberFormat.currency(
-                      symbol: estimate.currency,
-                      decimalDigits: 0,
-                    );
                 final label =
                     estimate.indexedItemCount == 0 &&
                         estimate.generatedItemCount > 0
@@ -1203,9 +1303,17 @@ class _ShoppingSummary extends ConsumerWidget {
                     : estimate.storeType == 'unknown'
                     ? t.shoppingRegionalEstimate
                     : t.shoppingPreferredStoreEstimate;
-                final range =
-                    '${formatter.format(estimate.totalMin)} - '
-                    '${formatter.format(estimate.totalMax)}';
+                final minLabel = _formatShoppingCurrency(
+                  estimate.totalMin,
+                  estimate.currency,
+                  personalization ?? UserPersonalization.empty(),
+                );
+                final maxLabel = _formatShoppingCurrency(
+                  estimate.totalMax,
+                  estimate.currency,
+                  personalization ?? UserPersonalization.empty(),
+                );
+                final range = '$minLabel - $maxLabel';
                 return Padding(
                   padding: EdgeInsets.only(
                     top: totalPrice > 0 ? AppSpacing.sm : 0,
@@ -1242,7 +1350,11 @@ class _ShoppingSummary extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  formatter.format(estimate.totalEstimated),
+                                  _formatShoppingCurrency(
+                                    estimate.totalEstimated,
+                                    estimate.currency,
+                                    personalization ?? UserPersonalization.empty(),
+                                  ),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: theme.colorScheme.primary,
@@ -1428,4 +1540,26 @@ class _ProductMappingSheetState extends ConsumerState<_ProductMappingSheet> {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
+}
+
+String _formatShoppingCurrency(
+  num amount,
+  String currency,
+  UserPersonalization personalization,
+) {
+  final resolvedCurrency = currency.trim().isNotEmpty
+      ? currency.trim().toUpperCase()
+      : personalization.currency.trim().toUpperCase();
+  final userCurrency = personalization.currency.trim().toUpperCase();
+  if (resolvedCurrency.isEmpty || resolvedCurrency == userCurrency) {
+    return personalization.currencyFormat.format(amount);
+  }
+  final symbol = resolvedCurrency == 'IDR'
+      ? 'Rp'
+      : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
+  return NumberFormat.currency(
+    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
+    decimalDigits: amount % 1 == 0 ? 0 : 2,
+    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
+  ).format(amount);
 }

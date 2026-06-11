@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:bumbu/core/utils/logger.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -136,9 +137,7 @@ class WebRecipeExtractor {
       final sourceUri = Uri.tryParse(url);
       if (sourceUri == null || !sourceUri.hasScheme) return null;
 
-      if (kDebugMode) {
-        debugPrint('PARSER: Scraping URL - $url');
-      }
+      Logger.log('PARSER: Scraping URL - $url');
 
       if (_isVideoOnlyHost(sourceUri.host)) {
         return WebRecipeExtraction(
@@ -169,17 +168,15 @@ class WebRecipeExtractor {
       );
 
       if (response.statusCode != 200) {
-        if (kDebugMode) {
-          debugPrint('PARSER: HTTP ${response.statusCode} for $url');
-        }
+        Logger.log('PARSER: HTTP ${response.statusCode} for $url');
         return null;
       }
 
       final html = response.data;
       if (html == null || html.trim().isEmpty) return null;
       return extractFromHtml(url, html);
-    } catch (e) {
-      debugPrint('WebRecipeExtractor: extraction failed - $e');
+    } catch (e, st) {
+      Logger.error('WebRecipeExtractor: extraction failed', e, st);
       return null;
     }
   }
@@ -210,13 +207,11 @@ class WebRecipeExtractor {
     final metaImages = _extractMetaImages(html, baseUri);
     final pageImages = _extractPageImages(html, baseUri);
 
-    if (kDebugMode) {
-      debugPrint(
-        'PARSER: Scrape complete - structured=${recipeJson != null}, '
-        'textLen=${pageText?.length ?? 0}, '
-        'metaImages=${metaImages.length}, pageImages=${pageImages.length}',
-      );
-    }
+    Logger.log(
+      'PARSER: Scrape complete - structured=${recipeJson != null}, '
+      'textLen=${pageText?.length ?? 0}, '
+      'metaImages=${metaImages.length}, pageImages=${pageImages.length}',
+    );
 
     return WebRecipeExtraction(
       sourceUrl: sourceUrl,
@@ -752,21 +747,13 @@ class WebRecipeExtractor {
   List<Map<String, String>> _extractPageImages(String html, Uri? baseUri) {
     final images = <Map<String, String>>[];
     final matches = RegExp(
-      r'''<img\b[^>]*>''',
+      r'''<(?:img|source)\b[^>]*>''',
       caseSensitive: false,
     ).allMatches(html);
 
     for (final match in matches) {
       final tag = match.group(0) ?? '';
-      final src =
-          _attributeValue(tag, 'src') ??
-          _attributeValue(tag, 'data-src') ??
-          _attributeValue(tag, 'data-lazy-src') ??
-          _attributeValue(tag, 'data-original') ??
-          _srcFromSrcSet(
-            _attributeValue(tag, 'srcset') ??
-                _attributeValue(tag, 'data-srcset'),
-          );
+      final src = _bestImageCandidateFromTag(tag);
       final resolved = _resolveUrl(src, baseUri);
       if (resolved == null) continue;
       final alt = _cleanText(_attributeValue(tag, 'alt')) ?? '';
@@ -777,6 +764,51 @@ class WebRecipeExtractor {
     return images;
   }
 
+  String? _bestImageCandidateFromTag(String tag) {
+    final candidates = <({String? url, double score})>[];
+
+    for (final attr in const [
+      'srcset',
+      'data-srcset',
+      'data-lazy-srcset',
+      'imagesrcset',
+    ]) {
+      final srcSet = _srcFromSrcSet(_attributeValue(tag, attr));
+      if (srcSet != null) candidates.add(srcSet);
+    }
+
+    void addAttr(String attr, double bonus) {
+      final value = _attributeValue(tag, attr);
+      if (value == null || value.trim().isEmpty) return;
+      candidates.add((url: value, score: bonus + _imageUrlScore(value)));
+    }
+
+    addAttr('data-large-file', 1800);
+    addAttr('data-orig-file', 1800);
+    addAttr('data-full-url', 1700);
+    addAttr('data-zoom-src', 1600);
+    addAttr('data-hires', 1600);
+    addAttr('data-high-res-src', 1600);
+    addAttr('data-original', 1400);
+    addAttr('data-lazy-src', 1200);
+    addAttr('data-src', 1100);
+    addAttr('content', 900);
+    addAttr('src', 0);
+
+    String? bestUrl;
+    var bestScore = double.negativeInfinity;
+    for (final candidate in candidates) {
+      final url = candidate.url?.trim();
+      if (url == null || url.isEmpty || url.startsWith('data:')) continue;
+      final score = candidate.score + _imageUrlScore(url);
+      if (score >= bestScore) {
+        bestScore = score;
+        bestUrl = url;
+      }
+    }
+    return bestUrl;
+  }
+
   String? _attributeValue(String tag, String name) {
     final match = RegExp(
       '$name=["\']([^"\']*)["\']',
@@ -785,11 +817,77 @@ class WebRecipeExtractor {
     return match?.group(1);
   }
 
-  String? _srcFromSrcSet(String? value) {
+  ({String url, double score})? _srcFromSrcSet(String? value) {
     if (value == null || value.trim().isEmpty) return null;
-    final first = value.split(',').first.trim();
-    if (first.isEmpty) return null;
-    return first.split(RegExp(r'\s+')).first;
+    String? bestUrl;
+    var bestScore = -1.0;
+    for (final candidate in value.split(',')) {
+      final parts = candidate.trim().split(RegExp(r'\s+'));
+      if (parts.isEmpty || parts.first.isEmpty) continue;
+      var score = 1.0;
+      if (parts.length > 1) {
+        final descriptor = parts[1].trim().toLowerCase();
+        if (descriptor.endsWith('w')) {
+          score =
+              double.tryParse(descriptor.substring(0, descriptor.length - 1)) ??
+              score;
+        } else if (descriptor.endsWith('x')) {
+          score =
+              (double.tryParse(
+                    descriptor.substring(0, descriptor.length - 1),
+                  ) ??
+                  score) *
+              1000;
+        }
+      }
+      if (score >= bestScore) {
+        bestScore = score;
+        bestUrl = parts.first;
+      }
+    }
+    return bestUrl == null
+        ? null
+        : (url: bestUrl, score: bestScore + _imageUrlScore(bestUrl));
+  }
+
+  double _imageUrlScore(String value) {
+    final lower = value.toLowerCase();
+    var score = 1.0;
+
+    final dimensions = RegExp(
+      r'(?<!\d)(\d{2,5})[x_-](\d{2,5})(?!\d)',
+    ).allMatches(lower);
+    for (final match in dimensions) {
+      final width = double.tryParse(match.group(1) ?? '') ?? 0;
+      final height = double.tryParse(match.group(2) ?? '') ?? 0;
+      score += width > height ? width : height;
+    }
+
+    final widthParams = RegExp(
+      r'(?:[?&](?:w|width|maxwidth|resize)=)(\d{2,5})',
+    ).allMatches(lower);
+    for (final match in widthParams) {
+      score += double.tryParse(match.group(1) ?? '') ?? 0;
+    }
+
+    if (RegExp(
+      r'(?:^|[/._-])(?:thumb|thumbnail|small|tiny|lowres|preview)(?:[/._-]|$)',
+    ).hasMatch(lower)) {
+      score -= 600;
+    }
+    if (RegExp(
+      r'(?:^|[-_])(?:150|200|240|320)x(?:150|200|240|320)(?=\.)',
+    ).hasMatch(lower)) {
+      score -= 500;
+    }
+    if (lower.contains('full') ||
+        lower.contains('large') ||
+        lower.contains('original') ||
+        lower.contains('master')) {
+      score += 400;
+    }
+
+    return score;
   }
 
   String? _resolveUrl(String? value, Uri? baseUri) {
@@ -877,7 +975,15 @@ class WebRecipeExtractor {
                   item['name'] ??
                   item['description'] ??
                   item['instruction'];
-              if (text != null) return {'text': text.toString()};
+              if (text != null) {
+                final image = _imageEvidenceFrom(
+                  item['image'] ??
+                      item['images'] ??
+                      item['thumbnailUrl'] ??
+                      item['thumbnail'],
+                );
+                return {'text': text.toString(), 'image': ?image};
+              }
               final nested = _instructionListFrom(item['itemListElement']);
               if (nested.isNotEmpty) return nested;
             }
@@ -890,6 +996,28 @@ class WebRecipeExtractor {
     if (value is Map) return _instructionListFrom(value['itemListElement']);
     if (value is String && value.trim().isNotEmpty) return [value.trim()];
     return const [];
+  }
+
+  dynamic _imageEvidenceFrom(dynamic value) {
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    if (value is List) {
+      final images = value
+          .map(_imageEvidenceFrom)
+          .where((item) => item != null)
+          .toList(growable: false);
+      return images.isEmpty ? null : images;
+    }
+    if (value is Map) {
+      final map = value.map((k, v) => MapEntry(k.toString(), v));
+      final direct =
+          map['url'] ??
+          map['contentUrl'] ??
+          map['embedUrl'] ??
+          map['thumbnailUrl'];
+      if (direct is String && direct.trim().isNotEmpty) return direct.trim();
+      return map.isEmpty ? null : map;
+    }
+    return null;
   }
 
   List<String> _dedupe(Iterable<String> values) {

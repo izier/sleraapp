@@ -296,6 +296,10 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
   Future<UserPersonalization> build() async {
     final authState = ref.watch(authStateProvider);
 
+    if (authState.isLoading) {
+      return Completer<UserPersonalization>().future;
+    }
+
     final user = authState.value;
     if (user == null) return UserPersonalization.empty();
 

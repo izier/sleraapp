@@ -81,6 +81,31 @@ void main() {
       );
     });
 
+    test('uses injected recommendation copy for user-facing explanations', () {
+      final now = DateTime(2026, 5, 31, 10);
+      const recommender = PantryRecipeRecommender();
+
+      final result = recommender.recommend(
+        recipes: [
+          _recipe(
+            id: 'rice-bowl',
+            title: 'Rice Bowl',
+            ingredients: [_ingredient('rice')],
+          ),
+        ],
+        pantryLines: [_line(name: 'rice', now: now)],
+        copy: const PantryRecommendationCopy(
+          readyFromPantry: 'Siap dari stok dapur.',
+        ),
+        now: now,
+      );
+
+      expect(
+        result.suggestions.single.primaryExplanation,
+        'Siap dari stok dapur.',
+      );
+    });
+
     test('hides recipes that conflict with allergies or food rules', () {
       final now = DateTime(2026, 5, 31, 10);
       const recommender = PantryRecipeRecommender();

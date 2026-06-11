@@ -12,6 +12,7 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
@@ -43,6 +44,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   DocumentSnapshot<Map<String, dynamic>>? _lastDocument;
   var _isLoading = false;
   var _hasMore = true;
+  var _usingRecipeFallback = false;
   Object? _error;
 
   @override
@@ -79,11 +81,25 @@ class _HomePageState extends ConsumerState<HomePage> {
           .limit(10);
 
       final lastDocument = _lastDocument;
-      if (lastDocument != null) {
+      if (lastDocument != null && !_usingRecipeFallback) {
         query = query.startAfterDocument(lastDocument);
       }
 
-      final snapshot = await query.get();
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      var usedFallback = false;
+      try {
+        snapshot = await query.get();
+      } on FirebaseException catch (error) {
+        if (!_shouldFallbackRecipeQuery(error) || lastDocument != null) {
+          rethrow;
+        }
+        snapshot = await FirebaseFirestore.instance
+            .collection('recipes')
+            .where('visibility', isEqualTo: 'public')
+            .limit(30)
+            .get();
+        usedFallback = true;
+      }
       final user = ref.read(authStateProvider).value;
       final parsedRecipes = snapshot.docs
           .map(
@@ -98,20 +114,28 @@ class _HomePageState extends ConsumerState<HomePage> {
             return !blockedUsers.contains(r.authorId);
           })
           .toList();
+      parsedRecipes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final recipes = await RecipeSocialStateHydrator.hydrateAll(
         recipes: parsedRecipes,
         userId: user?.id,
       );
-      final authorProfiles = await _fetchMissingAuthorProfiles(recipes);
+      final authorProfiles = await _fetchMissingAuthorProfilesSafely(recipes);
 
       if (!mounted) return;
       setState(() {
         _authorProfiles.addAll(authorProfiles);
-        _recipes.addAll(recipes);
+        final mergedRecipes = appendUniqueRecipesById(
+          current: _recipes,
+          incoming: recipes,
+        );
+        _recipes
+          ..clear()
+          ..addAll(mergedRecipes);
         _lastDocument = snapshot.docs.isEmpty
             ? _lastDocument
             : snapshot.docs.last;
-        _hasMore = snapshot.docs.length == 10;
+        _usingRecipeFallback = usedFallback;
+        _hasMore = !usedFallback && snapshot.docs.length == 10;
       });
     } catch (error) {
       if (!mounted) return;
@@ -131,6 +155,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       _authorProfiles.clear();
       _lastDocument = null;
       _hasMore = true;
+      _usingRecipeFallback = false;
       _error = null;
     });
     await _loadMore();
@@ -184,6 +209,23 @@ class _HomePageState extends ConsumerState<HomePage> {
         currency: personalization.currency.isEmpty
             ? 'IDR'
             : personalization.currency,
+      ),
+      copy: PantryRecommendationCopy(
+        pantryMatch: t.pantryRecommendationMatch,
+        readyFromPantry: t.pantryRecommendationReady,
+        confirmPantryMatches: t.pantryRecommendationConfirmMatches,
+        hiddenForVegan: t.pantryRecommendationHiddenVegan,
+        hiddenForVegetarian: t.pantryRecommendationHiddenVegetarian,
+        andWord: t.listAnd,
+        moreWord: t.listMore,
+        confidenceWarning: t.pantryRecommendationConfidenceWarning,
+        budgetWarning: t.pantryRecommendationBudgetWarning,
+        usesSoon: t.pantryRecommendationUsesSoon,
+        needsIngredients: t.pantryRecommendationNeedsIngredients,
+        missingCost: t.pantryRecommendationMissingCost,
+        matchesIngredients: t.pantryRecommendationMatchesIngredients,
+        containsAllergy: t.pantryRecommendationContainsAllergy,
+        conflictsWithFoodRule: t.pantryRecommendationConflictsFoodRule,
       ),
       limit: 3,
     );
@@ -388,6 +430,20 @@ class _HomePageState extends ConsumerState<HomePage> {
         .where((id) => id.isNotEmpty && !_authorProfiles.containsKey(id))
         .toSet();
     return ref.read(socialServiceProvider).fetchUserProfilesByIds(authorIds);
+  }
+
+  Future<Map<String, UserProfile>> _fetchMissingAuthorProfilesSafely(
+    Iterable<Recipe> recipes,
+  ) async {
+    try {
+      return await _fetchMissingAuthorProfiles(recipes);
+    } catch (_) {
+      return const <String, UserProfile>{};
+    }
+  }
+
+  bool _shouldFallbackRecipeQuery(FirebaseException error) {
+    return error.code == 'failed-precondition' || error.code == 'unavailable';
   }
 }
 

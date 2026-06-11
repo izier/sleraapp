@@ -4,11 +4,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/monetization/ai_credit_confirmation.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -20,6 +23,7 @@ import '../../../personalization/presentation/providers/personalization_provider
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import '../../data/services/recipe_import_service.dart';
 import '../../domain/entities/recipe_import_job.dart';
+import '../../domain/services/recipe_import_input.dart';
 import '../providers/recipe_parser_provider.dart';
 
 class RecipeImportSheet extends ConsumerStatefulWidget {
@@ -55,10 +59,29 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     _startedInitialInput = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref
-          .read(recipeParserControllerProvider.notifier)
-          .parse(input, locale: Localizations.localeOf(context).languageCode);
+      _parseWithSpendConfirmation(input);
     });
+  }
+
+  Future<void> _parseWithSpendConfirmation(String input) async {
+    final t = AppLocalizations.of(context)!;
+    final sourceUrl = recipeImportUrlFromInput(input.trim());
+    if (sourceUrl != null) {
+      final confirmed = await confirmAiCreditSpend(
+        context,
+        t: t,
+        action: t.recipeParser,
+        cost: AiCreditPolicy.costFor(AiCreditAction.recipeWebImport),
+        detail: t.recipeCostGenerateCreditHint(
+          AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate),
+        ),
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    await ref
+        .read(recipeParserControllerProvider.notifier)
+        .parse(input, locale: Localizations.localeOf(context).languageCode);
   }
 
   @override
@@ -80,12 +103,7 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
           maxLines: 1,
           textInputAction: TextInputAction.go,
           onParsed: (input) {
-            ref
-                .read(recipeParserControllerProvider.notifier)
-                .parse(
-                  input,
-                  locale: Localizations.localeOf(context).languageCode,
-                );
+            _parseWithSpendConfirmation(input);
           },
         ),
         const SizedBox(height: AppSpacing.md),
@@ -110,6 +128,8 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
                     recipe: job!.parsedRecipe!,
                     reusedExistingRecipe: job.reusedExistingRecipe,
                     sourceJobId: job.id,
+                    status: job.status,
+                    importedRecipeId: job.importedRecipeId,
                     nationalPriceEstimates: job.nationalPriceEstimates,
                   ),
                 )
@@ -183,8 +203,13 @@ class _ImportStatus extends StatelessWidget {
       return _StatusRow(text: t.parsingInBackground);
     }
 
+    if (job!.status == RecipeImportStatus.importing) {
+      return _StatusRow(text: t.parsingInBackground);
+    }
+
     if (job!.status == RecipeImportStatus.error ||
-        job!.status == RecipeImportStatus.needsMoreContent) {
+        job!.status == RecipeImportStatus.needsMoreContent ||
+        job!.status == RecipeImportStatus.importError) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,13 +231,20 @@ class _ImportStatus extends StatelessWidget {
       );
     }
 
-    if (job!.reusedExistingRecipe) {
-      // Auto-open reused recipes
+    final importedRecipeId = job!.importedRecipeId;
+    if (job!.reusedExistingRecipe ||
+        job!.status == RecipeImportStatus.imported &&
+            importedRecipeId != null &&
+            importedRecipeId.isNotEmpty) {
+      // Auto-open reused and newly imported recipes.
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        final router = GoRouter.of(context);
         Navigator.of(context).pop();
-        GoRouter.of(
-          context,
-        ).push(RouteNames.recipeDetailPath(job!.parsedRecipe!.id));
+        router.push(
+          RouteNames.recipeDetailPath(
+            importedRecipeId ?? job!.parsedRecipe!.id,
+          ),
+        );
       });
       return const SizedBox.shrink();
     }
@@ -252,12 +284,16 @@ class _ParsedRecipePreview extends ConsumerStatefulWidget {
     required this.recipe,
     required this.reusedExistingRecipe,
     required this.sourceJobId,
+    required this.status,
+    required this.importedRecipeId,
     required this.nationalPriceEstimates,
   });
 
   final Recipe recipe;
   final bool reusedExistingRecipe;
   final String sourceJobId;
+  final RecipeImportStatus status;
+  final String? importedRecipeId;
   final List<GeneratedIngredientPriceEstimate> nationalPriceEstimates;
 
   @override
@@ -275,10 +311,14 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
     final appTheme = theme.extension<AppThemeExtension>()!;
     final recipe = widget.recipe;
     final reusedExistingRecipe = widget.reusedExistingRecipe;
-    final isSaving = _isImporting;
+    final importedRecipeId = widget.importedRecipeId;
+    final isImported = importedRecipeId != null && importedRecipeId.isNotEmpty;
+    final isSaving =
+        _isImporting || widget.status == RecipeImportStatus.importing;
     final personalization =
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final priceCoverage = _ImportPriceCoverage.fromEstimates(
       estimates: widget.nationalPriceEstimates,
       ingredientCount: recipe.ingredients.length,
@@ -343,7 +383,11 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
               const SizedBox(height: AppSpacing.md),
               _ImportPriceCoverageRow(
                 coverage: priceCoverage,
-                formatAmount: personalization.currencyFormat.format,
+                formatAmount: (amount) => _formatImportCurrency(
+                  amount,
+                  widget.nationalPriceEstimates.firstOrNull?.currency ?? '',
+                  personalization,
+                ),
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
@@ -408,6 +452,10 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                   onRemove: (_) {},
                   onEdit: (_) {},
                   showRemoveButton: false,
+                  isMetric: personalization.isMetric,
+                  region: personalization.region,
+                  languageCode: languageCode,
+                  style: personalization.quantityDisplayStyle,
                 ).map((e) => IgnorePointer(child: e)).toList(),
               ),
             ),
@@ -429,9 +477,14 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
               onPressed: isSaving
                   ? null
                   : () async {
-                      if (reusedExistingRecipe) {
+                      if (reusedExistingRecipe || isImported) {
+                        final router = GoRouter.of(context);
                         Navigator.of(context).pop();
-                        context.push(RouteNames.recipeDetailPath(recipe.id));
+                        router.push(
+                          RouteNames.recipeDetailPath(
+                            importedRecipeId ?? recipe.id,
+                          ),
+                        );
                         return;
                       }
 
@@ -468,11 +521,13 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       await controller.reset();
                       if (!context.mounted) return;
 
+                      final router = GoRouter.of(context);
+                      final messenger = ScaffoldMessenger.of(context);
                       Navigator.of(context).pop();
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(t.recipeImported)));
-                      context.push(RouteNames.recipeDetailPath(id));
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(t.recipeImported)),
+                      );
+                      router.push(RouteNames.recipeDetailPath(id));
                     },
               icon: isSaving
                   ? const AppleLoadingIndicator(size: 18, strokeWidth: 2)
@@ -482,7 +537,9 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                           : CupertinoIcons.cloud_download,
                     ),
               label: Text(
-                reusedExistingRecipe ? t.openRecipe : t.importToCommunity,
+                isImported || reusedExistingRecipe
+                    ? t.openRecipe
+                    : t.importToCommunity,
               ),
             ),
           ],
@@ -584,3 +641,26 @@ class _ImportPriceCoverage {
 
   bool get hasPrices => pricedCount > 0 && subtotal > 0;
 }
+
+String _formatImportCurrency(
+  num amount,
+  String currency,
+  UserPersonalization personalization,
+) {
+  final resolvedCurrency = currency.trim().isNotEmpty
+      ? currency.trim().toUpperCase()
+      : personalization.currency.trim().toUpperCase();
+  final userCurrency = personalization.currency.trim().toUpperCase();
+  if (resolvedCurrency.isEmpty || resolvedCurrency == userCurrency) {
+    return personalization.currencyFormat.format(amount);
+  }
+  final symbol = resolvedCurrency == 'IDR'
+      ? 'Rp'
+      : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
+  return NumberFormat.currency(
+    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
+    decimalDigits: amount % 1 == 0 ? 0 : 2,
+    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
+  ).format(amount);
+}
+

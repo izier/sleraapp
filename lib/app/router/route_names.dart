@@ -4,6 +4,7 @@ class RouteNames {
   static const landing = '/landing';
   static const auth = '/auth';
   static const forgotPassword = '/forgot-password';
+  static const usernameSetup = '/username';
   static const verifyEmail = '/verify-email';
 
   // Main Shell
@@ -17,6 +18,13 @@ class RouteNames {
   static const profileMenu = '/profile/menu';
   static const editProfile = '/profile/edit';
   static const householdSettings = '/profile/household';
+  static const accountSettings = '/profile/account';
+  static const preferencesSettings = '/profile/preferences';
+  static const aiCreditsSettings = '/profile/ai-credits';
+  static const bumbuPointsSettings = '/profile/bumbu-points';
+  static const privacySafetySettings = '/profile/privacy-safety';
+  static const notificationSettings = '/profile/notification-settings';
+  static const billingPlansSettings = '/profile/billing-plans';
   static const personalization = '/personalization';
 
   /// Full-screen search (recipes + people).

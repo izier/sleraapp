@@ -98,7 +98,7 @@ class RegionalPriceIndexService {
     ).toShoppingEstimate();
   }
 
-  static ShoppingItemPriceEstimate estimateFromIndex({
+  static ShoppingItemPriceEstimate? estimateFromIndex({
     required String itemId,
     required String itemName,
     required String quantityLabel,
@@ -116,7 +116,7 @@ class RegionalPriceIndexService {
     );
   }
 
-  static ShoppingItemPriceEstimate estimateFromQuantity({
+  static ShoppingItemPriceEstimate? estimateFromQuantity({
     required String itemId,
     required String itemName,
     required double quantity,
@@ -129,7 +129,7 @@ class RegionalPriceIndexService {
       quantity: quantity,
       unit: unit,
       index: index,
-    )!.toShoppingEstimate();
+    )?.toShoppingEstimate();
   }
 
   static bool isBudgetFocused({

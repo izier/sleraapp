@@ -10,6 +10,9 @@ class ChatMessage {
     this.imageUrl,
     this.recipeId,
     this.recipeTitle,
+    this.replyToId,
+    this.replyToText,
+    this.replyToSenderName,
   });
 
   final String id;
@@ -22,6 +25,9 @@ class ChatMessage {
   final String? imageUrl;
   final String? recipeId;
   final String? recipeTitle;
+  final String? replyToId;
+  final String? replyToText;
+  final String? replyToSenderName;
 }
 
 class ChatRoom {

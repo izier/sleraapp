@@ -1,5 +1,9 @@
 {
   "scripts": {
+    "check:functions": "npm.cmd --prefix functions run lint",
+    "check:indexes": "node -e \"JSON.parse(require('fs').readFileSync('firestore.indexes.json','utf8')); console.log('firestore.indexes.json ok')\"",
+    "check:rules": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/run_firestore_rules_gate.ps1",
+    "check:release:nonflutter": "npm.cmd run check:indexes && npm.cmd run check:functions && npm.cmd run check:rules",
     "test:rules:h2": "npx -y firebase-tools@latest emulators:exec --only firestore \"mocha test/firestore_rules/h2_price_rules.test.cjs\"",
     "test:rules:h4": "npx -y firebase-tools@latest emulators:exec --only firestore \"mocha test/firestore_rules/h4_variation_rules.test.cjs\""
   },

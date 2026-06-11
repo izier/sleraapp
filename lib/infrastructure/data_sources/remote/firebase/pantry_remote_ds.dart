@@ -11,7 +11,6 @@ import '../../../../features/pantry/domain/entities/unit_family.dart';
 import '../../../../features/pantry/domain/services/pantry_ingredient.dart';
 import '../../../../features/pantry/domain/services/pantry_projection_service.dart';
 import '../../../../features/pantry/domain/services/pantry_quick_parser.dart';
-import '../../../../shared/utils/ingredient_analyzer.dart';
 import '../../../mappers/pantry_line_firestore_mapper.dart';
 
 /// Remote pantry: `households/{householdId}/pantry_lines` + `households/{householdId}/pantry_events`.
@@ -79,39 +78,6 @@ class PantryRemoteDataSource {
 
       if (activeHouseholdId.isEmpty) {
         activeHouseholdId = 'private_$userId';
-      }
-    }
-
-    // 1. Seed generic ingredients dynamically to global /ingredients if unrecognized without redundancy
-    try {
-      final docRef = _firestore.collection('ingredients').doc(ingredientId);
-      final doc = await docRef.get();
-      if (!doc.exists) {
-        final snapshot = await _firestore
-            .collection('ingredients')
-            .where('aliases', arrayContains: draft.name.toLowerCase().trim())
-            .limit(1)
-            .get();
-        if (snapshot.docs.isEmpty) {
-          // Seed the brand new generic ingredient entry dynamically
-          final analysis = IngredientAnalyzer.analyze(draft.name);
-          await docRef.set({
-            'name': draft.name,
-            'localizedNames': {'en': draft.name},
-            'aliases': [draft.name.toLowerCase().trim()],
-            'category': analysis.category,
-            'storageType': analysis.storageType,
-            'shelfLifeDays': analysis.shelfLifeDays,
-            'defaultUnit': draft.unit.isNotEmpty ? draft.unit : 'pcs',
-            'allergenTags': [],
-            'dietaryTags': [],
-          });
-        }
-      }
-    } catch (e) {
-      // Fail silently to guarantee pantry transaction doesn't block on network/rules
-      if (kDebugMode) {
-        print('[PantryRemoteDataSource] Silent error seeding ingredient: $e');
       }
     }
 

@@ -1,0 +1,648 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} = require('@firebase/rules-unit-testing');
+const {
+  collection,
+  doc,
+  getDocs,
+  increment,
+  deleteDoc,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  writeBatch,
+} = require('firebase/firestore');
+
+const projectId = 'bumbu-h5-rules-test';
+
+describe('H5 Firestore data contract mismatch rules', function () {
+  this.timeout(30000);
+
+  let testEnv;
+
+  before(async () => {
+    testEnv = await initializeTestEnvironment({
+      projectId,
+      firestore: {
+        rules: fs.readFileSync(
+          path.join(__dirname, '..', '..', 'firestore.rules'),
+          'utf8',
+        ),
+      },
+    });
+  });
+
+  beforeEach(async () => {
+    await testEnv.clearFirestore();
+  });
+
+  after(async () => {
+    await testEnv.cleanup();
+  });
+
+  function authed(uid) {
+    return testEnv.authenticatedContext(uid).firestore();
+  }
+
+  async function seed(pathValue, data) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), pathValue), data);
+    });
+  }
+
+  it('allows validated chat reply payloads and atomic room metadata updates', async () => {
+    await seed('chat_rooms/room_1', chatRoom());
+    await seed('chat_rooms/room_1/messages/original', chatMessage({
+      senderId: 'bob',
+      text: 'Can we cook this tonight?',
+    }));
+
+    const aliceDb = authed('alice');
+    const batch = writeBatch(aliceDb);
+    batch.set(
+      doc(aliceDb, 'chat_rooms/room_1/messages/reply_1'),
+      chatMessage({
+        senderId: 'alice',
+        text: 'Yes, after shopping.',
+        replyToId: 'original',
+        replyToText: 'Can we cook this tonight?',
+        replyToSenderName: 'Bob',
+      }),
+    );
+    batch.update(doc(aliceDb, 'chat_rooms/room_1'), {
+      lastMessage: 'Yes, after shopping.',
+      lastMessageTime: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      'unreadCounts.alice': 0,
+      'unreadCounts.bob': increment(1),
+    });
+
+    await assertSucceeds(batch.commit());
+  });
+
+  it('rejects chat replies to messages outside the room contract', async () => {
+    await seed('chat_rooms/room_1', chatRoom());
+
+    const aliceDb = authed('alice');
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'chat_rooms/room_1/messages/reply_missing'),
+        chatMessage({
+          senderId: 'alice',
+          text: 'Replying to nothing should fail.',
+          replyToId: 'missing',
+          replyToText: 'Missing',
+          replyToSenderName: 'Bob',
+        }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'chat_rooms/room_1/messages/reply_long'),
+        chatMessage({
+          senderId: 'alice',
+          text: 'Too much quoted text should fail.',
+          replyToText: 'x'.repeat(501),
+        }),
+      ),
+    );
+  });
+
+  it('blocks client-created public imported recipes but allows private imports', async () => {
+    const aliceDb = authed('alice');
+
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'recipes/imported_public'),
+        importedRecipe({
+          id: 'imported_public',
+          visibility: 'public',
+        }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'recipes/imported_private'),
+        importedRecipe({
+          id: 'imported_private',
+          visibility: 'private',
+        }),
+      ),
+    );
+  });
+
+  it('allows parser jobs to persist automatic import recipe ids', async () => {
+    const aliceDb = authed('alice');
+    const jobRef = doc(aliceDb, 'users/alice/recipe_imports/job_1');
+
+    await assertSucceeds(
+      setDoc(jobRef, recipeImportJob({id: 'job_1'})),
+    );
+    await assertSucceeds(
+      updateDoc(jobRef, {
+        status: 'importing',
+        parsedRecipe: parsedRecipeSnapshot(),
+        nationalPriceEstimates: [],
+        priceEstimateSummary: {
+          source: 'generated_national',
+          priceCount: 0,
+          totalCost: 0,
+          currency: 'IDR',
+        },
+        updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(jobRef, {
+        status: 'imported',
+        importedRecipeId: 'recipe_1',
+        updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:02:00Z')),
+      }),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/bob/recipe_imports/job_2'),
+        recipeImportJob({id: 'job_2', userId: 'bob'}),
+      ),
+    );
+  });
+
+  it('keeps legacy dailyAiUsage and lastQuotaReset read-only after user creation', async () => {
+    await seed('users/alice', privateUser());
+
+    const aliceDb = authed('alice');
+    await assertSucceeds(
+      updateDoc(doc(aliceDb, 'users/alice'), {
+        displayName: 'Alice Updated',
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb, 'users/alice'), {
+        dailyAiUsage: 2,
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb, 'users/alice'), {
+        lastQuotaReset: Timestamp.fromDate(new Date('2026-06-05T00:00:00Z')),
+      }),
+    );
+  });
+
+  it('keeps community contribution review fields server-owned', async () => {
+    const aliceDb = authed('alice');
+
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'product_mapping_contributions/map_1'),
+        productMappingContribution(),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'product_mapping_contributions/map_status'),
+        productMappingContribution({status: 'accepted'}),
+      ),
+    );
+
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'ingredient_price_contributions/price_1'),
+        priceContribution(),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'ingredient_price_contributions/price_status'),
+        priceContribution({
+          status: 'accepted',
+          fingerprint: 'alice_rice_today',
+          points: 10,
+        }),
+      ),
+    );
+  });
+
+  it('keeps canonical food graph writes server-owned', async () => {
+    const aliceDb = authed('alice');
+
+    await assertFails(
+      setDoc(doc(aliceDb, 'ingredients/rice'), ingredientDocument()),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'ingredients_canonical/rice'),
+        ingredientDocument(),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'products_canonical/indomie_goreng'),
+        productCanonicalDocument(),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'product_mapping_contributions/map_allowed'),
+        productMappingContribution(),
+      ),
+    );
+  });
+
+  it('accepts only known report reasons for moderation queues', async () => {
+    const aliceDb = authed('alice');
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'reports/report_1'), report()),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'reports/report_bad_reason'),
+        report({reason: 'make_this_go_viral'}),
+      ),
+    );
+  });
+
+  it('allows users to read their own AI credit period before account bootstrap', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+
+    await assertSucceeds(
+      getDocs(collection(aliceDb, 'ai_credit_accounts/user_alice/periods')),
+    );
+    await assertFails(
+      getDocs(collection(bobDb, 'ai_credit_accounts/user_alice/periods')),
+    );
+  });
+
+  it('allows idempotent owner updates to recipe action docs', async () => {
+    await seed('recipes/recipe_1', publicRecipe());
+    await seed('recipes/recipe_1/likes/alice', {
+      userId: 'alice',
+      recipeId: 'recipe_1',
+      createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    });
+
+    const aliceDb = authed('alice');
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'recipes/recipe_1/likes/alice'), {
+        userId: 'alice',
+        recipeId: 'recipe_1',
+        createdAt: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'recipes/recipe_1/likes/bob'), {
+        userId: 'bob',
+        recipeId: 'recipe_1',
+        createdAt: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      }),
+    );
+  });
+
+  it('allows private household shopping writes with self-healing parent summary fields', async () => {
+    const aliceDb = authed('alice');
+    const listRef = doc(aliceDb, 'shopping_lists/private_alice');
+    const itemRef = doc(aliceDb, 'shopping_lists/private_alice/items/item_rice');
+
+    const batch = writeBatch(aliceDb);
+    batch.set(
+      listRef,
+      shoppingListSummaryTouch({householdId: 'private_alice'}),
+      {merge: true},
+    );
+    batch.set(itemRef, shoppingItem({id: 'item_rice', name: 'rice'}));
+
+    await assertSucceeds(batch.commit());
+  });
+
+  it('lets migrated private shopping summaries heal missing count fields', async () => {
+    await seed('shopping_lists/private_alice', {
+      householdId: 'private_alice',
+      lastActorId: 'alice',
+      updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    });
+
+    const aliceDb = authed('alice');
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'shopping_lists/private_alice'),
+        shoppingListSummaryTouch({householdId: 'private_alice'}),
+        {merge: true},
+      ),
+    );
+  });
+
+  it('allows real household members to add, update, and delete shopping items', async () => {
+    await seed('households/household_1', {
+      ownerId: 'alice',
+      memberIds: ['alice', 'bob'],
+      name: 'Shared Kitchen',
+      updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    });
+
+    const bobDb = authed('bob');
+    const listRef = doc(bobDb, 'shopping_lists/household_1');
+    const itemRef = doc(bobDb, 'shopping_lists/household_1/items/item_egg');
+
+    await assertSucceeds(
+      setDoc(
+        listRef,
+        shoppingListSummary({
+          householdId: 'household_1',
+          actorId: 'bob',
+          itemCount: 1,
+        }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(itemRef, shoppingItem({id: 'item_egg', name: 'egg'})),
+    );
+    await assertSucceeds(
+      updateDoc(itemRef, {
+        isChecked: true,
+        pantrySynced: false,
+      }),
+    );
+    await assertSucceeds(deleteDoc(itemRef));
+  });
+
+  it('blocks non-members from writing another household shopping list', async () => {
+    await seed('households/household_1', {
+      ownerId: 'alice',
+      memberIds: ['alice'],
+      name: 'Private Kitchen',
+      updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    });
+
+    const bobDb = authed('bob');
+    await assertFails(
+      setDoc(
+        doc(bobDb, 'shopping_lists/household_1'),
+        shoppingListSummary({
+          householdId: 'household_1',
+          actorId: 'bob',
+          itemCount: 1,
+        }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(bobDb, 'shopping_lists/household_1/items/item_rice'),
+        shoppingItem({id: 'item_rice', name: 'rice'}),
+      ),
+    );
+  });
+});
+
+function chatRoom() {
+  return {
+    participantIds: ['alice', 'bob'],
+    participantNames: {
+      alice: 'Alice',
+      bob: 'Bob',
+    },
+    unreadCounts: {
+      alice: 0,
+      bob: 0,
+    },
+    lastMessageTime: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+  };
+}
+
+function chatMessage(overrides = {}) {
+  return {
+    senderId: 'alice',
+    text: 'Hello',
+    type: 'text',
+    timestamp: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    isRead: false,
+    ...overrides,
+  };
+}
+
+function importedRecipe(overrides = {}) {
+  return {
+    id: 'imported_private',
+    title: 'Imported Test Recipe',
+    description: '',
+    ingredients: [],
+    steps: [],
+    authorId: 'alice',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    servings: 1,
+    sourceType: 'imported',
+    sourceUrl: 'https://example.com/imported-recipe',
+    sourceAuthor: 'Example',
+    originalLanguage: 'en',
+    visibility: 'private',
+    ...overrides,
+  };
+}
+
+function publicRecipe(overrides = {}) {
+  return importedRecipe({
+    id: 'recipe_1',
+    authorId: 'bob',
+    sourceType: 'manual',
+    visibility: 'public',
+    ...overrides,
+  });
+}
+
+function privateUser(overrides = {}) {
+  return {
+    email: 'alice@example.com',
+    username: 'alice',
+    displayName: 'Alice',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    dailyAiUsage: 0,
+    lastQuotaReset: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    subscriptionTier: 'free',
+    currentHouseholdId: 'private_alice',
+    ...overrides,
+  };
+}
+
+function productMappingContribution(overrides = {}) {
+  return {
+    productId: 'indomie_goreng',
+    name: 'indomie goreng',
+    ingredientId: 'instant_noodles',
+    userId: 'alice',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    ...overrides,
+  };
+}
+
+function priceContribution(overrides = {}) {
+  return {
+    ingredientId: 'rice',
+    ingredient: 'Rice',
+    region: 'Indonesia',
+    city: 'Jakarta',
+    price: 15000,
+    unit: 'kg',
+    currency: 'IDR',
+    storeName: 'Pasar Minggu',
+    storeType: 'traditional_market',
+    userId: 'alice',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    ...overrides,
+  };
+}
+
+function ingredientDocument(overrides = {}) {
+  return {
+    name: 'Rice',
+    localizedNames: {en: 'Rice', id: 'Beras'},
+    aliases: ['rice', 'beras'],
+    category: 'Pantry',
+    storageType: 'Dry',
+    shelfLifeDays: 365,
+    defaultUnit: 'kg',
+    allergenTags: [],
+    dietaryTags: [],
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    ...overrides,
+  };
+}
+
+function productCanonicalDocument(overrides = {}) {
+  return {
+    name: 'indomie goreng',
+    ingredientId: 'instant_noodles',
+    aliases: ['indomie goreng'],
+    brand: 'Indomie',
+    barcode: '8994963000017',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    ...overrides,
+  };
+}
+
+function recipeImportJob(overrides = {}) {
+  return {
+    id: 'job_1',
+    userId: 'alice',
+    input: 'https://example.com/recipe',
+    sourceUrl: 'https://example.com/recipe',
+    status: 'checkingDuplicate',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    error: null,
+    ...overrides,
+  };
+}
+
+function parsedRecipeSnapshot(overrides = {}) {
+  return {
+    title: 'Lamb Curry',
+    description: 'A lamb recipe.',
+    ingredients: [
+      {
+        id: 'ing_1',
+        name: 'lamb shoulder',
+        displayName: '500 g lamb shoulder',
+        quantity: 500,
+        unit: 'g',
+        note: null,
+        ingredientId: 'lamb_shoulder',
+      },
+    ],
+    steps: [
+      {
+        index: 0,
+        instruction: 'Brown the lamb.',
+        timers: [],
+        imageUrls: ['https://example.com/lamb-1600.jpg'],
+        videoUrls: [],
+        videoTimestamp: null,
+      },
+    ],
+    servings: 4,
+    sourceUrl: 'https://example.com/recipe',
+    sourceAuthor: 'Example Kitchen',
+    originalLanguage: 'en',
+    tags: ['main dish', 'lamb'],
+    imageUrls: [],
+    mainImageUrl: 'https://example.com/lamb.jpg',
+    thumbnailUrl: null,
+    hardware: [],
+    originRegion: 'Indonesia',
+    ...overrides,
+  };
+}
+
+function report(overrides = {}) {
+  return {
+    reporterId: 'alice',
+    contentId: 'recipe_1',
+    contentType: 'recipe',
+    reason: 'False Information',
+    details: 'Ingredient amounts look unsafe.',
+    status: 'pending',
+    createdAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    ...overrides,
+  };
+}
+
+function shoppingListSummary({
+  householdId = 'private_alice',
+  actorId = 'alice',
+  itemCount = 0,
+  checkedCount = 0,
+} = {}) {
+  return {
+    householdId,
+    itemCount,
+    checkedCount,
+    lastActorId: actorId,
+    updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+  };
+}
+
+function shoppingListSummaryTouch({
+  householdId = 'private_alice',
+  actorId = 'alice',
+} = {}) {
+  return {
+    householdId,
+    itemCount: increment(0),
+    checkedCount: increment(0),
+    lastActorId: actorId,
+    updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+  };
+}
+
+function shoppingItem(overrides = {}) {
+  return {
+    id: 'item_rice',
+    name: 'rice',
+    quantity: '1 kg',
+    quantityValue: 1,
+    quantityUnit: 'kg',
+    quantityIntent: 'measured',
+    recipeNeededQuantityValue: 0,
+    recipeNeededQuantityUnit: '',
+    recipeNeededQuantityLabel: '',
+    category: 'Pantry',
+    storageType: 'Pantry',
+    isChecked: false,
+    pantrySynced: false,
+    createdAt: 1770000000000,
+    recipeId: null,
+    recipeTitle: null,
+    price: null,
+    currency: 'IDR',
+    warning: null,
+    ingredientId: 'rice',
+    needsMapping: false,
+    city: null,
+    district: null,
+    subdistrict: null,
+    ...overrides,
+  };
+}

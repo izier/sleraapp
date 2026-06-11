@@ -67,13 +67,13 @@ Future<ProviderContainer> _initializeServices() async {
 
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
-        ? const AndroidDebugProvider()
+        ? const AndroidDebugProvider(debugToken: '45BEB3DF-0E8F-4F66-B2CF-BA952A35AE1E')
         : const AndroidPlayIntegrityProvider(),
     providerApple: kDebugMode
         ? const AppleDebugProvider()
         : const AppleAppAttestProvider(),
     providerWeb: kDebugMode
-        ? WebDebugProvider()
+        ? WebDebugProvider(debugToken: 'E4A09CA9-042A-4A5C-8C65-F1333938392D')
         : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
   );
 

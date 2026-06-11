@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bumbu/features/recipe/data/models/recipe_model.dart';
 import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
+import 'package:bumbu/features/recipe/domain/entities/step.dart' as recipe_step;
 
 void main() {
   group('RecipeModel', () {
@@ -129,6 +130,49 @@ void main() {
 
       final ingredients = recipe.toMap()['ingredients'] as List;
       expect(ingredients.single['ingredientId'], 'chicken_breast');
+    });
+
+    test('round-trips step media separately from headline images', () {
+      final recipe = RecipeModel(
+        id: '1',
+        title: 'Step Media Recipe',
+        description: '',
+        ingredients: const [],
+        steps: const [
+          recipe_step.Step(
+            index: 0,
+            instruction: 'Toast the spices.',
+            imageUrls: ['https://example.com/step-1.jpg'],
+            videoUrls: ['https://example.com/step-1.mp4'],
+          ),
+        ],
+        authorId: 'user1',
+        createdAt: DateTime.now(),
+        servings: 1,
+        sourceType: 'imported',
+        originalLanguage: 'en',
+        mainImageUrl: 'https://example.com/main.jpg',
+        imageUrls: ['https://example.com/gallery.jpg'],
+      );
+
+      final map = recipe.toMap();
+      final steps = map['steps'] as List;
+      expect(steps.single['imageUrls'], ['https://example.com/step-1.jpg']);
+      expect(steps.single['videoUrls'], ['https://example.com/step-1.mp4']);
+      expect(map['mainImageUrl'], 'https://example.com/main.jpg');
+      expect(map['imageUrls'], ['https://example.com/gallery.jpg']);
+
+      final restored = RecipeModel.fromMap('1', map);
+      expect(
+        restored.steps.single.imageUrls,
+        ['https://example.com/step-1.jpg'],
+      );
+      expect(
+        restored.steps.single.videoUrls,
+        ['https://example.com/step-1.mp4'],
+      );
+      expect(restored.mainImageUrl, 'https://example.com/main.jpg');
+      expect(restored.imageUrls, ['https://example.com/gallery.jpg']);
     });
 
     test('round-trips public variation metadata', () {

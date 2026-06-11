@@ -79,15 +79,19 @@ final shoppingTripPriceEstimateProvider =
         }
         final quantity = _priceQuantity(entry.key);
 
-        estimates.add(
-          RegionalPriceIndexService.estimateFromQuantity(
-            itemId: entry.key.id,
-            itemName: entry.key.name,
-            quantity: quantity.quantity,
-            unit: quantity.unit,
-            index: index,
-          ),
+        final estimate = RegionalPriceIndexService.estimateFromQuantity(
+          itemId: entry.key.id,
+          itemName: entry.key.name,
+          quantity: quantity.quantity,
+          unit: quantity.unit,
+          index: index,
         );
+        if (estimate == null) {
+          generatedCandidates.add(entry.key);
+          continue;
+        }
+
+        estimates.add(estimate);
         missing--;
       }
 

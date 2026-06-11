@@ -25,18 +25,22 @@ class _CookingTimerState extends ConsumerState<CookingTimer> {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: session.timers
-          .map(
-            (timer) => _IndividualTimer(
-              recipeId: widget.recipeId,
-              timer: timer,
-              t: t,
-              isAlarmActive: session.alarmActive,
-            ),
-          )
-          .toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: session.timers
+            .map(
+              (timer) => _IndividualTimer(
+                recipeId: widget.recipeId,
+                timer: timer,
+                t: t,
+                isAlarmActive: session.alarmActive,
+              ),
+            )
+            .toList(),
+      ),
     );
   }
 }
@@ -56,15 +60,16 @@ class _IndividualTimer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final minutes = (timer.remaining / 60).floor();
-    final seconds = timer.remaining % 60;
+    final remaining = timer.currentRemaining;
+    final minutes = (remaining / 60).floor();
+    final seconds = remaining % 60;
     final timeStr =
         '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
 
-    final isTriggered = isAlarmActive && timer.remaining == 0;
+    final isTriggered = isAlarmActive && remaining == 0;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
@@ -143,9 +148,10 @@ class _IndividualTimer extends ConsumerWidget {
   }
 
   void _showCustomTimerDialog(BuildContext context, WidgetRef ref) {
-    int h = (timer.remaining / 3600).floor();
-    int m = (timer.remaining % 3600 / 60).floor();
-    int s = timer.remaining % 60;
+    final remaining = timer.currentRemaining;
+    int h = (remaining / 3600).floor();
+    int m = (remaining % 3600 / 60).floor();
+    int s = remaining % 60;
 
     showDialog(
       context: context,

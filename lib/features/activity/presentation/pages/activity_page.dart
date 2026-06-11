@@ -16,11 +16,13 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
+import '../../domain/services/activity_calendar_builder.dart';
 import '../providers/activity_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import 'package:go_router/go_router.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -37,12 +39,32 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncTabFromRoute());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTabFromRoute();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _syncTabFromRoute() {
+    if (!mounted) return;
+    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
+    final target = switch (tab) {
+      'calendar' => 1,
+      'history' => 1,
+      _ => 0,
+    };
+    if (_tabController.index != target) {
+      _tabController.animateTo(target);
+    }
   }
 
   @override
@@ -209,93 +231,133 @@ class _PlanMenuButton extends ConsumerWidget {
   }
 }
 
-class _HistoryList extends ConsumerWidget {
+class _HistoryList extends StatelessWidget {
   const _HistoryList();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    return const _ActivityCalendar();
+  }
+}
+
+class _ActivityCalendar extends ConsumerStatefulWidget {
+  const _ActivityCalendar();
+
+  @override
+  ConsumerState<_ActivityCalendar> createState() => _ActivityCalendarState();
+}
+
+class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
+  late DateTime _visibleMonth;
+  late DateTime _selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _visibleMonth = DateTime(now.year, now.month);
+    _selectedDay = ActivityCalendarBuilder.dayKey(now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final shoppingAsync = ref.watch(shoppingHistoryProvider);
     final cookingAsync = ref.watch(cookingHistoryProvider);
+    final plansAsync = ref.watch(cookingPlansProvider);
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     return shoppingAsync.when(
       data: (shopping) => cookingAsync.when(
-        data: (cooking) {
-          if (shopping.isEmpty && cooking.isEmpty) {
-            return AppEmptyState(
-              icon: CupertinoIcons.time,
-              title: t.noHistoryYet,
-              message: t.noHistoryYetMessage,
-              isFullPage: true,
+        data: (cooking) => plansAsync.when(
+          data: (plans) {
+            final items = _calendarItems(
+              t: t,
+              shopping: shopping,
+              cooking: cooking,
+              plans: plans,
             );
-          }
+            final days = ActivityCalendarBuilder.monthDays(
+              month: _visibleMonth,
+              items: items,
+            );
+            final selectedItems =
+                items
+                    .where(
+                      (item) =>
+                          ActivityCalendarBuilder.dayKey(item.date) ==
+                          _selectedDay,
+                    )
+                    .toList()
+                  ..sort((a, b) => a.date.compareTo(b.date));
+            final yearRange = _calendarYearRange(items);
 
-          final allHistory = [
-            ...shopping.map(
-              (item) => {
-                'item': item,
-                'type': 'shopping',
-                'date': (item['completedAt'] is Timestamp)
-                    ? (item['completedAt'] as Timestamp).toDate()
-                    : DateTime.now(),
-              },
-            ),
-            ...cooking.map(
-              (item) => {
-                'item': item,
-                'type': 'cooking',
-                'date': (item['completedAt'] is Timestamp)
-                    ? (item['completedAt'] as Timestamp).toDate()
-                    : DateTime.now(),
-              },
-            ),
-          ];
-          allHistory.sort(
-            (a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime),
-          );
-
-          final groupedHistory = <String, List<Map<String, dynamic>>>{};
-          for (final entry in allHistory) {
-            final label = _getDateLabel(entry['date'] as DateTime, t);
-            groupedHistory.putIfAbsent(label, () => []).add(entry);
-          }
-
-          final sections = [t.today, t.yesterday, t.lastWeek, t.longTimeAgo];
-
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              _MonthlyActivityStats(shopping: shopping, cooking: cooking),
-              const SizedBox(height: AppSpacing.md),
-              for (final section in sections)
-                if (groupedHistory.containsKey(section)) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Text(
-                      section,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  ...groupedHistory[section]!.map((entry) {
-                    final type = entry['type'] as String;
-                    final item = entry['item'] as Map<String, dynamic>;
-                    if (type == 'shopping') {
-                      return _ShoppingHistoryCard(item: item);
-                    } else {
-                      return _CookingHistoryCard(item: item);
-                    }
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                _activityBottomPadding(context),
+              ),
+              children: [
+                _MonthlyActivityStats(
+                  shopping: shopping,
+                  cooking: cooking,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _CalendarMonthHeader(
+                  month: _visibleMonth,
+                  minYear: yearRange.$1,
+                  maxYear: yearRange.$2,
+                  onPrevious: () => setState(() {
+                    _visibleMonth = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month - 1,
+                    );
+                    _selectedDay = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month,
+                      1,
+                    );
                   }),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-            ],
-          );
-        },
+                  onNext: () => setState(() {
+                    _visibleMonth = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month + 1,
+                    );
+                    _selectedDay = DateTime(
+                      _visibleMonth.year,
+                      _visibleMonth.month,
+                      1,
+                    );
+                  }),
+                  onMonthChanged: (month) => setState(() {
+                    _visibleMonth = DateTime(_visibleMonth.year, month);
+                    _selectedDay = DateTime(_visibleMonth.year, month, 1);
+                  }),
+                  onYearChanged: (year) => setState(() {
+                    _visibleMonth = DateTime(year, _visibleMonth.month);
+                    _selectedDay = DateTime(year, _visibleMonth.month, 1);
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _CalendarGrid(
+                  days: days,
+                  selectedDay: _selectedDay,
+                  onDaySelected: (day) => setState(() => _selectedDay = day),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (selectedItems.isEmpty)
+                  _CalendarEmptyDay(t: t)
+                else
+                  ...selectedItems.map(
+                    (item) => _CalendarEntryTile(item: item),
+                  ),
+              ],
+            );
+          },
+          loading: () => const Center(child: AppleLoadingIndicator()),
+          error: (e, _) => Center(child: Text(e.toString())),
+        ),
         loading: () => const Center(child: AppleLoadingIndicator()),
         error: (e, _) => Center(child: Text(e.toString())),
       ),
@@ -304,23 +366,500 @@ class _HistoryList extends ConsumerWidget {
     );
   }
 
-  String _getDateLabel(DateTime date, AppLocalizations t) {
+  List<ActivityCalendarItem> _calendarItems({
+    required AppLocalizations t,
+    required List<Map<String, dynamic>> shopping,
+    required List<Map<String, dynamic>> cooking,
+    required List<PlannedRecipe> plans,
+  }) {
+    return [
+      for (final plan in plans)
+        ActivityCalendarItem(
+          id: 'plan:${plan.recipe.id}:${plan.plannedAt.toIso8601String()}',
+          type: ActivityCalendarItemType.planned,
+          date: plan.plannedFor ?? plan.plannedAt,
+          title: plan.recipe.title,
+          subtitle: t.planned,
+          route: RouteNames.recipeDetailPath(plan.recipe.id),
+        ),
+      for (final item in shopping)
+        if (_historyDate(item['completedAt']) != null)
+          ActivityCalendarItem(
+            id: 'shopping:${item['id'] ?? item['completedAt']}',
+            type: ActivityCalendarItemType.shopping,
+            date: _historyDate(item['completedAt'])!,
+            title: t.shoppingHistory,
+            subtitle: _shoppingItemSummary(item, t),
+            amount: _shoppingHistoryTotal(item),
+            currency: item['costCurrency']?.toString() ?? 'IDR',
+            route: RouteNames.shopping,
+            extra: {'historyType': 'shopping', 'item': item},
+          ),
+      for (final item in cooking)
+        if (_historyDate(item['completedAt']) != null) ...[
+          ActivityCalendarItem(
+            id: 'cooking:${item['id'] ?? item['completedAt']}',
+            type: ActivityCalendarItemType.cooking,
+            date: _historyDate(item['completedAt'])!,
+            title: item['recipeTitle']?.toString() ?? t.cookingHistory,
+            subtitle: t.cookingHistory,
+            amount: (item['costTotal'] as num?)?.toDouble() ?? 0,
+            currency: item['costCurrency']?.toString() ?? 'IDR',
+            route: item['recipeId'] == null
+                ? null
+                : RouteNames.recipeDetailPath(item['recipeId'].toString()),
+            extra: {'historyType': 'cooking', 'item': item},
+          ),
+          if (((item['leftoverServings'] as num?)?.toDouble() ?? 0) > 0)
+            ActivityCalendarItem(
+              id: 'leftover:${item['id'] ?? item['completedAt']}',
+              type: ActivityCalendarItemType.leftover,
+              date: _historyDate(item['completedAt'])!,
+              title: item['recipeTitle']?.toString() ?? t.recipe,
+              subtitle: t.leftoversSaveTitle,
+              route: RouteNames.pantry,
+            ),
+        ],
+    ];
+  }
+
+  String _shoppingItemSummary(Map<String, dynamic> item, AppLocalizations t) {
+    final items = item['items'];
+    if (items is List && items.isNotEmpty) {
+      final count = items.length;
+      return count == 1 ? t.itemCountOne : t.itemCountOther(count);
+    }
+    return '';
+  }
+
+  (int, int) _calendarYearRange(List<ActivityCalendarItem> items) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final lastWeek = today.subtract(const Duration(days: 7));
+    var minYear = now.year - 3;
+    var maxYear = now.year + 1;
+    for (final item in items) {
+      if (item.date.year < minYear) minYear = item.date.year;
+      if (item.date.year > maxYear) maxYear = item.date.year;
+    }
+    return (minYear, maxYear);
+  }
+}
 
-    final compareDate = DateTime(date.year, date.month, date.day);
+class _CalendarMonthHeader extends StatelessWidget {
+  const _CalendarMonthHeader({
+    required this.month,
+    required this.minYear,
+    required this.maxYear,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onMonthChanged,
+    required this.onYearChanged,
+  });
 
-    if (compareDate == today) return t.today;
-    if (compareDate == yesterday) return t.yesterday;
-    if (compareDate.isAfter(lastWeek)) return t.lastWeek;
-    return t.longTimeAgo;
+  final DateTime month;
+  final int minYear;
+  final int maxYear;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final ValueChanged<int> onMonthChanged;
+  final ValueChanged<int> onYearChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).languageCode;
+    final theme = Theme.of(context);
+
+    final resolvedMinYear = minYear < month.year ? minYear : month.year;
+    final resolvedMaxYear = maxYear > month.year ? maxYear : month.year;
+
+    return GlassContainer(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      opacity: 0.2,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: onPrevious,
+              icon: const Icon(CupertinoIcons.chevron_left),
+              color: theme.colorScheme.onSurface,
+            ),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _DropdownPill<int>(
+                    value: month.month,
+                    items: [
+                      for (int m = 1; m <= 12; m++)
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(
+                            DateFormat.MMMM(locale).format(DateTime(month.year, m, 1)),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                    onChanged: onMonthChanged,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _DropdownPill<int>(
+                    value: month.year,
+                    items: [
+                      for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
+                        DropdownMenuItem(
+                          value: y,
+                          child: Text(
+                            '$y',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                    onChanged: onYearChanged,
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onNext,
+              icon: const Icon(CupertinoIcons.chevron_right),
+              color: theme.colorScheme.onSurface,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DropdownPill<T> extends StatelessWidget {
+  const _DropdownPill({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.8),
+        borderRadius: AppRadius.pillRadius,
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          items: items,
+          onChanged: (val) {
+            if (val != null) onChanged(val);
+          },
+          icon: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.xs),
+            child: Icon(
+              CupertinoIcons.chevron_down,
+              size: 12,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          dropdownColor: theme.colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          style: theme.textTheme.bodyMedium,
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarEmptyDay extends StatelessWidget {
+  const _CalendarEmptyDay({required this.t});
+
+  final AppLocalizations t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassContainer(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      opacity: 0.35,
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.calendar,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              t.noHistoryYet,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarGrid extends StatelessWidget {
+  const _CalendarGrid({
+    required this.days,
+    required this.selectedDay,
+    required this.onDaySelected,
+  });
+
+  final List<ActivityCalendarDay> days;
+  final DateTime selectedDay;
+  final ValueChanged<DateTime> onDaySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final firstWeekdayOffset = days.isEmpty ? 0 : days.first.day.weekday % 7;
+    final cells = [for (var i = 0; i < firstWeekdayOffset; i++) null, ...days];
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final theme = Theme.of(context);
+
+    final weekDayLabels = List.generate(7, (index) {
+      final date = DateTime(2026, 6, 7 + index);
+      return DateFormat.E(locale).format(date);
+    });
+
+    return GlassContainer(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      opacity: 0.3,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: weekDayLabels.map((label) => Expanded(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )).toList(),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: AppSpacing.xs,
+              crossAxisSpacing: AppSpacing.xs,
+              childAspectRatio: 1.3,
+            ),
+            itemCount: cells.length,
+            itemBuilder: (context, index) {
+              final day = cells[index];
+              if (day == null) return const SizedBox.shrink();
+              return _CalendarDayCell(
+                day: day,
+                isSelected: day.day == selectedDay,
+                onTap: () => onDaySelected(day.day),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarDayCell extends StatelessWidget {
+  const _CalendarDayCell({
+    required this.day,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final ActivityCalendarDay day;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasItems = day.totalCount > 0;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Container(
+        decoration: BoxDecoration(
+          color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(
+            color: isSelected
+                ? theme.colorScheme.primary
+                : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '${day.day.day}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: isSelected
+                    ? theme.colorScheme.onPrimary
+                    : theme.colorScheme.onSurface,
+                fontWeight: isSelected || hasItems
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (day.plannedCount > 0)
+                  _CalendarDot(color: theme.colorScheme.primary),
+                if (day.cookingCount > 0)
+                  const _CalendarDot(color: AppColors.warning),
+                if (day.shoppingCount > 0)
+                  const _CalendarDot(color: AppColors.success),
+                if (day.leftoverCount > 0)
+                  _CalendarDot(color: theme.colorScheme.secondary),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarDot extends StatelessWidget {
+  const _CalendarDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 5,
+      height: 5,
+      margin: const EdgeInsets.symmetric(horizontal: 1),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+class _CalendarEntryTile extends StatelessWidget {
+  const _CalendarEntryTile({required this.item});
+
+  final ActivityCalendarItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final historyType = item.extra['historyType']?.toString();
+    final rawHistoryItem = item.extra['item'];
+    if (rawHistoryItem is Map) {
+      final historyItem = Map<String, dynamic>.from(rawHistoryItem);
+      if (historyType == 'shopping') {
+        return _ShoppingHistoryCard(item: historyItem);
+      }
+      if (historyType == 'cooking') {
+        return _CookingHistoryCard(item: historyItem);
+      }
+    }
+
+    final theme = Theme.of(context);
+    final amount = item.amount > 0 && item.currency.isNotEmpty
+        ? NumberFormat.currency(
+            symbol: item.currency,
+            decimalDigits: 0,
+          ).format(item.amount)
+        : '';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: GlassContainer(
+        borderRadius: AppRadius.cardRadius,
+        child: Material(
+          color: Colors.transparent,
+          child: ListTile(
+            leading: Icon(_iconFor(item.type), color: _colorFor(item.type, theme)),
+            title: Text(item.title),
+            subtitle: Text(
+              [
+                DateFormat.Hm().format(item.date),
+                if (item.subtitle.isNotEmpty) item.subtitle,
+                if (amount.isNotEmpty) amount,
+              ].join(' · '),
+            ),
+            trailing: item.route == null
+                ? null
+                : const Icon(CupertinoIcons.chevron_right, size: 16),
+            onTap: item.route == null
+                ? null
+                : () {
+                    if (item.route!.startsWith('/kitchen')) {
+                      context.go(item.route!, extra: item.extra);
+                    } else {
+                      context.push(item.route!, extra: item.extra);
+                    }
+                  },
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _iconFor(ActivityCalendarItemType type) {
+    return switch (type) {
+      ActivityCalendarItemType.planned => CupertinoIcons.calendar,
+      ActivityCalendarItemType.cooking => CupertinoIcons.flame,
+      ActivityCalendarItemType.shopping => CupertinoIcons.cart,
+      ActivityCalendarItemType.leftover => CupertinoIcons.archivebox,
+    };
+  }
+
+  Color _colorFor(ActivityCalendarItemType type, ThemeData theme) {
+    return switch (type) {
+      ActivityCalendarItemType.planned => theme.colorScheme.primary,
+      ActivityCalendarItemType.cooking => AppColors.warning,
+      ActivityCalendarItemType.shopping => AppColors.success,
+      ActivityCalendarItemType.leftover => theme.colorScheme.secondary,
+    };
   }
 }
 
 class _MonthlyActivityStats extends ConsumerWidget {
-  const _MonthlyActivityStats({required this.shopping, required this.cooking});
+  const _MonthlyActivityStats({
+    required this.shopping,
+    required this.cooking,
+  });
 
   final List<Map<String, dynamic>> shopping;
   final List<Map<String, dynamic>> cooking;
@@ -337,61 +876,90 @@ class _MonthlyActivityStats extends ConsumerWidget {
       fallbackCurrency: personalization.currency,
     );
 
-    return Container(
+    return GlassContainer(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                CupertinoIcons.chart_bar,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                t.activityStatsThisMonth,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      CupertinoIcons.chart_bar,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        t.activityStatsThisMonth,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
+          Column(
             children: [
-              _ActivityStatPill(
-                icon: CupertinoIcons.cart,
-                label: t.activityStatsShoppingSpend,
-                value: _formatHistoryCost(stats.shoppingSpend, stats.currency),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActivityStatPill(
+                        icon: CupertinoIcons.cart,
+                        label: t.activityStatsShoppingSpend,
+                        value: _formatHistoryCost(stats.shoppingSpend, stats.currency),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _ActivityStatPill(
+                        icon: CupertinoIcons.flame,
+                        label: t.activityStatsCookingCost,
+                        value: _formatHistoryCost(stats.cookingCost, stats.currency),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              _ActivityStatPill(
-                icon: CupertinoIcons.flame,
-                label: t.activityStatsCookingCost,
-                value: _formatHistoryCost(stats.cookingCost, stats.currency),
-              ),
-              _ActivityStatPill(
-                icon: CupertinoIcons.check_mark_circled,
-                label: t.activityStatsCooked,
-                value: t.activityStatsCookedCount(stats.cookingCount),
-              ),
-              _ActivityStatPill(
-                icon: CupertinoIcons.person_2,
-                label: t.activityStatsAverageServing,
-                value: stats.averageCostPerServing > 0
-                    ? _formatHistoryCost(
-                        stats.averageCostPerServing,
-                        stats.currency,
-                      )
-                    : t.activityStatsNoPriceData,
+              const SizedBox(height: AppSpacing.sm),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActivityStatPill(
+                        icon: CupertinoIcons.check_mark_circled,
+                        label: t.activityStatsCooked,
+                        value: t.activityStatsCookedCount(stats.cookingCount),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _ActivityStatPill(
+                        icon: CupertinoIcons.person_2,
+                        label: t.activityStatsAverageServing,
+                        value: stats.averageCostPerServing > 0
+                            ? _formatHistoryCost(
+                                stats.averageCostPerServing,
+                                stats.currency,
+                              )
+                            : t.activityStatsNoPriceData,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -425,40 +993,41 @@ class _ActivityStatPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      constraints: const BoxConstraints(minWidth: 148),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
+    return GlassContainer(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      opacity: theme.brightness == Brightness.dark ? 0.35 : 0.65,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   value,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onSurface,
                   ),
@@ -549,6 +1118,10 @@ bool _isSameMonth(DateTime? value, DateTime now) {
   return value.year == now.year && value.month == now.month;
 }
 
+double _activityBottomPadding(BuildContext context) {
+  return 72 + MediaQuery.of(context).padding.bottom;
+}
+
 double _shoppingHistoryTotal(Map<String, dynamic> item) {
   final snapshotTotal = (item['costTotal'] as num?)?.toDouble();
   if (snapshotTotal != null) return snapshotTotal;
@@ -575,6 +1148,7 @@ class _ShoppingHistoryCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     final snapshotTotal = (item['costTotal'] as num?)?.toDouble();
     var total = snapshotTotal ?? 0.0;
@@ -588,46 +1162,53 @@ class _ShoppingHistoryCard extends ConsumerWidget {
       }
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ExpansionTile(
-        leading: const Icon(CupertinoIcons.cart),
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(t.shoppingHistory),
-            if (total > 0)
-              Text(
-                NumberFormat.currency(
-                  symbol: currency,
-                  decimalDigits: 0,
-                ).format(total),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-          ],
-        ),
-        subtitle: Text(_formatDate(item['completedAt'])),
-        trailing: IconButton(
-          icon: const Icon(CupertinoIcons.refresh_thick),
-          onPressed: () => _redoList(context, ref, items),
-        ),
-        children: [
-          for (final shopItem in items)
-            if (shopItem is Map)
-              ListTile(
-                dense: true,
-                title: Text(shopItem['name']?.toString() ?? ''),
-                trailing: Text(
-                  _formatStoredQuantity(
-                    shopItem['quantity']?.toString() ?? '',
-                    personalization,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: GlassContainer(
+        borderRadius: AppRadius.cardRadius,
+        child: Material(
+          color: Colors.transparent,
+          child: ExpansionTile(
+            leading: const Icon(CupertinoIcons.cart),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(t.shoppingHistory),
+                if (total > 0)
+                  Text(
+                    NumberFormat.currency(
+                      symbol: currency,
+                      decimalDigits: 0,
+                    ).format(total),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-              ),
-        ],
+              ],
+            ),
+            subtitle: Text(_formatDate(item['completedAt'])),
+            trailing: IconButton(
+              icon: const Icon(CupertinoIcons.refresh_thick),
+              onPressed: () => _redoList(context, ref, items),
+            ),
+            children: [
+              for (final shopItem in items)
+                if (shopItem is Map)
+                  ListTile(
+                    dense: true,
+                    title: Text(shopItem['name']?.toString() ?? ''),
+                    trailing: Text(
+                      _formatStoredQuantity(
+                        shopItem['quantity']?.toString() ?? '',
+                        personalization,
+                        languageCode,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -683,63 +1264,71 @@ class _CookingHistoryCard extends ConsumerWidget {
     final costCurrency = item['costCurrency']?.toString() ?? 'IDR';
     final personalization =
         ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            leading: const Icon(CupertinoIcons.flame),
-            title: Text('${t.cookingHistory}: $title'),
-            subtitle: Text(_formatDate(item['completedAt'])),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (costTotal > 0) ...[
-                  Text(
-                    _formatHistoryCost(costTotal, costCurrency),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                const Icon(CupertinoIcons.chevron_right, size: 16),
-              ],
-            ),
-            onTap: () {
-              if (recipeId != null) {
-                context.push(RouteNames.recipeDetailPath(recipeId));
-              }
-            },
-          ),
-          if (deductions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl + 32,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                children: [
-                  for (final deduction in deductions.take(4))
-                    if (deduction is Map)
-                      _HistoryQuantityRow(
-                        name: deduction['displayName']?.toString() ?? '',
-                        quantity: _formatHistoryAmount(
-                          deduction['amount'],
-                          deduction['unit']?.toString() ?? '',
-                          personalization,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: GlassContainer(
+        borderRadius: AppRadius.cardRadius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+                leading: const Icon(CupertinoIcons.flame),
+                title: Text('${t.cookingHistory}: $title'),
+                subtitle: Text(_formatDate(item['completedAt'])),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (costTotal > 0) ...[
+                      Text(
+                        _formatHistoryCost(costTotal, costCurrency),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                ],
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    const Icon(CupertinoIcons.chevron_right, size: 16),
+                  ],
+                ),
+                onTap: () {
+                  if (recipeId != null) {
+                    context.push(RouteNames.recipeDetailPath(recipeId));
+                  }
+                },
               ),
             ),
-          if (recipeId != null) _LatestNoteView(recipeId: recipeId),
-        ],
+            if (deductions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl + 32,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Column(
+                  children: [
+                    for (final deduction in deductions.take(4))
+                      if (deduction is Map)
+                        _HistoryQuantityRow(
+                          name: deduction['displayName']?.toString() ?? '',
+                          quantity: _formatHistoryAmount(
+                            deduction['amount'],
+                            deduction['unit']?.toString() ?? '',
+                            personalization,
+                            languageCode,
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            if (recipeId != null) _LatestNoteView(recipeId: recipeId),
+          ],
+        ),
       ),
     );
   }
@@ -756,9 +1345,14 @@ class _CookingHistoryCard extends ConsumerWidget {
 }
 
 String _formatHistoryCost(double total, String currency) {
+  final resolvedCurrency = currency.trim().toUpperCase();
+  final symbol = resolvedCurrency == 'IDR'
+      ? 'Rp'
+      : (resolvedCurrency == 'USD' ? '\$' : resolvedCurrency);
   return NumberFormat.currency(
-    symbol: currency,
-    decimalDigits: 0,
+    symbol: symbol == resolvedCurrency ? '$symbol ' : symbol,
+    decimalDigits: total % 1 == 0 ? 0 : 2,
+    locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
   ).format(total);
 }
 
@@ -803,12 +1397,14 @@ class _HistoryQuantityRow extends StatelessWidget {
 String _formatStoredQuantity(
   String quantity,
   UserPersonalization personalization,
+  String languageCode,
 ) {
   if (quantity.trim().isEmpty) return '';
   final formatted = CulinaryQuantityFormatter.displayStoredQuantity(
     quantity: quantity,
     isMetric: personalization.isMetric,
     region: personalization.region,
+    languageCode: languageCode,
     style: personalization.quantityDisplayStyle,
   );
   return formatted.isEmpty ? quantity : formatted;
@@ -818,6 +1414,7 @@ String _formatHistoryAmount(
   Object? amount,
   String unit,
   UserPersonalization personalization,
+  String languageCode,
 ) {
   final value = amount is num
       ? amount.toDouble()
@@ -827,6 +1424,7 @@ String _formatHistoryAmount(
     unit: unit,
     isMetric: personalization.isMetric,
     region: personalization.region,
+    languageCode: languageCode,
     style: personalization.quantityDisplayStyle,
   );
   if (formatted.isNotEmpty) return formatted;
@@ -868,10 +1466,9 @@ class _LatestNoteView extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.3,
-              ),
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

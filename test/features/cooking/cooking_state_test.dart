@@ -115,7 +115,25 @@ void main() {
     expect(restored!.id, recipe.id);
     expect(restored.title, recipe.title);
     expect(restored.ingredients.single.name, 'rice');
+    expect(restored.ingredients.single.ingredientId, 'rice');
     expect(restored.steps.single.timers, [60]);
+  });
+
+  test('recipe snapshot preserves ingredient row and canonical identity', () {
+    final recipe = _recipe();
+    final snapshot = recipeSnapshotMap(recipe);
+    final ingredients = snapshot['ingredients'] as List;
+    final ingredient = ingredients.single as Map<String, dynamic>;
+
+    expect(ingredient['id'], 'rice-row-1');
+    expect(ingredient['ingredientId'], 'rice');
+
+    final restored = recipeFromSessionSnapshot(recipe.id, {
+      'recipeSnapshot': snapshot,
+    });
+
+    expect(restored!.ingredients.single.id, 'rice-row-1');
+    expect(restored.ingredients.single.ingredientId, 'rice');
   });
 
   test('cookingSessionFromCacheMap restores cached session state', () {
@@ -162,11 +180,12 @@ Recipe _recipe({String id = 'recipe-1'}) {
     description: 'A test recipe',
     ingredients: const [
       Ingredient(
-        id: 'rice',
+        id: 'rice-row-1',
         name: 'rice',
         displayName: 'Rice',
         quantity: 100,
         unit: 'g',
+        ingredientId: 'rice',
       ),
     ],
     steps: const [

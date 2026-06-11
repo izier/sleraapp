@@ -1,35 +1,487 @@
-# Privacy Policy
+# Privacy Policy for Bumbu
 
-Effective Date: 10/04/2026
+**Effective date:** May 19, 2026
+**App name:** Bumbu
+**Developer:** Faiz Irfanudin
+**Contact email:** faizirfanudin@gmail.com
 
-Thank you for using our application.
+Bumbu is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Bumbu collects, uses, stores, shares, and protects user information when users access or use the Bumbu mobile application, website, and related services.
 
-## Information We Collect
+By using Bumbu, you agree to the collection and use of information in accordance with this Privacy Policy.
 
-We do not collect, store, or share any personal information from users.
+---
 
-If you choose to sign in using third-party services (such as Google Sign-In), we may receive basic profile information (such as your email address and name) solely for authentication purposes. We do not store or share this data outside of the app.
+## 1. Information We Collect
 
-## How We Use Information
+Bumbu may collect the following types of information depending on the features you use.
 
-Any information received is used only to:
+### 1.1 Account Information
 
-* Provide and maintain app functionality
-* Improve user experience
+When you create an account or sign in to Bumbu, we may collect:
 
-## Data Sharing
+- Name
+- Email address
+- Profile photo
+- User ID
+- Authentication provider information, such as Google Sign-In
+- Account creation and login information
 
-We do not sell, trade, or share your personal information with third parties.
+This information is used to create and manage your Bumbu account.
 
-## Data Security
+### 1.2 Recipe and Cooking Data
 
-We take reasonable measures to protect your information, but please note that no method of transmission over the internet is 100% secure.
+When you use Bumbu, you may create, save, upload, import, or generate recipe-related data. This may include:
 
-## Changes to This Policy
+- Recipe titles
+- Ingredients
+- Cooking steps
+- Preparation and cooking time
+- Serving information
+- Recipe images
+- Notes
+- Saved recipes
+- Favorite recipes
+- Recipe source links
+- Recipe descriptions
+- Recipe categories or tags
 
-We may update this Privacy Policy from time to time. Changes will be reflected on this page.
+If you use a feature that imports recipes from a link or video, Bumbu may process the content available from that source, such as captions, descriptions, audio transcription, or other publicly available recipe-related content.
 
-## Contact Us
+### 1.3 Kitchen, Pantry, and Shopping Data
 
-If you have any questions, please contact us at:
-tanyabumbu@gmail.com
+If you use kitchen management features, Bumbu may collect and store:
+
+- Pantry items
+- Inventory items
+- Shopping list items
+- Item names
+- Quantities
+- Units
+- Expiration dates
+- Storage locations
+- Item images
+- Shopping history
+- Cooking or kitchen activity related to your account
+
+This data is used to provide inventory, shopping, and recipe management features.
+
+### 1.4 User-Generated Content
+
+Bumbu may allow you to create or share content, such as:
+
+- Recipes
+- Comments
+- Profile information
+- Public posts
+- Shared cooking content
+- Uploaded images
+- Community interactions
+
+If you choose to share content publicly or with other users, that content may be visible to others according to the visibility settings available in the app.
+
+### 1.5 Device and App Information
+
+Bumbu may automatically collect technical information, such as:
+
+- Device type
+- Operating system
+- App version
+- Language settings
+- Crash logs
+- Performance data
+- Diagnostic data
+- Security and abuse prevention signals
+
+This information helps us maintain, secure, debug, and improve the app.
+
+### 1.6 Images and Media
+
+If you upload images, such as recipe photos, pantry item photos, or profile pictures, Bumbu may store and process those images to provide app features.
+
+Bumbu does not access your photos or media unless you choose to upload or select media through the app.
+
+### 1.7 AI Processing Data
+
+Bumbu may use artificial intelligence features to help extract, format, summarize, or generate recipe-related information.
+
+When you use AI-powered features, the content you provide may be processed by third-party AI services to generate a response. This may include:
+
+- Recipe links
+- Video links
+- Captions
+- Descriptions
+- Recipe text
+- User-provided cooking information
+- Other content needed to provide the requested AI feature
+
+Bumbu aims to use AI only to support the feature you request and not to create unrelated content without your input.
+
+---
+
+## 2. How We Use Your Information
+
+Bumbu uses collected information to:
+
+- Create and manage user accounts
+- Authenticate users
+- Provide recipe management features
+- Provide pantry, inventory, and shopping list features
+- Save and sync your data across devices
+- Import and process recipe content
+- Generate recipe-related results using AI features
+- Personalize the user experience
+- Improve app performance and reliability
+- Detect, prevent, and fix technical issues
+- Protect the app from fraud, abuse, spam, and unauthorized access
+- Respond to user support requests
+- Comply with legal obligations
+- Enforce our terms and policies
+
+---
+
+## 3. Legal Basis for Processing
+
+Depending on your location, we may process your information based on one or more of the following legal bases:
+
+- Your consent
+- The need to provide the app and services you requested
+- Our legitimate interest in improving and securing Bumbu
+- Compliance with legal obligations
+- Protection of users, the app, and the public from abuse or security risks
+
+---
+
+## 4. Third-Party Services
+
+Bumbu may use third-party services to operate, secure, and improve the app. These services may process data according to their own privacy policies.
+
+Third-party services used by Bumbu may include:
+
+### Firebase
+
+Bumbu may use Firebase services provided by Google, including but not limited to:
+
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Storage
+- Firebase App Check
+- Firebase Hosting
+- Firebase Crashlytics
+- Firebase Analytics, if enabled
+
+Firebase may process authentication data, app data, crash reports, diagnostics, and other technical information.
+
+Firebase privacy information is available at:
+
+https://firebase.google.com/support/privacy
+
+### Google Sign-In
+
+If you sign in using Google, Bumbu may receive basic account information from your Google account, such as your name, email address, profile photo, and unique user ID.
+
+Google’s Privacy Policy is available at:
+
+https://policies.google.com/privacy
+
+### Google Gemini or Other AI Services
+
+Bumbu may use Google Gemini or other AI services to process recipe-related content and generate recipe information.
+
+Data sent to AI services is used to provide the requested feature, such as extracting a recipe from a link, caption, video description, or user-provided content.
+
+Google AI privacy and terms may apply depending on the service used.
+
+Google Privacy Policy:
+
+https://policies.google.com/privacy
+
+### Other Service Providers
+
+Bumbu may use additional service providers for hosting, analytics, app distribution, error monitoring, or infrastructure. These providers are only given access to information needed to perform their services.
+
+---
+
+## 5. Data Sharing
+
+Bumbu does not sell your personal information.
+
+We may share information only in the following situations:
+
+- With service providers that help operate Bumbu
+- When required by law or legal process
+- To protect the rights, safety, and security of users, Bumbu, or others
+- To prevent fraud, abuse, or unauthorized access
+- With your consent
+- When you choose to share content publicly or with other users
+
+Publicly shared content may be visible to other users and may include your profile name, profile photo, recipe content, or other information you choose to make public.
+
+---
+
+## 6. Data Storage and Security
+
+Bumbu stores user data using cloud-based services such as Firebase.
+
+We use reasonable technical and organizational measures to protect user data, including:
+
+- Authentication controls
+- Access restrictions
+- Database security rules
+- Encrypted connections
+- App integrity checks where available
+- Monitoring and debugging tools
+
+However, no method of electronic storage or transmission over the internet is completely secure. We cannot guarantee absolute security.
+
+---
+
+## 7. Data Retention
+
+Bumbu keeps your information for as long as necessary to:
+
+- Provide the app and its features
+- Maintain your account
+- Store your recipes, pantry data, and shopping data
+- Comply with legal obligations
+- Resolve disputes
+- Prevent abuse or security issues
+- Enforce our terms and policies
+
+When your account is deleted, we will delete or anonymize associated personal data unless we are required or permitted to retain certain information.
+
+Some data may remain temporarily in backups or logs before being fully deleted.
+
+---
+
+## 8. Account and Data Deletion
+
+You may request deletion of your Bumbu account and associated data.
+
+### How to Request Account Deletion
+
+You can request account deletion by contacting us at:
+
+**faizirfanudin@gmail.com**
+
+Use the email subject:
+
+**Delete my Bumbu account**
+
+Please include the email address associated with your Bumbu account so we can identify your account.
+
+If Bumbu provides an in-app account deletion feature, you may also delete or request deletion of your account directly from the app settings.
+
+### Account Deletion URL
+
+When available, the account deletion page will be located at:
+
+**https://bumbu.app/account-deletion**
+
+If this domain is not yet active, users may request deletion by email at:
+
+**faizirfanudin@gmail.com**
+
+### Data Deleted After Account Deletion
+
+When your account deletion request is processed, we will delete or anonymize data associated with your account, including:
+
+- Account profile data
+- Authentication-related app profile data
+- Recipes created by you
+- Saved recipes
+- Pantry and inventory data
+- Shopping list data
+- Uploaded recipe or item images
+- App activity associated with your account
+- User-generated content linked only to your account, where deletion is technically and legally possible
+
+### Data That May Be Retained
+
+Some information may be retained when necessary, including:
+
+- Data required for legal compliance
+- Security logs
+- Fraud prevention records
+- Abuse prevention records
+- Transaction or payment records, if applicable
+- Data already anonymized or aggregated
+- Backup copies retained for a limited period
+
+### Retention Period After Deletion Request
+
+Account deletion requests are normally processed within **30 days**.
+
+Some backup, security, or legally required records may be retained for up to **90 days**, unless a longer retention period is required by law.
+
+---
+
+## 9. User Rights and Choices
+
+Depending on your location, you may have rights regarding your personal data, including the right to:
+
+- Access your data
+- Correct inaccurate data
+- Delete your data
+- Withdraw consent
+- Object to certain processing
+- Request a copy of your data
+- Restrict certain processing
+
+To exercise these rights, contact us at:
+
+**faizirfanudin@gmail.com**
+
+---
+
+## 10. Children’s Privacy
+
+Bumbu is not intended for children under the age of 13 or the minimum age required by applicable law in your country.
+
+We do not knowingly collect personal information from children. If we become aware that we have collected personal information from a child without appropriate consent, we will take steps to delete that information.
+
+If you believe a child has provided personal information to Bumbu, please contact us at:
+
+**faizirfanudin@gmail.com**
+
+---
+
+## 11. International Data Transfers
+
+Bumbu may use cloud services that process and store data in countries outside your country of residence.
+
+By using Bumbu, you understand that your information may be transferred to and processed in countries where data protection laws may differ from those in your location.
+
+We rely on service providers that implement security and privacy protections for user data.
+
+---
+
+## 12. Analytics and Diagnostics
+
+Bumbu may collect analytics and diagnostic data to understand how the app is used and to improve stability and performance.
+
+This may include:
+
+- App crashes
+- Error logs
+- Device information
+- App version
+- Feature usage
+- Performance metrics
+
+This information is used to improve Bumbu and fix technical issues.
+
+---
+
+## 13. Push Notifications
+
+Bumbu may send push notifications if you enable them.
+
+Notifications may include:
+
+- Recipe reminders
+- Cooking reminders
+- Pantry or expiration reminders
+- Shopping list reminders
+- App updates
+- Account-related messages
+
+You can disable notifications at any time through your device settings or app settings, where available.
+
+---
+
+## 14. Permissions
+
+Bumbu may request certain device permissions depending on the features you use.
+
+These may include:
+
+### Camera
+
+Used to take photos for recipes, pantry items, or profile images.
+
+### Photos or Media
+
+Used to let you select images for recipes, pantry items, or your profile.
+
+### Notifications
+
+Used to send reminders and app-related notifications.
+
+### Internet Access
+
+Used to sync data, authenticate accounts, fetch recipes, process AI features, and connect to online services.
+
+Bumbu only requests permissions needed for app functionality. You can manage permissions through your device settings.
+
+---
+
+## 15. Public and Shared Content
+
+Bumbu may include social or sharing features.
+
+If you publish or share recipes, comments, profile details, or other content, that information may be visible to other users.
+
+Please avoid sharing sensitive personal information in public content.
+
+You are responsible for the content you choose to share.
+
+---
+
+## 16. Links to Other Websites
+
+Bumbu may contain links to third-party websites, recipe sources, video platforms, or external services.
+
+We are not responsible for the privacy practices, content, or policies of third-party websites or services.
+
+You should review the privacy policies of any external websites or services you visit.
+
+---
+
+## 17. Payments and Subscriptions
+
+If Bumbu offers paid features, subscriptions, or in-app purchases, payment processing may be handled by third-party platforms such as Google Play.
+
+Bumbu does not directly collect or store your full payment card information.
+
+Payment-related information may be processed according to the policies of the relevant payment provider.
+
+Google Play’s privacy information is available at:
+
+https://policies.google.com/privacy
+
+---
+
+## 18. Changes to This Privacy Policy
+
+We may update this Privacy Policy from time to time.
+
+When we update this Privacy Policy, we will revise the effective date at the top of this page.
+
+If changes are significant, we may notify users through the app, website, email, or other appropriate methods.
+
+You are encouraged to review this Privacy Policy periodically.
+
+---
+
+## 19. Contact Us
+
+If you have questions, concerns, or requests about this Privacy Policy or your personal data, contact us at:
+
+**Faiz Irfanudin**
+**Email:** faizirfanudin@gmail.com
+
+---
+
+## 20. Summary
+
+Bumbu collects data needed to provide recipe, cooking, pantry, shopping, account, and AI-powered features.
+
+Bumbu does not sell your personal information.
+
+You can request deletion of your account and associated data by contacting:
+
+**faizirfanudin@gmail.com**
+
+Use the subject:
+
+**Delete my Bumbu account**

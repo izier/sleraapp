@@ -4,14 +4,15 @@ class Step {
     required this.instruction,
     this.timers = const [],
     this.imageUrls = const [],
-    this.videoUrl,
+    this.videoUrls = const [],
     this.videoTimestamp,
   });
+
   final int index;
   final String instruction;
   final List<int> timers;
   final List<String> imageUrls;
-  final String? videoUrl;
+  final List<String> videoUrls;
   final int? videoTimestamp;
 }
 
@@ -24,7 +25,7 @@ List<Step> normalizedSteps(List<Step> steps) {
       instruction: s.instruction,
       timers: List.from(s.timers),
       imageUrls: List.from(s.imageUrls),
-      videoUrl: s.videoUrl,
+      videoUrls: List.from(s.videoUrls),
       videoTimestamp: s.videoTimestamp,
     );
   }).toList();

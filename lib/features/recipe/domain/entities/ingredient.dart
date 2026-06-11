@@ -25,6 +25,7 @@ class Ingredient {
   String localizedDisplayName(
     bool isMetric, {
     String region = '',
+    String? languageCode,
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
   }) {
     return CulinaryQuantityFormatter.displayIngredient(
@@ -34,6 +35,7 @@ class Ingredient {
       unit: unit,
       isMetric: isMetric,
       region: region,
+      languageCode: languageCode,
       style: style,
     );
   }

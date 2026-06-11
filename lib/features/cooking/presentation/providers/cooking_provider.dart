@@ -8,6 +8,7 @@ import 'package:hive/hive.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import '../../../../services/firebase/notification_service.dart';
 import '../../../../shared/utils/unit_converter.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -559,7 +560,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
               .collection('cooking_plans')
               .doc(recipeId);
     final historyRef = firestore.collection('cooking_history').doc();
-    final householdId = user.currentHouseholdId;
+    final householdId = await resolvePantryHouseholdId(user);
     final effectiveAdjustments = adjustments ?? session.adjustedQuantities;
     final useReviewSelection = adjustments != null;
     final deductionInputs = <_CookingPantryDeductionInput>[];
@@ -589,22 +590,33 @@ class CookingNotifier extends StateNotifier<CookingState> {
       );
     }
 
+    final candidateLineIdsByIngredient =
+        await _candidatePantryLineIdsForDeductions(
+          firestore: firestore,
+          householdId: householdId,
+          inputs: deductionInputs,
+        );
     final costSnapshot = await _cookingHistoryCostSnapshot(recipe);
 
     final result = await firestore.runTransaction<CookingCompletionResult>((
       transaction,
     ) async {
       final lineRefs = <String, DocumentReference<Map<String, dynamic>>>{};
-      if (householdId != null && householdId.isNotEmpty) {
+      if (householdId.isNotEmpty) {
         for (final input in deductionInputs) {
-          lineRefs.putIfAbsent(
-            input.lineId,
-            () => firestore
-                .collection('households')
-                .doc(householdId)
-                .collection('pantry_lines')
-                .doc(input.lineId),
-          );
+          final candidateLineIds =
+              candidateLineIdsByIngredient[input.ingredientId] ??
+              {input.lineId};
+          for (final lineId in candidateLineIds) {
+            lineRefs.putIfAbsent(
+              lineId,
+              () => firestore
+                  .collection('households')
+                  .doc(householdId)
+                  .collection('pantry_lines')
+                  .doc(lineId),
+            );
+          }
         }
       }
 
@@ -630,11 +642,44 @@ class CookingNotifier extends StateNotifier<CookingState> {
       }
 
       for (final input in deductionInputs) {
-        final lineData = workingLines[input.lineId];
-        if (lineData == null) continue;
-        final deduction = _applyCookingDeduction(lineData, input);
-        if (deduction != null) {
+        var remainingQuantity = input.quantity;
+        final candidateLineIds = _sortedDeductionCandidateLineIds(
+          workingLines: workingLines,
+          input: input,
+          candidateLineIds:
+              candidateLineIdsByIngredient[input.ingredientId] ??
+              {input.lineId},
+        );
+
+        for (final lineId in candidateLineIds) {
+          if (remainingQuantity <= 0) break;
+          final lineData = workingLines[lineId];
+          if (lineData == null) continue;
+
+          final deduction = _applyCookingDeduction(
+            lineData,
+            _CookingPantryDeductionInput(
+              lineId: lineId,
+              ingredientId: input.ingredientId,
+              displayName: input.displayName,
+              quantity: remainingQuantity,
+              unit: input.unit,
+            ),
+          );
+          if (deduction == null) continue;
+
           pantryDeductions.add(deduction);
+          final consumedRecipeAmount = _doubleFromAny(
+            deduction['recipeAmount'],
+          );
+          if (consumedRecipeAmount <= 0 ||
+              deduction.containsKey('confidencePenalty')) {
+            break;
+          }
+          remainingQuantity = (remainingQuantity - consumedRecipeAmount).clamp(
+            0.0,
+            double.infinity,
+          );
         }
       }
 
@@ -690,8 +735,16 @@ class CookingNotifier extends StateNotifier<CookingState> {
     Recipe recipe,
   ) async {
     try {
-      await ref.read(recipeCostProvider(recipe).notifier).calculate();
-      final cost = ref.read(recipeCostProvider(recipe));
+      final personalization =
+          ref.read(personalizationProvider).asData?.value ??
+          UserPersonalization.empty();
+      final costRequest = RecipeCostRequest.forRecipe(
+        recipe,
+        region: personalization.region,
+        currency: personalization.currency,
+      );
+      await ref.read(recipeCostProvider(costRequest).notifier).calculate();
+      final cost = ref.read(recipeCostProvider(costRequest));
       final servings = recipe.servings <= 0 ? 1 : recipe.servings;
       final total = cost.totalCost > 0 ? cost.totalCost : 0.0;
 
@@ -740,18 +793,22 @@ class CookingNotifier extends StateNotifier<CookingState> {
       householdId = 'private_${user.id}';
     }
 
-    await ref
-        .read(pantryRepositoryProvider)
-        .appendLeftoverDish(
-          userId: user.id,
-          householdId: householdId,
-          actorUserId: user.id,
-          recipeId: recipeId,
-          recipeTitle: recipeTitle,
-          historyId: historyId,
-          servings: servings,
-        );
-    return true;
+    try {
+      await ref
+          .read(pantryRepositoryProvider)
+          .appendLeftoverDish(
+            userId: user.id,
+            householdId: householdId,
+            actorUserId: user.id,
+            recipeId: recipeId,
+            recipeTitle: recipeTitle,
+            historyId: historyId,
+            servings: servings,
+          );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> undoPantryDeductions(String historyId) async {
@@ -814,6 +871,86 @@ class CookingNotifier extends StateNotifier<CookingState> {
     };
   }
 
+  Future<Map<String, Set<String>>> _candidatePantryLineIdsForDeductions({
+    required FirebaseFirestore firestore,
+    required String householdId,
+    required Iterable<_CookingPantryDeductionInput> inputs,
+  }) async {
+    final result = <String, Set<String>>{};
+    if (householdId.isEmpty) return result;
+
+    final ingredients = inputs.map((input) => input.ingredientId).toSet();
+    for (final ingredientId in ingredients) {
+      if (ingredientId.isEmpty || ingredientId == 'unknown_ingredient') {
+        continue;
+      }
+
+      final ids = <String>{ingredientId};
+      try {
+        final snapshot = await firestore
+            .collection('households')
+            .doc(householdId)
+            .collection('pantry_lines')
+            .where('ingredientId', isEqualTo: ingredientId)
+            .limit(10)
+            .get();
+        ids.addAll(snapshot.docs.map((doc) => doc.id));
+      } catch (_) {
+        // Keep the canonical doc-id fallback if the broader lookup fails.
+      }
+      result[ingredientId] = ids;
+    }
+
+    return result;
+  }
+
+  List<String> _sortedDeductionCandidateLineIds({
+    required Map<String, Map<String, dynamic>> workingLines,
+    required _CookingPantryDeductionInput input,
+    required Set<String> candidateLineIds,
+  }) {
+    final candidates = candidateLineIds.where((lineId) {
+      final data = workingLines[lineId];
+      return data != null && _lineCanServeDeduction(data, input);
+    }).toList();
+
+    candidates.sort((a, b) {
+      if (a == input.lineId && b != input.lineId) return -1;
+      if (b == input.lineId && a != input.lineId) return 1;
+      final aData = workingLines[a]!;
+      final bData = workingLines[b]!;
+      final aConfidence =
+          _doubleFromAny(aData['identityConfidence']) +
+          _doubleFromAny(aData['quantityConfidence']);
+      final bConfidence =
+          _doubleFromAny(bData['identityConfidence']) +
+          _doubleFromAny(bData['quantityConfidence']);
+      return bConfidence.compareTo(aConfidence);
+    });
+
+    return candidates;
+  }
+
+  bool _lineCanServeDeduction(
+    Map<String, dynamic> lineData,
+    _CookingPantryDeductionInput input,
+  ) {
+    final ingredientId = lineData['ingredientId']?.toString().trim();
+    if (ingredientId != null &&
+        ingredientId.isNotEmpty &&
+        ingredientId != input.ingredientId) {
+      return false;
+    }
+
+    final status = lineData['status']?.toString().toLowerCase();
+    if (status == 'empty' || status == 'deleted') return false;
+
+    final identityConfidence = _doubleFromAny(lineData['identityConfidence']);
+    if (identityConfidence > 0 && identityConfidence < 0.35) return false;
+
+    return true;
+  }
+
   Map<String, dynamic>? _applyCookingDeduction(
     Map<String, dynamic> lineData,
     _CookingPantryDeductionInput input,
@@ -841,6 +978,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
     lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
 
     if (consumedInPantryUnit != null) {
+      final recipeAvailable = recipeUnit == pantryUnit
+          ? oldQty
+          : UnitConverter.convert(oldQty, pantryUnit, recipeUnit);
+      if (recipeAvailable == null || recipeAvailable <= 0) return null;
+      final consumedInRecipeUnit = input.quantity.clamp(0.0, recipeAvailable);
+      consumedInPantryUnit =
+          UnitConverter.convert(consumedInRecipeUnit, recipeUnit, pantryUnit) ??
+          consumedInPantryUnit.clamp(0.0, oldQty);
       final newQty = (oldQty - consumedInPantryUnit).clamp(
         0.0,
         double.infinity,
@@ -869,6 +1014,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
         'displayName': input.displayName,
         'amount': consumedInPantryUnit,
         'unit': pantryUnit,
+        'recipeAmount': consumedInRecipeUnit,
+        'recipeUnit': input.unit,
       };
     }
 
@@ -887,6 +1034,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
       'displayName': input.displayName,
       'amount': input.quantity,
       'unit': input.unit,
+      'recipeAmount': 0,
+      'recipeUnit': input.unit,
       'confidencePenalty': 0.3,
     };
   }
@@ -1008,15 +1157,16 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final nextTimers = session.timers.map((t) {
       if (t.id != timerId) return t;
       final isStarting = !t.isRunning;
-      if (isStarting && t.remaining <= 0) {
+      final remaining = t.currentRemaining;
+      if (isStarting && remaining <= 0) {
         updatedTimer = t;
         return t;
       }
       final nextTimer = t.copyWith(
-        remaining: isStarting ? t.remaining : t.currentRemaining,
+        remaining: remaining,
         isRunning: isStarting,
         startTime: isStarting ? now : null,
-        remainingAtStart: isStarting ? t.remaining : null,
+        remainingAtStart: isStarting ? remaining : null,
       );
       updatedTimer = nextTimer;
       return nextTimer;
@@ -1132,15 +1282,43 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     final now = DateTime.now();
     final nextTimers = session.timers.map((t) {
-      if (t.isRunning || t.remaining <= 0) return t;
+      final remaining = t.currentRemaining;
+      if (t.isRunning || remaining <= 0) return t;
       return t.copyWith(
+        remaining: remaining,
         isRunning: true,
         startTime: now,
-        remainingAtStart: t.remaining,
+        remainingAtStart: remaining,
       );
     }).toList();
 
     final nextSession = session.copyWith(timers: nextTimers, updatedAt: now);
+
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    _scheduleRunningTimerAlarms(recipeId, nextSession);
+    unawaited(_persist(recipeId));
+  }
+
+  void restartTimers(String recipeId) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final now = DateTime.now();
+    final nextTimers = session.timers.map((t) {
+      return t.copyWith(
+        remaining: t.duration,
+        isRunning: true,
+        startTime: now,
+        remainingAtStart: t.duration,
+      );
+    }).toList();
+
+    final nextSession = session.copyWith(
+      timers: nextTimers,
+      updatedAt: now,
+    );
 
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
@@ -1238,6 +1416,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
     final triggeredRecipeIds = <String>[];
     final triggeredTimerIdsByRecipe = <String, List<String>>{};
+    final triggeredDedupePartsByRecipe = <String, List<String>>{};
     bool changed = false;
 
     for (final entry in state.sessions.entries) {
@@ -1257,6 +1436,11 @@ class CookingNotifier extends StateNotifier<CookingState> {
             triggeredTimerIdsByRecipe
                 .putIfAbsent(recipeId, () => <String>[])
                 .add(t.id);
+            triggeredDedupePartsByRecipe
+                .putIfAbsent(recipeId, () => <String>[])
+                .add(
+                  '${t.id}:${t.startTime?.millisecondsSinceEpoch ?? t.duration}',
+                );
             return t.copyWith(
               remaining: 0,
               isRunning: false,
@@ -1288,6 +1472,12 @@ class CookingNotifier extends StateNotifier<CookingState> {
               channelName: 'Cooking Alarms',
               saveToHistory: true,
               type: NotificationType.cooking,
+              metadata: {
+                'recipeId': recipeId,
+                'timerIds': triggeredTimerIdsByRecipe[recipeId] ?? const [],
+              },
+              dedupeKey:
+                  'cooking_timer:$recipeId:${(triggeredDedupePartsByRecipe[recipeId] ?? const []).join('|')}',
             );
       }
       changed = true;
@@ -1364,7 +1554,7 @@ Map<String, dynamic> recipeSnapshotMap(Recipe recipe) {
         'instruction': step.instruction,
         'timers': step.timers,
         'imageUrls': step.imageUrls,
-        'videoUrl': step.videoUrl,
+        'videoUrls': step.videoUrls,
         'videoTimestamp': step.videoTimestamp,
       };
     }).toList(),

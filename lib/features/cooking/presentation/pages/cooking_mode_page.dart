@@ -8,13 +8,15 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/inputs/amount_adjuster.dart';
 import '../../../recipe/domain/entities/recipe.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/presentation/widgets/rating_sheet.dart';
 import '../providers/cooking_provider.dart';
 import '../widgets/deduction_review_sheet.dart';
 import '../widgets/timer_widget.dart';
+import '../widgets/step_video_sync.dart';
+import '../widgets/voice_control.dart';
 
 class CookingPage extends ConsumerStatefulWidget {
   const CookingPage({super.key, required this.recipe});
@@ -31,6 +33,13 @@ class _CookingPageState extends ConsumerState<CookingPage>
   late final AnimationController _alarmController;
   late final StateController<bool> _activeStateNotifier;
   late final StateController<bool> _pipVisibleNotifier;
+  ScrollController? _activeScrollController;
+  final Map<int, ScrollController> _stepScrollControllers = {};
+  final _stepMediaKey = GlobalKey<StepVideoSyncState>();
+
+  ScrollController _getScrollController(int index) {
+    return _stepScrollControllers.putIfAbsent(index, () => ScrollController());
+  }
 
   @override
   void initState() {
@@ -63,6 +72,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
     _pageController.dispose();
     _sheetController.dispose();
     _alarmController.dispose();
+    for (final controller in _stepScrollControllers.values) {
+      controller.dispose();
+    }
+    _stepScrollControllers.clear();
 
     // Use pre-saved notifiers to update state in dispose
     _activeStateNotifier.state = false;
@@ -72,9 +85,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
   void _minimizeSheet() {
     if (!mounted) return;
-    if (_sheetController.isAttached && _sheetController.size > 0.15) {
+    if (_sheetController.isAttached && _sheetController.size > 0.12) {
       _sheetController.animateTo(
-        0.15,
+        0.12,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
@@ -92,6 +105,86 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
   }
 
+  void _scrollIngredientsDown() {
+    final controller = _activeScrollController;
+    if (controller != null && controller.hasClients) {
+      final nextOffset = (controller.offset + 150.0).clamp(
+        0.0,
+        controller.position.maxScrollExtent,
+      );
+      controller.animateTo(
+        nextOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _scrollIngredientsUp() {
+    final controller = _activeScrollController;
+    if (controller != null && controller.hasClients) {
+      final nextOffset = (controller.offset - 150.0).clamp(
+        0.0,
+        controller.position.maxScrollExtent,
+      );
+      controller.animateTo(
+        nextOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _scrollStepDown() {
+    final session = ref.read(cookingProvider).sessions[widget.recipe.id];
+    if (session == null) return;
+    final controller = _getScrollController(session.currentStepIndex);
+    if (controller.hasClients) {
+      final nextOffset = (controller.offset + 150.0).clamp(
+        0.0,
+        controller.position.maxScrollExtent,
+      );
+      controller.animateTo(
+        nextOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _scrollStepUp() {
+    final session = ref.read(cookingProvider).sessions[widget.recipe.id];
+    if (session == null) return;
+    final controller = _getScrollController(session.currentStepIndex);
+    if (controller.hasClients) {
+      final nextOffset = (controller.offset - 150.0).clamp(
+        0.0,
+        controller.position.maxScrollExtent,
+      );
+      controller.animateTo(
+        nextOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _nextMedia() {
+    _stepMediaKey.currentState?.nextMedia();
+  }
+
+  void _previousMedia() {
+    _stepMediaKey.currentState?.previousMedia();
+  }
+
+  void _playVideo() {
+    _stepMediaKey.currentState?.playVideo();
+  }
+
+  void _pauseVideo() {
+    _stepMediaKey.currentState?.pauseVideo();
+  }
+
   void _goPreviousStep(String recipeId) {
     ref.read(cookingProvider.notifier).previousStep(recipeId);
     _pageController.previousPage(
@@ -106,6 +199,104 @@ class _CookingPageState extends ConsumerState<CookingPage>
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
     );
+  }
+
+  Future<void> _finishCooking(RecipeCookingState session, List<dynamic> steps) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final t = AppLocalizations.of(context)!;
+    final recipeId = widget.recipe.id;
+    final recipeTitle = widget.recipe.title;
+
+    final approvedAdjustments = await DeductionReviewSheet.show(
+      context,
+      session.recipe,
+      {
+        ...session.checkedIngredients,
+        ...session.adjustedQuantities.keys,
+      },
+      session.adjustedQuantities,
+    );
+
+    if (approvedAdjustments == null) return;
+
+    final completion = await ref
+        .read(cookingProvider.notifier)
+        .finishCooking(
+          recipeId,
+          adjustments: approvedAdjustments,
+        );
+
+    final completionResult = completion;
+
+    if (completionResult != null && mounted) {
+      final leftoverServings = await _showLeftoverServingsDialog(
+        context,
+        session.recipe.servings,
+      );
+      if (leftoverServings != null && leftoverServings > 0) {
+        try {
+          await ref
+              .read(cookingProvider.notifier)
+              .recordLeftovers(
+                historyId: completionResult.historyId,
+                recipeId: recipeId,
+                recipeTitle: recipeTitle,
+                servings: leftoverServings.toDouble(),
+              );
+        } catch (_) {
+          if (mounted) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(t.leftoversSaveFailed),
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    if (mounted) {
+      router.pop();
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.cookingFinished),
+          action: completionResult?.pantryChanged == true
+              ? SnackBarAction(
+                  label: t.undo,
+                  onPressed: () async {
+                    if (completionResult == null) return;
+                    final restored = await ref
+                        .read(cookingProvider.notifier)
+                        .undoPantryDeductions(completionResult.historyId);
+                    if (!restored || !messenger.mounted) {
+                      return;
+                    }
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(t.pantryChangesRestored),
+                      ),
+                    );
+                  },
+                )
+              : SnackBarAction(
+                  label: t.tapToView,
+                  onPressed: () => router.go(RouteNames.activity),
+                ),
+        ),
+      );
+      // Show rating sheet after a small delay
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (router.configuration.navigatorKey.currentContext != null) {
+          RatingSheet.show(
+            router.configuration.navigatorKey.currentContext!,
+            recipeId,
+            recipeTitle,
+          );
+        }
+      });
+    }
   }
 
   void _showCancelDialog(BuildContext context, WidgetRef ref) {
@@ -144,6 +335,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
     final session = state.sessions[widget.recipe.id];
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final personalization =
+        ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     if (session == null) {
       return const Scaffold(body: Center(child: AppleLoadingIndicator()));
@@ -166,11 +360,29 @@ class _CookingPageState extends ConsumerState<CookingPage>
             color: isAlarmActive ? AppColors.textOnPrimary : null,
             onPressed: () => context.pop(),
           ),
-          title: Text(
-            session.recipe.title,
-            style: TextStyle(
-              color: isAlarmActive ? AppColors.textOnPrimary : null,
-            ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                session.recipe.title,
+                style: TextStyle(
+                  color: isAlarmActive ? AppColors.textOnPrimary : null,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                t.onboardingStepProgress(session.currentStepIndex + 1, steps.length),
+                style: TextStyle(
+                  color: isAlarmActive
+                      ? AppColors.textOnPrimary.withValues(alpha: 0.8)
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            ],
           ),
           actions: [
             IconButton(
@@ -214,22 +426,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
         ),
         body: Stack(
           children: [
-            if (isAlarmActive)
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _alarmController,
-                  builder: (context, child) => Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: theme.colorScheme.error.withValues(
-                          alpha: _alarmController.value,
-                        ),
-                        width: 8,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             GestureDetector(
               onTap: _minimizeSheet,
               behavior: HitTestBehavior.opaque,
@@ -249,57 +445,30 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       itemCount: steps.length,
                       itemBuilder: (context, index) {
                         final step = steps[index];
+                        final isCurrentStep = index == session.currentStepIndex;
+                        final stepLabel = languageCode.startsWith('id') ? 'LANGKAH' : 'STEP';
+
                         return SingleChildScrollView(
+                          controller: _getScrollController(index),
                           padding: const EdgeInsets.all(AppSpacing.xl),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              if (step.imageUrls.isNotEmpty) ...[
-                                SizedBox(
-                                  height: 240,
-                                  child: ListView.builder(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: step.imageUrls.length,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xl,
-                                    ),
-                                    itemBuilder: (context, i) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: AppSpacing.md,
-                                      ),
-                                      child: RecipeImage(
-                                        url: step.imageUrls[i],
-                                        width:
-                                            MediaQuery.of(context).size.width -
-                                            AppSpacing.xxl * 2,
-                                        height: 240,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.xl,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xl),
-                              ],
-                              Container(
-                                padding: const EdgeInsets.all(AppSpacing.lg),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '${index + 1}',
-                                  style: theme.textTheme.displayMedium
-                                      ?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                              StepVideoSync(
+                                key: isCurrentStep ? _stepMediaKey : null,
+                                imageUrls: step.imageUrls,
+                                videoUrls: step.videoUrls,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                '$stepLabel ${index + 1}'.toUpperCase(),
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 2.0,
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.xxl),
+                              const SizedBox(height: AppSpacing.md),
                               Text(
                                 step.instruction,
                                 textAlign: TextAlign.center,
@@ -325,226 +494,156 @@ class _CookingPageState extends ConsumerState<CookingPage>
                       },
                     ),
                   ),
-                  CookingTimer(recipeId: widget.recipe.id),
-                  if (session.handsFreeMode) ...[
+                  if (session.timers.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.md),
-                    _HandsFreeControlBar(
-                      canGoBack: session.currentStepIndex > 0,
-                      canGoNext: session.currentStepIndex < steps.length - 1,
-                      hasRunningTimer: session.timers.any(
-                        (timer) => timer.isRunning,
-                      ),
-                      hasPausedTimer: session.timers.any(
-                        (timer) => !timer.isRunning && timer.remaining > 0,
-                      ),
-                      onPrevious: () => _goPreviousStep(widget.recipe.id),
-                      onNext: () => _goNextStep(widget.recipe.id),
-                      onShowIngredients: _expandIngredientsSheet,
-                      onTimerToggle: () {
-                        final notifier = ref.read(cookingProvider.notifier);
-                        if (session.timers.any((timer) => timer.isRunning)) {
-                          notifier.pauseAllTimers(widget.recipe.id);
-                        } else {
-                          notifier.resumeTimers(widget.recipe.id);
-                        }
-                      },
-                    ),
+                    CookingTimer(recipeId: widget.recipe.id),
                   ],
-                  const SizedBox(height: AppSpacing.xl),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      0,
-                      AppSpacing.xl,
-                      AppSpacing.huge +
-                          AppSpacing
-                              .xxxl, // Sitting above the minimized sheet (~144dp)
-                    ),
-                    child: Row(
-                      children: [
-                        if (session.currentStepIndex > 0)
+                  if (session.handsFreeMode) ...[
+                    // When hands-free mode is active, hide all buttons except the timer
+                    const SizedBox(height: AppSpacing.huge + AppSpacing.xxxl),
+                  ] else ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xl,
+                        0,
+                        AppSpacing.xl,
+                        AppSpacing.huge +
+                            AppSpacing
+                                .xxxl, // Sitting above the minimized sheet (~144dp)
+                      ),
+                      child: Row(
+                        children: [
+                          if (session.currentStepIndex > 0)
+                            Expanded(
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.lg,
+                                  ),
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: AppRadius.buttonRadius,
+                                  ),
+                                  foregroundColor: isAlarmActive
+                                      ? theme.colorScheme.error
+                                      : null,
+                                  side: isAlarmActive
+                                      ? BorderSide(color: theme.colorScheme.error)
+                                      : null,
+                                ),
+                                onPressed: () {
+                                  _goPreviousStep(widget.recipe.id);
+                                },
+                                child: Text(t.back),
+                              ),
+                            ),
+                          if (session.currentStepIndex > 0)
+                            const SizedBox(width: AppSpacing.md),
                           Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
+                            flex: 2,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: AppSpacing.lg,
                                 ),
                                 shape: const RoundedRectangleBorder(
                                   borderRadius: AppRadius.buttonRadius,
                                 ),
-                                foregroundColor: isAlarmActive
+                                backgroundColor: isAlarmActive
                                     ? theme.colorScheme.error
                                     : null,
-                                side: isAlarmActive
-                                    ? BorderSide(color: theme.colorScheme.error)
+                                foregroundColor: isAlarmActive
+                                    ? AppColors.textOnPrimary
                                     : null,
                               ),
-                              onPressed: () {
-                                _goPreviousStep(widget.recipe.id);
-                              },
-                              child: Text(t.back),
+                              onPressed: session.currentStepIndex < steps.length - 1
+                                  ? () => _goNextStep(widget.recipe.id)
+                                  : () => _finishCooking(session, steps),
+                              child: Text(
+                                session.currentStepIndex < steps.length - 1
+                                    ? t.nextStep
+                                    : t.finish,
+                              ),
                             ),
                           ),
-                        if (session.currentStepIndex > 0)
-                          const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          flex: 2,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.lg,
-                              ),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: AppRadius.buttonRadius,
-                              ),
-                              backgroundColor: isAlarmActive
-                                  ? theme.colorScheme.error
-                                  : null,
-                              foregroundColor: isAlarmActive
-                                  ? AppColors.textOnPrimary
-                                  : null,
-                            ),
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final router = GoRouter.of(context);
-
-                              if (session.currentStepIndex < steps.length - 1) {
-                                _goNextStep(widget.recipe.id);
-                              } else {
-                                final recipeId = widget.recipe.id;
-                                final recipeTitle = widget.recipe.title;
-                                final approvedAdjustments =
-                                    await DeductionReviewSheet.show(
-                                      context,
-                                      session.recipe,
-                                      {
-                                        ...session.checkedIngredients,
-                                        ...session.adjustedQuantities.keys,
-                                      },
-                                      session.adjustedQuantities,
-                                    );
-
-                                if (approvedAdjustments == null) return;
-
-                                final completion = await ref
-                                    .read(cookingProvider.notifier)
-                                    .finishCooking(
-                                      recipeId,
-                                      adjustments: approvedAdjustments,
-                                    );
-
-                                if (completion != null && context.mounted) {
-                                  final leftoverServings =
-                                      await _showLeftoverServingsDialog(
-                                        context,
-                                        session.recipe.servings,
-                                      );
-                                  if (leftoverServings != null &&
-                                      leftoverServings > 0) {
-                                    try {
-                                      await ref
-                                          .read(cookingProvider.notifier)
-                                          .recordLeftovers(
-                                            historyId: completion.historyId,
-                                            recipeId: recipeId,
-                                            recipeTitle: recipeTitle,
-                                            servings: leftoverServings
-                                                .toDouble(),
-                                          );
-                                    } catch (_) {
-                                      if (context.mounted) {
-                                        messenger.showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Could not save leftovers. Add them from Pantry when you are ready.',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  }
-                                }
-
-                                if (context.mounted) {
-                                  router.pop();
-                                  messenger.hideCurrentSnackBar();
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(t.cookingFinished),
-                                      action: completion?.pantryChanged == true
-                                          ? SnackBarAction(
-                                              label: t.undo,
-                                              onPressed: () async {
-                                                final restored = await ref
-                                                    .read(
-                                                      cookingProvider.notifier,
-                                                    )
-                                                    .undoPantryDeductions(
-                                                      completion!.historyId,
-                                                    );
-                                                if (!restored ||
-                                                    !messenger.mounted) {
-                                                  return;
-                                                }
-                                                messenger.showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      t.pantryChangesRestored,
-                                                    ),
-                                                  ),
-                                                );
-                                              },
-                                            )
-                                          : SnackBarAction(
-                                              label: t.tapToView,
-                                              onPressed: () => router.go(
-                                                RouteNames.activity,
-                                              ),
-                                            ),
-                                    ),
-                                  );
-                                  // Show rating sheet after a small delay
-                                  Future.delayed(
-                                    const Duration(milliseconds: 500),
-                                    () {
-                                      if (router
-                                              .configuration
-                                              .navigatorKey
-                                              .currentContext !=
-                                          null) {
-                                        RatingSheet.show(
-                                          router
-                                              .configuration
-                                              .navigatorKey
-                                              .currentContext!,
-                                          recipeId,
-                                          recipeTitle,
-                                        );
-                                      }
-                                    },
-                                  );
-                                }
-                              }
-                            },
-                            child: Text(
-                              session.currentStepIndex < steps.length - 1
-                                  ? t.nextStep
-                                  : t.finish,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
+            if (session.handsFreeMode)
+              VoiceControl(
+                onNextStep: () => _goNextStep(widget.recipe.id),
+                onPreviousStep: () => _goPreviousStep(widget.recipe.id),
+                onOpenIngredients: _expandIngredientsSheet,
+                onCloseIngredients: _minimizeSheet,
+                onScrollIngredientsDown: _scrollIngredientsDown,
+                onScrollIngredientsUp: _scrollIngredientsUp,
+                onStartTimer: () {
+                  final state = ref.read(cookingProvider);
+                  final session = state.sessions[widget.recipe.id];
+                  if (session == null || session.timers.isEmpty) return;
+                  final firstInactive = session.timers.firstWhere(
+                    (t) => !t.isRunning && t.currentRemaining > 0,
+                    orElse: () => session.timers.firstWhere(
+                      (t) => !t.isRunning,
+                      orElse: () => session.timers.first,
+                    ),
+                  );
+                  ref.read(cookingProvider.notifier).toggleTimer(widget.recipe.id, firstInactive.id);
+                },
+                onPauseTimer: () {
+                  ref.read(cookingProvider.notifier).pauseAllTimers(widget.recipe.id);
+                },
+                onResumeTimer: () {
+                  final state = ref.read(cookingProvider);
+                  final session = state.sessions[widget.recipe.id];
+                  if (session == null || session.timers.isEmpty) return;
+                  final firstInactive = session.timers.firstWhere(
+                    (t) => !t.isRunning && t.currentRemaining > 0,
+                    orElse: () => session.timers.firstWhere(
+                      (t) => !t.isRunning,
+                      orElse: () => session.timers.first,
+                    ),
+                  );
+                  ref.read(cookingProvider.notifier).toggleTimer(widget.recipe.id, firstInactive.id);
+                },
+                onRestartTimer: () {
+                  ref.read(cookingProvider.notifier).restartTimers(widget.recipe.id);
+                },
+                onScrollStepDown: _scrollStepDown,
+                onScrollStepUp: _scrollStepUp,
+                onNextMedia: _nextMedia,
+                onPreviousMedia: _previousMedia,
+                onPlayVideo: _playVideo,
+                onPauseVideo: _pauseVideo,
+                languageCode: languageCode,
+              ),
+            if (isAlarmActive)
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _alarmController,
+                  builder: (context, child) => Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: theme.colorScheme.error.withValues(
+                          alpha: _alarmController.value,
+                        ),
+                        width: 8,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             DraggableScrollableSheet(
               controller: _sheetController,
               initialChildSize: 0.12,
               minChildSize: 0.12,
               maxChildSize: 0.6,
               builder: (context, scrollController) {
+                _activeScrollController = scrollController;
                 return Container(
                   decoration: const BoxDecoration(
                     boxShadow: AppShadows.modal,
@@ -648,7 +747,12 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                       );
                                 },
                                 title: Text(
-                                  ingredient.formattedDisplayName,
+                                  ingredient.localizedDisplayName(
+                                    personalization.isMetric,
+                                    region: personalization.region,
+                                    languageCode: languageCode,
+                                    style: personalization.quantityDisplayStyle,
+                                  ),
                                   style: TextStyle(
                                     decoration: isChecked
                                         ? TextDecoration.lineThrough
@@ -700,92 +804,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
   }
 }
 
-class _HandsFreeControlBar extends StatelessWidget {
-  const _HandsFreeControlBar({
-    required this.canGoBack,
-    required this.canGoNext,
-    required this.hasRunningTimer,
-    required this.hasPausedTimer,
-    required this.onPrevious,
-    required this.onNext,
-    required this.onShowIngredients,
-    required this.onTimerToggle,
-  });
 
-  final bool canGoBack;
-  final bool canGoNext;
-  final bool hasRunningTimer;
-  final bool hasPausedTimer;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback onShowIngredients;
-  final VoidCallback onTimerToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final canToggleTimer = hasRunningTimer || hasPausedTimer;
-    final timerLabel = hasRunningTimer
-        ? t.cookingPauseTimers
-        : t.cookingResumeTimers;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          _HandsFreeButton(
-            icon: Icons.skip_previous,
-            label: t.back,
-            onPressed: canGoBack ? onPrevious : null,
-          ),
-          _HandsFreeButton(
-            icon: Icons.list_alt,
-            label: t.cookingShowIngredients,
-            onPressed: onShowIngredients,
-          ),
-          _HandsFreeButton(
-            icon: hasRunningTimer ? Icons.pause : Icons.play_arrow,
-            label: timerLabel,
-            onPressed: canToggleTimer ? onTimerToggle : null,
-          ),
-          _HandsFreeButton(
-            icon: Icons.skip_next,
-            label: t.nextStep,
-            onPressed: canGoNext ? onNext : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HandsFreeButton extends StatelessWidget {
-  const _HandsFreeButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 156,
-      height: 52,
-      child: FilledButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 20),
-        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-    );
-  }
-}
 
 Future<int?> _showLeftoverServingsDialog(
   BuildContext context,
@@ -824,15 +843,12 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
     final theme = Theme.of(context);
 
     return AlertDialog(
-      title: const Text('Save leftovers?'),
+      title: Text(t.leftoversSaveTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Add leftovers to pantry with a 2-day fridge reminder.',
-            style: theme.textTheme.bodyMedium,
-          ),
+          Text(t.leftoversSaveMessage, style: theme.textTheme.bodyMedium),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
@@ -862,7 +878,7 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(0),
-          child: const Text('No leftovers'),
+          child: Text(t.leftoversNone),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),

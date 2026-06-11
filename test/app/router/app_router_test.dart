@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bumbu/app/router/app_router.dart';
+import 'package:bumbu/app/router/route_names.dart';
 import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
 
 void main() {
@@ -19,11 +20,149 @@ void main() {
         mapRouteExtra({'roomId': 42, 'targetMessageId': 'm1'}),
         containsPair('roomId', 42),
       );
+      expect(mapRouteExtra({1: 'one', null: 'skip'}), equals({'1': 'one'}));
+    });
+  });
+
+  group('appRedirectLocation', () {
+    test('keeps unverified users on verify email and off onboarding', () {
       expect(
-        mapRouteExtra({1: 'one', null: 'skip'}),
-        equals({'1': 'one'}),
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: false,
+          hasUsername: true,
+          location: RouteNames.onboarding,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+        ),
+        RouteNames.verifyEmail,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: false,
+          hasUsername: true,
+          location: RouteNames.verifyEmail,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+        ),
+        isNull,
       );
     });
+
+    test('sends verified users from verify email to onboarding or home', () {
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: true,
+          hasUsername: true,
+          location: RouteNames.verifyEmail,
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+        ),
+        RouteNames.onboarding,
+      );
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: true,
+          hasUsername: true,
+          location: RouteNames.verifyEmail,
+          personalizationKnown: true,
+          personalizationComplete: true,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+        ),
+        RouteNames.home,
+      );
+    });
+
+    test('does not redirect already onboarded user to home if coming from settings', () {
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: true,
+          emailVerified: true,
+          hasUsername: true,
+          location: RouteNames.personalization,
+          personalizationKnown: true,
+          personalizationComplete: true,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+          isFromSettings: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('falls back to landing for guests leaving guest routes', () {
+      expect(
+        appRedirectLocation(
+          authIsLoading: false,
+          isLoggedIn: false,
+          emailVerified: false,
+          hasUsername: false,
+          location: RouteNames.home,
+          personalizationKnown: false,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: false,
+        ),
+        RouteNames.landing,
+      );
+    });
+
+    test(
+      'routes signed-in users without usernames to username setup first',
+      () {
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: false,
+            location: RouteNames.home,
+            personalizationKnown: true,
+            personalizationComplete: false,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+          ),
+          RouteNames.usernameSetup,
+        );
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: false,
+            location: RouteNames.usernameSetup,
+            personalizationKnown: true,
+            personalizationComplete: false,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+          ),
+          isNull,
+        );
+      },
+    );
   });
 }
 

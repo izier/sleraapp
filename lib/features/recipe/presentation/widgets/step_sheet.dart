@@ -31,6 +31,8 @@ class _StepSheetState extends State<StepSheet> {
   Duration _currentPickerDuration = Duration.zero;
   List<int> _timers = [];
   List<String> _imageUrls = [];
+  List<String> _videoUrls = [];
+  int? _videoTimestamp;
   var _isAddingTimer = false;
   final _picker = ImagePicker();
 
@@ -42,6 +44,8 @@ class _StepSheetState extends State<StepSheet> {
       _instruction.text = step.instruction;
       _timers = List.from(step.timers);
       _imageUrls = List.from(step.imageUrls);
+      _videoUrls = List.from(step.videoUrls);
+      _videoTimestamp = step.videoTimestamp;
     }
     _initPickerControllers();
   }
@@ -96,6 +100,52 @@ class _StepSheetState extends State<StepSheet> {
     }
   }
 
+  void _showVideoLinkDialog() {
+    final t = widget.t;
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.addVideoLink, style: AppTypography.title3Emphasized),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: AppTypography.subheadline,
+          decoration: InputDecoration(
+            hintText: t.videoUrlHint,
+            hintStyle: AppTypography.subheadline.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          onSubmitted: (val) {
+            if (val.trim().isNotEmpty) {
+              setState(() => _videoUrls = [..._videoUrls, val.trim()]);
+            }
+            Navigator.pop(context);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                setState(
+                  () => _videoUrls = [..._videoUrls, controller.text.trim()],
+                );
+              }
+              Navigator.pop(context);
+            },
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -105,6 +155,8 @@ class _StepSheetState extends State<StepSheet> {
         instruction: _instruction.text.trim(),
         timers: List.unmodifiable(_timers),
         imageUrls: List.unmodifiable(_imageUrls),
+        videoUrls: List.unmodifiable(_videoUrls),
+        videoTimestamp: _videoTimestamp,
       ),
     );
   }
@@ -166,6 +218,87 @@ class _StepSheetState extends State<StepSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
+          if (_videoUrls.isNotEmpty) ...[
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _videoUrls.length,
+                itemBuilder: (context, index) {
+                  final videoUrl = _videoUrls[index];
+                  final isNetwork =
+                      videoUrl.startsWith('http://') ||
+                      videoUrl.startsWith('https://');
+                  final displayName = isNetwork
+                      ? videoUrl
+                      : videoUrl.split('/').last;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 140,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              const Icon(
+                                CupertinoIcons.play_circle_fill,
+                                size: 36,
+                                color: AppColors.overlayMid,
+                              ),
+                              Positioned(
+                                bottom: AppSpacing.xs,
+                                left: AppSpacing.xs,
+                                right: AppSpacing.xs,
+                                child: Text(
+                                  displayName,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Positioned(
+                          top: AppSpacing.xs,
+                          right: AppSpacing.xs,
+                          child: GestureDetector(
+                            onTap: () => setState(
+                              () =>
+                                  _videoUrls = [..._videoUrls]..removeAt(index),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              decoration: const BoxDecoration(
+                                color: AppColors.overlayMid,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.xmark,
+                                size: 12,
+                                color: AppColors.textOnPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           TextFormField(
             controller: _instruction,
             autofocus: true,
@@ -200,6 +333,12 @@ class _StepSheetState extends State<StepSheet> {
                 onPressed: _pickImage,
                 icon: const Icon(CupertinoIcons.camera),
                 tooltip: t.addImage,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton.filledTonal(
+                onPressed: _showVideoLinkDialog,
+                icon: const Icon(CupertinoIcons.video_camera),
+                tooltip: t.addVideoLink,
               ),
             ],
           ),

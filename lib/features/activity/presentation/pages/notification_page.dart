@@ -7,10 +7,10 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/user_notification.dart';
+import '../../domain/services/notification_navigation_target.dart';
 import '../providers/notification_provider.dart';
 
 import 'package:go_router/go_router.dart';
-import '../../../../app/router/route_names.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 
@@ -260,46 +260,16 @@ class _NotificationTile extends ConsumerWidget {
     BuildContext context,
     UserNotification notification,
   ) {
-    final metadata = notification.metadata;
-    final recipeId = metadata['recipeId'] as String?;
-    final userId = metadata['userId'] as String?;
+    final target = notificationNavigationTarget(
+      type: notification.type,
+      metadata: notification.metadata,
+    );
+    if (target == null) return;
 
-    if (notification.type == NotificationType.chat) {
-      final roomId = metadata['roomId'] as String? ?? metadata['id'] as String?;
-      if (roomId != null) {
-        final t = AppLocalizations.of(context)!;
-        final otherParticipantName =
-            metadata['otherParticipantName'] as String? ??
-            metadata['senderName'] as String? ??
-            metadata['name'] as String? ??
-            t.chat;
-        final otherParticipantId =
-            metadata['otherParticipantId'] as String? ??
-            metadata['senderId'] as String?;
-        context.push(
-          RouteNames.chatRoom,
-          extra: {
-            'roomId': roomId,
-            'otherParticipantName': otherParticipantName,
-            'otherParticipantId': otherParticipantId,
-            'targetMessageId':
-                metadata['targetMessageId']?.toString() ??
-                metadata['messageId']?.toString(),
-          },
-        );
-        return;
-      }
-    }
-
-    if (notification.type == NotificationType.pantry) {
-      context.go(RouteNames.kitchen);
-      return;
-    }
-
-    if (recipeId != null) {
-      context.push(RouteNames.recipeDetailPath(recipeId));
-    } else if (userId != null) {
-      context.push(RouteNames.userProfilePath(userId));
+    if (target.replace) {
+      context.go(target.location, extra: target.extra);
+    } else {
+      context.push(target.location, extra: target.extra);
     }
   }
 

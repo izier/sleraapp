@@ -21,6 +21,10 @@ class CookingPipOverlay extends ConsumerStatefulWidget {
 
 class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     with SingleTickerProviderStateMixin {
+  static const double _cardWidth = 178;
+  static const double _cardEstimatedHeight = 136;
+  static const double _touchPadding = AppSpacing.sm;
+
   Offset? _offset;
   late final AnimationController _alarmController;
 
@@ -62,9 +66,9 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.of(context).size;
 
-    // Default position: 100px from bottom, AppSpacing.lg from right
+    // Default position: above the bottom nav, with a larger drag-safe target.
     final defaultOffset = Offset(
-      screenSize.width - 170 - AppSpacing.lg,
+      screenSize.width - _cardWidth - AppSpacing.lg,
       screenSize.height - 200, // Sit above floating nav bar
     );
 
@@ -82,22 +86,21 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       left: currentOffset.dx,
       top: currentOffset.dy,
       child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
         onPanUpdate: (details) {
           final padding = MediaQuery.of(context).padding;
-          // Increased sensitivity (1.5x) for smoother release build feel
-          final next = currentOffset + (details.delta * 1.5);
+          final sensitivity = isAlarmActive ? 2.0 : 1.65;
+          final next = currentOffset + (details.delta * sensitivity);
 
           // Enforce strict boundaries based on screen size and system padding
           final topBound = padding.top + AppSpacing.md;
           final bottomBound =
               screenSize.height -
               padding.bottom -
-              160; // sits comfortably above navigation
+              _cardEstimatedHeight -
+              AppSpacing.md;
           const leftBound = AppSpacing.md;
-          final rightBound =
-              screenSize.width -
-              170 -
-              AppSpacing.md; // 170 is width of the PiP container
+          final rightBound = screenSize.width - _cardWidth - AppSpacing.md;
 
           setState(() {
             _offset = Offset(
@@ -142,248 +145,225 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
           // Use root router to avoid "No GoRouter found in context" when PiP is in builder stack
           ref.read(appRouterProvider).push(RouteNames.cooking, extra: recipe);
         },
-        child: AnimatedBuilder(
-          animation: _alarmController,
-          builder: (context, child) {
-            final flashColor = isAlarmActive
-                ? theme.colorScheme.error.withValues(
-                    alpha: _alarmController.value * 0.5,
-                  )
-                : Colors.transparent;
+        child: Padding(
+          padding: const EdgeInsets.all(_touchPadding),
+          child: AnimatedBuilder(
+            animation: _alarmController,
+            builder: (context, child) {
+              final flashColor = isAlarmActive
+                  ? theme.colorScheme.error.withValues(
+                      alpha: _alarmController.value * 0.5,
+                    )
+                  : Colors.transparent;
 
-            final containerColor = isAlarmActive
-                ? theme.colorScheme.errorContainer.withValues(alpha: 0.9)
-                : (theme.brightness == Brightness.dark
-                      ? theme.colorScheme.surfaceContainerHigh.withValues(
-                          alpha: 0.7,
-                        )
-                      : theme.colorScheme.primaryContainer.withValues(
-                          alpha: 0.8,
-                        ));
+              final containerColor = isAlarmActive
+                  ? theme.colorScheme.errorContainer.withValues(alpha: 0.94)
+                  : (theme.brightness == Brightness.dark
+                        ? theme.colorScheme.surfaceContainerHigh.withValues(
+                            alpha: 0.92,
+                          )
+                        : theme.colorScheme.surface.withValues(alpha: 0.94));
+              final primaryTextColor = isAlarmActive
+                  ? theme.colorScheme.onErrorContainer
+                  : theme.colorScheme.onSurface;
+              final secondaryTextColor = isAlarmActive
+                  ? theme.colorScheme.onErrorContainer
+                  : theme.colorScheme.onSurfaceVariant;
 
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  width: 170,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: containerColor,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    boxShadow: isAlarmActive
-                        ? [
-                            BoxShadow(
-                              color: theme.colorScheme.error.withValues(
-                                alpha: 0.5,
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    width: _cardWidth,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: containerColor,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      boxShadow: isAlarmActive
+                          ? [
+                              BoxShadow(
+                                color: theme.colorScheme.error.withValues(
+                                  alpha: 0.5,
+                                ),
+                                blurRadius: 10,
+                                spreadRadius: 2,
                               ),
-                              blurRadius: 10,
-                              spreadRadius: 2,
-                            ),
-                          ]
-                        : AppShadows.modal,
-                    border: Border.all(
-                      color: isAlarmActive
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.primary.withValues(alpha: 0.2),
-                      width: isAlarmActive ? 2 : 1,
+                            ]
+                          : AppShadows.modal,
+                      border: Border.all(
+                        color: isAlarmActive
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.outlineVariant,
+                        width: isAlarmActive ? 2 : 1.2,
+                      ),
                     ),
-                  ),
-                  child: Stack(
-                    children: [
-                      if (isAlarmActive)
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: flashColor,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.lg - 2,
+                    child: Stack(
+                      children: [
+                        if (isAlarmActive)
+                          Positioned.fill(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: flashColor,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg - 2,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      Material(
-                        color: Colors.transparent,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  isAlarmActive
-                                      ? CupertinoIcons.bell_fill
-                                      : CupertinoIcons.flame_fill,
-                                  size: 14,
-                                  color: isAlarmActive
-                                      ? theme.colorScheme.error
-                                      : theme.colorScheme.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    recipe.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: isAlarmActive
-                                          ? theme.colorScheme.onErrorContainer
-                                          : (theme.brightness == Brightness.dark
-                                                ? theme.colorScheme.onSurface
-                                                : theme
-                                                      .colorScheme
-                                                      .onPrimaryContainer),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () {
-                                    if (isAlarmActive) {
-                                      ref
-                                          .read(cookingProvider.notifier)
-                                          .dismissAlarm(recipe.id);
-                                    }
-                                    ref
-                                            .read(
-                                              cookingPipVisibleProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        false;
-                                  },
-                                  icon: Icon(
-                                    CupertinoIcons.xmark_circle,
-                                    size: 16,
-                                    color:
-                                        (isAlarmActive
-                                                ? theme
-                                                      .colorScheme
-                                                      .onErrorContainer
-                                                : (theme.brightness ==
-                                                          Brightness.dark
-                                                      ? theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant
-                                                      : theme
-                                                            .colorScheme
-                                                            .onPrimaryContainer))
-                                            .withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (state.sessions.length > 1)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: List.generate(
-                                    state.sessions.length,
-                                    (index) {
-                                      final isMe =
-                                          state.sessions.keys.elementAt(
-                                            index,
-                                          ) ==
-                                          recipe.id;
-                                      final dotColor = isAlarmActive
-                                          ? theme.colorScheme.onErrorContainer
-                                          : (theme.brightness == Brightness.dark
-                                                ? theme.colorScheme.onSurface
-                                                : theme
-                                                      .colorScheme
-                                                      .onPrimaryContainer);
-                                      return Container(
-                                        width: 4,
-                                        height: 4,
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: isMe
-                                              ? dotColor
-                                              : dotColor.withValues(alpha: 0.3),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(height: 2),
-                            if (isAlarmActive)
-                              Center(
-                                child: Text(
-                                  'ALARM!',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.error,
-                                  ),
-                                ),
-                              )
-                            else if (displayTimer != null) ...[
+                        Material(
+                          color: Colors.transparent,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    _formatTimer(displayTimer.remaining),
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontFamily: 'monospace',
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              theme.brightness ==
-                                                  Brightness.dark
-                                              ? theme.colorScheme.onSurface
-                                              : theme
-                                                    .colorScheme
-                                                    .onPrimaryContainer,
-                                        ),
+                                  Icon(
+                                    isAlarmActive
+                                        ? CupertinoIcons.bell_fill
+                                        : CupertinoIcons.flame_fill,
+                                    size: 14,
+                                    color: isAlarmActive
+                                        ? theme.colorScheme.error
+                                        : theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      recipe.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: primaryTextColor,
+                                          ),
+                                    ),
                                   ),
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
-                                    onPressed: () => ref
-                                        .read(cookingProvider.notifier)
-                                        .toggleTimer(
-                                          recipe.id,
-                                          displayTimer.id,
-                                        ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () {
+                                      if (isAlarmActive) {
+                                        ref
+                                            .read(cookingProvider.notifier)
+                                            .dismissAlarm(recipe.id);
+                                      }
+                                      ref
+                                              .read(
+                                                cookingPipVisibleProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          false;
+                                    },
                                     icon: Icon(
-                                      displayTimer.isRunning
-                                          ? CupertinoIcons.pause_fill
-                                          : CupertinoIcons.play_fill,
+                                      CupertinoIcons.xmark_circle,
                                       size: 16,
-                                      color: theme.brightness == Brightness.dark
-                                          ? theme.colorScheme.onSurface
-                                          : theme
-                                                .colorScheme
-                                                .onPrimaryContainer,
+                                      color: secondaryTextColor.withValues(
+                                        alpha: 0.85,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ] else ...[
-                              Text(
-                                'Step ${session.currentStepIndex + 1}/${recipe.steps.length}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.brightness == Brightness.dark
-                                      ? theme.colorScheme.onSurfaceVariant
-                                      : theme.colorScheme.onPrimaryContainer,
+                              if (state.sessions.length > 1)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: List.generate(
+                                      state.sessions.length,
+                                      (index) {
+                                        final isMe =
+                                            state.sessions.keys.elementAt(
+                                              index,
+                                            ) ==
+                                            recipe.id;
+                                        final dotColor = primaryTextColor;
+                                        return Container(
+                                          width: 4,
+                                          height: 4,
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isMe
+                                                ? dotColor
+                                                : dotColor.withValues(
+                                                    alpha: 0.3,
+                                                  ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              const SizedBox(height: 2),
+                              if (isAlarmActive)
+                                Center(
+                                  child: Text(
+                                    'ALARM!',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                )
+                              else if (displayTimer != null) ...[
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _formatTimer(
+                                        displayTimer.currentRemaining,
+                                      ),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontFamily: 'monospace',
+                                            fontWeight: FontWeight.bold,
+                                            color: primaryTextColor,
+                                          ),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => ref
+                                          .read(cookingProvider.notifier)
+                                          .toggleTimer(
+                                            recipe.id,
+                                            displayTimer.id,
+                                          ),
+                                      icon: Icon(
+                                        displayTimer.isRunning
+                                            ? CupertinoIcons.pause_fill
+                                            : CupertinoIcons.play_fill,
+                                        size: 16,
+                                        color: primaryTextColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else ...[
+                                Text(
+                                  'Step ${session.currentStepIndex + 1}/${recipe.steps.length}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: secondaryTextColor,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

@@ -85,17 +85,12 @@ class _VerificationWaitingPageState
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
-                SliverAppBar(
+                SliverAppBar.large(
                   pinned: true,
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  scrolledUnderElevation: 0,
-                  title: Text(
-                    t.verifyEmail,
-                    style: AppTypography.title3Emphasized.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  surfaceTintColor: Theme.of(context).colorScheme.surface,
+                  scrolledUnderElevation: 3.0,
+                  title: Text(t.verifyEmail),
                   actions: [
                     IconButton(
                       tooltip: t.logout,

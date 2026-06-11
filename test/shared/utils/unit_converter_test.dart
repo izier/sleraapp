@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bumbu/shared/utils/unit_converter.dart';
 import 'package:bumbu/shared/utils/culinary_quantity_formatter.dart';
+import 'package:bumbu/shared/utils/kitchen_quantity_stepper.dart';
 import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
 import 'package:bumbu/features/pantry/domain/entities/confidence_level.dart';
 import 'package:bumbu/features/pantry/domain/entities/pantry_item.dart';
@@ -89,6 +90,72 @@ void main() {
       expect(pepper.name, 'pepper');
     });
 
+    test(
+      'UnitConverter parseSmart handles voice-style pantry and shopping commands',
+      () {
+        final eggs = UnitConverter.parseSmart('add two eggs');
+        expect(eggs.quantity, 2);
+        expect(eggs.unit, '');
+        expect(eggs.name, 'eggs');
+
+        final chicken = UnitConverter.parseSmart(
+          'add 500 grams chicken to shopping',
+        );
+        expect(chicken.quantity, 500);
+        expect(chicken.unit, 'grams');
+        expect(chicken.name, 'chicken');
+
+        final milk = UnitConverter.parseSmart('I bought one liter milk');
+        expect(milk.quantity, 1);
+        expect(milk.unit, 'liter');
+        expect(milk.name, 'milk');
+
+        final rice = UnitConverter.parseSmart('add rice to pantry');
+        expect(rice.quantity, 1);
+        expect(rice.unit, '');
+        expect(rice.name, 'rice');
+
+        final telur = UnitConverter.parseSmart('tambah dua telur ke belanja');
+        expect(telur.quantity, 2);
+        expect(telur.unit, '');
+        expect(telur.name, 'telur');
+      },
+    );
+
+    test('UnitConverter parseSmartBatch handles voice item lists', () {
+      final items = UnitConverter.parseSmartBatch(
+        'add two eggs, 1 liter milk and rice to pantry',
+      );
+
+      expect(items, hasLength(3));
+      expect(items[0].name, 'eggs');
+      expect(items[0].quantity, 2);
+      expect(items[1].name, 'milk');
+      expect(items[1].unit, 'liter');
+      expect(items[2].name, 'rice');
+
+      // Continuous input batch splitting
+      final continuous = UnitConverter.parseSmartBatch(
+        'two eggs three apples one milk',
+      );
+      expect(continuous, hasLength(3));
+      expect(continuous[0].name, 'eggs');
+      expect(continuous[0].quantity, 2);
+      expect(continuous[1].name, 'apples');
+      expect(continuous[1].quantity, 3);
+      expect(continuous[2].name, 'milk');
+      expect(continuous[2].quantity, 1);
+
+      // Preposition ignore rule
+      final preposition = UnitConverter.parseSmartBatch(
+        '3 oz of 80 percent lean beef',
+      );
+      expect(preposition, hasLength(1));
+      expect(preposition[0].name, '80 percent lean beef');
+      expect(preposition[0].unit, 'oz');
+      expect(preposition[0].quantity, 3);
+    });
+
     test('CulinaryQuantityFormatter supports fraction and decimal display', () {
       expect(CulinaryQuantityFormatter.formatNumber(1.2), '1 1/5');
       expect(
@@ -128,6 +195,87 @@ void main() {
       );
     });
 
+    test(
+      'CulinaryQuantityFormatter separates region norms from display language',
+      () {
+        expect(
+          CulinaryQuantityFormatter.displayAmount(
+            quantity: 500,
+            unit: 'g',
+            isMetric: true,
+            region: 'Indonesia',
+            languageCode: 'en',
+          ),
+          '500 g',
+        );
+
+        expect(
+          CulinaryQuantityFormatter.displayAmount(
+            quantity: 1,
+            unit: 'bonggol',
+            isMetric: true,
+            region: 'Indonesia',
+            languageCode: 'en',
+          ),
+          '1 bulb',
+        );
+
+        expect(
+          CulinaryQuantityFormatter.displayStoredQuantity(
+            quantity: '1 bonggol garlic',
+            isMetric: true,
+            region: 'Indonesia',
+            languageCode: 'en',
+          ),
+          '1 bulb',
+        );
+
+        expect(
+          CulinaryQuantityFormatter.displayAmount(
+            quantity: 2,
+            unit: 'buah',
+            isMetric: true,
+            region: 'Indonesia',
+            languageCode: 'en',
+          ),
+          '2 pcs',
+        );
+
+        expect(
+          CulinaryQuantityFormatter.displayAmount(
+            quantity: 1.5,
+            unit: 'tbsp',
+            isMetric: false,
+            region: 'United States',
+            languageCode: 'id',
+          ),
+          '1 1/2 sdm',
+        );
+
+        expect(
+          CulinaryQuantityFormatter.displayAmount(
+            quantity: 250,
+            unit: 'g',
+            isMetric: true,
+            region: 'Indonesia',
+            languageCode: 'en',
+          ),
+          isNot(contains('oz')),
+        );
+
+        final indonesiaImperialInput = CulinaryQuantityFormatter.displayAmount(
+          quantity: 1,
+          unit: 'lb',
+          isMetric: false,
+          region: 'Indonesia',
+          languageCode: 'en',
+          style: QuantityDisplayStyle.decimal,
+        );
+        expect(indonesiaImperialInput, contains('g'));
+        expect(indonesiaImperialInput, isNot(contains('lb')));
+      },
+    );
+
     test('shared formatter powers recipe, shopping, and pantry labels', () {
       const ingredient = Ingredient(
         id: 'salt',
@@ -164,6 +312,21 @@ void main() {
         updatedAt: DateTime(2026),
       );
       expect(pantryItem.displayAmountLabel, '1 1/4 l');
+    });
+
+    test('KitchenQuantityStepper uses practical unit-aware increments', () {
+      expect(KitchenQuantityStepper.increment(500, 'g'), 510);
+      expect(KitchenQuantityStepper.decrement(500, 'g'), 490);
+
+      expect(KitchenQuantityStepper.increment(1, 'kg'), 1.1);
+      expect(KitchenQuantityStepper.decrement(1, 'kg'), 0.9);
+
+      expect(KitchenQuantityStepper.increment(1, 'tbsp'), 1.5);
+      expect(KitchenQuantityStepper.decrement(1, 'tbsp'), 0.5);
+
+      expect(KitchenQuantityStepper.increment(2, 'pcs'), 3);
+      expect(KitchenQuantityStepper.decrement(1, 'pcs'), 0);
+      expect(KitchenQuantityStepper.decrement(0.5, 'pcs'), 0);
     });
   });
 }

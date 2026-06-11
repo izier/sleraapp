@@ -208,7 +208,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
           timers: step.timers,
           videoTimestamp: step.videoTimestamp,
           imageUrls: nextStepImageUrls,
-          videoUrl: step.videoUrl,
+          videoUrls: step.videoUrls,
         ),
       );
     }

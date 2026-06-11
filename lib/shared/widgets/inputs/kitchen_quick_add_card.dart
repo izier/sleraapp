@@ -17,6 +17,8 @@ class KitchenQuickAddCard extends StatelessWidget {
     required this.onAdd,
     this.secondaryController,
     this.secondaryHint,
+    this.onVoiceInput,
+    this.voiceTooltip,
     this.isAdding = false,
   });
 
@@ -28,6 +30,8 @@ class KitchenQuickAddCard extends StatelessWidget {
   final String buttonLabel;
   final IconData buttonIcon;
   final VoidCallback onAdd;
+  final VoidCallback? onVoiceInput;
+  final String? voiceTooltip;
   final bool isAdding;
 
   @override
@@ -45,7 +49,17 @@ class KitchenQuickAddCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: AppTypography.headline),
+            Row(
+              children: [
+                Expanded(child: Text(title, style: AppTypography.headline)),
+                if (onVoiceInput != null)
+                  IconButton.filledTonal(
+                    tooltip: voiceTooltip,
+                    onPressed: isAdding ? null : onVoiceInput,
+                    icon: const Icon(Icons.mic_none),
+                  ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.base),
             Row(
               children: [

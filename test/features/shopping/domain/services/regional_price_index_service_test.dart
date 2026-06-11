@@ -70,11 +70,11 @@ void main() {
           index: index,
         );
 
-        expect(estimate.estimatedPrice, 20000);
-        expect(estimate.minPrice, 17500);
-        expect(estimate.maxPrice, 22500);
-        expect(estimate.fromRegionalIndex, isTrue);
-        expect(estimate.source, 'local_index');
+        expect(estimate?.estimatedPrice, 20000);
+        expect(estimate?.minPrice, 17500);
+        expect(estimate?.maxPrice, 22500);
+        expect(estimate?.fromRegionalIndex, isTrue);
+        expect(estimate?.source, 'local_index');
       },
     );
 
@@ -102,12 +102,87 @@ void main() {
           index: index,
         );
 
-        expect(estimate.estimatedPrice, 6000);
-        expect(estimate.minPrice, 5000);
-        expect(estimate.maxPrice, 7000);
-        expect(estimate.source, 'regional_index');
+        expect(estimate?.estimatedPrice, 6000);
+        expect(estimate?.minPrice, 5000);
+        expect(estimate?.maxPrice, 7000);
+        expect(estimate?.source, 'regional_index');
       },
     );
+
+    test('reads community provenance from regional index documents', () {
+      final index = RegionalPriceIndex.fromMap('rice_indonesia', {
+        'ingredientId': 'rice',
+        'ingredient': 'Rice',
+        'region': 'Indonesia',
+        'averagePrice': 15000,
+        'minPrice': 14000,
+        'maxPrice': 17000,
+        'unit': 'kg',
+        'currency': 'IDR',
+        'sampleCount': 3,
+        'confidence': 'medium',
+        'provenanceSource': 'community_price_contribution',
+        'provenanceKind': 'user_confirmed',
+        'trustLevel': 'growing',
+        'generated': false,
+      });
+
+      expect(index.fromCommunityContribution, isTrue);
+      expect(index.trustLevel, 'growing');
+      expect(index.generated, isFalse);
+    });
+
+    test('does not resolve generated index docs as community prices', () {
+      const index = RegionalPriceIndex(
+        id: 'rice_indonesia_generated',
+        ingredientId: 'rice',
+        ingredient: 'Rice',
+        region: 'Indonesia',
+        averagePrice: 15000,
+        minPrice: 14000,
+        maxPrice: 17000,
+        unit: 'kg',
+        currency: 'IDR',
+        sampleCount: 3,
+        generated: true,
+      );
+
+      final resolution = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'rice',
+        itemName: 'Rice',
+        quantity: 1,
+        unit: 'kg',
+        index: index,
+      );
+
+      expect(resolution, isNull);
+    });
+
+    test('returns null instead of crashing when generated docs leak into index estimation', () {
+      const index = RegionalPriceIndex(
+        id: 'rice_indonesia_generated',
+        ingredientId: 'rice',
+        ingredient: 'Rice',
+        region: 'Indonesia',
+        averagePrice: 15000,
+        minPrice: 14000,
+        maxPrice: 17000,
+        unit: 'kg',
+        currency: 'IDR',
+        sampleCount: 3,
+        generated: true,
+      );
+
+      final estimate = RegionalPriceIndexService.estimateFromQuantity(
+        itemId: 'rice',
+        itemName: 'Rice',
+        quantity: 1,
+        unit: 'kg',
+        index: index,
+      );
+
+      expect(estimate, isNull);
+    });
 
     test('builds stable generated national cache ids', () {
       final id = GeneratedIngredientPriceCacheService.estimateId(

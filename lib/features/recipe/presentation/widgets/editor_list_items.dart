@@ -7,6 +7,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/step.dart';
@@ -20,6 +21,10 @@ List<Widget> buildIngredientTiles({
   required ValueChanged<int> onRemove,
   required ValueChanged<int> onEdit,
   bool showRemoveButton = true,
+  bool isMetric = true,
+  String region = '',
+  String? languageCode,
+  QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
 }) {
   if (ingredients.isEmpty) {
     return [
@@ -36,7 +41,12 @@ List<Widget> buildIngredientTiles({
     if (i > 0) tiles.add(const SizedBox(height: AppSpacing.sm));
     tiles.add(
       EditorTile(
-        title: ingredients[i].formattedDisplayName,
+        title: ingredients[i].localizedDisplayName(
+          isMetric,
+          region: region,
+          languageCode: languageCode,
+          style: style,
+        ),
         tooltip: t.removeIngredient,
         onRemove: () => onRemove(i),
         onTap: () => onEdit(i),

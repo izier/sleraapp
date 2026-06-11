@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -26,11 +27,6 @@ class HouseholdSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
-  static const _inviteMemberUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/invitehouseholdmember';
-  static const _removeMemberUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net/removehouseholdmember';
-
   final _inviteController = TextEditingController();
   bool _isInviting = false;
 
@@ -267,7 +263,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       }
 
       await Dio().post<Map<String, dynamic>>(
-        _inviteMemberUrl,
+        CloudFunctionsConfig.endpoint('invitehouseholdmember'),
         data: {'householdId': householdId, 'userId': invitedUserId},
         options: Options(
           headers: {
@@ -313,7 +309,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       }
 
       await Dio().post<Map<String, dynamic>>(
-        _removeMemberUrl,
+        CloudFunctionsConfig.endpoint('removehouseholdmember'),
         data: {'householdId': householdId, 'userId': memberId},
         options: Options(
           headers: {

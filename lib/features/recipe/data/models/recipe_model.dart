@@ -350,7 +350,7 @@ class RecipeModel extends Recipe {
       'instruction': step.instruction,
       'timers': step.timers,
       'imageUrls': step.imageUrls,
-      'videoUrl': step.videoUrl,
+      'videoUrls': step.videoUrls,
       'videoTimestamp': step.videoTimestamp,
     };
   }

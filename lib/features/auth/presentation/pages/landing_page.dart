@@ -1,17 +1,21 @@
-import 'dart:ui';
-import 'package:bumbu/app/theme/tokens/app_colors.dart';
-import 'package:bumbu/app/theme/tokens/app_radius.dart';
-import 'package:bumbu/app/theme/tokens/app_spacing.dart';
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/core/constants/app_constants.dart';
+import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
 class LandingPage extends ConsumerStatefulWidget {
   const LandingPage({super.key});
@@ -20,39 +24,81 @@ class LandingPage extends ConsumerStatefulWidget {
   ConsumerState<LandingPage> createState() => _LandingPageState();
 }
 
-class _LandingPageState extends ConsumerState<LandingPage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _slideAnimation;
+class _LandingPageState extends ConsumerState<LandingPage> {
+  late final PageController _pageController;
+  int _currentPage = 0;
+
+  // --- STAGE 1 (Capture) Mock State ---
+  bool _isImporting = false;
+  bool _isImported = false;
+  double _importProgress = 0.0;
+  Timer? _importTimer;
+
+  // --- STAGE 2 (Pantry) Mock State ---
+  final Map<String, int> _pantryStock = {'Garlic': 3, 'Egg': 0, 'Noodles': 2};
+
+  // --- STAGE 3 (Shopping) Mock State ---
+  final Map<String, bool> _shoppingCheck = {
+    'Egg': false,
+    'Spring Onion': false,
+  };
+
+  // --- STAGE 4 (Cooking) Mock State ---
+  int _activeStep = 1;
+  Timer? _pulseTimer;
+  double _pulseScale = 1.0;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.7, curve: Curves.easeIn),
-    );
-
-    _slideAnimation = Tween<double>(begin: 40.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _controller.forward();
+    _pageController = PageController();
+    _pulseTimer = Timer.periodic(const Duration(milliseconds: 800), (timer) {
+      if (mounted) {
+        setState(() {
+          _pulseScale = _pulseScale == 1.0 ? 1.25 : 1.0;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pageController.dispose();
+    _importTimer?.cancel();
+    _pulseTimer?.cancel();
     super.dispose();
+  }
+
+  void _runMockImport() {
+    if (_isImporting || _isImported) return;
+    setState(() {
+      _isImporting = true;
+      _importProgress = 0.0;
+    });
+
+    _importTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _importProgress += 0.15;
+        if (_importProgress >= 1.0) {
+          _importProgress = 1.0;
+          _isImporting = false;
+          _isImported = true;
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  void _resetMockImport() {
+    setState(() {
+      _isImporting = false;
+      _isImported = false;
+      _importProgress = 0.0;
+    });
   }
 
   @override
@@ -61,75 +107,90 @@ class _LandingPageState extends ConsumerState<LandingPage>
     final locale = ref.watch(localeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final steps = [
+      _WalkthroughStep(
+        title: t.landingStepCaptureTitle,
+        description: t.landingStepCaptureDesc,
+        icon: Icons.auto_awesome_rounded,
+        previewBuilder: (context) => _buildCapturePreview(context, t),
+      ),
+      _WalkthroughStep(
+        title: t.landingStepPantryTitle,
+        description: t.landingStepPantryDesc,
+        icon: Icons.kitchen_rounded,
+        previewBuilder: (context) => _buildPantryPreview(context, t),
+      ),
+      _WalkthroughStep(
+        title: t.landingStepShoppingTitle,
+        description: t.landingStepShoppingDesc,
+        icon: Icons.shopping_basket_rounded,
+        previewBuilder: (context) => _buildShoppingPreview(context, t),
+      ),
+      _WalkthroughStep(
+        title: t.landingStepCookingTitle,
+        description: t.landingStepCookingDesc,
+        icon: Icons.record_voice_over_rounded,
+        previewBuilder: (context) => _buildCookingPreview(context, t),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Opacity(
-              opacity: _fadeAnimation.value,
-              child: Transform.translate(
-                offset: Offset(0, _slideAnimation.value),
-                child: child,
-              ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding,
-              vertical: AppSpacing.md,
-            ),
+      body: Stack(
+        children: [
+          // --- Main Scrollable Walkthrough Layout ---
+          SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Language Selector
-                Align(
-                  alignment: Alignment.topRight,
-                  child: ClipRRect(
-                    borderRadius: AppRadius.buttonRadius,
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
-                      child: Container(
+                // Top header: Bumbu Logo/Title + Language Switcher
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  child: Row(
+                    children: [
+                      Image.asset(AppConstants.logo, height: 40),
+                      const Spacer(),
+                      // Language dropdown styled with subtle border
+                      Container(
+                        height: 36,
                         decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : Colors.black)
-                              .withValues(alpha: 0.05),
-                          borderRadius: AppRadius.buttonRadius,
+                          color: isDark
+                              ? AppColors.cardDark
+                              : AppColors.cardLight,
+                          borderRadius: BorderRadius.circular(AppRadius.xs),
                           border: Border.all(
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.08),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant.withValues(alpha: 0.3),
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<Locale>(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.xs,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             value: locale,
                             dropdownColor: isDark
                                 ? AppColors.surfaceDark
                                 : AppColors.surfaceLight,
-                            borderRadius: AppRadius.buttonRadius,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             icon: Icon(
                               Icons.language,
                               color: Theme.of(
                                 context,
                               ).colorScheme.onSurface.withValues(alpha: 0.6),
-                              size: 18,
+                              size: 16,
                             ),
                             items: [
                               DropdownMenuItem(
                                 value: const Locale('en'),
                                 child: Padding(
-                                  padding: const EdgeInsets.only(left: 8.0),
+                                  padding: const EdgeInsets.only(left: 6.0),
                                   child: Text(
                                     t.english,
                                     style: AppTypography.labelMedium.copyWith(
+                                      fontWeight: FontWeight.bold,
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onSurface,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ),
@@ -137,14 +198,14 @@ class _LandingPageState extends ConsumerState<LandingPage>
                               DropdownMenuItem(
                                 value: const Locale('id'),
                                 child: Padding(
-                                  padding: const EdgeInsets.only(left: 8.0),
+                                  padding: const EdgeInsets.only(left: 6.0),
                                   child: Text(
                                     t.indonesian,
                                     style: AppTypography.labelMedium.copyWith(
+                                      fontWeight: FontWeight.bold,
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onSurface,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ),
@@ -161,169 +222,791 @@ class _LandingPageState extends ConsumerState<LandingPage>
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-
-                const Spacer(flex: 2),
-
-                // Logo with premium native iOS style presentation
-                Center(
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 150,
-                        height: 150,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(34),
-                          boxShadow: isDark
-                              ? []
-                              : [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.08),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(34),
-                          child: Image.asset(
-                            AppConstants.logobgprimary,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        'Bumbu',
-                        style: AppTypography.largeTitleEmphasized.copyWith(
-                          color: isDark ? Colors.white : AppColors.primary,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
                     ],
                   ),
                 ),
 
-                const Spacer(flex: 1),
-
-                // Tagline
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    child: Text(
-                      t.motto,
-                      style: AppTypography.title3.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.8),
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                // Interactive Content PageView
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: steps.length,
+                    onPageChanged: (index) {
+                      setState(() {
+                        _currentPage = index;
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.screenPadding,
+                          ),
+                          child: steps[index].previewBuilder(context),
+                        ),
+                      );
+                    },
                   ),
                 ),
 
-                const SizedBox(height: AppSpacing.xl),
+                // Step Details Overlay Panel (Glassmorphic)
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  child: GlassContainer(
+                    padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Icon + Title
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              steps[_currentPage].icon,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Flexible(
+                              child: Text(
+                                steps[_currentPage].title,
+                                style: AppTypography.title3Emphasized.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        // Description text
+                        Text(
+                          steps[_currentPage].description,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.callout.copyWith(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.7),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
 
-                // Feature chips with modern glassmorphism
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    _buildFeatureChip(context, t.discovery),
-                    _buildFeatureChip(context, t.social),
-                    _buildFeatureChip(context, t.recipes),
-                    _buildFeatureChip(context, t.pantry),
-                    _buildFeatureChip(context, t.shopping),
-                    _buildFeatureChip(context, t.cooking),
-                    _buildFeatureChip(context, t.personalization),
-                  ],
-                ),
+                        // Page Indicators (Dots)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                            steps.length,
+                            (index) => GestureDetector(
+                              onTap: () {
+                                _pageController.animateToPage(
+                                  index,
+                                  duration: const Duration(milliseconds: 350),
+                                  curve: Curves.easeInOutCubic,
+                                );
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                width: _currentPage == index ? 20 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(4),
+                                  color: _currentPage == index
+                                      ? AppColors.primary
+                                      : Theme.of(context).colorScheme.onSurface
+                                            .withValues(alpha: 0.2),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
 
-                const Spacer(flex: 2),
-
-                // Enhanced Premium CTA button using Bumbu AdaptiveButton
-                AdaptiveButton(
-                  color: AppColors.primary,
-                  textColor: Colors.white,
-                  onPressed: () {
-                    HapticFeedback.mediumImpact();
-                    context.push(RouteNames.auth);
-                  },
-                  child: Text(
-                    t.getStarted,
-                    style: AppTypography.buttonLarge.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                        // Primary Action Button (Unified button)
+                        AdaptiveButton(
+                          color: AppColors.primary,
+                          textColor: Colors.white,
+                          onPressed: () {
+                            HapticFeedback.mediumImpact();
+                            context.push(RouteNames.auth);
+                          },
+                          child: Container(
+                            alignment: Alignment.center,
+                            width: double.infinity,
+                            child: Text(
+                              t.getStarted,
+                              style: AppTypography.buttonLarge.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-
-                const SizedBox(height: AppSpacing.md),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildFeatureChip(BuildContext context, String label) {
+  // --- STAGE 1 (Capture) Preview Widget ---
+  Widget _buildCapturePreview(BuildContext context, AppLocalizations t) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return ClipRRect(
-      borderRadius: AppRadius.chipRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.04,
-            ),
-            borderRadius: AppRadius.chipRadius,
-            border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.06,
-              ),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm + 2,
-            vertical: AppSpacing.xs + 2,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final theme = Theme.of(context);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassContainer(
+          width: 340,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary,
+              // URL input mock
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (isDark ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        border: Border.all(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            CupertinoIcons.link,
+                            size: 14,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              t.landingMockUrlPlaceholder,
+                              style: AppTypography.caption2.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.5),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AdaptiveButton(
+                    onPressed: _runMockImport,
+                    color: _isImported ? AppColors.success : AppColors.primary,
+                    borderRadius: AppRadius.xs,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      _isImported ? '✓' : t.landingTryImportBtn,
+                      style: AppTypography.buttonSmall.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Animated Parser Progress or Imported Result Card
+              if (_isImporting) ...[
+                Text(
+                  t.loading,
+                  style: AppTypography.caption1.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: _importProgress,
+                    backgroundColor: (isDark ? Colors.white : Colors.black)
+                        .withValues(alpha: 0.08),
+                    color: AppColors.primary,
+                    minHeight: 4,
+                  ),
+                ),
+              ] else if (_isImported) ...[
+                // Parsed Card Result (mimicking RecipeCard design)
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.cardRadius,
+                  ),
+                  elevation: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Recipe Image mockup
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer
+                                .withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Icon(
+                            CupertinoIcons.square_favorites_alt,
+                            color: theme.colorScheme.primary,
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.base),
+                        Expanded(
+                          child: SizedBox(
+                            height: 80,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        t.landingParsedResultTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.headline.copyWith(
+                                          color: theme.colorScheme.onSurface,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
+                                    // Rating mockup
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          CupertinoIcons.star_fill,
+                                          color: AppColors.star,
+                                          size: 10,
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          '4.8',
+                                          style: AppTypography
+                                              .footnoteEmphasized
+                                              .copyWith(fontSize: 10),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'AI National Estimate: Rp 45.000',
+                                  style:
+                                      AppTypography.footnoteEmphasized.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      CupertinoIcons.timer,
+                                      size: 12,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '15 mins',
+                                      style: AppTypography.caption1.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Icon(
+                                      CupertinoIcons.person_2,
+                                      size: 12,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '2 servings',
+                                      style: AppTypography.caption1.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Icon(
+                          CupertinoIcons.ellipsis_vertical,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Center(
+                  child: TextButton(
+                    onPressed: _resetMockImport,
+                    child: Text(
+                      t.cancel,
+                      style: AppTypography.buttonSmall.copyWith(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                // Initial prompt card
+                Container(
+                  height: 90,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: (isDark ? Colors.white : Colors.black).withValues(
+                      alpha: 0.02,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Text(
+                    'AI Scraper Preview',
+                    style: AppTypography.caption1.copyWith(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.4),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- STAGE 2 (Pantry) Preview Widget ---
+  Widget _buildPantryPreview(BuildContext context, AppLocalizations t) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassContainer(
+          width: 340,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cabinet Inventory',
+                style: AppTypography.labelLarge.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(height: AppSpacing.sm),
+              // Render list of items
+              _buildPantryItemRow(context, t.landingPantryGarlic, 'Garlic'),
+              _buildPantryItemRow(context, t.landingPantryEgg, 'Egg'),
+              _buildPantryItemRow(context, t.landingPantryNoodles, 'Noodles'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPantryItemRow(
+    BuildContext context,
+    String name,
+    String stateKey,
+  ) {
+    final count = _pantryStock[stateKey] ?? 0;
+    final isOutOfStock = count == 0;
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+
+    return IngredientStatusCard(
+      title: name,
+      subtitle: isOutOfStock ? '0 pcs' : '$count pcs',
+      icon: isOutOfStock
+          ? CupertinoIcons.xmark_circle
+          : CupertinoIcons.archivebox,
+      statusLabel: isOutOfStock ? t.pantryStatusOut : t.pantryStatusReady,
+      statusColor: isOutOfStock ? AppColors.error : AppColors.success,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: () {
+              if (count > 0) {
+                setState(() => _pantryStock[stateKey] = count - 1);
+                HapticFeedback.lightImpact();
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+              ),
+              child: const Icon(Icons.remove, size: 14),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$count',
+            style: AppTypography.labelMedium.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () {
+              setState(() => _pantryStock[stateKey] = count + 1);
+              HapticFeedback.lightImpact();
+            },
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+              ),
+              child: const Icon(Icons.add, size: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- STAGE 3 (Shopping) Preview Widget ---
+  Widget _buildShoppingPreview(BuildContext context, AppLocalizations t) {
+    // Missing gaps: Egg, Spring Onion
+    // Cost calculation: Egg: Rp 3.000, Spring Onion: Rp 2.000.
+    final eggChecked = _shoppingCheck['Egg'] ?? false;
+    final onionChecked = _shoppingCheck['Spring Onion'] ?? false;
+
+    const totalBudget = 5000;
+    int currentTotal = 0;
+    if (eggChecked) currentTotal += 3000;
+    if (onionChecked) currentTotal += 2000;
+
+    const formattedTotal = 'Rp $totalBudget';
+    final formattedProgress = 'Rp $currentTotal';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassContainer(
+          width: 340,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                label,
-                style: AppTypography.labelSmall.copyWith(
-                  color: Theme.of(
+                t.shopping,
+                style: AppTypography.labelLarge.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+
+              // Checklist
+              _buildShoppingCheckRow(
+                context,
+                t.landingShopEgg,
+                'Egg',
+                'Rp 3.000',
+              ),
+              _buildShoppingCheckRow(
+                context,
+                t.landingShopSpringOnion,
+                'Spring Onion',
+                'Rp 2.000',
+              ),
+              const Divider(height: AppSpacing.lg),
+
+              // Budget summary
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    t.landingShopBudgetSummary(formattedTotal),
+                    style: AppTypography.caption1.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    '$formattedProgress purchased',
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      color: AppColors.success,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: currentTotal / totalBudget,
+                  backgroundColor: Theme.of(
                     context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.8),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+                  ).colorScheme.onSurface.withValues(alpha: 0.08),
+                  color: AppColors.success,
+                  minHeight: 4,
                 ),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildShoppingCheckRow(
+    BuildContext context,
+    String name,
+    String stateKey,
+    String price,
+  ) {
+    final isChecked = _shoppingCheck[stateKey] ?? false;
+    final t = AppLocalizations.of(context)!;
+
+    return IngredientStatusCard(
+      title: name,
+      subtitle: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
+      icon: isChecked ? CupertinoIcons.check_mark_circled : CupertinoIcons.cart,
+      statusLabel: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
+      statusColor: isChecked ? AppColors.success : AppColors.warning,
+      priceLabel: price,
+      titleDecoration: isChecked ? TextDecoration.lineThrough : null,
+      onTap: () {
+        setState(() => _shoppingCheck[stateKey] = !isChecked);
+        HapticFeedback.lightImpact();
+      },
+      trailing: Transform.scale(
+        scale: 1.2,
+        child: Checkbox.adaptive(
+          value: isChecked,
+          onChanged: (value) {
+            setState(() => _shoppingCheck[stateKey] = value ?? false);
+            HapticFeedback.lightImpact();
+          },
+        ),
       ),
     );
   }
+
+  // --- STAGE 4 (Cooking) Preview Widget ---
+  Widget _buildCookingPreview(BuildContext context, AppLocalizations t) {
+    final theme = Theme.of(context);
+    final stepsList = [
+      'Step 1: Prep ingredients (chop garlic, soft-boil eggs).',
+      t.landingCookStepText,
+      'Step 3: Simmer ramen broth with spices and garlic.',
+      'Step 4: Serve ramen topped with egg and spring onion.',
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassContainer(
+          width: 340,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Voice controller status bar
+              Row(
+                children: [
+                  AnimatedScale(
+                    scale: _pulseScale,
+                    duration: const Duration(milliseconds: 600),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      t.landingCookVoiceStatus,
+                      style: AppTypography.caption1.copyWith(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Step Progress
+              LinearProgressIndicator(
+                value: (_activeStep + 1) / stepsList.length,
+                color: theme.colorScheme.primary,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Active step card content (mimicking real cooking steps page)
+              Container(
+                constraints: const BoxConstraints(minHeight: 140),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${_activeStep + 1}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      stepsList[_activeStep],
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Mock Voice Command buttons (matching hands free Bumbu button sizes)
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
+                          ),
+                        ),
+                        onPressed: _activeStep > 0
+                            ? () {
+                                setState(() => _activeStep--);
+                                HapticFeedback.lightImpact();
+                              }
+                            : null,
+                        icon: const Icon(Icons.arrow_back, size: 14),
+                        label: Text(
+                          t.landingCookPrevCommand,
+                          style: AppTypography.buttonSmall,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
+                          ),
+                        ),
+                        onPressed: _activeStep < stepsList.length - 1
+                            ? () {
+                                setState(() => _activeStep++);
+                                HapticFeedback.lightImpact();
+                              }
+                            : null,
+                        icon: const Icon(Icons.arrow_forward, size: 14),
+                        label: Text(
+                          t.landingCookNextCommand,
+                          style: AppTypography.buttonSmall,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WalkthroughStep {
+  const _WalkthroughStep({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.previewBuilder,
+  });
+  final String title;
+  final String description;
+  final IconData icon;
+  final WidgetBuilder previewBuilder;
 }

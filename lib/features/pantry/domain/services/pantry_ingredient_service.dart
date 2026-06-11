@@ -20,7 +20,13 @@ class PantryIngredientService {
         .get();
 
     if (snapshot.docs.isNotEmpty) {
-      return snapshot.docs.first.data()['ingredientId'] as String?;
+      final data = snapshot.docs.first.data();
+      final moderationStatus = data['moderationStatus']?.toString();
+      if (moderationStatus != null && moderationStatus != 'accepted') {
+        return null;
+      }
+      if (data['generated'] == true) return null;
+      return data['ingredientId'] as String?;
     }
 
     return null;
@@ -73,153 +79,9 @@ class PantryIngredientService {
     });
   }
 
-  /// Seeds standard default ingredients into the clean Firestore `/ingredients` collection.
+  /// Canonical ingredient seeding is backend/admin-owned.
   Future<void> seedDefaultIngredients() async {
-    final ingredientsRef = _firestore.collection('ingredients');
-
-    // Check if seeding is already complete
-    final snapshot = await ingredientsRef.limit(1).get();
-    if (snapshot.docs.isNotEmpty) return; // Seeding already done
-
-    final defaultStaples = [
-      {
-        'id': 'chicken_egg',
-        'name': 'Chicken Egg',
-        'localizedNames': {'en': 'Chicken Egg', 'id': 'Telur Ayam'},
-        'aliases': [
-          'egg',
-          'eggs',
-          'chicken egg',
-          'chicken eggs',
-          'telur',
-          'telur ayam',
-        ],
-        'category': 'Protein',
-        'storageType': 'Fridge',
-        'shelfLifeDays': 21,
-        'defaultUnit': 'pcs',
-        'allergenTags': ['egg'],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'instant_noodles',
-        'name': 'Instant Noodles',
-        'localizedNames': {'en': 'Instant Noodles', 'id': 'Mie Instan'},
-        'aliases': [
-          'mie',
-          'mi',
-          'noodle',
-          'noodles',
-          'mie instan',
-          'instant noodles',
-          'indomie',
-          'mie sedaap',
-        ],
-        'category': 'Pantry',
-        'storageType': 'Dry',
-        'shelfLifeDays': 365,
-        'defaultUnit': 'pcs',
-        'allergenTags': [],
-        'dietaryTags': ['Halal', 'Vegetarian'],
-      },
-      {
-        'id': 'garlic',
-        'name': 'Garlic',
-        'localizedNames': {'en': 'Garlic', 'id': 'Bawang Putih'},
-        'aliases': [
-          'garlic',
-          'garlic clove',
-          'bawang putih',
-          'siung bawang putih',
-        ],
-        'category': 'Pantry',
-        'storageType': 'Dry',
-        'shelfLifeDays': 90,
-        'defaultUnit': 'pcs',
-        'allergenTags': [],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'shallot',
-        'name': 'Shallot',
-        'localizedNames': {'en': 'Shallot', 'id': 'Bawang Merah'},
-        'aliases': [
-          'shallot',
-          'shallots',
-          'bawang merah',
-          'siung bawang merah',
-        ],
-        'category': 'Produce',
-        'storageType': 'Fridge',
-        'shelfLifeDays': 30,
-        'defaultUnit': 'g',
-        'allergenTags': [],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'chili',
-        'name': 'Chili',
-        'localizedNames': {'en': 'Chili', 'id': 'Cabe'},
-        'aliases': [
-          'chili',
-          'chili pepper',
-          'chili peppers',
-          'cabe',
-          'cabai',
-          'lombok',
-        ],
-        'category': 'Produce',
-        'storageType': 'Fridge',
-        'shelfLifeDays': 14,
-        'defaultUnit': 'g',
-        'allergenTags': [],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'milk',
-        'name': 'Milk',
-        'localizedNames': {'en': 'Milk', 'id': 'Susu'},
-        'aliases': ['milk', 'susu', 'susu sapi', 'fresh milk'],
-        'category': 'Dairy',
-        'storageType': 'Fridge',
-        'shelfLifeDays': 10,
-        'defaultUnit': 'l',
-        'allergenTags': ['milk'],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'rice',
-        'name': 'Rice',
-        'localizedNames': {'en': 'Rice', 'id': 'Beras'},
-        'aliases': ['rice', 'beras', 'nasi', 'white rice'],
-        'category': 'Pantry',
-        'storageType': 'Dry',
-        'shelfLifeDays': 365,
-        'defaultUnit': 'kg',
-        'allergenTags': [],
-        'dietaryTags': [],
-      },
-      {
-        'id': 'flour',
-        'name': 'Flour',
-        'localizedNames': {'en': 'Flour', 'id': 'Tepung'},
-        'aliases': ['flour', 'tepung', 'tepung terigu', 'wheat flour'],
-        'category': 'Pantry',
-        'storageType': 'Dry',
-        'shelfLifeDays': 365,
-        'defaultUnit': 'kg',
-        'allergenTags': [],
-        'dietaryTags': [],
-      },
-    ];
-
-    final batch = _firestore.batch();
-    for (final staple in defaultStaples) {
-      final docRef = ingredientsRef.doc(staple['id'] as String);
-      batch.set(docRef, Map<String, dynamic>.from(staple)..remove('id'));
-    }
-
-    await batch.commit();
+    return;
   }
 }
 

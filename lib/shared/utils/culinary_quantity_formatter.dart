@@ -25,6 +25,7 @@ class CulinaryQuantityFormatter {
     required String unit,
     required bool isMetric,
     required String region,
+    String? languageCode,
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
   }) {
     final cleanName = _titleCaseIngredient(
@@ -35,7 +36,8 @@ class CulinaryQuantityFormatter {
     final fallbackName = cleanName.isEmpty ? displayName : cleanName;
 
     if (_isAsNeeded(quantity, unit, name)) {
-      return '$fallbackName ${asNeededLabel(region)}'.trim();
+      return '$fallbackName ${asNeededLabel(region, languageCode: languageCode)}'
+          .trim();
     }
 
     final amount = displayAmount(
@@ -43,6 +45,7 @@ class CulinaryQuantityFormatter {
       unit: unit,
       isMetric: isMetric,
       region: region,
+      languageCode: languageCode,
       style: style,
     );
 
@@ -54,6 +57,7 @@ class CulinaryQuantityFormatter {
     required String quantity,
     required bool isMetric,
     required String region,
+    String? languageCode,
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
   }) {
     final parsed = UnitConverter.parseSmart(quantity);
@@ -65,6 +69,7 @@ class CulinaryQuantityFormatter {
       unit: parsed.unit,
       isMetric: isMetric,
       region: region,
+      languageCode: languageCode,
       style: style,
     );
   }
@@ -74,13 +79,24 @@ class CulinaryQuantityFormatter {
     required String unit,
     required bool isMetric,
     required String region,
+    String? languageCode,
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
   }) {
-    if (_isAsNeeded(quantity, unit, '')) return asNeededLabel(region);
+    if (_isAsNeeded(quantity, unit, '')) {
+      return asNeededLabel(region, languageCode: languageCode);
+    }
     if (quantity <= 0) return '';
 
-    final converted = UnitConverter.convertForUser(quantity, unit, isMetric);
-    final displayUnit = displayUnitForRegion(converted.unit, region);
+    final converted = UnitConverter.convertForUser(
+      quantity,
+      unit,
+      _metricNormForRegion(region, fallback: isMetric),
+    );
+    final displayUnit = displayUnitForRegion(
+      converted.unit,
+      region,
+      languageCode: languageCode,
+    );
     final displayQuantity = formatNumber(converted.quantity, style: style);
     if (displayQuantity.isEmpty) return '';
     return '$displayQuantity $displayUnit'.trim();
@@ -97,38 +113,122 @@ class CulinaryQuantityFormatter {
     return _formatFraction(value);
   }
 
-  static String asNeededLabel(String region) {
-    return region.toLowerCase().contains('indonesia')
-        ? 'secukupnya'
-        : 'to taste';
+  static String asNeededLabel(String region, {String? languageCode}) {
+    final language = _displayLanguage(region, languageCode);
+    return language == 'id' ? 'secukupnya' : 'to taste';
   }
 
-  static String displayUnitForRegion(String unit, String region) {
+  static String displayUnitForRegion(
+    String unit,
+    String region, {
+    String? languageCode,
+  }) {
     final u = unit.trim();
     final lower = u.toLowerCase();
-    final isIndonesia = region.toLowerCase().contains('indonesia');
-    if (!isIndonesia) return u;
+    final language = _displayLanguage(region, languageCode);
+    if (language == 'id') {
+      return switch (lower) {
+        'tbsp' => 'sdm',
+        'tablespoon' => 'sdm',
+        'tablespoons' => 'sdm',
+        'tsp' => 'sdt',
+        'teaspoon' => 'sdt',
+        'teaspoons' => 'sdt',
+        'clove' => 'siung',
+        'cloves' => 'siung',
+        'pcs' => 'buah',
+        'piece' => 'buah',
+        'pieces' => 'buah',
+        'bunch' => 'ikat',
+        'bunches' => 'ikat',
+        'pack' => 'bungkus',
+        'packs' => 'bungkus',
+        'bag' => 'bungkus',
+        'bags' => 'bungkus',
+        'sack' => 'karung',
+        'sacks' => 'karung',
+        'carton' => 'karton',
+        'cartons' => 'karton',
+        'box' => 'kotak',
+        'boxes' => 'kotak',
+        'bulb' => 'bonggol',
+        'bulbs' => 'bonggol',
+        'head' => 'bonggol',
+        'heads' => 'bonggol',
+        'dozen' => 'lusin',
+        'bottle' => 'botol',
+        'bottles' => 'botol',
+        'can' => 'kaleng',
+        'cans' => 'kaleng',
+        'jar' => 'toples',
+        'jars' => 'toples',
+        _ => u,
+      };
+    }
 
     return switch (lower) {
-      'tbsp' => 'sdm',
-      'tsp' => 'sdt',
-      'clove' => 'siung',
-      'pcs' => 'buah',
-      'piece' => 'buah',
-      'pieces' => 'buah',
-      'bunch' => 'ikat',
-      'pack' => 'bungkus',
-      'bag' => 'bungkus',
-      'sack' => 'karung',
-      'carton' => 'karton',
-      'box' => 'kotak',
-      'bulb' => 'bonggol',
-      'dozen' => 'lusin',
-      'bottle' => 'botol',
-      'can' => 'kaleng',
-      'jar' => 'jar',
+      'tbsp' => 'tbsp',
+      'sdm' => 'tbsp',
+      'tablespoon' || 'tablespoons' => 'tbsp',
+      'tsp' => 'tsp',
+      'sdt' => 'tsp',
+      'teaspoon' || 'teaspoons' => 'tsp',
+      'siung' => 'clove',
+      'cloves' => 'clove',
+      'buah' || 'butir' => 'pcs',
+      'piece' || 'pieces' => 'pcs',
+      'ikat' => 'bunch',
+      'bunches' => 'bunch',
+      'bungkus' => 'pack',
+      'packs' => 'pack',
+      'karung' => 'sack',
+      'sacks' => 'sack',
+      'karton' => 'carton',
+      'cartons' => 'carton',
+      'kotak' => 'box',
+      'boxes' => 'box',
+      'bonggol' => 'bulb',
+      'bulbs' => 'bulb',
+      'heads' => 'head',
+      'lusin' => 'dozen',
+      'botol' => 'bottle',
+      'bottles' => 'bottle',
+      'kaleng' => 'can',
+      'cans' => 'can',
+      'toples' => 'jar',
+      'jars' => 'jar',
+      'cubit' => 'pinch',
+      'genggam' => 'handful',
       _ => u,
     };
+  }
+
+  static String _displayLanguage(String region, String? languageCode) {
+    final code = languageCode?.trim().toLowerCase();
+    if (code != null && code.isNotEmpty) {
+      return code.startsWith('id') ? 'id' : 'en';
+    }
+    return region.toLowerCase().contains('indonesia') ? 'id' : 'en';
+  }
+
+  static bool _metricNormForRegion(String region, {required bool fallback}) {
+    final normalized = region.trim().toLowerCase();
+    if (normalized.isEmpty) return fallback;
+    if (normalized.contains('indonesia') ||
+        normalized.contains('india') ||
+        normalized.contains('japan') ||
+        normalized.contains('europe') ||
+        normalized.contains('uk') ||
+        normalized.contains('united kingdom') ||
+        normalized.contains('mexico')) {
+      return true;
+    }
+    if (normalized.contains('united states') ||
+        normalized == 'usa' ||
+        normalized == 'us') {
+      return false;
+    }
+    return fallback;
   }
 
   static bool _isAsNeeded(double quantity, String unit, String text) {

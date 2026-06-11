@@ -100,7 +100,7 @@ class AiCreditPolicy {
     AiCreditAction.recipeVideoImport: 3,
     AiCreditAction.receiptOcr: 1,
     AiCreditAction.recipeAdaptation: 1,
-    AiCreditAction.recipeTranslation: 1,
+    AiCreditAction.recipeTranslation: 0,
     AiCreditAction.recipePriceEstimate: 1,
     AiCreditAction.pantryMealSuggestion: 1,
   };

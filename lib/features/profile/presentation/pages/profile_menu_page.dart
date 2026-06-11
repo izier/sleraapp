@@ -3,16 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/theme/app_theme_extension.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../widgets/account_insights_cards.dart';
+import 'settings_detail_pages.dart';
 
 class ProfileMenuPage extends ConsumerWidget {
   const ProfileMenuPage({super.key});
@@ -21,11 +19,7 @@ class ProfileMenuPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
-    final notifier = ref.read(authStateProvider.notifier);
-    final locale = ref.watch(localeProvider);
-    final themeMode = ref.watch(themeModeProvider);
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
 
     return Scaffold(
       body: CustomScrollView(
@@ -52,236 +46,95 @@ class ProfileMenuPage extends ConsumerWidget {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                Material(
-                  color: appTheme.cardColor,
-                  borderRadius: AppRadius.cardRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: UserAvatar(url: user?.avatarUrl, radius: 24),
-                    title: Text(
-                      (user?.displayName != null &&
-                              user!.displayName.isNotEmpty)
-                          ? user.displayName
-                          : (user?.username ?? t.notAuthenticated),
-                    ),
-                    subtitle: Text(t.profile),
-                  ),
-                ),
+                _ProfileSummaryCard(user: user),
                 const SizedBox(height: AppSpacing.md),
-                const AiCreditMeterCard(),
-                const SizedBox(height: AppSpacing.md),
-                const RewardSummaryCard(),
-                const SizedBox(height: AppSpacing.md),
-                Material(
-                  color: appTheme.cardColor,
-                  borderRadius: AppRadius.cardRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const Icon(CupertinoIcons.pencil),
-                    title: Text(t.editProfile),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 18,
-                    ),
-                    onTap: user == null
-                        ? null
-                        : () => context.push(RouteNames.editProfile),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Material(
-                  color: appTheme.cardColor,
-                  borderRadius: AppRadius.cardRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const Icon(CupertinoIcons.house),
-                    title: Text(t.householdSettings),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 18,
-                    ),
-                    onTap: user == null
-                        ? null
-                        : () => context.push(RouteNames.householdSettings),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Material(
-                  color: appTheme.cardColor,
-                  borderRadius: AppRadius.cardRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const Icon(CupertinoIcons.slider_horizontal_3),
-                    title: Text(t.personalization),
-                    subtitle: Text(t.personalizationSubtitle),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 18,
-                    ),
-                    onTap: user == null
-                        ? null
-                        : () => context.push(
-                            '${RouteNames.personalization}?source=settings',
-                          ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _SettingsSection(
-                  title: t.language,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CompactSettingCard(
+                        icon: CupertinoIcons.sparkles,
+                        title: t.aiCreditMeterTitle,
+                        value: user == null
+                            ? t.notAuthenticated
+                            : settingsTierLabel(t, user.subscriptionTier),
+                        onTap: () => context.push(RouteNames.aiCreditsSettings),
                       ),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<Locale>(
-                        value: locale,
-                        isExpanded: true,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        dropdownColor: theme.colorScheme.surface,
-                        icon: const Icon(CupertinoIcons.chevron_down, size: 16),
-                        onChanged: (value) {
-                          if (value == null) return;
-                          ref
-                              .read(appSettingsProvider.notifier)
-                              .setLocale(value);
-                        },
-                        items: [
-                          DropdownMenuItem(
-                            value: const Locale('en'),
-                            child: Row(
-                              children: [
-                                const Text(
-                                  '🇺🇸',
-                                  style: TextStyle(fontSize: 18),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  t.english,
-                                  style: AppTypography.subheadline,
-                                ),
-                              ],
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: const Locale('id'),
-                            child: Row(
-                              children: [
-                                const Text(
-                                  '🇮🇩',
-                                  style: TextStyle(fontSize: 18),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  t.indonesian,
-                                  style: AppTypography.subheadline,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: _CompactSettingCard(
+                        icon: CupertinoIcons.gift,
+                        title: t.rewardsTitle,
+                        value: user == null ? '-' : '${user.points}',
+                        onTap: () =>
+                            context.push(RouteNames.bumbuPointsSettings),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SettingsSurface(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.person_crop_circle,
+                        title: t.accountSettingsTitle,
+                        subtitle: user?.email,
+                        enabled: user != null,
+                        onTap: () => context.push(RouteNames.accountSettings),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.house,
+                        title: t.householdSettings,
+                        subtitle: user?.currentHouseholdId == null
+                            ? t.householdNoHousehold
+                            : t.settingsSharedKitchen,
+                        enabled: user != null,
+                        onTap: () => context.push(RouteNames.householdSettings),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.slider_horizontal_3,
+                        title: t.preferencesSettingsTitle,
+                        subtitle: t.personalizationSubtitle,
+                        enabled: user != null,
+                        onTap: () =>
+                            context.push(RouteNames.preferencesSettings),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                _SettingsSection(
-                  title: t.theme,
-                  child: CupertinoSlidingSegmentedControl<ThemeMode>(
-                    groupValue: themeMode,
-                    children: {
-                      ThemeMode.system: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(t.systemTheme),
+                SettingsSurface(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.bell,
+                        title: t.notifications,
+                        subtitle: t.settingsNotificationSubtitle,
+                        onTap: () =>
+                            context.push(RouteNames.notificationSettings),
                       ),
-                      ThemeMode.light: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(t.lightTheme),
+                      const Divider(height: 1, indent: 56),
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.lock_shield,
+                        title: t.privacySafetySettingsTitle,
+                        subtitle: t.settingsPrivacySubtitle,
+                        onTap: () =>
+                            context.push(RouteNames.privacySafetySettings),
                       ),
-                      ThemeMode.dark: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(t.darkTheme),
+                      const Divider(height: 1, indent: 56),
+                      SettingsNavigationTile(
+                        icon: CupertinoIcons.creditcard,
+                        title: t.billingPlansSettingsTitle,
+                        subtitle: t.settingsBillingSubtitle,
+                        onTap: () =>
+                            context.push(RouteNames.billingPlansSettings),
                       ),
-                    },
-                    onValueChanged: (value) {
-                      if (value == null) return;
-                      ref
-                          .read(appSettingsProvider.notifier)
-                          .setThemeMode(value);
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    await notifier.logout();
-                    if (context.mounted) context.go('/');
-                  },
-                  icon: const Icon(CupertinoIcons.square_arrow_right),
-                  label: Text(t.logout),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                const Divider(),
-                const SizedBox(height: AppSpacing.md),
-                TextButton.icon(
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: Text(t.deleteAccount),
-                        content: Text(t.deleteAccountConfirmation),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: Text(t.cancel),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            style: TextButton.styleFrom(
-                              foregroundColor: theme.colorScheme.error,
-                            ),
-                            child: Text(t.delete),
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (confirmed != true) return;
-                    if (!context.mounted) return;
-
-                    try {
-                      await notifier.deleteAccount();
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.deleteAccountSuccess)),
-                        );
-                        context.go('/');
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.errorSomethingWentWrong)),
-                        );
-                      }
-                    }
-                  },
-                  icon: Icon(
-                    CupertinoIcons.person_badge_minus,
-                    color: theme.colorScheme.error,
-                  ),
-                  label: Text(
-                    t.deleteAccount,
-                    style: TextStyle(color: theme.colorScheme.error),
+                    ],
                   ),
                 ),
               ]),
@@ -293,36 +146,116 @@ class ProfileMenuPage extends ConsumerWidget {
   }
 }
 
-class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({required this.title, required this.child});
+class _ProfileSummaryCard extends StatelessWidget {
+  const _ProfileSummaryCard({required this.user});
+
+  final AppUser? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return SettingsSurface(
+      child: Row(
+        children: [
+          UserAvatar(url: user?.avatarUrl, radius: 28),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _displayName(t, user),
+                  style: AppTypography.headline.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  user?.username.isNotEmpty == true
+                      ? '@${user!.username}'
+                      : t.profile,
+                  style: AppTypography.footnote.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: t.editProfile,
+            onPressed: user == null
+                ? null
+                : () => context.push(RouteNames.editProfile),
+            icon: const Icon(CupertinoIcons.pencil),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactSettingCard extends StatelessWidget {
+  const _CompactSettingCard({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
   final String title;
-  final Widget child;
+  final String value;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.cardRadius,
-        color: appTheme.cardColor,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.titleSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Center(child: child),
-          ],
+    return SettingsSurface(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: theme.colorScheme.primary),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                title,
+                style: AppTypography.caption1.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                value,
+                style: AppTypography.headline.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+String _displayName(AppLocalizations t, AppUser? user) {
+  if (user == null) return t.notAuthenticated;
+  if (user.displayName.trim().isNotEmpty) return user.displayName.trim();
+  if (user.username.trim().isNotEmpty) return user.username.trim();
+  return user.email;
 }

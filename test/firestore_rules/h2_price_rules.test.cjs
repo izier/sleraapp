@@ -156,6 +156,34 @@ describe('H2 Firestore price and history rules', function () {
     );
   });
 
+  it('allows read-only public parser generated recipe sidecars', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(
+        doc(db, `recipe_generated_price_sidecars/${sidecarId()}`),
+        recipeCostSidecar({userId: 'parser_import'}),
+      );
+    });
+
+    await assertSucceeds(
+      getDoc(doc(anon(), `recipe_generated_price_sidecars/${sidecarId()}`)),
+    );
+    await assertSucceeds(
+      getDoc(
+        doc(authed('alice'), `recipe_generated_price_sidecars/${sidecarId()}`),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(authed('alice'), 'recipe_generated_price_sidecars/client_sidecar'),
+        recipeCostSidecar({
+          id: 'client_sidecar',
+          userId: 'parser_import',
+        }),
+      ),
+    );
+  });
+
   it('rejects malformed recipe cost sidecars', async () => {
     const aliceDb = authed('alice');
     await assertFails(

@@ -122,6 +122,8 @@ class IngredientCostResolver {
     required String unit,
     required RegionalPriceIndex index,
   }) {
+    if (index.generated) return null;
+
     final source = _indexSource(index);
     return fromPricedQuantity(
       itemId: itemId,

@@ -115,6 +115,40 @@ void main() {
       );
     });
 
+    test('preserves JSON-LD HowToStep image evidence', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://example.com/recipes/lamb-stew',
+        '''
+        <script type="application/ld+json">
+          {
+            "@context": "https://schema.org",
+            "@type": "Recipe",
+            "name": "Lamb Stew",
+            "recipeIngredient": ["500 g lamb"],
+            "recipeInstructions": [
+              {
+                "@type": "HowToStep",
+                "text": "Brown the lamb.",
+                "image": {
+                  "url": "https://cdn.example.com/lamb-step-1600.jpg"
+                }
+              }
+            ]
+          }
+        </script>
+        ''',
+      );
+
+      final instructions =
+          extraction!.recipeJson!['recipeInstructions'] as List;
+      expect(instructions.single, isA<Map>());
+      expect(
+        (instructions.single as Map)['image'],
+        'https://cdn.example.com/lamb-step-1600.jpg',
+      );
+    });
+
     test('extracts recipe data from microdata markup', () {
       final extractor = WebRecipeExtractor(Dio());
       final extraction = extractor.extractFromHtml(
@@ -167,6 +201,85 @@ void main() {
       expect(
         extraction.recipeJson!['recipeInstructions'],
         contains('Season the chicken.'),
+      );
+    });
+
+    test('prefers the highest resolution image candidate from srcset', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://example.com/recipes/soto',
+        '''
+        <article>
+          <h1>Soto</h1>
+          <h2>Ingredients</h2>
+          <p>Chicken</p>
+          <h2>Directions</h2>
+          <p>Simmer the broth.</p>
+          <img
+            src="/images/soto-320.jpg"
+            srcset="/images/soto-320.jpg 320w, /images/soto-1200.jpg 1200w"
+            alt="Soto step">
+        </article>
+        ''',
+      );
+
+      expect(extraction!.pageImages, isNotEmpty);
+      expect(
+        extraction.pageImages!.first['src'],
+        'https://example.com/images/soto-1200.jpg',
+      );
+    });
+
+    test('prefers full-size data image over thumbnail src', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://example.com/recipes/lamb',
+        '''
+        <article>
+          <h1>Lamb Curry</h1>
+          <h2>Ingredients</h2>
+          <p>Lamb shoulder</p>
+          <h2>Directions</h2>
+          <p>Brown the lamb.</p>
+          <img
+            src="/uploads/lamb-150x150.jpg"
+            data-large-file="/uploads/lamb-1600x1200.jpg"
+            alt="Browned lamb">
+        </article>
+        ''',
+      );
+
+      expect(extraction!.pageImages, isNotEmpty);
+      expect(
+        extraction.pageImages!.first['src'],
+        'https://example.com/uploads/lamb-1600x1200.jpg',
+      );
+    });
+
+    test('extracts high resolution picture source candidates', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://example.com/recipes/rendang',
+        '''
+        <article>
+          <h1>Rendang</h1>
+          <h2>Ingredients</h2>
+          <p>Beef</p>
+          <h2>Directions</h2>
+          <p>Simmer.</p>
+          <picture>
+            <source
+              srcset="/images/rendang-480.webp 480w, /images/rendang-1800.webp 1800w">
+            <img src="/images/rendang-thumb.jpg" alt="Rendang step">
+          </picture>
+        </article>
+        ''',
+      );
+
+      expect(extraction!.pageImages, isNotEmpty);
+      expect(
+        extraction.pageImages!.first['src'],
+        'https://example.com/images/rendang-1800.webp',
       );
     });
   });

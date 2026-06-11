@@ -19,6 +19,79 @@ class PantryRecommendationProfile {
   final String currency;
 }
 
+class PantryRecommendationCopy {
+  const PantryRecommendationCopy({
+    this.pantryMatch = 'Pantry match',
+    this.readyFromPantry = 'Ready from pantry.',
+    this.confirmPantryMatches = 'Some pantry matches need confirmation.',
+    this.hiddenForVegan = 'Hidden for vegan preference',
+    this.hiddenForVegetarian = 'Hidden for vegetarian preference',
+    this.andWord = 'and',
+    this.moreWord = 'more',
+    this.confidenceWarning = _defaultConfidenceWarning,
+    this.budgetWarning = _defaultBudgetWarning,
+    this.usesSoon = _defaultUsesSoon,
+    this.needsIngredients = _defaultNeedsIngredients,
+    this.missingCost = _defaultMissingCost,
+    this.matchesIngredients = _defaultMatchesIngredients,
+    this.containsAllergy = _defaultContainsAllergy,
+    this.conflictsWithFoodRule = _defaultConflictsWithFoodRule,
+  });
+
+  final String pantryMatch;
+  final String readyFromPantry;
+  final String confirmPantryMatches;
+  final String hiddenForVegan;
+  final String hiddenForVegetarian;
+  final String andWord;
+  final String moreWord;
+  final String Function(String name, int confidencePercent) confidenceWarning;
+  final String Function(String currency) budgetWarning;
+  final String Function(String ingredients) usesSoon;
+  final String Function(int count) needsIngredients;
+  final String Function(String currency, int amount) missingCost;
+  final String Function(int count) matchesIngredients;
+  final String Function(String allergy) containsAllergy;
+  final String Function(String prohibition) conflictsWithFoodRule;
+
+  String joinShort(List<String> values) {
+    if (values.length <= 2) return values.join(' $andWord ');
+    return '${values.take(2).join(', ')} $andWord ${values.length - 2} $moreWord';
+  }
+
+  static String _defaultConfidenceWarning(String name, int confidencePercent) {
+    return 'Check $name; pantry confidence is $confidencePercent%.';
+  }
+
+  static String _defaultBudgetWarning(String currency) {
+    return 'Missing ingredients may exceed the $currency budget target.';
+  }
+
+  static String _defaultUsesSoon(String ingredients) {
+    return 'Uses $ingredients, which should be cooked soon.';
+  }
+
+  static String _defaultNeedsIngredients(int count) {
+    return 'Needs $count ingredient(s) before cooking.';
+  }
+
+  static String _defaultMissingCost(String currency, int amount) {
+    return 'Missing ingredients are estimated at $currency $amount.';
+  }
+
+  static String _defaultMatchesIngredients(int count) {
+    return 'Matches $count pantry ingredient(s).';
+  }
+
+  static String _defaultContainsAllergy(String allergy) {
+    return 'Contains allergy: $allergy';
+  }
+
+  static String _defaultConflictsWithFoodRule(String prohibition) {
+    return 'Conflicts with food rule: $prohibition';
+  }
+}
+
 class PantryRecipeRecommendationResult {
   const PantryRecipeRecommendationResult({
     required this.suggestions,
@@ -75,6 +148,7 @@ class PantryRecipeRecommender {
     required List<Recipe> recipes,
     required List<PantryLine> pantryLines,
     PantryRecommendationProfile profile = const PantryRecommendationProfile(),
+    PantryRecommendationCopy copy = const PantryRecommendationCopy(),
     Map<String, double> missingIngredientCosts = const {},
     DateTime? now,
     int limit = 10,
@@ -85,7 +159,7 @@ class PantryRecipeRecommender {
     final hidden = <HiddenPantryRecipe>[];
 
     for (final recipe in recipes) {
-      final hiddenReasons = _hiddenReasons(recipe, profile);
+      final hiddenReasons = _hiddenReasons(recipe, profile, copy);
       if (hiddenReasons.isNotEmpty) {
         hidden.add(HiddenPantryRecipe(recipe: recipe, reasons: hiddenReasons));
         continue;
@@ -95,6 +169,7 @@ class PantryRecipeRecommender {
         recipe: recipe,
         pantryIndex: pantryIndex,
         profile: profile,
+        copy: copy,
         missingIngredientCosts: missingIngredientCosts,
         now: clock,
       );
@@ -117,6 +192,7 @@ class PantryRecipeRecommender {
     required Recipe recipe,
     required Map<String, List<PantryLine>> pantryIndex,
     required PantryRecommendationProfile profile,
+    required PantryRecommendationCopy copy,
     required Map<String, double> missingIngredientCosts,
     required DateTime now,
   }) {
@@ -151,7 +227,7 @@ class PantryRecipeRecommender {
       if (confidence < 0.5) {
         uncertain.add(line.displayName);
         warnings.add(
-          'Check ${line.displayName}; pantry confidence is ${(confidence * 100).round()}%.',
+          copy.confidenceWarning(line.displayName, (confidence * 100).round()),
         );
         score -= 4;
       }
@@ -173,32 +249,26 @@ class PantryRecipeRecommender {
 
     final budgetTarget = profile.budgetTarget;
     if (budgetTarget != null && missingCost > budgetTarget) {
-      warnings.add(
-        'Missing ingredients may exceed the ${profile.currency} budget target.',
-      );
+      warnings.add(copy.budgetWarning(profile.currency));
       score -= 12;
     }
 
     if (expiring.isNotEmpty) {
-      explanations.add(
-        'Uses ${_joinShort(expiring)}, which should be cooked soon.',
-      );
+      explanations.add(copy.usesSoon(copy.joinShort(expiring)));
     }
     if (missing.isEmpty && uncertain.isEmpty) {
-      explanations.add('Ready from pantry.');
+      explanations.add(copy.readyFromPantry);
     } else if (missing.isNotEmpty) {
-      explanations.add('Needs ${missing.length} ingredient(s) before cooking.');
+      explanations.add(copy.needsIngredients(missing.length));
     }
     if (uncertain.isNotEmpty) {
-      explanations.add('Some pantry matches need confirmation.');
+      explanations.add(copy.confirmPantryMatches);
     }
     if (missingCost > 0) {
-      explanations.add(
-        'Missing ingredients are estimated at ${profile.currency} ${missingCost.round()}.',
-      );
+      explanations.add(copy.missingCost(profile.currency, missingCost.round()));
     }
     if (explanations.isEmpty) {
-      explanations.add('Matches $matched pantry ingredient(s).');
+      explanations.add(copy.matchesIngredients(matched));
     }
 
     return PantryRecipeRecommendation(
@@ -256,6 +326,7 @@ class PantryRecipeRecommender {
   List<String> _hiddenReasons(
     Recipe recipe,
     PantryRecommendationProfile profile,
+    PantryRecommendationCopy copy,
   ) {
     final haystack = [
       recipe.title,
@@ -267,12 +338,12 @@ class PantryRecipeRecommender {
     final reasons = <String>[];
     for (final allergy in profile.allergies) {
       if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
-        reasons.add('Contains allergy: $allergy');
+        reasons.add(copy.containsAllergy(allergy));
       }
     }
     for (final prohibition in profile.foodProhibitions) {
       if (AllergenDictionary.matchesProhibition(prohibition, haystack)) {
-        reasons.add('Conflicts with food rule: $prohibition');
+        reasons.add(copy.conflictsWithFoodRule(prohibition));
       }
     }
 
@@ -285,13 +356,13 @@ class PantryRecipeRecommender {
             AllergenDictionary.matchesProhibition('seafood', haystack) ||
             AllergenDictionary.matchesProhibition('dairy', haystack) ||
             AllergenDictionary.matchesAllergy('egg', haystack))) {
-      reasons.add('Hidden for vegan preference');
+      reasons.add(copy.hiddenForVegan);
     }
     if (diets.contains('vegetarian') &&
         (AllergenDictionary.matchesProhibition('meat', haystack) ||
             AllergenDictionary.matchesProhibition('poultry', haystack) ||
             AllergenDictionary.matchesProhibition('seafood', haystack))) {
-      reasons.add('Hidden for vegetarian preference');
+      reasons.add(copy.hiddenForVegetarian);
     }
 
     return reasons;
@@ -330,10 +401,5 @@ class PantryRecipeRecommender {
                   normalizedIngredient.contains(entry.key),
             )
             .fold<double>(0, (sum, entry) => sum + entry.value);
-  }
-
-  String _joinShort(List<String> values) {
-    if (values.length <= 2) return values.join(' and ');
-    return '${values.take(2).join(', ')} and ${values.length - 2} more';
   }
 }

@@ -15,6 +15,10 @@ class RegionalPriceIndex {
     required this.currency,
     required this.sampleCount,
     this.confidence = 'low',
+    this.provenanceSource = '',
+    this.provenanceKind = '',
+    this.trustLevel = '',
+    this.generated = false,
     this.updatedAt,
   });
 
@@ -33,6 +37,10 @@ class RegionalPriceIndex {
       currency: data['currency']?.toString() ?? 'IDR',
       sampleCount: _int(data['sampleCount']),
       confidence: data['confidence']?.toString() ?? 'low',
+      provenanceSource: data['provenanceSource']?.toString() ?? '',
+      provenanceKind: data['provenanceKind']?.toString() ?? '',
+      trustLevel: data['trustLevel']?.toString() ?? '',
+      generated: data['generated'] == true,
       updatedAt: _dateTime(data['updatedAt']),
     );
   }
@@ -50,7 +58,15 @@ class RegionalPriceIndex {
   final String currency;
   final int sampleCount;
   final String confidence;
+  final String provenanceSource;
+  final String provenanceKind;
+  final String trustLevel;
+  final bool generated;
   final DateTime? updatedAt;
+
+  bool get fromCommunityContribution =>
+      provenanceSource == 'community_price_contribution' ||
+      provenanceKind == 'user_confirmed';
 
   static double _double(dynamic value) {
     if (value is num) return value.toDouble();

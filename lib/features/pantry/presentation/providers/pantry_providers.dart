@@ -5,6 +5,7 @@ import '../../../../infrastructure/data_sources/local/cache_ds.dart';
 import '../../../../infrastructure/data_sources/local/pantry_local_ds.dart';
 import '../../../../infrastructure/data_sources/remote/firebase/pantry_remote_ds.dart';
 import '../../../../infrastructure/repositories/pantry_repository_impl.dart';
+import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/pantry_line.dart';
 import '../../domain/repositories/pantry_repository.dart';
@@ -25,12 +26,14 @@ final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
   final auth = ref.watch(authStateProvider);
   return auth.when(
     data: (user) {
-      if (user == null || user.currentHouseholdId == null) {
+      if (user == null) {
         return Stream.value(const <PantryLine>[]);
       }
+      final repository = ref.watch(pantryRepositoryProvider);
       return ref
-          .watch(pantryRepositoryProvider)
-          .watchLines(user.currentHouseholdId!);
+          .watch(pantryHouseholdIdProvider(user).future)
+          .asStream()
+          .asyncExpand(repository.watchLines);
     },
     // Keep the stream pending while auth is loading so the UI shows a spinner
     loading: () => const Stream.empty(),
@@ -38,3 +41,28 @@ final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
     error: (e, st) => Stream.error(e, st),
   );
 });
+
+final pantryHouseholdIdProvider = FutureProvider.family<String, AppUser>((
+  ref,
+  user,
+) async {
+  return resolvePantryHouseholdId(user);
+});
+
+Future<String> resolvePantryHouseholdId(AppUser user) async {
+  var householdId = user.currentHouseholdId;
+  if (householdId != null && householdId.isNotEmpty) {
+    return householdId;
+  }
+
+  final doc = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.id)
+      .get();
+  householdId = doc.data()?['currentHouseholdId']?.toString();
+  if (householdId != null && householdId.isNotEmpty) {
+    return householdId;
+  }
+
+  return 'private_${user.id}';
+}

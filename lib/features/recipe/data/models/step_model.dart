@@ -7,7 +7,7 @@ class StepModel extends Step {
     required super.instruction,
     super.timers = const [],
     super.imageUrls = const [],
-    super.videoUrl,
+    super.videoUrls = const [],
     super.videoTimestamp,
   });
 
@@ -34,12 +34,22 @@ class StepModel extends Step {
       if (legacyUrl.isNotEmpty) imageUrls.add(legacyUrl);
     }
 
+    // Support migration from single videoUrl to videoUrls list
+    final List<String> videoUrls = (map['videoUrls'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList();
+
+    if (videoUrls.isEmpty && map['videoUrl'] != null) {
+      final legacyUrl = map['videoUrl'].toString();
+      if (legacyUrl.isNotEmpty) videoUrls.add(legacyUrl);
+    }
+
     return StepModel(
       index: index,
       instruction: map['instruction'] ?? '',
       timers: timers,
       imageUrls: imageUrls,
-      videoUrl: map['videoUrl']?.toString(),
+      videoUrls: videoUrls,
       videoTimestamp: map['videoTimestamp'] != null
           ? NumberUtils.safeParseInt(map['videoTimestamp'])
           : null,
@@ -52,7 +62,7 @@ class StepModel extends Step {
       'instruction': instruction,
       'timers': timers,
       'imageUrls': imageUrls,
-      'videoUrl': videoUrl,
+      'videoUrls': videoUrls,
       'videoTimestamp': videoTimestamp,
     };
   }

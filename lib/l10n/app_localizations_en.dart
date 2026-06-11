@@ -81,23 +81,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dontHaveAnAccount => 'New here? Create an account';
 
   @override
-  String get errorInvalidEmail =>
-      'That doesn\'t look like a valid email address.';
+  String get errorInvalidEmail => 'That doesn\'t look like a valid email address.';
 
   @override
   String get errorWrongPassword => 'The password you entered is incorrect.';
 
   @override
-  String get errorUserNotFound =>
-      'We couldn\'t find an account with that email or username.';
+  String get errorUserNotFound => 'We couldn\'t find an account with that email or username.';
 
   @override
-  String get errorEmailAlreadyUsed =>
-      'An account with this email already exists.';
+  String get errorEmailAlreadyUsed => 'An account with this email already exists.';
 
   @override
-  String get errorWeakPassword =>
-      'Your password should be at least 6 characters long.';
+  String get errorWeakPassword => 'Your password should be at least 6 characters long.';
 
   @override
   String get errorNetwork => 'Connection error. Please check your internet.';
@@ -109,8 +105,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPopupClosed => 'The sign-in window was closed.';
 
   @override
-  String get errorUnknown =>
-      'Something went wrong on our end. Please try again.';
+  String get errorUnknown => 'Something went wrong on our end. Please try again.';
 
   @override
   String get errorEmailEmpty => 'Please enter your email.';
@@ -119,12 +114,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPasswordEmpty => 'Please enter your password.';
 
   @override
-  String get errorInvalidCredential =>
-      'The email or password you entered is incorrect.';
+  String get errorInvalidCredential => 'The email or password you entered is incorrect.';
 
   @override
-  String get errorRequiresRecentLogin =>
-      'This operation is sensitive and requires recent authentication. Please log in again to delete your account.';
+  String get errorRequiresRecentLogin => 'This operation is sensitive and requires recent authentication. Please log in again to delete your account.';
 
   @override
   String get recipeTitle => 'Recipe Title';
@@ -145,14 +138,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteRecipe => 'Delete recipe';
 
   @override
-  String get deleteRecipeConfirmation =>
-      'Are you sure you want to delete this recipe?';
+  String get deleteRecipeConfirmation => 'Are you sure you want to delete this recipe?';
 
   @override
   String get delete => 'Delete';
 
   @override
   String get recipeDeleted => 'Recipe deleted';
+
+  @override
+  String inspiredBy(String recipeTitle) {
+    return 'Inspired by $recipeTitle';
+  }
 
   @override
   String get openRecipeDetail => 'Open recipe detail';
@@ -353,6 +350,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
+  String get accountSettingsTitle => 'Account';
+
+  @override
+  String get preferencesSettingsTitle => 'Preferences';
+
+  @override
+  String get privacySafetySettingsTitle => 'Privacy & safety';
+
+  @override
+  String get billingPlansSettingsTitle => 'Billing & plans';
+
+  @override
+  String get settingsSharedKitchen => 'Shared kitchen';
+
+  @override
+  String get settingsEmailVerified => 'Verified email';
+
+  @override
+  String get settingsNotificationSubtitle => 'Inbox and future notification controls';
+
+  @override
+  String get settingsPrivacySubtitle => 'Blocked users, reports, and data boundaries';
+
+  @override
+  String get settingsBillingSubtitle => 'Plan status and billing provider state';
+
+  @override
+  String get blockedUsers => 'Blocked users';
+
+  @override
+  String get blockedUsersSubtitle => 'Manage muted and blocked community accounts.';
+
+  @override
+  String get reports => 'Reports';
+
+  @override
+  String get reportsSubtitle => 'Recipe, profile, and comment reports are reviewed by Bumbu.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get privacyPolicySubtitle => 'The release policy is maintained outside this app repo.';
+
+  @override
+  String get privacyRulesSummary => 'Your public profile, private kitchen data, and household data use separate access rules.';
+
+  @override
+  String get notificationSettingsSubtitle => 'Open your notification inbox and notification actions.';
+
+  @override
+  String get notificationSettingsFutureControls => 'Detailed pantry, cooking, social, and account notification controls can live here once push preferences are wired.';
+
+  @override
+  String get billingPlanStatus => 'Plan status';
+
+  @override
   String get language => 'Language';
 
   @override
@@ -374,15 +428,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indonesian => 'Indonesian';
 
   @override
-  String get searchLoadedRecipes =>
-      'Explore a world of flavors by searching recipes.';
+  String get searchLoadedRecipes => 'Explore a world of flavors by searching recipes.';
 
   @override
   String get noRecipesFound => 'No recipes found matching your search.';
 
   @override
-  String get tryAnotherSearchOrAddRecipe =>
-      'Try a different keyword or create your own recipe to share!';
+  String get tryAnotherSearchOrAddRecipe => 'Try a different keyword or create your own recipe to share!';
 
   @override
   String get couldNotLoadRecipes => 'We couldn\'t fetch recipes right now.';
@@ -403,15 +455,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allCaughtUp => 'You\'re all caught up on the latest!';
 
   @override
-  String get yourRecipesWillAppearHere =>
-      'Your culinary masterpieces will show up here.';
+  String get yourRecipesWillAppearHere => 'Your culinary masterpieces will show up here.';
 
   @override
   String get profileNoRecipesYetTitle => 'Ready to share your first recipe?';
 
   @override
-  String get profileNoRecipesYetBody =>
-      'You haven\'t shared any recipes yet. Start your journey by adding your first creation!';
+  String get profileNoRecipesYetBody => 'You haven\'t shared any recipes yet. Start your journey by adding your first creation!';
 
   @override
   String get loadingRecipes => 'Loading recipes';
@@ -488,15 +538,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorInvalidQuantity => 'Please enter a valid amount.';
 
   @override
-  String get errorEmptyInstruction =>
-      'Don\'t forget the instructions for this step!';
+  String get errorEmptyInstruction => 'Don\'t forget the instructions for this step!';
 
   @override
   String get errorInvalidDuration => 'How long does this step take?';
 
   @override
-  String get errorEmptyIngredients =>
-      'Your recipe needs at least one ingredient.';
+  String get errorEmptyIngredients => 'Your recipe needs at least one ingredient.';
 
   @override
   String get errorEmptySteps => 'Your recipe needs at least one step.';
@@ -514,6 +562,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get username => 'Username';
 
   @override
+  String get claimUsernameTitle => 'Choose your Bumbu username';
+
+  @override
+  String get claimUsernameSubtitle => 'This is how other cooks find and recognize you.';
+
+  @override
   String get displayName => 'Display name';
 
   @override
@@ -523,8 +577,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPasswordMismatch => 'Passwords do not match.';
 
   @override
-  String get errorUsernameMinLength =>
-      'Username must be at least 3 characters.';
+  String get errorUsernameMinLength => 'Username must be at least 3 characters.';
 
   @override
   String get errorUsernameAlreadyUsed => 'That username is already taken.';
@@ -589,47 +642,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSearchResults => 'No creators found.';
 
   @override
-  String get publicProfileNoRecipes =>
-      'This creator hasn\'t shared any recipes yet.';
+  String get publicProfileNoRecipes => 'This creator hasn\'t shared any recipes yet.';
 
   @override
-  String get publicProfileNoRecipesDetail =>
-      'Follow them to stay updated when they post their first masterpiece!';
+  String get publicProfileNoRecipesDetail => 'Follow them to stay updated when they post their first masterpiece!';
 
   @override
-  String get searchCreatorsEngage =>
-      'Discover new creators and fellow foodies.';
+  String get searchCreatorsEngage => 'Discover new creators and fellow foodies.';
 
   @override
-  String get searchRecipesEngage =>
-      'Find your next favorite meal or explore trending flavors.';
+  String get searchRecipesEngage => 'Find your next favorite meal or explore trending flavors.';
 
   @override
-  String get searchPermissionDenied =>
-      'You do not have permission to load these results. Sign in again and retry.';
+  String get searchPermissionDenied => 'You do not have permission to load these results. Sign in again and retry.';
 
   @override
-  String get searchOfflineMessage =>
-      'You appear to be offline. Check your connection and retry.';
+  String get searchOfflineMessage => 'You appear to be offline. Check your connection and retry.';
 
   @override
-  String get searchIndexPreparing =>
-      'Search is preparing its index. Try again in a moment.';
+  String get searchIndexPreparing => 'Search is preparing its index. Try again in a moment.';
 
   @override
   String get searchPartialFailureTitle => 'Some results could not load';
 
   @override
-  String get searchPartialFailureMessage =>
-      'The results already shown are safe to browse. Retry to continue loading.';
+  String get searchPartialFailureMessage => 'The results already shown are safe to browse. Retry to continue loading.';
 
   @override
-  String get addMissingToShoppingTooltip =>
-      'Add missing ingredients to shopping';
+  String get addMissingToShoppingTooltip => 'Add missing ingredients to shopping';
 
   @override
-  String get shoppingRecipeAlreadyCovered =>
-      'Nice, your pantry and shopping list already cover this recipe.';
+  String get shoppingRecipeAlreadyCovered => 'Nice, your pantry and shopping list already cover this recipe.';
 
   @override
   String shoppingRecipeIngredientsAdded(Object count) {
@@ -662,8 +705,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingEmptyTitle => 'Start a grocery run';
 
   @override
-  String get shoppingEmptyMessage =>
-      'Build your list from recipe ingredients, add items manually, or seed a simple essentials list for the next cook.';
+  String get shoppingEmptyMessage => 'Build your list from recipe ingredients, add items manually, or seed a simple essentials list for the next cook.';
 
   @override
   String get shoppingAddEssentials => 'Add essentials';
@@ -689,8 +731,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingPutAwayBought => 'Put away bought';
 
   @override
-  String get shoppingPutAwayHint =>
-      'Bought items go to your pantry only when you put them away.';
+  String get shoppingPutAwayHint => 'Bought items go to your pantry only when you put them away.';
 
   @override
   String shoppingBoughtClearedToPantry(Object count) {
@@ -820,16 +861,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryEmptyTitle => 'Stock your pantry';
 
   @override
-  String get pantryEmptyMessage =>
-      'Add ingredients you keep at home so Bumbu can track what is ready, what might be low, and what belongs on your shopping list.';
+  String get pantryEmptyMessage => 'Add ingredients you keep at home so Bumbu can track what is ready, what might be low, and what belongs on your shopping list.';
 
   @override
-  String get pantryEmptyInStock =>
-      'Add something above to track what you have on hand.';
+  String get pantryEmptyInStock => 'Add something above to track what you have on hand.';
 
   @override
-  String get pantryEmptyUncertain =>
-      'When we are less sure, items will show up here.';
+  String get pantryEmptyUncertain => 'When we are less sure, items will show up here.';
 
   @override
   String get pantryEmptyOut => 'Items you are out of will appear here.';
@@ -857,6 +895,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookingResumeTimers => 'Resume timers';
+
+  @override
+  String get voiceControlPermissionDenied => 'Mic blocked. Tap to allow in Settings.';
+
+  @override
+  String get voiceControlInitializing => 'Preparing voice control...';
+
+  @override
+  String get voiceControlListening => 'Listening for kitchen commands';
+
+  @override
+  String get voiceControlTapToResume => 'Voice paused. Tap to resume.';
+
+  @override
+  String get voiceItemTitle => 'Add by voice';
+
+  @override
+  String get voiceItemListening => 'Listening for an item...';
+
+  @override
+  String get voiceItemTapToStart => 'Tap the mic and say one pantry or shopping item.';
+
+  @override
+  String get voiceItemTranscriptLabel => 'Heard';
+
+  @override
+  String get voiceItemEmptyTranscript => 'Say something like \"add two eggs\" or \"500 grams chicken\".';
+
+  @override
+  String get voiceItemReview => 'Review item';
+
+  @override
+  String get voiceItemTryAgain => 'Try again';
+
+  @override
+  String get voiceItemPermissionDenied => 'Microphone is blocked. Enable it in Settings to add items by voice.';
+
+  @override
+  String get voiceItemUnavailable => 'Voice recognition is not available right now.';
+
+  @override
+  String voiceItemExample(Object example) {
+    return 'Example: $example';
+  }
+
+  @override
+  String voiceItemAddCount(Object count) {
+    return 'Add $count';
+  }
 
   @override
   String get confirm => 'Confirm';
@@ -904,8 +991,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get zeroSpend => 'Zero Spend';
 
   @override
-  String get pantryOnlyDescription =>
-      'Show recipes you can cook with what you already have';
+  String get pantryOnlyDescription => 'Show recipes you can cook with what you already have';
 
   @override
   String get filterReadyToCook => 'Ready to Cook';
@@ -998,6 +1084,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plan => 'Plan';
 
   @override
+  String get calendar => 'Calendar';
+
+  @override
   String get history => 'History';
 
   @override
@@ -1059,15 +1148,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noPlansYet => 'No plans yet';
 
   @override
-  String get noPlansYetMessage =>
-      'Plan recipes you want to cook soon and Bumbu will keep them organized by active cooking, ASAP, and planned meals.';
+  String get noPlansYetMessage => 'Plan recipes you want to cook soon and Bumbu will keep them organized by active cooking, ASAP, and planned meals.';
 
   @override
   String get noHistoryYet => 'No history yet';
 
   @override
-  String get noHistoryYetMessage =>
-      'Completed shopping trips and cooking sessions will appear here, so you can revisit what you bought or cooked before.';
+  String get noHistoryYetMessage => 'Completed shopping trips and cooking sessions will appear here, so you can revisit what you bought or cooked before.';
 
   @override
   String get customServings => 'Custom...';
@@ -1157,8 +1244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noFollowingYet => 'No following yet';
 
   @override
-  String get userHasNoFollowers =>
-      'This user hasn\'t been followed by anyone yet.';
+  String get userHasNoFollowers => 'This user hasn\'t been followed by anyone yet.';
 
   @override
   String get userFollowsNoOne => 'This user hasn\'t followed anyone yet.';
@@ -1191,14 +1277,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cookingFinished => 'Cooking finished! Recipe moved to history.';
 
   @override
+  String get leftoversSaveTitle => 'Save leftovers?';
+
+  @override
+  String get leftoversSaveMessage => 'Add leftovers to pantry with a 2-day fridge reminder.';
+
+  @override
+  String get leftoversNone => 'No leftovers';
+
+  @override
+  String get leftoversSaveFailed => 'Could not save leftovers. Add them from Pantry when you are ready.';
+
+  @override
   String get tapToView => 'Tap to view';
+
+  @override
+  String get listAnd => 'and';
+
+  @override
+  String get listMore => 'more';
+
+  @override
+  String get pantryRecommendationMatch => 'Pantry match';
+
+  @override
+  String get pantryRecommendationReady => 'Ready from pantry.';
+
+  @override
+  String get pantryRecommendationConfirmMatches => 'Some pantry matches need confirmation.';
+
+  @override
+  String get pantryRecommendationHiddenVegan => 'Hidden for vegan preference';
+
+  @override
+  String get pantryRecommendationHiddenVegetarian => 'Hidden for vegetarian preference';
+
+  @override
+  String pantryRecommendationConfidenceWarning(Object confidencePercent, Object name) {
+    return 'Check $name; pantry confidence is $confidencePercent%.';
+  }
+
+  @override
+  String pantryRecommendationBudgetWarning(Object currency) {
+    return 'Missing ingredients may exceed the $currency budget target.';
+  }
+
+  @override
+  String pantryRecommendationUsesSoon(Object ingredients) {
+    return 'Uses $ingredients, which should be cooked soon.';
+  }
+
+  @override
+  String pantryRecommendationNeedsIngredients(Object count) {
+    return 'Needs $count ingredient(s) before cooking.';
+  }
+
+  @override
+  String pantryRecommendationMissingCost(Object amount, Object currency) {
+    return 'Missing ingredients are estimated at $currency $amount.';
+  }
+
+  @override
+  String pantryRecommendationMatchesIngredients(Object count) {
+    return 'Matches $count pantry ingredient(s).';
+  }
+
+  @override
+  String pantryRecommendationContainsAllergy(Object allergy) {
+    return 'Contains allergy: $allergy';
+  }
+
+  @override
+  String pantryRecommendationConflictsFoodRule(Object prohibition) {
+    return 'Conflicts with food rule: $prohibition';
+  }
 
   @override
   String get cookingDeductionTitle => 'Confirm Ingredients Used';
 
   @override
-  String get cookingDeductionMessage =>
-      'Adjust what you actually used to keep your pantry accurate.';
+  String get cookingDeductionMessage => 'Adjust what you actually used to keep your pantry accurate.';
 
   @override
   String get cookingDeductionUsed => 'Used';
@@ -1213,12 +1371,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryChangesRestored => 'Pantry changes restored.';
 
   @override
-  String get pantryUpdateConflict =>
-      'This pantry item changed on another device. Review the latest stock and try again.';
+  String get pantryUpdateConflict => 'This pantry item changed on another device. Review the latest stock and try again.';
 
   @override
-  String get shoppingUpdateConflict =>
-      'Your shopping list changed on another device. Review the latest list and try again.';
+  String get shoppingUpdateConflict => 'Your shopping list changed on another device. Review the latest list and try again.';
 
   @override
   String get groupByRecipe => 'Group by recipe';
@@ -1247,8 +1403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationSkip => 'Skip';
 
   @override
-  String get personalizationIntro =>
-      'Tell BUMBU what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
+  String get personalizationIntro => 'Tell BUMBU what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
 
   @override
   String get personalizationEatingStyle => 'Eating style';
@@ -1311,15 +1466,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationRegionTitle => 'Where do you live?';
 
   @override
-  String get personalizationRegionSubtitle =>
-      'This auto-sets your currency, unit system, and local staples.';
+  String get personalizationRegionSubtitle => 'This auto-sets your currency, unit system, and local staples.';
 
   @override
   String get quantityDisplayTitle => 'How should BUMBU show quantities?';
 
   @override
-  String get quantityDisplaySubtitle =>
-      'Choose the style that feels easiest while cooking.';
+  String get quantityDisplaySubtitle => 'Choose the style that feels easiest while cooking.';
 
   @override
   String get quantityDisplayFraction => 'Fractions (1 1/2 cups)';
@@ -1361,8 +1514,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get householdSizeTitle => 'Household size';
 
   @override
-  String get householdSizeSubtitle =>
-      'Bumbu uses this to auto-scale recipe portions.';
+  String get householdSizeSubtitle => 'Bumbu uses this to auto-scale recipe portions.';
 
   @override
   String get personSingular => 'Person';
@@ -1374,8 +1526,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hardwareTitle => 'Kitchen hardware';
 
   @override
-  String get hardwareSubtitle =>
-      'Recipes requiring missing gear will be deprioritized or adapted.';
+  String get hardwareSubtitle => 'Recipes requiring missing gear will be deprioritized or adapted.';
 
   @override
   String get hardwareCustomHint => 'Add custom hardware';
@@ -1399,7 +1550,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prohibitions => 'Prohibitions';
 
   @override
+  String get prohibitionsSubtitle => 'Which ingredients should Bumbu avoid for you?';
+
+  @override
   String get allergies => 'Allergies';
+
+  @override
+  String get allergiesSubtitle => 'Which allergies should Bumbu watch for?';
 
   @override
   String get prohibitionCustomHint => 'Add other prohibition';
@@ -1411,14 +1568,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cuisineGoalsTitle => 'Flavors and goals';
 
   @override
-  String get cuisineGoalsSubtitle =>
-      'Tell us what you love and what you want to achieve.';
+  String get cuisineGoalsSubtitle => 'Tell us what you love and what you want to achieve.';
 
   @override
   String get favoriteCuisines => 'Favorite cuisines';
 
   @override
+  String get favoriteCuisinesSubtitle => 'Which cuisines should shape your recommendations?';
+
+  @override
   String get primaryGoals => 'Primary goals';
+
+  @override
+  String get primaryGoalsSubtitle => 'What do you want Bumbu to help with most?';
 
   @override
   String get cuisineCustomHint => 'Add other cuisine';
@@ -1452,12 +1614,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resendVerificationEmail => 'Resend verification email';
 
   @override
-  String get authLoginSubtitle =>
-      'Enter your details and get back to your kitchen.';
+  String get authLoginSubtitle => 'Enter your details and get back to your kitchen.';
 
   @override
-  String get authRegisterSubtitle =>
-      'Create your Bumbu profile and start cooking with AI.';
+  String get authRegisterSubtitle => 'Create your Bumbu profile and start cooking with AI.';
 
   @override
   String get planOptionsTitle => 'Available plans';
@@ -1504,19 +1664,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importToCommunity => 'Import to Bumbu Community';
 
   @override
-  String get errorRecipeEvidenceMissing =>
-      'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.';
+  String get errorRecipeEvidenceMissing => 'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.';
 
   @override
-  String get errorLinkUnavailable =>
-      'This recipe link is not supported yet. Try another recipe URL.';
+  String get errorLinkUnavailable => 'This recipe link is not supported yet. Try another recipe URL.';
 
   @override
   String get errorRecipeUrlRequired => 'Paste only one recipe URL to import.';
 
   @override
-  String get errorNoRecipeContent =>
-      'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.';
+  String get errorNoRecipeContent => 'No recipe content found at this link. Make sure it points to a recipe with ingredients and steps.';
 
   @override
   String get recipeImported => 'Recipe imported to community collection';
@@ -1531,16 +1688,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openRecipe => 'Open recipe';
 
   @override
-  String get recipeImportHint =>
-      'BUMBU checks existing source links first, then parses supported recipe pages in the background.';
+  String get recipeImportHint => 'BUMBU checks existing source links first, then parses supported recipe pages in the background.';
 
   @override
-  String get checkingExistingRecipe =>
-      'Checking whether this recipe is already in BUMBU...';
+  String get checkingExistingRecipe => 'Checking whether this recipe is already in BUMBU...';
 
   @override
-  String get parsingInBackground =>
-      'Parsing in the background. You can minimize this and keep using BUMBU.';
+  String get parsingInBackground => 'Parsing in the background. You can minimize this and keep using BUMBU.';
 
   @override
   String get existingRecipeFound => 'This source was already imported';
@@ -1549,11 +1703,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeImportPriceCoverageTitle => 'Ingredient price preview';
 
   @override
-  String recipeImportPriceCoverageSummary(
-    Object count,
-    Object total,
-    Object amount,
-  ) {
+  String recipeImportPriceCoverageSummary(Object amount, Object count, Object total) {
     return '$count of $total ingredients estimated. Priced subtotal: $amount';
   }
 
@@ -1950,8 +2100,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pantryPersonalizedStaple => 'Your kitchen staple';
 
   @override
-  String get shoppingPersonalizedEssential =>
-      'Recommended essential based on your preferences';
+  String get shoppingPersonalizedEssential => 'Recommended essential based on your preferences';
 
   @override
   String shoppingAllergenWarning(Object name) {
@@ -1962,30 +2111,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAccount => 'Delete Account';
 
   @override
-  String get deleteAccountConfirmation =>
-      'Are you sure you want to delete your account? This action is permanent and all your data (recipes, pantry, history) will be lost forever.';
+  String get deleteAccountConfirmation => 'Are you sure you want to delete your account? This action is permanent and all your data (recipes, pantry, history) will be lost forever.';
 
   @override
-  String get deleteAccountSuccess =>
-      'Your account has been successfully deleted.';
+  String get deleteAccountSuccess => 'Your account has been successfully deleted.';
 
   @override
   String get forgotPassword => 'Forgot password';
 
   @override
-  String get forgotPasswordInstruction =>
-      'Enter your email address and we\'ll send you a link to reset your password.';
+  String get forgotPasswordInstruction => 'Enter your email address and we\'ll send you a link to reset your password.';
 
   @override
   String get sendResetLink => 'Send reset link';
 
   @override
-  String get resetLinkSent =>
-      'Password reset link sent! Please check your email inbox.';
+  String get resetLinkSent => 'Password reset link sent! Please check your email inbox.';
 
   @override
-  String get resetLinkSentDetail =>
-      'We sent reset instructions to your email address. Please check your spam inbox if you do not receive it shortly.';
+  String get resetLinkSentDetail => 'We sent reset instructions to your email address. Please check your spam inbox if you do not receive it shortly.';
 
   @override
   String get backToLogin => 'Back to login';
@@ -2018,14 +2162,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingRegionalEstimate => 'Regional estimate';
 
   @override
-  String get shoppingGeneratedNationalEstimate => 'National generated estimate';
+  String get shoppingGeneratedNationalEstimate => 'AI national estimate';
 
   @override
   String get shoppingEstimatedRange => 'Estimated range';
 
   @override
-  String get shoppingRegionalPriceCoverage =>
-      'items estimated from local prices';
+  String get shoppingRegionalPriceCoverage => 'items estimated from local prices';
 
   @override
   String get shoppingEstimatedPriceCoverage => 'items estimated';
@@ -2052,22 +2195,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verifyEmail => 'Verify email';
 
   @override
-  String get verificationEmailSent =>
-      'Verification email sent! Please check your inbox.';
+  String get verificationEmailSent => 'Verification email sent! Please check your inbox.';
 
   @override
   String get chatNoMessagesYet => 'No messages yet.';
 
   @override
-  String get chatNoMessagesYetMessage =>
-      'Start a conversation with another cook to share recipes, photos, and meal ideas in one place.';
+  String get chatNoMessagesYetMessage => 'Start a conversation with another cook to share recipes, photos, and meal ideas in one place.';
 
   @override
   String get householdNoHousehold => 'No household found';
 
   @override
-  String get householdNoHouseholdMessage =>
-      'Your kitchen profile is being set up. If this takes too long, please try logging in again.';
+  String get householdNoHouseholdMessage => 'Your kitchen profile is being set up. If this takes too long, please try logging in again.';
 
   @override
   String get chatStartConversation => 'Start a conversation.';
@@ -2150,8 +2290,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatImageSendFailed => 'Could not send photo.';
 
   @override
-  String get chatRecipeSendSoon =>
-      'Recipe sharing needs recipe selection next.';
+  String get chatRecipeSendSoon => 'Recipe sharing needs recipe selection next.';
 
   @override
   String get unknownUser => 'Unknown';
@@ -2162,20 +2301,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageErrorEmptyRecipeImage =>
-      'Cannot upload recipe image: filePath is empty';
+  String get storageErrorEmptyRecipeImage => 'Cannot upload recipe image: filePath is empty';
 
   @override
-  String get storageErrorEmptyAvatar =>
-      'Cannot upload avatar: filePath is empty';
+  String get storageErrorEmptyAvatar => 'Cannot upload avatar: filePath is empty';
 
   @override
-  String get storageErrorEmptyChatImage =>
-      'Cannot upload chat image: filePath is empty';
+  String get storageErrorEmptyChatImage => 'Cannot upload chat image: filePath is empty';
 
   @override
-  String get aiErrorEmptyTranslation =>
-      'Empty translation response from Gemini';
+  String get aiErrorEmptyTranslation => 'Empty translation response from Gemini';
 
   @override
   String get aiErrorEmptyAdaptation => 'Empty adaptation response from Gemini';
@@ -2236,8 +2371,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noNotificationsYet => 'No notifications yet';
 
   @override
-  String get noNotificationsYetMessage =>
-      'Likes, comments, follows, chat updates, and cooking reminders will show up here when there is something new.';
+  String get noNotificationsYetMessage => 'Likes, comments, follows, chat updates, and cooking reminders will show up here when there is something new.';
 
   @override
   String get clearAllNotificationsTitle => 'Clear all notifications?';
@@ -2258,8 +2392,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get original => 'Original';
 
   @override
-  String get backToOriginalRecipeContent =>
-      'Back to the original recipe content.';
+  String get backToOriginalRecipeContent => 'Back to the original recipe content.';
 
   @override
   String get generateNewWithAi => 'Generate New with AI';
@@ -2280,8 +2413,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noVariationsYet => 'No variations yet';
 
   @override
-  String get noVariationsYetSubtitle =>
-      'Use AI to create a personalized version of this recipe!';
+  String get noVariationsYetSubtitle => 'Use AI to create a personalized version of this recipe!';
 
   @override
   String get variationPeanutFree => 'Peanut-free';
@@ -2375,14 +2507,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get variationGoalPersonalizedProfile =>
-      'Personalize this recipe based on my dietary profile and kitchen preferences.';
+  String get variationGoalPersonalizedProfile => 'Personalize this recipe based on my dietary profile and kitchen preferences.';
 
   @override
-  String variationGoalReplaceUnsafeIngredient(
-    Object restriction,
-    Object ingredient,
-  ) {
+  String variationGoalReplaceUnsafeIngredient(Object ingredient, Object restriction) {
     return 'Make this recipe safe for $restriction by replacing $ingredient.';
   }
 
@@ -2395,8 +2523,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noIngredientAlternativesFound =>
-      'No specific alternatives found yet.';
+  String get noIngredientAlternativesFound => 'No specific alternatives found yet.';
 
   @override
   String get newMessage => 'New Message';
@@ -2420,8 +2547,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get videoParsingFailed =>
-      'Video recipe links are not supported yet. Try a recipe page URL.';
+  String get videoParsingFailed => 'Video recipe links are not supported yet. Try a recipe page URL.';
 
   @override
   String get parsingVideoReceipt => 'Analyzing cooking video with Magic AI...';
@@ -2430,8 +2556,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoInputTitle => 'Cooking Video Link';
 
   @override
-  String get startConversationAboutRecipe =>
-      'Start the conversation about this recipe!';
+  String get startConversationAboutRecipe => 'Start the conversation about this recipe!';
 
   @override
   String get scanBarcode => 'Scan Barcode';
@@ -2453,8 +2578,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get receiptNoItemsFound =>
-      'Could not extract grocery items from this receipt. Try a clearer image or add items manually.';
+  String get receiptNoItemsFound => 'Could not extract grocery items from this receipt. Try a clearer image or add items manually.';
 
   @override
   String receiptProcessingError(Object error) {
@@ -2465,12 +2589,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiCreditsInsufficient => 'Not enough AI credits for this action.';
 
   @override
-  String get aiCreditsDailyGuardrail =>
-      'Today\'s AI safety limit has been reached. Try again tomorrow.';
+  String get aiCreditsDailyGuardrail => 'Today\'s AI safety limit has been reached. Try again tomorrow.';
 
   @override
-  String get aiCreditsUnavailable =>
-      'AI credits are temporarily unavailable. Please try again soon.';
+  String get aiCreditsUnavailable => 'AI credits are temporarily unavailable. Please try again soon.';
+
+  @override
+  String get aiCreditConfirmTitle => 'Use AI credits?';
+
+  @override
+  String aiCreditConfirmSummary(Object action, Object cost) {
+    return 'Bumbu checks saved results first. If AI is needed for $action, this uses $cost credit.';
+  }
+
+  @override
+  String get aiCreditConfirmTrustTitle => 'Before Bumbu spends';
+
+  @override
+  String get aiCreditConfirmCacheNote => 'Cached or saved results are used first.';
+
+  @override
+  String get aiCreditConfirmRefundNote => 'Failed generation is refunded automatically.';
+
+  @override
+  String aiCreditConfirmCostLabel(Object cost) {
+    return '$cost credit';
+  }
+
+  @override
+  String aiCreditConfirmUse(Object cost) {
+    return 'Use $cost credit';
+  }
 
   @override
   String get itemsAddedFromReceipt => 'Items added from receipt!';
@@ -2493,8 +2642,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get resolveMappingSuccess =>
-      'Mapping submitted. Contribution points are pending validation.';
+  String get resolveMappingSuccess => 'Mapping submitted. Contribution points are pending validation.';
 
   @override
   String resolveMappingError(Object error) {
@@ -2502,8 +2650,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get productNotFoundTryManual =>
-      'Product not found. Try adding manually.';
+  String get productNotFoundTryManual => 'Product not found. Try adding manually.';
 
   @override
   String get contributePriceTooltip => 'Contribute price for review';
@@ -2536,11 +2683,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get priceContributionStoreHint => 'e.g. Indomaret, Superindo';
 
   @override
+  String get priceContributionStoreTypeLabel => 'Store type';
+
+  @override
+  String get priceContributionStoreTypeUnknown => 'Not sure';
+
+  @override
+  String get priceContributionStoreTypeTraditionalMarket => 'Traditional market';
+
+  @override
+  String get priceContributionStoreTypeSupermarket => 'Supermarket';
+
+  @override
+  String get priceContributionStoreTypeSpecialty => 'Specialty shop';
+
+  @override
+  String get priceContributionStoreTypeOnline => 'Online delivery';
+
+  @override
+  String get priceContributionStoreTypeWholesale => 'Wholesale';
+
+  @override
   String get priceContributionSubmit => 'Submit for Review';
 
   @override
-  String get priceContributionThanksPending =>
-      'Thank you. Contribution points are pending validation.';
+  String get priceContributionThanksPending => 'Thank you. Contribution points are pending validation.';
 
   @override
   String priceContributionError(Object error) {
@@ -2559,8 +2726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recipeCostLoadError =>
-      'Could not load recipe cost estimates. You can populate ingredient prices manually by tapping the tag icon next to ingredients below.';
+  String get recipeCostLoadError => 'Could not load recipe cost estimates. You can populate ingredient prices manually by tapping the tag icon next to ingredients below.';
 
   @override
   String recipeCostPerServing(Object amount) {
@@ -2580,7 +2746,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeCostSourceRegionalIndex => 'Regional price';
 
   @override
-  String get recipeCostSourceGeneratedNational => 'National generated estimate';
+  String get recipeCostSourceGeneratedNational => 'AI national estimate';
 
   @override
   String get recipeCostSourceMixed => 'Mixed price sources';
@@ -2607,8 +2773,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recipeCostNoGeneratedPrices =>
-      'No new prices were generated. Add local prices manually or try again later.';
+  String get recipeCostNoGeneratedPrices => 'No new prices were generated. Add local prices manually or try again later.';
 
   @override
   String addedProductToPantry(Object name) {
@@ -2648,8 +2813,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraPermissionRequired => 'Camera Access Needed';
 
   @override
-  String get cameraPermissionExplanation =>
-      'Bumbu uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.';
+  String get cameraPermissionExplanation => 'Bumbu uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.';
 
   @override
   String get openSettings => 'Open Settings';
@@ -2658,8 +2822,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get grantPermission => 'Grant Permission';
 
   @override
-  String get cameraNoAvailableDescription =>
-      'No camera hardware was detected on this device.';
+  String get cameraNoAvailableDescription => 'No camera hardware was detected on this device.';
 
   @override
   String cameraErrorOccurred(Object error) {
@@ -2667,8 +2830,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get barcodeScannerInstructions =>
-      'Align the barcode inside the frame to scan';
+  String get barcodeScannerInstructions => 'Align the barcode inside the frame to scan';
 
   @override
   String get reportContent => 'Report Content';
@@ -2701,8 +2863,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportSubmit => 'Submit Report';
 
   @override
-  String get reportThankYou =>
-      'Thank you for reporting. We will review it shortly.';
+  String get reportThankYou => 'Thank you for reporting. We will review it shortly.';
 
   @override
   String get blockUser => 'Block User';
@@ -2714,22 +2875,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteComment => 'Delete Comment';
 
   @override
-  String get deleteCommentConfirmation =>
-      'Are you sure you want to delete your comment?';
+  String get deleteCommentConfirmation => 'Are you sure you want to delete your comment?';
 
   @override
   String get deleteRating => 'Delete Rating';
 
   @override
-  String get deleteRatingConfirmation =>
-      'Are you sure you want to delete your rating?';
+  String get deleteRatingConfirmation => 'Are you sure you want to delete your rating?';
 
   @override
   String get aiCreditMeterTitle => 'AI credits';
 
   @override
-  String get aiCreditMeterSubtitle =>
-      'Monthly credits, daily guardrails, and shared kitchen usage.';
+  String get aiCreditMeterSubtitle => 'Monthly credits, daily guardrails, and shared kitchen usage.';
 
   @override
   String get subscriptionFree => 'Free';
@@ -2764,12 +2922,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiCreditResetUtcNote =>
-      'Bumbu follows the backend UTC reset window; the time above is shown in your local time.';
+  String get aiCreditResetUtcNote => 'Bumbu follows the backend UTC reset window; the time above is shown in your local time.';
 
   @override
-  String get aiCreditPooled =>
-      'Plus and Pro credits are pooled across the shared kitchen.';
+  String get aiCreditPooled => 'Plus and Pro credits are pooled across the shared kitchen.';
 
   @override
   String get aiCreditSolo => 'Credits are reserved for this account.';
@@ -2779,26 +2935,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiCreditCostSummary(Object basicCost, Object videoCost) {
-    return 'Text, web imports, receipts, translations, adaptations, and price estimates cost $basicCost credit. Video and social imports cost $videoCost credits.';
+    return 'Text, web imports, receipts, adaptations, and price estimates cost $basicCost credit. Video and social imports cost $videoCost credits.';
   }
 
   @override
   String get aiCreditUpgradeCta => 'View plan options';
 
   @override
-  String get aiCreditUsageUnavailable =>
-      'Credit usage could not be loaded right now.';
+  String get aiCreditUsageUnavailable => 'Credit usage could not be loaded right now.';
 
   @override
-  String get billingProviderNotConfigured =>
-      'Localized billing prices will appear after App Store and Play Store products are connected.';
+  String get billingProviderNotConfigured => 'Localized billing prices will appear after App Store and Play Store products are connected.';
 
   @override
   String get rewardsTitle => 'Bumbu Points';
 
   @override
-  String get rewardsSubtitle =>
-      'Contribution points stay pending until a submission is validated.';
+  String get rewardsSubtitle => 'Contribution points stay pending until a submission is validated.';
 
   @override
   String rewardPendingPoints(Object points) {
@@ -2833,8 +2986,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewardRedemptionTitle => 'Redemption';
 
   @override
-  String get rewardRedemptionBody =>
-      'Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.';
+  String get rewardRedemptionBody => 'Accepted points can be redeemed for bonus AI credits after validation and anti-abuse checks are enabled.';
 
   @override
   String rewardMonthlyCap(Object cap, Object used) {
@@ -2842,13 +2994,103 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rewardNoEventsYet =>
-      'Submit price mappings or product mappings to start earning pending points.';
+  String get rewardNoEventsYet => 'Submit price mappings or product mappings to start earning pending points.';
 
   @override
-  String get rewardLoadError =>
-      'Reward activity could not be loaded right now.';
+  String get rewardLoadError => 'Reward activity could not be loaded right now.';
 
   @override
   String get noIngredientsSeededYet => 'No ingredients have been seeded yet.';
+
+  @override
+  String get recipeVideoUrl => 'Recipe video URL';
+
+  @override
+  String get addVideo => 'Add video';
+
+  @override
+  String get videoLink => 'Link';
+
+  @override
+  String get videoFile => 'File';
+
+  @override
+  String get videoUrlHint => 'e.g. https://...';
+
+  @override
+  String get pickFromGallery => 'Pick from Gallery';
+
+  @override
+  String get addVideoLink => 'Add Video Link';
+
+  @override
+  String get you => 'You';
+
+  @override
+  String get chatMessageNotFound => 'Message not found';
+
+  @override
+  String get landingStepCaptureTitle => '1. Capture & Import';
+
+  @override
+  String get landingStepCaptureDesc => 'Paste any recipe link or text. AI parses ingredients, steps, and estimated costs instantly.';
+
+  @override
+  String get landingStepPantryTitle => '2. Track Pantry';
+
+  @override
+  String get landingStepPantryDesc => 'Keep stock of what you have at home. Reduce kitchen waste and cook with what\'s available.';
+
+  @override
+  String get landingStepShoppingTitle => '3. Auto-Generate List';
+
+  @override
+  String get landingStepShoppingDesc => 'Automatically compile a smart shopping list based on the gaps between your recipes and pantry.';
+
+  @override
+  String get landingStepCookingTitle => '4. Hands-Free Cooking';
+
+  @override
+  String get landingStepCookingDesc => 'Follow step-by-step guides using voice commands. Change steps and timers without touching the screen.';
+
+  @override
+  String get landingTryImportBtn => 'Import with AI';
+
+  @override
+  String get landingMockUrlPlaceholder => 'https://recipe-blog.com/ramen-recipe';
+
+  @override
+  String get landingParsedResultTitle => 'Spicy Garlic Ramen';
+
+  @override
+  String get landingPantryGarlic => 'Garlic';
+
+  @override
+  String get landingPantryEgg => 'Egg';
+
+  @override
+  String get landingPantryNoodles => 'Noodles';
+
+  @override
+  String get landingShopEgg => 'Egg';
+
+  @override
+  String get landingShopSpringOnion => 'Spring Onion';
+
+  @override
+  String landingShopBudgetSummary(String total) {
+    return 'Total Budget: $total';
+  }
+
+  @override
+  String get landingCookVoiceStatus => 'Listening... Try saying \'Next step\'';
+
+  @override
+  String get landingCookStepText => 'Step 2: Boil ramen noodles for 3 minutes until al dente.';
+
+  @override
+  String get landingCookNextCommand => 'Next Step';
+
+  @override
+  String get landingCookPrevCommand => 'Back Step';
 }

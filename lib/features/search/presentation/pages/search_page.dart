@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -20,6 +21,7 @@ import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/models/recipe_search_index.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
@@ -73,6 +75,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
   var _isDebouncing = false;
   var _recipeLoading = false;
   var _recipeHasMore = true;
+  var _usingRecipeFallback = false;
   Object? _recipeError;
 
   // Sorting and Filtering
@@ -134,6 +137,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
         _authorProfiles.clear();
         _lastRecipeDoc = null;
         _recipeHasMore = true;
+        _usingRecipeFallback = false;
       }
       _recipeLoading = true;
       _recipeError = null;
@@ -142,9 +146,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
       var q = _buildRecipeQuery().limit(_recipePageSize);
 
       final last = _lastRecipeDoc;
-      if (last != null) q = q.startAfterDocument(last);
+      if (last != null && !_usingRecipeFallback) q = q.startAfterDocument(last);
 
-      var snapshot = await q.get();
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      var usedFallback = false;
+      try {
+        snapshot = await q.get();
+      } on FirebaseException catch (error) {
+        if (!_shouldFallbackRecipeQuery(error) || last != null) rethrow;
+        snapshot = await _fallbackRecipeQuery();
+        usedFallback = true;
+      }
       if (clear && snapshot.docs.isEmpty && _hasServerFilters) {
         snapshot = await FirebaseFirestore.instance
             .collection('recipes')
@@ -163,20 +175,29 @@ class _SearchPageState extends ConsumerState<SearchPage>
             ),
           )
           .toList();
+      parsedBatch.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final batch = await RecipeSocialStateHydrator.hydrateAll(
         recipes: parsedBatch,
         userId: user?.id,
       );
-      final authorProfiles = await _fetchMissingAuthorProfiles(batch);
+      final authorProfiles = await _fetchMissingAuthorProfilesSafely(batch);
 
       if (!mounted) return;
       setState(() {
         _authorProfiles.addAll(authorProfiles);
-        _recipes.addAll(batch);
+        final mergedRecipes = appendUniqueRecipesById(
+          current: _recipes,
+          incoming: batch,
+        );
+        _recipes
+          ..clear()
+          ..addAll(mergedRecipes);
         _lastRecipeDoc = snapshot.docs.isEmpty
             ? _lastRecipeDoc
             : snapshot.docs.last;
-        _recipeHasMore = snapshot.docs.length == _recipePageSize;
+        _usingRecipeFallback = usedFallback;
+        _recipeHasMore =
+            !usedFallback && snapshot.docs.length == _recipePageSize;
       });
     } catch (e) {
       if (e is FirebaseException && e.code == 'failed-precondition') {
@@ -197,6 +218,19 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return _query.trim().isNotEmpty || _selectedTags.isNotEmpty;
   }
 
+  bool _shouldFallbackRecipeQuery(FirebaseException error) {
+    return error.code == 'failed-precondition' || error.code == 'unavailable';
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _fallbackRecipeQuery() {
+    final limit = _hasServerFilters ? _recipePageSize * 3 : _recipePageSize;
+    return FirebaseFirestore.instance
+        .collection('recipes')
+        .where('visibility', isEqualTo: 'public')
+        .limit(limit)
+        .get();
+  }
+
   Future<Map<String, UserProfile>> _fetchMissingAuthorProfiles(
     Iterable<Recipe> recipes,
   ) {
@@ -206,6 +240,16 @@ class _SearchPageState extends ConsumerState<SearchPage>
         .where((id) => id.isNotEmpty && !_authorProfiles.containsKey(id))
         .toSet();
     return ref.read(socialServiceProvider).fetchUserProfilesByIds(authorIds);
+  }
+
+  Future<Map<String, UserProfile>> _fetchMissingAuthorProfilesSafely(
+    Iterable<Recipe> recipes,
+  ) async {
+    try {
+      return await _fetchMissingAuthorProfiles(recipes);
+    } catch (_) {
+      return const <String, UserProfile>{};
+    }
   }
 
   Query<Map<String, dynamic>> _buildRecipeQuery() {
@@ -330,6 +374,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
         UserPersonalization.empty();
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: NestedScrollView(
         controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -567,11 +612,14 @@ class _AccountsTabBody extends StatelessWidget {
         }
         return ListView.separated(
           physics: const BouncingScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
             AppSpacing.groupedPadding,
             AppSpacing.sm,
             AppSpacing.groupedPadding,
-            AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+            FloatingNavBar.totalHeight(context) +
+                MediaQuery.viewInsetsOf(context).bottom +
+                AppSpacing.md,
           ),
           itemCount: users.length,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
@@ -653,11 +701,14 @@ class _RecipesTabBody extends StatelessWidget {
     return ListView.separated(
       controller: scrollController,
       physics: const BouncingScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         AppSpacing.groupedPadding,
         AppSpacing.sm,
         AppSpacing.groupedPadding,
-        AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+        FloatingNavBar.totalHeight(context) +
+            MediaQuery.viewInsetsOf(context).bottom +
+            AppSpacing.md,
       ),
       itemCount:
           recipes.length + (isLoading ? 1 : 0) + (showInlineError ? 1 : 0),

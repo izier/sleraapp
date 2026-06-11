@@ -72,6 +72,19 @@ Covered H4 cases:
 - Clients cannot write unsupported recipe relationship grades.
 - Private `recipe_variation_audits` metadata is unreadable and unwritable from clients.
 
+An H5-focused rules-unit harness now exists at `test/firestore_rules/h5_data_mismatch_rules.test.cjs`; it runs through `npm.cmd run check:rules`.
+
+Last H5 emulator run: passed on 2026-06-04.
+
+Covered H5 cases:
+
+- Chat participants can create bounded reply payloads when `replyToId` points at an existing message in the same room.
+- Message creation and room last-message/unread metadata can commit atomically in one batch.
+- Chat replies to missing messages and oversized quoted text are rejected.
+- Clients cannot create public imported recipe documents directly, but can create private imported recipe documents.
+- Legacy `dailyAiUsage` and `lastQuotaReset` are read-only after user creation.
+- Canonical food graph writes to `ingredients`, `ingredients_canonical`, and `products_canonical` are server-owned, while client contribution documents remain allowed.
+
 ## Remaining Gap
 
-The wider release matrix above still needs automated emulator tests for recipe ownership/import flows, profile bootstrap, pantry/shopping list membership, chat participation, notifications, comments/ratings, reports, AI credit docs, public variation function idempotency, and admin-gated maintenance flows before public release.
+The wider release matrix above still needs automated emulator tests for broader profile bootstrap, pantry/shopping list membership, notifications, comments/ratings, reports, AI credit docs, public variation function idempotency, and admin-gated maintenance flows before public release.

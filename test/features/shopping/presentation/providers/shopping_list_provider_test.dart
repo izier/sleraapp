@@ -138,6 +138,58 @@ void main() {
       expect(counts, {'itemCount': 3, 'checkedCount': 2});
     });
   });
+
+  group('shoppingListItemDocumentId', () {
+    test('is stable for equivalent ingredient identities', () {
+      final first = _item(
+        id: '1',
+        name: 'Chicken Breast',
+        quantity: '200 g',
+        ingredientId: 'chicken_breast',
+      );
+      final second = _item(
+        id: '2',
+        name: 'ayam fillet',
+        quantity: '300 g',
+        ingredientId: 'chicken_breast',
+      );
+
+      expect(
+        shoppingListItemDocumentId(first),
+        shoppingListItemDocumentId(second),
+      );
+    });
+
+    test('separates open and checked rows for the same ingredient', () {
+      final open = _item(id: '1', name: 'rice', quantity: '1 kg');
+      final checked = _item(
+        id: '2',
+        name: 'rice',
+        quantity: '1 kg',
+        isChecked: true,
+      );
+
+      expect(
+        shoppingListItemDocumentId(open),
+        isNot(shoppingListItemDocumentId(checked)),
+      );
+    });
+  });
+
+  group('shoppingItemMapsEqual', () {
+    test('detects unchanged item payloads before writing', () {
+      final item = _item(id: '1', name: 'rice', quantity: '1 kg');
+
+      expect(shoppingItemMapsEqual(item.toMap(), item.toMap()), isTrue);
+      expect(
+        shoppingItemMapsEqual(
+          item.toMap(),
+          item.copyWith(isChecked: true).toMap(),
+        ),
+        isFalse,
+      );
+    });
+  });
 }
 
 ShoppingListItem _item({

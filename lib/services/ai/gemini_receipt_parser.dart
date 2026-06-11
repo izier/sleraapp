@@ -1,8 +1,11 @@
 // ignore_for_file: experimental_member_use
 
 import 'dart:convert';
+
+import 'dart:typed_data';
+
+import 'package:bumbu/core/utils/logger.dart';
 import 'package:firebase_ai/firebase_ai.dart';
-import 'package:flutter/foundation.dart';
 
 class ReceiptItem {
   const ReceiptItem({
@@ -62,12 +65,12 @@ class GeminiReceiptParser {
         final parsed = _parseJsonText(text);
         if (parsed != null) return parsed;
       }
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-          'GeminiReceiptParser (Template) failed: $e. Using direct fallback...',
-        );
-      }
+    } catch (e, st) {
+      Logger.error(
+        'GeminiReceiptParser template failed; using direct fallback',
+        e,
+        st,
+      );
     }
 
     // 2. Fallback to direct Gemini model if template fails/is missing
@@ -125,8 +128,8 @@ FORMATTING: Return ONLY raw JSON matching this format:
       if (text != null && text.trim().isNotEmpty) {
         return _parseJsonText(text);
       }
-    } catch (e) {
-      if (kDebugMode) print('GeminiReceiptParser Fallback Error: $e');
+    } catch (e, st) {
+      Logger.error('GeminiReceiptParser fallback failed', e, st);
     }
 
     return null;
@@ -153,8 +156,8 @@ FORMATTING: Return ONLY raw JSON matching this format:
         currency: data['currency'] ?? 'IDR',
         items: itemsRaw.map((e) => ReceiptItem.fromJson(e)).toList(),
       );
-    } catch (e) {
-      if (kDebugMode) print('GeminiReceiptParser JSON Decode Error: $e');
+    } catch (e, st) {
+      Logger.error('GeminiReceiptParser JSON decode failed', e, st);
       return null;
     }
   }

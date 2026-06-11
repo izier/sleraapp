@@ -91,6 +91,9 @@ final chatMessagesProvider = StreamProvider.autoDispose
                 imageUrl: data['imageUrl'],
                 recipeId: data['recipeId'],
                 recipeTitle: data['recipeTitle'],
+                replyToId: data['replyToId'],
+                replyToText: data['replyToText'],
+                replyToSenderName: data['replyToSenderName'],
               );
             }).toList();
           });
@@ -181,6 +184,9 @@ class ChatController {
     String? imageUrl,
     String? recipeId,
     String? recipeTitle,
+    String? replyToId,
+    String? replyToText,
+    String? replyToSenderName,
   }) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
@@ -206,6 +212,9 @@ class ChatController {
       final participantIds = List<String>.from(
         roomSnapshot.data()?['participantIds'] ?? [],
       );
+      if (!participantIds.contains(user.id)) {
+        throw StateError('not-room-participant');
+      }
       final unreadCountUpdates = <String, Object>{'unreadCounts.${user.id}': 0};
       for (final participantId in participantIds) {
         if (participantId == user.id) continue;
@@ -222,15 +231,19 @@ class ChatController {
         'isRead': false,
         'recipeId': recipeId,
         'recipeTitle': recipeTitle,
+        'replyToId': ?replyToId,
+        'replyToText': ?replyToText,
+        'replyToSenderName': ?replyToSenderName,
       };
 
-      await messageRef.set(payload);
-
-      await roomRef.update({
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(messageRef, payload);
+      batch.update(roomRef, {
         'lastMessage': text.isEmpty && type == 'image' ? 'Photo' : text,
         'lastMessageTime': FieldValue.serverTimestamp(),
         ...unreadCountUpdates,
       });
+      await batch.commit();
     } finally {
       // Remove from sending state
       _ref

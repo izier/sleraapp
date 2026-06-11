@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../../recipe/data/services/recipe_cost_sidecar_service.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -28,9 +29,6 @@ class RecipeImportService {
        _auth = auth,
        _appCheck = appCheck,
        _costSidecarService = costSidecarService;
-
-  static const _baseUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net';
 
   final _db = FirebaseFirestore.instance;
   final Dio _dio;
@@ -82,36 +80,43 @@ class RecipeImportService {
     RecipeImportStatus status, {
     String? error,
     RecipeModel? parsedRecipe,
+    String? importedRecipeId,
     bool? reusedExistingRecipe,
     List<GeneratedIngredientPriceEstimate>? nationalPriceEstimates,
     Map<String, dynamic>? priceEstimateSummary,
   }) async {
+    final updates = <String, dynamic>{
+      'status': status.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (error != null) {
+      updates['error'] = error.substring(0, error.length > 1000 ? 1000 : error.length);
+    }
+    if (parsedRecipe != null) {
+      updates['parsedRecipe'] = parsedRecipe.toMap(includeSearchIndex: false);
+    }
+    if (importedRecipeId != null) {
+      updates['importedRecipeId'] = importedRecipeId;
+    }
+    if (reusedExistingRecipe != null) {
+      updates['reusedExistingRecipe'] = reusedExistingRecipe;
+    }
+    if (nationalPriceEstimates != null) {
+      updates['nationalPriceEstimates'] = nationalPriceEstimates
+          .map((estimate) => estimate.toMap())
+          .toList();
+    }
+    if (priceEstimateSummary != null) {
+      updates['priceEstimateSummary'] = priceEstimateSummary;
+    }
+
     await _db
         .collection('users')
         .doc(userId)
         .collection('recipe_imports')
         .doc(jobId)
-        .update({
-          'status': status.name,
-          'error': error,
-          ...(parsedRecipe == null
-              ? const {}
-              : {
-                  'parsedRecipe': parsedRecipe.toMap(includeSearchIndex: false),
-                }),
-          'reusedExistingRecipe': reusedExistingRecipe,
-          ...(nationalPriceEstimates == null
-              ? const {}
-              : {
-                  'nationalPriceEstimates': nationalPriceEstimates
-                      .map((estimate) => estimate.toMap())
-                      .toList(),
-                }),
-          ...(priceEstimateSummary == null
-              ? const {}
-              : {'priceEstimateSummary': priceEstimateSummary}),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+        .update(updates);
   }
 
   Future<void> deleteJob(String userId, String jobId) async {
@@ -137,8 +142,18 @@ class RecipeImportService {
     }
 
     final response = await _dio.post<Map<String, dynamic>>(
-      '$_baseUrl/importparsedrecipe',
-      data: {'recipe': _jsonPayloadForRecipe(recipe)},
+      CloudFunctionsConfig.endpoint('importparsedrecipe'),
+      data: {
+        'recipe': _jsonPayloadForRecipe(recipe),
+        'nationalPriceEstimates': nationalPriceEstimates
+            .map((estimate) => estimate.toMap())
+            .toList(),
+        if (region != null && region.trim().isNotEmpty) 'priceRegion': region,
+        if (currency != null && currency.trim().isNotEmpty)
+          'priceCurrency': currency,
+        if (sourceJobId != null && sourceJobId.trim().isNotEmpty)
+          'sourceJobId': sourceJobId,
+      },
       options: Options(headers: await _headers(idToken)),
     );
 
@@ -183,11 +198,12 @@ class RecipeImportService {
       ),
       parsedRecipe: data['parsedRecipe'] != null
           ? RecipeModel.fromMap(
-              '',
+              data['importedRecipeId']?.toString() ?? '',
               data['parsedRecipe'] as Map<String, dynamic>,
             )
           : null,
       error: data['error'],
+      importedRecipeId: data['importedRecipeId']?.toString(),
       reusedExistingRecipe: data['reusedExistingRecipe'] ?? false,
       nationalPriceEstimates: (data['nationalPriceEstimates'] as List? ?? [])
           .whereType<Map>()
@@ -247,7 +263,7 @@ class RecipeImportService {
               'instruction': step.instruction,
               'timers': step.timers,
               'imageUrls': step.imageUrls,
-              'videoUrl': step.videoUrl,
+              'videoUrls': step.videoUrls,
               'videoTimestamp': step.videoTimestamp,
             },
           )

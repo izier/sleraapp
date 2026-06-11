@@ -62,8 +62,7 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id'),
+    Locale('id')
   ];
 
   /// No description provided for @appName.
@@ -373,6 +370,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recipe deleted'**
   String get recipeDeleted;
+
+  /// No description provided for @inspiredBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspired by {recipeTitle}'**
+  String inspiredBy(String recipeTitle);
 
   /// No description provided for @openRecipeDetail.
   ///
@@ -770,6 +773,120 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
+  /// No description provided for @accountSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountSettingsTitle;
+
+  /// No description provided for @preferencesSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferencesSettingsTitle;
+
+  /// No description provided for @privacySafetySettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & safety'**
+  String get privacySafetySettingsTitle;
+
+  /// No description provided for @billingPlansSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing & plans'**
+  String get billingPlansSettingsTitle;
+
+  /// No description provided for @settingsSharedKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared kitchen'**
+  String get settingsSharedKitchen;
+
+  /// No description provided for @settingsEmailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified email'**
+  String get settingsEmailVerified;
+
+  /// No description provided for @settingsNotificationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox and future notification controls'**
+  String get settingsNotificationSubtitle;
+
+  /// No description provided for @settingsPrivacySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked users, reports, and data boundaries'**
+  String get settingsPrivacySubtitle;
+
+  /// No description provided for @settingsBillingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan status and billing provider state'**
+  String get settingsBillingSubtitle;
+
+  /// No description provided for @blockedUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked users'**
+  String get blockedUsers;
+
+  /// No description provided for @blockedUsersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage muted and blocked community accounts.'**
+  String get blockedUsersSubtitle;
+
+  /// No description provided for @reports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get reports;
+
+  /// No description provided for @reportsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe, profile, and comment reports are reviewed by Bumbu.'**
+  String get reportsSubtitle;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @privacyPolicySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The release policy is maintained outside this app repo.'**
+  String get privacyPolicySubtitle;
+
+  /// No description provided for @privacyRulesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your public profile, private kitchen data, and household data use separate access rules.'**
+  String get privacyRulesSummary;
+
+  /// No description provided for @notificationSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your notification inbox and notification actions.'**
+  String get notificationSettingsSubtitle;
+
+  /// No description provided for @notificationSettingsFutureControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed pantry, cooking, social, and account notification controls can live here once push preferences are wired.'**
+  String get notificationSettingsFutureControls;
+
+  /// No description provided for @billingPlanStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan status'**
+  String get billingPlanStatus;
+
   /// No description provided for @language.
   ///
   /// In en, this message translates to:
@@ -1051,6 +1168,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Username'**
   String get username;
+
+  /// No description provided for @claimUsernameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your Bumbu username'**
+  String get claimUsernameTitle;
+
+  /// No description provided for @claimUsernameSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is how other cooks find and recognize you.'**
+  String get claimUsernameSubtitle;
 
   /// No description provided for @displayName.
   ///
@@ -1670,6 +1799,96 @@ abstract class AppLocalizations {
   /// **'Resume timers'**
   String get cookingResumeTimers;
 
+  /// No description provided for @voiceControlPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Mic blocked. Tap to allow in Settings.'**
+  String get voiceControlPermissionDenied;
+
+  /// No description provided for @voiceControlInitializing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing voice control...'**
+  String get voiceControlInitializing;
+
+  /// No description provided for @voiceControlListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for kitchen commands'**
+  String get voiceControlListening;
+
+  /// No description provided for @voiceControlTapToResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice paused. Tap to resume.'**
+  String get voiceControlTapToResume;
+
+  /// No description provided for @voiceItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add by voice'**
+  String get voiceItemTitle;
+
+  /// No description provided for @voiceItemListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for an item...'**
+  String get voiceItemListening;
+
+  /// No description provided for @voiceItemTapToStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the mic and say one pantry or shopping item.'**
+  String get voiceItemTapToStart;
+
+  /// No description provided for @voiceItemTranscriptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Heard'**
+  String get voiceItemTranscriptLabel;
+
+  /// No description provided for @voiceItemEmptyTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Say something like \"add two eggs\" or \"500 grams chicken\".'**
+  String get voiceItemEmptyTranscript;
+
+  /// No description provided for @voiceItemReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review item'**
+  String get voiceItemReview;
+
+  /// No description provided for @voiceItemTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get voiceItemTryAgain;
+
+  /// No description provided for @voiceItemPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone is blocked. Enable it in Settings to add items by voice.'**
+  String get voiceItemPermissionDenied;
+
+  /// No description provided for @voiceItemUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recognition is not available right now.'**
+  String get voiceItemUnavailable;
+
+  /// No description provided for @voiceItemExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: {example}'**
+  String voiceItemExample(Object example);
+
+  /// No description provided for @voiceItemAddCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count}'**
+  String voiceItemAddCount(Object count);
+
   /// No description provided for @confirm.
   ///
   /// In en, this message translates to:
@@ -1945,6 +2164,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan'**
   String get plan;
+
+  /// No description provided for @calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendar;
 
   /// No description provided for @history.
   ///
@@ -2294,11 +2519,125 @@ abstract class AppLocalizations {
   /// **'Cooking finished! Recipe moved to history.'**
   String get cookingFinished;
 
+  /// No description provided for @leftoversSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save leftovers?'**
+  String get leftoversSaveTitle;
+
+  /// No description provided for @leftoversSaveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add leftovers to pantry with a 2-day fridge reminder.'**
+  String get leftoversSaveMessage;
+
+  /// No description provided for @leftoversNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No leftovers'**
+  String get leftoversNone;
+
+  /// No description provided for @leftoversSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save leftovers. Add them from Pantry when you are ready.'**
+  String get leftoversSaveFailed;
+
   /// No description provided for @tapToView.
   ///
   /// In en, this message translates to:
   /// **'Tap to view'**
   String get tapToView;
+
+  /// No description provided for @listAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'and'**
+  String get listAnd;
+
+  /// No description provided for @listMore.
+  ///
+  /// In en, this message translates to:
+  /// **'more'**
+  String get listMore;
+
+  /// No description provided for @pantryRecommendationMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry match'**
+  String get pantryRecommendationMatch;
+
+  /// No description provided for @pantryRecommendationReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready from pantry.'**
+  String get pantryRecommendationReady;
+
+  /// No description provided for @pantryRecommendationConfirmMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Some pantry matches need confirmation.'**
+  String get pantryRecommendationConfirmMatches;
+
+  /// No description provided for @pantryRecommendationHiddenVegan.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden for vegan preference'**
+  String get pantryRecommendationHiddenVegan;
+
+  /// No description provided for @pantryRecommendationHiddenVegetarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden for vegetarian preference'**
+  String get pantryRecommendationHiddenVegetarian;
+
+  /// No description provided for @pantryRecommendationConfidenceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Check {name}; pantry confidence is {confidencePercent}%.'**
+  String pantryRecommendationConfidenceWarning(Object confidencePercent, Object name);
+
+  /// No description provided for @pantryRecommendationBudgetWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing ingredients may exceed the {currency} budget target.'**
+  String pantryRecommendationBudgetWarning(Object currency);
+
+  /// No description provided for @pantryRecommendationUsesSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {ingredients}, which should be cooked soon.'**
+  String pantryRecommendationUsesSoon(Object ingredients);
+
+  /// No description provided for @pantryRecommendationNeedsIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs {count} ingredient(s) before cooking.'**
+  String pantryRecommendationNeedsIngredients(Object count);
+
+  /// No description provided for @pantryRecommendationMissingCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing ingredients are estimated at {currency} {amount}.'**
+  String pantryRecommendationMissingCost(Object amount, Object currency);
+
+  /// No description provided for @pantryRecommendationMatchesIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches {count} pantry ingredient(s).'**
+  String pantryRecommendationMatchesIngredients(Object count);
+
+  /// No description provided for @pantryRecommendationContainsAllergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains allergy: {allergy}'**
+  String pantryRecommendationContainsAllergy(Object allergy);
+
+  /// No description provided for @pantryRecommendationConflictsFoodRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts with food rule: {prohibition}'**
+  String pantryRecommendationConflictsFoodRule(Object prohibition);
 
   /// No description provided for @cookingDeductionTitle.
   ///
@@ -2678,11 +3017,23 @@ abstract class AppLocalizations {
   /// **'Prohibitions'**
   String get prohibitions;
 
+  /// No description provided for @prohibitionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which ingredients should Bumbu avoid for you?'**
+  String get prohibitionsSubtitle;
+
   /// No description provided for @allergies.
   ///
   /// In en, this message translates to:
   /// **'Allergies'**
   String get allergies;
+
+  /// No description provided for @allergiesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which allergies should Bumbu watch for?'**
+  String get allergiesSubtitle;
 
   /// No description provided for @prohibitionCustomHint.
   ///
@@ -2714,11 +3065,23 @@ abstract class AppLocalizations {
   /// **'Favorite cuisines'**
   String get favoriteCuisines;
 
+  /// No description provided for @favoriteCuisinesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which cuisines should shape your recommendations?'**
+  String get favoriteCuisinesSubtitle;
+
   /// No description provided for @primaryGoals.
   ///
   /// In en, this message translates to:
   /// **'Primary goals'**
   String get primaryGoals;
+
+  /// No description provided for @primaryGoalsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want Bumbu to help with most?'**
+  String get primaryGoalsSubtitle;
 
   /// No description provided for @cuisineCustomHint.
   ///
@@ -2940,11 +3303,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} of {total} ingredients estimated. Priced subtotal: {amount}'**
-  String recipeImportPriceCoverageSummary(
-    Object count,
-    Object total,
-    Object amount,
-  );
+  String recipeImportPriceCoverageSummary(Object amount, Object count, Object total);
 
   /// No description provided for @translateRecipe.
   ///
@@ -3837,7 +4196,7 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingGeneratedNationalEstimate.
   ///
   /// In en, this message translates to:
-  /// **'National generated estimate'**
+  /// **'AI national estimate'**
   String get shoppingGeneratedNationalEstimate;
 
   /// No description provided for @shoppingEstimatedRange.
@@ -4474,10 +4833,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Make this recipe safe for {restriction} by replacing {ingredient}.'**
-  String variationGoalReplaceUnsafeIngredient(
-    Object restriction,
-    Object ingredient,
-  );
+  String variationGoalReplaceUnsafeIngredient(Object ingredient, Object restriction);
 
   /// No description provided for @variationGenerationStarted.
   ///
@@ -4611,6 +4967,48 @@ abstract class AppLocalizations {
   /// **'AI credits are temporarily unavailable. Please try again soon.'**
   String get aiCreditsUnavailable;
 
+  /// No description provided for @aiCreditConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use AI credits?'**
+  String get aiCreditConfirmTitle;
+
+  /// No description provided for @aiCreditConfirmSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumbu checks saved results first. If AI is needed for {action}, this uses {cost} credit.'**
+  String aiCreditConfirmSummary(Object action, Object cost);
+
+  /// No description provided for @aiCreditConfirmTrustTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before Bumbu spends'**
+  String get aiCreditConfirmTrustTitle;
+
+  /// No description provided for @aiCreditConfirmCacheNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached or saved results are used first.'**
+  String get aiCreditConfirmCacheNote;
+
+  /// No description provided for @aiCreditConfirmRefundNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed generation is refunded automatically.'**
+  String get aiCreditConfirmRefundNote;
+
+  /// No description provided for @aiCreditConfirmCostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{cost} credit'**
+  String aiCreditConfirmCostLabel(Object cost);
+
+  /// No description provided for @aiCreditConfirmUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {cost} credit'**
+  String aiCreditConfirmUse(Object cost);
+
   /// No description provided for @itemsAddedFromReceipt.
   ///
   /// In en, this message translates to:
@@ -4713,6 +5111,48 @@ abstract class AppLocalizations {
   /// **'e.g. Indomaret, Superindo'**
   String get priceContributionStoreHint;
 
+  /// No description provided for @priceContributionStoreTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store type'**
+  String get priceContributionStoreTypeLabel;
+
+  /// No description provided for @priceContributionStoreTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure'**
+  String get priceContributionStoreTypeUnknown;
+
+  /// No description provided for @priceContributionStoreTypeTraditionalMarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Traditional market'**
+  String get priceContributionStoreTypeTraditionalMarket;
+
+  /// No description provided for @priceContributionStoreTypeSupermarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Supermarket'**
+  String get priceContributionStoreTypeSupermarket;
+
+  /// No description provided for @priceContributionStoreTypeSpecialty.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialty shop'**
+  String get priceContributionStoreTypeSpecialty;
+
+  /// No description provided for @priceContributionStoreTypeOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online delivery'**
+  String get priceContributionStoreTypeOnline;
+
+  /// No description provided for @priceContributionStoreTypeWholesale.
+  ///
+  /// In en, this message translates to:
+  /// **'Wholesale'**
+  String get priceContributionStoreTypeWholesale;
+
   /// No description provided for @priceContributionSubmit.
   ///
   /// In en, this message translates to:
@@ -4788,7 +5228,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeCostSourceGeneratedNational.
   ///
   /// In en, this message translates to:
-  /// **'National generated estimate'**
+  /// **'AI national estimate'**
   String get recipeCostSourceGeneratedNational;
 
   /// No description provided for @recipeCostSourceMixed.
@@ -5124,7 +5564,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditCostSummary.
   ///
   /// In en, this message translates to:
-  /// **'Text, web imports, receipts, translations, adaptations, and price estimates cost {basicCost} credit. Video and social imports cost {videoCost} credits.'**
+  /// **'Text, web imports, receipts, adaptations, and price estimates cost {basicCost} credit. Video and social imports cost {videoCost} credits.'**
   String aiCreditCostSummary(Object basicCost, Object videoCost);
 
   /// No description provided for @aiCreditUpgradeCta.
@@ -5234,10 +5674,189 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No ingredients have been seeded yet.'**
   String get noIngredientsSeededYet;
+
+  /// No description provided for @recipeVideoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe video URL'**
+  String get recipeVideoUrl;
+
+  /// No description provided for @addVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video'**
+  String get addVideo;
+
+  /// No description provided for @videoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get videoLink;
+
+  /// No description provided for @videoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get videoFile;
+
+  /// No description provided for @videoUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. https://...'**
+  String get videoUrlHint;
+
+  /// No description provided for @pickFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from Gallery'**
+  String get pickFromGallery;
+
+  /// No description provided for @addVideoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Video Link'**
+  String get addVideoLink;
+
+  /// No description provided for @you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get you;
+
+  /// No description provided for @chatMessageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Message not found'**
+  String get chatMessageNotFound;
+
+  /// No description provided for @landingStepCaptureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Capture & Import'**
+  String get landingStepCaptureTitle;
+
+  /// No description provided for @landingStepCaptureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste any recipe link or text. AI parses ingredients, steps, and estimated costs instantly.'**
+  String get landingStepCaptureDesc;
+
+  /// No description provided for @landingStepPantryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Track Pantry'**
+  String get landingStepPantryTitle;
+
+  /// No description provided for @landingStepPantryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep stock of what you have at home. Reduce kitchen waste and cook with what\'s available.'**
+  String get landingStepPantryDesc;
+
+  /// No description provided for @landingStepShoppingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Auto-Generate List'**
+  String get landingStepShoppingTitle;
+
+  /// No description provided for @landingStepShoppingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically compile a smart shopping list based on the gaps between your recipes and pantry.'**
+  String get landingStepShoppingDesc;
+
+  /// No description provided for @landingStepCookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Hands-Free Cooking'**
+  String get landingStepCookingTitle;
+
+  /// No description provided for @landingStepCookingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow step-by-step guides using voice commands. Change steps and timers without touching the screen.'**
+  String get landingStepCookingDesc;
+
+  /// No description provided for @landingTryImportBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Import with AI'**
+  String get landingTryImportBtn;
+
+  /// No description provided for @landingMockUrlPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'https://recipe-blog.com/ramen-recipe'**
+  String get landingMockUrlPlaceholder;
+
+  /// No description provided for @landingParsedResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spicy Garlic Ramen'**
+  String get landingParsedResultTitle;
+
+  /// No description provided for @landingPantryGarlic.
+  ///
+  /// In en, this message translates to:
+  /// **'Garlic'**
+  String get landingPantryGarlic;
+
+  /// No description provided for @landingPantryEgg.
+  ///
+  /// In en, this message translates to:
+  /// **'Egg'**
+  String get landingPantryEgg;
+
+  /// No description provided for @landingPantryNoodles.
+  ///
+  /// In en, this message translates to:
+  /// **'Noodles'**
+  String get landingPantryNoodles;
+
+  /// No description provided for @landingShopEgg.
+  ///
+  /// In en, this message translates to:
+  /// **'Egg'**
+  String get landingShopEgg;
+
+  /// No description provided for @landingShopSpringOnion.
+  ///
+  /// In en, this message translates to:
+  /// **'Spring Onion'**
+  String get landingShopSpringOnion;
+
+  /// No description provided for @landingShopBudgetSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Budget: {total}'**
+  String landingShopBudgetSummary(String total);
+
+  /// No description provided for @landingCookVoiceStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening... Try saying \'Next step\''**
+  String get landingCookVoiceStatus;
+
+  /// No description provided for @landingCookStepText.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 2: Boil ramen noodles for 3 minutes until al dente.'**
+  String get landingCookStepText;
+
+  /// No description provided for @landingCookNextCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Step'**
+  String get landingCookNextCommand;
+
+  /// No description provided for @landingCookPrevCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Back Step'**
+  String get landingCookPrevCommand;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -5246,26 +5865,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

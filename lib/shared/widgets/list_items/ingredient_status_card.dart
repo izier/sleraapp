@@ -89,6 +89,7 @@ class IngredientStatusCard extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   title.capitalizeAll(),
+                                  maxLines: 2,
                                   style: AppTypography.headline.copyWith(
                                     decoration: titleDecoration,
                                   ),

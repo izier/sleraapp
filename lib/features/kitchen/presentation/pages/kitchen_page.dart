@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/monetization/ai_credit_confirmation.dart';
+import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
@@ -72,6 +74,13 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     final shoppingController = ref.read(shoppingListControllerProvider);
+    final confirmed = await confirmAiCreditSpend(
+      context,
+      t: t,
+      action: t.scanReceipt,
+      cost: AiCreditPolicy.costFor(AiCreditAction.receiptOcr),
+    );
+    if (!confirmed || !mounted) return;
 
     final picker = ImagePicker();
     final image = await picker.pickImage(source: ImageSource.camera);

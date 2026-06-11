@@ -69,11 +69,12 @@ class PantryPage extends ConsumerWidget {
     final product = await off.lookupBarcode(barcode);
 
     if (product != null) {
+      final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
           .appendSmartParseAdd(
             userId: user.id,
-            householdId: user.currentHouseholdId!,
+            householdId: householdId,
             actorUserId: user.id,
             draft: (
               name: product.displayName,

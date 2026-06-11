@@ -131,23 +131,34 @@ class _PriceContributionSheetState
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: DropdownButtonFormField<String>(
             initialValue: _storeType,
-            decoration: const InputDecoration(labelText: 'Store type'),
-            items: const [
-              DropdownMenuItem(value: 'unknown', child: Text('Not sure')),
+            decoration: InputDecoration(
+              labelText: t.priceContributionStoreTypeLabel,
+            ),
+            items: [
+              DropdownMenuItem(
+                value: 'unknown',
+                child: Text(t.priceContributionStoreTypeUnknown),
+              ),
               DropdownMenuItem(
                 value: 'traditional_market',
-                child: Text('Traditional market'),
+                child: Text(t.priceContributionStoreTypeTraditionalMarket),
               ),
               DropdownMenuItem(
                 value: 'supermarket',
-                child: Text('Supermarket'),
+                child: Text(t.priceContributionStoreTypeSupermarket),
               ),
               DropdownMenuItem(
                 value: 'specialty',
-                child: Text('Specialty shop'),
+                child: Text(t.priceContributionStoreTypeSpecialty),
               ),
-              DropdownMenuItem(value: 'online', child: Text('Online delivery')),
-              DropdownMenuItem(value: 'wholesale', child: Text('Wholesale')),
+              DropdownMenuItem(
+                value: 'online',
+                child: Text(t.priceContributionStoreTypeOnline),
+              ),
+              DropdownMenuItem(
+                value: 'wholesale',
+                child: Text(t.priceContributionStoreTypeWholesale),
+              ),
             ],
             onChanged: (value) {
               if (value == null) return;

@@ -4,6 +4,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/cloud_functions_config.dart';
 import '../../domain/entities/recipe.dart';
 import '../models/recipe_model.dart';
 
@@ -53,9 +54,6 @@ class PublicVariationService {
        _appCheck = appCheck,
        _firestore = firestore;
 
-  static const _baseUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net';
-
   final Dio _dio;
   final FirebaseAuth _auth;
   final FirebaseAppCheck _appCheck;
@@ -74,7 +72,7 @@ class PublicVariationService {
     }
 
     final response = await _dio.post<Map<String, dynamic>>(
-      '$_baseUrl/publishpublicvariation',
+      CloudFunctionsConfig.endpoint('publishpublicvariation'),
       data: {
         'parentRecipeId': parentRecipe.id,
         'goal': goal,
@@ -132,7 +130,7 @@ class PublicVariationService {
               'instruction': step.instruction,
               'timers': step.timers,
               'imageUrls': step.imageUrls,
-              'videoUrl': step.videoUrl,
+              'videoUrls': step.videoUrls,
               'videoTimestamp': step.videoTimestamp,
             },
           )

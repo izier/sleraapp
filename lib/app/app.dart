@@ -20,9 +20,16 @@ class BumbuApp extends ConsumerStatefulWidget {
 }
 
 class _BumbuAppState extends ConsumerState<BumbuApp> {
+  late final PantryExpiryNotificationScheduler _pantryExpiryScheduler;
+
   @override
   void initState() {
     super.initState();
+    _pantryExpiryScheduler = PantryExpiryNotificationScheduler(
+      checkExpiringItems: (lines) {
+        return ref.read(notificationServiceProvider).checkExpiringItems(lines);
+      },
+    );
     _initNotifications();
   }
 
@@ -31,11 +38,16 @@ class _BumbuAppState extends ConsumerState<BumbuApp> {
   }
 
   @override
+  void dispose() {
+    _pantryExpiryScheduler.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Item 7: Check for expiring items when pantry updates
     ref.listen(pantryLinesProvider, (previous, next) {
       next.whenData((lines) {
-        ref.read(notificationServiceProvider).checkExpiringItems(lines);
+        _pantryExpiryScheduler.schedule(lines);
       });
     });
 
@@ -92,7 +104,8 @@ class _SharedRecipeIntentListenerState
         if (!mounted) return;
         _isShowingImportSheet = true;
         ref.read(sharedRecipeIntentProvider.notifier).consume();
-        await RecipeImportSheet.show(context, initialInput: input);
+        final targetContext = rootNavigatorKey.currentContext ?? context;
+        await RecipeImportSheet.show(targetContext, initialInput: input);
         if (mounted) _isShowingImportSheet = false;
       });
     });

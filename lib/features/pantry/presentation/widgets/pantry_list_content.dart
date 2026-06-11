@@ -11,10 +11,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/unit_converter.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
+import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -103,11 +106,12 @@ class PantryListContent extends ConsumerStatefulWidget {
     }
 
     try {
+      final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
           .appendSmartParseAdd(
             userId: user.id,
-            householdId: user.currentHouseholdId!,
+            householdId: householdId,
             actorUserId: user.id,
             draft: (
               name: data.name.toLowerCase(),
@@ -137,10 +141,11 @@ class PantryListContent extends ConsumerStatefulWidget {
       return;
     }
     try {
+      final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
           .confirmLineInStock(
-            householdId: user.currentHouseholdId!,
+            householdId: householdId,
             actorUserId: user.id,
             lineId: lineId,
           );
@@ -189,12 +194,10 @@ class PantryListContent extends ConsumerStatefulWidget {
                 Navigator.pop(menuContext); // Dismiss menu immediately
                 if (user != null) {
                   try {
+                    final householdId = await resolvePantryHouseholdId(user);
                     await ref
                         .read(pantryRepositoryProvider)
-                        .deleteLine(
-                          householdId: user.currentHouseholdId!,
-                          lineId: item.id,
-                        );
+                        .deleteLine(householdId: householdId, lineId: item.id);
                   } catch (e) {
                     messenger.showSnackBar(
                       SnackBar(content: Text(e.toString())),
@@ -262,10 +265,11 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     final messenger = ScaffoldMessenger.of(context);
     try {
+      final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
           .updateLine(
-            householdId: user.currentHouseholdId!,
+            householdId: householdId,
             line: updated,
             expectedLastUpdatedAt: line.lastUpdatedAt,
           );
@@ -282,12 +286,14 @@ class PantryListContent extends ConsumerStatefulWidget {
 String _pantryQuantityLabel(
   PantryLine line,
   UserPersonalization personalization,
+  String languageCode,
 ) {
   return CulinaryQuantityFormatter.displayAmount(
     quantity: line.quantityValue,
     unit: line.quantityUnit,
     isMetric: personalization.isMetric,
     region: personalization.region,
+    languageCode: languageCode,
     style: personalization.quantityDisplayStyle,
   );
 }
@@ -345,11 +351,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       if (user != null) {
         final repo = ref.read(pantryRepositoryProvider);
         try {
+          final householdId = await resolvePantryHouseholdId(user);
           for (final id in selected) {
-            await repo.deleteLine(
-              householdId: user.currentHouseholdId!,
-              lineId: id,
-            );
+            await repo.deleteLine(householdId: householdId, lineId: id);
           }
         } catch (e) {
           if (mounted) {
@@ -398,6 +402,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     final personalizationAsync = ref.watch(personalizationProvider);
     final selectedIds = ref.watch(selectedPantryItemIdsProvider);
     final isSelectionMode = ref.watch(pantrySelectionModeProvider);
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     String getLabel(String key) {
       return switch (key) {
@@ -542,6 +547,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 buttonIcon: Icons.inventory_2_outlined,
                 isAdding: _isParsingInline,
                 onAdd: () => unawaited(_addInline(_pantryController.text, t)),
+                onVoiceInput: () => unawaited(_addFromVoice(t)),
+                voiceTooltip: t.voiceItemTitle,
               ),
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(
@@ -580,7 +587,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: _pantryQuantityLabel(line, personalization),
+                    amount: _pantryQuantityLabel(
+                      line,
+                      personalization,
+                      languageCode,
+                    ),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -630,7 +641,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: _pantryQuantityLabel(line, personalization),
+                    amount: _pantryQuantityLabel(
+                      line,
+                      personalization,
+                      languageCode,
+                    ),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -677,7 +692,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   );
                   return ProbabilisticPantryTile(
                     name: item.name,
-                    amount: _pantryQuantityLabel(line, personalization),
+                    amount: _pantryQuantityLabel(
+                      line,
+                      personalization,
+                      languageCode,
+                    ),
                     confidence: item.confidence01,
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
@@ -712,7 +731,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       );
                       return ProbabilisticPantryTile(
                         name: item.name,
-                        amount: _pantryQuantityLabel(line, personalization),
+                        amount: _pantryQuantityLabel(
+                          line,
+                          personalization,
+                          languageCode,
+                        ),
                         confidence: item.confidence01,
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,
@@ -787,11 +810,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       }
 
       final parsed = UnitConverter.parseSmart(text);
+      final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
           .appendSmartParseAdd(
             userId: user.id,
-            householdId: user.currentHouseholdId!,
+            householdId: householdId,
             actorUserId: user.id,
             draft: (
               name: parsed.name.toLowerCase(),
@@ -826,6 +850,109 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     } finally {
       if (mounted) setState(() => _isParsingInline = false);
     }
+  }
+
+  Future<void> _addFromVoice(AppLocalizations t) async {
+    if (_isParsingInline) return;
+    final locale = ref.read(localeProvider);
+    final transcript = await VoiceItemCaptureSheet.show(
+      context: context,
+      languageCode: locale.languageCode,
+    );
+    if (!mounted || transcript == null || transcript.trim().isEmpty) return;
+
+    final parsedBatch = UnitConverter.parseSmartBatch(transcript);
+    final itemsToReview = parsedBatch.isNotEmpty
+        ? parsedBatch
+        : [UnitConverter.parseSmart(transcript)];
+
+    final reviewedItems = await VoiceItemBatchReviewSheet.show(
+      context: context,
+      title: t.pantryAddSheetTitle,
+      items: [
+        for (final parsed in itemsToReview)
+          UnifiedItemData(
+            name: parsed.name,
+            quantity: parsed.quantity,
+            unit: parsed.unit,
+            status: parsed.unit.isNotEmpty ? 1.0 : 0.5,
+            isRemove: parsed.isRemove,
+          ),
+      ],
+    );
+    if (!mounted || reviewedItems == null) return;
+    await _addReviewedPantryItems(reviewedItems, t);
+  }
+
+  Future<void> _addReviewedPantryItems(
+    List<UnifiedItemData> items,
+    AppLocalizations t,
+  ) async {
+    if (_isParsingInline) return;
+    final validItems = items
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList(growable: false);
+    if (validItems.isEmpty) return;
+
+    setState(() => _isParsingInline = true);
+    try {
+      final user = ref.read(authStateProvider).value;
+      if (user == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+        }
+        return;
+      }
+
+      final householdId = await resolvePantryHouseholdId(user);
+      final repository = ref.read(pantryRepositoryProvider);
+      final currentLines = ref.read(pantryLinesProvider).value ?? [];
+      for (final data in validItems) {
+        if (data.isRemove) {
+          final nameLower = data.name.toLowerCase().trim();
+          final matching = currentLines.where((line) => line.displayName.toLowerCase().trim() == nameLower).toList();
+          for (final line in matching) {
+            await repository.deleteLine(householdId: householdId, lineId: line.id);
+          }
+        } else {
+          await repository.appendSmartParseAdd(
+            userId: user.id,
+            householdId: householdId,
+            actorUserId: user.id,
+            draft: (
+              name: data.name.toLowerCase(),
+              amount: data.quantity,
+              unit: data.unit,
+              confidence: _confidenceFromReviewStatus(data.status),
+            ),
+          );
+        }
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      }
+    } finally {
+      if (mounted) setState(() => _isParsingInline = false);
+    }
+  }
+
+  ConfidenceLevel _confidenceFromReviewStatus(double? status) {
+    final value = status ?? 1.0;
+    if (value >= 0.9) return ConfidenceLevel.high;
+    if (value >= 0.4) return ConfidenceLevel.medium;
+    if (value > 0) return ConfidenceLevel.low;
+    return ConfidenceLevel.empty;
   }
 
   Widget? _buildBadge(

@@ -1,8 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import '../../../../core/monetization/ai_credit_policy.dart';
-import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/recipe.dart';
@@ -67,7 +65,6 @@ class RecipeTranslationController
 
     state = state.copyWith(isTranslating: true, error: null);
 
-    AiCreditSpend? creditSpend;
     try {
       final parentRecipeId = _parentRecipeId(recipe.id);
       final user = ref.read(authStateProvider).value;
@@ -122,22 +119,6 @@ class RecipeTranslationController
         }
       }
 
-      final creditResult = await ref
-          .read(aiCreditServiceProvider)
-          .spend(
-            user: user,
-            action: AiCreditAction.recipeTranslation,
-            sourceId: 'recipe_translation_${recipe.id}_$targetLanguage',
-          );
-      if (!creditResult.allowed) {
-        state = state.copyWith(
-          isTranslating: false,
-          error: creditResult.reason?.code ?? 'unknown',
-        );
-        return;
-      }
-      creditSpend = creditResult.spend;
-
       final service = ref.read(recipeTranslationServiceProvider);
       final translated = await service.translateRecipe(recipe, targetLanguage);
 
@@ -182,7 +163,6 @@ class RecipeTranslationController
             .updateRecipe(recipe.copyWith(translations: updatedTranslations));
       }
     } catch (e) {
-      await ref.read(aiCreditServiceProvider).refund(creditSpend);
       state = state.copyWith(isTranslating: false, error: e.toString());
     }
   }
@@ -228,7 +208,7 @@ class RecipeTranslationController
               ? (val['videoTimestamp'] as num).toInt()
               : fallback.videoTimestamp,
           imageUrls: _stringListFrom(val['imageUrls']) ?? fallback.imageUrls,
-          videoUrl: val['videoUrl']?.toString() ?? fallback.videoUrl,
+          videoUrls: _stringListFrom(val['videoUrls']) ?? fallback.videoUrls,
         );
       }).toList(),
     );
@@ -258,7 +238,7 @@ class RecipeTranslationController
               'instruction': s.instruction,
               'timers': s.timers,
               'imageUrls': s.imageUrls,
-              'videoUrl': s.videoUrl,
+              'videoUrls': s.videoUrls,
               'videoTimestamp': s.videoTimestamp,
             },
           )

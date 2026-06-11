@@ -45,6 +45,35 @@ class RecipeCostSidecarService {
     return sidecar.isFresh() ? sidecar : null;
   }
 
+  Future<RecipeCostSidecar?> getFreshPublicGeneratedSidecar({
+    required Recipe recipe,
+    required String region,
+    required String currency,
+    int? servings,
+  }) async {
+    if (recipe.id.trim().isEmpty) return null;
+    if (region.trim().isEmpty || currency.trim().isEmpty) return null;
+
+    final revision = ingredientRevisionFor(recipe);
+    final resolvedServings = servings ?? recipe.servings;
+    final id = sidecarId(
+      recipeId: recipe.id,
+      region: region,
+      currency: currency,
+      servings: resolvedServings,
+      ingredientRevision: revision,
+    );
+
+    final doc = await _db
+        .collection('recipe_generated_price_sidecars')
+        .doc(id)
+        .get();
+    if (!doc.exists) return null;
+
+    final sidecar = RecipeCostSidecar.fromMap(doc.id, doc.data()!);
+    return sidecar.isFresh() ? sidecar : null;
+  }
+
   Future<void> setSidecar(RecipeCostSidecar sidecar) async {
     if (sidecar.userId.isEmpty || sidecar.id.isEmpty) return;
     await _collection(sidecar.userId).doc(sidecar.id).set(sidecar.toMap());
@@ -179,6 +208,64 @@ class RecipeCostSidecarService {
     return sha256.convert(utf8.encode(jsonEncode(payload))).toString();
   }
 
+  static IngredientCostResolution? resolutionForIngredient({
+    required Ingredient ingredient,
+    required RecipeCostSidecar sidecar,
+  }) {
+    if (!sidecar.isFresh()) return null;
+
+    RecipeIngredientCostSnapshot? snapshot;
+    for (final item in sidecar.ingredientCosts) {
+      if (item.ingredientRowId == ingredient.id) {
+        snapshot = item;
+        break;
+      }
+    }
+
+    final ingredientId = ingredient.ingredientId?.trim().toLowerCase();
+    if (snapshot == null && ingredientId != null && ingredientId.isNotEmpty) {
+      for (final item in sidecar.ingredientCosts) {
+        if (item.ingredientId.trim().toLowerCase() == ingredientId) {
+          snapshot = item;
+          break;
+        }
+      }
+    }
+
+    if (snapshot == null) {
+      final name = _normalizedName(ingredient.name);
+      if (name.isNotEmpty) {
+        for (final item in sidecar.ingredientCosts) {
+          final sidecarName = _normalizedName(item.ingredient);
+          if (sidecarName.isEmpty) continue;
+          if (name == sidecarName ||
+              name.contains(sidecarName) ||
+              sidecarName.contains(name)) {
+            snapshot = item;
+            break;
+          }
+        }
+      }
+    }
+
+    if (snapshot == null) return null;
+    return IngredientCostResolver.fromPricedQuantity(
+      itemId: ingredient.id,
+      itemName: ingredient.name,
+      quantity: ingredient.quantity > 0 ? ingredient.quantity : 1,
+      unit: ingredient.unit.isNotEmpty ? ingredient.unit : snapshot.unit,
+      pricedQuantity: snapshot.quantity > 0 ? snapshot.quantity : 1,
+      pricedUnit: snapshot.unit.isNotEmpty ? snapshot.unit : 'pcs',
+      estimatedPrice: snapshot.estimatedPrice,
+      minPrice: snapshot.minPrice,
+      maxPrice: snapshot.maxPrice,
+      currency: snapshot.currency,
+      source: snapshot.source,
+      confidence: snapshot.confidence,
+      sourceId: snapshot.sourceId ?? sidecar.id,
+    );
+  }
+
   CollectionReference<Map<String, dynamic>> _collection(String userId) {
     return _db
         .collection('users')
@@ -208,7 +295,21 @@ class RecipeCostSidecarService {
       final estimate = estimates[ingredientId];
       if (estimate != null) return estimate;
     }
-    return estimates[ingredient.name.trim().toLowerCase()];
+    final exact = estimates[ingredient.name.trim().toLowerCase()];
+    if (exact != null) return exact;
+
+    final ingredientName = _normalizedName(ingredient.name);
+    if (ingredientName.isEmpty) return null;
+    for (final estimate in estimates.values) {
+      final estimateName = _normalizedName(estimate.ingredient);
+      if (estimateName.isEmpty) continue;
+      if (ingredientName == estimateName ||
+          ingredientName.contains(estimateName) ||
+          estimateName.contains(ingredientName)) {
+        return estimate;
+      }
+    }
+    return null;
   }
 
   static String _sourceName(IngredientCostSource source) {
@@ -219,5 +320,13 @@ class RecipeCostSidecarService {
       IngredientCostSource.regionalIndex => 'regional_index',
       IngredientCostSource.generatedNational => 'generated_national',
     };
+  }
+
+  static String _normalizedName(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
   }
 }

@@ -30,6 +30,7 @@ class UnifiedItemData {
     this.city,
     this.district,
     this.subdistrict,
+    this.isRemove = false,
   });
 
   final String name;
@@ -46,6 +47,7 @@ class UnifiedItemData {
   final String? city;
   final String? district;
   final String? subdistrict;
+  final bool isRemove;
 }
 
 class UnifiedItemSheet extends ConsumerStatefulWidget {
@@ -210,7 +212,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   void _applyParsedSmartInput(
-    ({String name, double quantity, String unit}) parsed,
+    ({String name, double quantity, String unit, bool isRemove}) parsed,
   ) {
     _nameController.text = parsed.name.trim();
     _qtyController.text = _formatQuantity(parsed.quantity);
@@ -267,6 +269,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         city: city.isNotEmpty ? city : null,
         district: district.isNotEmpty ? district : null,
         subdistrict: subdistrict.isNotEmpty ? subdistrict : null,
+        isRemove: _showSmart ? UnitConverter.parseSmart(_smartController.text).isRemove : false,
       ),
     );
   }

@@ -14,6 +14,8 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
+import '../../domain/services/recipe_editor_preservation.dart';
+import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../providers/recipe_provider.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
@@ -69,6 +71,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   final _desc = TextEditingController();
   final _notes = TextEditingController();
   final _portionSize = TextEditingController();
+  final _videoUrl = TextEditingController();
   final _picker = ImagePicker();
 
   var _servings = 1;
@@ -84,6 +87,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     _desc.addListener(_updateDraft);
     _notes.addListener(_updateDraft);
     _portionSize.addListener(_updateDraft);
+    _videoUrl.addListener(_updateDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeData();
     });
@@ -97,10 +101,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
         _desc.text = r.description;
         _notes.text = r.notes ?? '';
         _portionSize.text = r.portionSize ?? '';
+        _videoUrl.text = r.videoUrl ?? '';
         _servings = r.servings;
         ingredients = List.from(r.ingredients);
         steps = normalizedSteps(r.steps);
-        imageUrls = List.from(r.imageUrls);
+        imageUrls = recipeEditorImageUrlsFor(r);
         tags = List.from(r.tags);
       });
     }
@@ -116,28 +121,21 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   }
 
   Recipe _buildRecipe({required String authorId, String id = ''}) {
-    return Recipe(
+    return buildRecipeEditorSnapshot(
+      existing: widget.recipe,
       id: id,
-      title: _title.text.trim(),
-      description: _desc.text.trim(),
-      notes: _notes.text.trim(),
-      portionSize: _portionSize.text.trim(),
-      ingredients: List.unmodifiable(ingredients),
-      steps: List.unmodifiable(normalizedSteps(steps)),
       authorId: authorId,
-      createdAt: widget.recipe?.createdAt ?? DateTime.now(),
+      title: _title.text,
+      description: _desc.text,
+      notes: _notes.text,
+      portionSize: _portionSize.text,
+      videoUrl: _videoUrl.text,
+      ingredients: ingredients,
+      steps: normalizedSteps(steps),
       servings: _servings,
-      sourceType: widget.recipe?.sourceType ?? 'manual',
-      sourceUrl: widget.recipe?.sourceUrl,
-      sourceAuthor: widget.recipe?.sourceAuthor,
-      originalLanguage:
-          widget.recipe?.originalLanguage ??
-          Localizations.localeOf(context).languageCode,
-      visibility: widget.recipe?.visibility ?? 'public',
-      imageUrls: List.unmodifiable(imageUrls),
-      tags: List.unmodifiable(tags),
-      mainImageUrl: imageUrls.isNotEmpty ? imageUrls.first : null,
-      translations: widget.recipe?.translations ?? const {},
+      editorImageUrls: imageUrls,
+      tags: tags,
+      languageCode: Localizations.localeOf(context).languageCode,
     );
   }
 
@@ -147,6 +145,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     _desc.dispose();
     _notes.dispose();
     _portionSize.dispose();
+    _videoUrl.dispose();
     super.dispose();
   }
 
@@ -167,15 +166,20 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     if (!mounted || data == null) return;
     setState(() {
       final updated = [...ingredients];
+      final name = data.name.trim();
+      final ingredientId = existing?.ingredientId?.trim().isNotEmpty == true
+          ? existing!.ingredientId!.trim()
+          : PantryIngredientIds.localFromDisplayName(name);
       final ingredient = Ingredient(
         id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        name: data.name.toLowerCase(),
+        name: name.toLowerCase(),
         displayName: data.unit.isNotEmpty
-            ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit} ${data.name}'
-            : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.name}',
+            ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit} $name'
+            : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} $name',
         quantity: data.quantity,
         unit: data.unit,
         note: data.note,
+        ingredientId: ingredientId,
       );
       if (index == null) {
         updated.add(ingredient);
@@ -339,6 +343,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                       _desc.clear();
                       _notes.clear();
                       _portionSize.clear();
+                      _videoUrl.clear();
                       _servings = 1;
                       ingredients = [];
                       steps = [];
@@ -381,6 +386,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 descController: _desc,
                 notesController: _notes,
                 portionSizeController: _portionSize,
+                videoUrlController: _videoUrl,
                 servings: _servings,
                 ingredients: ingredients,
                 steps: steps,

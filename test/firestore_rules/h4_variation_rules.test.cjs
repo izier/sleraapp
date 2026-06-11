@@ -6,10 +6,16 @@ const {
   initializeTestEnvironment,
 } = require('@firebase/rules-unit-testing');
 const {
+  collection,
   doc,
+  getDocs,
   getDoc,
+  limit,
+  orderBy,
+  query,
   setDoc,
   Timestamp,
+  where,
 } = require('firebase/firestore');
 
 describe('H4 Firestore public variation rules', function () {
@@ -100,6 +106,247 @@ describe('H4 Firestore public variation rules', function () {
     );
 
     await assertSucceeds(getDoc(doc(anon(), 'recipes/inspired_1')));
+  });
+
+  it('allows public recipe list queries without exposing private recipes', async () => {
+    await seed(
+      'recipes/public_recipe',
+      variationRecipe({
+        id: 'public_recipe',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+      }),
+    );
+    await seed(
+      'recipes/private_recipe',
+      variationRecipe({
+        id: 'private_recipe',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: 'private',
+      }),
+    );
+
+    const publicRecipes = query(
+      collection(anon(), 'recipes'),
+      where('visibility', '==', 'public'),
+    );
+    const snapshot = await assertSucceeds(getDocs(publicRecipes));
+    const ids = snapshot.docs.map((doc) => doc.id);
+    if (!ids.includes('public_recipe') || ids.includes('private_recipe')) {
+      throw new Error(`Unexpected public recipe list result: ${ids.join(',')}`);
+    }
+  });
+
+  it('allows the ordered public Home feed query anonymously', async () => {
+    await seed(
+      'recipes/public_old',
+      variationRecipe({
+        id: 'public_old',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        createdAt: Timestamp.fromDate(new Date('2026-06-01T00:00:00Z')),
+      }),
+    );
+    await seed(
+      'recipes/public_new',
+      variationRecipe({
+        id: 'public_new',
+        sourceType: 'manual',
+        authorId: 'bob',
+        parentRecipeId: null,
+        createdAt: Timestamp.fromDate(new Date('2026-06-05T00:00:00Z')),
+      }),
+    );
+    await seed(
+      'recipes/private_new',
+      variationRecipe({
+        id: 'private_new',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: 'private',
+        createdAt: Timestamp.fromDate(new Date('2026-06-06T00:00:00Z')),
+      }),
+    );
+
+    const feedQuery = query(
+      collection(anon(), 'recipes'),
+      where('visibility', '==', 'public'),
+      orderBy('createdAt', 'desc'),
+      limit(10),
+    );
+    const snapshot = await assertSucceeds(getDocs(feedQuery));
+    const ids = snapshot.docs.map((doc) => doc.id);
+    if (ids.join(',') !== 'public_new,public_old') {
+      throw new Error(`Unexpected ordered feed result: ${ids.join(',')}`);
+    }
+  });
+
+  it('allows public Search token and tag queries without exposing private recipes', async () => {
+    await seed(
+      'recipes/public_nasi',
+      variationRecipe({
+        id: 'public_nasi',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        searchTokens: ['nasi', 'goreng'],
+        tagSlugs: ['indonesian', 'quick'],
+        createdAt: Timestamp.fromDate(new Date('2026-06-05T00:00:00Z')),
+      }),
+    );
+    await seed(
+      'recipes/private_nasi',
+      variationRecipe({
+        id: 'private_nasi',
+        sourceType: 'manual',
+        authorId: 'bob',
+        parentRecipeId: null,
+        visibility: 'private',
+        searchTokens: ['nasi', 'goreng'],
+        tagSlugs: ['indonesian', 'quick'],
+        createdAt: Timestamp.fromDate(new Date('2026-06-06T00:00:00Z')),
+      }),
+    );
+
+    const tokenQuery = query(
+      collection(anon(), 'recipes'),
+      where('visibility', '==', 'public'),
+      where('searchTokens', 'array-contains-any', ['nasi']),
+      orderBy('createdAt', 'desc'),
+    );
+    const tokenSnapshot = await assertSucceeds(getDocs(tokenQuery));
+    const tokenIds = tokenSnapshot.docs.map((doc) => doc.id);
+    if (tokenIds.join(',') !== 'public_nasi') {
+      throw new Error(`Unexpected token search result: ${tokenIds.join(',')}`);
+    }
+
+    const tagQuery = query(
+      collection(anon(), 'recipes'),
+      where('visibility', '==', 'public'),
+      where('tagSlugs', 'array-contains-any', ['indonesian']),
+      orderBy('createdAt', 'desc'),
+    );
+    const tagSnapshot = await assertSucceeds(getDocs(tagQuery));
+    const tagIds = tagSnapshot.docs.map((doc) => doc.id);
+    if (tagIds.join(',') !== 'public_nasi') {
+      throw new Error(`Unexpected tag search result: ${tagIds.join(',')}`);
+    }
+  });
+
+  it('allows public variation lookup queries without exposing private variations', async () => {
+    await seed(
+      'recipes/parent_1_var_halal',
+      variationRecipe({
+        id: 'parent_1_var_halal',
+        parentRecipeId: 'parent_1',
+        goalKey: 'halal',
+      }),
+    );
+    await seed(
+      'recipes/parent_1_var_private',
+      variationRecipe({
+        id: 'parent_1_var_private',
+        parentRecipeId: 'parent_1',
+        goalKey: 'private_goal',
+        visibility: 'private',
+      }),
+    );
+
+    const variationsQuery = query(
+      collection(anon(), 'recipes'),
+      where('parentRecipeId', '==', 'parent_1'),
+      where('sourceType', '==', 'variation'),
+      where('visibility', '==', 'public'),
+    );
+    const snapshot = await assertSucceeds(getDocs(variationsQuery));
+    const ids = snapshot.docs.map((doc) => doc.id);
+    if (ids.join(',') !== 'parent_1_var_halal') {
+      throw new Error(`Unexpected public variation list result: ${ids.join(',')}`);
+    }
+  });
+
+  it('keeps direct private recipe reads owner-only while public reads stay anonymous', async () => {
+    await seed(
+      'recipes/public_recipe',
+      variationRecipe({
+        id: 'public_recipe',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+      }),
+    );
+    await seed(
+      'recipes/private_recipe',
+      variationRecipe({
+        id: 'private_recipe',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: 'private',
+      }),
+    );
+
+    await assertSucceeds(getDoc(doc(anon(), 'recipes/public_recipe')));
+    await assertFails(getDoc(doc(anon(), 'recipes/private_recipe')));
+    await assertSucceeds(getDoc(doc(authed('alice'), 'recipes/private_recipe')));
+    await assertFails(getDoc(doc(authed('bob'), 'recipes/private_recipe')));
+  });
+
+  it('allows signed-in users to list their own private recipes but blocks broad private-prone lists', async () => {
+    await seed(
+      'recipes/alice_public',
+      variationRecipe({
+        id: 'alice_public',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+      }),
+    );
+    await seed(
+      'recipes/alice_private',
+      variationRecipe({
+        id: 'alice_private',
+        sourceType: 'manual',
+        authorId: 'alice',
+        parentRecipeId: null,
+        visibility: 'private',
+      }),
+    );
+    await seed(
+      'recipes/bob_private',
+      variationRecipe({
+        id: 'bob_private',
+        sourceType: 'manual',
+        authorId: 'bob',
+        parentRecipeId: null,
+        visibility: 'private',
+      }),
+    );
+
+    const ownRecipes = query(
+      collection(authed('alice'), 'recipes'),
+      where('authorId', '==', 'alice'),
+    );
+    const snapshot = await assertSucceeds(getDocs(ownRecipes));
+    const ids = snapshot.docs.map((doc) => doc.id).sort();
+    if (ids.join(',') !== 'alice_private,alice_public') {
+      throw new Error(`Unexpected own recipe list result: ${ids.join(',')}`);
+    }
+
+    await assertFails(getDocs(collection(anon(), 'recipes')));
+    await assertFails(
+      getDocs(
+        query(
+          collection(anon(), 'recipes'),
+          where('authorId', '==', 'alice'),
+        ),
+      ),
+    );
   });
 
   it('blocks invalid recipe relationship grades', async () => {
