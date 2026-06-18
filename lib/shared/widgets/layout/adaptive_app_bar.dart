@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../app/theme/tokens/app_typography.dart';
+import '../navigation/bumbu_back_button.dart';
 
 class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdaptiveAppBar({
@@ -25,6 +26,9 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final isIOS = !kIsWeb && Platform.isIOS;
     final theme = Theme.of(context);
+    final effectiveLeading =
+        leading ??
+        (Navigator.of(context).canPop() ? const BumbuBackButton() : null);
 
     if (isIOS) {
       return CupertinoNavigationBar(
@@ -37,7 +41,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
         trailing: actions != null
             ? Row(mainAxisSize: MainAxisSize.min, children: actions!)
             : null,
-        leading: leading,
+        leading: effectiveLeading,
         backgroundColor:
             backgroundColor ?? theme.colorScheme.surface.withValues(alpha: 0.8),
         border: Border(
@@ -57,7 +61,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: actions,
-      leading: leading,
+      leading: effectiveLeading,
       centerTitle: centerTitle,
       elevation: elevation,
       backgroundColor: backgroundColor,

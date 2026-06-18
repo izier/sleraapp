@@ -8,6 +8,7 @@ import '../../../../shared/utils/culinary_quantity_formatter.dart';
 
 class UserPersonalization {
   const UserPersonalization({
+    this.userId,
     required this.region,
     this.city,
     this.district,
@@ -32,8 +33,9 @@ class UserPersonalization {
     required this.wasSeen,
   });
 
-  factory UserPersonalization.empty() {
-    return const UserPersonalization(
+  factory UserPersonalization.empty({String? userId}) {
+    return UserPersonalization(
+      userId: userId,
       region: '',
       city: '',
       district: '',
@@ -59,8 +61,11 @@ class UserPersonalization {
     );
   }
 
-  factory UserPersonalization.fromMap(Map<String, dynamic>? data) {
-    if (data == null) return UserPersonalization.empty();
+  factory UserPersonalization.fromMap(
+    Map<String, dynamic>? data, {
+    String? userId,
+  }) {
+    if (data == null) return UserPersonalization.empty(userId: userId);
 
     // Mapping Unit System from Region if missing
     String inferUnits(String region) {
@@ -101,6 +106,7 @@ class UserPersonalization {
     }
 
     return UserPersonalization(
+      userId: userId,
       region: region,
       city: data['city']?.toString() ?? '',
       district: data['district']?.toString() ?? '',
@@ -128,6 +134,7 @@ class UserPersonalization {
     );
   }
 
+  final String? userId;
   final String region;
   final String? city;
   final String? district;
@@ -258,8 +265,10 @@ class UserPersonalization {
     bool? isComplete,
     bool? wasSkipped,
     bool? wasSeen,
+    Object? userId = _sentinel,
   }) {
     return UserPersonalization(
+      userId: identical(userId, _sentinel) ? this.userId : userId as String?,
       region: region ?? this.region,
       city: city ?? this.city,
       district: district ?? this.district,
@@ -286,6 +295,8 @@ class UserPersonalization {
   }
 }
 
+const Object _sentinel = Object();
+
 final personalizationProvider =
     AsyncNotifierProvider<PersonalizationNotifier, UserPersonalization>(() {
       return PersonalizationNotifier();
@@ -308,8 +319,8 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
         .doc(user.id)
         .get();
 
-    if (!doc.exists) return UserPersonalization.empty();
-    return UserPersonalization.fromMap(doc.data());
+    if (!doc.exists) return UserPersonalization.empty(userId: user.id);
+    return UserPersonalization.fromMap(doc.data(), userId: user.id);
   }
 
   Future<void> reload() async {
@@ -321,8 +332,13 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
           .collection('preferences')
           .doc(user.id)
           .get();
-      return UserPersonalization.fromMap(doc.data());
+      if (!doc.exists) return UserPersonalization.empty(userId: user.id);
+      return UserPersonalization.fromMap(doc.data(), userId: user.id);
     });
+  }
+
+  void setLocal(UserPersonalization personalization) {
+    state = AsyncValue.data(personalization);
   }
 }
 
@@ -343,22 +359,45 @@ class PersonalizationController {
 
   Future<void> save(UserPersonalization personalization) async {
     _dismissForCurrentUser();
-    await _write(personalization.toMap(complete: true, skipped: false));
+    final user = _ref.read(authStateProvider).value;
+    final saved = personalization.copyWith(
+      isComplete: true,
+      wasSkipped: false,
+      wasSeen: true,
+      userId: user?.id,
+    );
+    await _write(saved.toMap(complete: true, skipped: false), saved);
   }
 
   Future<void> skip() async {
     _dismissForCurrentUser();
+    final user = _ref.read(authStateProvider).value;
+    final skipped = UserPersonalization.empty(
+      userId: user?.id,
+    ).copyWith(isComplete: false, wasSkipped: true, wasSeen: true);
     await _write(
       UserPersonalization.empty().toMap(complete: false, skipped: true),
+      skipped,
     );
   }
 
   Future<void> markAsSeen() async {
     _dismissForCurrentUser();
-    await _write({'wasSeen': true, 'updatedAt': FieldValue.serverTimestamp()});
+    final current =
+        _ref.read(personalizationProvider).asData?.value ??
+        UserPersonalization.empty(
+          userId: _ref.read(authStateProvider).value?.id,
+        );
+    await _write({
+      'wasSeen': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, current.copyWith(wasSeen: true));
   }
 
-  Future<void> _write(Map<String, dynamic> data) async {
+  Future<void> _write(
+    Map<String, dynamic> data,
+    UserPersonalization localValue,
+  ) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
@@ -367,8 +406,9 @@ class PersonalizationController {
         .doc(user.id)
         .set(data, SetOptions(merge: true));
 
-    // Use the notifier to reload and ensure state is fresh
-    await _ref.read(personalizationProvider.notifier).reload();
+    _ref
+        .read(personalizationProvider.notifier)
+        .setLocal(localValue.copyWith(userId: user.id));
   }
 
   void _dismissForCurrentUser() {

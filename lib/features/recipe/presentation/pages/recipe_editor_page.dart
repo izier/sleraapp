@@ -10,6 +10,8 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
@@ -21,6 +23,10 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
 import '../widgets/step_sheet.dart';
 import '../providers/recipe_draft_provider.dart';
+
+bool recipeEditorUsesBoundedContentForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class RecipeEditorPage extends ConsumerStatefulWidget {
   const RecipeEditorPage({super.key, this.recipe});
@@ -373,46 +379,55 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             ],
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              AppSpacing.base,
-              AppSpacing.screenPadding,
-              AppSpacing.huge,
-            ),
+            padding: const EdgeInsets.only(bottom: AppSpacing.huge),
             sliver: SliverToBoxAdapter(
-              child: RecipeEditorBody(
-                formKey: _formKey,
-                titleController: _title,
-                descController: _desc,
-                notesController: _notes,
-                portionSizeController: _portionSize,
-                videoUrlController: _videoUrl,
-                servings: _servings,
-                ingredients: ingredients,
-                steps: steps,
-                imageUrls: imageUrls,
-                tags: tags,
-                isSaving: isSaving,
-                unitOptions: _unitOptions,
-                onServingsChanged: (v) => setState(() => _servings = v),
-                onAddIngredient: () => _openIngredientSheet(t),
-                onAddStep: () => _openStepSheet(t),
-                onRemoveIngredient: _removeIngredient,
-                onRemoveStep: _removeStep,
-                onEditIngredient: (index) => _openIngredientSheet(t, index),
-                onEditStep: (index) => _openStepSheet(t, index),
-                onAddImage: () => _pickImage(),
-                onRemoveImage: (index) {
-                  setState(() => imageUrls = [...imageUrls]..removeAt(index));
-                  _updateDraft();
-                },
-                onAddTag: () {
-                  _showTagPicker();
-                },
-                onRemoveTag: (index) {
-                  setState(() => tags = [...tags]..removeAt(index));
-                  _updateDraft();
-                },
+              child: AdaptiveContentWidth(
+                padding: EdgeInsets.fromLTRB(
+                  BumbuBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                  AppSpacing.base,
+                  BumbuBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                  0,
+                ),
+                child: RecipeEditorBody(
+                  formKey: _formKey,
+                  titleController: _title,
+                  descController: _desc,
+                  notesController: _notes,
+                  portionSizeController: _portionSize,
+                  videoUrlController: _videoUrl,
+                  servings: _servings,
+                  ingredients: ingredients,
+                  steps: steps,
+                  imageUrls: imageUrls,
+                  tags: tags,
+                  isSaving: isSaving,
+                  unitOptions: _unitOptions,
+                  onServingsChanged: (v) => setState(() => _servings = v),
+                  onAddIngredient: () => _openIngredientSheet(t),
+                  onAddStep: () => _openStepSheet(t),
+                  onRemoveIngredient: _removeIngredient,
+                  onRemoveStep: _removeStep,
+                  onEditIngredient: (index) => _openIngredientSheet(t, index),
+                  onEditStep: (index) => _openStepSheet(t, index),
+                  onAddImage: () => _pickImage(),
+                  onRemoveImage: (index) {
+                    setState(() => imageUrls = [...imageUrls]..removeAt(index));
+                    _updateDraft();
+                  },
+                  onAddTag: () {
+                    _showTagPicker();
+                  },
+                  onRemoveTag: (index) {
+                    setState(() => tags = [...tags]..removeAt(index));
+                    _updateDraft();
+                  },
+                ),
               ),
             ),
           ),

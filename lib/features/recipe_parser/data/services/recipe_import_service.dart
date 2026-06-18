@@ -91,7 +91,10 @@ class RecipeImportService {
     };
 
     if (error != null) {
-      updates['error'] = error.substring(0, error.length > 1000 ? 1000 : error.length);
+      updates['error'] = error.substring(
+        0,
+        error.length > 1000 ? 1000 : error.length,
+      );
     }
     if (parsedRecipe != null) {
       updates['parsedRecipe'] = parsedRecipe.toMap(includeSearchIndex: false);
@@ -161,18 +164,16 @@ class RecipeImportService {
     if (recipeId == null || recipeId.isEmpty) {
       throw StateError('recipe-import-failed');
     }
-    if (nationalPriceEstimates.isNotEmpty &&
-        region != null &&
-        region.trim().isNotEmpty &&
-        currency != null &&
-        currency.trim().isNotEmpty) {
+    for (final entry in _estimateGroups(nationalPriceEstimates).entries) {
+      final groupRegion = entry.key.$1;
+      final groupCurrency = entry.key.$2;
       final sidecar = RecipeCostSidecarService.buildFromGeneratedEstimates(
         userId: userId,
         recipe: recipe,
         recipeId: recipeId,
-        region: region,
-        currency: currency,
-        estimates: nationalPriceEstimates,
+        region: groupRegion,
+        currency: groupCurrency,
+        estimates: entry.value,
         sourceJobId: sourceJobId,
         sourceUrl: recipe.sourceUrl,
       );
@@ -181,6 +182,20 @@ class RecipeImportService {
       }
     }
     return recipeId;
+  }
+
+  Map<(String, String), List<GeneratedIngredientPriceEstimate>> _estimateGroups(
+    Iterable<GeneratedIngredientPriceEstimate> estimates,
+  ) {
+    final groups = <(String, String), List<GeneratedIngredientPriceEstimate>>{};
+    for (final estimate in estimates) {
+      final region = estimate.region.trim();
+      final currency = estimate.currency.trim().toUpperCase();
+      if (region.isEmpty || currency.isEmpty) continue;
+      final key = (region, currency);
+      groups.putIfAbsent(key, () => []).add(estimate);
+    }
+    return groups;
   }
 
   RecipeImportJob _mapFromFirestore(

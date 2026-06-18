@@ -10,11 +10,17 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
 import '../../../../app/router/route_names.dart';
 import '../widgets/personalization_option_tile.dart';
 import '../widgets/custom_option_input.dart';
+
+bool onboardingUsesBoundedStepForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class OnboardingFlowPage extends ConsumerStatefulWidget {
   const OnboardingFlowPage({super.key});
@@ -140,11 +146,17 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Unified Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
+                AdaptiveContentWidth(
+                  padding: EdgeInsets.fromLTRB(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     AppSpacing.md,
-                    AppSpacing.screenPadding,
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     AppSpacing.sm,
                   ),
                   child: Column(
@@ -287,8 +299,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 ),
 
                 // Footer Actions
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                AdaptiveContentWidth(
+                  padding: EdgeInsets.all(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
+                  ),
                   child: Row(
                     children: [
                       if (_currentStep > 0) ...[
@@ -363,8 +380,13 @@ class _StepContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+    return AdaptiveContentWidth(
+      padding: EdgeInsets.symmetric(
+        horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+          MediaQuery.sizeOf(context).width,
+          compactPadding: AppSpacing.screenPadding,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

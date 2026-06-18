@@ -54,6 +54,47 @@ void main() {
       ]);
     });
   });
+
+  group('publicRecipeQueryPlan', () {
+    test('uses deterministic page and fallback sizes', () {
+      final broad = publicRecipeQueryPlan(query: '');
+      expect(broad.pageSize, publicRecipeSearchPageSize);
+      expect(broad.fallbackLimit, publicRecipeSearchPageSize);
+      expect(broad.hasServerFilters, isFalse);
+
+      final filtered = publicRecipeQueryPlan(query: 'nasi goreng');
+      expect(filtered.tokens, containsAll(['nasi', 'goreng']));
+      expect(filtered.fallbackLimit, publicRecipeSearchPageSize * 3);
+      expect(filtered.hasServerFilters, isTrue);
+      expect(filtered.usesTokenQuery, isTrue);
+    });
+
+    test('uses tag query only when text tokens are absent', () {
+      final tagOnly = publicRecipeQueryPlan(
+        query: '',
+        selectedTags: ['Quick Meals', ''],
+      );
+      expect(tagOnly.tokens, isEmpty);
+      expect(tagOnly.tagSlugs, ['quick-meals']);
+      expect(tagOnly.usesTagQuery, isTrue);
+
+      final queryAndTag = publicRecipeQueryPlan(
+        query: 'ayam',
+        selectedTags: ['Quick'],
+      );
+      expect(queryAndTag.usesTokenQuery, isTrue);
+      expect(queryAndTag.usesTagQuery, isFalse);
+    });
+
+    test('recognizes fallback-worthy Firestore errors', () {
+      expect(
+        shouldFallbackPublicRecipeQueryCode('failed-precondition'),
+        isTrue,
+      );
+      expect(shouldFallbackPublicRecipeQueryCode('unavailable'), isTrue);
+      expect(shouldFallbackPublicRecipeQueryCode('permission-denied'), isFalse);
+    });
+  });
 }
 
 Recipe _recipe({required String id, required String title, String? sourceUrl}) {

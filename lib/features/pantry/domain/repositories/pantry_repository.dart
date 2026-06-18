@@ -37,6 +37,11 @@ abstract class PantryRepository {
     required String lineId,
   });
 
+  Future<void> deleteLines({
+    required String householdId,
+    required Iterable<String> lineIds,
+  });
+
   Future<void> updateLine({
     required String householdId,
     required PantryLine line,

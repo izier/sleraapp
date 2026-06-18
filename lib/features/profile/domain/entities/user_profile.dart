@@ -1,3 +1,5 @@
+import '../../../../core/monetization/ai_credit_policy.dart';
+
 class UserProfile {
   const UserProfile({
     required this.id,
@@ -8,6 +10,7 @@ class UserProfile {
     this.location,
     this.website,
     this.socialLinks = const {},
+    this.subscriptionTier = SubscriptionTier.free,
   });
 
   factory UserProfile.fromMap(String id, Map<String, dynamic> map) {
@@ -26,6 +29,9 @@ class UserProfile {
       website: map['website']?.toString(),
       socialLinks:
           (map['socialLinks'] as Map?)?.cast<String, String>() ?? const {},
+      subscriptionTier: SubscriptionTier.fromId(
+        map['subscriptionTier']?.toString() ?? map['tier']?.toString(),
+      ),
     );
   }
   final String id;
@@ -36,4 +42,5 @@ class UserProfile {
   final String? location;
   final String? website;
   final Map<String, String> socialLinks;
+  final SubscriptionTier subscriptionTier;
 }

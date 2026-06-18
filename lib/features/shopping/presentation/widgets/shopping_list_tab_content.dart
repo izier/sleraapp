@@ -25,6 +25,8 @@ import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../../domain/entities/regional_price_index.dart';
+import '../../domain/services/ingredient_lookup_service.dart';
+import '../../domain/services/price_trust_summary.dart';
 import '../providers/shopping_list_provider.dart';
 import '../providers/shopping_price_estimate_provider.dart';
 import '../providers/shopping_selection_provider.dart';
@@ -44,7 +46,11 @@ String _shoppingQuantityIntent(double quantity, String unit) {
 }
 
 class ShoppingListTabContent extends ConsumerStatefulWidget {
-  const ShoppingListTabContent({super.key});
+  const ShoppingListTabContent({super.key, this.primary});
+
+  /// Overrides whether the internal list attaches to the route's primary scroll
+  /// controller. Useful when multiple kitchen lists share one screen.
+  final bool? primary;
 
   static void showAddSheet(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
@@ -123,6 +129,7 @@ class _ShoppingListTabContentState
   final _searchController = TextEditingController();
   var _isAdding = false;
   var _isPuttingAway = false;
+  var _isDeletingSelected = false;
   String _groupBy = 'Status'; // 'Status', 'Category', 'Storage', 'Recipe'
   String _searchQuery = '';
 
@@ -146,7 +153,7 @@ class _ShoppingListTabContentState
 
   Future<void> _deleteSelected() async {
     final selected = ref.read(selectedShoppingItemIdsProvider);
-    if (selected.isEmpty) return;
+    if (selected.isEmpty || _isDeletingSelected) return;
 
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -173,18 +180,22 @@ class _ShoppingListTabContentState
 
     if (confirmed == true) {
       final controller = ref.read(shoppingListControllerProvider);
+      final selectedSnapshot = Set<String>.from(selected);
+      setState(() => _isDeletingSelected = true);
+      ref.read(selectedShoppingItemIdsProvider.notifier).state = {};
       try {
-        for (final id in selected) {
-          await controller.deleteItem(id);
-        }
+        await controller.deleteItems(selectedSnapshot);
       } catch (e) {
         if (mounted) {
+          ref.read(selectedShoppingItemIdsProvider.notifier).state =
+              selectedSnapshot;
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(_shoppingErrorMessage(e, t))));
         }
+      } finally {
+        if (mounted) setState(() => _isDeletingSelected = false);
       }
-      ref.read(selectedShoppingItemIdsProvider.notifier).state = {};
     }
   }
 
@@ -250,6 +261,7 @@ class _ShoppingListTabContentState
         final checked = filteredItems.where((item) => item.isChecked).toList();
 
         return ListView(
+          primary: widget.primary,
           padding: EdgeInsets.fromLTRB(
             AppSpacing.screenPadding,
             AppSpacing.md,
@@ -289,10 +301,16 @@ class _ShoppingListTabContentState
                 const SizedBox(width: AppSpacing.sm),
                 if (isSelectionMode) ...[
                   TextButton(
-                    onPressed: () {
-                      ref.read(selectedShoppingItemIdsProvider.notifier).state =
-                          {};
-                    },
+                    onPressed: _isDeletingSelected
+                        ? null
+                        : () {
+                            ref
+                                    .read(
+                                      selectedShoppingItemIdsProvider.notifier,
+                                    )
+                                    .state =
+                                {};
+                          },
                     child: Text(t.cancel),
                   ),
                   IconButton(
@@ -300,7 +318,7 @@ class _ShoppingListTabContentState
                       CupertinoIcons.trash,
                       color: AppColors.error,
                     ),
-                    onPressed: _deleteSelected,
+                    onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
                 ] else
                   PopupMenuButton<String>(
@@ -519,24 +537,10 @@ class _ShoppingListTabContentState
     try {
       final controller = ref.read(shoppingListControllerProvider);
       final currentItems = ref.read(shoppingListProvider).value ?? [];
-      for (final data in validItems) {
-        if (data.isRemove) {
-          final nameLower = data.name.toLowerCase().trim();
-          final matching = currentItems.where((item) => item.name.toLowerCase().trim() == nameLower).toList();
-          for (final item in matching) {
-            await controller.deleteItem(item.id);
-          }
-        } else {
-          await controller.addItem(
-            name: data.name.toLowerCase(),
-            quantity: data.unit.isNotEmpty
-                ? '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity} ${data.unit}'
-                : '${data.quantity == data.quantity.toInt() ? data.quantity.toInt() : data.quantity}',
-            category: data.category,
-            storageType: data.storageType,
-          );
-        }
-      }
+      await controller.applyReviewedShoppingItems(
+        reviewedItems: validItems,
+        currentItems: currentItems,
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -821,15 +825,11 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     final String? priceLabel;
     if (basePrice > 0) {
-      final unitPriceStr = _formatShoppingCurrency(basePrice, baseCurrency, personalization);
-      final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
-      if (qty > 1.0) {
-        final totalCost = basePrice * qty;
-        final totalCostStr = _formatShoppingCurrency(totalCost, baseCurrency, personalization);
-        priceLabel = '$unitPriceStr (Total: $totalCostStr)';
-      } else {
-        priceLabel = unitPriceStr;
-      }
+      priceLabel = _formatShoppingCurrency(
+        basePrice,
+        baseCurrency,
+        personalization,
+      );
     } else {
       priceLabel = null;
     }
@@ -1165,6 +1165,13 @@ class _ShoppingItemTile extends ConsumerWidget {
 
     final warning = item.warning;
     if (warning != null && warning.isNotEmpty) {
+      if (warning.startsWith('shopping_recommendation:')) {
+        return _ShoppingBadge(
+          label: warning.substring('shopping_recommendation:'.length),
+          color: Theme.of(context).colorScheme.primary,
+          icon: CupertinoIcons.sparkles,
+        );
+      }
       return _ShoppingBadge(
         label: warning,
         color: Theme.of(context).colorScheme.error,
@@ -1210,13 +1217,10 @@ class _ShoppingSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final remaining = items.where((item) => !item.isChecked).length;
     final done = items.length - remaining;
-    final totalPrice = items.fold<double>(
-      0,
-      (double sum, item) {
-        final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
-        return sum + ((item.price ?? 0) * qty);
-      },
-    );
+    final totalPrice = items.fold<double>(0, (double sum, item) {
+      final qty = item.quantityValue > 0 ? item.quantityValue : 1.0;
+      return sum + ((item.price ?? 0) * qty);
+    });
     final tripEstimateAsync = ref.watch(shoppingTripPriceEstimateProvider);
 
     final theme = Theme.of(context);
@@ -1303,6 +1307,16 @@ class _ShoppingSummary extends ConsumerWidget {
                     : estimate.storeType == 'unknown'
                     ? t.shoppingRegionalEstimate
                     : t.shoppingPreferredStoreEstimate;
+                final trustSummary = PriceTrustSummary.fromShoppingTrip(
+                  estimate,
+                );
+                final trustLine = t.shoppingPriceTrustLine(
+                  trustSummary.generatedCount,
+                  trustSummary.indexedCount,
+                  trustSummary.missingCount,
+                  _shoppingPriceTrustScope(estimate),
+                  trustSummary.userConfirmedCount,
+                );
                 final minLabel = _formatShoppingCurrency(
                   estimate.totalMin,
                   estimate.currency,
@@ -1341,6 +1355,12 @@ class _ShoppingSummary extends ConsumerWidget {
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
+                                Text(
+                                  trustLine,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1353,7 +1373,8 @@ class _ShoppingSummary extends ConsumerWidget {
                                   _formatShoppingCurrency(
                                     estimate.totalEstimated,
                                     estimate.currency,
-                                    personalization ?? UserPersonalization.empty(),
+                                    personalization ??
+                                        UserPersonalization.empty(),
                                   ),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -1422,15 +1443,32 @@ class _ProductMappingSheet extends ConsumerStatefulWidget {
 }
 
 class _ProductMappingSheetState extends ConsumerState<_ProductMappingSheet> {
+  late final TextEditingController _searchController;
+  late Future<List<IngredientLookupResult>> _lookupFuture;
+  Timer? _searchDebounce;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(text: widget.item.name);
+    _lookupFuture = _searchIngredients(widget.item.name);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
-    return FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      future: FirebaseFirestore.instance.collection('ingredients').get(),
+    return FutureBuilder<List<IngredientLookupResult>>(
+      future: _lookupFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
@@ -1439,18 +1477,7 @@ class _ProductMappingSheetState extends ConsumerState<_ProductMappingSheet> {
           );
         }
 
-        final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) {
-          return SizedBox(
-            height: 200,
-            child: Center(
-              child: Text(
-                t.noIngredientsSeededYet,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-          );
-        }
+        final ingredients = snapshot.data ?? const <IngredientLookupResult>[];
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -1466,48 +1493,87 @@ class _ProductMappingSheetState extends ConsumerState<_ProductMappingSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            const Divider(),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: docs.length,
-                itemBuilder: (context, idx) {
-                  final doc = docs[idx];
-                  final id = doc.id;
-                  final data = doc.data();
-                  final displayName = data['name']?.toString() ?? id;
-                  final category = data['category']?.toString() ?? 'Pantry';
-
-                  return ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(AppSpacing.xs),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer.withValues(
-                          alpha: 0.2,
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        category == 'Protein'
-                            ? CupertinoIcons.sparkles
-                            : CupertinoIcons.tag,
-                        color: theme.colorScheme.primary,
-                        size: 18,
-                      ),
-                    ),
-                    title: Text(displayName, style: AppTypography.labelMedium),
-                    subtitle: Text(category, style: AppTypography.caption1),
-                    onTap: _isSubmitting ? null : () => _mapItem(id),
-                  );
-                },
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: SearchBar(
+                controller: _searchController,
+                leading: const Icon(CupertinoIcons.search, size: 18),
+                hintText: t.searchTitle,
+                onChanged: _onSearchChanged,
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            const Divider(),
+            if (ingredients.isEmpty)
+              SizedBox(
+                height: 160,
+                child: Center(
+                  child: Text(
+                    t.noIngredientsSeededYet,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: ingredients.length,
+                  itemBuilder: (context, idx) {
+                    final ingredient = ingredients[idx];
+                    final category = ingredient.category;
+
+                    return ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.2,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          category == 'Protein'
+                              ? CupertinoIcons.sparkles
+                              : CupertinoIcons.tag,
+                          color: theme.colorScheme.primary,
+                          size: 18,
+                        ),
+                      ),
+                      title: Text(
+                        ingredient.displayName,
+                        style: AppTypography.labelMedium,
+                      ),
+                      subtitle: Text(category, style: AppTypography.caption1),
+                      onTap: _isSubmitting
+                          ? null
+                          : () => _mapItem(ingredient.id),
+                    );
+                  },
+                ),
+              ),
             const SizedBox(height: AppSpacing.huge),
           ],
         );
       },
     );
+  }
+
+  Future<List<IngredientLookupResult>> _searchIngredients(String query) {
+    return IngredientLookupService(
+      FirebaseFirestore.instance,
+    ).search(query: query);
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() {
+        _lookupFuture = _searchIngredients(value);
+      });
+    });
   }
 
   Future<void> _mapItem(String ingredientId) async {
@@ -1562,4 +1628,16 @@ String _formatShoppingCurrency(
     decimalDigits: amount % 1 == 0 ? 0 : 2,
     locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
   ).format(amount);
+}
+
+String _shoppingPriceTrustScope(ShoppingTripPriceEstimate estimate) {
+  final city = estimate.city?.trim() ?? '';
+  final region = estimate.region.trim();
+  final currency = estimate.currency.trim().toUpperCase();
+  final parts = [
+    if (city.isNotEmpty) city,
+    if (region.isNotEmpty) region,
+    if (currency.isNotEmpty) currency,
+  ];
+  return parts.isEmpty ? 'local kitchen' : parts.join(' · ');
 }

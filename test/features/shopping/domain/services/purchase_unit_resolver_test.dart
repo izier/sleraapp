@@ -16,6 +16,28 @@ void main() {
       expect(result.intent, 'measured');
     });
 
+    test('turns lemon juice spoon quantities into a bottle purchase', () {
+      final result = PurchaseUnitResolver.resolve(
+        ingredient: _ingredient('lemon juice', 1, 'tbsp'),
+        region: 'Indonesia',
+      );
+
+      expect(result.quantityLabel, '1 bottle');
+      expect(result.quantity, 1);
+      expect(result.unit, 'bottle');
+    });
+
+    test('turns small citrus quantities into a single piece purchase', () {
+      final result = PurchaseUnitResolver.resolve(
+        ingredient: _ingredient('lemon', 1, 'tbsp'),
+        region: 'Indonesia',
+      );
+
+      expect(result.quantityLabel, '1 pcs');
+      expect(result.quantity, 1);
+      expect(result.unit, 'pcs');
+    });
+
     test('turns garlic cloves into a bulb purchase', () {
       final result = PurchaseUnitResolver.resolve(
         ingredient: _ingredient('garlic', 2, 'clove'),

@@ -11,10 +11,16 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
+
+bool forgotPasswordUsesBoundedFormForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -79,26 +85,37 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     vertical: AppSpacing.lg,
                   ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      const SizedBox(height: AppSpacing.md),
+                      AdaptiveContentWidth(
+                        maxWidth: 560,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: AppSpacing.md),
 
-                      // Transition based on success status
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: _sent
-                            ? _buildSuccessView(context, t)
-                            : _buildFormView(
-                                context,
-                                t,
-                                isDarkMode,
-                                isLoading,
-                                serverError,
-                              ),
+                            // Transition based on success status
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 300),
+                              child: _sent
+                                  ? _buildSuccessView(context, t)
+                                  : _buildFormView(
+                                      context,
+                                      t,
+                                      isDarkMode,
+                                      isLoading,
+                                      serverError,
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ]),
                   ),

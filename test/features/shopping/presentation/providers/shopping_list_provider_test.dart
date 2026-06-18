@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
+import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
+import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:bumbu/features/shopping/presentation/providers/shopping_list_provider.dart';
+import 'package:bumbu/shared/widgets/inputs/unified_item_sheet.dart';
 
 void main() {
   group('mergeShoppingItemIntoList', () {
@@ -139,6 +143,19 @@ void main() {
     });
   });
 
+  group('shoppingDeleteSummaryDeltaForItems', () {
+    test('counts deleted items and checked rows once per batch', () {
+      final delta = shoppingDeleteSummaryDeltaForItems([
+        _item(id: '1', name: 'rice', quantity: '1 kg'),
+        _item(id: '2', name: 'egg', quantity: '6 pcs', isChecked: true),
+        _item(id: '3', name: 'milk', quantity: '1 l', isChecked: true),
+      ]);
+
+      expect(delta.itemCountDelta, -3);
+      expect(delta.checkedCountDelta, -2);
+    });
+  });
+
   group('shoppingListItemDocumentId', () {
     test('is stable for equivalent ingredient identities', () {
       final first = _item(
@@ -176,6 +193,94 @@ void main() {
     });
   });
 
+  group('buildReviewedReceiptShoppingItems', () {
+    test('commits reviewed receipt rows by source id after removals', () {
+      final drafts = [
+        ReceiptShoppingDraft(
+          reviewId: 'receipt:1',
+          reviewStatus: 1,
+          item: _item(
+            id: '1',
+            name: 'tomato',
+            quantity: '2 pcs',
+            quantityValue: 2,
+            quantityUnit: 'pcs',
+            ingredientId: 'tomato',
+            warning: 'Review receipt item: raw line',
+          ),
+        ),
+        ReceiptShoppingDraft(
+          reviewId: 'receipt:2',
+          reviewStatus: 0.4,
+          item: _item(
+            id: '2',
+            name: 'milk',
+            quantity: '1 l',
+            quantityValue: 1,
+            quantityUnit: 'l',
+            ingredientId: 'milk',
+            warning: 'Review receipt item: low_confidence',
+          ),
+        ),
+      ];
+
+      final items = buildReviewedReceiptShoppingItems(
+        drafts: drafts,
+        createdAt: 9000,
+        reviewedItems: const [
+          UnifiedItemData(
+            sourceId: 'receipt:2',
+            name: 'oat milk',
+            quantity: 2,
+            unit: 'carton',
+            category: 'Dairy',
+            storageType: 'Fridge',
+          ),
+        ],
+      );
+
+      expect(items, hasLength(1));
+      expect(items.single.id, '9000');
+      expect(items.single.name, 'oat milk');
+      expect(items.single.quantity, '2 carton');
+      expect(items.single.quantityValue, 2);
+      expect(items.single.quantityUnit, 'carton');
+      expect(items.single.category, 'Dairy');
+      expect(items.single.storageType, 'Fridge');
+      expect(items.single.ingredientId, 'milk');
+      expect(items.single.warning, 'Review receipt item: low_confidence');
+    });
+  });
+
+  group('reviewedShoppingRemovalIds', () {
+    test('matches reviewed remove rows once by current item name', () {
+      final ids = reviewedShoppingRemovalIds(
+        reviewedItems: const [
+          UnifiedItemData(
+            name: 'Rice',
+            quantity: 1,
+            unit: 'kg',
+            isRemove: true,
+          ),
+          UnifiedItemData(
+            name: 'rice ',
+            quantity: 1,
+            unit: 'kg',
+            isRemove: true,
+          ),
+          UnifiedItemData(name: 'milk', quantity: 1, unit: 'l'),
+        ],
+        currentItems: [
+          _item(id: 'a', name: 'rice', quantity: '1 kg'),
+          _item(id: 'b', name: 'Rice', quantity: '500 g'),
+          _item(id: 'c', name: 'milk', quantity: '1 l'),
+        ],
+      );
+
+      expect(ids, unorderedEquals(['a', 'b']));
+    });
+  });
+
   group('shoppingItemMapsEqual', () {
     test('detects unchanged item payloads before writing', () {
       final item = _item(id: '1', name: 'rice', quantity: '1 kg');
@@ -188,6 +293,81 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('buildPersonalizedShoppingRecommendations', () {
+    test('uses localized region staples and skips pantry stock', () {
+      final recommendations = buildPersonalizedShoppingRecommendations(
+        personalization: UserPersonalization.empty().copyWith(
+          region: 'Indonesia',
+          unitSystem: 'Metric',
+        ),
+        pantryLines: [
+          _pantryLine(
+            id: 'rice',
+            ingredientId: 'rice',
+            displayName: 'Beras',
+            quantityValue: 5,
+            quantityUnit: 'kg',
+          ),
+        ],
+        currentShoppingItems: const [],
+        languageCode: 'id',
+      );
+
+      expect(
+        recommendations.map((item) => item.ingredientId),
+        isNot(contains('rice')),
+      );
+      expect(
+        recommendations.map((item) => item.name),
+        contains('Minyak goreng'),
+      );
+      expect(
+        recommendations.map((item) => item.reason),
+        everyElement(startsWith('Disarankan:')),
+      );
+    });
+
+    test('skips items already planned in the shopping list', () {
+      final recommendations = buildPersonalizedShoppingRecommendations(
+        personalization: UserPersonalization.empty().copyWith(
+          region: 'USA',
+          unitSystem: 'Imperial',
+        ),
+        pantryLines: const [],
+        currentShoppingItems: [
+          _item(
+            id: 'eggs',
+            name: 'Eggs',
+            quantity: '1 dozen',
+            ingredientId: 'eggs',
+          ),
+        ],
+        languageCode: 'en',
+      );
+
+      expect(
+        recommendations.map((item) => item.ingredientId),
+        isNot(contains('eggs')),
+      );
+      expect(recommendations.map((item) => item.name), contains('Bread'));
+    });
+
+    test('respects vegan personalization for cold-start recommendations', () {
+      final recommendations = buildPersonalizedShoppingRecommendations(
+        personalization: UserPersonalization.empty().copyWith(
+          dietaryPreferences: const ['Vegan'],
+        ),
+        pantryLines: const [],
+        currentShoppingItems: const [],
+        languageCode: 'en',
+      );
+
+      final names = recommendations.map((item) => item.name.toLowerCase());
+      expect(names, isNot(contains('eggs')));
+      expect(names, isNot(contains('milk')));
     });
   });
 }
@@ -223,5 +403,28 @@ ShoppingListItem _item({
     price: price,
     warning: warning,
     ingredientId: ingredientId,
+  );
+}
+
+PantryLine _pantryLine({
+  required String id,
+  required String ingredientId,
+  required String displayName,
+  required double quantityValue,
+  required String quantityUnit,
+}) {
+  return PantryLine(
+    id: id,
+    householdId: 'household',
+    ingredientId: ingredientId,
+    displayName: displayName,
+    quantityValue: quantityValue,
+    quantityUnit: quantityUnit,
+    unitFamily: UnitFamily.count,
+    quantityConfidence: 1,
+    identityConfidence: 1,
+    lastEventAt: DateTime(2026),
+    lastUpdatedAt: DateTime(2026),
+    status: 'in_stock',
   );
 }

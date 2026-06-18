@@ -98,6 +98,15 @@ class ShoppingItemPriceEstimate {
     required this.currency,
     required this.source,
     this.index,
+    this.confidence = 0,
+    this.requestedQuantity = 0,
+    this.requestedUnit = '',
+    this.pricedQuantity = 0,
+    this.pricedUnit = '',
+    this.canonicalQuantity = 0,
+    this.canonicalUnit = '',
+    this.conversionKind = 'unknown',
+    this.requiresReview = false,
   });
 
   final String itemId;
@@ -108,6 +117,15 @@ class ShoppingItemPriceEstimate {
   final String currency;
   final String source;
   final RegionalPriceIndex? index;
+  final double confidence;
+  final double requestedQuantity;
+  final String requestedUnit;
+  final double pricedQuantity;
+  final String pricedUnit;
+  final double canonicalQuantity;
+  final String canonicalUnit;
+  final String conversionKind;
+  final bool requiresReview;
 
   bool get fromRegionalIndex => index != null;
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/user_notification.dart';
@@ -22,6 +23,8 @@ class NotificationPage extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final notificationsAsync = ref.watch(notificationsProvider);
+    final width = MediaQuery.sizeOf(context).width;
+    final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(width);
 
     return Scaffold(
       body: CustomScrollView(
@@ -65,7 +68,12 @@ class NotificationPage extends ConsumerWidget {
               ];
 
               return SliverPadding(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  AppSpacing.md,
+                  sidePadding,
+                  AppSpacing.md,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
@@ -74,23 +82,29 @@ class NotificationPage extends ConsumerWidget {
                       for (final section in sections) {
                         if (grouped.containsKey(section)) {
                           items.add(
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.sm,
-                                horizontal: AppSpacing.xs,
-                              ),
-                              child: Text(
-                                section,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            _NotificationContentWidth(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.sm,
+                                  horizontal: AppSpacing.xs,
+                                ),
+                                child: Text(
+                                  section,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ),
                           );
                           for (final notification in grouped[section]!) {
                             items.add(
-                              _NotificationTile(notification: notification),
+                              _NotificationContentWidth(
+                                child: _NotificationTile(
+                                  notification: notification,
+                                ),
+                              ),
                             );
                           }
                           items.add(const SizedBox(height: AppSpacing.md));
@@ -317,5 +331,26 @@ class _NotificationTile extends ConsumerWidget {
 
   String _formatTime(DateTime dt) {
     return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class _NotificationContentWidth extends StatelessWidget {
+  const _NotificationContentWidth({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final maxWidth = BumbuBreakpoints.contentMaxWidthForWidth(width);
+    if (maxWidth.isInfinite) return child;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 // ignore_for_file: experimental_member_use
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'dart:typed_data';
@@ -14,15 +15,43 @@ class ReceiptItem {
     required this.unit,
     required this.price,
     this.category = 'Other',
+    this.rawLine = '',
+    this.confidence = 0,
+    this.needsReview = false,
+    this.reviewReasons = const [],
   });
 
   factory ReceiptItem.fromJson(Map<String, dynamic> json) {
+    final name = json['name']?.toString().trim() ?? '';
+    final rawLine =
+        json['rawLine']?.toString().trim() ??
+        json['observedLine']?.toString().trim() ??
+        json['sourceLine']?.toString().trim() ??
+        '';
+    final quantity = GeminiReceiptParser._double(json['quantity'], fallback: 0);
+    final unit = json['unit']?.toString().trim() ?? '';
+    final price = GeminiReceiptParser._double(json['price'], fallback: 0);
+    final category = GeminiReceiptParser._normalizeCategory(
+      json['category']?.toString() ?? '',
+    );
+    final confidence = GeminiReceiptParser._double(
+      json['confidence'],
+      fallback: 0,
+    );
+    final reviewReasons = GeminiReceiptParser._stringList(
+      json['reviewReasons'],
+    );
+
     return ReceiptItem(
-      name: json['name']?.toString() ?? '',
-      quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
-      unit: json['unit']?.toString() ?? 'pcs',
-      price: (json['price'] as num?)?.toDouble() ?? 0.0,
-      category: json['category']?.toString() ?? 'Other',
+      name: name,
+      quantity: quantity,
+      unit: unit,
+      price: price,
+      category: category,
+      rawLine: rawLine,
+      confidence: confidence.clamp(0, 1).toDouble(),
+      needsReview: json['needsReview'] == true,
+      reviewReasons: reviewReasons,
     );
   }
 
@@ -31,6 +60,34 @@ class ReceiptItem {
   final String unit;
   final double price;
   final String category;
+  final String rawLine;
+  final double confidence;
+  final bool needsReview;
+  final List<String> reviewReasons;
+
+  ReceiptItem copyWith({
+    String? name,
+    double? quantity,
+    String? unit,
+    double? price,
+    String? category,
+    String? rawLine,
+    double? confidence,
+    bool? needsReview,
+    List<String>? reviewReasons,
+  }) {
+    return ReceiptItem(
+      name: name ?? this.name,
+      quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      price: price ?? this.price,
+      category: category ?? this.category,
+      rawLine: rawLine ?? this.rawLine,
+      confidence: confidence ?? this.confidence,
+      needsReview: needsReview ?? this.needsReview,
+      reviewReasons: reviewReasons ?? this.reviewReasons,
+    );
+  }
 }
 
 class ReceiptData {
@@ -39,12 +96,22 @@ class ReceiptData {
     required this.total,
     required this.currency,
     this.storeName,
+    this.date,
+    this.subtotal = 0,
+    this.tax = 0,
+    this.validationWarnings = const [],
   });
 
   final List<ReceiptItem> items;
   final double total;
   final String currency;
   final String? storeName;
+  final String? date;
+  final double subtotal;
+  final double tax;
+  final List<String> validationWarnings;
+
+  int get reviewItemCount => items.where((item) => item.needsReview).length;
 }
 
 class GeminiReceiptParser {
@@ -53,13 +120,19 @@ class GeminiReceiptParser {
   final String _templateId;
   final FirebaseAI _ai;
 
-  Future<ReceiptData?> parse(Uint8List imageBytes) async {
+  static const parseTimeout = Duration(seconds: 45);
+  static const modelAttemptTimeout = Duration(seconds: 24);
+
+  Future<ReceiptData?> parse(Uint8List imageBytes) {
+    return _parseInternal(imageBytes).timeout(parseTimeout);
+  }
+
+  Future<ReceiptData?> _parseInternal(Uint8List imageBytes) async {
     // 1. Try prompt template first
     try {
-      final response = await _model.generateContent(
-        _templateId,
-        inputs: {'imageBytes': imageBytes},
-      );
+      final response = await _model
+          .generateContent(_templateId, inputs: {'imageBytes': imageBytes})
+          .timeout(modelAttemptTimeout);
       var text = response.text;
       if (text != null && text.trim().isNotEmpty) {
         final parsed = _parseJsonText(text);
@@ -84,6 +157,7 @@ class GeminiReceiptParser {
 
       const prompt = '''
 You are BUMBU's Grocery Receipt Intelligence. Extract structured data from the provided receipt image to facilitate pantry tracking and spending analysis.
+Be conservative. Only extract grocery line items that are visibly present on the receipt image. Do not infer, complete, translate, or add items that are not directly supported by a visible receipt line.
 
 EXTRACTION LOGIC:
 1. ENTITY IDENTIFICATION:
@@ -94,35 +168,47 @@ EXTRACTION LOGIC:
 
 2. LINE ITEMS:
    - For each item: name, quantity (float), unit (e.g., kg, pcs), and total price for that line.
+   - Include rawLine with the exact visible receipt text supporting the item.
+   - If quantity, unit, or price is missing/unclear, use 0 or an empty string and set needsReview=true.
+   - Set confidence from 0.0 to 1.0 based only on visual certainty.
    - category: Map to (Produce, Protein, Pantry, Dairy, Frozen, Beverages, Household, Other).
 
 3. CLEANING:
    - Normalize numeric values (remove currency symbols and thousands separators).
-   - Ignore non-grocery noise if possible.
+   - Ignore subtotal, total, tax, discount, payment, card, cash, change, service, and loyalty rows.
 
 FORMATTING: Return ONLY raw JSON matching this format:
 {
   "storeName": "Store Name",
   "total": 125000.0,
   "currency": "IDR",
+  "date": "YYYY-MM-DD or null",
+  "subtotal": 115000.0,
+  "tax": 10000.0,
   "items": [
     {
       "name": "Chicken Breast",
       "quantity": 1.0,
       "unit": "kg",
       "price": 85000.0,
-      "category": "Protein"
+      "category": "Protein",
+      "rawLine": "CHICKEN BREAST 1.000 KG 85000",
+      "confidence": 0.92,
+      "needsReview": false,
+      "reviewReasons": []
     }
   ]
 }
 ''';
 
-      final response = await fallbackModel.generateContent([
-        Content.multi([
-          const TextPart(prompt),
-          InlineDataPart('image/jpeg', imageBytes),
-        ]),
-      ]);
+      final response = await fallbackModel
+          .generateContent([
+            Content.multi([
+              const TextPart(prompt),
+              InlineDataPart('image/jpeg', imageBytes),
+            ]),
+          ])
+          .timeout(modelAttemptTimeout);
 
       final text = response.text;
       if (text != null && text.trim().isNotEmpty) {
@@ -135,7 +221,9 @@ FORMATTING: Return ONLY raw JSON matching this format:
     return null;
   }
 
-  ReceiptData? _parseJsonText(String text) {
+  static ReceiptData? parseJsonForTesting(String text) => _parseJsonText(text);
+
+  static ReceiptData? _parseJsonText(String text) {
     try {
       var cleanedText = text.trim();
       if (cleanedText.contains('```')) {
@@ -149,16 +237,180 @@ FORMATTING: Return ONLY raw JSON matching this format:
 
       final Map<String, dynamic> data = json.decode(cleanedText);
       final List itemsRaw = data['items'] ?? [];
+      final currency = data['currency']?.toString().trim().toUpperCase();
+      final items = itemsRaw
+          .whereType<Map>()
+          .map((e) => ReceiptItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
 
-      return ReceiptData(
-        storeName: data['storeName'],
-        total: (data['total'] as num?)?.toDouble() ?? 0.0,
-        currency: data['currency'] ?? 'IDR',
-        items: itemsRaw.map((e) => ReceiptItem.fromJson(e)).toList(),
+      return _validateReceiptData(
+        ReceiptData(
+          storeName: data['storeName']?.toString(),
+          total: _double(data['total'], fallback: 0),
+          subtotal: _double(data['subtotal'], fallback: 0),
+          tax: _double(data['tax'], fallback: 0),
+          currency: currency?.isNotEmpty == true ? currency! : 'IDR',
+          date: data['date']?.toString(),
+          items: items,
+        ),
       );
     } catch (e, st) {
       Logger.error('GeminiReceiptParser JSON decode failed', e, st);
       return null;
     }
+  }
+
+  static ReceiptData _validateReceiptData(ReceiptData data) {
+    final warnings = <String>[];
+    final validatedItems = <ReceiptItem>[];
+
+    for (final item in data.items) {
+      final reasons = <String>[...item.reviewReasons];
+      final normalizedName = item.name.trim();
+      if (normalizedName.isEmpty) {
+        reasons.add('missing_name');
+      }
+      if (_looksLikeNonItemRow(normalizedName) ||
+          _looksLikeNonItemRow(item.rawLine)) {
+        continue;
+      }
+      if (item.quantity <= 0) reasons.add('missing_quantity');
+      if (item.unit.trim().isEmpty) reasons.add('missing_unit');
+      if (item.price <= 0) reasons.add('missing_price');
+      if (item.confidence > 0 && item.confidence < 0.55) {
+        reasons.add('low_confidence');
+      }
+      if (!_nameIsSupportedByRawLine(normalizedName, item.rawLine)) {
+        reasons.add('not_supported_by_raw_line');
+      }
+
+      if (normalizedName.isEmpty) continue;
+
+      validatedItems.add(
+        item.copyWith(
+          name: normalizedName,
+          quantity: item.quantity <= 0 ? 0 : item.quantity,
+          unit: item.unit.trim().isEmpty ? 'pcs' : item.unit.trim(),
+          price: item.price <= 0 ? 0 : item.price,
+          category: _normalizeCategory(item.category),
+          confidence: item.confidence <= 0 ? 0.5 : item.confidence,
+          needsReview: item.needsReview || reasons.isNotEmpty,
+          reviewReasons: reasons.toSet().toList(growable: false),
+        ),
+      );
+    }
+
+    final pricedItemsTotal = validatedItems.fold<double>(
+      0,
+      (sum, item) => sum + (item.price > 0 ? item.price : 0),
+    );
+    if (data.total > 0 && pricedItemsTotal > 0) {
+      final delta = (pricedItemsTotal - data.total).abs();
+      final allowedDelta = data.total * 0.08 < 500 ? 500 : data.total * 0.08;
+      if (delta > allowedDelta) {
+        warnings.add('line_total_mismatch');
+      }
+    }
+
+    final hasSubtotalTax = data.subtotal > 0 && data.tax > 0 && data.total > 0;
+    if (hasSubtotalTax) {
+      final expected = data.subtotal + data.tax;
+      final delta = (expected - data.total).abs();
+      final allowedDelta = data.total * 0.03 < 200 ? 200 : data.total * 0.03;
+      if (delta > allowedDelta) {
+        warnings.add('subtotal_tax_total_mismatch');
+      }
+    }
+
+    final reviewAll = warnings.contains('line_total_mismatch');
+    return ReceiptData(
+      storeName: data.storeName,
+      total: data.total,
+      subtotal: data.subtotal,
+      tax: data.tax,
+      currency: data.currency,
+      date: data.date,
+      validationWarnings: warnings,
+      items: reviewAll
+          ? validatedItems
+                .map(
+                  (item) => item.copyWith(
+                    needsReview: true,
+                    reviewReasons: {
+                      ...item.reviewReasons,
+                      'receipt_total_mismatch',
+                    }.toList(growable: false),
+                  ),
+                )
+                .toList(growable: false)
+          : validatedItems,
+    );
+  }
+
+  static bool _looksLikeNonItemRow(String value) {
+    final lower = value.toLowerCase().trim();
+    if (lower.isEmpty) return false;
+    return RegExp(
+      r'\b(sub\s*total|subtotal|total|tax|ppn|vat|discount|diskon|cash|card|debit|credit|change|kembali|payment|bayar|service|admin|loyalty|points?)\b',
+      caseSensitive: false,
+    ).hasMatch(lower);
+  }
+
+  static bool _nameIsSupportedByRawLine(String name, String rawLine) {
+    final raw = _normalizeEvidenceText(rawLine);
+    if (raw.isEmpty) return true;
+    final tokens = _normalizeEvidenceText(
+      name,
+    ).split(' ').where((token) => token.length >= 3).toList();
+    if (tokens.isEmpty) return true;
+    final matched = tokens.where(raw.contains).length;
+    return matched >= 1 || matched >= (tokens.length / 2).ceil();
+  }
+
+  static String _normalizeEvidenceText(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  static String _normalizeCategory(String value) {
+    const allowed = {
+      'Produce',
+      'Protein',
+      'Pantry',
+      'Dairy',
+      'Frozen',
+      'Beverages',
+      'Household',
+      'Other',
+    };
+    final match = allowed.firstWhere(
+      (category) => category.toLowerCase() == value.toLowerCase().trim(),
+      orElse: () => 'Other',
+    );
+    return match;
+  }
+
+  static double _double(dynamic value, {required double fallback}) {
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final normalized = value
+          .replaceAll(RegExp(r'[^0-9,\.\-]'), '')
+          .replaceAll(',', '');
+      return double.tryParse(normalized) ?? fallback;
+    }
+    return fallback;
+  }
+
+  static List<String> _stringList(dynamic value) {
+    if (value is Iterable) {
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+    return const [];
   }
 }

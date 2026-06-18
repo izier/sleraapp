@@ -7,13 +7,16 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/user_profile.dart';
@@ -21,6 +24,10 @@ import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+
+bool userProfileDetailUsesBoundedContentForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class UserProfileDetailPage extends ConsumerWidget {
   const UserProfileDetailPage({super.key, required this.userId, this.profile});
@@ -135,16 +142,27 @@ class _ProfileDetailContent extends ConsumerWidget {
           recipesAsync.when(
             data: (recipes) => SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
+                0,
                 AppSpacing.base,
-                AppSpacing.screenPadding,
+                0,
                 AppSpacing.huge + MediaQuery.of(context).padding.bottom,
               ),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
                   if (index == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    return AdaptiveContentWidth(
+                      padding: EdgeInsets.fromLTRB(
+                        BumbuBreakpoints.contentSidePaddingForWidth(
+                          MediaQuery.sizeOf(context).width,
+                          compactPadding: AppSpacing.screenPadding,
+                        ),
+                        0,
+                        BumbuBreakpoints.contentSidePaddingForWidth(
+                          MediaQuery.sizeOf(context).width,
+                          compactPadding: AppSpacing.screenPadding,
+                        ),
+                        AppSpacing.md,
+                      ),
                       child: _PublicProfileHeader(
                         profile: profile,
                         recipeCount: recipes.length,
@@ -155,22 +173,42 @@ class _ProfileDetailContent extends ConsumerWidget {
 
                   if (index == 1) {
                     if (recipes.isEmpty) {
-                      return AppEmptyState(
-                        icon: CupertinoIcons.doc_text,
-                        title: isMe
-                            ? t.profileNoRecipesYetTitle
-                            : t.publicProfileNoRecipes,
-                        message: isMe
-                            ? t.profileNoRecipesYetBody
-                            : t.publicProfileNoRecipesDetail,
+                      return AdaptiveContentWidth(
+                        padding: EdgeInsets.symmetric(
+                          horizontal:
+                              BumbuBreakpoints.contentSidePaddingForWidth(
+                                MediaQuery.sizeOf(context).width,
+                                compactPadding: AppSpacing.screenPadding,
+                              ),
+                        ),
+                        child: AppEmptyState(
+                          icon: CupertinoIcons.doc_text,
+                          title: isMe
+                              ? t.profileNoRecipesYetTitle
+                              : t.publicProfileNoRecipes,
+                          message: isMe
+                              ? t.profileNoRecipesYetBody
+                              : t.publicProfileNoRecipesDetail,
+                        ),
                       );
                     }
                     return const SizedBox.shrink();
                   }
 
                   final recipe = recipes[index - 2];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  return AdaptiveContentWidth(
+                    padding: EdgeInsets.fromLTRB(
+                      BumbuBreakpoints.contentSidePaddingForWidth(
+                        MediaQuery.sizeOf(context).width,
+                        compactPadding: AppSpacing.screenPadding,
+                      ),
+                      0,
+                      BumbuBreakpoints.contentSidePaddingForWidth(
+                        MediaQuery.sizeOf(context).width,
+                        compactPadding: AppSpacing.screenPadding,
+                      ),
+                      AppSpacing.md,
+                    ),
                     child: RecipeCard(
                       recipe: recipe,
                       onTap: () =>
@@ -240,13 +278,23 @@ class _PublicProfileHeader extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          profile.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                profile.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            UserTierBadge(
+                              tier: profile.subscriptionTier,
+                              size: 18,
+                            ),
+                          ],
                         ),
                         Text(
                           '@${profile.username}',
@@ -411,15 +459,23 @@ class _InfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final maxTextWidth = (MediaQuery.sizeOf(context).width - 96)
+        .clamp(96.0, 360.0)
+        .toDouble();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxTextWidth),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -436,6 +492,9 @@ class _PublicSocialChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = _getColor();
+    final maxHandleWidth = (MediaQuery.sizeOf(context).width - 112)
+        .clamp(96.0, 280.0)
+        .toDouble();
 
     return InkWell(
       onTap: () {
@@ -457,11 +516,16 @@ class _PublicSocialChip extends StatelessWidget {
           children: [
             Icon(_getIcon(), size: 12, color: color),
             const SizedBox(width: 4),
-            Text(
-              handle.startsWith('@') ? handle : '@$handle',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.bold,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxHandleWidth),
+              child: Text(
+                handle.startsWith('@') ? handle : '@$handle',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],

@@ -14,6 +14,7 @@ import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/services/legacy_recipe_variation_id.dart';
 import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 
 const Object _unset = Object();
@@ -293,9 +294,10 @@ class CookingNotifier extends StateNotifier<CookingState> {
               var recipe = recipeFromSessionSnapshot(recipeId, data);
 
               if (recipe == null) {
-                final parentRecipeId = recipeId.contains('_var_')
-                    ? recipeId.split('_var_').first
-                    : recipeId;
+                final legacyVariationId = LegacyRecipeVariationId.parse(
+                  recipeId,
+                );
+                final parentRecipeId = legacyVariationId?.parentId ?? recipeId;
                 final recipeDoc = await FirebaseFirestore.instance
                     .collection('recipes')
                     .doc(parentRecipeId)
@@ -304,12 +306,14 @@ class CookingNotifier extends StateNotifier<CookingState> {
                 if (recipeDoc.exists) {
                   recipe = RecipeModel.fromMap(recipeDoc.id, recipeDoc.data());
 
-                  // If it's a variation, extract it
-                  if (recipeId.contains('_var_')) {
-                    final varKey = recipeId.split('_var_').last;
-                    if (recipe.variations.containsKey(varKey)) {
-                      recipe = recipe.variations[varKey]!;
-                    }
+                  final legacyVariation = legacyVariationId == null
+                      ? null
+                      : legacyRecipeVariationFromParent(
+                          parent: recipe,
+                          variationId: legacyVariationId,
+                        );
+                  if (legacyVariation != null) {
+                    recipe = legacyVariation;
                   }
                 }
               }
@@ -1148,6 +1152,24 @@ class CookingNotifier extends StateNotifier<CookingState> {
     }
   }
 
+  void goToStep(String recipeId, int stepIndex) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+    if (stepIndex < 0 || stepIndex >= session.recipe.steps.length) return;
+    if (stepIndex == session.currentStepIndex) return;
+
+    unawaited(_cancelSessionTimerAlarms(recipeId, session.timers));
+    final nextSession = session.copyWith(
+      currentStepIndex: stepIndex,
+      timers: _createTimersForStep(session.recipe, stepIndex),
+      updatedAt: DateTime.now(),
+    );
+    state = state.copyWith(
+      sessions: {...state.sessions, recipeId: nextSession},
+    );
+    unawaited(_persist(recipeId));
+  }
+
   void toggleTimer(String recipeId, String timerId) {
     final session = state.sessions[recipeId];
     if (session == null) return;
@@ -1315,10 +1337,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
       );
     }).toList();
 
-    final nextSession = session.copyWith(
-      timers: nextTimers,
-      updatedAt: now,
-    );
+    final nextSession = session.copyWith(timers: nextTimers, updatedAt: now);
 
     state = state.copyWith(
       sessions: {...state.sessions, recipeId: nextSession},
@@ -1533,7 +1552,7 @@ final cookingPipVisibleProvider = StateProvider<bool>((ref) => true);
 final isCookingPageActiveProvider = StateProvider<bool>((ref) => false);
 
 Map<String, dynamic> recipeSnapshotMap(Recipe recipe) {
-  return {
+  return _compactCookingSnapshotMap({
     'id': recipe.id,
     'title': recipe.title,
     'description': recipe.description,
@@ -1575,7 +1594,37 @@ Map<String, dynamic> recipeSnapshotMap(Recipe recipe) {
     'hardware': recipe.hardware,
     'originRegion': recipe.originRegion,
     'visibility': recipe.visibility,
-  };
+  });
+}
+
+Map<String, dynamic> _compactCookingSnapshotMap(Map<String, dynamic> map) {
+  final compacted = <String, dynamic>{};
+  for (final entry in map.entries) {
+    final value = _compactCookingSnapshotValue(entry.value);
+    if (value != null) {
+      compacted[entry.key] = value;
+    }
+  }
+  return compacted;
+}
+
+Object? _compactCookingSnapshotValue(Object? value) {
+  if (value == null) return null;
+  if (value is String && value.trim().isEmpty) return null;
+  if (value is Map) {
+    final compacted = _compactCookingSnapshotMap({
+      for (final entry in value.entries) entry.key.toString(): entry.value,
+    });
+    return compacted.isEmpty ? null : compacted;
+  }
+  if (value is Iterable) {
+    final compacted = value
+        .map(_compactCookingSnapshotValue)
+        .whereType<Object>()
+        .toList();
+    return compacted.isEmpty ? null : compacted;
+  }
+  return value;
 }
 
 Recipe? recipeFromSessionSnapshot(String recipeId, Map<String, dynamic> data) {
@@ -1676,7 +1725,7 @@ DateTime? dateTimeFromCookingValue(dynamic value) {
 }
 
 String _parentRecipeId(String recipeId) {
-  return recipeId.contains('_var_') ? recipeId.split('_var_').first : recipeId;
+  return LegacyRecipeVariationId.parse(recipeId)?.parentId ?? recipeId;
 }
 
 final cookCountProvider = StreamProvider.family<int, String>((ref, recipeId) {

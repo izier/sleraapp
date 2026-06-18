@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../remote_config_service.dart';
 import '../pantry/open_food_facts_service.dart';
 import 'ai_service.dart';
+import 'cooking_voice_help_service.dart';
 import 'gemini_recipe_parser.dart';
 import 'gemini_receipt_parser.dart';
 import 'recipe_adaptation_service.dart';
@@ -125,6 +126,12 @@ final recipePriceEstimatorServiceProvider =
         remoteConfig.recipePriceEstimatorTemplateId,
       );
     });
+
+final cookingVoiceHelpServiceProvider = Provider<CookingVoiceHelpService>((
+  ref,
+) {
+  return CookingVoiceHelpService(ref.watch(firebaseAIProvider));
+});
 
 final openFoodFactsServiceProvider = Provider<OpenFoodFactsService>((ref) {
   return OpenFoodFactsService(ref.watch(recipeWebDioProvider));

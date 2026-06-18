@@ -29,6 +29,10 @@ class UnitConverter {
     'gal': 3785.41,
     // Count (base: pcs)
     'pcs': 1.0,
+    'piece': 1.0,
+    'pieces': 1.0,
+    'item': 1.0,
+    'items': 1.0,
     'buah': 1.0,
     'butir': 1.0,
     'siung': 1.0,
@@ -96,6 +100,10 @@ class UnitConverter {
     'qt': 'volume',
     'gal': 'volume',
     'pcs': 'count',
+    'piece': 'count',
+    'pieces': 'count',
+    'item': 'count',
+    'items': 'count',
     'buah': 'count',
     'butir': 'count',
     'siung': 'count',
@@ -159,6 +167,8 @@ class UnitConverter {
     return (quantity: quantity, unit: unit);
   }
 
+  static String? unitFamily(String unit) => _type[unit.toLowerCase().trim()];
+
   static ({double quantity, String unit}) add(
     double q1,
     String u1,
@@ -192,9 +202,8 @@ class UnitConverter {
     return (quantity: q1 + q2, unit: u1);
   }
 
-  static ({double quantity, String unit, String name, bool isRemove}) parseSmart(
-    String input,
-  ) {
+  static ({double quantity, String unit, String name, bool isRemove})
+  parseSmart(String input) {
     var isRemove = false;
     var trimmed = input.trim();
     final removePattern = RegExp(
@@ -207,7 +216,9 @@ class UnitConverter {
     }
 
     final s = _normalizeVoiceLikeInput(trimmed);
-    if (s.isEmpty) return (quantity: 0.0, unit: '', name: '', isRemove: isRemove);
+    if (s.isEmpty) {
+      return (quantity: 0.0, unit: '', name: '', isRemove: isRemove);
+    }
 
     final raw = _parseSmartRaw(s);
 
@@ -319,9 +330,8 @@ class UnitConverter {
     return (quantity: 1, unit: '', name: s);
   }
 
-  static List<({double quantity, String unit, String name, bool isRemove})> parseSmartBatch(
-    String input,
-  ) {
+  static List<({double quantity, String unit, String name, bool isRemove})>
+  parseSmartBatch(String input) {
     final normalized = _normalizeVoiceLikeInput(input);
     if (normalized.isEmpty) return const [];
 
@@ -354,18 +364,31 @@ class UnitConverter {
     final segments = <String>[];
     var current = <String>[];
 
-    final prepositions = const {
-      'of', 'dari', 'with', 'dengan', 'or', 'atau', 'and', 'dan'
+    const prepositions = {
+      'of',
+      'dari',
+      'with',
+      'dengan',
+      'or',
+      'atau',
+      'and',
+      'dan',
     };
 
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       final cleanWord = word.replaceAll(',', '.');
-      final isNumeric = double.tryParse(cleanWord) != null || RegExp(r'^\d+/\d+$').hasMatch(word);
+      final isNumeric =
+          double.tryParse(cleanWord) != null ||
+          RegExp(r'^\d+/\d+$').hasMatch(word);
 
       if (current.isNotEmpty && isNumeric) {
-        final lastWord = current.last.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
-        final lastWordIsNumeric = double.tryParse(current.last.replaceAll(',', '.')) != null ||
+        final lastWord = current.last.toLowerCase().replaceAll(
+          RegExp(r'[^a-z]'),
+          '',
+        );
+        final lastWordIsNumeric =
+            double.tryParse(current.last.replaceAll(',', '.')) != null ||
             RegExp(r'^\d+/\d+$').hasMatch(current.last);
 
         if (!lastWordIsNumeric && !prepositions.contains(lastWord)) {

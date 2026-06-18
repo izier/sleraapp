@@ -7,19 +7,63 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'settings_detail_pages.dart';
+import '../settings/profile_settings_page_factory.dart';
+import '../settings/profile_settings_registry.dart';
 
-class ProfileMenuPage extends ConsumerWidget {
+bool profileSettingsUsesSplitPaneForWidth(double width) {
+  return BumbuBreakpoints.supportsTwoPane(width);
+}
+
+class ProfileMenuPage extends ConsumerStatefulWidget {
   const ProfileMenuPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileMenuPage> createState() => _ProfileMenuPageState();
+}
+
+class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
+  ProfileSettingsPane _selectedPane = ProfileSettingsPane.account;
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
     final theme = Theme.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final useSplitPane = profileSettingsUsesSplitPaneForWidth(width);
+
+    if (useSplitPane) {
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            children: [
+              SizedBox(
+                width: width >= 1100 ? 380 : 340,
+                child: _SettingsMenuScroll(
+                  user: user,
+                  selectedPane: _selectedPane,
+                  onSelectPane: _selectPane,
+                  useSplitPane: true,
+                ),
+              ),
+              VerticalDivider(
+                width: 1,
+                color: theme.dividerColor.withValues(alpha: 0.45),
+              ),
+              Expanded(
+                child: SettingsEmbeddedDetailPane(child: _selectedPanePage()),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -45,105 +89,222 @@ class ProfileMenuPage extends ConsumerWidget {
               AppSpacing.huge + MediaQuery.of(context).padding.bottom,
             ),
             sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                _ProfileSummaryCard(user: user),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _CompactSettingCard(
-                        icon: CupertinoIcons.sparkles,
-                        title: t.aiCreditMeterTitle,
-                        value: user == null
-                            ? t.notAuthenticated
-                            : settingsTierLabel(t, user.subscriptionTier),
-                        onTap: () => context.push(RouteNames.aiCreditsSettings),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: _CompactSettingCard(
-                        icon: CupertinoIcons.gift,
-                        title: t.rewardsTitle,
-                        value: user == null ? '-' : '${user.points}',
-                        onTap: () =>
-                            context.push(RouteNames.bumbuPointsSettings),
-                      ),
-                    ),
-                  ],
+              delegate: SliverChildListDelegate(
+                _settingsMenuChildren(
+                  context,
+                  user,
+                  selectedPane: _selectedPane,
+                  onSelectPane: _selectPane,
+                  useSplitPane: false,
                 ),
-                const SizedBox(height: AppSpacing.md),
-                SettingsSurface(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.person_crop_circle,
-                        title: t.accountSettingsTitle,
-                        subtitle: user?.email,
-                        enabled: user != null,
-                        onTap: () => context.push(RouteNames.accountSettings),
-                      ),
-                      const Divider(height: 1, indent: 56),
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.house,
-                        title: t.householdSettings,
-                        subtitle: user?.currentHouseholdId == null
-                            ? t.householdNoHousehold
-                            : t.settingsSharedKitchen,
-                        enabled: user != null,
-                        onTap: () => context.push(RouteNames.householdSettings),
-                      ),
-                      const Divider(height: 1, indent: 56),
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.slider_horizontal_3,
-                        title: t.preferencesSettingsTitle,
-                        subtitle: t.personalizationSubtitle,
-                        enabled: user != null,
-                        onTap: () =>
-                            context.push(RouteNames.preferencesSettings),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SettingsSurface(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.bell,
-                        title: t.notifications,
-                        subtitle: t.settingsNotificationSubtitle,
-                        onTap: () =>
-                            context.push(RouteNames.notificationSettings),
-                      ),
-                      const Divider(height: 1, indent: 56),
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.lock_shield,
-                        title: t.privacySafetySettingsTitle,
-                        subtitle: t.settingsPrivacySubtitle,
-                        onTap: () =>
-                            context.push(RouteNames.privacySafetySettings),
-                      ),
-                      const Divider(height: 1, indent: 56),
-                      SettingsNavigationTile(
-                        icon: CupertinoIcons.creditcard,
-                        title: t.billingPlansSettingsTitle,
-                        subtitle: t.settingsBillingSubtitle,
-                        onTap: () =>
-                            context.push(RouteNames.billingPlansSettings),
-                      ),
-                    ],
-                  ),
-                ),
-              ]),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  void _selectPane(ProfileSettingsPane pane) {
+    setState(() => _selectedPane = pane);
+  }
+
+  Widget _selectedPanePage() {
+    return profileSettingsPageForPane(_selectedPane);
+  }
+}
+
+class _SettingsMenuScroll extends StatelessWidget {
+  const _SettingsMenuScroll({
+    required this.user,
+    required this.selectedPane,
+    required this.onSelectPane,
+    required this.useSplitPane,
+  });
+
+  final AppUser? user;
+  final ProfileSettingsPane selectedPane;
+  final ValueChanged<ProfileSettingsPane> onSelectPane;
+  final bool useSplitPane;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding,
+              AppSpacing.xl,
+              AppSpacing.screenPadding,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: t.back,
+                  icon: const Icon(CupertinoIcons.back),
+                  onPressed: () => context.pop(),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    t.settings,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.screenPadding,
+            AppSpacing.base,
+            AppSpacing.screenPadding,
+            AppSpacing.xl + MediaQuery.of(context).padding.bottom,
+          ),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate(
+              _settingsMenuChildren(
+                context,
+                user,
+                selectedPane: selectedPane,
+                onSelectPane: onSelectPane,
+                useSplitPane: useSplitPane,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+List<Widget> _settingsMenuChildren(
+  BuildContext context,
+  AppUser? user, {
+  required ProfileSettingsPane selectedPane,
+  required ValueChanged<ProfileSettingsPane> onSelectPane,
+  required bool useSplitPane,
+}) {
+  final t = AppLocalizations.of(context)!;
+
+  VoidCallback actionFor(ProfileSettingsDestination destination) {
+    return () {
+      if (useSplitPane) {
+        onSelectPane(destination.pane);
+      } else {
+        context.push(destination.route);
+      }
+    };
+  }
+
+  final aiCredits = profileSettingsDestinationFor(
+    ProfileSettingsPane.aiCredits,
+  );
+  final bumbuPoints = profileSettingsDestinationFor(
+    ProfileSettingsPane.bumbuPoints,
+  );
+
+  return [
+    _ProfileSummaryCard(user: user),
+    const SizedBox(height: AppSpacing.md),
+    Row(
+      children: [
+        Expanded(
+          child: _CompactSettingCard(
+            icon: aiCredits.icon,
+            title: aiCredits.title(t),
+            value: user == null
+                ? t.notAuthenticated
+                : settingsTierLabel(t, user.subscriptionTier),
+            selected: useSplitPane && selectedPane == aiCredits.pane,
+            onTap: actionFor(aiCredits),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: _CompactSettingCard(
+            icon: bumbuPoints.icon,
+            title: bumbuPoints.title(t),
+            value: user == null ? '-' : '${user.points}',
+            selected: useSplitPane && selectedPane == bumbuPoints.pane,
+            onTap: actionFor(bumbuPoints),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: AppSpacing.md),
+    SettingsSurface(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: _settingsDestinationTiles(
+          t,
+          user,
+          profileSettingsDestinationsForSection(
+            ProfileSettingsSection.accountKitchen,
+          ),
+          selectedPane: selectedPane,
+          useSplitPane: useSplitPane,
+          actionFor: actionFor,
+        ),
+      ),
+    ),
+    const SizedBox(height: AppSpacing.md),
+    SettingsSurface(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: _settingsDestinationTiles(
+          t,
+          user,
+          profileSettingsDestinationsForSection(
+            ProfileSettingsSection.trustPlan,
+          ),
+          selectedPane: selectedPane,
+          useSplitPane: useSplitPane,
+          actionFor: actionFor,
+        ),
+      ),
+    ),
+  ];
+}
+
+List<Widget> _settingsDestinationTiles(
+  AppLocalizations t,
+  AppUser? user,
+  List<ProfileSettingsDestination> destinations, {
+  required ProfileSettingsPane selectedPane,
+  required bool useSplitPane,
+  required VoidCallback Function(ProfileSettingsDestination destination)
+  actionFor,
+}) {
+  final children = <Widget>[];
+  for (var i = 0; i < destinations.length; i++) {
+    final destination = destinations[i];
+    if (i > 0) children.add(const Divider(height: 1, indent: 56));
+    children.add(
+      SettingsNavigationTile(
+        icon: destination.icon,
+        title: destination.title(t),
+        subtitle: destination.subtitle(t, user),
+        enabled: !destination.requiresUser || user != null,
+        selected: useSplitPane && selectedPane == destination.pane,
+        onTap: actionFor(destination),
+      ),
+    );
+  }
+  return children;
 }
 
 class _ProfileSummaryCard extends StatelessWidget {
@@ -153,6 +314,7 @@ class _ProfileSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = this.user;
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
@@ -165,13 +327,21 @@ class _ProfileSummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _displayName(t, user),
-                  style: AppTypography.headline.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _displayName(t, user),
+                        style: AppTypography.headline.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (user != null)
+                      UserTierBadge(tier: user.subscriptionTier, size: 18),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -206,12 +376,14 @@ class _CompactSettingCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onTap,
+    this.selected = false,
   });
 
   final IconData icon;
   final String title;
   final String value;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -221,31 +393,42 @@ class _CompactSettingCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: theme.colorScheme.primary),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                title,
-                style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected
+                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.18)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.xs,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: theme.colorScheme.primary),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  title,
+                  style: AppTypography.caption1.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                value,
-                style: AppTypography.headline.copyWith(
-                  color: theme.colorScheme.onSurface,
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  value,
+                  style: AppTypography.headline.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

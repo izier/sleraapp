@@ -26,6 +26,14 @@ class IngredientCostResolution {
     this.pricedAt,
     this.expiresAt,
     this.index,
+    this.requestedQuantity = 0,
+    this.requestedUnit = '',
+    this.pricedQuantity = 0,
+    this.pricedUnit = '',
+    this.canonicalQuantity = 0,
+    this.canonicalUnit = '',
+    this.conversionKind = 'unknown',
+    this.requiresReview = false,
   });
 
   final String itemId;
@@ -40,6 +48,14 @@ class IngredientCostResolution {
   final DateTime? pricedAt;
   final DateTime? expiresAt;
   final RegionalPriceIndex? index;
+  final double requestedQuantity;
+  final String requestedUnit;
+  final double pricedQuantity;
+  final String pricedUnit;
+  final double canonicalQuantity;
+  final String canonicalUnit;
+  final String conversionKind;
+  final bool requiresReview;
 
   ShoppingItemPriceEstimate toShoppingEstimate() {
     return ShoppingItemPriceEstimate(
@@ -51,6 +67,15 @@ class IngredientCostResolution {
       currency: currency,
       source: _sourceName(source),
       index: index,
+      confidence: confidence,
+      requestedQuantity: requestedQuantity,
+      requestedUnit: requestedUnit,
+      pricedQuantity: pricedQuantity,
+      pricedUnit: pricedUnit,
+      canonicalQuantity: canonicalQuantity,
+      canonicalUnit: canonicalUnit,
+      conversionKind: conversionKind,
+      requiresReview: requiresReview,
     );
   }
 
@@ -193,24 +218,42 @@ class IngredientCostResolver {
     final safeQuantity = quantity > 0 ? quantity : 1.0;
     final safeUnit = unit.trim().isEmpty ? pricedUnit : unit;
     final safePricedUnit = pricedUnit.trim().isEmpty ? safeUnit : pricedUnit;
-    final convertedQuantity =
-        UnitConverter.convert(safeQuantity, safeUnit, safePricedUnit) ??
-        safeQuantity;
-    final scale = convertedQuantity / pricedQuantity;
+    final conversion = _conversionForPricing(
+      requestedQuantity: safeQuantity,
+      requestedUnit: safeUnit,
+      pricedQuantity: pricedQuantity,
+      pricedUnit: safePricedUnit,
+      confidence: confidence,
+    );
+    if (conversion == null) return null;
 
     return IngredientCostResolution(
       itemId: itemId,
       itemName: itemName,
-      estimatedPrice: _scale(estimatedPrice, scale),
-      minPrice: _scale(minPrice <= 0 ? estimatedPrice : minPrice, scale),
-      maxPrice: _scale(maxPrice <= 0 ? estimatedPrice : maxPrice, scale),
+      estimatedPrice: _scale(estimatedPrice, conversion.scale),
+      minPrice: _scale(
+        minPrice <= 0 ? estimatedPrice : minPrice,
+        conversion.scale,
+      ),
+      maxPrice: _scale(
+        maxPrice <= 0 ? estimatedPrice : maxPrice,
+        conversion.scale,
+      ),
       currency: currency.isEmpty ? 'IDR' : currency,
       source: source,
-      confidence: confidence.clamp(0, 1),
+      confidence: conversion.confidence,
       sourceId: sourceId,
       pricedAt: pricedAt,
       expiresAt: expiresAt,
       index: index,
+      requestedQuantity: safeQuantity,
+      requestedUnit: safeUnit,
+      pricedQuantity: pricedQuantity,
+      pricedUnit: safePricedUnit,
+      canonicalQuantity: conversion.canonicalQuantity,
+      canonicalUnit: conversion.canonicalUnit,
+      conversionKind: conversion.kind,
+      requiresReview: conversion.requiresReview,
     );
   }
 
@@ -236,4 +279,106 @@ class IngredientCostResolver {
     if (index.sampleCount >= 3) return 0.55;
     return 0.35;
   }
+
+  static _IngredientPricingConversion? _conversionForPricing({
+    required double requestedQuantity,
+    required String requestedUnit,
+    required double pricedQuantity,
+    required String pricedUnit,
+    required double confidence,
+  }) {
+    final requested = requestedUnit.toLowerCase().trim();
+    final priced = pricedUnit.toLowerCase().trim();
+    final requestedFamily = UnitConverter.unitFamily(requested);
+    final pricedFamily = UnitConverter.unitFamily(priced);
+
+    if (requested == priced || requested.isEmpty || priced.isEmpty) {
+      return _IngredientPricingConversion(
+        scale: requestedQuantity / pricedQuantity,
+        canonicalQuantity: requestedQuantity,
+        canonicalUnit: requestedUnit,
+        kind: requested == priced ? 'direct' : 'unit_unspecified',
+        confidence: confidence.clamp(0, 1).toDouble(),
+      );
+    }
+
+    if (requestedFamily == null || pricedFamily == null) return null;
+
+    if (requestedFamily == 'count' || pricedFamily == 'count') {
+      if (!_canScaleCountUnits(requested, priced)) return null;
+    }
+
+    final convertedQuantity = UnitConverter.convert(
+      requestedQuantity,
+      requestedUnit,
+      pricedUnit,
+    );
+    if (convertedQuantity == null || convertedQuantity <= 0) return null;
+
+    final normalized = UnitConverter.normalize(
+      requestedQuantity,
+      requestedUnit,
+    );
+    if (requestedFamily == pricedFamily) {
+      return _IngredientPricingConversion(
+        scale: convertedQuantity / pricedQuantity,
+        canonicalQuantity: normalized.quantity,
+        canonicalUnit: normalized.unit,
+        kind: 'same_family',
+        confidence: confidence.clamp(0, 1).toDouble(),
+      );
+    }
+
+    final massVolume =
+        (requestedFamily == 'mass' && pricedFamily == 'volume') ||
+        (requestedFamily == 'volume' && pricedFamily == 'mass');
+    if (massVolume) {
+      final adjustedConfidence = (confidence * 0.7).clamp(0, 1).toDouble();
+      return _IngredientPricingConversion(
+        scale: convertedQuantity / pricedQuantity,
+        canonicalQuantity: normalized.quantity,
+        canonicalUnit: normalized.unit,
+        kind: 'density_heuristic',
+        confidence: adjustedConfidence,
+        requiresReview: adjustedConfidence < 0.6,
+      );
+    }
+
+    return null;
+  }
+
+  static bool _canScaleCountUnits(String requested, String priced) {
+    if (requested == priced) return true;
+    const eachUnits = {
+      'pcs',
+      'piece',
+      'pieces',
+      'buah',
+      'butir',
+      'item',
+      'items',
+    };
+    const dozenUnits = {'dozen', 'lusin'};
+    return (eachUnits.contains(requested) && eachUnits.contains(priced)) ||
+        (eachUnits.contains(requested) && dozenUnits.contains(priced)) ||
+        (dozenUnits.contains(requested) && eachUnits.contains(priced));
+  }
+}
+
+class _IngredientPricingConversion {
+  const _IngredientPricingConversion({
+    required this.scale,
+    required this.canonicalQuantity,
+    required this.canonicalUnit,
+    required this.kind,
+    required this.confidence,
+    this.requiresReview = false,
+  });
+
+  final double scale;
+  final double canonicalQuantity;
+  final String canonicalUnit;
+  final String kind;
+  final double confidence;
+  final bool requiresReview;
 }

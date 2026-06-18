@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/utils/logger.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/step.dart';
 import '../../domain/usecases/create_recipe.dart';
@@ -13,6 +13,7 @@ import '../../domain/usecases/find_recipe_by_url.dart';
 import '../../data/repositories/recipe_repository_impl.dart';
 import '../../data/datasources/recipe_remote_datasource.dart';
 import '../../data/models/recipe_model.dart';
+import '../../data/services/legacy_recipe_variation_id.dart';
 import '../../data/services/recipe_social_state_hydrator.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -50,17 +51,38 @@ final recipeControllerProvider =
 
 final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
   final user = ref.watch(authStateProvider).value;
+  final legacyVariationId = LegacyRecipeVariationId.parse(id);
   return FirebaseFirestore.instance
       .collection('recipes')
       .doc(id)
       .snapshots()
       .asyncMap((snapshot) async {
-        if (!snapshot.exists) return null;
-        final recipe = RecipeModel.fromMap(
-          snapshot.id,
-          snapshot.data()!,
-          currentUserId: user?.id,
-        );
+        RecipeModel? recipe;
+        if (snapshot.exists) {
+          recipe = RecipeModel.fromMap(
+            snapshot.id,
+            snapshot.data()!,
+            currentUserId: user?.id,
+          );
+        } else if (legacyVariationId != null) {
+          final parentSnapshot = await FirebaseFirestore.instance
+              .collection('recipes')
+              .doc(legacyVariationId.parentId)
+              .get();
+          final parentData = parentSnapshot.data();
+          if (parentSnapshot.exists && parentData != null) {
+            final parent = RecipeModel.fromMap(
+              parentSnapshot.id,
+              parentData,
+              currentUserId: user?.id,
+            );
+            recipe = legacyRecipeVariationFromParent(
+              parent: parent,
+              variationId: legacyVariationId,
+            );
+          }
+        }
+        if (recipe == null) return null;
         return RecipeSocialStateHydrator.hydrate(
           recipe: recipe,
           userId: user?.id,
@@ -108,8 +130,8 @@ class RecipeController extends AsyncNotifier<Recipe?> {
         // Ensure authorId is set to current user for new recipes
         final recipeWithAuthor =
             recipe.authorId.isEmpty || recipe.authorId == 'external_source'
-                ? recipe.copyWith(authorId: user.id)
-                : recipe;
+            ? recipe.copyWith(authorId: user.id)
+            : recipe;
 
         // 2. Upload media and create the recipe document
         final uploadedRecipe = await _uploadMedia(recipeWithAuthor);
@@ -243,10 +265,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
   /// Converts raw exceptions (including JS LegacyJavaScriptObject) into clean Dart strings.
   Exception _sanitizeError(Object e, StackTrace st, String context) {
     final message = e.toString();
-    if (kDebugMode) {
-      print('$context: $message');
-      print(st);
-    }
+    Logger.error(context, e, st);
     return Exception(message);
   }
 

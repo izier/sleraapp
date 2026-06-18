@@ -19,17 +19,16 @@ import 'package:bumbu/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/profile_menu_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/profile_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/settings_detail_pages.dart';
 import 'package:bumbu/features/profile/presentation/pages/user_profile_detail_page.dart';
 import 'package:bumbu/features/profile/presentation/pages/social_user_list_page.dart';
 import 'package:bumbu/features/profile/domain/entities/user_profile.dart';
+import 'package:bumbu/features/profile/presentation/settings/profile_settings_page_factory.dart';
 import 'package:bumbu/features/search/presentation/pages/search_page.dart';
 import 'package:bumbu/features/splash/presentation/pages/splash_page.dart';
 import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
 import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/household_settings_page.dart';
 import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:bumbu/features/personalization/presentation/pages/onboarding_flow_page.dart';
 import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
@@ -41,6 +40,8 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 Recipe? recipeRouteExtra(Object? extra) => extra is Recipe ? extra : null;
 
+enum PersonalizationGateState { unknown, needsOnboarding, completed }
+
 Map<String, dynamic> mapRouteExtra(Object? extra) {
   if (extra is! Map) return const <String, dynamic>{};
 
@@ -48,6 +49,26 @@ Map<String, dynamic> mapRouteExtra(Object? extra) {
     for (final entry in extra.entries)
       if (entry.key != null) entry.key.toString(): entry.value,
   };
+}
+
+PersonalizationGateState personalizationGateState({
+  required bool personalizationKnown,
+  required bool personalizationComplete,
+  required bool personalizationSkipped,
+  required bool personalizationSeen,
+  required bool personalizationDismissedForUser,
+}) {
+  if (!personalizationKnown) return PersonalizationGateState.unknown;
+
+  final alreadyHandled =
+      personalizationComplete ||
+      personalizationSkipped ||
+      personalizationSeen ||
+      personalizationDismissedForUser;
+
+  return alreadyHandled
+      ? PersonalizationGateState.completed
+      : PersonalizationGateState.needsOnboarding;
 }
 
 String? appRedirectLocation({
@@ -89,20 +110,30 @@ String? appRedirectLocation({
     return isVerifyEmail ? null : RouteNames.verifyEmail;
   }
 
-  if (personalizationKnown) {
-    final alreadyHandled =
-        personalizationComplete ||
-        personalizationSkipped ||
-        personalizationSeen;
-    final needsOnboarding = !alreadyHandled && !personalizationDismissedForUser;
+  final personalizationGate = personalizationGateState(
+    personalizationKnown: personalizationKnown,
+    personalizationComplete: personalizationComplete,
+    personalizationSkipped: personalizationSkipped,
+    personalizationSeen: personalizationSeen,
+    personalizationDismissedForUser: personalizationDismissedForUser,
+  );
 
-    if (needsOnboarding && !isOnboarding) {
-      return RouteNames.onboarding;
+  if (personalizationGate == PersonalizationGateState.unknown) {
+    if (isSplash) return null;
+    if (isLanding || isGuestAuth || isUsernameSetup) {
+      return RouteNames.splash;
     }
+    if (isOnboarding && !isFromSettings) {
+      return RouteNames.splash;
+    }
+  }
 
-    if (alreadyHandled && isOnboarding && !isFromSettings) {
-      return RouteNames.home;
-    }
+  if (personalizationGate == PersonalizationGateState.needsOnboarding) {
+    if (!isOnboarding) return RouteNames.onboarding;
+  }
+
+  if (personalizationGate == PersonalizationGateState.completed) {
+    if (isOnboarding && !isFromSettings) return RouteNames.home;
   }
 
   if (isSplash || isLanding || isGuestAuth || isUsernameSetup) {
@@ -131,6 +162,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final personalization = personalizationAsync.hasValue
           ? personalizationAsync.value
           : null;
+      final personalizationBelongsToUser =
+          user != null && personalization?.userId == user.id;
       final dismissedUserId = ref.read(personalizationDismissedUserProvider);
       final isFromSettings = state.uri.queryParameters['source'] == 'settings';
 
@@ -140,7 +173,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         emailVerified: user?.emailVerified ?? false,
         hasUsername: user?.username.trim().isNotEmpty == true,
         location: location,
-        personalizationKnown: personalizationAsync.hasValue,
+        personalizationKnown:
+            user == null ||
+            (personalizationAsync.hasValue && personalizationBelongsToUser),
         personalizationComplete: personalization?.isComplete ?? false,
         personalizationSkipped: personalization?.wasSkipped ?? false,
         personalizationSeen: personalization?.wasSeen ?? false,
@@ -198,35 +233,43 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.householdSettings,
-        builder: (context, state) => const HouseholdSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.accountSettings,
-        builder: (context, state) => const AccountSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.preferencesSettings,
-        builder: (context, state) => const PreferencesSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.aiCreditsSettings,
-        builder: (context, state) => const AiCreditsSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.bumbuPointsSettings,
-        builder: (context, state) => const BumbuPointsSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.privacySafetySettings,
-        builder: (context, state) => const PrivacySafetySettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.notificationSettings,
-        builder: (context, state) => const NotificationSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.billingPlansSettings,
-        builder: (context, state) => const BillingPlansSettingsPage(),
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
         path: RouteNames.onboarding,

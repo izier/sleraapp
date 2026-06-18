@@ -74,6 +74,14 @@ void main() {
         '/recipe/ayam%20bakar%2F1',
       );
       expect(
+        RouteNames.recipeDetailPath('parent_1_var_halal'),
+        '/recipe/parent_1_var_halal',
+      );
+      expect(
+        RouteNames.recipeDetailPath('inspired recipe/1'),
+        '/recipe/inspired%20recipe%2F1',
+      );
+      expect(
         RouteNames.userProfilePath('user name/42'),
         '/profile/user%20name%2F42',
       );

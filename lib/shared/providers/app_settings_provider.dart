@@ -3,15 +3,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class AppSettingsState {
-  const AppSettingsState({required this.themeMode, required this.locale});
+  const AppSettingsState({
+    required this.themeMode,
+    required this.locale,
+    required this.voiceGuideEnabled,
+    required this.voiceAutoReadNextStep,
+    required this.voiceConfirmActions,
+    required this.voiceTimerAnnouncements,
+    required this.voiceLanguageCode,
+    required this.voiceSpeechRate,
+  });
 
   final ThemeMode themeMode;
   final Locale locale;
+  final bool voiceGuideEnabled;
+  final bool voiceAutoReadNextStep;
+  final bool voiceConfirmActions;
+  final bool voiceTimerAnnouncements;
+  final String voiceLanguageCode;
+  final double voiceSpeechRate;
 
-  AppSettingsState copyWith({ThemeMode? themeMode, Locale? locale}) {
+  AppSettingsState copyWith({
+    ThemeMode? themeMode,
+    Locale? locale,
+    bool? voiceGuideEnabled,
+    bool? voiceAutoReadNextStep,
+    bool? voiceConfirmActions,
+    bool? voiceTimerAnnouncements,
+    String? voiceLanguageCode,
+    double? voiceSpeechRate,
+  }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
       locale: locale ?? this.locale,
+      voiceGuideEnabled: voiceGuideEnabled ?? this.voiceGuideEnabled,
+      voiceAutoReadNextStep:
+          voiceAutoReadNextStep ?? this.voiceAutoReadNextStep,
+      voiceConfirmActions: voiceConfirmActions ?? this.voiceConfirmActions,
+      voiceTimerAnnouncements:
+          voiceTimerAnnouncements ?? this.voiceTimerAnnouncements,
+      voiceLanguageCode: voiceLanguageCode ?? this.voiceLanguageCode,
+      voiceSpeechRate: voiceSpeechRate ?? this.voiceSpeechRate,
     );
   }
 }
@@ -20,6 +52,12 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   static const _boxName = 'settings';
   static const _themeKey = 'themeMode';
   static const _localeKey = 'locale';
+  static const _voiceGuideEnabledKey = 'voiceGuideEnabled';
+  static const _voiceAutoReadNextStepKey = 'voiceAutoReadNextStep';
+  static const _voiceConfirmActionsKey = 'voiceConfirmActions';
+  static const _voiceTimerAnnouncementsKey = 'voiceTimerAnnouncements';
+  static const _voiceLanguageCodeKey = 'voiceLanguageCode';
+  static const _voiceSpeechRateKey = 'voiceSpeechRate';
 
   @override
   AppSettingsState build() {
@@ -32,6 +70,19 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     return AppSettingsState(
       themeMode: ThemeMode.values[themeIndex],
       locale: Locale(localeCode),
+      voiceGuideEnabled:
+          box.get(_voiceGuideEnabledKey, defaultValue: true) == true,
+      voiceAutoReadNextStep:
+          box.get(_voiceAutoReadNextStepKey, defaultValue: true) == true,
+      voiceConfirmActions:
+          box.get(_voiceConfirmActionsKey, defaultValue: true) == true,
+      voiceTimerAnnouncements:
+          box.get(_voiceTimerAnnouncementsKey, defaultValue: true) == true,
+      voiceLanguageCode:
+          box.get(_voiceLanguageCodeKey, defaultValue: 'app') as String,
+      voiceSpeechRate: _doubleFromSetting(
+        box.get(_voiceSpeechRateKey, defaultValue: 1.0),
+      ).clamp(0.6, 1.4),
     );
   }
 
@@ -45,6 +96,48 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     state = state.copyWith(locale: locale);
     final box = Hive.box(_boxName);
     await box.put(_localeKey, locale.languageCode);
+  }
+
+  Future<void> setVoiceGuideEnabled(bool enabled) async {
+    state = state.copyWith(voiceGuideEnabled: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceGuideEnabledKey, enabled);
+  }
+
+  Future<void> setVoiceAutoReadNextStep(bool enabled) async {
+    state = state.copyWith(voiceAutoReadNextStep: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceAutoReadNextStepKey, enabled);
+  }
+
+  Future<void> setVoiceConfirmActions(bool enabled) async {
+    state = state.copyWith(voiceConfirmActions: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceConfirmActionsKey, enabled);
+  }
+
+  Future<void> setVoiceTimerAnnouncements(bool enabled) async {
+    state = state.copyWith(voiceTimerAnnouncements: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceTimerAnnouncementsKey, enabled);
+  }
+
+  Future<void> setVoiceLanguageCode(String languageCode) async {
+    final normalized = switch (languageCode) {
+      'en' => 'en',
+      'id' => 'id',
+      _ => 'app',
+    };
+    state = state.copyWith(voiceLanguageCode: normalized);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceLanguageCodeKey, normalized);
+  }
+
+  Future<void> setVoiceSpeechRate(double rate) async {
+    final normalized = rate.clamp(0.6, 1.4);
+    state = state.copyWith(voiceSpeechRate: normalized);
+    final box = Hive.box(_boxName);
+    await box.put(_voiceSpeechRateKey, normalized);
   }
 }
 
@@ -60,3 +153,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
 final localeProvider = Provider<Locale>((ref) {
   return ref.watch(appSettingsProvider.select((s) => s.locale));
 });
+
+double _doubleFromSetting(Object? value) {
+  if (value is double) return value;
+  if (value is int) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? 1.0;
+  return 1.0;
+}

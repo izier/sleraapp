@@ -14,8 +14,14 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
+
+bool landingUsesBoundedWalkthroughForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class LandingPage extends ConsumerStatefulWidget {
   const LandingPage({super.key});
@@ -145,84 +151,94 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               children: [
                 // Top header: Bumbu Logo/Title + Language Switcher
                 Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
-                  child: Row(
-                    children: [
-                      Image.asset(AppConstants.logo, height: 40),
-                      const Spacer(),
-                      // Language dropdown styled with subtle border
-                      Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.cardDark
-                              : AppColors.cardLight,
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
-                          border: Border.all(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.outlineVariant.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<Locale>(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            value: locale,
-                            dropdownColor: isDark
-                                ? AppColors.surfaceDark
-                                : AppColors.surfaceLight,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            icon: Icon(
-                              Icons.language,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.6),
-                              size: 16,
+                  padding: EdgeInsets.all(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
+                  ),
+                  child: AdaptiveContentWidth(
+                    child: Row(
+                      children: [
+                        Image.asset(AppConstants.logo, height: 40),
+                        const Spacer(),
+                        // Language dropdown styled with subtle border
+                        Container(
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppColors.cardDark
+                                : AppColors.cardLight,
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant
+                                  .withValues(alpha: 0.3),
                             ),
-                            items: [
-                              DropdownMenuItem(
-                                value: const Locale('en'),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 6.0),
-                                  child: Text(
-                                    t.english,
-                                    style: AppTypography.labelMedium.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurface,
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<Locale>(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              value: locale,
+                              dropdownColor: isDark
+                                  ? AppColors.surfaceDark
+                                  : AppColors.surfaceLight,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              icon: Icon(
+                                Icons.language,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                                size: 16,
+                              ),
+                              items: [
+                                DropdownMenuItem(
+                                  value: const Locale('en'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 6.0),
+                                    child: Text(
+                                      t.english,
+                                      style: AppTypography.labelMedium.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              DropdownMenuItem(
-                                value: const Locale('id'),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 6.0),
-                                  child: Text(
-                                    t.indonesian,
-                                    style: AppTypography.labelMedium.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurface,
+                                DropdownMenuItem(
+                                  value: const Locale('id'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 6.0),
+                                    child: Text(
+                                      t.indonesian,
+                                      style: AppTypography.labelMedium.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                HapticFeedback.lightImpact();
-                                ref
-                                    .read(appSettingsProvider.notifier)
-                                    .setLocale(value);
-                              }
-                            },
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  HapticFeedback.lightImpact();
+                                  ref
+                                      .read(appSettingsProvider.notifier)
+                                      .setLocale(value);
+                                }
+                              },
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -238,11 +254,17 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     },
                     itemBuilder: (context, index) {
                       return Center(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.screenPadding,
+                        child: AdaptiveContentWidth(
+                          padding: EdgeInsets.symmetric(
+                            horizontal:
+                                BumbuBreakpoints.contentSidePaddingForWidth(
+                                  MediaQuery.sizeOf(context).width,
+                                  compactPadding: AppSpacing.screenPadding,
+                                ),
                           ),
-                          child: steps[index].previewBuilder(context),
+                          child: SingleChildScrollView(
+                            child: steps[index].previewBuilder(context),
+                          ),
                         ),
                       );
                     },
@@ -250,8 +272,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 ),
 
                 // Step Details Overlay Panel (Glassmorphic)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                AdaptiveContentWidth(
+                  padding: EdgeInsets.all(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
+                  ),
                   child: GlassContainer(
                     padding: const EdgeInsets.all(AppSpacing.cardPadding),
                     child: Column(
@@ -526,11 +553,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'AI National Estimate: Rp 45.000',
-                                  style:
-                                      AppTypography.footnoteEmphasized.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontSize: 11,
-                                  ),
+                                  style: AppTypography.footnoteEmphasized
+                                      .copyWith(
+                                        color: theme.colorScheme.primary,
+                                        fontSize: 11,
+                                      ),
                                 ),
                                 const Spacer(),
                                 Row(
@@ -903,8 +930,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: theme.colorScheme.outlineVariant
-                        .withValues(alpha: 0.2),
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.2,
+                    ),
                   ),
                 ),
                 child: Column(
@@ -956,7 +984,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 HapticFeedback.lightImpact();
                               }
                             : null,
-                        icon: const Icon(Icons.arrow_back, size: 14),
+                        icon: const Icon(CupertinoIcons.chevron_left, size: 14),
                         label: Text(
                           t.landingCookPrevCommand,
                           style: AppTypography.buttonSmall,

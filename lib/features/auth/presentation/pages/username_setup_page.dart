@@ -11,10 +11,16 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
+
+bool usernameSetupUsesBoundedFormForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class UsernameSetupPage extends ConsumerStatefulWidget {
   const UsernameSetupPage({super.key});
@@ -67,106 +73,117 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
+              padding: EdgeInsets.fromLTRB(
+                BumbuBreakpoints.contentSidePaddingForWidth(
+                  MediaQuery.sizeOf(context).width,
+                  compactPadding: AppSpacing.screenPadding,
+                ),
                 AppSpacing.md,
-                AppSpacing.screenPadding,
+                BumbuBreakpoints.contentSidePaddingForWidth(
+                  MediaQuery.sizeOf(context).width,
+                  compactPadding: AppSpacing.screenPadding,
+                ),
                 AppSpacing.xl,
               ),
               sliver: SliverFillRemaining(
                 hasScrollBody: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Spacer(),
-                    Center(
-                      child: Image.asset(
-                        AppConstants.logobgprimary,
-                        width: 72,
-                        height: 72,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      t.claimUsernameTitle,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.title1Emphasized.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      t.claimUsernameSubtitle,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.68,
+                child: AdaptiveContentWidth(
+                  maxWidth: 560,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Spacer(),
+                      Center(
+                        child: Image.asset(
+                          AppConstants.logobgprimary,
+                          width: 72,
+                          height: 72,
                         ),
-                        height: 1.42,
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: AppRadius.cardRadius,
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.5,
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        t.claimUsernameTitle,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.title1Emphasized.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        t.claimUsernameSubtitle,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.subheadline.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.68,
+                          ),
+                          height: 1.42,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: AppRadius.cardRadius,
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if ((user?.email ?? '').isNotEmpty) ...[
+                                Text(
+                                  user!.email,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption1.copyWith(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.56),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                              ],
+                              _UsernameInput(
+                                controller: _usernameController,
+                                errorText: _usernameError,
+                                onChanged: (_) {
+                                  if (_usernameError != null) {
+                                    setState(() => _usernameError = null);
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                              AdaptiveButton(
+                                color: AppColors.primary,
+                                onPressed: _isSaving ? null : _submit,
+                                child: _isSaving
+                                    ? const AppleLoadingIndicator(
+                                        size: 18,
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      )
+                                    : Text(
+                                        t.continueAction,
+                                        style: AppTypography.buttonLarge
+                                            .copyWith(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if ((user?.email ?? '').isNotEmpty) ...[
-                              Text(
-                                user!.email,
-                                textAlign: TextAlign.center,
-                                style: AppTypography.caption1.copyWith(
-                                  color: theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.56,
-                                  ),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                            ],
-                            _UsernameInput(
-                              controller: _usernameController,
-                              errorText: _usernameError,
-                              onChanged: (_) {
-                                if (_usernameError != null) {
-                                  setState(() => _usernameError = null);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            AdaptiveButton(
-                              color: AppColors.primary,
-                              onPressed: _isSaving ? null : _submit,
-                              child: _isSaving
-                                  ? const AppleLoadingIndicator(
-                                      size: 18,
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    )
-                                  : Text(
-                                      t.continueAction,
-                                      style: AppTypography.buttonLarge.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Spacer(flex: 2),
-                  ],
+                      const Spacer(flex: 2),
+                    ],
+                  ),
                 ),
               ),
             ),

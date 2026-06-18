@@ -1482,6 +1482,61 @@ function cleanGeneratedNationalEstimates(value, region, currency) {
 }
 
 /**
+ * @param {*} value Raw generated estimates.
+ * @param {string} fallbackRegion Fallback region from import request.
+ * @param {string} fallbackCurrency Fallback currency from import request.
+ * @return {Array<Object>}
+ */
+function cleanGeneratedNationalEstimatesForImport(
+    value,
+    fallbackRegion,
+    fallbackCurrency,
+) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const cleanFallbackRegion = safeString(fallbackRegion, 80);
+  const cleanFallbackCurrency = safeString(
+      fallbackCurrency,
+      10,
+  ).toUpperCase();
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const region = safeString(item.region || cleanFallbackRegion, 80);
+    const currency = safeString(
+        item.currency || cleanFallbackCurrency,
+        10,
+    ).toUpperCase();
+    if (!region || !currency) continue;
+    const cleaned = cleanGeneratedNationalEstimates([item], region, currency);
+    if (cleaned.length === 0) continue;
+    result.push(cleaned[0]);
+    if (result.length >= 240) break;
+  }
+
+  return result;
+}
+
+/**
+ * @param {Array<Object>} estimates Generated estimates.
+ * @return {Array<{region: string, currency: string, estimates: Array<Object>}>}
+ */
+function generatedEstimateGroups(estimates) {
+  const groups = new Map();
+  for (const estimate of estimates) {
+    const region = safeString(estimate.region, 80);
+    const currency = safeString(estimate.currency, 10).toUpperCase();
+    if (!region || !currency) continue;
+    const key = `${region}\u0000${currency}`;
+    if (!groups.has(key)) {
+      groups.set(key, {region, currency, estimates: []});
+    }
+    groups.get(key).estimates.push(estimate);
+  }
+  return Array.from(groups.values());
+}
+
+/**
  * @param {Object} recipe Cleaned recipe.
  * @return {string}
  */
@@ -1648,6 +1703,22 @@ async function writeGeneratedRecipeCostSidecar(params) {
       .collection("recipe_generated_price_sidecars")
       .doc(sidecar.id)
       .set(sidecar, {merge: true});
+}
+
+/**
+ * @param {Object} params Persist params with multi-region estimates.
+ * @return {Promise<void>}
+ */
+async function writeGeneratedRecipeCostSidecars(params) {
+  const groups = generatedEstimateGroups(params.estimates || []);
+  for (const group of groups) {
+    await writeGeneratedRecipeCostSidecar({
+      ...params,
+      region: group.region,
+      currency: group.currency,
+      estimates: group.estimates,
+    });
+  }
 }
 
 const RELATIONSHIP_GRADES = new Set([
@@ -2444,7 +2515,7 @@ exports.importparsedrecipe = onRequest(
       const priceRegion = safeString(body.priceRegion, 80);
       const priceCurrency = safeString(body.priceCurrency, 10).toUpperCase();
       const sourceJobId = safeString(body.sourceJobId, 160);
-      const generatedEstimates = cleanGeneratedNationalEstimates(
+      const generatedEstimates = cleanGeneratedNationalEstimatesForImport(
           body.nationalPriceEstimates,
           priceRegion,
           priceCurrency,
@@ -2459,11 +2530,9 @@ exports.importparsedrecipe = onRequest(
             .get();
         if (!existing.empty) {
           const existingDoc = existing.docs[0];
-          await writeGeneratedRecipeCostSidecar({
+          await writeGeneratedRecipeCostSidecars({
             recipeId: existingDoc.id,
             recipe: existingDoc.data() || cleaned.recipe,
-            region: priceRegion,
-            currency: priceCurrency,
             estimates: generatedEstimates,
             sourceJobId,
           });
@@ -2475,11 +2544,9 @@ exports.importparsedrecipe = onRequest(
           id: doc.id,
           ...cleaned.recipe,
         });
-        await writeGeneratedRecipeCostSidecar({
+        await writeGeneratedRecipeCostSidecars({
           recipeId: doc.id,
           recipe: {id: doc.id, ...cleaned.recipe},
-          region: priceRegion,
-          currency: priceCurrency,
           estimates: generatedEstimates,
           sourceJobId,
         });

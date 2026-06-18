@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../providers/social_actions_provider.dart';
 
@@ -116,10 +117,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               ? const SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
+                  child: AppleLoadingIndicator(size: 20, color: Colors.white),
                 )
               : Text(t.reportSubmit),
         ),

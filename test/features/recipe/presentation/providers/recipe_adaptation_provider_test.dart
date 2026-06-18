@@ -9,7 +9,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final controller = container.read(recipeAdaptationProvider('test_recipe').notifier);
+      final controller = container.read(
+        recipeAdaptationProvider('test_recipe').notifier,
+      );
 
       final variationDerivedRecipe = Recipe(
         id: 'var_recipe',
@@ -36,7 +38,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final controller = container.read(recipeAdaptationProvider('test_recipe').notifier);
+      final controller = container.read(
+        recipeAdaptationProvider('test_recipe').notifier,
+      );
 
       final variationDerivedRecipe = Recipe(
         id: 'var_recipe_2',
@@ -57,6 +61,37 @@ void main() {
       final state = container.read(recipeAdaptationProvider('test_recipe'));
       expect(state.isAdapting, isFalse);
       expect(state.error, 'variation_ception_blocked');
+    });
+
+    test('blocks adaptation if recipe is inspired by another recipe', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final controller = container.read(
+        recipeAdaptationProvider('test_recipe').notifier,
+      );
+
+      final inspiredRecipe = Recipe(
+        id: 'inspired_recipe',
+        title: 'Lentil Curry Inspired by Fried Chicken',
+        description: 'A new recipe candidate',
+        ingredients: const [],
+        steps: const [],
+        authorId: 'user_123',
+        createdAt: DateTime.now(),
+        servings: 4,
+        sourceType: 'manual',
+        originalLanguage: 'en',
+        inspiredByRecipeId: 'original_recipe_id',
+        inspiredByVariationRequest: 'Turn it into a vegan lentil curry',
+      );
+
+      await controller.adapt(inspiredRecipe, 'make it spicier');
+
+      final state = container.read(recipeAdaptationProvider('test_recipe'));
+      expect(state.isAdapting, isFalse);
+      expect(state.error, 'variation_ception_blocked');
+      expect(state.adaptedRecipe, isNull);
     });
   });
 }

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import '../core/utils/logger.dart';
 import '../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../l10n/app_localizations.dart';
 import '../features/pantry/presentation/providers/pantry_providers.dart';
@@ -30,11 +33,15 @@ class _BumbuAppState extends ConsumerState<BumbuApp> {
         return ref.read(notificationServiceProvider).checkExpiringItems(lines);
       },
     );
-    _initNotifications();
+    unawaited(_initNotifications());
   }
 
-  void _initNotifications() async {
-    await ref.read(notificationServiceProvider).init();
+  Future<void> _initNotifications() async {
+    try {
+      await ref.read(notificationServiceProvider).init();
+    } catch (e, st) {
+      Logger.error('Notification initialization failed', e, st);
+    }
   }
 
   @override

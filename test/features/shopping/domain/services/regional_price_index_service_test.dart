@@ -158,31 +158,34 @@ void main() {
       expect(resolution, isNull);
     });
 
-    test('returns null instead of crashing when generated docs leak into index estimation', () {
-      const index = RegionalPriceIndex(
-        id: 'rice_indonesia_generated',
-        ingredientId: 'rice',
-        ingredient: 'Rice',
-        region: 'Indonesia',
-        averagePrice: 15000,
-        minPrice: 14000,
-        maxPrice: 17000,
-        unit: 'kg',
-        currency: 'IDR',
-        sampleCount: 3,
-        generated: true,
-      );
+    test(
+      'returns null instead of crashing when generated docs leak into index estimation',
+      () {
+        const index = RegionalPriceIndex(
+          id: 'rice_indonesia_generated',
+          ingredientId: 'rice',
+          ingredient: 'Rice',
+          region: 'Indonesia',
+          averagePrice: 15000,
+          minPrice: 14000,
+          maxPrice: 17000,
+          unit: 'kg',
+          currency: 'IDR',
+          sampleCount: 3,
+          generated: true,
+        );
 
-      final estimate = RegionalPriceIndexService.estimateFromQuantity(
-        itemId: 'rice',
-        itemName: 'Rice',
-        quantity: 1,
-        unit: 'kg',
-        index: index,
-      );
+        final estimate = RegionalPriceIndexService.estimateFromQuantity(
+          itemId: 'rice',
+          itemName: 'Rice',
+          quantity: 1,
+          unit: 'kg',
+          index: index,
+        );
 
-      expect(estimate, isNull);
-    });
+        expect(estimate, isNull);
+      },
+    );
 
     test('builds stable generated national cache ids', () {
       final id = GeneratedIngredientPriceCacheService.estimateId(
@@ -233,8 +236,97 @@ void main() {
         expect(resolution?.minPrice, 28000);
         expect(resolution?.maxPrice, 36000);
         expect(resolution?.source, IngredientCostSource.generatedNational);
+        expect(resolution?.requestedQuantity, 1);
+        expect(resolution?.requestedUnit, 'l');
+        expect(resolution?.pricedQuantity, 250);
+        expect(resolution?.pricedUnit, 'ml');
+        expect(resolution?.canonicalQuantity, 1);
+        expect(resolution?.canonicalUnit, 'l');
+        expect(resolution?.conversionKind, 'same_family');
+        expect(resolution?.requiresReview, isFalse);
       },
     );
+
+    test('converts spoon recipe-use prices without package yield guesses', () {
+      final now = DateTime(2026, 6, 1);
+      final cache = GeneratedIngredientPriceEstimate(
+        id: 'lemon_juice_indonesia_idr_1_tbsp',
+        userId: 'user_1',
+        ingredientId: 'lemon_juice',
+        ingredient: 'Lemon juice',
+        region: 'Indonesia',
+        currency: 'IDR',
+        quantity: 1,
+        unit: 'tbsp',
+        estimatedPrice: 200,
+        minPrice: 150,
+        maxPrice: 250,
+        confidence: 0.58,
+        source: 'generated_national',
+        generatedAt: now,
+        expiresAt: now.add(const Duration(days: 14)),
+        model: 'firebase_ai',
+        templateVersion: 'recipe-price-estimator',
+      );
+
+      final resolution = IngredientCostResolver.fromGeneratedEstimate(
+        itemId: 'lemon',
+        itemName: 'Lemon juice',
+        quantity: 15,
+        unit: 'ml',
+        estimate: cache,
+      );
+
+      expect(resolution?.estimatedPrice, 200);
+      expect(resolution?.canonicalQuantity, 15);
+      expect(resolution?.canonicalUnit, 'ml');
+      expect(resolution?.conversionKind, 'same_family');
+      expect(resolution?.confidence, 0.58);
+    });
+
+    test(
+      'declines unsafe package yield conversions for reviewable fallback',
+      () {
+        final resolution = IngredientCostResolver.fromPricedQuantity(
+          itemId: 'lemon',
+          itemName: 'Lemon',
+          quantity: 1,
+          unit: 'tbsp',
+          pricedQuantity: 1,
+          pricedUnit: 'pcs',
+          estimatedPrice: 3000,
+          minPrice: 2500,
+          maxPrice: 3500,
+          currency: 'IDR',
+          source: IngredientCostSource.generatedNational,
+          confidence: 0.55,
+        );
+
+        expect(resolution, isNull);
+      },
+    );
+
+    test('marks density-based mass and volume conversions for review', () {
+      final resolution = IngredientCostResolver.fromPricedQuantity(
+        itemId: 'oil',
+        itemName: 'Oil',
+        quantity: 100,
+        unit: 'g',
+        pricedQuantity: 100,
+        pricedUnit: 'ml',
+        estimatedPrice: 2000,
+        minPrice: 1800,
+        maxPrice: 2200,
+        currency: 'IDR',
+        source: IngredientCostSource.regionalIndex,
+        confidence: 0.65,
+      );
+
+      expect(resolution?.estimatedPrice, 2000);
+      expect(resolution?.conversionKind, 'density_heuristic');
+      expect(resolution?.confidence, closeTo(0.455, 0.0001));
+      expect(resolution?.requiresReview, isTrue);
+    });
 
     test('resolves recipe cost from pantry last purchase quantity', () {
       final line = PantryLine(

@@ -82,6 +82,25 @@ void main() {
         cookingVoiceCommandForWords('ulang timer', languageCode: 'id'),
         VoiceCommandAction.restartTimer,
       );
+      expect(
+        cookingVoiceCommandForWords('bacakan langkah', languageCode: 'id'),
+        VoiceCommandAction.readCurrentStep,
+      );
+      expect(
+        cookingVoiceCommandForWords('bacakan bahan', languageCode: 'id'),
+        VoiceCommandAction.readIngredients,
+      );
+      expect(
+        cookingVoiceCommandForWords('sisa waktu', languageCode: 'id'),
+        VoiceCommandAction.timerRemaining,
+      );
+      expect(
+        cookingVoiceCommandForWords(
+          'berhenti mendengarkan',
+          languageCode: 'id',
+        ),
+        VoiceCommandAction.stopListening,
+      );
     });
 
     test('maps English kitchen commands', () {
@@ -114,7 +133,10 @@ void main() {
         VoiceCommandAction.scrollStepDown,
       );
       expect(
-        cookingVoiceCommandForWords('scroll instruction up', languageCode: 'en'),
+        cookingVoiceCommandForWords(
+          'scroll instruction up',
+          languageCode: 'en',
+        ),
         VoiceCommandAction.scrollStepUp,
       );
       expect(
@@ -149,6 +171,93 @@ void main() {
         cookingVoiceCommandForWords('restart timer', languageCode: 'en'),
         VoiceCommandAction.restartTimer,
       );
+      expect(
+        cookingVoiceCommandForWords('read current step', languageCode: 'en'),
+        VoiceCommandAction.readCurrentStep,
+      );
+      expect(
+        cookingVoiceCommandForWords('read ingredients', languageCode: 'en'),
+        VoiceCommandAction.readIngredients,
+      );
+      expect(
+        cookingVoiceCommandForWords('time left', languageCode: 'en'),
+        VoiceCommandAction.timerRemaining,
+      );
+      expect(
+        cookingVoiceCommandForWords('stop listening', languageCode: 'en'),
+        VoiceCommandAction.stopListening,
+      );
+    });
+
+    test('parses structured English command details', () {
+      final step = parseCookingVoiceCommand('go to step 4', languageCode: 'en');
+      expect(step?.action, VoiceCommandAction.goToStep);
+      expect(step?.stepNumber, 4);
+
+      final timer = parseCookingVoiceCommand(
+        'add 5 minutes to timer',
+        languageCode: 'en',
+      );
+      expect(timer?.action, VoiceCommandAction.addTimerTime);
+      expect(timer?.seconds, 300);
+
+      final shopping = parseCookingVoiceCommand(
+        'add garlic to shopping',
+        languageCode: 'en',
+      );
+      expect(shopping?.action, VoiceCommandAction.addToShopping);
+      expect(shopping?.subject, 'garlic');
+
+      final used = parseCookingVoiceCommand(
+        'mark eggs as used',
+        languageCode: 'en',
+      );
+      expect(used?.action, VoiceCommandAction.markIngredientUsed);
+      expect(used?.subject, 'eggs');
+
+      final leftover = parseCookingVoiceCommand(
+        'save leftover rice',
+        languageCode: 'en',
+      );
+      expect(leftover?.action, VoiceCommandAction.saveLeftovers);
+      expect(leftover?.subject, 'rice');
+    });
+
+    test('parses structured Indonesian command details', () {
+      final step = parseCookingVoiceCommand(
+        'ke langkah tiga',
+        languageCode: 'id',
+      );
+      expect(step?.action, VoiceCommandAction.goToStep);
+      expect(step?.stepNumber, 3);
+
+      final timer = parseCookingVoiceCommand(
+        'tambah 2 menit ke timer',
+        languageCode: 'id',
+      );
+      expect(timer?.action, VoiceCommandAction.addTimerTime);
+      expect(timer?.seconds, 120);
+
+      final shopping = parseCookingVoiceCommand(
+        'tambahkan bawang putih ke belanja',
+        languageCode: 'id',
+      );
+      expect(shopping?.action, VoiceCommandAction.addToShopping);
+      expect(shopping?.subject, 'bawang putih');
+
+      final used = parseCookingVoiceCommand(
+        'tandai telur sudah dipakai',
+        languageCode: 'id',
+      );
+      expect(used?.action, VoiceCommandAction.markIngredientUsed);
+      expect(used?.subject, 'telur');
+
+      final leftover = parseCookingVoiceCommand(
+        'simpan sisa nasi',
+        languageCode: 'id',
+      );
+      expect(leftover?.action, VoiceCommandAction.saveLeftovers);
+      expect(leftover?.subject, 'nasi');
     });
 
     test('ignores unrecognized speech', () {

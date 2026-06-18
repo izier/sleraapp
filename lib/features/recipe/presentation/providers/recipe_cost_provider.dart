@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'dart:convert';
 
+import '../../../../core/utils/logger.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
@@ -21,7 +22,6 @@ import '../../../shopping/domain/entities/regional_price_index.dart';
 import '../../../shopping/domain/services/generated_ingredient_price_cache_service.dart';
 import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
 import '../../../shopping/domain/services/regional_price_index_service.dart';
-import 'package:flutter/foundation.dart';
 
 const Object _recipeCostUnset = Object();
 
@@ -469,11 +469,9 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           }
         }
       } catch (e) {
-        if (kDebugMode) {
-          print(
-            'Error checking Firestore cache for ${checkedDocIds.join(', ')}: $e',
-          );
-        }
+        Logger.error('Recipe cost cache lookup failed', e, null, {
+          'checkedDocIds': checkedDocIds.join(', '),
+        });
       }
 
       final sidecarResolution =
@@ -641,9 +639,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
           .read(generatedIngredientPriceCacheServiceProvider)
           .setEstimates(user.id, generatedCaches);
     } catch (e) {
-      if (kDebugMode) {
-        print('RecipeCostController: generated price cache write failed: $e');
-      }
+      Logger.error('Recipe cost generated price cache write failed', e);
     }
 
     return _ResolutionFetchResult(

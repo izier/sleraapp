@@ -8,6 +8,7 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -230,6 +231,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       limit: 3,
     );
     final pantryRecommendations = pantryRecommendationResult.suggestions;
+    final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(
+      MediaQuery.sizeOf(context).width,
+      compactPadding: AppSpacing.screenPadding,
+    );
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -296,10 +301,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
                 AppSpacing.md,
-                AppSpacing.screenPadding,
+                sidePadding,
                 AppSpacing.sm,
               ),
               sliver: SliverToBoxAdapter(
@@ -320,10 +325,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
             if (pantryRecommendations.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
                   0,
-                  AppSpacing.screenPadding,
+                  sidePadding,
                   AppSpacing.md,
                 ),
                 sliver: SliverToBoxAdapter(
@@ -376,33 +381,22 @@ class _HomePageState extends ConsumerState<HomePage> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
                   0,
-                  AppSpacing.screenPadding,
+                  sidePadding,
                   AppSpacing.md,
                 ),
-                sliver: SliverList.separated(
-                  itemCount: filteredRecipes.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) {
-                    final recipe = filteredRecipes[index];
-                    return RecipeCard(
-                      recipe: recipe,
-                      authorProfile: _authorProfiles[recipe.authorId],
-                      onTap: () =>
-                          context.push(RouteNames.recipeDetailPath(recipe.id)),
-                      trailing: _RecipeQuickMenu(recipe: recipe),
-                    );
-                  },
+                sliver: _ResponsiveRecipeSliver(
+                  recipes: filteredRecipes,
+                  authorProfiles: _authorProfiles,
                 ),
               ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
+                sidePadding,
                 _recipes.isEmpty ? 0 : AppSpacing.sm,
-                AppSpacing.screenPadding,
+                sidePadding,
                 FloatingNavBar.totalHeight(context),
               ),
               sliver: SliverToBoxAdapter(
@@ -444,6 +438,75 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   bool _shouldFallbackRecipeQuery(FirebaseException error) {
     return error.code == 'failed-precondition' || error.code == 'unavailable';
+  }
+}
+
+class _ResponsiveRecipeSliver extends StatelessWidget {
+  const _ResponsiveRecipeSliver({
+    required this.recipes,
+    required this.authorProfiles,
+  });
+
+  final List<Recipe> recipes;
+  final Map<String, UserProfile> authorProfiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final columns = BumbuBreakpoints.gridColumnsForWidth(
+          constraints.crossAxisExtent,
+          minTileWidth: 360,
+          maxColumns: 3,
+        );
+
+        if (columns <= 1) {
+          return SliverList.separated(
+            itemCount: recipes.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, index) {
+              return _RecipeFeedCard(
+                recipe: recipes[index],
+                authorProfile: authorProfiles[recipes[index].authorId],
+              );
+            },
+          );
+        }
+
+        return SliverGrid.builder(
+          itemCount: recipes.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: AppSpacing.md,
+            crossAxisSpacing: AppSpacing.md,
+            mainAxisExtent: 164,
+          ),
+          itemBuilder: (context, index) {
+            return _RecipeFeedCard(
+              recipe: recipes[index],
+              authorProfile: authorProfiles[recipes[index].authorId],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _RecipeFeedCard extends StatelessWidget {
+  const _RecipeFeedCard({required this.recipe, required this.authorProfile});
+
+  final Recipe recipe;
+  final UserProfile? authorProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return RecipeCard(
+      recipe: recipe,
+      authorProfile: authorProfile,
+      onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
+      trailing: _RecipeQuickMenu(recipe: recipe),
+    );
   }
 }
 

@@ -15,6 +15,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -29,6 +30,13 @@ import '../../../recipe/presentation/providers/recipe_provider.dart';
 final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
   (ref) => {},
 );
+
+double chatBubbleMaxWidthForWidth(double width) {
+  final normalized = width.isFinite && width > 0 ? width : 0.0;
+  if (normalized >= BumbuBreakpoints.expandedMax) return 680;
+  if (normalized >= BumbuBreakpoints.mediumMax) return 560;
+  return normalized * 0.78;
+}
 
 class ChatRoomPage extends ConsumerStatefulWidget {
   const ChatRoomPage({
@@ -182,7 +190,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 return ListView.builder(
                   controller: _scrollController,
                   reverse: true,
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                    ),
+                    vertical: AppSpacing.md,
+                  ),
                   itemCount: grouped.length,
                   itemBuilder: (context, index) {
                     final item = grouped[index];
@@ -682,96 +695,124 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
               const SizedBox(width: 8),
             ],
             Flexible(
-              child: GestureDetector(
-                onLongPress: widget.selectionMode
-                    ? null
-                    : () => _showMessageActions(context, ref),
-                child: AnimatedBuilder(
-                  animation: _highlightController,
-                  builder: (context, child) {
-                    return Container(
-                      padding: isRecipe
-                          ? EdgeInsets.zero
-                          : const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                      decoration: BoxDecoration(
-                        color: widget.isSelected
-                            ? theme.colorScheme.primary.withValues(alpha: 0.1)
-                            : (isRecipe
-                                  ? Colors.transparent
-                                  : (widget.isMe
-                                        ? (isDark
-                                              ? theme
-                                                    .colorScheme
-                                                    .primaryContainer
-                                                    .withValues(alpha: 0.8)
-                                              : theme
-                                                    .colorScheme
-                                                    .primaryContainer)
-                                        : (isDark
-                                              ? theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest
-                                                    .withValues(alpha: 0.8)
-                                              : theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest))),
-                        borderRadius: isRecipe
-                            ? BorderRadius.circular(AppRadius.md)
-                            : BorderRadius.only(
-                                topLeft: const Radius.circular(16),
-                                topRight: const Radius.circular(16),
-                                bottomLeft: widget.isMe
-                                    ? const Radius.circular(16)
-                                    : const Radius.circular(4),
-                                bottomRight: widget.isMe
-                                    ? const Radius.circular(4)
-                                    : const Radius.circular(16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: chatBubbleMaxWidthForWidth(
+                    MediaQuery.sizeOf(context).width,
+                  ),
+                ),
+                child: GestureDetector(
+                  onLongPress: widget.selectionMode
+                      ? null
+                      : () => _showMessageActions(context, ref),
+                  child: AnimatedBuilder(
+                    animation: _highlightController,
+                    builder: (context, child) {
+                      return Container(
+                        padding: isRecipe
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
                               ),
-                        border: Border.all(
+                        decoration: BoxDecoration(
                           color: widget.isSelected
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.primary.withValues(
-                                  alpha: 0.6 * _highlightController.value,
+                              ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                              : (isRecipe
+                                    ? Colors.transparent
+                                    : (widget.isMe
+                                          ? (isDark
+                                                ? theme
+                                                      .colorScheme
+                                                      .primaryContainer
+                                                      .withValues(alpha: 0.8)
+                                                : theme
+                                                      .colorScheme
+                                                      .primaryContainer)
+                                          : (isDark
+                                                ? theme
+                                                      .colorScheme
+                                                      .surfaceContainerHighest
+                                                      .withValues(alpha: 0.8)
+                                                : theme
+                                                      .colorScheme
+                                                      .surfaceContainerHighest))),
+                          borderRadius: isRecipe
+                              ? BorderRadius.circular(AppRadius.md)
+                              : BorderRadius.only(
+                                  topLeft: const Radius.circular(16),
+                                  topRight: const Radius.circular(16),
+                                  bottomLeft: widget.isMe
+                                      ? const Radius.circular(16)
+                                      : const Radius.circular(4),
+                                  bottomRight: widget.isMe
+                                      ? const Radius.circular(4)
+                                      : const Radius.circular(16),
                                 ),
-                          width: widget.isSelected ? 1.5 : (isRecipe ? 0 : 2),
+                          border: Border.all(
+                            color: widget.isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.primary.withValues(
+                                    alpha: 0.6 * _highlightController.value,
+                                  ),
+                            width: widget.isSelected ? 1.5 : (isRecipe ? 0 : 2),
+                          ),
                         ),
-                      ),
-                      child: child,
-                    );
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.message.replyToId != null) ...[
-                        QuoteBlock(
-                          replyToSenderName: widget.message.replyToSenderName,
-                          replyToText: widget.message.replyToText,
-                          onTap: () {
-                            if (widget.onReplyTap != null &&
-                                widget.message.replyToId != null) {
-                              widget.onReplyTap!(widget.message.replyToId!);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      isRecipe
-                          ? _MessageBody(message: widget.message)
-                          : (isLongMessage || widget.message.replyToId != null
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _MessageBody(message: widget.message),
-                                      const SizedBox(height: 3),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: _MessageMeta(
+                        child: child,
+                      );
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.message.replyToId != null) ...[
+                          QuoteBlock(
+                            replyToSenderName: widget.message.replyToSenderName,
+                            replyToText: widget.message.replyToText,
+                            onTap: () {
+                              if (widget.onReplyTap != null &&
+                                  widget.message.replyToId != null) {
+                                widget.onReplyTap!(widget.message.replyToId!);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        isRecipe
+                            ? _MessageBody(message: widget.message)
+                            : (isLongMessage || widget.message.replyToId != null
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _MessageBody(message: widget.message),
+                                        const SizedBox(height: 3),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: _MessageMeta(
+                                            time: _formatTime(
+                                              widget.message.timestamp,
+                                            ),
+                                            isMe: widget.isMe,
+                                            isRead: widget.message.isRead,
+                                            isSending: isSending,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Flexible(
+                                          child: _MessageBody(
+                                            message: widget.message,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _MessageMeta(
                                           time: _formatTime(
                                             widget.message.timestamp,
                                           ),
@@ -779,30 +820,10 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                           isRead: widget.message.isRead,
                                           isSending: isSending,
                                         ),
-                                      ),
-                                    ],
-                                  )
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Flexible(
-                                        child: _MessageBody(
-                                          message: widget.message,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _MessageMeta(
-                                        time: _formatTime(
-                                          widget.message.timestamp,
-                                        ),
-                                        isMe: widget.isMe,
-                                        isRead: widget.message.isRead,
-                                        isSending: isSending,
-                                      ),
-                                    ],
-                                  )),
-                    ],
+                                      ],
+                                    )),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1190,65 +1211,75 @@ class _MessageInput extends StatelessWidget {
         AppSpacing.md + MediaQuery.of(context).viewInsets.bottom,
       ),
       color: theme.scaffoldBackgroundColor,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.5,
-          ),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                CupertinoIcons.paperclip,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              onPressed: onAttach,
+      child: Align(
+        alignment: Alignment.center,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: BumbuBreakpoints.contentMaxWidthForWidth(
+              MediaQuery.sizeOf(context).width,
             ),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                style: AppTypography.subheadline,
-                decoration: InputDecoration(
-                  fillColor: Colors.transparent,
-                  hintText: t.chatMessageHint,
-                  hintStyle: AppTypography.subheadline.copyWith(
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    CupertinoIcons.paperclip,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                  onPressed: onAttach,
                 ),
-                maxLines: 5,
-                minLines: 1,
-                textInputAction: TextInputAction.newline,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2, right: 2),
-              child: FloatingActionButton.small(
-                onPressed: isUploading ? null : onSend,
-                elevation: 0,
-                backgroundColor: theme.colorScheme.primary,
-                shape: const CircleBorder(),
-                child: isUploading
-                    ? const AppleLoadingIndicator(size: 16)
-                    : const Icon(
-                        CupertinoIcons.paperplane_fill,
-                        size: 18,
-                        color: Colors.white,
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    style: AppTypography.subheadline,
+                    decoration: InputDecoration(
+                      fillColor: Colors.transparent,
+                      hintText: t.chatMessageHint,
+                      hintStyle: AppTypography.subheadline.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-              ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    maxLines: 5,
+                    minLines: 1,
+                    textInputAction: TextInputAction.newline,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2, right: 2),
+                  child: FloatingActionButton.small(
+                    onPressed: isUploading ? null : onSend,
+                    elevation: 0,
+                    backgroundColor: theme.colorScheme.primary,
+                    shape: const CircleBorder(),
+                    child: isUploading
+                        ? const AppleLoadingIndicator(size: 16)
+                        : const Icon(
+                            CupertinoIcons.paperplane_fill,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

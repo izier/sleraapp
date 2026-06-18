@@ -15,10 +15,16 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/domain/services/username_policy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+
+bool editProfileUsesBoundedContentForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key});
@@ -139,122 +145,131 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               ),
             ],
           ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.groupedPadding,
-              AppSpacing.base,
-              AppSpacing.groupedPadding,
-              AppSpacing.huge + MediaQuery.of(context).padding.bottom,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Center(
-                  child: Stack(
-                    children: [
-                      UserAvatar(
-                        url: _localAvatarPath ?? user.avatarUrl,
-                        radius: 50,
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: InkWell(
-                          onTap: _pickAvatar,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              CupertinoIcons.camera_fill,
-                              size: 16,
-                              color: AppColors.textOnPrimary,
+          SliverToBoxAdapter(
+            child: AdaptiveContentWidth(
+              padding: EdgeInsets.fromLTRB(
+                BumbuBreakpoints.contentSidePaddingForWidth(
+                  MediaQuery.sizeOf(context).width,
+                  compactPadding: AppSpacing.groupedPadding,
+                ),
+                AppSpacing.base,
+                BumbuBreakpoints.contentSidePaddingForWidth(
+                  MediaQuery.sizeOf(context).width,
+                  compactPadding: AppSpacing.groupedPadding,
+                ),
+                AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Stack(
+                      children: [
+                        UserAvatar(
+                          url: _localAvatarPath ?? user.avatarUrl,
+                          radius: 50,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: InkWell(
+                            onTap: _pickAvatar,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.camera_fill,
+                                size: 16,
+                                color: AppColors.textOnPrimary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                TextField(
-                  controller: _displayNameController,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(labelText: t.displayName),
-                ),
-                const SizedBox(height: AppSpacing.base),
-                TextField(
-                  controller: _usernameController,
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                  onChanged: (_) {
-                    if (_usernameError != null) {
-                      setState(() => _usernameError = null);
-                    }
-                  },
-                  decoration: InputDecoration(
-                    labelText: t.username,
-                    errorText: _usernameError,
+                  const SizedBox(height: AppSpacing.lg),
+                  TextField(
+                    controller: _displayNameController,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(labelText: t.displayName),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.base),
-                TextField(
-                  controller: _bioController,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: t.bio,
-                    hintText: t.tellUsAboutYourself,
+                  const SizedBox(height: AppSpacing.base),
+                  TextField(
+                    controller: _usernameController,
+                    textInputAction: TextInputAction.done,
+                    autocorrect: false,
+                    onChanged: (_) {
+                      if (_usernameError != null) {
+                        setState(() => _usernameError = null);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: t.username,
+                      errorText: _usernameError,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.base),
-                TextField(
-                  controller: _locationController,
-                  decoration: InputDecoration(
-                    labelText: t.location,
-                    prefixIcon: const Icon(CupertinoIcons.location),
+                  const SizedBox(height: AppSpacing.base),
+                  TextField(
+                    controller: _bioController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: t.bio,
+                      hintText: t.tellUsAboutYourself,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.base),
-                TextField(
-                  controller: _websiteController,
-                  decoration: InputDecoration(
-                    labelText: t.website,
-                    prefixIcon: const Icon(CupertinoIcons.link),
+                  const SizedBox(height: AppSpacing.base),
+                  TextField(
+                    controller: _locationController,
+                    decoration: InputDecoration(
+                      labelText: t.location,
+                      prefixIcon: const Icon(CupertinoIcons.location),
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  t.socialLinks,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: _instagramController,
-                  decoration: const InputDecoration(
-                    labelText: 'Instagram',
-                    prefixText: '@',
+                  const SizedBox(height: AppSpacing.base),
+                  TextField(
+                    controller: _websiteController,
+                    decoration: InputDecoration(
+                      labelText: t.website,
+                      prefixIcon: const Icon(CupertinoIcons.link),
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                TextField(
-                  controller: _tiktokController,
-                  decoration: const InputDecoration(
-                    labelText: 'TikTok',
-                    prefixText: '@',
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    t.socialLinks,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                TextField(
-                  controller: _youtubeController,
-                  decoration: const InputDecoration(labelText: 'YouTube'),
-                ),
-                const SizedBox(height: AppSpacing.huge),
-                OutlinedButton(
-                  onPressed: () => context.push(RouteNames.forgotPassword),
-                  child: Text(t.changePassword),
-                ),
-              ]),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: _instagramController,
+                    decoration: const InputDecoration(
+                      labelText: 'Instagram',
+                      prefixText: '@',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  TextField(
+                    controller: _tiktokController,
+                    decoration: const InputDecoration(
+                      labelText: 'TikTok',
+                      prefixText: '@',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  TextField(
+                    controller: _youtubeController,
+                    decoration: const InputDecoration(labelText: 'YouTube'),
+                  ),
+                  const SizedBox(height: AppSpacing.huge),
+                  OutlinedButton(
+                    onPressed: () => context.push(RouteNames.forgotPassword),
+                    child: Text(t.changePassword),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

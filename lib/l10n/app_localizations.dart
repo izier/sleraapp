@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,17 +84,18 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id')
+    Locale('id'),
   ];
 
   /// No description provided for @appName.
@@ -701,6 +704,42 @@ abstract class AppLocalizations {
   /// **'Remove step'**
   String get removeStep;
 
+  /// No description provided for @batchReviewItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No items ready for review} =1{1 item ready for review} other{{count} items ready for review}}'**
+  String batchReviewItemCount(int count);
+
+  /// No description provided for @batchReviewAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get batchReviewAddAction;
+
+  /// No description provided for @batchReviewRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get batchReviewRemoveAction;
+
+  /// No description provided for @batchReviewReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get batchReviewReady;
+
+  /// No description provided for @batchReviewNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get batchReviewNeedsReview;
+
+  /// No description provided for @batchReviewSourceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get batchReviewSourceVoice;
+
   /// No description provided for @noIngredients.
   ///
   /// In en, this message translates to:
@@ -812,7 +851,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Inbox and future notification controls'**
+  /// **'Inbox, unread counts, and notification actions'**
   String get settingsNotificationSubtitle;
 
   /// No description provided for @settingsPrivacySubtitle.
@@ -836,8 +875,14 @@ abstract class AppLocalizations {
   /// No description provided for @blockedUsersSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Manage muted and blocked community accounts.'**
+  /// **'Blocked accounts are hidden from community surfaces.'**
   String get blockedUsersSubtitle;
+
+  /// No description provided for @blockedUsersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} blocked'**
+  String blockedUsersCount(Object count);
 
   /// No description provided for @reports.
   ///
@@ -848,7 +893,7 @@ abstract class AppLocalizations {
   /// No description provided for @reportsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Recipe, profile, and comment reports are reviewed by Bumbu.'**
+  /// **'Reports you send are saved for moderation review.'**
   String get reportsSubtitle;
 
   /// No description provided for @privacyPolicy.
@@ -860,7 +905,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPolicySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'The release policy is maintained outside this app repo.'**
+  /// **'A public policy link is not connected yet; current data boundaries are listed below.'**
   String get privacyPolicySubtitle;
 
   /// No description provided for @privacyRulesSummary.
@@ -878,14 +923,122 @@ abstract class AppLocalizations {
   /// No description provided for @notificationSettingsFutureControls.
   ///
   /// In en, this message translates to:
-  /// **'Detailed pantry, cooking, social, and account notification controls can live here once push preferences are wired.'**
+  /// **'Device push preference switches are not connected yet; inbox actions above are live.'**
   String get notificationSettingsFutureControls;
+
+  /// No description provided for @notificationActivityUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} activity unread'**
+  String notificationActivityUnread(Object count);
+
+  /// No description provided for @notificationChatUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} chat unread'**
+  String notificationChatUnread(Object count);
+
+  /// No description provided for @notificationOpenInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Open notification inbox'**
+  String get notificationOpenInbox;
+
+  /// No description provided for @notificationMarkActivityRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark activity read'**
+  String get notificationMarkActivityRead;
+
+  /// No description provided for @notificationMarkChatRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark chat read'**
+  String get notificationMarkChatRead;
+
+  /// No description provided for @notificationClearActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear activity notifications'**
+  String get notificationClearActivity;
 
   /// No description provided for @billingPlanStatus.
   ///
   /// In en, this message translates to:
   /// **'Plan status'**
   String get billingPlanStatus;
+
+  /// No description provided for @billingCurrentPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Current plan'**
+  String get billingCurrentPlan;
+
+  /// No description provided for @billingPlanComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan comparison'**
+  String get billingPlanComparison;
+
+  /// No description provided for @billingPlanIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Included now'**
+  String get billingPlanIncluded;
+
+  /// No description provided for @billingFreePromise.
+  ///
+  /// In en, this message translates to:
+  /// **'Free keeps the core kitchen loop usable.'**
+  String get billingFreePromise;
+
+  /// No description provided for @billingPlusPromise.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus is for frequent solo or couple cooking.'**
+  String get billingPlusPromise;
+
+  /// No description provided for @billingProPromise.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is for coordinated households.'**
+  String get billingProPromise;
+
+  /// No description provided for @settingsDataBoundaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Data boundaries'**
+  String get settingsDataBoundaries;
+
+  /// No description provided for @settingsPublicProfileBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Public profile: username, display name, avatar, bio, public recipes, and social counts.'**
+  String get settingsPublicProfileBoundary;
+
+  /// No description provided for @settingsPrivateKitchenBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Private kitchen: pantry, shopping, receipt, cooking, and preference data.'**
+  String get settingsPrivateKitchenBoundary;
+
+  /// No description provided for @settingsHouseholdBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Household data: shared pantry, shopping, plans, member access, and pooled credits.'**
+  String get settingsHouseholdBoundary;
+
+  /// No description provided for @settingsOpenAccountControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Open account controls'**
+  String get settingsOpenAccountControls;
+
+  /// No description provided for @settingsOpenPublicProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open public profile'**
+  String get settingsOpenPublicProfile;
 
   /// No description provided for @language.
   ///
@@ -1442,13 +1595,13 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Build your list from recipe ingredients, add items manually, or seed a simple essentials list for the next cook.'**
+  /// **'Build your list from recipe ingredients, add items manually, or let Bumbu suggest what this kitchen may need next.'**
   String get shoppingEmptyMessage;
 
   /// No description provided for @shoppingAddEssentials.
   ///
   /// In en, this message translates to:
-  /// **'Add essentials'**
+  /// **'Suggest restock'**
   String get shoppingAddEssentials;
 
   /// No description provided for @shoppingToBuy.
@@ -1823,6 +1976,90 @@ abstract class AppLocalizations {
   /// **'Voice paused. Tap to resume.'**
   String get voiceControlTapToResume;
 
+  /// No description provided for @voiceGuideSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice guide'**
+  String get voiceGuideSettingsTitle;
+
+  /// No description provided for @voiceGuideSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken cooking steps, confirmations, timers, and language'**
+  String get voiceGuideSettingsSubtitle;
+
+  /// No description provided for @voiceGuideEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice guide'**
+  String get voiceGuideEnabled;
+
+  /// No description provided for @voiceGuideEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let BUMBU speak during hands-free cooking.'**
+  String get voiceGuideEnabledSubtitle;
+
+  /// No description provided for @voiceAutoReadNextStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-read next step'**
+  String get voiceAutoReadNextStep;
+
+  /// No description provided for @voiceAutoReadNextStepSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the new step after next or previous commands.'**
+  String get voiceAutoReadNextStepSubtitle;
+
+  /// No description provided for @voiceConfirmActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm actions aloud'**
+  String get voiceConfirmActions;
+
+  /// No description provided for @voiceConfirmActionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak short confirmations for drawer and recovery commands.'**
+  String get voiceConfirmActionsSubtitle;
+
+  /// No description provided for @voiceTimerAnnouncements.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer announcements'**
+  String get voiceTimerAnnouncements;
+
+  /// No description provided for @voiceTimerAnnouncementsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak timer starts, pauses, stops, remaining time, and added time.'**
+  String get voiceTimerAnnouncementsSubtitle;
+
+  /// No description provided for @voiceGuideLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice language'**
+  String get voiceGuideLanguage;
+
+  /// No description provided for @voiceGuideLanguageApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get voiceGuideLanguageApp;
+
+  /// No description provided for @voiceGuideSpeechRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech rate'**
+  String get voiceGuideSpeechRate;
+
+  /// No description provided for @voiceGuideSpeechRateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate}x'**
+  String voiceGuideSpeechRateValue(String rate);
+
   /// No description provided for @voiceItemTitle.
   ///
   /// In en, this message translates to:
@@ -2002,6 +2239,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ready to cook'**
   String get readyToCook;
+
+  /// No description provided for @recipeTrustCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator recipe'**
+  String get recipeTrustCreator;
+
+  /// No description provided for @recipeTrustImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported source'**
+  String get recipeTrustImported;
+
+  /// No description provided for @recipeTrustAiVariation.
+  ///
+  /// In en, this message translates to:
+  /// **'AI variation'**
+  String get recipeTrustAiVariation;
+
+  /// No description provided for @recipeTrustSourceLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Source linked'**
+  String get recipeTrustSourceLinked;
+
+  /// No description provided for @recipeTrustPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public recipe'**
+  String get recipeTrustPublic;
 
   /// No description provided for @inStock.
   ///
@@ -2595,7 +2862,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Check {name}; pantry confidence is {confidencePercent}%.'**
-  String pantryRecommendationConfidenceWarning(Object confidencePercent, Object name);
+  String pantryRecommendationConfidenceWarning(
+    Object confidencePercent,
+    Object name,
+  );
 
   /// No description provided for @pantryRecommendationBudgetWarning.
   ///
@@ -3303,7 +3573,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} of {total} ingredients estimated. Priced subtotal: {amount}'**
-  String recipeImportPriceCoverageSummary(Object amount, Object count, Object total);
+  String recipeImportPriceCoverageSummary(
+    Object amount,
+    Object count,
+    Object total,
+  );
 
   /// No description provided for @translateRecipe.
   ///
@@ -4223,6 +4497,18 @@ abstract class AppLocalizations {
   /// **'Budget watch: store prices may vary'**
   String get shoppingBudgetWatch;
 
+  /// No description provided for @shoppingPriceTrustLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Why this: {userCount} saved, {indexedCount} indexed, {generatedCount} AI, {missingCount} unpriced · {scope}'**
+  String shoppingPriceTrustLine(
+    Object generatedCount,
+    Object indexedCount,
+    Object missingCount,
+    Object scope,
+    Object userCount,
+  );
+
   /// No description provided for @shoppingPreferredStoreEstimate.
   ///
   /// In en, this message translates to:
@@ -4833,7 +5119,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Make this recipe safe for {restriction} by replacing {ingredient}.'**
-  String variationGoalReplaceUnsafeIngredient(Object ingredient, Object restriction);
+  String variationGoalReplaceUnsafeIngredient(
+    Object ingredient,
+    Object restriction,
+  );
 
   /// No description provided for @variationGenerationStarted.
   ///
@@ -4930,6 +5219,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Analyzing receipt with AI...'**
   String get analyzingReceiptWithAi;
+
+  /// No description provided for @receiptStageOptimizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing receipt image...'**
+  String get receiptStageOptimizing;
+
+  /// No description provided for @receiptStageCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking AI credits...'**
+  String get receiptStageCharging;
+
+  /// No description provided for @receiptStageReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading visible receipt lines...'**
+  String get receiptStageReading;
+
+  /// No description provided for @receiptStageReviewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewing extracted items...'**
+  String get receiptStageReviewing;
+
+  /// No description provided for @receiptStageAdding.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding receipt items...'**
+  String get receiptStageAdding;
 
   /// No description provided for @receiptItemsAdded.
   ///
@@ -5237,6 +5556,17 @@ abstract class AppLocalizations {
   /// **'Mixed price sources'**
   String get recipeCostSourceMixed;
 
+  /// No description provided for @recipeCostTrustLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Why this: {pricedCount} priced, {missingCount} missing · {scope} · confidence floor {confidencePercent}%'**
+  String recipeCostTrustLine(
+    Object confidencePercent,
+    Object missingCount,
+    Object pricedCount,
+    Object scope,
+  );
+
   /// No description provided for @recipeCostMissingPrices.
   ///
   /// In en, this message translates to:
@@ -5506,6 +5836,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pro'**
   String get subscriptionPro;
+
+  /// No description provided for @userTierBadgePlus.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus verified'**
+  String get userTierBadgePlus;
+
+  /// No description provided for @userTierBadgePro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro verified'**
+  String get userTierBadgePro;
 
   /// No description provided for @subscriptionTierLabel.
   ///
@@ -5856,7 +6198,8 @@ abstract class AppLocalizations {
   String get landingCookPrevCommand;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -5865,25 +6208,26 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

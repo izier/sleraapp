@@ -357,32 +357,105 @@ BUMBU handles sensitive behavior: household habits, food preferences, allergies,
 
 ## Business Model
 
-BUMBU's business model should align with practical kitchen value.
+BUMBU's business model should align with practical kitchen value, not artificial lock-in. The free product should be useful enough to build trust in the kitchen loop; paid tiers should unlock higher-intensity AI, household coordination, and convenience for people who cook with BUMBU regularly.
+
+The model has four monetization layers:
+
+| Layer | Role |
+| --- | --- |
+| Consumer subscription | The main recurring revenue stream for AI budgets, household sharing, and advanced companion workflows. |
+| AI credits | A transparent usage budget for costly generative actions, with guardrails and refunds when generation produces no usable result. |
+| Contribution rewards | Bumbu Points encourage users to improve ingredient, product, recipe, and regional price data without confusing rewards with cash. |
+| Future commercial product | A separate BUMBU for Kitchens line can serve restaurants and food businesses later, without bloating consumer Pro. |
+
+### Tier Philosophy
+
+The user tier system should be easy to understand:
+
+- Free is for trust and habit formation.
+- Plus is for the serious home cook or couple.
+- Pro is for households that coordinate together.
+- Credits meter expensive AI work; core kitchen memory and translation should not feel held hostage.
+- Paid value should come from saving time, reducing repeated review, sharing kitchen context, and giving better local intelligence.
+- BUMBU should avoid dark patterns: users should see what costs credits before spending, what is pooled, and what remains available if they downgrade.
 
 ### Consumer Tiers
 
-| Tier | Best For | Kitchen Sharing | AI Credits | Positioning |
+The app currently models three consumer tiers: Free, Plus, and Pro.
+
+| Tier | Primary User | Household Scope | AI Budget Direction | Core Promise |
 | --- | --- | --- | --- | --- |
-| Free | Solo users trying BUMBU | Private solo kitchen | Small monthly budget | Basic recipes, pantry, shopping, social, and cooking mode. |
-| Plus | Solo cooks or couples | Shared kitchen up to 2 accounts | Larger pooled budget | The main paid plan for AI imports, receipt OCR, adaptation, translation, pantry automation, and price estimates. |
-| Pro | Families or housemates | Larger household sharing | Highest pooled budget | More coordination, richer planning, deeper automation, and household-level value. |
+| Free | Curious solo cook, student, new user, light planner. | One private kitchen account. | Small monthly allowance with a low daily guardrail. Current implementation: 10 monthly credits, 3 daily guardrail, 1 account, 1 kitchen, not pooled. | Try the complete kitchen loop: save recipes, track pantry basics, build shopping lists, cook with guidance, translate recipes for free, and spend a few AI credits when it matters. |
+| Plus | Regular home cook, couple, budget-conscious household starter. | Shared kitchen for up to two accounts. | Much larger pooled monthly allowance with a higher daily guardrail. Current implementation: 180 monthly credits, 20 daily guardrail, 2 accounts, 1 kitchen, pooled. | Make BUMBU a weekly habit: more recipe imports, receipt OCR, recipe adaptation, price estimates, pantry suggestions, and shared kitchen credit usage. |
+| Pro | Family, housemates, multi-cook household, power user. | Larger household sharing and multiple kitchen contexts. | Highest pooled consumer allowance and guardrail. Current implementation: 600 monthly credits, 50 daily guardrail, 6 accounts, 2 kitchens, pooled. | Coordinate the whole household: shared pantry responsibility, more planning depth, more automation, richer history, and enough AI capacity for frequent cooking workflows. |
+
+### Tier Boundary
+
+BUMBU should keep the boundary between tiers practical:
+
+| Capability Area | Free | Plus | Pro |
+| --- | --- | --- | --- |
+| Recipe saving, manual recipes, basic cooking mode | Included | Included | Included |
+| Pantry and shopping basics | Included | Included | Included |
+| Public recipe browsing and community discovery | Included with sensible limits | Included | Included |
+| AI recipe import, receipt OCR, adaptation, price estimation | Limited by small credit allowance | Frequent use through pooled credits | Heavy household use through larger pooled credits |
+| Recipe translation | Free | Free | Free |
+| Household sharing | Private solo kitchen | Couple or two-account kitchen | Family or housemate kitchen |
+| Meal planning and activity history | Basic personal history | Shared planning and household history | Deeper household coordination and multiple kitchen contexts |
+| Regional price intelligence | Basic estimates when available | More frequent estimates and saved price reuse | Richer household-level budgeting and repeated price workflows |
+| Support and recovery | Standard self-serve | Priority issue routing later | Highest consumer support priority later |
+
+### Upgrade Triggers
+
+Users should upgrade when BUMBU is already helping them:
+
+| Trigger | Likely Tier |
+| --- | --- |
+| "I import recipes every week and want less manual cleanup." | Plus |
+| "My partner and I share shopping and pantry decisions." | Plus |
+| "We scan receipts and rely on price estimates for budgeting." | Plus |
+| "My family needs shared pantry, meal plans, and more AI capacity." | Pro |
+| "We have multiple cooks, repeated shopping loops, or more than one kitchen context." | Pro |
+| "I only need saved recipes, occasional AI, and basic cooking support." | Free |
+
+### What Should Stay Free
+
+Free should remain a real product, not only a trial:
+
+- Manual recipe creation.
+- Saved recipes and public browsing.
+- Basic pantry and shopping list workflows.
+- Guided cooking mode.
+- Basic personalization and safety warnings.
+- Limited monthly AI credits.
+- Contribution earning paths.
+
+This matters because BUMBU needs kitchen trust before subscription pressure. A user who trusts Free is more likely to upgrade when household sharing, receipt OCR, price estimates, or frequent AI imports become part of daily life.
 
 ### AI Credits
 
-AI credits are a monthly usage budget for costly AI actions:
+AI credits are a monthly usage budget for costly AI actions. They should be visible, explainable, and reversible when possible. Recipe translation is intentionally free in the current product model because understanding a recipe should be part of the kitchen companion baseline, not an upgrade wall.
 
 - Recipe import.
 - Receipt OCR.
 - Recipe adaptation.
-- Recipe translation.
 - Price estimation.
 - Pantry-based meal suggestions.
 
-Daily guardrails protect cost and abuse. Paid tiers can pool credits across household members.
+Daily guardrails protect cost and abuse. Paid tiers can pool credits across household members so a shared kitchen feels like one account of cooking context instead of separate silos.
+
+Credit design principles:
+
+- Show the credit cost before spending.
+- Check saved or cached results before charging.
+- Refund when generation returns no usable result.
+- Keep translation free unless future costs force a transparent policy change.
+- Never spend credits silently for safety-critical warnings.
+- Let Bumbu Points or promotions grant bonus credits without changing subscription tier.
 
 ### Bumbu Points
 
-Bumbu Points are contribution rewards, not cash and not the same as AI credits.
+Bumbu Points are contribution rewards, not cash and not the same as AI credits. They support the food knowledge graph by rewarding validation work.
 
 Users can earn points for validated contributions:
 
@@ -392,11 +465,32 @@ Users can earn points for validated contributions:
 - Adding useful barcode aliases.
 - Reporting incorrect food data.
 
-Points should start pending, then become accepted after validation. Future redemption can unlock bonus credits, short access perks, badges, or discounts.
+Points should start pending, then become accepted after validation. Future redemption can unlock bonus credits, short access perks, badges, contributor status, or discounts.
+
+Points should not create pressure to share private household data. Good contribution paths use sanitized, user-approved observations: ingredient aliases, product mappings, barcode aliases, regional price observations, and recipe corrections.
+
+### Pricing Posture
+
+The description should not hardcode store prices until billing products are configured. Pricing should be localized by market and tuned after observing:
+
+- AI cost per active user.
+- Household sharing conversion.
+- Receipt OCR and recipe import frequency.
+- Regional willingness to pay.
+- Retention difference between solo, couple, and household use.
+- Contribution quality and moderation cost.
+
+The strategic posture is:
+
+- Free builds trust and data quality.
+- Plus converts regular solo/couple usage.
+- Pro captures household coordination value.
+- Bumbu Points reduce data-acquisition cost while rewarding helpful users.
+- B2B stays separate until consumer workflows and data quality are proven.
 
 ### Future Commercial Line
 
-B2B should be separate from consumer Pro.
+B2B should be separate from consumer Pro. Pro is still a household plan, not a restaurant plan.
 
 Possible future product: BUMBU for Kitchens.
 

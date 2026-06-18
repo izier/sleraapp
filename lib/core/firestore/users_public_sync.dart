@@ -20,6 +20,10 @@ class UsersPublicSync {
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
+      if (private['subscriptionTier'] != null) {
+        data['subscriptionTier'] = private['subscriptionTier'].toString();
+      }
+
       if (private['avatarUrl'] != null) {
         data['avatarUrl'] = private['avatarUrl'].toString();
       }

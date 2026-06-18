@@ -11,6 +11,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -18,6 +19,10 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../providers/chat_provider.dart';
+
+bool chatUsesBoundedListForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class ChatPage extends ConsumerWidget {
   const ChatPage({super.key});
@@ -28,6 +33,8 @@ class ChatPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUser = ref.watch(authStateProvider).value;
+    final width = MediaQuery.sizeOf(context).width;
+    final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(width);
 
     return Scaffold(
       body: CustomScrollView(
@@ -51,9 +58,9 @@ class ChatPage extends ConsumerWidget {
           roomsAsync.when(
             data: (rooms) => SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
+                sidePadding,
                 0,
-                AppSpacing.lg,
+                sidePadding,
                 FloatingNavBar.totalHeight(context),
               ),
               sliver: rooms.isEmpty
@@ -83,104 +90,108 @@ class ChatPage extends ConsumerWidget {
                         final unreadCount =
                             room.unreadCounts[currentUser?.id] ?? 0;
 
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  otherAvatarAsync.when(
-                                    data: (p) => UserAvatar(
-                                      url: p?.avatarUrl,
-                                      radius: 28,
-                                    ),
-                                    loading: () => CircleAvatar(
-                                      radius: 28,
-                                      backgroundColor: theme
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                      child: const AppleLoadingIndicator(
-                                        size: 16,
+                        return _ChatListContentWidth(
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    otherAvatarAsync.when(
+                                      data: (p) => UserAvatar(
+                                        url: p?.avatarUrl,
+                                        radius: 28,
+                                      ),
+                                      loading: () => CircleAvatar(
+                                        radius: 28,
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .surfaceContainerHighest,
+                                        child: const AppleLoadingIndicator(
+                                          size: 16,
+                                        ),
+                                      ),
+                                      error: (_, _) => CircleAvatar(
+                                        radius: 28,
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .surfaceContainerHighest,
+                                        child: Text(
+                                          otherParticipantName.isNotEmpty
+                                              ? otherParticipantName[0]
+                                              : '?',
+                                        ),
                                       ),
                                     ),
-                                    error: (_, _) => CircleAvatar(
-                                      radius: 28,
-                                      backgroundColor: theme
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                      child: Text(
-                                        otherParticipantName.isNotEmpty
-                                            ? otherParticipantName[0]
-                                            : '?',
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          context.push(
+                                            RouteNames.chatRoom,
+                                            extra: {
+                                              'roomId': room.id,
+                                              'otherParticipantName':
+                                                  otherParticipantName,
+                                              'otherParticipantId':
+                                                  otherParticipantId,
+                                            },
+                                          );
+                                        },
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              otherParticipantName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              room.lastMessage ??
+                                                  t.chatNoMessagesYet,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                    fontWeight: unreadCount > 0
+                                                        ? FontWeight.bold
+                                                        : null,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Expanded(
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        context.push(
-                                          RouteNames.chatRoom,
-                                          extra: {
-                                            'roomId': room.id,
-                                            'otherParticipantName':
-                                                otherParticipantName,
-                                            'otherParticipantId':
-                                                otherParticipantId,
-                                          },
-                                        );
-                                      },
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            otherParticipantName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            room.lastMessage ??
-                                                t.chatNoMessagesYet,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                  fontWeight: unreadCount > 0
-                                                      ? FontWeight.bold
-                                                      : null,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    _RoomMeta(
+                                      time: room.lastMessageTime == null
+                                          ? null
+                                          : _formatTime(room.lastMessageTime!),
+                                      unreadCount: unreadCount,
                                     ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.md),
-                                  _RoomMeta(
-                                    time: room.lastMessageTime == null
-                                        ? null
-                                        : _formatTime(room.lastMessageTime!),
-                                    unreadCount: unreadCount,
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (index < rooms.length - 1)
-                              Divider(
-                                indent: 72,
-                                color: theme.colorScheme.outlineVariant,
-                              ),
-                          ],
+                              if (index < rooms.length - 1)
+                                Divider(
+                                  indent: 72,
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                            ],
+                          ),
                         );
                       }, childCount: rooms.length),
                     ),
@@ -339,6 +350,28 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
       return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
     }
     return DateFormat('dd/MM').format(dt);
+  }
+}
+
+class _ChatListContentWidth extends StatelessWidget {
+  const _ChatListContentWidth({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (!chatUsesBoundedListForWidth(width)) return child;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: BumbuBreakpoints.contentMaxWidthForWidth(width),
+        ),
+        child: child,
+      ),
+    );
   }
 }
 

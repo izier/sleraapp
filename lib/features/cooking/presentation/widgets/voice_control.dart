@@ -10,314 +10,9 @@ import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../core/utils/logger.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../domain/services/cooking_voice_command_parser.dart';
 
-enum VoiceCommandAction {
-  nextStep,
-  previousStep,
-  openIngredients,
-  closeIngredients,
-  scrollIngredientsDown,
-  scrollIngredientsUp,
-  startTimer,
-  pauseTimer,
-  resumeTimer,
-  restartTimer,
-  nextMedia,
-  previousMedia,
-  playVideo,
-  pauseVideo,
-  scrollStepDown,
-  scrollStepUp,
-}
-
-String cookingVoiceLocaleId(String languageCode) {
-  final normalized = languageCode.trim().replaceAll('-', '_').toLowerCase();
-  if (normalized.startsWith('id')) return 'id_ID';
-  if (normalized.startsWith('en')) return 'en_US';
-  return 'en_US';
-}
-
-VoiceCommandAction? cookingVoiceCommandForWords(
-  String words, {
-  required String languageCode,
-}) {
-  final cleanWords = words.trim().toLowerCase();
-  if (cleanWords.isEmpty) return null;
-
-  final isIndonesian = languageCode.trim().toLowerCase().startsWith('id');
-  if (isIndonesian) {
-    if (cleanWords.contains('media berikutnya') ||
-        cleanWords.contains('gambar berikutnya') ||
-        cleanWords.contains('video berikutnya') ||
-        cleanWords.contains('foto berikutnya') ||
-        cleanWords.contains('media selanjutnya') ||
-        cleanWords.contains('gambar selanjutnya') ||
-        cleanWords.contains('media depan') ||
-        cleanWords.contains('media maju') ||
-        cleanWords.contains('foto depan') ||
-        cleanWords.contains('gambar depan') ||
-        cleanWords.contains('video depan')) {
-      return VoiceCommandAction.nextMedia;
-    }
-    if (cleanWords.contains('media sebelumnya') ||
-        cleanWords.contains('gambar sebelumnya') ||
-        cleanWords.contains('video sebelumnya') ||
-        cleanWords.contains('foto sebelumnya') ||
-        cleanWords.contains('media mundur') ||
-        cleanWords.contains('media belakang') ||
-        cleanWords.contains('foto belakang') ||
-        cleanWords.contains('gambar belakang') ||
-        cleanWords.contains('video belakang')) {
-      return VoiceCommandAction.previousMedia;
-    }
-    if (cleanWords.contains('putar video') ||
-        cleanWords.contains('mainkan video') ||
-        cleanWords.contains('putar media') ||
-        cleanWords.contains('mainkan media') ||
-        cleanWords.contains('jalankan video') ||
-        cleanWords.contains('putar') ||
-        cleanWords.contains('mainkan')) {
-      return VoiceCommandAction.playVideo;
-    }
-    if (cleanWords.contains('jeda video') ||
-        cleanWords.contains('hentikan video') ||
-        cleanWords.contains('jeda media') ||
-        cleanWords.contains('hentikan media') ||
-        cleanWords.contains('pause video') ||
-        cleanWords.contains('stop video')) {
-      return VoiceCommandAction.pauseVideo;
-    }
-    if (cleanWords.contains('restart timer') ||
-        cleanWords.contains('ulang timer') ||
-        cleanWords.contains('ulangi timer') ||
-        cleanWords.contains('reset timer') ||
-        cleanWords.contains('ulangi') ||
-        cleanWords.contains('ulang') ||
-        cleanWords.contains('reset')) {
-      return VoiceCommandAction.restartTimer;
-    }
-    if (cleanWords.contains('pause timer') ||
-        cleanWords.contains('jeda timer') ||
-        cleanWords.contains('jeda') ||
-        cleanWords.contains('pause') ||
-        cleanWords.contains('stop timer')) {
-      return VoiceCommandAction.pauseTimer;
-    }
-    if (cleanWords.contains('lanjutkan timer') ||
-        cleanWords.contains('resume timer') ||
-        cleanWords.contains('lanjutkan')) {
-      return VoiceCommandAction.resumeTimer;
-    }
-    if (cleanWords.contains('mulai timer') ||
-        cleanWords.contains('start timer') ||
-        cleanWords.contains('jalankan timer') ||
-        cleanWords.contains('mulai') ||
-        cleanWords.contains('start') ||
-        cleanWords.contains('jalankan')) {
-      return VoiceCommandAction.startTimer;
-    }
-    if (cleanWords.contains('scroll bahan') ||
-        cleanWords.contains('scroll daftar') ||
-        cleanWords.contains('geser bahan') ||
-        cleanWords.contains('geser daftar')) {
-      if (cleanWords.contains('atas') || cleanWords.contains('naik')) {
-        return VoiceCommandAction.scrollIngredientsUp;
-      }
-      return VoiceCommandAction.scrollIngredientsDown;
-    }
-    if (cleanWords.contains('scroll langkah') ||
-        cleanWords.contains('scroll instruksi') ||
-        cleanWords.contains('geser langkah') ||
-        cleanWords.contains('scroll') ||
-        cleanWords.contains('geser') ||
-        cleanWords.contains('ke bawah') ||
-        cleanWords.contains('turun') ||
-        cleanWords.contains('bawah')) {
-      if (cleanWords.contains('atas') || cleanWords.contains('naik') || cleanWords.contains('ke atas')) {
-        return VoiceCommandAction.scrollStepUp;
-      }
-      return VoiceCommandAction.scrollStepDown;
-    }
-    if (cleanWords.contains('ke atas') || cleanWords.contains('naik') || cleanWords.contains('atas')) {
-      return VoiceCommandAction.scrollStepUp;
-    }
-    if (cleanWords.contains('ke bawah') || cleanWords.contains('turun') || cleanWords.contains('bawah')) {
-      return VoiceCommandAction.scrollStepDown;
-    }
-    if (cleanWords.contains('tutup bahan') ||
-        cleanWords.contains('tutup daftar') ||
-        cleanWords.contains('sembunyikan bahan') ||
-        cleanWords.contains('sembunyikan daftar') ||
-        cleanWords.contains('tutup')) {
-      return VoiceCommandAction.closeIngredients;
-    }
-    if (cleanWords.contains('lihat bahan') ||
-        cleanWords.contains('buka bahan') ||
-        cleanWords.contains('daftar bahan') ||
-        cleanWords.contains('tampilkan bahan') ||
-        cleanWords.contains('bahan')) {
-      return VoiceCommandAction.openIngredients;
-    }
-    if (cleanWords.contains('kembali') ||
-        cleanWords.contains('sebelumnya') ||
-        cleanWords.contains('mundur') ||
-        cleanWords.contains('langkah sebelumnya')) {
-      return VoiceCommandAction.previousStep;
-    }
-    if (cleanWords.contains('lanjut') ||
-        cleanWords.contains('berikutnya') ||
-        cleanWords.contains('langkah berikutnya') ||
-        cleanWords.contains('selanjutnya')) {
-      return VoiceCommandAction.nextStep;
-    }
-    return null;
-  }
-
-  // English
-  if (cleanWords.contains('play video') ||
-      cleanWords.contains('resume video') ||
-      cleanWords.contains('start video') ||
-      cleanWords.contains('play media')) {
-    return VoiceCommandAction.playVideo;
-  }
-  if (cleanWords.contains('pause video') ||
-      cleanWords.contains('stop video') ||
-      cleanWords.contains('pause media')) {
-    return VoiceCommandAction.pauseVideo;
-  }
-  if (cleanWords.contains('next media') ||
-      cleanWords.contains('next image') ||
-      cleanWords.contains('next video') ||
-      cleanWords.contains('next photo') ||
-      cleanWords.contains('next picture') ||
-      cleanWords.contains('forward media')) {
-    return VoiceCommandAction.nextMedia;
-  }
-  if (cleanWords.contains('previous media') ||
-      cleanWords.contains('previous image') ||
-      cleanWords.contains('previous video') ||
-      cleanWords.contains('previous photo') ||
-      cleanWords.contains('previous picture') ||
-      cleanWords.contains('back media')) {
-    return VoiceCommandAction.previousMedia;
-  }
-  if (cleanWords.contains('restart timer') ||
-      cleanWords.contains('reset timer') ||
-      cleanWords.contains('restart') ||
-      cleanWords.contains('reset')) {
-    return VoiceCommandAction.restartTimer;
-  }
-  if (cleanWords.contains('pause timer') ||
-      cleanWords.contains('pause') ||
-      cleanWords.contains('stop timer') ||
-      cleanWords.contains('stop')) {
-    return VoiceCommandAction.pauseTimer;
-  }
-  if (cleanWords.contains('resume timer') ||
-      cleanWords.contains('resume') ||
-      cleanWords.contains('continue timer')) {
-    return VoiceCommandAction.resumeTimer;
-  }
-  if (cleanWords.contains('start timer') ||
-      cleanWords.contains('start') ||
-      cleanWords.contains('begin timer') ||
-      cleanWords.contains('begin') ||
-      cleanWords.contains('play timer') ||
-      cleanWords.contains('play')) {
-    return VoiceCommandAction.startTimer;
-  }
-  if (cleanWords.contains('back') ||
-      cleanWords.contains('previous') ||
-      cleanWords.contains('go back') ||
-      cleanWords.contains('previous step') ||
-      cleanWords.contains('last step') ||
-      cleanWords.contains('last')) {
-    return VoiceCommandAction.previousStep;
-  }
-  if (cleanWords.contains('next') ||
-      cleanWords.contains('next step') ||
-      cleanWords.contains('forward') ||
-      cleanWords.contains('go forward') ||
-      cleanWords.contains('continue')) {
-    return VoiceCommandAction.nextStep;
-  }
-  if (cleanWords.contains('scroll list') ||
-      cleanWords.contains('scroll ingredients') ||
-      cleanWords.contains('ingredients list') ||
-      cleanWords.contains('list down') ||
-      cleanWords.contains('list up')) {
-    if (cleanWords.contains('up')) {
-      return VoiceCommandAction.scrollIngredientsUp;
-    }
-    return VoiceCommandAction.scrollIngredientsDown;
-  }
-  if (cleanWords.contains('scroll step') ||
-      cleanWords.contains('scroll instruction') ||
-      cleanWords.contains('step down') ||
-      cleanWords.contains('step up') ||
-      cleanWords.contains('scroll text') ||
-      cleanWords.contains('scroll') ||
-      cleanWords.contains('down') ||
-      cleanWords.contains('up') ||
-      cleanWords.contains('move up') ||
-      cleanWords.contains('move down') ||
-      cleanWords.contains('go up') ||
-      cleanWords.contains('go down')) {
-    if (cleanWords.contains('up') || cleanWords.contains('go up') || cleanWords.contains('move up')) {
-      return VoiceCommandAction.scrollStepUp;
-    }
-    return VoiceCommandAction.scrollStepDown;
-  }
-  if (cleanWords.contains('hide ingredients') ||
-      cleanWords.contains('close ingredients') ||
-      cleanWords.contains('hide list') ||
-      cleanWords.contains('close list') ||
-      cleanWords.contains('hide') ||
-      cleanWords.contains('close')) {
-    return VoiceCommandAction.closeIngredients;
-  }
-  if (cleanWords.contains('show ingredients') ||
-      cleanWords.contains('open ingredients') ||
-      cleanWords.contains('ingredients list') ||
-      cleanWords.contains('view ingredients') ||
-      cleanWords.contains('ingredients')) {
-    return VoiceCommandAction.openIngredients;
-  }
-  if (cleanWords.contains('back') ||
-      cleanWords.contains('previous') ||
-      cleanWords.contains('go back') ||
-      cleanWords.contains('previous step') ||
-      cleanWords.contains('last step') ||
-      cleanWords.contains('last')) {
-    return VoiceCommandAction.previousStep;
-  }
-  if (cleanWords.contains('next') ||
-      cleanWords.contains('next step') ||
-      cleanWords.contains('forward') ||
-      cleanWords.contains('go forward') ||
-      cleanWords.contains('continue')) {
-    return VoiceCommandAction.nextStep;
-  }
-  return null;
-}
-
-bool isRepeatedCookingVoiceCommand({
-  required String words,
-  required VoiceCommandAction action,
-  required String? lastWords,
-  required VoiceCommandAction? lastAction,
-  required DateTime? lastTriggeredAt,
-  required DateTime now,
-  Duration cooldown = const Duration(milliseconds: 1800),
-}) {
-  if (lastWords == null || lastTriggeredAt == null || lastAction == null) {
-    return false;
-  }
-
-  return lastAction == action &&
-      lastWords == words &&
-      now.difference(lastTriggeredAt) < cooldown;
-}
+export '../../domain/services/cooking_voice_command_parser.dart';
 
 class VoiceControl extends StatefulWidget {
   const VoiceControl({
@@ -338,6 +33,7 @@ class VoiceControl extends StatefulWidget {
     required this.onPreviousMedia,
     required this.onPlayVideo,
     required this.onPauseVideo,
+    required this.onCommand,
     required this.languageCode,
   });
 
@@ -357,6 +53,7 @@ class VoiceControl extends StatefulWidget {
   final VoidCallback onPreviousMedia;
   final VoidCallback onPlayVideo;
   final VoidCallback onPauseVideo;
+  final ValueChanged<CookingVoiceCommand> onCommand;
   final String languageCode;
 
   @override
@@ -463,11 +160,12 @@ class _VoiceControlState extends State<VoiceControl> {
     if (cleanWords.isEmpty || cleanWords == _lastWords) return;
     _lastWords = cleanWords;
 
-    final action = cookingVoiceCommandForWords(
+    final command = parseCookingVoiceCommand(
       cleanWords,
       languageCode: widget.languageCode,
     );
-    if (action == null) return;
+    if (command == null) return;
+    final action = command.action;
 
     final now = DateTime.now();
     if (isRepeatedCookingVoiceCommand(
@@ -484,6 +182,7 @@ class _VoiceControlState extends State<VoiceControl> {
     _lastCommandWords = cleanWords;
     _lastCommandAction = action;
     _lastCommandAt = now;
+    widget.onCommand(command);
 
     switch (action) {
       case VoiceCommandAction.nextStep:
@@ -518,6 +217,37 @@ class _VoiceControlState extends State<VoiceControl> {
         _triggerAction(widget.onPlayVideo);
       case VoiceCommandAction.pauseVideo:
         _triggerAction(widget.onPauseVideo);
+      case VoiceCommandAction.stopListening:
+        _stopListening();
+      case VoiceCommandAction.repeatStep:
+      case VoiceCommandAction.readCurrentStep:
+      case VoiceCommandAction.readIngredients:
+      case VoiceCommandAction.goToStep:
+      case VoiceCommandAction.stopTimer:
+      case VoiceCommandAction.timerRemaining:
+      case VoiceCommandAction.addTimerTime:
+      case VoiceCommandAction.explainStep:
+      case VoiceCommandAction.substitutionHelp:
+      case VoiceCommandAction.scaleServings:
+      case VoiceCommandAction.reduceSpice:
+      case VoiceCommandAction.addToShopping:
+      case VoiceCommandAction.markIngredientUsed:
+      case VoiceCommandAction.saveLeftovers:
+      case VoiceCommandAction.cancelCommand:
+      case VoiceCommandAction.undoCommand:
+      case VoiceCommandAction.whatHeard:
+      case VoiceCommandAction.repeatLastResponse:
+      case VoiceCommandAction.voiceHelp:
+        break;
+    }
+  }
+
+  void _stopListening() {
+    _restartTimer?.cancel();
+    _isListening = false;
+    unawaited(_speech.stop());
+    if (mounted) {
+      setState(() {});
     }
   }
 

@@ -1,11 +1,12 @@
 import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
 /// Unified adaptive loading indicator.
-/// Uses native-feeling progress affordances on each platform.
+/// Uses a Cupertino-style activity affordance across BUMBU.
 class AppleLoadingIndicator extends StatelessWidget {
   const AppleLoadingIndicator({
     super.key,
@@ -24,11 +25,7 @@ class AppleLoadingIndicator extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: CircularProgressIndicator.adaptive(
-          strokeWidth: strokeWidth,
-          valueColor: AlwaysStoppedAnimation<Color>(color),
-          backgroundColor: color.withValues(alpha: 0.1),
-        ),
+        child: CupertinoActivityIndicator(radius: size / 2, color: color),
       ),
     );
   }

@@ -7,7 +7,7 @@ import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
-import '../../../recipe/data/models/recipe_search_index.dart';
+import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
@@ -64,30 +64,31 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
 
   if (query.isEmpty) return [];
 
-  final tokens = RecipeSearchIndex.queryTokens(query);
+  final plan = publicRecipeQueryPlan(query: query);
   var recipeQuery = FirebaseFirestore.instance
       .collection('recipes')
       .where('visibility', isEqualTo: 'public')
-      .limit(60);
-  if (tokens.isNotEmpty) {
+      .orderBy('createdAt', descending: true)
+      .limit(plan.pageSize);
+  if (plan.usesTokenQuery) {
     recipeQuery = FirebaseFirestore.instance
         .collection('recipes')
         .where('visibility', isEqualTo: 'public')
-        .where('searchTokens', arrayContainsAny: tokens)
+        .where('searchTokens', arrayContainsAny: plan.tokens)
         .orderBy('createdAt', descending: true)
-        .limit(60);
+        .limit(plan.pageSize);
   }
 
   QuerySnapshot<Map<String, dynamic>> snapshot;
   try {
     snapshot = await recipeQuery.get();
   } on FirebaseException catch (error) {
-    if (error.code != 'failed-precondition') rethrow;
+    if (!shouldFallbackPublicRecipeQueryCode(error.code)) rethrow;
     snapshot = await FirebaseFirestore.instance
         .collection('recipes')
         .where('visibility', isEqualTo: 'public')
         .orderBy('createdAt', descending: true)
-        .limit(100)
+        .limit(plan.fallbackLimit)
         .get();
   }
 

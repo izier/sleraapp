@@ -58,6 +58,14 @@ class PurchaseUnitResolver {
       return _package('1 bottle');
     }
 
+    if (_matches(identity, _juiceKeywords)) {
+      return _package('1 bottle');
+    }
+
+    if (_matches(identity, _citrusKeywords) && smallKitchenAmount) {
+      return _package('1 pcs');
+    }
+
     if (_matches(identity, _milkKeywords)) {
       return _package(_usesUsCustomary(region) ? '1 gal' : '1 carton');
     }
@@ -163,6 +171,25 @@ class PurchaseUnitResolver {
     'cuka',
     'minyak',
     'sirup',
+  ];
+
+  static const _juiceKeywords = [
+    'lemon juice',
+    'lime juice',
+    'orange juice',
+    'citrus juice',
+    'air lemon',
+    'air jeruk',
+    'perasan lemon',
+    'perasan jeruk',
+  ];
+
+  static const _citrusKeywords = [
+    'lemon',
+    'lime',
+    'jeruk nipis',
+    'jeruk limau',
+    'jeruk purut',
   ];
 
   static const _spiceKeywords = [

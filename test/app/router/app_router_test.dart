@@ -25,6 +25,70 @@ void main() {
   });
 
   group('appRedirectLocation', () {
+    test(
+      'keeps signed-in users on splash while personalization is unknown',
+      () {
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: true,
+            location: RouteNames.splash,
+            personalizationKnown: false,
+            personalizationComplete: false,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+          ),
+          isNull,
+        );
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: true,
+            location: RouteNames.auth,
+            personalizationKnown: false,
+            personalizationComplete: false,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+          ),
+          RouteNames.splash,
+        );
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: true,
+            location: RouteNames.onboarding,
+            personalizationKnown: false,
+            personalizationComplete: false,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+          ),
+          RouteNames.splash,
+        );
+      },
+    );
+
+    test('collapses dismissed personalization into completed gate state', () {
+      expect(
+        personalizationGateState(
+          personalizationKnown: true,
+          personalizationComplete: false,
+          personalizationSkipped: false,
+          personalizationSeen: false,
+          personalizationDismissedForUser: true,
+        ),
+        PersonalizationGateState.completed,
+      );
+    });
+
     test('keeps unverified users on verify email and off onboarding', () {
       expect(
         appRedirectLocation(
@@ -91,24 +155,27 @@ void main() {
       );
     });
 
-    test('does not redirect already onboarded user to home if coming from settings', () {
-      expect(
-        appRedirectLocation(
-          authIsLoading: false,
-          isLoggedIn: true,
-          emailVerified: true,
-          hasUsername: true,
-          location: RouteNames.personalization,
-          personalizationKnown: true,
-          personalizationComplete: true,
-          personalizationSkipped: false,
-          personalizationSeen: false,
-          personalizationDismissedForUser: false,
-          isFromSettings: true,
-        ),
-        isNull,
-      );
-    });
+    test(
+      'does not redirect already onboarded user to home if coming from settings',
+      () {
+        expect(
+          appRedirectLocation(
+            authIsLoading: false,
+            isLoggedIn: true,
+            emailVerified: true,
+            hasUsername: true,
+            location: RouteNames.personalization,
+            personalizationKnown: true,
+            personalizationComplete: true,
+            personalizationSkipped: false,
+            personalizationSeen: false,
+            personalizationDismissedForUser: false,
+            isFromSettings: true,
+          ),
+          isNull,
+        );
+      },
+    );
 
     test('falls back to landing for guests leaving guest routes', () {
       expect(

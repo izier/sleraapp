@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/recipe_model.dart';
+import '../services/legacy_recipe_variation_id.dart';
 
 abstract class RecipeRemoteDataSource {
   Future<String> createRecipe(RecipeModel recipe);
@@ -87,26 +88,36 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<RecipeModel> getRecipe(String id) async {
-    final parentId = id.contains('_var_') ? id.split('_var_').first : id;
-    final doc = await firestore.collection('recipes').doc(parentId).get();
+    final doc = await firestore.collection('recipes').doc(id).get();
 
-    if (!doc.exists) {
+    if (doc.exists) {
+      return RecipeModel.fromMap(doc.id, doc.data());
+    }
+
+    final legacyVariationId = LegacyRecipeVariationId.parse(id);
+    if (legacyVariationId == null) {
       throw Exception('Recipe not found');
     }
 
-    final parent = RecipeModel.fromMap(doc.id, doc.data());
+    final parentDoc = await firestore
+        .collection('recipes')
+        .doc(legacyVariationId.parentId)
+        .get();
 
-    if (id.contains('_var_')) {
-      final varKey = id.split('_var_').last;
-      if (parent.variations.containsKey(varKey)) {
-        return parent.variations[varKey]! as RecipeModel;
-      }
-      // Fallback to parent if variation not found, or throw?
-      // Let's throw for consistency with original behavior of doc fetch.
+    if (!parentDoc.exists) {
+      throw Exception('Recipe not found');
+    }
+
+    final parent = RecipeModel.fromMap(parentDoc.id, parentDoc.data());
+    final variation = legacyRecipeVariationFromParent(
+      parent: parent,
+      variationId: legacyVariationId,
+    );
+    if (variation == null) {
       throw Exception('Recipe variation not found');
     }
 
-    return parent;
+    return variation;
   }
 
   @override

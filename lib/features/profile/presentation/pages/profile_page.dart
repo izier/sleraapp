@@ -9,9 +9,12 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -24,6 +27,10 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../providers/social_provider.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+
+bool profileUsesBoundedContentForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -80,11 +87,14 @@ class ProfilePage extends ConsumerWidget {
                 ),
               ],
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenPadding,
-              ),
-              sliver: SliverToBoxAdapter(
+            SliverToBoxAdapter(
+              child: AdaptiveContentWidth(
+                padding: EdgeInsets.symmetric(
+                  horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                ),
                 child: _ProfileHeader(
                   user: user,
                   recipeCount: recipesAsync.value?.length ?? 0,
@@ -153,11 +163,17 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
             slivers: [
               if (recipes.isNotEmpty)
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenPadding,
+                  child: AdaptiveContentWidth(
+                    padding: EdgeInsets.fromLTRB(
+                      BumbuBreakpoints.contentSidePaddingForWidth(
+                        MediaQuery.sizeOf(context).width,
+                        compactPadding: AppSpacing.screenPadding,
+                      ),
                       AppSpacing.md,
-                      AppSpacing.screenPadding,
+                      BumbuBreakpoints.contentSidePaddingForWidth(
+                        MediaQuery.sizeOf(context).width,
+                        compactPadding: AppSpacing.screenPadding,
+                      ),
                       0,
                     ),
                     child: SearchBar(
@@ -175,11 +191,17 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                   ),
                 ),
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
+                child: AdaptiveContentWidth(
+                  padding: EdgeInsets.fromLTRB(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     AppSpacing.md,
-                    AppSpacing.screenPadding,
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     0,
                   ),
                   child: FilledButton.icon(
@@ -215,12 +237,26 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.screenPadding,
+                    bottom: AppSpacing.screenPadding,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate((context, index) {
                       final recipe = filtered[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      return AdaptiveContentWidth(
+                        padding: EdgeInsets.fromLTRB(
+                          BumbuBreakpoints.contentSidePaddingForWidth(
+                            MediaQuery.sizeOf(context).width,
+                            compactPadding: AppSpacing.screenPadding,
+                          ),
+                          0,
+                          BumbuBreakpoints.contentSidePaddingForWidth(
+                            MediaQuery.sizeOf(context).width,
+                            compactPadding: AppSpacing.screenPadding,
+                          ),
+                          AppSpacing.md,
+                        ),
                         child: RecipeCard(
                           recipe: recipe,
                           onTap: () => context.push(
@@ -371,11 +407,17 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
           child: Column(
             children: [
               if (recipes.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
+                AdaptiveContentWidth(
+                  padding: EdgeInsets.fromLTRB(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     AppSpacing.md,
-                    AppSpacing.screenPadding,
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     0,
                   ),
                   child: SearchBar(
@@ -420,18 +462,29 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                         ],
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.screenPadding,
+                        ),
                         itemCount: filtered.length,
                         separatorBuilder: (_, _) =>
                             const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, index) {
                           final recipe = filtered[index];
-                          return RecipeCard(
-                            recipe: recipe,
-                            onTap: () => context.push(
-                              RouteNames.recipeDetailPath(recipe.id),
+                          return AdaptiveContentWidth(
+                            padding: EdgeInsets.symmetric(
+                              horizontal:
+                                  BumbuBreakpoints.contentSidePaddingForWidth(
+                                    MediaQuery.sizeOf(context).width,
+                                    compactPadding: AppSpacing.screenPadding,
+                                  ),
                             ),
-                            trailing: _SavedRecipeMenuButton(recipe: recipe),
+                            child: RecipeCard(
+                              recipe: recipe,
+                              onTap: () => context.push(
+                                RouteNames.recipeDetailPath(recipe.id),
+                              ),
+                              trailing: _SavedRecipeMenuButton(recipe: recipe),
+                            ),
                           );
                         },
                       ),
@@ -507,13 +560,22 @@ class _ProfileHeader extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      user.displayName.isEmpty ? user.email : user.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            user.displayName.isEmpty
+                                ? user.email
+                                : user.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        UserTierBadge(tier: user.subscriptionTier, size: 18),
+                      ],
                     ),
                     if (user.username.isNotEmpty) ...[
                       Text(
@@ -648,15 +710,23 @@ class _InfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final maxTextWidth = (MediaQuery.sizeOf(context).width - 96)
+        .clamp(96.0, 360.0)
+        .toDouble();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxTextWidth),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -674,6 +744,9 @@ class _SocialChip extends StatelessWidget {
     final theme = Theme.of(context);
     final color = _getColor(context);
     final isDark = theme.brightness == Brightness.dark;
+    final maxHandleWidth = (MediaQuery.sizeOf(context).width - 112)
+        .clamp(96.0, 280.0)
+        .toDouble();
 
     return InkWell(
       onTap: () {
@@ -697,9 +770,14 @@ class _SocialChip extends StatelessWidget {
           children: [
             Icon(_getIcon(), size: 16, color: color),
             const SizedBox(width: 6),
-            Text(
-              handle.startsWith('@') ? handle : '@$handle',
-              style: AppTypography.caption2Emphasized.copyWith(color: color),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxHandleWidth),
+              child: Text(
+                handle.startsWith('@') ? handle : '@$handle',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption2Emphasized.copyWith(color: color),
+              ),
             ),
           ],
         ),

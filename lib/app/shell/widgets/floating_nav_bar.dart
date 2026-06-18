@@ -1,6 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/layout/bumbu_breakpoints.dart';
+
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     super.key,
@@ -11,8 +13,16 @@ class FloatingNavBar extends StatelessWidget {
 
   /// The total vertical space the floating bar occupies.
   /// Use this to pad scrollable content so nothing hides behind it.
-  static double totalHeight(BuildContext context) =>
-      64.0 + 24.0 + MediaQuery.of(context).padding.bottom;
+  static double totalHeight(BuildContext context) {
+    final navigationMode = BumbuBreakpoints.navigationModeForWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    if (navigationMode != BumbuNavigationMode.bottom) return 0;
+    return 64.0 +
+        _bottomOuterPadding(context) +
+        MediaQuery.of(context).padding.bottom;
+  }
+
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<BottomNavigationBarItem> items;
@@ -35,11 +45,17 @@ class FloatingNavBar extends StatelessWidget {
     final shadowColor = theme.colorScheme.shadow.withValues(
       alpha: isDark ? 0.40 : 0.08,
     );
+    final horizontalPadding = BumbuBreakpoints.of(context).isMini ? 16.0 : 32.0;
+    final bottomPadding = _bottomOuterPadding(context);
 
     return SafeArea(
       bottom: true,
       child: Padding(
-        padding: const EdgeInsets.only(left: 32, right: 32, bottom: 24),
+        padding: EdgeInsets.only(
+          left: horizontalPadding,
+          right: horizontalPadding,
+          bottom: bottomPadding,
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(36),
           child: BackdropFilter(
@@ -72,5 +88,9 @@ class FloatingNavBar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static double _bottomOuterPadding(BuildContext context) {
+    return BumbuBreakpoints.of(context).isMini ? 16.0 : 24.0;
   }
 }

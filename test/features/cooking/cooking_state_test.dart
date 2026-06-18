@@ -136,6 +136,29 @@ void main() {
     expect(restored.ingredients.single.ingredientId, 'rice');
   });
 
+  test('recipe snapshot omits empty optional fields and still restores', () {
+    final recipe = _recipe();
+    final snapshot = recipeSnapshotMap(recipe);
+    final ingredient = (snapshot['ingredients'] as List).single as Map;
+    final step = (snapshot['steps'] as List).single as Map;
+
+    expect(snapshot, isNot(contains('sourceUrl')));
+    expect(snapshot, isNot(contains('sourceAuthor')));
+    expect(snapshot, isNot(contains('tags')));
+    expect(snapshot, isNot(contains('imageUrls')));
+    expect(ingredient, isNot(contains('note')));
+    expect(step, isNot(contains('imageUrls')));
+    expect(step, isNot(contains('videoUrls')));
+
+    final restored = recipeFromSessionSnapshot(recipe.id, {
+      'recipeSnapshot': snapshot,
+    });
+
+    expect(restored, isNotNull);
+    expect(restored!.title, recipe.title);
+    expect(restored.steps.single.instruction, 'Cook rice');
+  });
+
   test('cookingSessionFromCacheMap restores cached session state', () {
     final recipe = _recipe(id: 'cached_recipe');
     final updatedAt = DateTime(2026, 1, 2, 8);

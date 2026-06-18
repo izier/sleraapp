@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 enum ActivityType { cooking, shopping, social }
@@ -34,9 +34,9 @@ final activityProvider = StreamProvider<List<UserActivity>>((ref) {
       .limit(50)
       .snapshots()
       .handleError((e) {
-        if (kDebugMode) {
-          print('FIRESTORE ERROR (activities): $e');
-        }
+        Logger.error('Firestore stream failed', e, null, {
+          'collection': 'activities',
+        });
       })
       .map((snapshot) {
         return snapshot.docs.map((doc) {
@@ -70,9 +70,9 @@ final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
       .limit(30)
       .snapshots()
       .handleError((e) {
-        if (kDebugMode) {
-          print('FIRESTORE ERROR (shopping_history): $e');
-        }
+        Logger.error('Firestore stream failed', e, null, {
+          'collection': 'shopping_history',
+        });
       })
       .map(
         (snapshot) =>
@@ -93,9 +93,9 @@ final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
       .limit(30)
       .snapshots()
       .handleError((e) {
-        if (kDebugMode) {
-          print('FIRESTORE ERROR (cooking_history): $e');
-        }
+        Logger.error('Firestore stream failed', e, null, {
+          'collection': 'cooking_history',
+        });
       })
       .map(
         (snapshot) =>

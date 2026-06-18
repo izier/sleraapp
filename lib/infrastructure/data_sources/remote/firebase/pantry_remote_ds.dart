@@ -302,6 +302,28 @@ class PantryRemoteDataSource {
     }
   }
 
+  Future<void> deleteLines(String householdId, Iterable<String> lineIds) async {
+    final ids = lineIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (ids.isEmpty) return;
+
+    try {
+      final lines = _lines(householdId);
+      for (final chunk in _chunks(ids, 450)) {
+        final batch = _firestore.batch();
+        for (final id in chunk) {
+          batch.delete(lines.doc(id));
+        }
+        await batch.commit();
+      }
+    } catch (e) {
+      throw Exception('Failed to delete pantry items: ${e.toString()}');
+    }
+  }
+
   Future<void> updateLine(
     String householdId,
     PantryLine line, {
@@ -358,5 +380,12 @@ class PantryRemoteDataSource {
         .collection('items')
         .get();
     return snapshot.docs.map((e) => e.data()).toList();
+  }
+}
+
+Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {
+  for (var i = 0; i < values.length; i += size) {
+    final end = i + size > values.length ? values.length : i + size;
+    yield values.sublist(i, end);
   }
 }

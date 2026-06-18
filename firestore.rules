@@ -751,7 +751,8 @@ service cloud.firestore {
         'bio',
         'location',
         'website',
-        'socialLinks'
+        'socialLinks',
+        'subscriptionTier'
       ])
       && requiredString('username', 50)
       && validUsernameValue(request.resource.data.username)
@@ -761,7 +762,11 @@ service cloud.firestore {
       && validString('location', 100)
       && validString('website', 500)
       && validOptionalMap('socialLinks', 20)
-      && validOptionalTimestamp('updatedAt');
+      && validOptionalTimestamp('updatedAt')
+      && (
+        !('subscriptionTier' in request.resource.data) ||
+        request.resource.data.subscriptionTier in ['free', 'plus', 'pro']
+      );
     }
 
     function validUsernameReservation(usernameLower) {
@@ -786,7 +791,11 @@ service cloud.firestore {
 
     function publicUsernameMatchesPrivateUser(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && get(/databases/$(database)/documents/users/$(userId)).data.username == request.resource.data.username;
+        && get(/databases/$(database)/documents/users/$(userId)).data.username == request.resource.data.username
+        && (
+          !('subscriptionTier' in request.resource.data) ||
+          request.resource.data.subscriptionTier == get(/databases/$(database)/documents/users/$(userId)).data.get('subscriptionTier', 'free')
+        );
     }
 
     function validCurrentHouseholdIdForSelf() {

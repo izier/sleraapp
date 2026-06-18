@@ -9,11 +9,15 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/account_insights_cards.dart';
 
 class AccountSettingsPage extends ConsumerWidget {
@@ -33,7 +37,13 @@ class AccountSettingsPage extends ConsumerWidget {
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: UserAvatar(url: user?.avatarUrl, radius: 24),
-            title: Text(_displayName(t, user)),
+            title: Row(
+              children: [
+                Expanded(child: Text(_displayName(t, user))),
+                if (user != null)
+                  UserTierBadge(tier: user.subscriptionTier, size: 18),
+              ],
+            ),
             subtitle: Text(user?.email ?? t.notAuthenticated),
           ),
         ),
@@ -148,8 +158,10 @@ class PreferencesSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final settings = ref.watch(appSettingsProvider);
     final locale = ref.watch(localeProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
     final theme = Theme.of(context);
 
     return SettingsDetailScaffold(
@@ -163,6 +175,116 @@ class PreferencesSettingsPage extends ConsumerWidget {
             subtitle: t.personalizationSubtitle,
             onTap: () =>
                 context.push('${RouteNames.personalization}?source=settings'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SettingsSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t.voiceGuideSettingsTitle,
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                t.voiceGuideSettingsSubtitle,
+                style: AppTypography.footnote.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.speaker_2,
+                title: t.voiceGuideEnabled,
+                subtitle: t.voiceGuideEnabledSubtitle,
+                value: settings.voiceGuideEnabled,
+                onChanged: settingsNotifier.setVoiceGuideEnabled,
+              ),
+              const Divider(height: 1, indent: 56),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.text_quote,
+                title: t.voiceAutoReadNextStep,
+                subtitle: t.voiceAutoReadNextStepSubtitle,
+                value: settings.voiceAutoReadNextStep,
+                enabled: settings.voiceGuideEnabled,
+                onChanged: settingsNotifier.setVoiceAutoReadNextStep,
+              ),
+              const Divider(height: 1, indent: 56),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.checkmark_alt_circle,
+                title: t.voiceConfirmActions,
+                subtitle: t.voiceConfirmActionsSubtitle,
+                value: settings.voiceConfirmActions,
+                enabled: settings.voiceGuideEnabled,
+                onChanged: settingsNotifier.setVoiceConfirmActions,
+              ),
+              const Divider(height: 1, indent: 56),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.timer,
+                title: t.voiceTimerAnnouncements,
+                subtitle: t.voiceTimerAnnouncementsSubtitle,
+                value: settings.voiceTimerAnnouncements,
+                enabled: settings.voiceGuideEnabled,
+                onChanged: settingsNotifier.setVoiceTimerAnnouncements,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(t.voiceGuideLanguage, style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              CupertinoSlidingSegmentedControl<String>(
+                groupValue: settings.voiceLanguageCode,
+                children: {
+                  'app': Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    child: Text(t.voiceGuideLanguageApp),
+                  ),
+                  'en': Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    child: Text(t.english),
+                  ),
+                  'id': Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    child: Text(t.indonesian),
+                  ),
+                },
+                onValueChanged: (value) {
+                  if (!settings.voiceGuideEnabled || value == null) return;
+                  settingsNotifier.setVoiceLanguageCode(value);
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t.voiceGuideSpeechRate,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    t.voiceGuideSpeechRateValue(
+                      settings.voiceSpeechRate.toStringAsFixed(1),
+                    ),
+                    style: AppTypography.footnoteEmphasized,
+                  ),
+                ],
+              ),
+              CupertinoSlider(
+                value: settings.voiceSpeechRate,
+                min: 0.6,
+                max: 1.4,
+                divisions: 8,
+                onChanged: settings.voiceGuideEnabled
+                    ? settingsNotifier.setVoiceSpeechRate
+                    : null,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -287,6 +409,7 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
+    final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
     return SettingsDetailScaffold(
       title: t.privacySafetySettingsTitle,
@@ -298,7 +421,7 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
               SettingsInfoTile(
                 icon: CupertinoIcons.eye_slash,
                 title: t.blockedUsers,
-                subtitle: t.blockedUsersSubtitle,
+                subtitle: settingsBlockedUsersSubtitle(t, blockedUsers.length),
               ),
               const Divider(height: 1, indent: 56),
               SettingsInfoTile(
@@ -312,14 +435,46 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
                 title: t.privacyPolicy,
                 subtitle: t.privacyPolicySubtitle,
               ),
+              const Divider(height: 1, indent: 56),
+              SettingsNavigationTile(
+                icon: CupertinoIcons.person_crop_circle,
+                title: t.settingsOpenAccountControls,
+                subtitle: user?.email,
+                enabled: user != null,
+                onTap: () => context.push(RouteNames.accountSettings),
+              ),
+              const Divider(height: 1, indent: 56),
+              SettingsNavigationTile(
+                icon: CupertinoIcons.person_2,
+                title: t.settingsOpenPublicProfile,
+                subtitle: user?.username.isNotEmpty == true
+                    ? '@${user!.username}'
+                    : null,
+                enabled: user != null,
+                onTap: () {
+                  if (user == null) return;
+                  context.push(RouteNames.userProfilePath(user.id));
+                },
+              ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
         SettingsSurface(
-          child: Text(
-            user == null ? t.notAuthenticated : t.privacyRulesSummary,
-            style: AppTypography.footnote,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.settingsDataBoundaries, style: AppTypography.headline),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsBullet(text: t.settingsPublicProfileBoundary),
+              _SettingsBullet(text: t.settingsPrivateKitchenBoundary),
+              _SettingsBullet(text: t.settingsHouseholdBoundary),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                user == null ? t.notAuthenticated : t.privacyRulesSummary,
+                style: AppTypography.footnote,
+              ),
+            ],
           ),
         ),
       ],
@@ -327,12 +482,15 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
   }
 }
 
-class NotificationSettingsPage extends StatelessWidget {
+class NotificationSettingsPage extends ConsumerWidget {
   const NotificationSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final activityUnread = ref.watch(unreadNotificationsCountProvider);
+    final chatUnread = ref.watch(unreadChatsCountProvider);
+    final controller = ref.read(notificationControllerProvider);
 
     return SettingsDetailScaffold(
       title: t.notifications,
@@ -348,6 +506,53 @@ class NotificationSettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         SettingsSurface(
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _SettingsMetricPill(
+                icon: CupertinoIcons.bell,
+                label: t.notificationActivityUnread(activityUnread),
+              ),
+              _SettingsMetricPill(
+                icon: CupertinoIcons.chat_bubble_2,
+                label: t.notificationChatUnread(chatUnread),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SettingsSurface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              SettingsNavigationTile(
+                icon: CupertinoIcons.checkmark_circle,
+                title: t.notificationMarkActivityRead,
+                subtitle: t.markAllNotificationsRead,
+                enabled: activityUnread > 0,
+                onTap: () => controller.markAllAsRead(),
+              ),
+              const Divider(height: 1, indent: 56),
+              SettingsNavigationTile(
+                icon: CupertinoIcons.chat_bubble_text,
+                title: t.notificationMarkChatRead,
+                subtitle: t.markAllNotificationsRead,
+                enabled: chatUnread > 0,
+                onTap: () => controller.markAllChatAsRead(),
+              ),
+              const Divider(height: 1, indent: 56),
+              SettingsNavigationTile(
+                icon: CupertinoIcons.trash,
+                title: t.notificationClearActivity,
+                subtitle: t.clearAllNotificationsBody,
+                onTap: () => _confirmClearActivity(context, controller),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SettingsSurface(
           child: Text(
             t.notificationSettingsFutureControls,
             style: AppTypography.footnote,
@@ -356,18 +561,66 @@ class NotificationSettingsPage extends StatelessWidget {
       ],
     );
   }
+
+  Future<void> _confirmClearActivity(
+    BuildContext context,
+    NotificationController controller,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.clearAllNotificationsTitle),
+        content: Text(t.clearAllNotificationsBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t.clearAll),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.clearAll();
+    }
+  }
 }
 
-class BillingPlansSettingsPage extends StatelessWidget {
+class BillingPlansSettingsPage extends ConsumerWidget {
   const BillingPlansSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final snapshot = ref.watch(aiCreditSnapshotProvider).value;
+    final currentTier = snapshot?.tier ?? SubscriptionTier.free;
 
     return SettingsDetailScaffold(
       title: t.billingPlansSettingsTitle,
       children: [
+        SettingsSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.billingCurrentPlan, style: AppTypography.headline),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                t.subscriptionTierLabel(settingsTierLabel(t, currentTier)),
+                style: AppTypography.footnoteEmphasized,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                snapshot?.isPooled == true ? t.aiCreditPooled : t.aiCreditSolo,
+                style: AppTypography.footnote,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
         SettingsSurface(
           padding: EdgeInsets.zero,
           child: SettingsNavigationTile(
@@ -382,8 +635,18 @@ class BillingPlansSettingsPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(t.billingPlanStatus, style: AppTypography.headline),
-              const SizedBox(height: AppSpacing.xs),
+              Text(t.billingPlanComparison, style: AppTypography.headline),
+              const SizedBox(height: AppSpacing.sm),
+              ...SubscriptionTier.values.map(
+                (tier) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _SettingsPlanCard(
+                    tier: tier,
+                    isCurrent: tier == currentTier,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 t.billingProviderNotConfigured,
                 style: AppTypography.footnote,
@@ -394,6 +657,180 @@ class BillingPlansSettingsPage extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SettingsMetricPill extends StatelessWidget {
+  const _SettingsMetricPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: AppRadius.pillRadius,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.base,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: theme.colorScheme.primary),
+            const SizedBox(width: AppSpacing.xs),
+            Text(label, style: AppTypography.caption1Emphasized),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsPlanCard extends StatelessWidget {
+  const _SettingsPlanCard({required this.tier, required this.isCurrent});
+
+  final SubscriptionTier tier;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final entitlement = AiCreditPolicy.entitlementFor(tier);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: isCurrent
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.22)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: isCurrent
+              ? theme.colorScheme.primary
+              : theme.colorScheme.outlineVariant,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    settingsTierLabel(t, tier),
+                    style: AppTypography.footnoteEmphasized.copyWith(
+                      color: isCurrent
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (isCurrent)
+                  Text(
+                    t.billingPlanIncluded,
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _tierPromise(t, tier),
+              style: AppTypography.footnote.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _SettingsTinyFact(
+                  label: t.planOptionCredits(entitlement.monthlyCredits),
+                ),
+                _SettingsTinyFact(
+                  label: t.planOptionDaily(entitlement.dailyGuardrail),
+                ),
+                _SettingsTinyFact(
+                  label: t.planOptionAccounts(entitlement.maxAccounts),
+                ),
+                _SettingsTinyFact(
+                  label: t.planOptionKitchens(entitlement.maxKitchens),
+                ),
+                _SettingsTinyFact(
+                  label: entitlement.isPooled
+                      ? t.planOptionPooled
+                      : t.planOptionSolo,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsTinyFact extends StatelessWidget {
+  const _SettingsTinyFact({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Text(
+      label,
+      style: AppTypography.caption2.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _SettingsBullet extends StatelessWidget {
+  const _SettingsBullet({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            CupertinoIcons.circle_fill,
+            size: 6,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Text(text, style: AppTypography.footnote)),
+        ],
+      ),
+    );
+  }
+}
+
+String _tierPromise(AppLocalizations t, SubscriptionTier tier) {
+  return switch (tier) {
+    SubscriptionTier.free => t.billingFreePromise,
+    SubscriptionTier.plus => t.billingPlusPromise,
+    SubscriptionTier.pro => t.billingProPromise,
+  };
 }
 
 class SettingsDetailScaffold extends StatelessWidget {
@@ -409,13 +846,33 @@ class SettingsDetailScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isEmbedded = SettingsDetailPaneScope.isEmbedded(context);
 
-    return Scaffold(
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: [
+    final body = CustomScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      slivers: [
+        if (isEmbedded)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.xl,
+                AppSpacing.screenPadding,
+                AppSpacing.sm,
+              ),
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          )
+        else
           SliverAppBar.large(
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
@@ -426,16 +883,104 @@ class SettingsDetailScaffold extends StatelessWidget {
             ),
             title: Text(title),
           ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              AppSpacing.base,
-              AppSpacing.screenPadding,
-              AppSpacing.huge + MediaQuery.of(context).padding.bottom,
-            ),
-            sliver: SliverList(delegate: SliverChildListDelegate(children)),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.screenPadding,
+            AppSpacing.base,
+            AppSpacing.screenPadding,
+            (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
+                MediaQuery.of(context).padding.bottom,
           ),
-        ],
+          sliver: SliverList(delegate: SliverChildListDelegate(children)),
+        ),
+      ],
+    );
+
+    if (isEmbedded) return body;
+    return Scaffold(body: body);
+  }
+}
+
+class SettingsDetailPaneScope extends InheritedWidget {
+  const SettingsDetailPaneScope({
+    required this.embedded,
+    required super.child,
+    super.key,
+  });
+
+  final bool embedded;
+
+  static bool isEmbedded(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<SettingsDetailPaneScope>()
+            ?.embedded ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(SettingsDetailPaneScope oldWidget) {
+    return embedded != oldWidget.embedded;
+  }
+}
+
+class SettingsEmbeddedDetailPane extends StatelessWidget {
+  const SettingsEmbeddedDetailPane({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsDetailPaneScope(
+      embedded: true,
+      child: ClipRect(child: child),
+    );
+  }
+}
+
+class SettingsPaneEmptyState extends StatelessWidget {
+  const SettingsPaneEmptyState({
+    required this.icon,
+    required this.title,
+    required this.message,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 44, color: theme.colorScheme.primary),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTypography.headline.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTypography.footnote.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -470,6 +1015,7 @@ class SettingsNavigationTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.enabled = true,
+    this.selected = false,
     super.key,
   });
 
@@ -478,15 +1024,24 @@ class SettingsNavigationTile extends StatelessWidget {
   final String? subtitle;
   final VoidCallback onTap;
   final bool enabled;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ListTile(
       enabled: enabled,
+      selected: selected,
       leading: Icon(icon),
-      title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
+      selectedTileColor: theme.colorScheme.primaryContainer.withValues(
+        alpha: 0.18,
+      ),
       onTap: enabled ? onTap : null,
     );
   }
@@ -508,8 +1063,41 @@ class SettingsInfoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
+class _SettingsSwitchTile extends StatelessWidget {
+  const _SettingsSwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      enabled: enabled,
+      leading: Icon(icon),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: CupertinoSwitch(
+        value: value,
+        onChanged: enabled ? onChanged : null,
+      ),
+      onTap: enabled ? () => onChanged(!value) : null,
     );
   }
 }
@@ -527,4 +1115,8 @@ String settingsTierLabel(AppLocalizations t, SubscriptionTier tier) {
     SubscriptionTier.plus => t.subscriptionPlus,
     SubscriptionTier.pro => t.subscriptionPro,
   };
+}
+
+String settingsBlockedUsersSubtitle(AppLocalizations t, int count) {
+  return '${t.blockedUsersCount(count)} - ${t.blockedUsersSubtitle}';
 }

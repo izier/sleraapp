@@ -24,7 +24,10 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -46,12 +49,18 @@ import '../providers/recipe_adaptation_provider.dart';
 import '../providers/recipe_cost_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
+import '../../../shopping/domain/services/price_trust_summary.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../widgets/price_contribution_sheet.dart';
+import '../widgets/recipe_trust_labels.dart';
 import '../widgets/variation_selection_sheet.dart';
 import '../widgets/variation_selector.dart';
+
+bool recipeDetailUsesTwoPaneForWidth(double width) {
+  return BumbuBreakpoints.supportsTwoPane(width);
+}
 
 class RecipeDetailPage extends ConsumerStatefulWidget {
   const RecipeDetailPage({super.key, required this.id});
@@ -135,9 +144,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           final personalization =
               personalizationAsync.asData?.value ?? UserPersonalization.empty();
 
-          final isVariationDerived = recipe.sourceType == 'variation' ||
-              (recipe.parentRecipeId != null && recipe.parentRecipeId!.isNotEmpty) ||
-              (recipe.inspiredByRecipeId != null && recipe.inspiredByRecipeId!.isNotEmpty) ||
+          final isVariationDerived =
+              recipe.sourceType == 'variation' ||
+              (recipe.parentRecipeId != null &&
+                  recipe.parentRecipeId!.isNotEmpty) ||
+              (recipe.inspiredByRecipeId != null &&
+                  recipe.inspiredByRecipeId!.isNotEmpty) ||
               recipe.variationKind != null;
 
           final List<String> matchedAllergens = [];
@@ -438,8 +450,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 ],
               ),
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                child: AdaptiveContentWidth(
+                  padding: EdgeInsets.all(
+                    BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -512,24 +529,35 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                               const SizedBox(
                                                 width: AppSpacing.sm,
                                               ),
-                                              Text(
-                                                t.byAuthor(
-                                                  currentUser
-                                                          .displayName
-                                                          .isNotEmpty
-                                                      ? currentUser.displayName
-                                                      : currentUser.username,
+                                              Flexible(
+                                                child: Text(
+                                                  t.byAuthor(
+                                                    currentUser
+                                                            .displayName
+                                                            .isNotEmpty
+                                                        ? currentUser
+                                                              .displayName
+                                                        : currentUser.username,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .titleSmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .primary,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
                                                 ),
-                                                style: theme
-                                                    .textTheme
-                                                    .titleSmall
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .primary,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
+                                              ),
+                                              UserTierBadge(
+                                                tier: currentUser
+                                                    .subscriptionTier,
+                                                size: 16,
                                               ),
                                             ],
                                           ),
@@ -557,21 +585,31 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                                       const SizedBox(
                                                         width: AppSpacing.sm,
                                                       ),
-                                                      Text(
-                                                        t.byAuthor(
-                                                          author.displayName,
+                                                      Flexible(
+                                                        child: Text(
+                                                          t.byAuthor(
+                                                            author.displayName,
+                                                          ),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: theme
+                                                              .textTheme
+                                                              .titleSmall
+                                                              ?.copyWith(
+                                                                color: theme
+                                                                    .colorScheme
+                                                                    .primary,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
                                                         ),
-                                                        style: theme
-                                                            .textTheme
-                                                            .titleSmall
-                                                            ?.copyWith(
-                                                              color: theme
-                                                                  .colorScheme
-                                                                  .primary,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                            ),
+                                                      ),
+                                                      UserTierBadge(
+                                                        tier: author
+                                                            .subscriptionTier,
+                                                        size: 16,
                                                       ),
                                                     ],
                                                   ),
@@ -653,6 +691,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.md),
+                      RecipeTrustLabels(recipe: recipe),
+                      const SizedBox(height: AppSpacing.md),
                       if (displayRecipe.tags.isNotEmpty) ...[
                         Wrap(
                           spacing: AppSpacing.xs,
@@ -698,7 +738,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                       _CookRatingsSection(recipeId: recipe.id),
                       if (!isVariationDerived) ...[
                         const SizedBox(height: AppSpacing.md),
-                        Text(t.variations, style: AppTypography.title3Emphasized),
+                        Text(
+                          t.variations,
+                          style: AppTypography.title3Emphasized,
+                        ),
                         const SizedBox(height: AppSpacing.sm),
                         if (variations.isNotEmpty)
                           VariationSelector(
@@ -749,7 +792,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                               decoration: BoxDecoration(
                                 color: theme.colorScheme.surfaceContainerHighest
                                     .withValues(alpha: 0.3),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                                 border: Border.all(
                                   color: theme.colorScheme.outlineVariant,
                                   style: BorderStyle.solid,
@@ -774,11 +819,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                                         ),
                                         Text(
                                           t.noVariationsYetSubtitle,
-                                          style: AppTypography.footnote.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
+                                          style: AppTypography.footnote
+                                              .copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -893,7 +939,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                           ),
                           if (!isVariationDerived &&
                               (matchedProhibitions.isNotEmpty ||
-                               matchedAllergens.isNotEmpty))
+                                  matchedAllergens.isNotEmpty))
                             ActionChip(
                               label: Text(t.personalizeWithAi),
                               onPressed: () => _adaptRecipe(
@@ -1247,15 +1293,27 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final step = displayRecipe.steps[index];
-                    return _StepItem(index: index, step: step);
-                  }, childCount: displayRecipe.steps.length),
+              SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      for (
+                        var index = 0;
+                        index < displayRecipe.steps.length;
+                        index++
+                      )
+                        _StepItem(
+                          index: index,
+                          step: displayRecipe.steps[index],
+                        ),
+                    ],
+                  ),
                 ),
               ),
               SliverToBoxAdapter(
@@ -1674,8 +1732,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           ],
           const SizedBox(height: AppSpacing.lg),
           if (!(recipe.sourceType == 'variation' ||
-              (recipe.parentRecipeId != null && recipe.parentRecipeId!.isNotEmpty) ||
-              (recipe.inspiredByRecipeId != null && recipe.inspiredByRecipeId!.isNotEmpty) ||
+              (recipe.parentRecipeId != null &&
+                  recipe.parentRecipeId!.isNotEmpty) ||
+              (recipe.inspiredByRecipeId != null &&
+                  recipe.inspiredByRecipeId!.isNotEmpty) ||
               recipe.variationKind != null)) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -3427,6 +3487,19 @@ class _RecipeCostSummary extends ConsumerWidget {
     final scaledServings = (recipe.servings * scale).round().clamp(1, 1000);
     final pricePerServing = totalCost / scaledServings;
     final sourceLabel = _recipeCostSummaryLabel(t, costState);
+    final trustSummary = PriceTrustSummary.fromRecipeResolutions(
+      resolutions: costState.ingredientResolutions.values,
+      missingCount: costState.missingPriceCount,
+    );
+    final pricedCount = trustSummary.pricedCount > 0
+        ? trustSummary.pricedCount
+        : costState.priceCount;
+    final trustLine = t.recipeCostTrustLine(
+      trustSummary.confidencePercent,
+      trustSummary.missingCount,
+      pricedCount,
+      _recipeCostTrustScope(personalization, costState.currency),
+    );
     final totalCostLabel = _formatRecipeCurrency(
       totalCost,
       costState.currency,
@@ -3462,6 +3535,13 @@ class _RecipeCostSummary extends ConsumerWidget {
                       Text(
                         sourceLabel,
                         style: AppTypography.caption1.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        trustLine,
+                        style: AppTypography.caption2.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontSize: 10,
                         ),
@@ -3663,6 +3743,23 @@ String _recipeCostSourceLabel(AppLocalizations t, IngredientCostSource source) {
     IngredientCostSource.generatedNational =>
       t.recipeCostSourceGeneratedNational,
   };
+}
+
+String _recipeCostTrustScope(
+  UserPersonalization personalization,
+  String currency,
+) {
+  final city = personalization.city?.trim() ?? '';
+  final region = personalization.region.trim();
+  final resolvedCurrency = currency.trim().isNotEmpty
+      ? currency.trim().toUpperCase()
+      : personalization.currency.trim().toUpperCase();
+  final parts = [
+    if (city.isNotEmpty) city,
+    if (region.isNotEmpty) region,
+    if (resolvedCurrency.isNotEmpty) resolvedCurrency,
+  ];
+  return parts.isEmpty ? 'local kitchen' : parts.join(' · ');
 }
 
 String _formatRecipeCurrency(
@@ -3881,7 +3978,9 @@ class _InspiredBySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final parentRecipeAsync = ref.watch(recipeStreamProvider(inspiredByRecipeId));
+    final parentRecipeAsync = ref.watch(
+      recipeStreamProvider(inspiredByRecipeId),
+    );
 
     return parentRecipeAsync.when(
       data: (parentRecipe) {
@@ -3889,16 +3988,17 @@ class _InspiredBySection extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: InkWell(
-            onTap: () => context.push(RouteNames.recipeDetailPath(inspiredByRecipeId)),
+            onTap: () =>
+                context.push(RouteNames.recipeDetailPath(inspiredByRecipeId)),
             borderRadius: BorderRadius.circular(AppRadius.md),
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant,
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.3,
                 ),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: Row(
                 children: [
@@ -3916,7 +4016,8 @@ class _InspiredBySection extends ConsumerWidget {
                           t.inspiredBy(parentRecipe.title),
                           style: AppTypography.labelLarge,
                         ),
-                        if (variationRequest != null && variationRequest!.isNotEmpty) ...[
+                        if (variationRequest != null &&
+                            variationRequest!.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
                             variationRequest!,

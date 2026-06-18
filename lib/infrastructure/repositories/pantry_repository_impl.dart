@@ -95,6 +95,14 @@ class PantryRepositoryImpl implements PantryRepository {
   }
 
   @override
+  Future<void> deleteLines({
+    required String householdId,
+    required Iterable<String> lineIds,
+  }) {
+    return _remote.deleteLines(householdId, lineIds);
+  }
+
+  @override
   Future<void> updateLine({
     required String householdId,
     required PantryLine line,

@@ -10,9 +10,15 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../providers/auth_provider.dart';
+
+bool verificationWaitingUsesBoundedCardForWidth(double width) {
+  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+}
 
 class VerificationWaitingPage extends ConsumerStatefulWidget {
   const VerificationWaitingPage({super.key});
@@ -106,8 +112,11 @@ class _VerificationWaitingPageState
                   ],
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                      MediaQuery.sizeOf(context).width,
+                      compactPadding: AppSpacing.screenPadding,
+                    ),
                     vertical: AppSpacing.lg,
                   ),
                   sliver: SliverList(
@@ -115,176 +124,188 @@ class _VerificationWaitingPageState
                       const SizedBox(height: AppSpacing.md),
 
                       // Glassmorphic content card
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
-                          child: Container(
-                            padding: const EdgeInsets.all(
-                              AppSpacing.cardPadding + 8,
+                      AdaptiveContentWidth(
+                        maxWidth: 600,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(
+                              sigmaX: 16.0,
+                              sigmaY: 16.0,
                             ),
-                            decoration: BoxDecoration(
-                              color: (isDarkMode ? Colors.white : Colors.black)
-                                  .withValues(alpha: 0.03),
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                              border: Border.all(
+                            child: Container(
+                              padding: const EdgeInsets.all(
+                                AppSpacing.cardPadding + 8,
+                              ),
+                              decoration: BoxDecoration(
                                 color:
                                     (isDarkMode ? Colors.white : Colors.black)
-                                        .withValues(alpha: 0.08),
+                                        .withValues(alpha: 0.03),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg,
+                                ),
+                                border: Border.all(
+                                  color:
+                                      (isDarkMode ? Colors.white : Colors.black)
+                                          .withValues(alpha: 0.08),
+                                ),
                               ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Animated Mail Icon with warm glow
-                                Center(
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      Container(
-                                        width: 110,
-                                        height: 110,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: AppColors.secondary
-                                                  .withValues(alpha: 0.2),
-                                              blurRadius: 28,
-                                              spreadRadius: 2,
-                                            ),
-                                          ],
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Animated Mail Icon with warm glow
+                                  Center(
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Container(
+                                          width: 110,
+                                          height: 110,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: AppColors.secondary
+                                                    .withValues(alpha: 0.2),
+                                                blurRadius: 28,
+                                                spreadRadius: 2,
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      const Icon(
-                                        CupertinoIcons.mail_solid,
-                                        color: AppColors.secondary,
-                                        size: 76,
+                                        const Icon(
+                                          CupertinoIcons.mail_solid,
+                                          color: AppColors.secondary,
+                                          size: 76,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xl),
+
+                                  Text(
+                                    t.verificationEmailSent,
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.title3Emphasized
+                                        .copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: -0.2,
+                                        ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+
+                                  Text(
+                                    t.verificationInstruction(
+                                      user?.email ?? t.email,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.footnote.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xl),
+
+                                  // Animated loading status indicator
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const AppleLoadingIndicator(size: 16),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        _isChecking
+                                            ? t.verificationCheckingStatus
+                                            : t.verificationWaitingStatus,
+                                        style: AppTypography.caption1.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                              .withValues(alpha: 0.5),
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.xl),
+                                  const SizedBox(height: AppSpacing.xl),
 
-                                Text(
-                                  t.verificationEmailSent,
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.title3Emphasized
-                                      .copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: -0.2,
-                                      ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-
-                                Text(
-                                  t.verificationInstruction(
-                                    user?.email ?? t.email,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.footnote.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.7),
-                                    height: 1.6,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xl),
-
-                                // Animated loading status indicator
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const AppleLoadingIndicator(size: 16),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      _isChecking
-                                          ? t.verificationCheckingStatus
-                                          : t.verificationWaitingStatus,
-                                      style: AppTypography.caption1.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withValues(alpha: 0.5),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.xl),
-
-                                // CHECK STATUS BUTTON (Usability improvement)
-                                AdaptiveButton(
-                                  color: AppColors.primary,
-                                  onPressed: _isChecking
-                                      ? null
-                                      : _triggerManualCheck,
-                                  child: _isChecking
-                                      ? const AppleLoadingIndicator(
-                                          size: 18,
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        )
-                                      : Text(
-                                          t.checkVerificationStatus,
-                                          style: AppTypography.buttonLarge
-                                              .copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-
-                                // RESEND COOLDOWN BUTTON
-                                AdaptiveButton(
-                                  isSecondary: true,
-                                  color: AppColors.primary,
-                                  onPressed: _cooldownSeconds > 0
-                                      ? null
-                                      : () {
-                                          HapticFeedback.lightImpact();
-                                          ref
-                                              .read(
-                                                signInStateProvider.notifier,
-                                              )
-                                              .sendEmailVerification();
-                                          _startCooldown();
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                              backgroundColor:
-                                                  AppColors.success,
-                                              content: Row(
-                                                children: [
-                                                  const Icon(
-                                                    CupertinoIcons
-                                                        .check_mark_circled_solid,
-                                                    color: Colors.white,
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Text(t.verificationEmailSent),
-                                                ],
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                  child: Text(
-                                    _cooldownSeconds > 0
-                                        ? t.resendEmailCountdown(
-                                            _cooldownSeconds,
+                                  // CHECK STATUS BUTTON (Usability improvement)
+                                  AdaptiveButton(
+                                    color: AppColors.primary,
+                                    onPressed: _isChecking
+                                        ? null
+                                        : _triggerManualCheck,
+                                    child: _isChecking
+                                        ? const AppleLoadingIndicator(
+                                            size: 18,
+                                            strokeWidth: 2,
+                                            color: Colors.white,
                                           )
-                                        : t.resendVerificationEmail,
-                                    style: AppTypography.buttonMedium.copyWith(
-                                      fontWeight: FontWeight.bold,
+                                        : Text(
+                                            t.checkVerificationStatus,
+                                            style: AppTypography.buttonLarge
+                                                .copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+
+                                  // RESEND COOLDOWN BUTTON
+                                  AdaptiveButton(
+                                    isSecondary: true,
+                                    color: AppColors.primary,
+                                    onPressed: _cooldownSeconds > 0
+                                        ? null
+                                        : () {
+                                            HapticFeedback.lightImpact();
+                                            ref
+                                                .read(
+                                                  signInStateProvider.notifier,
+                                                )
+                                                .sendEmailVerification();
+                                            _startCooldown();
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                behavior:
+                                                    SnackBarBehavior.floating,
+                                                backgroundColor:
+                                                    AppColors.success,
+                                                content: Row(
+                                                  children: [
+                                                    const Icon(
+                                                      CupertinoIcons
+                                                          .check_mark_circled_solid,
+                                                      color: Colors.white,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      t.verificationEmailSent,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                    child: Text(
+                                      _cooldownSeconds > 0
+                                          ? t.resendEmailCountdown(
+                                              _cooldownSeconds,
+                                            )
+                                          : t.resendVerificationEmail,
+                                      style: AppTypography.buttonMedium
+                                          .copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

@@ -13,10 +13,16 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import 'settings_detail_pages.dart';
+
+bool householdSettingsUsesSplitPaneForWidth(double width) {
+  return BumbuBreakpoints.supportsTwoPane(width);
+}
 
 class HouseholdSettingsPage extends ConsumerStatefulWidget {
   const HouseholdSettingsPage({super.key});
@@ -41,32 +47,41 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final t = AppLocalizations.of(context)!;
+    final isEmbedded = SettingsDetailPaneScope.isEmbedded(context);
 
     if (user == null) {
-      return const Scaffold(body: Center(child: AppleLoadingIndicator()));
+      return _HouseholdSettingsShell(
+        title: t.householdSettings,
+        embedded: isEmbedded,
+        child: const Center(child: AppleLoadingIndicator()),
+      );
     }
 
     if (user.currentHouseholdId == null) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(CupertinoIcons.back),
-            onPressed: () => context.pop(),
-          ),
-          title: Text(t.householdSettings),
-        ),
-        body: Center(
-          child: AppEmptyState(
-            icon: CupertinoIcons.house,
-            title: t.householdNoHousehold,
-            message: t.householdNoHouseholdMessage,
-          ),
+      return _HouseholdSettingsShell(
+        title: t.householdSettings,
+        embedded: isEmbedded,
+        child: Center(
+          child: isEmbedded
+              ? SettingsPaneEmptyState(
+                  icon: CupertinoIcons.house,
+                  title: t.householdNoHousehold,
+                  message: t.householdNoHouseholdMessage,
+                )
+              : AppEmptyState(
+                  icon: CupertinoIcons.house,
+                  title: t.householdNoHousehold,
+                  message: t.householdNoHouseholdMessage,
+                ),
         ),
       );
     }
 
-    return Scaffold(
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    return _HouseholdSettingsShell(
+      title: t.householdSettings,
+      embedded: isEmbedded,
+      standaloneAppBar: false,
+      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('households')
             .doc(user.currentHouseholdId)
@@ -86,22 +101,24 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [
-              SliverAppBar.large(
-                backgroundColor: theme.scaffoldBackgroundColor,
-                surfaceTintColor: theme.colorScheme.surface,
-                scrolledUnderElevation: 3.0,
-                leading: IconButton(
-                  icon: const Icon(CupertinoIcons.back),
-                  onPressed: () => context.pop(),
+              if (!isEmbedded)
+                SliverAppBar.large(
+                  backgroundColor: theme.scaffoldBackgroundColor,
+                  surfaceTintColor: theme.colorScheme.surface,
+                  scrolledUnderElevation: 3.0,
+                  leading: IconButton(
+                    icon: const Icon(CupertinoIcons.back),
+                    onPressed: () => context.pop(),
+                  ),
+                  title: Text(t.householdSettings),
                 ),
-                title: Text(t.householdSettings),
-              ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   AppSpacing.screenPadding,
                   AppSpacing.base,
                   AppSpacing.screenPadding,
-                  AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                  (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
+                      MediaQuery.of(context).padding.bottom,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
@@ -329,6 +346,63 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
   }
 }
 
+class _HouseholdSettingsShell extends StatelessWidget {
+  const _HouseholdSettingsShell({
+    required this.title,
+    required this.embedded,
+    required this.child,
+    this.standaloneAppBar = true,
+  });
+
+  final String title;
+  final bool embedded;
+  final Widget child;
+  final bool standaloneAppBar;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding,
+              AppSpacing.xl,
+              AppSpacing.screenPadding,
+              AppSpacing.sm,
+            ),
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      );
+    }
+
+    return Scaffold(
+      appBar: standaloneAppBar
+          ? AppBar(
+              leading: IconButton(
+                icon: const Icon(CupertinoIcons.back),
+                onPressed: () => context.pop(),
+              ),
+              title: Text(title),
+            )
+          : null,
+      body: child,
+    );
+  }
+}
+
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({required this.child, this.padding});
   final Widget child;
@@ -387,6 +461,8 @@ class _MemberTile extends StatelessWidget {
           leading: UserAvatar(url: data['avatarUrl']?.toString(), radius: 18),
           title: Text(
             isMe ? '$displayName (${t.profile})' : displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.labelMedium.copyWith(
               color: theme.colorScheme.onSurface,
             ),
@@ -394,6 +470,8 @@ class _MemberTile extends StatelessWidget {
           subtitle: isOwner
               ? Text(
                   t.owner,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.primary,
                   ),

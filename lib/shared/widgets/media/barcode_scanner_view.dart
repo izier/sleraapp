@@ -11,6 +11,8 @@ import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../loading/apple_loading_indicator.dart';
+import '../navigation/bumbu_back_button.dart';
 
 class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({super.key, required this.onBarcodeDetected});
@@ -482,10 +484,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const BumbuBackButton(color: Colors.white),
         title: const Text(
           'Barcode Scanner (Simulation Mode)',
           style: TextStyle(color: Colors.white),
@@ -593,9 +592,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     if (!_isPermissionChecked) {
       return const Scaffold(
         backgroundColor: AppColors.bgDark,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        body: Center(child: AppleLoadingIndicator()),
       );
     }
 
@@ -616,7 +613,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const CircularProgressIndicator(color: AppColors.primary),
+              const AppleLoadingIndicator(),
               if (_errorMessage != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Padding(

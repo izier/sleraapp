@@ -19,11 +19,14 @@ import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../recipe/domain/services/recipe_trust_signals.dart';
 import '../../../recipe/presentation/widgets/rating_list_sheet.dart';
+import '../../../recipe/presentation/widgets/recipe_trust_labels.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 
 class RecipeCard extends ConsumerWidget {
@@ -228,6 +231,10 @@ class RecipeCard extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          UserTierBadge(
+                            tier: authorProfile!.subscriptionTier,
+                            size: 13,
+                          ),
                         ],
                       )
                     else
@@ -248,12 +255,18 @@ class RecipeCard extends ConsumerWidget {
                                       ),
                                     ),
                                   ),
+                                  UserTierBadge(
+                                    tier: author.subscriptionTier,
+                                    size: 13,
+                                  ),
                                 ],
                               )
                             : const SizedBox.shrink(),
                         loading: () => const SizedBox.shrink(),
                         error: (_, _) => const SizedBox.shrink(),
                       ),
+                    const SizedBox(height: AppSpacing.sm),
+                    RecipeTrustLabels(recipe: recipe, maxLabels: 3),
                     const SizedBox(height: AppSpacing.sm),
                     if (recipe.description.isNotEmpty) ...[
                       Text(
@@ -385,14 +398,24 @@ class RecipeCard extends ConsumerWidget {
                       else if (authorProfile != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 2),
-                          child: Text(
-                            authorProfile!.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.footnote.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontSize: 11,
-                            ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  authorProfile!.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.footnote.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                              UserTierBadge(
+                                tier: authorProfile!.subscriptionTier,
+                                size: 12,
+                              ),
+                            ],
                           ),
                         )
                       else
@@ -400,14 +423,26 @@ class RecipeCard extends ConsumerWidget {
                           data: (author) => author != null
                               ? Padding(
                                   padding: const EdgeInsets.only(bottom: 2),
-                                  child: Text(
-                                    author.displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.footnote.copyWith(
-                                      color: theme.colorScheme.primary,
-                                      fontSize: 11,
-                                    ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          author.displayName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.footnote
+                                              .copyWith(
+                                                color:
+                                                    theme.colorScheme.primary,
+                                                fontSize: 11,
+                                              ),
+                                        ),
+                                      ),
+                                      UserTierBadge(
+                                        tier: author.subscriptionTier,
+                                        size: 12,
+                                      ),
+                                    ],
                                   ),
                                 )
                               : const SizedBox.shrink(),
@@ -449,6 +484,14 @@ class RecipeCard extends ConsumerWidget {
                                 label: matchedCustom.first,
                                 color: theme.colorScheme.outline,
                               ),
+                            ...RecipeTrustSignals.forRecipe(recipe)
+                                .take(1)
+                                .map(
+                                  (signal) => _TagBadge(
+                                    label: recipeTrustSignalLabel(t, signal),
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
                             if (missingCount > 0)
                               _TagBadge(
                                 label:

@@ -15,6 +15,7 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/domain/services/pantry_quick_parser.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
 import 'package:bumbu/shared/utils/unit_converter.dart';
 import 'package:bumbu/shared/utils/allergen_dictionary.dart';
@@ -23,7 +24,9 @@ import 'package:bumbu/features/pantry/domain/services/pantry_ingredient_service.
 import 'package:bumbu/features/pantry/domain/services/pantry_ingredient.dart';
 import 'package:bumbu/features/shopping/domain/services/purchase_unit_resolver.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/ai/gemini_receipt_parser.dart';
 import '../../../../services/media/image_optimization_service.dart';
+import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -167,6 +170,7 @@ class ShoppingListItem {
     String? storageType,
     bool? isChecked,
     bool? pantrySynced,
+    int? createdAt,
     String? recipeId,
     String? recipeTitle,
     double? price,
@@ -195,7 +199,7 @@ class ShoppingListItem {
       storageType: storageType ?? this.storageType,
       isChecked: isChecked ?? this.isChecked,
       pantrySynced: pantrySynced ?? this.pantrySynced,
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
       recipeId: recipeId ?? this.recipeId,
       recipeTitle: recipeTitle ?? this.recipeTitle,
       price: price ?? this.price,
@@ -400,6 +404,33 @@ Map<String, int> shoppingListItemCounts(Iterable<ShoppingListItem> items) {
 }
 
 @visibleForTesting
+({int itemCountDelta, int checkedCountDelta})
+shoppingDeleteSummaryDeltaForItems(Iterable<ShoppingListItem> items) {
+  var itemCount = 0;
+  var checkedCount = 0;
+  for (final item in items) {
+    itemCount++;
+    if (item.isChecked) checkedCount++;
+  }
+  return (itemCountDelta: -itemCount, checkedCountDelta: -checkedCount);
+}
+
+List<String> _uniqueNonEmptyIds(Iterable<String> ids) {
+  return ids
+      .map((id) => id.trim())
+      .where((id) => id.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+}
+
+Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {
+  for (var i = 0; i < values.length; i += size) {
+    final end = i + size > values.length ? values.length : i + size;
+    yield values.sublist(i, end);
+  }
+}
+
+@visibleForTesting
 bool shoppingItemMapsEqual(
   Map<String, dynamic> first,
   Map<String, dynamic> second,
@@ -411,6 +442,444 @@ bool shoppingItemMapsEqual(
     }
   }
   return true;
+}
+
+class PersonalizedShoppingRecommendation {
+  const PersonalizedShoppingRecommendation({
+    required this.ingredientId,
+    required this.name,
+    required this.quantity,
+    required this.category,
+    required this.storageType,
+    required this.reason,
+  });
+
+  final String ingredientId;
+  final String name;
+  final String quantity;
+  final String category;
+  final String storageType;
+  final String reason;
+}
+
+@visibleForTesting
+List<PersonalizedShoppingRecommendation>
+buildPersonalizedShoppingRecommendations({
+  required UserPersonalization personalization,
+  required Iterable<PantryLine> pantryLines,
+  required Iterable<ShoppingListItem> currentShoppingItems,
+  required String languageCode,
+  int limit = 8,
+}) {
+  final candidates = <_ShoppingRecommendationCandidate>[];
+  final pantryIds = _availablePantryIngredientIds(pantryLines);
+  final shoppingIds = currentShoppingItems
+      .where((item) => !item.isChecked)
+      .map(
+        (item) =>
+            item.ingredientId ??
+            PantryIngredientIds.localFromDisplayName(item.name),
+      )
+      .toSet();
+
+  void addCandidate(String key, String reason, int score) {
+    final catalog = _shoppingRecommendationCatalog[key];
+    if (catalog == null) return;
+    final id = PantryIngredientIds.localFromDisplayName(catalog.englishName);
+    if (pantryIds.contains(id) || shoppingIds.contains(id)) return;
+    if (_blockedByPersonalization(catalog.englishName, personalization)) {
+      return;
+    }
+    candidates.add(
+      _ShoppingRecommendationCandidate(
+        catalog: catalog,
+        reason: reason,
+        score: score,
+      ),
+    );
+  }
+
+  for (final staple in personalization.computedStaples) {
+    final key = _recommendationKeyFor(staple);
+    if (key != null) {
+      addCandidate(
+        key,
+        _localizedRecommendationReason('pantry_gap', languageCode),
+        90,
+      );
+    }
+  }
+
+  final joinedHabits = personalization.shoppingHabits.join(' ').toLowerCase();
+  if (joinedHabits.contains('bulk') || joinedHabits.contains('monthly')) {
+    addCandidate(
+      'rice',
+      _localizedRecommendationReason('shopping_habit', languageCode),
+      80,
+    );
+    addCandidate(
+      'cooking_oil',
+      _localizedRecommendationReason('shopping_habit', languageCode),
+      72,
+    );
+  }
+
+  if (personalization.householdSize >= 3) {
+    addCandidate(
+      'eggs',
+      _localizedRecommendationReason('household_size', languageCode),
+      68,
+    );
+  }
+
+  if (candidates.isEmpty) {
+    for (final key in _fallbackRecommendationKeys(personalization.region)) {
+      addCandidate(
+        key,
+        _localizedRecommendationReason('cold_start', languageCode),
+        30,
+      );
+    }
+  }
+
+  candidates.sort((a, b) => b.score.compareTo(a.score));
+
+  final deduped = <String, PersonalizedShoppingRecommendation>{};
+  for (final candidate in candidates) {
+    final catalog = candidate.catalog;
+    final id = PantryIngredientIds.localFromDisplayName(catalog.englishName);
+    deduped.putIfAbsent(
+      id,
+      () => PersonalizedShoppingRecommendation(
+        ingredientId: id,
+        name: catalog.localizedName(languageCode),
+        quantity: catalog.quantityFor(personalization),
+        category: catalog.category,
+        storageType: catalog.storageType,
+        reason: candidate.reason,
+      ),
+    );
+    if (deduped.length >= limit) break;
+  }
+
+  return deduped.values.toList(growable: false);
+}
+
+class _ShoppingRecommendationCandidate {
+  const _ShoppingRecommendationCandidate({
+    required this.catalog,
+    required this.reason,
+    required this.score,
+  });
+
+  final _ShoppingRecommendationCatalogItem catalog;
+  final String reason;
+  final int score;
+}
+
+class _ShoppingRecommendationCatalogItem {
+  const _ShoppingRecommendationCatalogItem({
+    required this.englishName,
+    required this.indonesianName,
+    required this.defaultQuantity,
+    required this.category,
+    required this.storageType,
+    this.usQuantity,
+    this.bulkQuantity,
+  });
+
+  final String englishName;
+  final String indonesianName;
+  final String defaultQuantity;
+  final String? usQuantity;
+  final String? bulkQuantity;
+  final String category;
+  final String storageType;
+
+  String localizedName(String languageCode) {
+    return languageCode == 'id' ? indonesianName : englishName;
+  }
+
+  String quantityFor(UserPersonalization personalization) {
+    final habits = personalization.shoppingHabits.join(' ').toLowerCase();
+    if (bulkQuantity != null &&
+        (habits.contains('bulk') || habits.contains('monthly'))) {
+      return bulkQuantity!;
+    }
+    final region = personalization.region.toLowerCase();
+    if (usQuantity != null &&
+        (region == 'usa' || region.contains('united states'))) {
+      return usQuantity!;
+    }
+    return defaultQuantity;
+  }
+}
+
+const _shoppingRecommendationCatalog = {
+  'rice': _ShoppingRecommendationCatalogItem(
+    englishName: 'Rice',
+    indonesianName: 'Beras',
+    defaultQuantity: '1 kg',
+    bulkQuantity: '5 kg',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'shallots': _ShoppingRecommendationCatalogItem(
+    englishName: 'Shallots',
+    indonesianName: 'Bawang merah',
+    defaultQuantity: '250 g',
+    category: 'Produce',
+    storageType: 'Dry',
+  ),
+  'chili': _ShoppingRecommendationCatalogItem(
+    englishName: 'Chili',
+    indonesianName: 'Cabai',
+    defaultQuantity: '100 g',
+    category: 'Produce',
+    storageType: 'Fridge',
+  ),
+  'cooking_oil': _ShoppingRecommendationCatalogItem(
+    englishName: 'Cooking Oil',
+    indonesianName: 'Minyak goreng',
+    defaultQuantity: '1 l',
+    bulkQuantity: '2 l',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'salt': _ShoppingRecommendationCatalogItem(
+    englishName: 'Salt',
+    indonesianName: 'Garam',
+    defaultQuantity: '1 pack',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'sugar': _ShoppingRecommendationCatalogItem(
+    englishName: 'Sugar',
+    indonesianName: 'Gula',
+    defaultQuantity: '1 kg',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'bread': _ShoppingRecommendationCatalogItem(
+    englishName: 'Bread',
+    indonesianName: 'Roti',
+    defaultQuantity: '1 loaf',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'milk': _ShoppingRecommendationCatalogItem(
+    englishName: 'Milk',
+    indonesianName: 'Susu',
+    defaultQuantity: '1 l',
+    usQuantity: '1 gal',
+    category: 'Dairy',
+    storageType: 'Fridge',
+  ),
+  'eggs': _ShoppingRecommendationCatalogItem(
+    englishName: 'Eggs',
+    indonesianName: 'Telur',
+    defaultQuantity: '6 pcs',
+    usQuantity: '1 dozen',
+    bulkQuantity: '1 dozen',
+    category: 'Protein',
+    storageType: 'Fridge',
+  ),
+  'butter': _ShoppingRecommendationCatalogItem(
+    englishName: 'Butter',
+    indonesianName: 'Mentega',
+    defaultQuantity: '1 pack',
+    usQuantity: '1 stick',
+    category: 'Dairy',
+    storageType: 'Fridge',
+  ),
+  'potatoes': _ShoppingRecommendationCatalogItem(
+    englishName: 'Potatoes',
+    indonesianName: 'Kentang',
+    defaultQuantity: '1 kg',
+    usQuantity: '5 lbs',
+    category: 'Produce',
+    storageType: 'Dry',
+  ),
+  'flour': _ShoppingRecommendationCatalogItem(
+    englishName: 'Flour',
+    indonesianName: 'Tepung',
+    defaultQuantity: '1 kg',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'pasta': _ShoppingRecommendationCatalogItem(
+    englishName: 'Pasta',
+    indonesianName: 'Pasta',
+    defaultQuantity: '500 g',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'olive_oil': _ShoppingRecommendationCatalogItem(
+    englishName: 'Olive Oil',
+    indonesianName: 'Minyak zaitun',
+    defaultQuantity: '1 bottle',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'garlic': _ShoppingRecommendationCatalogItem(
+    englishName: 'Garlic',
+    indonesianName: 'Bawang putih',
+    defaultQuantity: '1 bulb',
+    category: 'Produce',
+    storageType: 'Dry',
+  ),
+  'onions': _ShoppingRecommendationCatalogItem(
+    englishName: 'Onions',
+    indonesianName: 'Bawang bombai',
+    defaultQuantity: '2 pcs',
+    category: 'Produce',
+    storageType: 'Dry',
+  ),
+  'soy_sauce': _ShoppingRecommendationCatalogItem(
+    englishName: 'Soy Sauce',
+    indonesianName: 'Kecap asin',
+    defaultQuantity: '1 bottle',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'miso': _ShoppingRecommendationCatalogItem(
+    englishName: 'Miso',
+    indonesianName: 'Miso',
+    defaultQuantity: '1 pack',
+    category: 'Pantry',
+    storageType: 'Fridge',
+  ),
+  'beans': _ShoppingRecommendationCatalogItem(
+    englishName: 'Beans',
+    indonesianName: 'Kacang',
+    defaultQuantity: '1 can',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'tortillas': _ShoppingRecommendationCatalogItem(
+    englishName: 'Tortillas',
+    indonesianName: 'Tortilla',
+    defaultQuantity: '1 pack',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
+  'avocado': _ShoppingRecommendationCatalogItem(
+    englishName: 'Avocado',
+    indonesianName: 'Alpukat',
+    defaultQuantity: '2 pcs',
+    category: 'Produce',
+    storageType: 'Dry',
+  ),
+};
+
+String? _recommendationKeyFor(String value) {
+  final normalized = PantryIngredientIds.localFromDisplayName(value);
+  const aliases = {
+    'beras': 'rice',
+    'rice': 'rice',
+    'shallot': 'shallots',
+    'shallots': 'shallots',
+    'chili': 'chili',
+    'chilli': 'chili',
+    'cooking_oil': 'cooking_oil',
+    'oil': 'cooking_oil',
+    'salt': 'salt',
+    'sugar': 'sugar',
+    'bread': 'bread',
+    'milk': 'milk',
+    'eggs': 'eggs',
+    'egg': 'eggs',
+    'butter': 'butter',
+    'potatoes': 'potatoes',
+    'potato': 'potatoes',
+    'flour': 'flour',
+    'pasta': 'pasta',
+    'olive_oil': 'olive_oil',
+    'garlic': 'garlic',
+    'onion': 'onions',
+    'onions': 'onions',
+    'soy_sauce': 'soy_sauce',
+    'miso': 'miso',
+    'beans': 'beans',
+    'tortillas': 'tortillas',
+    'avocado': 'avocado',
+  };
+  return aliases[normalized] ??
+      (_shoppingRecommendationCatalog.containsKey(normalized)
+          ? normalized
+          : null);
+}
+
+Set<String> _availablePantryIngredientIds(Iterable<PantryLine> pantryLines) {
+  final ids = <String>{};
+  for (final line in pantryLines) {
+    final status = line.status?.toLowerCase().trim() ?? '';
+    if (status.contains('out') || status.contains('empty')) continue;
+    if (line.quantityValue <= 0 && line.quantityConfidence > 0.3) continue;
+    final id = line.ingredientId.trim().isNotEmpty
+        ? line.ingredientId
+        : PantryIngredientIds.localFromDisplayName(line.displayName);
+    if (id.trim().isNotEmpty) {
+      ids.add(PantryIngredientIds.localFromDisplayName(id));
+    }
+  }
+  return ids;
+}
+
+bool _blockedByPersonalization(
+  String itemName,
+  UserPersonalization personalization,
+) {
+  final lowerName = itemName.toLowerCase();
+  final joinedDiet = personalization.dietaryPreferences.join(' ').toLowerCase();
+  if (joinedDiet.contains('vegan') &&
+      const [
+        'eggs',
+        'milk',
+        'butter',
+        'cheese',
+        'ghee',
+      ].any(lowerName.contains)) {
+    return true;
+  }
+  for (final prohibition in personalization.foodProhibitions) {
+    if (prohibition.trim().isNotEmpty &&
+        lowerName.contains(prohibition.toLowerCase().trim())) {
+      return true;
+    }
+  }
+  for (final allergy in personalization.allergies) {
+    if (AllergenDictionary.matchesAllergy(allergy, itemName)) return true;
+  }
+  return false;
+}
+
+List<String> _fallbackRecommendationKeys(String region) {
+  final lower = region.toLowerCase();
+  if (lower.contains('indonesia')) {
+    return const ['rice', 'cooking_oil', 'salt', 'shallots', 'chili'];
+  }
+  if (lower == 'usa' || lower.contains('united states')) {
+    return const ['bread', 'eggs', 'milk', 'potatoes', 'flour'];
+  }
+  return const ['rice', 'garlic', 'salt', 'cooking_oil', 'eggs'];
+}
+
+String _localizedRecommendationReason(String key, String languageCode) {
+  final isId = languageCode == 'id';
+  return switch (key) {
+    'pantry_gap' =>
+      isId ? 'Disarankan: belum ada di dapur' : 'Suggested: pantry gap',
+    'shopping_habit' =>
+      isId
+          ? 'Disarankan: cocok dengan kebiasaan belanja'
+          : 'Suggested: fits your shopping habit',
+    'household_size' =>
+      isId
+          ? 'Disarankan: cocok untuk ukuran rumah'
+          : 'Suggested: fits your household size',
+    _ => isId ? 'Disarankan: bahan dasar awal' : 'Suggested: starter staple',
+  };
 }
 
 final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
@@ -450,6 +919,116 @@ final shoppingListControllerProvider = Provider<ShoppingListController>((ref) {
   return ShoppingListController(ref);
 });
 
+enum ReceiptProcessingStage { optimizing, charging, reading, reviewing, adding }
+
+typedef ReceiptProcessingStageCallback =
+    void Function(ReceiptProcessingStage stage);
+
+class PendingReceiptShoppingBatch {
+  const PendingReceiptShoppingBatch({
+    required this.drafts,
+    required this.spend,
+  });
+
+  final List<ReceiptShoppingDraft> drafts;
+  final AiCreditSpend? spend;
+
+  List<UnifiedItemData> toReviewItems() {
+    return [
+      for (final draft in drafts)
+        UnifiedItemData(
+          sourceId: draft.reviewId,
+          name: draft.item.name,
+          quantity: draft.item.quantityValue,
+          unit: draft.item.quantityUnit,
+          note: draft.item.warning,
+          status: draft.reviewStatus,
+          category: draft.item.category,
+          storageType: draft.item.storageType,
+          price: draft.item.price,
+          currency: draft.item.currency,
+        ),
+    ];
+  }
+}
+
+class ReceiptShoppingDraft {
+  const ReceiptShoppingDraft({
+    required this.reviewId,
+    required this.item,
+    required this.reviewStatus,
+  });
+
+  final String reviewId;
+  final ShoppingListItem item;
+  final double reviewStatus;
+}
+
+List<ShoppingListItem> buildReviewedReceiptShoppingItems({
+  required List<ReceiptShoppingDraft> drafts,
+  required List<UnifiedItemData> reviewedItems,
+  required int createdAt,
+}) {
+  if (drafts.isEmpty || reviewedItems.isEmpty) {
+    return const <ShoppingListItem>[];
+  }
+
+  final draftsById = {for (final draft in drafts) draft.reviewId: draft};
+  final nextItems = <ShoppingListItem>[];
+
+  for (final reviewed in reviewedItems) {
+    final sourceId = reviewed.sourceId;
+    if (sourceId == null || sourceId.isEmpty) continue;
+    final draft = draftsById[sourceId];
+    if (draft == null) continue;
+
+    final name = reviewed.name.trim();
+    if (name.isEmpty) continue;
+    final quantity = _shoppingQuantityLabel(reviewed.quantity, reviewed.unit);
+    final createdAtForRow = createdAt + nextItems.length;
+
+    nextItems.add(
+      draft.item.copyWith(
+        id: createdAtForRow.toString(),
+        name: name,
+        quantity: quantity,
+        quantityValue: reviewed.quantity,
+        quantityUnit: reviewed.unit.trim(),
+        quantityIntent: _quantityIntentFor(reviewed.quantity, reviewed.unit),
+        createdAt: createdAtForRow,
+        category: reviewed.category,
+        storageType: reviewed.storageType,
+        price: reviewed.price,
+        currency: reviewed.currency,
+        city: reviewed.city,
+        district: reviewed.district,
+        subdistrict: reviewed.subdistrict,
+      ),
+    );
+  }
+
+  return nextItems;
+}
+
+List<String> reviewedShoppingRemovalIds({
+  required List<UnifiedItemData> reviewedItems,
+  required List<ShoppingListItem> currentItems,
+}) {
+  final removeNames = reviewedItems
+      .where((item) => item.isRemove)
+      .map((item) => item.name.toLowerCase().trim())
+      .where((name) => name.isNotEmpty)
+      .toSet();
+  if (removeNames.isEmpty) return const <String>[];
+
+  return currentItems
+      .where((item) => removeNames.contains(item.name.toLowerCase().trim()))
+      .map((item) => item.id)
+      .where((id) => id.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+}
+
 class ShoppingListController {
   const ShoppingListController(this._ref);
 
@@ -484,28 +1063,12 @@ class ShoppingListController {
         await pantryIngredientService.resolveBrandToIngredient(parsed.name);
 
     // Determine if mapping is needed
-    bool resolvedNeedsMapping = needsMapping ?? false;
-    if (needsMapping == null) {
-      final cleanSlug = PantryIngredientIds.localFromDisplayName(parsed.name);
-      final doc = await FirebaseFirestore.instance
-          .collection('ingredients')
-          .doc(cleanSlug)
-          .get();
-      if (doc.exists) {
-        resolvedNeedsMapping = false;
-      } else {
-        final snapshot = await FirebaseFirestore.instance
-            .collection('ingredients')
-            .where('aliases', arrayContains: parsed.name.toLowerCase().trim())
-            .limit(1)
-            .get();
-        if (snapshot.docs.isNotEmpty) {
-          resolvedNeedsMapping = false;
-        } else {
-          resolvedNeedsMapping = resolvedIngredientId == null;
-        }
-      }
-    }
+    final resolvedNeedsMapping =
+        needsMapping ??
+        await _needsMappingFor(
+          parsed.name,
+          resolvedIngredientId: resolvedIngredientId,
+        );
 
     final now = DateTime.now().microsecondsSinceEpoch;
     final qtyLabel = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
@@ -531,14 +1094,105 @@ class ShoppingListController {
     await _mergeShoppingItems([item]);
   }
 
-  Future<int> processReceiptImage(Uint8List imageBytes) async {
-    final user = _ref.read(authStateProvider).value;
-    if (user == null) return 0;
+  Future<void> applyReviewedShoppingItems({
+    required List<UnifiedItemData> reviewedItems,
+    required List<ShoppingListItem> currentItems,
+  }) async {
+    final validItems = reviewedItems
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList(growable: false);
+    if (validItems.isEmpty) return;
 
+    final removalIds = reviewedShoppingRemovalIds(
+      reviewedItems: validItems,
+      currentItems: currentItems,
+    );
+    if (removalIds.isNotEmpty) {
+      await deleteItems(removalIds);
+    }
+
+    final addItems = validItems
+        .where((item) => !item.isRemove)
+        .toList(growable: false);
+    if (addItems.isEmpty) return;
+
+    final personalization =
+        _ref.read(personalizationProvider).asData?.value ??
+        UserPersonalization.empty();
+    final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final nextItems = <ShoppingListItem>[];
+
+    for (final data in addItems) {
+      final quantityLabel = _shoppingQuantityLabel(data.quantity, data.unit);
+      final input = quantityLabel.isEmpty
+          ? data.name
+          : '$quantityLabel ${data.name}';
+      final parsed = UnitConverter.parseSmart(input);
+      if (parsed.name.isEmpty) continue;
+
+      final analysis = IngredientAnalyzer.analyze(parsed.name);
+      final resolvedIngredientId = await pantryIngredientService
+          .resolveBrandToIngredient(parsed.name);
+      final resolvedNeedsMapping = await _needsMappingFor(
+        parsed.name,
+        resolvedIngredientId: resolvedIngredientId,
+      );
+      final warning = _personalizationWarning(parsed.name, personalization);
+      final createdAt = now + nextItems.length;
+
+      nextItems.add(
+        ShoppingListItem(
+          id: createdAt.toString(),
+          name: parsed.name,
+          quantity: _shoppingQuantityLabel(parsed.quantity, parsed.unit),
+          quantityValue: parsed.quantity,
+          quantityUnit: parsed.unit,
+          quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
+          category: data.category ?? analysis.category,
+          storageType: data.storageType ?? analysis.storageType,
+          isChecked: false,
+          pantrySynced: false,
+          createdAt: createdAt,
+          price: data.price,
+          currency: data.currency ?? 'IDR',
+          warning: _combineWarnings([data.note, warning]),
+          ingredientId: resolvedIngredientId,
+          needsMapping: resolvedNeedsMapping,
+          city: data.city,
+          district: data.district,
+          subdistrict: data.subdistrict,
+        ),
+      );
+    }
+
+    await _mergeShoppingItems(nextItems);
+  }
+
+  Future<int> processReceiptImage(
+    Uint8List imageBytes, {
+    ReceiptProcessingStageCallback? onStage,
+  }) async {
+    final batch = await prepareReceiptImage(imageBytes, onStage: onStage);
+    if (batch == null) return 0;
+
+    onStage?.call(ReceiptProcessingStage.adding);
+    return commitReviewedReceiptBatch(batch, batch.toReviewItems());
+  }
+
+  Future<PendingReceiptShoppingBatch?> prepareReceiptImage(
+    Uint8List imageBytes, {
+    ReceiptProcessingStageCallback? onStage,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return null;
+
+    onStage?.call(ReceiptProcessingStage.optimizing);
     final optimizedImage = await _ref
         .read(imageOptimizationServiceProvider)
         .optimizeReceiptImage(imageBytes);
     final receiptHash = sha256.convert(optimizedImage.bytes).toString();
+    onStage?.call(ReceiptProcessingStage.charging);
     final creditResult = await _ref
         .read(aiCreditServiceProvider)
         .spend(
@@ -552,27 +1206,27 @@ class ShoppingListController {
       );
     }
 
-    var refunded = false;
-    Future<void> refundOnce() async {
-      if (refunded) return;
-      refunded = true;
-      await _ref.read(aiCreditServiceProvider).refund(creditResult.spend);
-    }
-
     final parser = _ref.read(receiptParserServiceProvider);
     final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
     try {
+      onStage?.call(ReceiptProcessingStage.reading);
       final data = await parser.parse(optimizedImage.bytes);
       if (data == null || data.items.isEmpty) {
-        await refundOnce();
-        return 0;
+        await refundReceiptBatch(
+          PendingReceiptShoppingBatch(
+            drafts: const [],
+            spend: creditResult.spend,
+          ),
+        );
+        return null;
       }
 
+      onStage?.call(ReceiptProcessingStage.reviewing);
       final personalization =
           _ref.read(personalizationProvider).asData?.value ??
           UserPersonalization.empty();
       final now = DateTime.now().microsecondsSinceEpoch;
-      final nextItems = <ShoppingListItem>[];
+      final drafts = <ReceiptShoppingDraft>[];
 
       for (final receiptItem in data.items) {
         final input =
@@ -581,42 +1235,102 @@ class ShoppingListController {
         if (parsed.name.isEmpty) continue;
 
         final analysis = IngredientAnalyzer.analyze(parsed.name);
-        final ingredientId = await pantryIngredientService
+        final resolvedIngredientId = await pantryIngredientService
             .resolveBrandToIngredient(parsed.name);
+        final ingredientId =
+            resolvedIngredientId ??
+            PantryIngredientIds.localFromDisplayName(parsed.name);
         final quantity = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
-        nextItems.add(
-          ShoppingListItem(
-            id: '${now + nextItems.length}',
-            name: parsed.name,
-            quantity: quantity,
-            quantityValue: parsed.quantity,
-            quantityUnit: parsed.unit,
-            quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
-            category: receiptItem.category.isNotEmpty
-                ? receiptItem.category
-                : analysis.category,
-            storageType: analysis.storageType,
-            isChecked: true,
-            pantrySynced: false,
-            createdAt: now + nextItems.length,
-            price: receiptItem.price,
-            currency: data.currency,
-            warning: _personalizationWarning(parsed.name, personalization),
-            ingredientId: ingredientId,
-            needsMapping: ingredientId == null,
+        final receiptWarning = _receiptReviewWarning(receiptItem, data);
+        final personalizationWarning = _personalizationWarning(
+          parsed.name,
+          personalization,
+        );
+        final reviewId = 'receipt:${now + drafts.length}';
+        drafts.add(
+          ReceiptShoppingDraft(
+            reviewId: reviewId,
+            reviewStatus: receiptItem.needsReview
+                ? receiptItem.confidence.clamp(0, 0.5).toDouble()
+                : receiptItem.confidence.clamp(0.75, 1).toDouble(),
+            item: ShoppingListItem(
+              id: '${now + drafts.length}',
+              name: parsed.name,
+              quantity: quantity,
+              quantityValue: parsed.quantity,
+              quantityUnit: parsed.unit,
+              quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
+              category: receiptItem.category.isNotEmpty
+                  ? receiptItem.category
+                  : analysis.category,
+              storageType: analysis.storageType,
+              isChecked: !receiptItem.needsReview,
+              pantrySynced: false,
+              createdAt: now + drafts.length,
+              price: receiptItem.price > 0 ? receiptItem.price : null,
+              currency: data.currency,
+              warning: _combineWarnings([
+                receiptWarning,
+                personalizationWarning,
+              ]),
+              ingredientId: ingredientId,
+              needsMapping:
+                  resolvedIngredientId == null || receiptItem.needsReview,
+            ),
           ),
         );
       }
 
-      if (nextItems.isEmpty) {
-        await refundOnce();
-        return 0;
+      if (drafts.isEmpty) {
+        await refundReceiptBatch(
+          PendingReceiptShoppingBatch(
+            drafts: const [],
+            spend: creditResult.spend,
+          ),
+        );
+        return null;
       }
 
+      return PendingReceiptShoppingBatch(
+        drafts: drafts,
+        spend: creditResult.spend,
+      );
+    } catch (_) {
+      await refundReceiptBatch(
+        PendingReceiptShoppingBatch(
+          drafts: const [],
+          spend: creditResult.spend,
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> refundReceiptBatch(PendingReceiptShoppingBatch? batch) async {
+    if (batch == null) return;
+    await _ref.read(aiCreditServiceProvider).refund(batch.spend);
+  }
+
+  Future<int> commitReviewedReceiptBatch(
+    PendingReceiptShoppingBatch batch,
+    List<UnifiedItemData> reviewedItems,
+  ) async {
+    final nextItems = buildReviewedReceiptShoppingItems(
+      drafts: batch.drafts,
+      reviewedItems: reviewedItems,
+      createdAt: DateTime.now().microsecondsSinceEpoch,
+    );
+
+    if (nextItems.isEmpty) {
+      await refundReceiptBatch(batch);
+      return 0;
+    }
+
+    try {
       await _mergeShoppingItems(nextItems);
       return nextItems.length;
     } catch (_) {
-      await refundOnce();
+      await refundReceiptBatch(batch);
       rethrow;
     }
   }
@@ -891,6 +1605,10 @@ class ShoppingListController {
     await _deleteExistingItem(id);
   }
 
+  Future<void> deleteItems(Iterable<String> ids) async {
+    await _deleteExistingItems(ids);
+  }
+
   Future<void> resolveMapping({
     required ShoppingListItem item,
     required String ingredientId,
@@ -920,79 +1638,65 @@ class ShoppingListController {
     final personalization =
         _ref.read(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
+    final languageCode = _ref.read(localeProvider).languageCode;
+    final currentShoppingItems = await _currentItems();
+    final pantryLines =
+        _ref.read(pantryLinesProvider).asData?.value ?? const <PantryLine>[];
     final now = DateTime.now().microsecondsSinceEpoch;
 
-    final commonSeeds = [
-      (
-        'Eggs',
-        personalization.region == 'USA' ? '1 dozen' : '6 pcs',
-        'Protein',
-      ),
-      ('Milk', personalization.region == 'USA' ? '1 gal' : '1 l', 'Dairy'),
-      ('Bread', '1 loaf', 'Pantry'),
-      ('Garlic', '1 bulb', 'Produce'),
-      ('Onion', '2 pcs', 'Produce'),
-    ];
+    final recommendations = buildPersonalizedShoppingRecommendations(
+      personalization: personalization,
+      pantryLines: pantryLines,
+      currentShoppingItems: currentShoppingItems,
+      languageCode: languageCode,
+    );
 
-    final Map<String, List<(String, String, String)>> regionalSeeds = {
-      'Indonesia': [
-        ('Rice', '1 kg', 'Pantry'),
-        ('Shallots', '100 g', 'Produce'),
-        ('Chili', '50 g', 'Produce'),
-        ('Cooking Oil', '1 l', 'Pantry'),
-      ],
-      'USA': [
-        ('Rice', '2 lbs', 'Pantry'),
-        ('Potatoes', '5 lbs', 'Produce'),
-        ('Butter', '1 stick', 'Dairy'),
-      ],
-    };
-
-    final Set<(String, String, String)> nextSeeds = {...commonSeeds};
-
-    if (regionalSeeds.containsKey(personalization.region)) {
-      nextSeeds.addAll(regionalSeeds[personalization.region]!);
-    }
-
-    // Filter out based on dietary/prohibitions (simplified)
-    final filteredSeeds = nextSeeds.where((seed) {
-      final name = seed.$1.toLowerCase();
-      if (personalization.dietaryPreferences.contains('Vegan') &&
-          seed.$3 == 'Protein' &&
-          (name.contains('egg') || name.contains('meat'))) {
-        return false;
-      }
-      if (personalization.dietaryPreferences.contains('Vegan') &&
-          seed.$3 == 'Dairy') {
-        return false;
-      }
-      for (final prohibition in personalization.foodProhibitions) {
-        if (name.contains(prohibition.toLowerCase())) return false;
-      }
-      return true;
-    }).toList();
-
-    final seedItems = <ShoppingListItem>[];
-    for (var i = 0; i < filteredSeeds.length; i++) {
-      final seed = filteredSeeds[i];
-      final parsed = IntegratedIngredient.parseQuantity(seed.$2);
-      seedItems.add(
+    final recommendedItems = <ShoppingListItem>[];
+    for (var i = 0; i < recommendations.length; i++) {
+      final recommendation = recommendations[i];
+      final parsed = IntegratedIngredient.parseQuantity(
+        recommendation.quantity,
+      );
+      recommendedItems.add(
         ShoppingListItem(
           id: '${now + i}',
-          name: seed.$1,
-          quantity: seed.$2,
+          name: recommendation.name,
+          quantity: recommendation.quantity,
           quantityValue: parsed.quantity,
           quantityUnit: parsed.unit,
           quantityIntent: _quantityIntentFor(parsed.quantity, parsed.unit),
-          category: seed.$3,
+          category: recommendation.category,
+          storageType: recommendation.storageType,
           isChecked: false,
           pantrySynced: false,
           createdAt: now + i,
+          warning: 'shopping_recommendation:${recommendation.reason}',
+          ingredientId: recommendation.ingredientId,
         ),
       );
     }
 
-    await _seedShoppingItemsIfEmpty(seedItems);
+    await _seedShoppingItemsIfEmpty(recommendedItems);
+  }
+
+  Future<bool> _needsMappingFor(
+    String name, {
+    required String? resolvedIngredientId,
+  }) async {
+    final cleanSlug = PantryIngredientIds.localFromDisplayName(name);
+    final doc = await FirebaseFirestore.instance
+        .collection('ingredients')
+        .doc(cleanSlug)
+        .get();
+    if (doc.exists) return false;
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('ingredients')
+        .where('aliases', arrayContains: name.toLowerCase().trim())
+        .limit(1)
+        .get();
+    if (snapshot.docs.isNotEmpty) return false;
+    return resolvedIngredientId == null;
   }
 
   String? _personalizationWarning(
@@ -1005,6 +1709,24 @@ class ShoppingListController {
       }
     }
     return null;
+  }
+
+  String? _receiptReviewWarning(ReceiptItem item, ReceiptData data) {
+    final reasons = <String>{...item.reviewReasons, ...data.validationWarnings};
+    if (!item.needsReview && reasons.isEmpty) return null;
+
+    final reasonText = reasons.isEmpty ? 'low_confidence' : reasons.join(', ');
+    return 'Review receipt item: $reasonText';
+  }
+
+  String? _combineWarnings(Iterable<String?> warnings) {
+    final cleaned = warnings
+        .whereType<String>()
+        .map((warning) => warning.trim())
+        .where((warning) => warning.isNotEmpty)
+        .toList(growable: false);
+    if (cleaned.isEmpty) return null;
+    return cleaned.join(' | ');
   }
 
   Future<List<ShoppingListItem>> _currentItems() async {
@@ -1296,6 +2018,63 @@ class ShoppingListController {
       });
     } catch (e) {
       if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      if (_isConflictError(e)) {
+        throw const ShoppingListConflictException();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _deleteExistingItems(Iterable<String> ids) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    final itemIds = _uniqueNonEmptyIds(ids);
+    if (itemIds.isEmpty) return;
+
+    try {
+      final householdId = await _resolveHouseholdId(user);
+      final db = FirebaseFirestore.instance;
+      final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemsRef = listRef.collection('items');
+
+      for (final idChunk in _chunks(itemIds, 450)) {
+        final snapshots = await Future.wait(
+          idChunk.map((id) => itemsRef.doc(id).get()),
+        );
+        final existingItems = <ShoppingListItem>[];
+        final existingRefs = <DocumentReference<Map<String, dynamic>>>[];
+
+        for (final snapshot in snapshots) {
+          final data = snapshot.data();
+          if (!snapshot.exists || data == null) continue;
+          existingItems.add(ShoppingListItem.fromMap(data));
+          existingRefs.add(snapshot.reference);
+        }
+
+        if (existingRefs.isEmpty) continue;
+
+        final delta = shoppingDeleteSummaryDeltaForItems(existingItems);
+        final batch = db.batch();
+        for (final ref in existingRefs) {
+          batch.delete(ref);
+        }
+        batch.set(
+          listRef,
+          _shoppingListSummaryDelta(
+            householdId: householdId,
+            userId: user.id,
+            itemCountDelta: delta.itemCountDelta,
+            checkedCountDelta: delta.checkedCountDelta,
+          ),
+          SetOptions(merge: true),
+        );
+        await batch.commit();
+      }
+    } catch (e) {
+      if (kDebugMode) print('[ShoppingListController] Batch delete error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }

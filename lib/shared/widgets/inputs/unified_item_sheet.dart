@@ -31,6 +31,7 @@ class UnifiedItemData {
     this.district,
     this.subdistrict,
     this.isRemove = false,
+    this.sourceId,
   });
 
   final String name;
@@ -48,6 +49,7 @@ class UnifiedItemData {
   final String? district;
   final String? subdistrict;
   final bool isRemove;
+  final String? sourceId;
 }
 
 class UnifiedItemSheet extends ConsumerStatefulWidget {
@@ -269,7 +271,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         city: city.isNotEmpty ? city : null,
         district: district.isNotEmpty ? district : null,
         subdistrict: subdistrict.isNotEmpty ? subdistrict : null,
-        isRemove: _showSmart ? UnitConverter.parseSmart(_smartController.text).isRemove : false,
+        isRemove: _showSmart
+            ? UnitConverter.parseSmart(_smartController.text).isRemove
+            : false,
       ),
     );
   }

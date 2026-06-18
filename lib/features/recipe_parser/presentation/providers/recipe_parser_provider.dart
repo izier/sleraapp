@@ -12,9 +12,11 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/recipe_price_estimator_service.dart';
+import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
@@ -394,17 +396,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         FirebaseFirestore.instance
             .collection('parsed_cache')
             .doc(inputHash)
-            .set(
-              model.toMap(includeSearchIndex: false)
-                ..remove('createdAt')
-                ..remove('authorId')
-                ..remove('id')
-                ..remove('visibility'),
-            )
+            .set(parsedRecipeCachePayload(model))
             .catchError((e) {
-              if (kDebugMode) {
-                print('PARSER: Cache write failed (silently): $e');
-              }
+              Logger.error('Parser cache write failed', e, null, {
+                'sourceUrl': sourceUrl,
+                'cacheHashPrefix': inputHash.substring(0, 8),
+              });
             }),
       );
     } catch (e) {
@@ -554,7 +551,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
     required RecipeModel recipe,
     required String userId,
   }) async {
-    AiCreditSpend? creditSpend;
     try {
       final user = ref.read(authStateProvider).value;
       if (user == null) return const [];
@@ -562,11 +558,44 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       final personalization =
           ref.read(personalizationProvider).asData?.value ??
           UserPersonalization.empty();
-      final region = personalization.region.trim();
-      final currency = personalization.currency.trim().isNotEmpty
-          ? personalization.currency.trim()
-          : 'IDR';
-      if (region.isEmpty || recipe.ingredients.isEmpty) return const [];
+      final targets = parsedRecipePriceTargets(
+        recipe: recipe,
+        personalization: personalization,
+      );
+      if (targets.isEmpty || recipe.ingredients.isEmpty) return const [];
+      final allEstimates = <GeneratedIngredientPriceEstimate>[];
+
+      for (final target in targets) {
+        final targetEstimates = await _estimateNationalPricesForTarget(
+          recipe: recipe,
+          userId: userId,
+          user: user,
+          region: target.region,
+          currency: target.currency,
+        );
+        allEstimates.addAll(targetEstimates);
+      }
+
+      return allEstimates;
+    } catch (e) {
+      if (kDebugMode) {
+        print('PARSER: National price estimate enrichment failed: $e');
+      }
+      return const [];
+    }
+  }
+
+  Future<List<GeneratedIngredientPriceEstimate>>
+  _estimateNationalPricesForTarget({
+    required RecipeModel recipe,
+    required String userId,
+    required AppUser user,
+    required String region,
+    required String currency,
+  }) async {
+    AiCreditSpend? creditSpend;
+    try {
+      if (region.isEmpty || currency.isEmpty) return const [];
 
       final requests = recipe.ingredients
           .where((ingredient) => ingredient.name.trim().isNotEmpty)
@@ -1115,6 +1144,85 @@ class _ParsedRecipePriceRequest {
   final Ingredient ingredient;
   final String ingredientId;
   final IngredientPriceRequest request;
+}
+
+class ParsedRecipePriceTarget {
+  const ParsedRecipePriceTarget({required this.region, required this.currency});
+
+  final String region;
+  final String currency;
+}
+
+Map<String, dynamic> parsedRecipeCachePayload(RecipeModel recipe) {
+  final payload = recipe.toMap(includeSearchIndex: false);
+  const allowedKeys = {
+    'title',
+    'description',
+    'ingredients',
+    'steps',
+    'servings',
+    'sourceType',
+    'sourceUrl',
+    'sourceAuthor',
+    'originalLanguage',
+    'tags',
+    'imageUrls',
+    'videoUrl',
+    'mainImageUrl',
+    'thumbnailUrl',
+    'notes',
+    'portionSize',
+    'hardware',
+    'originRegion',
+    'translations',
+    'variations',
+  };
+  payload.removeWhere((key, _) => !allowedKeys.contains(key));
+  return payload;
+}
+
+List<ParsedRecipePriceTarget> parsedRecipePriceTargets({
+  required RecipeModel recipe,
+  required UserPersonalization personalization,
+}) {
+  final targets = <ParsedRecipePriceTarget>[];
+  final seen = <String>{};
+
+  void addTarget(String? region, String? currency) {
+    final resolvedRegion = region?.trim() ?? '';
+    if (resolvedRegion.isEmpty) return;
+    final resolvedCurrency = currency?.trim().isNotEmpty == true
+        ? currency!.trim().toUpperCase()
+        : _currencyForRegion(resolvedRegion);
+    if (resolvedCurrency.isEmpty) return;
+    final key = '${resolvedRegion.toLowerCase()}|$resolvedCurrency';
+    if (!seen.add(key)) return;
+    targets.add(
+      ParsedRecipePriceTarget(
+        region: resolvedRegion,
+        currency: resolvedCurrency,
+      ),
+    );
+  }
+
+  addTarget(personalization.region, personalization.currency);
+  addTarget(recipe.originRegion, null);
+
+  return targets;
+}
+
+String _currencyForRegion(String region) {
+  final normalized = region.trim().toLowerCase();
+  if (normalized.contains('indonesia')) return 'IDR';
+  if (normalized == 'usa' || normalized.contains('united states')) return 'USD';
+  if (normalized == 'uk' || normalized.contains('united kingdom')) return 'GBP';
+  if (normalized.contains('europe')) return 'EUR';
+  if (normalized.contains('australia')) return 'AUD';
+  if (normalized.contains('japan')) return 'JPY';
+  if (normalized.contains('korea')) return 'KRW';
+  if (normalized.contains('mexico')) return 'MXN';
+  if (normalized.contains('india')) return 'INR';
+  return 'USD';
 }
 
 _ParsedRecipePriceRequest? _matchParsedRecipePriceRequest(

@@ -83,6 +83,21 @@ describe('H5 Firestore data contract mismatch rules', function () {
     await assertSucceeds(batch.commit());
   });
 
+  it('only allows public profile tier badges that match the private user tier', async () => {
+    await seed('users/alice', privateUser({subscriptionTier: 'plus'}));
+
+    const aliceDb = authed('alice');
+    await assertSucceeds(setDoc(
+      doc(aliceDb, 'users_public/alice'),
+      publicProfile({subscriptionTier: 'plus'}),
+    ));
+
+    await assertFails(setDoc(
+      doc(aliceDb, 'users_public/alice'),
+      publicProfile({subscriptionTier: 'pro'}),
+    ));
+  });
+
   it('rejects chat replies to messages outside the room contract', async () => {
     await seed('chat_rooms/room_1', chatRoom());
 
@@ -167,6 +182,31 @@ describe('H5 Firestore data contract mismatch rules', function () {
         doc(aliceDb, 'users/bob/recipe_imports/job_2'),
         recipeImportJob({id: 'job_2', userId: 'bob'}),
       ),
+    );
+  });
+
+  it('allows sanitized parser cache creates and rejects relationship metadata', async () => {
+    const aliceDb = authed('alice');
+    const cacheHash = 'a'.repeat(64);
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb, `parsed_cache/${cacheHash}`), parsedRecipeSnapshot({
+        sourceType: 'imported',
+      })),
+    );
+
+    await assertFails(
+      updateDoc(doc(aliceDb, `parsed_cache/${cacheHash}`), {
+        title: 'Updated title',
+      }),
+    );
+
+    await assertFails(
+      setDoc(doc(aliceDb, `parsed_cache/${'b'.repeat(64)}`), parsedRecipeSnapshot({
+        sourceType: 'imported',
+        parentRecipeId: 'parent_1',
+        variationKind: 'custom',
+      })),
     );
   });
 
@@ -463,6 +503,15 @@ function privateUser(overrides = {}) {
     lastQuotaReset: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
     subscriptionTier: 'free',
     currentHouseholdId: 'private_alice',
+    ...overrides,
+  };
+}
+
+function publicProfile(overrides = {}) {
+  return {
+    username: 'alice',
+    displayName: 'Alice',
+    updatedAt: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
     ...overrides,
   };
 }

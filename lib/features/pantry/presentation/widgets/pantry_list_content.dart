@@ -39,6 +39,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     super.key,
     this.topSpacerHeight = 0,
     this.showInlineActions = false,
+    this.primary,
   });
 
   /// Extra space above the form (e.g. for a transparent app bar overlay).
@@ -46,6 +47,10 @@ class PantryListContent extends ConsumerStatefulWidget {
 
   /// When true, shows scan + add icons above the smart field (for embedded tabs).
   final bool showInlineActions;
+
+  /// Overrides whether the internal lists attach to the route's primary scroll
+  /// controller. Useful when multiple pantry/shopping lists share one screen.
+  final bool? primary;
 
   @override
   ConsumerState<PantryListContent> createState() => _PantryListContentState();
@@ -302,6 +307,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   final _pantryController = TextEditingController();
   final _searchController = TextEditingController();
   var _isParsingInline = false;
+  var _isDeletingSelected = false;
   String _searchQuery = '';
   String _groupBy = 'Category'; // 'Category', 'Storage', 'Status'
 
@@ -325,7 +331,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
   Future<void> _deleteSelected() async {
     final selected = ref.read(selectedPantryItemIdsProvider);
-    if (selected.isEmpty) return;
+    if (selected.isEmpty || _isDeletingSelected) return;
 
     final t = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
@@ -350,19 +356,26 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       final user = ref.read(authStateProvider).value;
       if (user != null) {
         final repo = ref.read(pantryRepositoryProvider);
+        final selectedSnapshot = Set<String>.from(selected);
+        setState(() => _isDeletingSelected = true);
+        ref.read(selectedPantryItemIdsProvider.notifier).state = {};
         try {
           final householdId = await resolvePantryHouseholdId(user);
-          for (final id in selected) {
-            await repo.deleteLine(householdId: householdId, lineId: id);
-          }
+          await repo.deleteLines(
+            householdId: householdId,
+            lineIds: selectedSnapshot,
+          );
         } catch (e) {
           if (mounted) {
+            ref.read(selectedPantryItemIdsProvider.notifier).state =
+                selectedSnapshot;
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(SnackBar(content: Text(e.toString())));
           }
+        } finally {
+          if (mounted) setState(() => _isDeletingSelected = false);
         }
-        ref.read(selectedPantryItemIdsProvider.notifier).state = {};
       }
     }
   }
@@ -437,6 +450,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   .toList();
 
         return ListView(
+          primary: widget.primary,
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             SizedBox(height: widget.topSpacerHeight),
@@ -472,10 +486,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 const SizedBox(width: AppSpacing.sm),
                 if (isSelectionMode) ...[
                   TextButton(
-                    onPressed: () {
-                      ref.read(selectedPantryItemIdsProvider.notifier).state =
-                          {};
-                    },
+                    onPressed: _isDeletingSelected
+                        ? null
+                        : () {
+                            ref
+                                    .read(
+                                      selectedPantryItemIdsProvider.notifier,
+                                    )
+                                    .state =
+                                {};
+                          },
                     child: Text(t.cancel),
                   ),
                   IconButton(
@@ -483,7 +503,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       CupertinoIcons.trash,
                       color: AppColors.error,
                     ),
-                    onPressed: _deleteSelected,
+                    onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
                 ] else
                   PopupMenuButton<String>(
@@ -776,6 +796,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         );
       },
       loading: () => ListView(
+        primary: widget.primary,
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           SizedBox(height: widget.topSpacerHeight + AppSpacing.xl),
@@ -783,6 +804,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         ],
       ),
       error: (e, _) => ListView(
+        primary: widget.primary,
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           SizedBox(height: widget.topSpacerHeight),
@@ -912,9 +934,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       for (final data in validItems) {
         if (data.isRemove) {
           final nameLower = data.name.toLowerCase().trim();
-          final matching = currentLines.where((line) => line.displayName.toLowerCase().trim() == nameLower).toList();
+          final matching = currentLines
+              .where(
+                (line) => line.displayName.toLowerCase().trim() == nameLower,
+              )
+              .toList();
           for (final line in matching) {
-            await repository.deleteLine(householdId: householdId, lineId: line.id);
+            await repository.deleteLine(
+              householdId: householdId,
+              lineId: line.id,
+            );
           }
         } else {
           await repository.appendSmartParseAdd(
