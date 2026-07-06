@@ -1,4 +1,4 @@
-package id.co.bumbu
+package app.slera
 
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
@@ -7,7 +7,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
-    private val channelName = "bumbu/cooking_voice_guide"
+    private val channelName = "slera/cooking_voice_guide"
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: Map<String, Any?>? = null
@@ -80,7 +80,7 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
         tts?.language = locale
         tts?.setSpeechRate(speechRate.coerceIn(0.6f, 1.4f))
         val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(text, queueMode, null, "bumbu_cooking_voice")
+        tts?.speak(text, queueMode, null, "slera_cooking_voice")
     }
 
     override fun onDestroy() {
