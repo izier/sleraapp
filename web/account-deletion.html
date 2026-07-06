@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="How to delete your Slera account and associated app data.">
+  <title>Slera Account Deletion</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f5ef;
+      --surface: #ffffff;
+      --text: #211f1b;
+      --muted: #6a645b;
+      --line: #ddd6ca;
+      --accent: #2d6a4f;
+      --accent-soft: #e1eee7;
+      --danger: #a33a2b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+    }
+
+    main {
+      width: min(920px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 40px 0 56px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    header img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+
+    h1,
+    h2 {
+      line-height: 1.2;
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin-top: 32px;
+      font-size: 1.35rem;
+    }
+
+    p {
+      margin: 12px 0 0;
+      color: var(--muted);
+    }
+
+    a {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    ol,
+    ul {
+      margin: 14px 0 0;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin: 8px 0;
+    }
+
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .intro {
+      margin-top: 32px;
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .notice {
+      margin-top: 24px;
+      padding: 16px 18px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+    }
+
+    .danger {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/Icon-192.png" alt="Slera app icon">
+      <div>
+        <div class="brand">Slera</div>
+        <div class="meta">Account and data deletion</div>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>Delete your Slera account</h1>
+      <p>
+        Slera lets signed-in users delete their account directly in the app. Deleting your account permanently removes your Slera profile and private app data associated with that account.
+      </p>
+      <p class="meta">Last updated: July 7, 2026</p>
+    </section>
+
+    <h2>Delete your account in the app</h2>
+    <ol>
+      <li>Open the Slera app and sign in to the account you want to delete.</li>
+      <li>Go to <strong>Profile</strong>, then open <strong>Account</strong>.</li>
+      <li>Tap <strong>Delete Account</strong>.</li>
+      <li>Confirm the deletion prompt.</li>
+    </ol>
+    <p>
+      For security, Firebase Authentication may ask you to sign in again before deletion if your current session is no longer recent.
+    </p>
+
+    <h2>Request deletion by email</h2>
+    <p>
+      If you cannot access the app, email <a href="mailto:support@slera.app">support@slera.app</a> from the email address linked to your Slera account. Include the subject line <strong>Slera account deletion request</strong>. We may ask for limited information to verify account ownership before processing the request.
+    </p>
+
+    <h2>Data deleted</h2>
+    <ul>
+      <li>Firebase Authentication account credentials for Slera.</li>
+      <li>Private profile records, public profile records, preferences, and username reservation.</li>
+      <li>User-created recipes and related recipe media where controlled by Slera.</li>
+      <li>Private household, pantry, pantry event, shopping list, and legacy kitchen records associated with the account.</li>
+      <li>Cooking history, shopping history, activities, notifications, follows, and related social records tied to the account.</li>
+      <li>Profile avatar media stored by Slera, when present.</li>
+    </ul>
+
+    <h2>Data that may be retained</h2>
+    <p>
+      Some records may be retained only when needed for legal, security, fraud prevention, abuse prevention, tax, accounting, or service integrity purposes. Public content or interactions that other users have already accessed may be removed, anonymized, or retained in limited form where required to keep the service reliable and safe.
+    </p>
+    <p>
+      Backup copies and logs may take additional time to expire from our systems according to routine retention schedules.
+    </p>
+
+    <div class="notice">
+      <strong class="danger">Important:</strong> Account deletion is permanent. Deleted accounts and private Slera data cannot be restored.
+    </div>
+
+    <footer>
+      Developer: Faiz Irfanudin<br>
+      Contact: <a href="mailto:support@slera.app">support@slera.app</a>
+    </footer>
+  </main>
+</body>
+</html>
