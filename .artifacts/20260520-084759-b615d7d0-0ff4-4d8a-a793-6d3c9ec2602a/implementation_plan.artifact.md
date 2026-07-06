@@ -11,34 +11,34 @@ This updated plan incorporates detailed user feedback on UI bugs, feature gaps, 
 
 ### 1. Stability & Bug Fixes
 
-#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
+#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
 - **Auto-close sheets**: Add `Navigator.pop(context)` in `_showEditMenu` (delete action) and `_showManualEditSheet` (after update).
 - **Fix Black Screen**: Ensure all `context.mounted` checks are present and prevent double-popping of the navigator.
 
-#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
+#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
 - **Auto-close sheets**: Add `Navigator.pop(context)` in `_showOptions` (delete/toggle action) and `_showManualEditSheet`.
 - **Fix Black Screen**: Add mounting checks and ensure correct navigator usage.
 
 ### 2. UI & Design Polish
 
-#### [cooking_mode_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/pages/cooking_mode_page.dart)
+#### [cooking_mode_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/cooking/presentation/pages/cooking_mode_page.dart)
 - **Alarm Contrast**: Fix "red on red" issue. Use `Colors.white` or a very high-contrast on-error color for text and icons when `isAlarmActive` is true.
 - **Timer Visibility**: Ensure the timer text in `timer_widget.dart` is readable during alarm.
 
-#### [cooking_pip_overlay.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/widgets/cooking_pip_overlay.dart)
+#### [cooking_pip_overlay.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/cooking/presentation/widgets/cooking_pip_overlay.dart)
 - **Performance**: Move PiP with finger position instantly by using a more direct update mechanism and removing accumulation lag.
 
-#### [app_bottom_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/modals/app_bottom_sheet.dart)
+#### [app_bottom_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/shared/widgets/modals/app_bottom_sheet.dart)
 - **Contrast Audit**: Force `backgroundColor` to `theme.colorScheme.surface` and ensure text/icons use `theme.colorScheme.onSurface` for maximum visibility across all features.
 
 ### 3. Settings & Persistence
 
-#### [app_settings_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/providers/app_settings_provider.dart)
+#### [app_settings_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/shared/providers/app_settings_provider.dart)
 - **Persistence**: Refactor to use `Notifier` and persist `ThemeMode` and `Locale` to Hive storage so they survive app restarts.
 
 ### 4. Notifications
 
-#### [notification_service.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/services/firebase/notification_service.dart)
+#### [notification_service.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/services/firebase/notification_service.dart)
 - **Icon Config**: Update `AndroidInitializationSettings` to use `'notification_icon'`.
 - **Navigation**: Fully implement `onDidReceiveNotificationResponse` to handle taps and route to specific pages (Recipe, Chat, Pantry).
 

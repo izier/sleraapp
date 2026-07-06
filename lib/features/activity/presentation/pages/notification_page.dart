@@ -1,10 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/user_notification.dart';
@@ -24,10 +25,13 @@ class NotificationPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final notificationsAsync = ref.watch(notificationsProvider);
     final width = MediaQuery.sizeOf(context).width;
-    final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(width);
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
 
     return Scaffold(
       body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         slivers: [
           SliverAppBar.medium(
             title: Text(t.notifications),
@@ -255,16 +259,36 @@ class _NotificationTile extends ConsumerWidget {
               ),
             ],
           ),
-          trailing: !notification.isRead
-              ? Container(
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!notification.isRead) ...[
+                Container(
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
-                )
-              : null,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  CupertinoIcons.trash,
+                  color: theme.colorScheme.error,
+                  size: 20,
+                ),
+                onPressed: () {
+                  ref
+                      .read(notificationControllerProvider)
+                      .deleteNotification(notification.id);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -308,7 +332,7 @@ class _NotificationTile extends ConsumerWidget {
         break;
       case NotificationType.cooking:
         iconData = CupertinoIcons.flame;
-        color = Colors.orange;
+        color = AppColors.secondary;
         break;
       case NotificationType.chat:
         iconData = CupertinoIcons.chat_bubble;
@@ -342,7 +366,7 @@ class _NotificationContentWidth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = BumbuBreakpoints.contentMaxWidthForWidth(width);
+    final maxWidth = SleraBreakpoints.contentMaxWidthForWidth(width);
     if (maxWidth.isInfinite) return child;
 
     return Align(

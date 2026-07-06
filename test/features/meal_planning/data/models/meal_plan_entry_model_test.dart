@@ -1,4 +1,4 @@
-import 'package:bumbu/features/meal_planning/data/models/meal_plan_entry_model.dart';
+import 'package:slera/features/meal_planning/data/models/meal_plan_entry_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 

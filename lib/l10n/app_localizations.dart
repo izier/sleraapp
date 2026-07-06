@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu'**
+  /// **'Slera'**
   String get appName;
 
   /// No description provided for @motto.
@@ -1325,7 +1325,7 @@ abstract class AppLocalizations {
   /// No description provided for @claimUsernameTitle.
   ///
   /// In en, this message translates to:
-  /// **'Choose your Bumbu username'**
+  /// **'Choose your Slera username'**
   String get claimUsernameTitle;
 
   /// No description provided for @claimUsernameSubtitle.
@@ -1595,7 +1595,7 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Build your list from recipe ingredients, add items manually, or let Bumbu suggest what this kitchen may need next.'**
+  /// **'Build your list from recipe ingredients, add items manually, or let Slera suggest what this kitchen may need next.'**
   String get shoppingEmptyMessage;
 
   /// No description provided for @shoppingAddEssentials.
@@ -1883,7 +1883,7 @@ abstract class AppLocalizations {
   /// No description provided for @pantryEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Add ingredients you keep at home so Bumbu can track what is ready, what might be low, and what belongs on your shopping list.'**
+  /// **'Add ingredients you keep at home so Slera can track what is ready, what might be low, and what belongs on your shopping list.'**
   String get pantryEmptyMessage;
 
   /// No description provided for @pantryEmptyInStock.
@@ -1997,7 +1997,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceGuideEnabledSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Let BUMBU speak during hands-free cooking.'**
+  /// **'Let SLERA speak during hands-free cooking.'**
   String get voiceGuideEnabledSubtitle;
 
   /// No description provided for @voiceAutoReadNextStep.
@@ -2273,7 +2273,7 @@ abstract class AppLocalizations {
   /// No description provided for @inStock.
   ///
   /// In en, this message translates to:
-  /// **'In stock'**
+  /// **'In Stock'**
   String get inStock;
 
   /// No description provided for @ingredientNote.
@@ -2555,7 +2555,7 @@ abstract class AppLocalizations {
   /// No description provided for @noPlansYetMessage.
   ///
   /// In en, this message translates to:
-  /// **'Plan recipes you want to cook soon and Bumbu will keep them organized by active cooking, ASAP, and planned meals.'**
+  /// **'Plan recipes you want to cook soon and Slera will keep them organized by active cooking, ASAP, and planned meals.'**
   String get noPlansYetMessage;
 
   /// No description provided for @noHistoryYet.
@@ -2996,7 +2996,7 @@ abstract class AppLocalizations {
   /// No description provided for @personalizationTitleOnboarding.
   ///
   /// In en, this message translates to:
-  /// **'Make BUMBU yours'**
+  /// **'Make SLERA yours'**
   String get personalizationTitleOnboarding;
 
   /// No description provided for @personalizationSkip.
@@ -3008,7 +3008,7 @@ abstract class AppLocalizations {
   /// No description provided for @personalizationIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tell BUMBU what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.'**
+  /// **'Tell SLERA what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.'**
   String get personalizationIntro;
 
   /// No description provided for @personalizationEatingStyle.
@@ -3128,7 +3128,7 @@ abstract class AppLocalizations {
   /// No description provided for @quantityDisplayTitle.
   ///
   /// In en, this message translates to:
-  /// **'How should BUMBU show quantities?'**
+  /// **'How should SLERA show quantities?'**
   String get quantityDisplayTitle;
 
   /// No description provided for @quantityDisplaySubtitle.
@@ -3218,7 +3218,7 @@ abstract class AppLocalizations {
   /// No description provided for @householdSizeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu uses this to auto-scale recipe portions.'**
+  /// **'Slera uses this to auto-scale recipe portions.'**
   String get householdSizeSubtitle;
 
   /// No description provided for @personSingular.
@@ -3278,7 +3278,7 @@ abstract class AppLocalizations {
   /// No description provided for @restrictionsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'What should Bumbu never show you?'**
+  /// **'What should Slera never show you?'**
   String get restrictionsSubtitle;
 
   /// No description provided for @prohibitions.
@@ -3290,7 +3290,7 @@ abstract class AppLocalizations {
   /// No description provided for @prohibitionsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Which ingredients should Bumbu avoid for you?'**
+  /// **'Which ingredients should Slera avoid for you?'**
   String get prohibitionsSubtitle;
 
   /// No description provided for @allergies.
@@ -3302,7 +3302,7 @@ abstract class AppLocalizations {
   /// No description provided for @allergiesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Which allergies should Bumbu watch for?'**
+  /// **'Which allergies should Slera watch for?'**
   String get allergiesSubtitle;
 
   /// No description provided for @prohibitionCustomHint.
@@ -3350,7 +3350,7 @@ abstract class AppLocalizations {
   /// No description provided for @primaryGoalsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'What do you want Bumbu to help with most?'**
+  /// **'What do you want Slera to help with most?'**
   String get primaryGoalsSubtitle;
 
   /// No description provided for @cuisineCustomHint.
@@ -3416,7 +3416,7 @@ abstract class AppLocalizations {
   /// No description provided for @authRegisterSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your Bumbu profile and start cooking with AI.'**
+  /// **'Create your Slera profile and start cooking with AI.'**
   String get authRegisterSubtitle;
 
   /// No description provided for @planOptionsTitle.
@@ -3488,13 +3488,13 @@ abstract class AppLocalizations {
   /// No description provided for @importToCommunity.
   ///
   /// In en, this message translates to:
-  /// **'Import to Bumbu Community'**
+  /// **'Import to Slera Community'**
   String get importToCommunity;
 
   /// Error message when no recipe evidence is found at a URL
   ///
   /// In en, this message translates to:
-  /// **'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.'**
+  /// **'Slera could not read enough recipe evidence from this URL. Try another recipe link.'**
   String get errorRecipeEvidenceMissing;
 
   /// Error message when a link cannot be parsed
@@ -3542,19 +3542,19 @@ abstract class AppLocalizations {
   /// No description provided for @recipeImportHint.
   ///
   /// In en, this message translates to:
-  /// **'BUMBU checks existing source links first, then parses supported recipe pages in the background.'**
+  /// **'SLERA checks existing source links first, then parses supported recipe pages in the background.'**
   String get recipeImportHint;
 
   /// No description provided for @checkingExistingRecipe.
   ///
   /// In en, this message translates to:
-  /// **'Checking whether this recipe is already in BUMBU...'**
+  /// **'Checking whether this recipe is already in SLERA...'**
   String get checkingExistingRecipe;
 
   /// No description provided for @parsingInBackground.
   ///
   /// In en, this message translates to:
-  /// **'Parsing in the background. You can minimize this and keep using BUMBU.'**
+  /// **'Parsing in the background. You can minimize this and keep using SLERA.'**
   String get parsingInBackground;
 
   /// No description provided for @existingRecipeFound.
@@ -4653,11 +4653,11 @@ abstract class AppLocalizations {
   /// **'{count} selected'**
   String chatSelected(Object count);
 
-  /// No description provided for @chatShareToBumbu.
+  /// No description provided for @chatShareToSlera.
   ///
   /// In en, this message translates to:
-  /// **'Share to Bumbu Chat'**
-  String get chatShareToBumbu;
+  /// **'Share to Slera Chat'**
+  String get chatShareToSlera;
 
   /// No description provided for @chatShareToOther.
   ///
@@ -5256,6 +5256,96 @@ abstract class AppLocalizations {
   /// **'{count} grocery items added from receipt.'**
   String receiptItemsAdded(Object count);
 
+  /// No description provided for @quickPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Plan'**
+  String get quickPlan;
+
+  /// No description provided for @scheduleMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule Meal'**
+  String get scheduleMeal;
+
+  /// No description provided for @mealTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal Time'**
+  String get mealTime;
+
+  /// No description provided for @planLeftovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan Leftovers'**
+  String get planLeftovers;
+
+  /// No description provided for @leftoverServingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Leftover Servings'**
+  String get leftoverServingsLabel;
+
+  /// No description provided for @savePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Plan'**
+  String get savePlan;
+
+  /// No description provided for @notificationPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Preferences'**
+  String get notificationPreferences;
+
+  /// No description provided for @notificationRecommendations.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe Recommendations'**
+  String get notificationRecommendations;
+
+  /// No description provided for @notificationRecommendationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get suggestions and personalized recipe recommendations.'**
+  String get notificationRecommendationsSubtitle;
+
+  /// No description provided for @notificationPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry Reminders'**
+  String get notificationPantry;
+
+  /// No description provided for @notificationPantrySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get alerted when ingredients in your pantry are expiring soon.'**
+  String get notificationPantrySubtitle;
+
+  /// No description provided for @notificationSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Social Updates'**
+  String get notificationSocial;
+
+  /// No description provided for @notificationSocialSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified about comments, likes, and follows.'**
+  String get notificationSocialSubtitle;
+
+  /// No description provided for @notificationTimers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking Timers'**
+  String get notificationTimers;
+
+  /// No description provided for @notificationTimersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get alerts when cooking steps or timers are finished.'**
+  String get notificationTimersSubtitle;
+
   /// No description provided for @receiptNoItemsFound.
   ///
   /// In en, this message translates to:
@@ -5295,13 +5385,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditConfirmSummary.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu checks saved results first. If AI is needed for {action}, this uses {cost} credit.'**
+  /// **'Slera checks saved results first. If AI is needed for {action}, this uses {cost} credit.'**
   String aiCreditConfirmSummary(Object action, Object cost);
 
   /// No description provided for @aiCreditConfirmTrustTitle.
   ///
   /// In en, this message translates to:
-  /// **'Before Bumbu spends'**
+  /// **'Before Slera spends'**
   String get aiCreditConfirmTrustTitle;
 
   /// No description provided for @aiCreditConfirmCacheNote.
@@ -5361,7 +5451,7 @@ abstract class AppLocalizations {
   /// No description provided for @resolveMappingMessage.
   ///
   /// In en, this message translates to:
-  /// **'Help Bumbu identify this brand item. Map \"{name}\" to a generic ingredient to register it globally and submit points for review.'**
+  /// **'Help Slera identify this brand item. Map \"{name}\" to a generic ingredient to register it globally and submit points for review.'**
   String resolveMappingMessage(Object name);
 
   /// No description provided for @resolveMappingSuccess.
@@ -5672,7 +5762,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraPermissionExplanation.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.'**
+  /// **'Slera uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.'**
   String get cameraPermissionExplanation;
 
   /// No description provided for @openSettings.
@@ -5783,6 +5873,30 @@ abstract class AppLocalizations {
   /// **'User blocked.'**
   String get userBlocked;
 
+  /// No description provided for @unblockUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock User'**
+  String get unblockUser;
+
+  /// No description provided for @userUnblocked.
+  ///
+  /// In en, this message translates to:
+  /// **'User unblocked.'**
+  String get userUnblocked;
+
+  /// No description provided for @reportRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Recipe'**
+  String get reportRecipe;
+
+  /// No description provided for @reportUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Report User'**
+  String get reportUser;
+
   /// No description provided for @deleteComment.
   ///
   /// In en, this message translates to:
@@ -5882,7 +5996,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCreditResetUtcNote.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu follows the backend UTC reset window; the time above is shown in your local time.'**
+  /// **'Slera follows the backend UTC reset window; the time above is shown in your local time.'**
   String get aiCreditResetUtcNote;
 
   /// No description provided for @aiCreditPooled.
@@ -5930,7 +6044,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewardsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bumbu Points'**
+  /// **'Slera Points'**
   String get rewardsTitle;
 
   /// No description provided for @rewardsSubtitle.
@@ -6196,6 +6310,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back Step'**
   String get landingCookPrevCommand;
+
+  /// No description provided for @landingMockScraperPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Scraper Preview'**
+  String get landingMockScraperPreview;
+
+  /// No description provided for @landingMockCabinetInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabinet Inventory'**
+  String get landingMockCabinetInventory;
+
+  /// No description provided for @landingMockAiEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'AI National Estimate: {amount}'**
+  String landingMockAiEstimate(String amount);
+
+  /// No description provided for @landingMockPurchasedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{progress} purchased'**
+  String landingMockPurchasedCount(String progress);
+
+  /// No description provided for @landingCookStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 1: Prep ingredients (chop garlic, soft-boil eggs).'**
+  String get landingCookStep1;
+
+  /// No description provided for @landingCookStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 3: Simmer ramen broth with spices and garlic.'**
+  String get landingCookStep3;
+
+  /// No description provided for @landingCookStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 4: Serve ramen topped with egg and spring onion.'**
+  String get landingCookStep4;
+
+  /// No description provided for @kitchenGlance.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen Glance'**
+  String get kitchenGlance;
+
+  /// No description provided for @toBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'To Buy'**
+  String get toBuy;
+
+  /// No description provided for @yourCookingPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Cooking Plan'**
+  String get yourCookingPlan;
+
+  /// No description provided for @foodReels.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera Bites'**
+  String get foodReels;
+
+  /// No description provided for @recommendedRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended Recipes'**
+  String get recommendedRecipes;
+
+  /// No description provided for @seeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'See More'**
+  String get seeMore;
+
+  /// No description provided for @addMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add More'**
+  String get addMore;
+
+  /// No description provided for @cookNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook Now'**
+  String get cookNow;
+
+  /// No description provided for @recipeOfTheMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe of the Month'**
+  String get recipeOfTheMonth;
+
+  /// No description provided for @noMealsPlannedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No meals planned for today.'**
+  String get noMealsPlannedToday;
+
+  /// No description provided for @noIngredientsInPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry is empty.'**
+  String get noIngredientsInPantry;
+
+  /// No description provided for @unscheduledShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook ASAP / Unscheduled'**
+  String get unscheduledShelf;
+
+  /// No description provided for @todaySchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Schedule'**
+  String get todaySchedule;
+
+  /// No description provided for @unscheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unscheduled'**
+  String get unscheduled;
+
+  /// No description provided for @shoppingAddSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to shopping list'**
+  String get shoppingAddSheetTitle;
+
+  /// No description provided for @shoppingItemAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to shopping list'**
+  String get shoppingItemAdded;
 }
 
 class _AppLocalizationsDelegate

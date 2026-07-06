@@ -16,14 +16,14 @@ import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/domain/services/username_policy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 bool editProfileUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class EditProfilePage extends ConsumerStatefulWidget {
@@ -65,6 +65,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = editProfileUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
@@ -147,13 +149,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ),
           SliverToBoxAdapter(
             child: AdaptiveContentWidth(
+              maxWidth: isBounded ? null : double.infinity,
               padding: EdgeInsets.fromLTRB(
-                BumbuBreakpoints.contentSidePaddingForWidth(
+                SleraBreakpoints.contentSidePaddingForWidth(
                   MediaQuery.sizeOf(context).width,
                   compactPadding: AppSpacing.groupedPadding,
                 ),
                 AppSpacing.base,
-                BumbuBreakpoints.contentSidePaddingForWidth(
+                SleraBreakpoints.contentSidePaddingForWidth(
                   MediaQuery.sizeOf(context).width,
                   compactPadding: AppSpacing.groupedPadding,
                 ),

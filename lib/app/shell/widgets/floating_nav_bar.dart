@@ -1,7 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../theme/tokens/app_radius.dart';
 
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
@@ -14,10 +15,10 @@ class FloatingNavBar extends StatelessWidget {
   /// The total vertical space the floating bar occupies.
   /// Use this to pad scrollable content so nothing hides behind it.
   static double totalHeight(BuildContext context) {
-    final navigationMode = BumbuBreakpoints.navigationModeForWidth(
+    final navigationMode = SleraBreakpoints.navigationModeForWidth(
       MediaQuery.sizeOf(context).width,
     );
-    if (navigationMode != BumbuNavigationMode.bottom) return 0;
+    if (navigationMode != SleraNavigationMode.bottom) return 0;
     return 64.0 +
         _bottomOuterPadding(context) +
         MediaQuery.of(context).padding.bottom;
@@ -45,7 +46,7 @@ class FloatingNavBar extends StatelessWidget {
     final shadowColor = theme.colorScheme.shadow.withValues(
       alpha: isDark ? 0.40 : 0.08,
     );
-    final horizontalPadding = BumbuBreakpoints.of(context).isMini ? 16.0 : 32.0;
+    final horizontalPadding = SleraBreakpoints.of(context).isMini ? 16.0 : 32.0;
     final bottomPadding = _bottomOuterPadding(context);
 
     return SafeArea(
@@ -57,13 +58,13 @@ class FloatingNavBar extends StatelessWidget {
           bottom: bottomPadding,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(36),
+          borderRadius: AppRadius.pillRadius,
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
             child: Container(
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(36),
+                borderRadius: AppRadius.pillRadius,
                 border: Border.all(color: borderColor, width: 0.8),
                 boxShadow: [
                   BoxShadow(
@@ -91,6 +92,6 @@ class FloatingNavBar extends StatelessWidget {
   }
 
   static double _bottomOuterPadding(BuildContext context) {
-    return BumbuBreakpoints.of(context).isMini ? 16.0 : 24.0;
+    return SleraBreakpoints.of(context).isMini ? 16.0 : 24.0;
   }
 }

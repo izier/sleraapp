@@ -1,4 +1,4 @@
-import 'package:bumbu/core/utils/logger.dart';
+import 'package:slera/core/utils/logger.dart';
 
 // Added missing relative imports so the compiler can resolve the classes
 import 'ai_service.dart';
@@ -57,6 +57,6 @@ class UrlRecipeProcessor {
   static const _notEnoughEvidence = {
     'needsMoreContent': true,
     'reason':
-        'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.',
+        'Slera could not read enough recipe evidence from this URL. Try another recipe link.',
   };
 }

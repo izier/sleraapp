@@ -48,7 +48,7 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
   String get _transcript {
     final list = [..._recordedSegments];
     if (_currentSessionTranscript.isNotEmpty) {
-      list.add(_currentSessionTranscript);
+      list.add(_processTranscript(_currentSessionTranscript));
     }
     return list.join(', ');
   }
@@ -86,7 +86,11 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
             _commitCurrentSession();
             setState(() => _isListening = false);
             if (_isListeningIntentionally) {
-              unawaited(_startListening(clearTranscript: false));
+              Future.delayed(const Duration(milliseconds: 300), () {
+                if (mounted && _isListeningIntentionally) {
+                  unawaited(_startListening(clearTranscript: false));
+                }
+              });
             }
           } else if (status == 'listening') {
             setState(() => _isListening = true);
@@ -98,7 +102,11 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
           _commitCurrentSession();
           setState(() => _isListening = false);
           if (_isListeningIntentionally) {
-            unawaited(_startListening(clearTranscript: false));
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (mounted && _isListeningIntentionally) {
+                unawaited(_startListening(clearTranscript: false));
+              }
+            });
           }
         },
       );
@@ -130,16 +138,38 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
   }
 
   void _commitCurrentSession() {
-    final cur = _currentSessionTranscript.trim();
+    final cur = _processTranscript(_currentSessionTranscript.trim());
     if (cur.isNotEmpty) {
       final parts = cur
           .replaceAll(RegExp(r'\s+(?:and|dan)\s+', caseSensitive: false), ',')
-          .split(RegExp(r'[,;\n]+'))
+          .split(RegExp(r'[,;\n\.]\s*'))
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty);
       _recordedSegments.addAll(parts);
       _currentSessionTranscript = '';
     }
+  }
+
+  String _processTranscript(String text) {
+    if (text.isEmpty) return '';
+
+    // 1. Replace pauses (represented by multiple spaces, periods, or semicolons) with commas
+    String processed = text
+        .replaceAll(RegExp(r'\s{2,}'), ', ')
+        .replaceAll(RegExp(r'[;\.]\s*'), ', ');
+
+    // 2. Identify numbers or number words (English and Indonesian) and insert a comma before them
+    // if they are not already preceded by a comma or start of string.
+    final numberPattern = RegExp(
+      r'([^,\s]+)\s+\b(one|two|three|four|five|six|seven|eight|nine|ten|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|\d+)\b',
+      caseSensitive: false,
+    );
+
+    processed = processed.replaceAllMapped(numberPattern, (match) {
+      return '${match.group(1)}, ${match.group(2)}';
+    });
+
+    return processed;
   }
 
   Future<void> _startListening({required bool clearTranscript}) async {
@@ -157,13 +187,16 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
-          setState(() => _currentSessionTranscript = result.recognizedWords.trim());
+          setState(
+            () => _currentSessionTranscript = result.recognizedWords.trim(),
+          );
         },
         listenOptions: SpeechListenOptions(
           localeId: _voiceLocaleId(widget.languageCode),
-          listenFor: const Duration(seconds: 40),
-          pauseFor: const Duration(seconds: 6),
+          listenFor: const Duration(seconds: 60),
+          pauseFor: const Duration(seconds: 15),
           cancelOnError: false,
+          listenMode: ListenMode.dictation,
         ),
       );
     } catch (e, stackTrace) {
@@ -204,6 +237,15 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
       await _initAndListen();
       return;
     }
+    _isListeningIntentionally = false;
+    await _speech.stop();
+    _currentSessionTranscript = '';
+    _recordedSegments.clear();
+    setState(() {
+      _isListening = false;
+    });
+    await Future.delayed(const Duration(milliseconds: 300));
+    _isListeningIntentionally = true;
     await _startListening(clearTranscript: true);
   }
 
@@ -246,7 +288,8 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 InkWell(
-                  onTap: _isInitializing || _permissionDenied || !_speechAvailable
+                  onTap:
+                      _isInitializing || _permissionDenied || !_speechAvailable
                       ? null
                       : _toggleListening,
                   borderRadius: AppRadius.cardRadius,

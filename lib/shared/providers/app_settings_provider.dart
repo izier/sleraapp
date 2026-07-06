@@ -12,6 +12,10 @@ class AppSettingsState {
     required this.voiceTimerAnnouncements,
     required this.voiceLanguageCode,
     required this.voiceSpeechRate,
+    required this.notifyRecommendations,
+    required this.notifyPantryExpiry,
+    required this.notifySocial,
+    required this.notifyCookingTimers,
   });
 
   final ThemeMode themeMode;
@@ -22,6 +26,10 @@ class AppSettingsState {
   final bool voiceTimerAnnouncements;
   final String voiceLanguageCode;
   final double voiceSpeechRate;
+  final bool notifyRecommendations;
+  final bool notifyPantryExpiry;
+  final bool notifySocial;
+  final bool notifyCookingTimers;
 
   AppSettingsState copyWith({
     ThemeMode? themeMode,
@@ -32,6 +40,10 @@ class AppSettingsState {
     bool? voiceTimerAnnouncements,
     String? voiceLanguageCode,
     double? voiceSpeechRate,
+    bool? notifyRecommendations,
+    bool? notifyPantryExpiry,
+    bool? notifySocial,
+    bool? notifyCookingTimers,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -44,6 +56,11 @@ class AppSettingsState {
           voiceTimerAnnouncements ?? this.voiceTimerAnnouncements,
       voiceLanguageCode: voiceLanguageCode ?? this.voiceLanguageCode,
       voiceSpeechRate: voiceSpeechRate ?? this.voiceSpeechRate,
+      notifyRecommendations:
+          notifyRecommendations ?? this.notifyRecommendations,
+      notifyPantryExpiry: notifyPantryExpiry ?? this.notifyPantryExpiry,
+      notifySocial: notifySocial ?? this.notifySocial,
+      notifyCookingTimers: notifyCookingTimers ?? this.notifyCookingTimers,
     );
   }
 }
@@ -58,6 +75,10 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   static const _voiceTimerAnnouncementsKey = 'voiceTimerAnnouncements';
   static const _voiceLanguageCodeKey = 'voiceLanguageCode';
   static const _voiceSpeechRateKey = 'voiceSpeechRate';
+  static const _notifyRecommendationsKey = 'notifyRecommendations';
+  static const _notifyPantryExpiryKey = 'notifyPantryExpiry';
+  static const _notifySocialKey = 'notifySocial';
+  static const _notifyCookingTimersKey = 'notifyCookingTimers';
 
   @override
   AppSettingsState build() {
@@ -83,6 +104,13 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       voiceSpeechRate: _doubleFromSetting(
         box.get(_voiceSpeechRateKey, defaultValue: 1.0),
       ).clamp(0.6, 1.4),
+      notifyRecommendations:
+          box.get(_notifyRecommendationsKey, defaultValue: true) == true,
+      notifyPantryExpiry:
+          box.get(_notifyPantryExpiryKey, defaultValue: true) == true,
+      notifySocial: box.get(_notifySocialKey, defaultValue: true) == true,
+      notifyCookingTimers:
+          box.get(_notifyCookingTimersKey, defaultValue: true) == true,
     );
   }
 
@@ -138,6 +166,30 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     state = state.copyWith(voiceSpeechRate: normalized);
     final box = Hive.box(_boxName);
     await box.put(_voiceSpeechRateKey, normalized);
+  }
+
+  Future<void> setNotifyRecommendations(bool enabled) async {
+    state = state.copyWith(notifyRecommendations: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_notifyRecommendationsKey, enabled);
+  }
+
+  Future<void> setNotifyPantryExpiry(bool enabled) async {
+    state = state.copyWith(notifyPantryExpiry: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_notifyPantryExpiryKey, enabled);
+  }
+
+  Future<void> setNotifySocial(bool enabled) async {
+    state = state.copyWith(notifySocial: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_notifySocialKey, enabled);
+  }
+
+  Future<void> setNotifyCookingTimers(bool enabled) async {
+    state = state.copyWith(notifyCookingTimers: enabled);
+    final box = Hive.box(_boxName);
+    await box.put(_notifyCookingTimersKey, enabled);
   }
 }
 

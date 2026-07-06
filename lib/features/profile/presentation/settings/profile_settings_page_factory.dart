@@ -13,7 +13,7 @@ Widget profileSettingsPageForPane(ProfileSettingsPane pane) {
     ProfileSettingsPane.privacySafety => const PrivacySafetySettingsPage(),
     ProfileSettingsPane.billingPlans => const BillingPlansSettingsPage(),
     ProfileSettingsPane.aiCredits => const AiCreditsSettingsPage(),
-    ProfileSettingsPane.bumbuPoints => const BumbuPointsSettingsPage(),
+    ProfileSettingsPane.sleraPoints => const SleraPointsSettingsPage(),
   };
 }
 

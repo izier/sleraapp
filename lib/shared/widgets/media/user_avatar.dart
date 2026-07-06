@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 // Item 13: Using conditional imports for web-specific components
-import 'package:bumbu/shared/widgets/media/user_avatar_web.dart'
-    if (dart.library.io) 'package:bumbu/shared/widgets/media/user_avatar_stub.dart'
+import 'package:slera/shared/widgets/media/user_avatar_stub.dart'
+    if (dart.library.js_interop) 'package:slera/shared/widgets/media/user_avatar_web.dart'
     as web_avatar;
 
 class UserAvatar extends StatelessWidget {

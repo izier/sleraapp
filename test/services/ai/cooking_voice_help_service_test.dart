@@ -1,4 +1,4 @@
-import 'package:bumbu/services/ai/cooking_voice_help_service.dart';
+import 'package:slera/services/ai/cooking_voice_help_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
-import 'package:bumbu/app/router/route_names.dart';
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/features/profile/presentation/providers/social_provider.dart';
+import 'package:slera/app/router/route_names.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/features/profile/presentation/providers/social_provider.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,7 +15,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../services/firebase/storage_service.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -33,8 +34,8 @@ final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
 
 double chatBubbleMaxWidthForWidth(double width) {
   final normalized = width.isFinite && width > 0 ? width : 0.0;
-  if (normalized >= BumbuBreakpoints.expandedMax) return 680;
-  if (normalized >= BumbuBreakpoints.mediumMax) return 560;
+  if (normalized >= SleraBreakpoints.expandedMax) return 680;
+  if (normalized >= SleraBreakpoints.mediumMax) return 560;
   return normalized * 0.78;
 }
 
@@ -175,79 +176,83 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: messagesAsync.when(
-              data: (messages) {
-                if (messages.isEmpty) {
-                  return Center(child: Text(t.chatStartConversation));
-                }
-
-                _scheduleTargetReveal(messages);
-                final grouped = _groupMessages(messages);
-
-                return ListView.builder(
-                  controller: _scrollController,
-                  reverse: true,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    ),
-                    vertical: AppSpacing.md,
-                  ),
-                  itemCount: grouped.length,
-                  itemBuilder: (context, index) {
-                    final item = grouped[index];
-                    if (item is String) {
-                      return _DateSection(label: item);
+      body: Center(
+        child: AdaptiveContentWidth(
+          child: Column(
+            children: [
+              Expanded(
+                child: messagesAsync.when(
+                  data: (messages) {
+                    if (messages.isEmpty) {
+                      return Center(child: Text(t.chatStartConversation));
                     }
-                    final message = item as ChatMessage;
-                    final isMe = message.senderId == currentUser?.id;
-                    final showAvatar =
-                        !isMe && _shouldShowAvatar(messages, message);
-                    return _ChatBubble(
-                      key: _keyForMessage(message.id),
-                      message: message,
-                      isMe: isMe,
-                      roomId: widget.roomId,
-                      showAvatar: showAvatar,
-                      isHighlighted:
-                          message.id == widget.targetMessageId ||
-                          message.id == _highlightedMessageId,
-                      isSelected: selectedIds.contains(message.id),
-                      selectionMode: isSelectionMode,
-                      avatarUrl: isMe
-                          ? currentUser?.avatarUrl
-                          : otherProfileAsync.value?.avatarUrl,
-                      onReply: () {
-                        setState(() => _replyingTo = message);
+
+                    _scheduleTargetReveal(messages);
+                    final grouped = _groupMessages(messages);
+
+                    return ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                          MediaQuery.sizeOf(context).width,
+                        ),
+                        vertical: AppSpacing.md,
+                      ),
+                      itemCount: grouped.length,
+                      itemBuilder: (context, index) {
+                        final item = grouped[index];
+                        if (item is String) {
+                          return _DateSection(label: item);
+                        }
+                        final message = item as ChatMessage;
+                        final isMe = message.senderId == currentUser?.id;
+                        final showAvatar =
+                            !isMe && _shouldShowAvatar(messages, message);
+                        return _ChatBubble(
+                          key: _keyForMessage(message.id),
+                          message: message,
+                          isMe: isMe,
+                          roomId: widget.roomId,
+                          showAvatar: showAvatar,
+                          isHighlighted:
+                              message.id == widget.targetMessageId ||
+                              message.id == _highlightedMessageId,
+                          isSelected: selectedIds.contains(message.id),
+                          selectionMode: isSelectionMode,
+                          avatarUrl: isMe
+                              ? currentUser?.avatarUrl
+                              : otherProfileAsync.value?.avatarUrl,
+                          onReply: () {
+                            setState(() => _replyingTo = message);
+                          },
+                          onReplyTap: (replyId) => _scrollToMessage(replyId),
+                        );
                       },
-                      onReplyTap: (replyId) => _scrollToMessage(replyId),
                     );
                   },
-                );
-              },
-              loading: () => const Center(child: AppleLoadingIndicator()),
-              error: (e, _) => Center(child: Text(e.toString())),
-            ),
-          ),
-          if (!isSelectionMode) ...[
-            if (_replyingTo != null)
-              ReplyingPreview(
-                replyingTo: _replyingTo!,
-                onCancel: () => setState(() => _replyingTo = null),
-                otherParticipantName: resolvedParticipantName,
-                currentUserId: currentUser?.id,
+                  loading: () => const Center(child: AppleLoadingIndicator()),
+                  error: (e, _) => Center(child: Text(e.toString())),
+                ),
               ),
-            _MessageInput(
-              controller: _messageController,
-              onSend: _sendMessage,
-              onAttach: _showAttachmentSheet,
-              isUploading: _isUploadingAttachment,
-            ),
-          ],
-        ],
+              if (!isSelectionMode) ...[
+                if (_replyingTo != null)
+                  ReplyingPreview(
+                    replyingTo: _replyingTo!,
+                    onCancel: () => setState(() => _replyingTo = null),
+                    otherParticipantName: resolvedParticipantName,
+                    currentUserId: currentUser?.id,
+                  ),
+                _MessageInput(
+                  controller: _messageController,
+                  onSend: _sendMessage,
+                  onAttach: _showAttachmentSheet,
+                  isUploading: _isUploadingAttachment,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -438,13 +443,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
             return recipesAsync.when(
               data: (recipes) => ListView.builder(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 itemCount: recipes.length,
                 itemBuilder: (context, index) {
                   final recipe = recipes[index];
                   return ListTile(
                     leading: RecipeImage(
                       url: recipe.mainImageUrl,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                       width: 40,
                       height: 40,
                     ),
@@ -1215,7 +1223,7 @@ class _MessageInput extends StatelessWidget {
         alignment: Alignment.center,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: BumbuBreakpoints.contentMaxWidthForWidth(
+            maxWidth: SleraBreakpoints.contentMaxWidthForWidth(
               MediaQuery.sizeOf(context).width,
             ),
           ),

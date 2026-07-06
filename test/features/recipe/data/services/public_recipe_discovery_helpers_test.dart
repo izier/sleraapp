@@ -1,5 +1,5 @@
-import 'package:bumbu/features/recipe/data/services/public_recipe_discovery_helpers.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/data/services/public_recipe_discovery_helpers.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

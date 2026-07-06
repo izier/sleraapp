@@ -1,6 +1,6 @@
-import 'package:bumbu/features/shopping/domain/entities/regional_price_index.dart';
-import 'package:bumbu/features/shopping/domain/services/ingredient_cost_resolver.dart';
-import 'package:bumbu/features/shopping/domain/services/price_trust_summary.dart';
+import 'package:slera/features/shopping/domain/entities/regional_price_index.dart';
+import 'package:slera/features/shopping/domain/services/ingredient_cost_resolver.dart';
+import 'package:slera/features/shopping/domain/services/price_trust_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

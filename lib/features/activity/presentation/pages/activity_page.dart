@@ -8,10 +8,11 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
-import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/latest_recipe_note_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -22,11 +23,13 @@ import '../providers/activity_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import 'package:go_router/go_router.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
-import '../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
+
 import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 bool activityUsesSplitWorkspaceForWidth(double width) {
-  return BumbuBreakpoints.supportsTwoPane(width);
+  return SleraBreakpoints.supportsTwoPane(width);
 }
 
 class ActivityPage extends ConsumerStatefulWidget {
@@ -36,42 +39,7 @@ class ActivityPage extends ConsumerStatefulWidget {
   ConsumerState<ActivityPage> createState() => _ActivityPageState();
 }
 
-class _ActivityPageState extends ConsumerState<ActivityPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncTabFromRoute());
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncTabFromRoute();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _syncTabFromRoute() {
-    if (!mounted) return;
-    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
-    final target = switch (tab) {
-      'calendar' => 1,
-      'history' => 1,
-      _ => 0,
-    };
-    if (_tabController.index != target) {
-      _tabController.animateTo(target);
-    }
-  }
-
+class _ActivityPageState extends ConsumerState<ActivityPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -80,7 +48,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
     final useSplitWorkspace = activityUsesSplitWorkspaceForWidth(width);
 
     if (useSplitWorkspace) {
-      final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(width);
+      final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
       return Scaffold(
         appBar: AppBar(
           title: Text(t.activity),
@@ -101,8 +69,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
               children: [
                 Expanded(
                   child: _ActivityWorkspacePane(
-                    title: t.plan,
-                    child: const _CookingActivityList(primary: false),
+                    title: t.activity,
+                    child: const _ActivityCalendar(primary: false),
                   ),
                 ),
                 Padding(
@@ -116,8 +84,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
                 ),
                 Expanded(
                   child: _ActivityWorkspacePane(
-                    title: t.history,
-                    child: const _ActivityCalendar(primary: false),
+                    title: t.unscheduledShelf,
+                    child: const _UnscheduledPlanShelf(
+                      showHeader: false,
+                      scrollable: true,
+                      primary: false,
+                    ),
                   ),
                 ),
               ],
@@ -135,166 +107,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage>
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: Colors.transparent,
           ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: SliverTabBarDelegate(
-              tabController: _tabController,
-              tabs: [
-                Tab(text: t.plan),
-                Tab(text: t.history),
-              ],
-            ),
-          ),
         ],
-        body: TabBarView(
-          controller: _tabController,
-          children: const [_CookingActivityList(), _HistoryList()],
-        ),
+        body: const _ActivityCalendar(primary: true),
       ),
     );
-  }
-}
-
-class _CookingActivityList extends ConsumerWidget {
-  const _CookingActivityList({this.primary});
-
-  final bool? primary;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final plansAsync = ref.watch(cookingPlansProvider);
-    final t = AppLocalizations.of(context)!;
-
-    return plansAsync.when(
-      data: (plans) {
-        if (plans.isEmpty) {
-          return AppEmptyState(
-            icon: CupertinoIcons.calendar,
-            title: t.noPlansYet,
-            message: t.noPlansYetMessage,
-            isFullPage: true,
-          );
-        }
-
-        final grouped = {
-          'cooking': plans.where((p) => p.type == 'cooking').toList(),
-          'active': plans.where((p) => p.type == 'active').toList(),
-          'asap': plans.where((p) => p.type == 'asap').toList(),
-          'planned': plans.where((p) => p.type == 'planned').toList(),
-        };
-
-        return ListView(
-          primary: primary,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          children: [
-            if (grouped['cooking']!.isNotEmpty)
-              ..._buildSection(
-                context,
-                ref,
-                t.activeCooking,
-                grouped['cooking']!,
-              ),
-            if (grouped['active']!.isNotEmpty)
-              ..._buildSection(
-                context,
-                ref,
-                t.activeCooking,
-                grouped['active']!,
-              ),
-            if (grouped['asap']!.isNotEmpty)
-              ..._buildSection(context, ref, t.cookAsap, grouped['asap']!),
-            if (grouped['planned']!.isNotEmpty)
-              ..._buildSection(context, ref, t.planned, grouped['planned']!),
-          ],
-        );
-      },
-      loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
-    );
-  }
-
-  List<Widget> _buildSection(
-    BuildContext context,
-    WidgetRef ref,
-    String title,
-    List<PlannedRecipe> plans,
-  ) {
-    final theme = Theme.of(context);
-    return [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-      ...plans.map(
-        (p) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: RecipeCard(
-            recipe: p.recipe,
-            onTap: () {
-              if (p.type == 'cooking') {
-                context.push(RouteNames.cooking, extra: p.recipe);
-              } else {
-                context.push(RouteNames.recipeDetailPath(p.recipe.id));
-              }
-            },
-            trailing: _PlanMenuButton(p: p),
-          ),
-        ),
-      ),
-      const SizedBox(height: AppSpacing.md),
-    ];
-  }
-}
-
-class _PlanMenuButton extends ConsumerWidget {
-  const _PlanMenuButton({required this.p});
-  final PlannedRecipe p;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final social = ref.read(socialActionsProvider.notifier);
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-
-    return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
-      ),
-      onSelected: (value) {
-        if (value == 'remove') {
-          social.togglePlan(p.recipe.id, true);
-        } else {
-          social.togglePlan(p.recipe.id, false, type: value);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
-        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.planned)),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'remove',
-          child: Text(t.remove, style: const TextStyle(color: AppColors.error)),
-        ),
-      ],
-    );
-  }
-}
-
-class _HistoryList extends StatelessWidget {
-  const _HistoryList();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _ActivityCalendar();
   }
 }
 
@@ -438,13 +254,21 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
                   selectedDay: _selectedDay,
                   onDaySelected: (day) => setState(() => _selectedDay = day),
                 ),
-                const SizedBox(height: AppSpacing.sm),
                 if (selectedItems.isEmpty)
                   _CalendarEmptyDay(t: t)
                 else
                   ...selectedItems.map(
                     (item) => _CalendarEntryTile(item: item),
                   ),
+                if (!activityUsesSplitWorkspaceForWidth(
+                  MediaQuery.sizeOf(context).width,
+                )) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  const _UnscheduledPlanShelf(
+                    showHeader: true,
+                    scrollable: false,
+                  ),
+                ],
               ],
             );
           },
@@ -467,14 +291,15 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
   }) {
     return [
       for (final plan in plans)
-        ActivityCalendarItem(
-          id: 'plan:${plan.recipe.id}:${plan.plannedAt.toIso8601String()}',
-          type: ActivityCalendarItemType.planned,
-          date: plan.plannedFor ?? plan.plannedAt,
-          title: plan.recipe.title,
-          subtitle: t.planned,
-          route: RouteNames.recipeDetailPath(plan.recipe.id),
-        ),
+        if (plan.plannedFor != null)
+          ActivityCalendarItem(
+            id: 'plan:${plan.recipe.id}:${plan.plannedAt.toIso8601String()}',
+            type: ActivityCalendarItemType.planned,
+            date: plan.plannedFor!,
+            title: plan.recipe.title,
+            subtitle: t.planned,
+            route: RouteNames.recipeDetailPath(plan.recipe.id),
+          ),
       for (final item in shopping)
         if (_historyDate(item['completedAt']) != null)
           ActivityCalendarItem(
@@ -1653,6 +1478,186 @@ class _LatestNoteView extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _UnscheduledPlanShelf extends ConsumerWidget {
+  const _UnscheduledPlanShelf({
+    this.showHeader = true,
+    this.scrollable = false,
+    this.primary,
+  });
+
+  final bool showHeader;
+  final bool scrollable;
+  final bool? primary;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final plansAsync = ref.watch(cookingPlansProvider);
+
+    return plansAsync.when(
+      data: (plans) {
+        final unscheduled = plans.where((p) => p.plannedFor == null).toList();
+
+        if (unscheduled.isEmpty) {
+          if (scrollable) {
+            return Center(
+              child: Text(
+                t.noPlansYet,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        }
+
+        Widget buildList() {
+          return ListView.builder(
+            shrinkWrap: !scrollable,
+            physics: scrollable
+                ? const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  )
+                : const NeverScrollableScrollPhysics(),
+            primary: primary,
+            padding: EdgeInsets.symmetric(
+              horizontal: scrollable ? AppSpacing.md : 0,
+            ),
+            itemCount: unscheduled.length,
+            itemBuilder: (context, index) {
+              final p = unscheduled[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: RecipeCard(
+                  recipe: p.recipe,
+                  onTap: () {
+                    context.push(RouteNames.recipeDetailPath(p.recipe.id));
+                  },
+                  trailing: IconButton(
+                    icon: const Icon(CupertinoIcons.ellipsis_vertical),
+                    onPressed: () => _showActions(context, ref, p),
+                  ),
+                ),
+              );
+            },
+          );
+        }
+
+        if (showHeader) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                child: Text(
+                  t.unscheduledShelf,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (scrollable) Expanded(child: buildList()) else buildList(),
+            ],
+          );
+        }
+
+        return buildList();
+      },
+      loading: () => const Center(child: AppleLoadingIndicator()),
+      error: (e, _) => Center(child: Text(e.toString())),
+    );
+  }
+
+  void _showActions(BuildContext context, WidgetRef ref, PlannedRecipe p) {
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final social = ref.read(socialActionsProvider.notifier);
+
+    AppBottomSheet.show(
+      context: context,
+      title: p.recipe.title,
+      useNavbarPadding: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+              child: Icon(
+                CupertinoIcons.flame,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            title: Text(t.cookNow, style: AppTypography.labelMedium),
+            onTap: () {
+              Navigator.pop(context);
+              context.push(RouteNames.cooking, extra: p.recipe);
+            },
+          ),
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: theme.colorScheme.secondary.withValues(
+                alpha: 0.1,
+              ),
+              child: Icon(
+                CupertinoIcons.calendar,
+                color: theme.colorScheme.secondary,
+              ),
+            ),
+            title: Text(t.scheduleMeal, style: AppTypography.labelMedium),
+            onTap: () async {
+              Navigator.pop(context);
+              final result = await MealPlanSchedulingSheet.show(
+                context: context,
+                recipeId: p.recipe.id,
+                recipeTitle: p.recipe.title,
+                defaultServings: p.recipe.servings,
+                initialDate: p.plannedFor,
+                initialMealType: p.type,
+                initialServings: p.servings,
+                initialLeftoversPlanned: p.leftoversPlanned,
+                initialLeftoverServings: p.leftoverServings,
+              );
+              if (result != null) {
+                social.togglePlan(
+                  p.recipe.id,
+                  false,
+                  plannedFor: result.plannedFor,
+                  type: result.type,
+                  servings: result.servings,
+                  leftoversPlanned: result.leftoversPlanned,
+                  leftoverServings: result.leftoverServings,
+                );
+              }
+            },
+          ),
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: theme.colorScheme.error.withValues(alpha: 0.1),
+              child: Icon(CupertinoIcons.trash, color: theme.colorScheme.error),
+            ),
+            title: Text(
+              t.remove,
+              style: AppTypography.labelMedium.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+            onTap: () {
+              Navigator.pop(context);
+              social.togglePlan(p.recipe.id, true);
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
       ),
     );
   }

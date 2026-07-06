@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +11,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
@@ -29,7 +29,7 @@ import '../providers/social_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 bool profileUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class ProfilePage extends ConsumerWidget {
@@ -81,6 +81,11 @@ class ProfilePage extends ConsumerWidget {
               title: Text(t.profile),
               actions: [
                 IconButton(
+                  tooltip: t.createRecipe,
+                  onPressed: () => context.push(RouteNames.recipeEditor),
+                  icon: const Icon(CupertinoIcons.add),
+                ),
+                IconButton(
                   tooltip: t.settings,
                   onPressed: () => context.push(RouteNames.profileMenu),
                   icon: const Icon(CupertinoIcons.line_horizontal_3),
@@ -89,8 +94,14 @@ class ProfilePage extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
+                maxWidth:
+                    profileUsesBoundedContentForWidth(
+                      MediaQuery.sizeOf(context).width,
+                    )
+                    ? null
+                    : double.infinity,
                 padding: EdgeInsets.symmetric(
-                  horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
                     MediaQuery.sizeOf(context).width,
                     compactPadding: AppSpacing.screenPadding,
                   ),
@@ -164,13 +175,19 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
               if (recipes.isNotEmpty)
                 SliverToBoxAdapter(
                   child: AdaptiveContentWidth(
+                    maxWidth:
+                        profileUsesBoundedContentForWidth(
+                          MediaQuery.sizeOf(context).width,
+                        )
+                        ? null
+                        : double.infinity,
                     padding: EdgeInsets.fromLTRB(
-                      BumbuBreakpoints.contentSidePaddingForWidth(
+                      SleraBreakpoints.contentSidePaddingForWidth(
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
                       AppSpacing.md,
-                      BumbuBreakpoints.contentSidePaddingForWidth(
+                      SleraBreakpoints.contentSidePaddingForWidth(
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
@@ -190,27 +207,7 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                     ),
                   ),
                 ),
-              SliverToBoxAdapter(
-                child: AdaptiveContentWidth(
-                  padding: EdgeInsets.fromLTRB(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
-                      compactPadding: AppSpacing.screenPadding,
-                    ),
-                    AppSpacing.md,
-                    BumbuBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
-                      compactPadding: AppSpacing.screenPadding,
-                    ),
-                    0,
-                  ),
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(RouteNames.recipeEditor),
-                    icon: const Icon(CupertinoIcons.pencil),
-                    label: Text(t.createRecipe),
-                  ),
-                ),
-              ),
+
               if (filtered.isEmpty && _query.isNotEmpty)
                 SliverFillRemaining(
                   child: AppEmptyState(
@@ -231,6 +228,12 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                         icon: CupertinoIcons.doc_text,
                         title: t.profileNoRecipesYetTitle,
                         message: t.profileNoRecipesYetBody,
+                        action: OutlinedButton.icon(
+                          onPressed: () =>
+                              context.push(RouteNames.recipeEditor),
+                          icon: const Icon(CupertinoIcons.add),
+                          label: Text(t.createRecipe),
+                        ),
                       ),
                     ),
                   ),
@@ -245,13 +248,19 @@ class _UserRecipeListState extends ConsumerState<_UserRecipeList> {
                     delegate: SliverChildBuilderDelegate((context, index) {
                       final recipe = filtered[index];
                       return AdaptiveContentWidth(
+                        maxWidth:
+                            profileUsesBoundedContentForWidth(
+                              MediaQuery.sizeOf(context).width,
+                            )
+                            ? null
+                            : double.infinity,
                         padding: EdgeInsets.fromLTRB(
-                          BumbuBreakpoints.contentSidePaddingForWidth(
+                          SleraBreakpoints.contentSidePaddingForWidth(
                             MediaQuery.sizeOf(context).width,
                             compactPadding: AppSpacing.screenPadding,
                           ),
                           0,
-                          BumbuBreakpoints.contentSidePaddingForWidth(
+                          SleraBreakpoints.contentSidePaddingForWidth(
                             MediaQuery.sizeOf(context).width,
                             compactPadding: AppSpacing.screenPadding,
                           ),
@@ -408,13 +417,19 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
             children: [
               if (recipes.isNotEmpty)
                 AdaptiveContentWidth(
+                  maxWidth:
+                      profileUsesBoundedContentForWidth(
+                        MediaQuery.sizeOf(context).width,
+                      )
+                      ? null
+                      : double.infinity,
                   padding: EdgeInsets.fromLTRB(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
+                    SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                     AppSpacing.md,
-                    BumbuBreakpoints.contentSidePaddingForWidth(
+                    SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -471,9 +486,15 @@ class _SavedRecipeListState extends ConsumerState<_SavedRecipeList> {
                         itemBuilder: (context, index) {
                           final recipe = filtered[index];
                           return AdaptiveContentWidth(
+                            maxWidth:
+                                profileUsesBoundedContentForWidth(
+                                  MediaQuery.sizeOf(context).width,
+                                )
+                                ? null
+                                : double.infinity,
                             padding: EdgeInsets.symmetric(
                               horizontal:
-                                  BumbuBreakpoints.contentSidePaddingForWidth(
+                                  SleraBreakpoints.contentSidePaddingForWidth(
                                     MediaQuery.sizeOf(context).width,
                                     compactPadding: AppSpacing.screenPadding,
                                   ),

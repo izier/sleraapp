@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'bumbu_breakpoints.dart';
+import 'slera_breakpoints.dart';
 
 class AdaptiveNavigationDestination {
   const AdaptiveNavigationDestination({
@@ -37,9 +37,9 @@ class AdaptiveNavigationScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final navigationMode = BumbuBreakpoints.navigationModeForWidth(width);
+    final navigationMode = SleraBreakpoints.navigationModeForWidth(width);
 
-    if (navigationMode == BumbuNavigationMode.bottom) {
+    if (navigationMode == SleraNavigationMode.bottom) {
       return Scaffold(
         extendBody: extendBody,
         resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -68,10 +68,10 @@ class AdaptiveNavigationScaffold extends StatelessWidget {
         children: [
           SafeArea(
             child: NavigationRail(
-              extended: navigationMode == BumbuNavigationMode.extendedRail,
+              extended: navigationMode == SleraNavigationMode.extendedRail,
               selectedIndex: currentIndex,
               onDestinationSelected: onDestinationSelected,
-              labelType: navigationMode == BumbuNavigationMode.rail
+              labelType: navigationMode == SleraNavigationMode.rail
                   ? NavigationRailLabelType.selected
                   : NavigationRailLabelType.none,
               destinations: destinations

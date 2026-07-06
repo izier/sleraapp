@@ -1,8 +1,8 @@
-import 'package:bumbu/features/cooking/domain/services/cooking_voice_inventory_planner.dart';
-import 'package:bumbu/features/pantry/domain/entities/confidence_level.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/cooking/domain/services/cooking_voice_inventory_planner.dart';
+import 'package:slera/features/pantry/domain/entities/confidence_level.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

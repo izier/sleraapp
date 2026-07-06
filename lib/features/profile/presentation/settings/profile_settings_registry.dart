@@ -12,7 +12,7 @@ enum ProfileSettingsPane {
   privacySafety,
   billingPlans,
   aiCredits,
-  bumbuPoints,
+  sleraPoints,
 }
 
 enum ProfileSettingsSection { quick, accountKitchen, trustPlan }
@@ -41,7 +41,7 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.privacySafety => t.privacySafetySettingsTitle,
       ProfileSettingsPane.billingPlans => t.billingPlansSettingsTitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterTitle,
-      ProfileSettingsPane.bumbuPoints => t.rewardsTitle,
+      ProfileSettingsPane.sleraPoints => t.rewardsTitle,
     };
   }
 
@@ -57,7 +57,7 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.privacySafety => t.settingsPrivacySubtitle,
       ProfileSettingsPane.billingPlans => t.settingsBillingSubtitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterSubtitle,
-      ProfileSettingsPane.bumbuPoints => null,
+      ProfileSettingsPane.sleraPoints => null,
     };
   }
 }
@@ -71,9 +71,9 @@ const profileSettingsDestinations = <ProfileSettingsDestination>[
     requiresUser: false,
   ),
   ProfileSettingsDestination(
-    pane: ProfileSettingsPane.bumbuPoints,
+    pane: ProfileSettingsPane.sleraPoints,
     section: ProfileSettingsSection.quick,
-    route: RouteNames.bumbuPointsSettings,
+    route: RouteNames.sleraPointsSettings,
     icon: CupertinoIcons.gift,
     requiresUser: false,
   ),

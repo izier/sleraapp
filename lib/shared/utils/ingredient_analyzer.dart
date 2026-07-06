@@ -222,7 +222,7 @@ class IngredientAnalyzer {
       );
     }
 
-    // 5. Spices & Seasonings (Bumbu)
+    // 5. Spices & Seasonings (Slera)
     if (_matches(lower, [
       'spice',
       'powder',

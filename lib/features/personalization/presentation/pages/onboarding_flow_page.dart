@@ -11,7 +11,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/personalization_provider.dart';
 import '../../../../app/router/route_names.dart';
@@ -19,7 +19,7 @@ import '../widgets/personalization_option_tile.dart';
 import '../widgets/custom_option_input.dart';
 
 bool onboardingUsesBoundedStepForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class OnboardingFlowPage extends ConsumerStatefulWidget {
@@ -119,6 +119,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = onboardingUsesBoundedStepForWidth(width);
     final personalization = ref.watch(personalizationProvider);
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -147,13 +149,14 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               children: [
                 // Unified Header
                 AdaptiveContentWidth(
+                  maxWidth: isBounded ? 600 : double.infinity,
                   padding: EdgeInsets.fromLTRB(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
+                    SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                     AppSpacing.md,
-                    BumbuBreakpoints.contentSidePaddingForWidth(
+                    SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -300,8 +303,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
                 // Footer Actions
                 AdaptiveContentWidth(
+                  maxWidth: isBounded ? 600 : double.infinity,
                   padding: EdgeInsets.all(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
+                    SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -379,10 +383,13 @@ class _StepContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = onboardingUsesBoundedStepForWidth(width);
     final theme = Theme.of(context);
     return AdaptiveContentWidth(
+      maxWidth: isBounded ? 600 : double.infinity,
       padding: EdgeInsets.symmetric(
-        horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+        horizontal: SleraBreakpoints.contentSidePaddingForWidth(
           MediaQuery.sizeOf(context).width,
           compactPadding: AppSpacing.screenPadding,
         ),

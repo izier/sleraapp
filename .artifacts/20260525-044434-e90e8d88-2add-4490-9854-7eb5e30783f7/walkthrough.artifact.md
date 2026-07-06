@@ -1,6 +1,6 @@
-# BUMBU Intelligence & Onboarding Overhaul
+# SLERA Intelligence & Onboarding Overhaul
 
-I have implemented a massive upgrade to BUMBU's underlying intelligence and user experience, establishing the foundation for a community-driven Food Data Platform.
+I have implemented a massive upgrade to SLERA's underlying intelligence and user experience, establishing the foundation for a community-driven Food Data Platform.
 
 ## 1. Hyper-Personalized 8-Step Onboarding
 - **The Journey:** Replaced the single-page settings with a guided 8-stage flow: Living Context -> Household Dynamics -> Kitchen Hardware -> Shopping Habits -> Eating Style -> Restrictions -> Cuisines & Goals -> Meal Focus.
@@ -12,12 +12,12 @@ I have implemented a massive upgrade to BUMBU's underlying intelligence and user
 - **Personalized Adapter:** Now handles automatic dietary substitutions and hardware-aware step modifications.
 - **Regional Price Estimator:** Now factors in shopping habits (Bulk vs Fresh) for hyper-local accuracy.
 
-## 3. BUMBU Knowledge Graph & Gamification
+## 3. SLERA Knowledge Graph & Gamification
 - **Intelligence Backbone:** Created a 3-tier Firestore structure (`ingredients_canonical`, `products_canonical`, `market_trends_aggregated`).
-- **Brand Intelligence:** BUMBU now understands that *"Mi Sedaap"* is an *"Instant Noodle"*. This ensures your pantry stock is perfectly tracked regardless of brand.
+- **Brand Intelligence:** SLERA now understands that *"Mi Sedaap"* is an *"Instant Noodle"*. This ensures your pantry stock is perfectly tracked regardless of brand.
 - **Gamified Rewards:**
     - Users earn **+50 Points** for identifying unknown products during receipt scans.
-    - Points are visible in the user profile and can be redeemed for **BUMBU Premium**.
+    - Points are visible in the user profile and can be redeemed for **SLERA Premium**.
 - **Regional Cost Logic:** Implemented Purchasing Power Parity (PPP) indices to automatically adjust recipe costs between regions (e.g., Indonesia -> USA).
 
 ## 4. Stability & Security Fixes

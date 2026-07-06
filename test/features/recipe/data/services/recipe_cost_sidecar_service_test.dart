@@ -1,9 +1,9 @@
-import 'package:bumbu/features/recipe/data/services/recipe_cost_sidecar_service.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/presentation/providers/recipe_cost_provider.dart';
-import 'package:bumbu/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
-import 'package:bumbu/features/shopping/domain/services/ingredient_cost_resolver.dart';
+import 'package:slera/features/recipe/data/services/recipe_cost_sidecar_service.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/presentation/providers/recipe_cost_provider.dart';
+import 'package:slera/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import 'package:slera/features/shopping/domain/services/ingredient_cost_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
     );
 
     test('builds sidecar snapshots from generated national estimates', () {
-      final now = DateTime(2026, 6, 1);
+      final now = DateTime.now();
       final recipe = _recipe(quantity: 250);
       final sidecar = RecipeCostSidecarService.buildFromGeneratedEstimates(
         userId: 'user-1',
@@ -110,7 +110,7 @@ void main() {
     });
 
     test('resolves sidecar costs by ingredient id after row id changes', () {
-      final now = DateTime(2026, 6, 1);
+      final now = DateTime.now();
       final sidecar = RecipeCostSidecarService.buildFromGeneratedEstimates(
         userId: 'parser_import',
         recipe: _recipe(quantity: 250),
@@ -140,7 +140,7 @@ void main() {
     });
 
     test('resolves sidecar costs by normalized ingredient name', () {
-      final now = DateTime(2026, 6, 1);
+      final now = DateTime.now();
       final sidecar = RecipeCostSidecarService.buildFromGeneratedEstimates(
         userId: 'parser_import',
         recipe: _recipe(quantity: 250),

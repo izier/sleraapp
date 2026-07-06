@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $port = 8085
-$projectId = 'bumbu-351fc'
+$projectId = 'slera-351fc'
 
 function Get-ListeningProcessIds {
   param([int] $Port)

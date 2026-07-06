@@ -17,7 +17,7 @@ const {
   writeBatch,
 } = require('firebase/firestore');
 
-const projectId = 'bumbu-h5-rules-test';
+const projectId = 'slera-h5-rules-test';
 
 describe('H5 Firestore data contract mismatch rules', function () {
   this.timeout(30000);
@@ -144,6 +144,20 @@ describe('H5 Firestore data contract mismatch rules', function () {
         importedRecipe({
           id: 'imported_private',
           visibility: 'private',
+        }),
+      ),
+    );
+  });
+
+  it('allows client-created public manual recipes', async () => {
+    const aliceDb = authed('alice');
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'recipes/manual_public'),
+        importedRecipe({
+          id: 'manual_public',
+          sourceType: 'manual',
+          visibility: 'public',
         }),
       ),
     );
@@ -434,6 +448,51 @@ describe('H5 Firestore data contract mismatch rules', function () {
         doc(bobDb, 'shopping_lists/household_1/items/item_rice'),
         shoppingItem({id: 'item_rice', name: 'rice'}),
       ),
+    );
+  });
+
+  it('allows signed-in users to manage their own cooking plans', async () => {
+    const aliceDb = authed('alice');
+
+    // Test with null fields
+    const planDataNulls = {
+      recipeId: 'recipe_1',
+      type: 'dinner',
+      plannedAt: Timestamp.fromDate(new Date()),
+      plannedFor: null,
+      servings: 4,
+      leftoversPlanned: false,
+      leftoverServings: 0,
+      householdId: 'private_alice',
+      assigneeIds: ['alice'],
+      budgetTarget: null,
+      currency: 'IDR',
+      generatedShoppingGroupId: null,
+      shoppingGroupStatus: 'not_generated',
+      createdBy: 'alice',
+      updatedAt: Timestamp.fromDate(new Date()),
+      source: 'manual',
+      trustSummary: {},
+    };
+
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'users/alice/cooking_plans/recipe_1'),
+        planDataNulls
+      )
+    );
+
+    // Test with invalid householdId
+    const planDataBadHousehold = {
+      ...planDataNulls,
+      householdId: 'household_nonexistent',
+    };
+
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'users/alice/cooking_plans/recipe_1'),
+        planDataBadHousehold
+      )
     );
   });
 });

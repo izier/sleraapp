@@ -1,6 +1,6 @@
 # Social Features Robustness & Comment Tree Fix Walkthrough
 
-I have implemented several enhancements to BUMBU's social layer to improve content management, visual clarity, and responsiveness.
+I have implemented several enhancements to SLERA's social layer to improve content management, visual clarity, and responsiveness.
 
 ## Key Improvements
 
@@ -19,7 +19,7 @@ I have implemented several enhancements to BUMBU's social layer to improve conte
 
 ### 4. Full Localization & Design Alignment
 - All new features (Management menus, Report sheet, etc.) are fully localized in **English** and **Indonesian**.
-- Strictly adhered to BUMBU's design tokens for a consistent and polished look across all new UI elements.
+- Strictly adhered to SLERA's design tokens for a consistent and polished look across all new UI elements.
 
 ## Bug Fixes & Stability
 - **Fixed Compilation Errors**: Resolved multiple "Undefined name" errors for `recipe` and `t` (localization) across the `RecipeDetailPage` and `RatingListSheet`.

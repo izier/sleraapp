@@ -1,14 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/features/recipe/data/services/recipe_social_state_hydrator.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/data/services/recipe_social_state_hydrator.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 
 void main() {
   group('RecipeSocialStateHydrator', () {
     test('parentRecipeId strips generated variation suffixes', () {
-      expect(
-        RecipeSocialStateHydrator.parentRecipeId('abc_var_halal'),
-        'abc',
-      );
+      expect(RecipeSocialStateHydrator.parentRecipeId('abc_var_halal'), 'abc');
       expect(RecipeSocialStateHydrator.parentRecipeId('abc'), 'abc');
     });
 

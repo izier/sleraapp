@@ -433,6 +433,91 @@ class UnitConverter {
       lower = lower.replaceFirst(destination, '');
     }
 
+    // Apply complex fraction and composite phrase replacements
+    final complexNumberReplacements = [
+      // English Fractions
+      (
+        RegExp(
+          r'\bthree\s+quarters\s+of\s+a\b|\bthree\s+quarters\s+of\b|\bthree\s+quarters\b',
+          caseSensitive: false,
+        ),
+        '0.75',
+      ),
+      (
+        RegExp(
+          r'\btwo\s+thirds\s+of\s+a\b|\btwo\s+thirds\s+of\b|\btwo\s+thirds\b',
+          caseSensitive: false,
+        ),
+        '0.67',
+      ),
+      (
+        RegExp(r'\bhalf\s+a\s+kilo\b|\bhalf\s+kilo\b', caseSensitive: false),
+        '0.5 kg',
+      ),
+      (
+        RegExp(
+          r'\bhalf\s+an?\s+of\b|\bhalf\s+an?\b|\bhalf\s+of\b|\bhalf\b',
+          caseSensitive: false,
+        ),
+        '0.5',
+      ),
+      (
+        RegExp(
+          r'\bquarter\s+of\s+an?\b|\bquarter\s+of\b|\bquarter\b',
+          caseSensitive: false,
+        ),
+        '0.25',
+      ),
+      (
+        RegExp(
+          r'\bone\s+third\s+of\s+a\b|\bone\s+third\s+of\b|\bone\s+third\b',
+          caseSensitive: false,
+        ),
+        '0.33',
+      ),
+
+      // Indonesian Fractions
+      (RegExp(r'\btiga\s+perempat\b', caseSensitive: false), '0.75'),
+      (RegExp(r'\bdua\s+pertiga\b', caseSensitive: false), '0.67'),
+      (
+        RegExp(
+          r'\bsetengah\s+kilo\b|\bseparuh\s+kilo\b|\btengah\s+kilo\b',
+          caseSensitive: false,
+        ),
+        '0.5 kg',
+      ),
+      (
+        RegExp(r'\bsetengah\b|\bseparuh\b|\btengah\b', caseSensitive: false),
+        '0.5',
+      ),
+      (RegExp(r'\bseperempat\b', caseSensitive: false), '0.25'),
+      (RegExp(r'\bsepertiga\b', caseSensitive: false), '0.33'),
+
+      // Composite Teen & Tens (Indonesian)
+      (RegExp(r'\bsebelas\b', caseSensitive: false), '11'),
+      (RegExp(r'\bdua\s+belas\b', caseSensitive: false), '12'),
+      (RegExp(r'\btiga\s+belas\b', caseSensitive: false), '13'),
+      (RegExp(r'\bempat\s+belas\b', caseSensitive: false), '14'),
+      (RegExp(r'\blima\s+belas\b', caseSensitive: false), '15'),
+      (RegExp(r'\benam\s+belas\b', caseSensitive: false), '16'),
+      (RegExp(r'\btujuh\s+belas\b', caseSensitive: false), '17'),
+      (RegExp(r'\bdelapan\s+belas\b', caseSensitive: false), '18'),
+      (RegExp(r'\bsembilan\s+belas\b', caseSensitive: false), '19'),
+      (RegExp(r'\bdua\s+puluh\b', caseSensitive: false), '20'),
+      (RegExp(r'\btiga\s+puluh\b', caseSensitive: false), '30'),
+      (RegExp(r'\bempat\s+puluh\b', caseSensitive: false), '40'),
+      (RegExp(r'\blima\s+puluh\b', caseSensitive: false), '50'),
+      (RegExp(r'\benam\s+puluh\b', caseSensitive: false), '60'),
+      (RegExp(r'\btujuh\s+puluh\b', caseSensitive: false), '70'),
+      (RegExp(r'\bdelapan\s+puluh\b', caseSensitive: false), '80'),
+      (RegExp(r'\bsembilan\s+puluh\b', caseSensitive: false), '90'),
+      (RegExp(r'\bseratus\b', caseSensitive: false), '100'),
+    ];
+
+    for (final replacement in complexNumberReplacements) {
+      lower = lower.replaceAll(replacement.$1, replacement.$2);
+    }
+
     final words = lower.split(' ');
     for (var i = 0; i < words.length; i++) {
       final number = _spokenNumberValue(words[i]);
@@ -459,6 +544,24 @@ class UnitConverter {
       'eight': 8,
       'nine': 9,
       'ten': 10,
+      'eleven': 11,
+      'twelve': 12,
+      'thirteen': 13,
+      'fourteen': 14,
+      'fifteen': 15,
+      'sixteen': 16,
+      'seventeen': 17,
+      'eighteen': 18,
+      'nineteen': 19,
+      'twenty': 20,
+      'thirty': 30,
+      'forty': 40,
+      'fifty': 50,
+      'sixty': 60,
+      'seventy': 70,
+      'eighty': 80,
+      'ninety': 90,
+      'hundred': 100,
       'satu': 1,
       'sebuah': 1,
       'dua': 2,

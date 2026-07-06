@@ -1,12 +1,12 @@
 # AI Recipe Parsing Walkthrough
 
-I have successfully integrated a production-ready AI Recipe Parsing system into Bumbu using the latest **Firebase AI** (formerly Vertex AI for Firebase) and **Gemini 1.5 Flash**.
+I have successfully integrated a production-ready AI Recipe Parsing system into Slera using the latest **Firebase AI** (formerly Vertex AI for Firebase) and **Gemini 1.5 Flash**.
 
 ## Key Achievements
 
 ### 1. Production-Ready AI Service
 - Replaced the mock parser with `GeminiRecipeParser` powered by `gemini-1.5-flash`.
-- Implemented **System Instructions** to ensure the AI always returns Bumbu-compatible JSON.
+- Implemented **System Instructions** to ensure the AI always returns Slera-compatible JSON.
 - Normalized cooking units and ingredients automatically during parsing.
 
 ### 2. High Security with App Check

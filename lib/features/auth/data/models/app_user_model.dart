@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:bumbu/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
 import '../../domain/entities/app_user.dart';
 
 class AppUserModel extends AppUser {

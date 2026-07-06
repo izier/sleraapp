@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:image_picker/image_picker.dart';
@@ -175,6 +175,9 @@ class _StepSheetState extends State<StepSheet> {
             SizedBox(
               height: 100,
               child: ListView.builder(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 scrollDirection: Axis.horizontal,
                 itemCount: _imageUrls.length,
                 itemBuilder: (context, index) {
@@ -222,6 +225,9 @@ class _StepSheetState extends State<StepSheet> {
             SizedBox(
               height: 100,
               child: ListView.builder(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 scrollDirection: Axis.horizontal,
                 itemCount: _videoUrls.length,
                 itemBuilder: (context, index) {

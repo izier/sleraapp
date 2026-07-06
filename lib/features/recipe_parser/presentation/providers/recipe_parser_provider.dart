@@ -1,6 +1,8 @@
-import 'package:bumbu/l10n/app_localizations_en.dart';
-import 'package:bumbu/l10n/app_localizations_id.dart';
-import 'package:bumbu/services/notification_service.dart';
+import 'package:slera/l10n/app_localizations_en.dart';
+import 'package:slera/l10n/app_localizations_id.dart';
+import 'package:slera/services/notification_service.dart';
+import 'package:slera/services/firebase/notification_service.dart'
+    hide NotificationService;
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -151,16 +153,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    if (_isVideoOnlyRecipeSource(sourceUrl)) {
-      await _rejectBeforeSpend(
-        user.id,
-        trimmed,
-        sourceUrl,
-        t.errorLinkUnavailable,
-      );
-      return;
-    }
-
     final inputHash = sha256
         .convert(
           utf8.encode(
@@ -275,12 +267,307 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
 
       if (_isVideoOnlyRecipeSource(sourceUrl)) {
-        await _refundCredit(creditSpend);
+        // Try client-side metadata & transcript extraction first.
+        final extraction = await ref
+            .read(webRecipeExtractorProvider)
+            .extract(sourceUrl);
+
+        if (extraction != null && extraction.hasRecipeEvidence) {
+          if (kDebugMode) {
+            print(
+              'PARSER: Video source local extraction succeeded. Processing with client Gemini...',
+            );
+          }
+          final parser = ref.read(aiServiceProvider);
+          Map<String, dynamic> result;
+          try {
+            result = await parser.process(
+              extraction.toPromptEvidence(),
+              locale: locale,
+            );
+          } on FormatException catch (e) {
+            Logger.log('Parser client process returned non-JSON text: $e');
+            result = {
+              'needsMoreContent': true,
+              'reason': _localizationsFor(locale).errorLinkUnavailable,
+            };
+          }
+
+          if (result['needsMoreContent'] == true) {
+            final reason = result['reason']?.toString();
+            final fallback = _localizationsFor(locale).errorLinkUnavailable;
+
+            await _refundCredit(creditSpend);
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.needsMoreContent,
+              error: reason ?? fallback,
+            );
+            return;
+          }
+
+          final recipe = _recipeFromResult(
+            result,
+            input: trimmed,
+            detectedSourceUrl: sourceUrl,
+            fallbackLanguage: locale ?? 'en',
+          );
+
+          if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+            await _refundCredit(creditSpend);
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.error,
+              error: _localizationsFor(locale).errorNoRecipeContent,
+            );
+            return;
+          }
+
+          final model = RecipeModel(
+            id: '',
+            title: recipe.title,
+            description: recipe.description,
+            ingredients: recipe.ingredients,
+            steps: recipe.steps,
+            authorId: recipe.authorId,
+            createdAt: recipe.createdAt,
+            servings: recipe.servings,
+            sourceType: 'imported',
+            sourceUrl: recipe.sourceUrl,
+            sourceAuthor: recipe.sourceAuthor,
+            originalLanguage: recipe.originalLanguage,
+            visibility: 'public',
+            tags: recipe.tags,
+            imageUrls: recipe.imageUrls,
+            videoUrl: recipe.videoUrl,
+            mainImageUrl: recipe.mainImageUrl,
+            thumbnailUrl: recipe.thumbnailUrl,
+            hardware: recipe.hardware,
+            originRegion: recipe.originRegion,
+          );
+          final priceEstimates = await _estimateNationalPricesForJob(
+            recipe: model,
+            userId: userId,
+          );
+
+          await _completeParsedRecipeImport(
+            userId: userId,
+            jobId: jobId,
+            recipe: model,
+            nationalPriceEstimates: priceEstimates,
+            locale: locale,
+          );
+
+          unawaited(
+            FirebaseFirestore.instance
+                .collection('parsed_cache')
+                .doc(inputHash)
+                .set(parsedRecipeCachePayload(model))
+                .catchError((e) {
+                  Logger.error('Parser cache write failed', e, null, {
+                    'sourceUrl': sourceUrl,
+                    'cacheHashPrefix': inputHash.substring(0, 8),
+                  });
+                }),
+          );
+          return;
+        }
+
+        // If local extraction fails or has no evidence:
+        final isYouTube =
+            sourceUrl.toLowerCase().contains('youtube.com') ||
+            sourceUrl.toLowerCase().contains('youtu.be');
+
+        if (isYouTube) {
+          if (kDebugMode) {
+            print(
+              'PARSER: Local extraction failed for YouTube. Falling back to client Gemini grounding mode...',
+            );
+          }
+          final parser = ref.read(aiServiceProvider);
+          Map<String, dynamic> result;
+          try {
+            result = await parser.process(sourceUrl, locale: locale);
+          } on FormatException catch (e) {
+            Logger.log(
+              'Parser client grounding fallback returned non-JSON text: $e',
+            );
+            result = {
+              'needsMoreContent': true,
+              'reason': _localizationsFor(locale).errorLinkUnavailable,
+            };
+          }
+
+          if (result['needsMoreContent'] == true) {
+            final reason = result['reason']?.toString();
+            final fallback = _localizationsFor(locale).errorLinkUnavailable;
+
+            await _refundCredit(creditSpend);
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.needsMoreContent,
+              error: reason ?? fallback,
+            );
+            return;
+          }
+
+          final recipe = _recipeFromResult(
+            result,
+            input: trimmed,
+            detectedSourceUrl: sourceUrl,
+            fallbackLanguage: locale ?? 'en',
+          );
+
+          if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+            await _refundCredit(creditSpend);
+            await service.updateJobStatus(
+              userId,
+              jobId,
+              RecipeImportStatus.error,
+              error: _localizationsFor(locale).errorNoRecipeContent,
+            );
+            return;
+          }
+
+          final model = RecipeModel(
+            id: '',
+            title: recipe.title,
+            description: recipe.description,
+            ingredients: recipe.ingredients,
+            steps: recipe.steps,
+            authorId: recipe.authorId,
+            createdAt: recipe.createdAt,
+            servings: recipe.servings,
+            sourceType: 'imported',
+            sourceUrl: recipe.sourceUrl,
+            sourceAuthor: recipe.sourceAuthor,
+            originalLanguage: recipe.originalLanguage,
+            visibility: 'public',
+            tags: recipe.tags,
+            imageUrls: recipe.imageUrls,
+            videoUrl: recipe.videoUrl,
+            mainImageUrl: recipe.mainImageUrl,
+            thumbnailUrl: recipe.thumbnailUrl,
+            hardware: recipe.hardware,
+            originRegion: recipe.originRegion,
+          );
+          final priceEstimates = await _estimateNationalPricesForJob(
+            recipe: model,
+            userId: userId,
+          );
+
+          await _completeParsedRecipeImport(
+            userId: userId,
+            jobId: jobId,
+            recipe: model,
+            nationalPriceEstimates: priceEstimates,
+            locale: locale,
+          );
+
+          unawaited(
+            FirebaseFirestore.instance
+                .collection('parsed_cache')
+                .doc(inputHash)
+                .set(parsedRecipeCachePayload(model))
+                .catchError((e) {
+                  Logger.error('Parser cache write failed', e, null, {
+                    'sourceUrl': sourceUrl,
+                    'cacheHashPrefix': inputHash.substring(0, 8),
+                  });
+                }),
+          );
+          return;
+        }
+
+        // If local extraction fails and it's NOT YouTube, fallback to cloud function
         await service.updateJobStatus(
           userId,
           jobId,
-          RecipeImportStatus.needsMoreContent,
-          error: _localizationsFor(locale).errorLinkUnavailable,
+          RecipeImportStatus.processing,
+        );
+        final result = await service.scrapeVideoMetadata(sourceUrl);
+
+        if (result['needsMoreContent'] == true) {
+          final reason = result['reason']?.toString();
+          final fallback = _localizationsFor(locale).errorLinkUnavailable;
+
+          await _refundCredit(creditSpend);
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.needsMoreContent,
+            error: reason ?? fallback,
+          );
+          return;
+        }
+
+        final recipe = _recipeFromResult(
+          result,
+          input: trimmed,
+          detectedSourceUrl: sourceUrl,
+          fallbackLanguage: locale ?? 'en',
+        );
+
+        if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
+          await _refundCredit(creditSpend);
+          await service.updateJobStatus(
+            userId,
+            jobId,
+            RecipeImportStatus.error,
+            error: _localizationsFor(locale).errorNoRecipeContent,
+          );
+          return;
+        }
+
+        final model = RecipeModel(
+          id: '',
+          title: recipe.title,
+          description: recipe.description,
+          ingredients: recipe.ingredients,
+          steps: recipe.steps,
+          authorId: recipe.authorId,
+          createdAt: recipe.createdAt,
+          servings: recipe.servings,
+          sourceType: 'imported',
+          sourceUrl: recipe.sourceUrl,
+          sourceAuthor: recipe.sourceAuthor,
+          originalLanguage: recipe.originalLanguage,
+          visibility: 'public',
+          tags: recipe.tags,
+          imageUrls: recipe.imageUrls,
+          videoUrl: recipe.videoUrl,
+          mainImageUrl: recipe.mainImageUrl,
+          thumbnailUrl: recipe.thumbnailUrl,
+          hardware: recipe.hardware,
+          originRegion: recipe.originRegion,
+        );
+        final priceEstimates = await _estimateNationalPricesForJob(
+          recipe: model,
+          userId: userId,
+        );
+
+        await _completeParsedRecipeImport(
+          userId: userId,
+          jobId: jobId,
+          recipe: model,
+          nationalPriceEstimates: priceEstimates,
+          locale: locale,
+        );
+
+        unawaited(
+          FirebaseFirestore.instance
+              .collection('parsed_cache')
+              .doc(inputHash)
+              .set(parsedRecipeCachePayload(model))
+              .catchError((e) {
+                Logger.error('Parser cache write failed', e, null, {
+                  'sourceUrl': sourceUrl,
+                  'cacheHashPrefix': inputHash.substring(0, 8),
+                });
+              }),
         );
         return;
       }
@@ -290,35 +577,62 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           .read(webRecipeExtractorProvider)
           .extract(sourceUrl);
 
-      if (extraction == null || !extraction.hasRecipeEvidence) {
-        await _refundCredit(creditSpend);
-        await service.updateJobStatus(
-          userId,
-          jobId,
-          RecipeImportStatus.needsMoreContent,
-          error: _localizationsFor(locale).errorRecipeEvidenceMissing,
-        );
-        return;
+      Map<String, dynamic> result;
+      if (extraction != null && extraction.hasRecipeEvidence) {
+        jsonLd = extraction.recipeJson;
+        parserInput = extraction.toPromptEvidence();
+
+        // Single high-efficiency AI processing pass
+        if (kDebugMode) {
+          print(
+            'PARSER: Sending request to Gemini with local scraped evidence...',
+          );
+        }
+        final parser = ref.read(aiServiceProvider);
+
+        final promptBuffer = StringBuffer();
+        if (jsonLd != null) {
+          promptBuffer.writeln('STRUCTURED DATA (JSON-LD):');
+          promptBuffer.writeln(json.encode(jsonLd));
+          promptBuffer.writeln('---');
+        }
+        promptBuffer.writeln('RAW CONTEXT / SCRAPE EVIDENCE:');
+        promptBuffer.writeln(parserInput);
+
+        try {
+          result = await parser.process(
+            promptBuffer.toString(),
+            locale: locale,
+          );
+        } on FormatException catch (e) {
+          Logger.log('Parser client process returned non-JSON text: $e');
+          result = {
+            'needsMoreContent': true,
+            'reason': _localizationsFor(locale).errorLinkUnavailable,
+          };
+        }
+      } else {
+        // Fallback: Local scrape failed or has no evidence.
+        // Send the raw URL to Gemini directly to let it use Google Search Grounding to fetch the content natively.
+        if (kDebugMode) {
+          print(
+            'PARSER: Local scrape failed or lacks evidence. Sending raw URL to Gemini (grounding mode)...',
+          );
+        }
+        final parser = ref.read(aiServiceProvider);
+        try {
+          result = await parser.process(sourceUrl, locale: locale);
+        } on FormatException catch (e) {
+          Logger.log(
+            'Parser client grounding fallback returned non-JSON text: $e',
+          );
+          result = {
+            'needsMoreContent': true,
+            'reason': _localizationsFor(locale).errorLinkUnavailable,
+          };
+        }
       }
 
-      jsonLd = extraction.recipeJson;
-      parserInput = extraction.toPromptEvidence();
-
-      // Single high-efficiency AI processing pass
-      final Map<String, dynamic> result;
-      if (kDebugMode) print('PARSER: Sending request to Gemini...');
-      final parser = ref.read(aiServiceProvider);
-
-      final promptBuffer = StringBuffer();
-      if (jsonLd != null) {
-        promptBuffer.writeln('STRUCTURED DATA (JSON-LD):');
-        promptBuffer.writeln(json.encode(jsonLd));
-        promptBuffer.writeln('---');
-      }
-      promptBuffer.writeln('RAW CONTEXT / SCRAPE EVIDENCE:');
-      promptBuffer.writeln(parserInput);
-
-      result = await parser.process(promptBuffer.toString(), locale: locale);
       if (kDebugMode) {
         print(
           'PARSER: Gemini response received. success: ${result['needsMoreContent'] != true}',
@@ -526,6 +840,26 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               'sourceJobId': jobId,
               if (recipe.sourceUrl != null) 'sourceUrl': recipe.sourceUrl,
             },
+          );
+
+          // Trigger local heads-up push alert notification
+          final localNotificationService = ref.read(
+            notificationServiceProvider,
+          );
+          final notifMetadata = {
+            'recipeId': recipeId,
+            'sourceJobId': jobId,
+            if (recipe.sourceUrl != null) 'sourceUrl': recipe.sourceUrl,
+            'type': NotificationType.system.name,
+          };
+          await localNotificationService.showLocalNotification(
+            title: notificationText.recipeParsingFinished,
+            body: notificationText.recipeParsingFinishedBody(recipe.title),
+            type: NotificationType.system,
+            saveToHistory:
+                false, // Already saved via Firestore NotificationService.createNotification
+            metadata: notifMetadata,
+            payload: json.encode(notifMetadata),
           );
         } catch (e) {
           if (kDebugMode) {
@@ -1387,11 +1721,11 @@ String _importErrorMessage(Object error) {
     return 'Recipe parsed, but import could not finish because you are not signed in.';
   }
   if (text.contains('recipe-import-failed')) {
-    return 'Recipe parsed, but BUMBU could not save the imported recipe.';
+    return 'Recipe parsed, but SLERA could not save the imported recipe.';
   }
   if (text.contains('permission-denied') ||
       text.contains('PERMISSION_DENIED')) {
-    return 'Recipe parsed, but BUMBU could not save it because of a permission issue.';
+    return 'Recipe parsed, but SLERA could not save it because of a permission issue.';
   }
   return 'Recipe parsed, but import failed. Try opening the parser again or retry later.';
 }

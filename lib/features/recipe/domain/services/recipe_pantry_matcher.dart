@@ -1,5 +1,6 @@
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
+import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../entities/recipe.dart';
 
 class RecipePantryMatcher {
@@ -7,29 +8,59 @@ class RecipePantryMatcher {
 
   /// Returns the count of ingredients missing from the recipe based on the pantry.
   ///
-  /// Uses normalized name matching and considers [PantryLine.effectiveConfidence] >= 0.5 as "in stock".
+  /// Matches using canonical ingredient IDs, local resolved alias IDs, and normalized display names.
+  /// Considers [PantryLine.effectiveConfidence] >= 0.5 as "in stock".
   int countMissing(Recipe recipe, List<PantryLine> pantry) {
     if (recipe.ingredients.isEmpty) return 0;
     if (pantry.isEmpty) return recipe.ingredients.length;
 
     int missing = 0;
 
-    // Normalize pantry display names for matching
     final inStockPantry = pantry
         .where((e) => e.effectiveConfidence >= 0.5)
-        .map((e) => IntegratedIngredient.normalizeName(e.displayName))
-        .toSet();
+        .toList();
 
     for (final ing in recipe.ingredients) {
-      final normalizedIng = IntegratedIngredient.normalizeName(ing.name);
-      if (normalizedIng.isEmpty) continue;
+      final ingName = ing.name.trim();
+      if (ingName.isEmpty) continue;
+
+      final normalizedIng = IntegratedIngredient.normalizeName(ingName);
+      final ingId = ing.ingredientId?.trim().toLowerCase();
+      final localIngId = PantryIngredientIds.localFromDisplayName(ingName);
 
       bool found = false;
-      for (final pantryName in inStockPantry) {
-        if (pantryName.contains(normalizedIng) ||
-            normalizedIng.contains(pantryName)) {
+      for (final pantryItem in inStockPantry) {
+        final pantryItemName = pantryItem.displayName.trim();
+        final normalizedPantry = IntegratedIngredient.normalizeName(
+          pantryItemName,
+        );
+        final pantryId = pantryItem.ingredientId.trim().toLowerCase();
+        final localPantryId = PantryIngredientIds.localFromDisplayName(
+          pantryItemName,
+        );
+
+        // 1. Match by Firestore canonical ingredientId
+        if (ingId != null &&
+            ingId.isNotEmpty &&
+            pantryId.isNotEmpty &&
+            ingId == pantryId) {
           found = true;
           break;
+        }
+
+        // 2. Match by local canonical resolved ID (logical multilingual alias translation)
+        if (localIngId != 'unknown_ingredient' && localIngId == localPantryId) {
+          found = true;
+          break;
+        }
+
+        // 3. Fallback to substring matching
+        if (normalizedIng.isNotEmpty && normalizedPantry.isNotEmpty) {
+          if (normalizedPantry.contains(normalizedIng) ||
+              normalizedIng.contains(normalizedPantry)) {
+            found = true;
+            break;
+          }
         }
       }
 

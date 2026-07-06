@@ -7,10 +7,13 @@ import '../../../l10n/app_localizations.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
 import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
+import '../../../features/recipe_parser/domain/entities/recipe_import_job.dart';
 import '../../../shared/providers/shared_intent_provider.dart';
-import '../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../services/firebase/notification_service.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
+import '../../router/app_router.dart';
+import '../../router/route_names.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -26,11 +29,7 @@ class AppShell extends ConsumerWidget {
 
   void _showImportSheet(BuildContext context, WidgetRef ref, String url) {
     if (ref.read(isImportSheetVisibleProvider)) return;
-
-    ref.read(isImportSheetVisibleProvider.notifier).state = true;
-    RecipeImportSheet.show(context, initialInput: url).then((_) {
-      ref.read(isImportSheetVisibleProvider.notifier).state = false;
-    });
+    RecipeImportSheet.show(context, initialInput: url);
   }
 
   @override
@@ -52,6 +51,59 @@ class AppShell extends ConsumerWidget {
       final url = next.value;
       if (url != null && url.isNotEmpty) {
         _showImportSheet(context, ref, url);
+      }
+    });
+
+    // Listen for parser job completion to notify user and auto-navigate
+    ref.listen<AsyncValue<RecipeImportJob?>>(recipeParserControllerProvider, (
+      previous,
+      next,
+    ) async {
+      if (next.hasValue && next.value != null) {
+        final job = next.value!;
+        final isImported =
+            job.importedRecipeId != null && job.importedRecipeId!.isNotEmpty;
+        final isSuccess =
+            job.status == RecipeImportStatus.imported ||
+            job.reusedExistingRecipe == true ||
+            isImported;
+
+        if (isSuccess && isImported) {
+          final recipeId = job.importedRecipeId!;
+
+          // 1. Reset the controller state to clear the active job
+          await ref.read(recipeParserControllerProvider.notifier).reset();
+
+          final targetContext = rootNavigatorKey.currentContext ?? context;
+          if (!targetContext.mounted) return;
+
+          // 2. Close/pop the import sheet if visible
+          if (ref.read(isImportSheetVisibleProvider)) {
+            Navigator.of(targetContext).pop();
+          }
+
+          // 3. Show SnackBar
+          final messenger = ScaffoldMessenger.of(targetContext);
+          messenger.clearSnackBars();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(t.recipeImported),
+              duration: const Duration(seconds: 5),
+              action: SnackBarAction(
+                label: t.openRecipe,
+                onPressed: () {
+                  final ctx = rootNavigatorKey.currentContext ?? targetContext;
+                  GoRouter.of(ctx).push(RouteNames.recipeDetailPath(recipeId));
+                },
+              ),
+            ),
+          );
+
+          // 4. Automatically navigate to recipe detail page
+          GoRouter.of(
+            targetContext,
+          ).push(RouteNames.recipeDetailPath(recipeId));
+        }
       }
     });
 
@@ -134,14 +186,14 @@ class AppShellNavigationFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final navigationMode = BumbuBreakpoints.navigationModeForWidth(
+    final navigationMode = SleraBreakpoints.navigationModeForWidth(
       MediaQuery.sizeOf(context).width,
     );
     final safeIndex = items.isEmpty
         ? 0
         : currentIndex.clamp(0, items.length - 1).toInt();
 
-    if (navigationMode == BumbuNavigationMode.bottom) {
+    if (navigationMode == SleraNavigationMode.bottom) {
       return Scaffold(
         extendBody: true,
         resizeToAvoidBottomInset: false,
@@ -161,8 +213,8 @@ class AppShellNavigationFrame extends StatelessWidget {
           SafeArea(
             child: NavigationRail(
               selectedIndex: safeIndex,
-              extended: navigationMode == BumbuNavigationMode.extendedRail,
-              labelType: navigationMode == BumbuNavigationMode.rail
+              extended: navigationMode == SleraNavigationMode.extendedRail,
+              labelType: navigationMode == SleraNavigationMode.rail
                   ? NavigationRailLabelType.selected
                   : NavigationRailLabelType.none,
               onDestinationSelected: onTap,

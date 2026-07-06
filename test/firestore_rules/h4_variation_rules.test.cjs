@@ -25,7 +25,7 @@ describe('H4 Firestore public variation rules', function () {
 
   before(async () => {
     testEnv = await initializeTestEnvironment({
-      projectId: 'bumbu-h4-rules-test',
+      projectId: 'slera-h4-rules-test',
       firestore: {
         rules: fs.readFileSync(
           path.join(__dirname, '..', '..', 'firestore.rules'),
@@ -397,12 +397,12 @@ function variationRecipe(overrides = {}) {
     description: '',
     ingredients: [],
     steps: [],
-    authorId: 'bumbu_ai',
+    authorId: 'slera_ai',
     createdAt: Timestamp.fromDate(new Date('2026-06-03T00:00:00Z')),
     servings: 1,
     sourceType: 'variation',
     sourceUrl: 'https://example.com/parent',
-    sourceAuthor: 'BUMBU',
+    sourceAuthor: 'SLERA',
     originalLanguage: 'en',
     tags: [],
     imageUrls: [],

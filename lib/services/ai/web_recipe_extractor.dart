@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bumbu/core/utils/logger.dart';
+import 'package:slera/core/utils/logger.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -140,10 +140,20 @@ class WebRecipeExtractor {
       Logger.log('PARSER: Scraping URL - $url');
 
       if (_isVideoOnlyHost(sourceUri.host)) {
+        final videoPlatform = _videoPlatformFor(sourceUri.host);
+        final videoId = _videoIdFromUrl(url);
+
+        if (videoPlatform == 'youtube' && videoId != null) {
+          final ytData = await _extractYouTubeData(url, videoId);
+          if (ytData != null) {
+            return ytData;
+          }
+        }
+
         return WebRecipeExtraction(
           sourceUrl: url,
-          videoPlatform: _videoPlatformFor(sourceUri.host),
-          videoId: _videoIdFromUrl(url),
+          videoPlatform: videoPlatform,
+          videoId: videoId,
         );
       }
 
@@ -1109,5 +1119,181 @@ class WebRecipeExtractor {
       caseSensitive: false,
     ).firstMatch(url);
     return youtube?.group(1);
+  }
+
+  Future<WebRecipeExtraction?> _extractYouTubeData(
+    String url,
+    String videoId,
+  ) async {
+    try {
+      final requestUrl = kIsWeb
+          ? 'https://api.allorigins.win/raw?url=${Uri.encodeComponent(url)}'
+          : url;
+
+      final response = await _dio.get<String>(
+        requestUrl,
+        options: Options(
+          followRedirects: true,
+          responseType: ResponseType.plain,
+          headers: kIsWeb
+              ? null
+              : {
+                  'User-Agent':
+                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                  'Accept-Language': 'en-US,en;q=0.8,id;q=0.7',
+                },
+        ),
+      );
+
+      if (response.statusCode != 200) return null;
+      final html = response.data;
+      if (html == null || html.isEmpty) return null;
+
+      final title = _firstNonEmpty([
+        _metaContent(html, 'og:title'),
+        _metaNameContent(html, 'twitter:title'),
+        _tagText(html, 'title'),
+      ]);
+
+      final description = _firstNonEmpty([
+        _metaNameContent(html, 'description'),
+        _metaContent(html, 'og:description'),
+      ]);
+
+      const marker = 'ytInitialPlayerResponse =';
+      final markerIndex = html.indexOf(marker);
+      if (markerIndex == -1) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          title: title,
+          pageText: description,
+          videoPlatform: 'youtube',
+          videoId: videoId,
+        );
+      }
+
+      final start = html.indexOf('{', markerIndex);
+      if (start == -1) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          title: title,
+          pageText: description,
+          videoPlatform: 'youtube',
+          videoId: videoId,
+        );
+      }
+
+      int depth = 0;
+      bool inString = false;
+      bool escape = false;
+      String? jsonStr;
+
+      for (int i = start; i < html.length; i++) {
+        final char = html[i];
+
+        if (escape) {
+          escape = false;
+          continue;
+        }
+
+        if (char == '\\') {
+          escape = true;
+          continue;
+        }
+
+        if (char == '"') {
+          inString = !inString;
+          continue;
+        }
+
+        if (inString) continue;
+
+        if (char == '{') depth++;
+        if (char == '}') depth--;
+
+        if (depth == 0) {
+          jsonStr = html.substring(start, i + 1);
+          break;
+        }
+      }
+
+      if (jsonStr == null) {
+        return WebRecipeExtraction(
+          sourceUrl: url,
+          title: title,
+          pageText: description,
+          videoPlatform: 'youtube',
+          videoId: videoId,
+        );
+      }
+
+      final playerResponse = json.decode(jsonStr) as Map<String, dynamic>;
+      final captions = playerResponse['captions'];
+      final renderer = captions?['playerCaptionsTracklistRenderer'];
+      final tracks = renderer?['captionTracks'];
+
+      String transcript = '';
+
+      if (tracks is List && tracks.isNotEmpty) {
+        var chosenTrack = tracks.firstWhere(
+          (t) => t['languageCode'] == 'id',
+          orElse: () => tracks.firstWhere(
+            (t) => t['languageCode'] == 'en',
+            orElse: () => tracks.first,
+          ),
+        );
+
+        final baseUrl = chosenTrack?['baseUrl']?.toString();
+        if (baseUrl != null) {
+          final captionUrl = Uri.parse(baseUrl)
+              .replace(
+                queryParameters: {
+                  ...Uri.parse(baseUrl).queryParameters,
+                  'fmt': 'json3',
+                },
+              )
+              .toString();
+
+          final captionRequestUrl = kIsWeb
+              ? 'https://api.allorigins.win/raw?url=${Uri.encodeComponent(captionUrl)}'
+              : captionUrl;
+
+          final captionResponse = await _dio.get<Map<String, dynamic>>(
+            captionRequestUrl,
+            options: Options(responseType: ResponseType.json),
+          );
+
+          final events = captionResponse.data?['events'];
+          if (events is List) {
+            final parts = <String>[];
+            for (final event in events) {
+              if (event is! Map) continue;
+              final segs = event['segs'];
+              if (segs is List) {
+                final startMs = event['tStartMs'] ?? 0;
+                final timestampLabel = '[${(startMs ~/ 1000)}s]';
+                final segText = segs.map((s) => s['utf8'] ?? '').join('');
+                if (segText.trim().isNotEmpty) {
+                  parts.add('$timestampLabel $segText');
+                }
+              }
+            }
+            transcript = parts.join('\n');
+          }
+        }
+      }
+
+      return WebRecipeExtraction(
+        sourceUrl: url,
+        title: title,
+        pageText: description,
+        videoPlatform: 'youtube',
+        videoId: videoId,
+        transcript: transcript,
+      );
+    } catch (e) {
+      Logger.error('WebRecipeExtractor: _extractYouTubeData failed', e);
+      return null;
+    }
   }
 }

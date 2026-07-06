@@ -1,4 +1,4 @@
-import 'package:bumbu/features/cooking/presentation/widgets/voice_control.dart';
+import 'package:slera/features/cooking/presentation/widgets/voice_control.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

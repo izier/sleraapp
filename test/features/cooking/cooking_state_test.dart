@@ -1,7 +1,7 @@
-import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

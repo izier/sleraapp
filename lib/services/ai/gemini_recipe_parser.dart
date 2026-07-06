@@ -2,7 +2,7 @@
 
 import 'dart:convert';
 
-import 'package:bumbu/core/utils/logger.dart';
+import 'package:slera/core/utils/logger.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 
 import 'ai_service.dart';

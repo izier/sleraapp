@@ -1,9 +1,9 @@
-import 'package:bumbu/shared/widgets/layout/adaptive_content_width.dart';
-import 'package:bumbu/shared/widgets/layout/adaptive_app_bar.dart';
-import 'package:bumbu/shared/widgets/layout/adaptive_navigation_scaffold.dart';
-import 'package:bumbu/shared/widgets/layout/adaptive_recipe_grid.dart';
-import 'package:bumbu/shared/widgets/layout/adaptive_two_pane_layout.dart';
-import 'package:bumbu/shared/widgets/navigation/bumbu_back_button.dart';
+import 'package:slera/shared/widgets/layout/adaptive_content_width.dart';
+import 'package:slera/shared/widgets/layout/adaptive_app_bar.dart';
+import 'package:slera/shared/widgets/layout/adaptive_navigation_scaffold.dart';
+import 'package:slera/shared/widgets/layout/adaptive_recipe_grid.dart';
+import 'package:slera/shared/widgets/layout/adaptive_two_pane_layout.dart';
+import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,10 +124,10 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(BumbuBackButton), findsNothing);
+    expect(find.byType(SleraBackButton), findsNothing);
   });
 
-  testWidgets('AdaptiveAppBar uses BumbuBackButton on pushed routes', (
+  testWidgets('AdaptiveAppBar uses SleraBackButton on pushed routes', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -142,7 +142,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(BumbuBackButton), findsOneWidget);
+    expect(find.byType(SleraBackButton), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.back), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
   });

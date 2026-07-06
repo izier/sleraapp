@@ -1,4 +1,4 @@
-import 'package:bumbu/features/activity/presentation/providers/latest_recipe_note_provider.dart';
+import 'package:slera/features/activity/presentation/providers/latest_recipe_note_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

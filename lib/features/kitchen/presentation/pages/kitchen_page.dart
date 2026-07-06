@@ -9,7 +9,7 @@ import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../pantry/presentation/pages/pantry_page.dart';
@@ -18,7 +18,7 @@ import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
 
 bool kitchenUsesSplitWorkspaceForWidth(double width) {
-  return BumbuBreakpoints.supportsTwoPane(width);
+  return SleraBreakpoints.supportsTwoPane(width);
 }
 
 class KitchenPage extends ConsumerStatefulWidget {
@@ -195,7 +195,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         body: SafeArea(
           top: false,
           child: _KitchenSplitWorkspace(
-            sidePadding: BumbuBreakpoints.contentSidePaddingForWidth(width),
+            sidePadding: SleraBreakpoints.contentSidePaddingForWidth(width),
           ),
         ),
       );

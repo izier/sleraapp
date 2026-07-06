@@ -1,4 +1,4 @@
-import 'package:bumbu/shared/utils/allergen_dictionary.dart';
+import 'package:slera/shared/utils/allergen_dictionary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

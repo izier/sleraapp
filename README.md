@@ -1,12 +1,12 @@
-# Bumbu
+# Slera
 
-**Bumbu** is a social-first cooking and food intelligence platform designed to streamline the entire cooking experience — from discovering recipes to executing them efficiently in the kitchen.
+**Slera** is a social-first cooking and food intelligence platform designed to streamline the entire cooking experience — from discovering recipes to executing them efficiently in the kitchen.
 
 ---
 
 ## Overview
 
-Bumbu transforms fragmented cooking workflows into a unified ecosystem. It combines AI-powered recipe parsing, personalized content, and social interaction into a single platform optimized for speed, clarity, and usability.
+Slera transforms fragmented cooking workflows into a unified ecosystem. It combines AI-powered recipe parsing, personalized content, and social interaction into a single platform optimized for speed, clarity, and usability.
 
 ---
 
@@ -160,8 +160,8 @@ Backend (Firebase + AI Services)
 ### Installation
 
 ```bash
-git clone https://github.com/your-username/bumbu.git
-cd bumbu
+git clone https://github.com/your-username/slera.git
+cd slera
 flutter pub get
 ```
 
@@ -229,4 +229,4 @@ MIT License
 
 ## Vision
 
-Bumbu aims to become the default operating system for cooking — where discovery, preparation, and execution exist in a single, intelligent workflow.
+Slera aims to become the default operating system for cooking — where discovery, preparation, and execution exist in a single, intelligent workflow.

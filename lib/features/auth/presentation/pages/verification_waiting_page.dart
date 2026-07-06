@@ -11,13 +11,13 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../providers/auth_provider.dart';
 
 bool verificationWaitingUsesBoundedCardForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class VerificationWaitingPage extends ConsumerStatefulWidget {
@@ -78,6 +78,8 @@ class _VerificationWaitingPageState
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = verificationWaitingUsesBoundedCardForWidth(width);
     final t = AppLocalizations.of(context)!;
     final user = ref.watch(authStateProvider).value;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
@@ -113,7 +115,7 @@ class _VerificationWaitingPageState
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                    horizontal: SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -125,7 +127,7 @@ class _VerificationWaitingPageState
 
                       // Glassmorphic content card
                       AdaptiveContentWidth(
-                        maxWidth: 600,
+                        maxWidth: isBounded ? 600 : double.infinity,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(AppRadius.lg),
                           child: BackdropFilter(

@@ -1,15 +1,15 @@
-import 'package:bumbu/app/router/route_names.dart';
-import 'package:bumbu/features/activity/domain/entities/user_notification.dart';
-import 'package:bumbu/features/activity/domain/services/notification_navigation_target.dart';
-import 'package:bumbu/features/meal_planning/domain/services/pantry_recipe_recommender.dart';
-import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
-import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
-import 'package:bumbu/features/recipe/domain/services/recipe_editor_preservation.dart';
-import 'package:bumbu/features/shopping/domain/services/purchase_unit_resolver.dart';
-import 'package:bumbu/shared/models/integrated_ingredient.dart';
+import 'package:slera/app/router/route_names.dart';
+import 'package:slera/features/activity/domain/entities/user_notification.dart';
+import 'package:slera/features/activity/domain/services/notification_navigation_target.dart';
+import 'package:slera/features/meal_planning/domain/services/pantry_recipe_recommender.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/pantry/domain/entities/unit_family.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/recipe/domain/services/recipe_editor_preservation.dart';
+import 'package:slera/features/shopping/domain/services/purchase_unit_resolver.dart';
+import 'package:slera/shared/models/integrated_ingredient.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

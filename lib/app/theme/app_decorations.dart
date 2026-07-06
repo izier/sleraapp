@@ -91,7 +91,7 @@ class AppDecorations {
     );
   }
 
-  // ── Probabilistic Glass (Bumbu 2026) ──────────────────────────────────────
+  // ── Probabilistic Glass (Slera 2026) ──────────────────────────────────────
   static BoxDecoration glass(BuildContext context, {double opacity = 0.1}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(

@@ -1,7 +1,7 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/media/recipe_image.dart';
-import 'package:bumbu/shared/widgets/layout/app_empty_state.dart';
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/media/recipe_image.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -19,6 +19,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../domain/entities/recipe_rating.dart';
 import 'rating_sheet.dart';
 
@@ -173,15 +174,28 @@ class _RatingItem extends ConsumerWidget {
                             RouteNames.userProfilePath(rating.userId),
                           );
                         },
-                        child: Text(
-                          profileAsync.value != null
-                              ? '@${profileAsync.value!.username}'
-                              : '@${rating.username}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.subheadlineEmphasized.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                profileAsync.value != null
+                                    ? '@${profileAsync.value!.username}'
+                                    : '@${rating.username}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.subheadlineEmphasized
+                                    .copyWith(color: theme.colorScheme.primary),
+                              ),
+                            ),
+                            if (profileAsync.value != null) ...[
+                              const SizedBox(width: 4),
+                              UserTierBadge(
+                                tier: profileAsync.value!.subscriptionTier,
+                                size: 14,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
@@ -206,7 +220,7 @@ class _RatingItem extends ConsumerWidget {
                           : CupertinoIcons.star,
                       size: 12,
                       color: i < rating.rating
-                          ? Colors.amber
+                          ? AppColors.star
                           : theme.colorScheme.outlineVariant,
                     );
                   }),
@@ -266,6 +280,9 @@ class _RatingItem extends ConsumerWidget {
                   SizedBox(
                     height: 120,
                     child: ListView.builder(
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
                       scrollDirection: Axis.horizontal,
                       itemCount: rating.imageUrls.length,
                       itemBuilder: (context, i) {

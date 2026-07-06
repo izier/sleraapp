@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/presentation/providers/recipe_adaptation_provider.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/presentation/providers/recipe_adaptation_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {

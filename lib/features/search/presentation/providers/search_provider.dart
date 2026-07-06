@@ -11,6 +11,7 @@ import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
 import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 
 /// Current search query - using StateProvider (Legacy)
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -46,10 +47,12 @@ class DebouncedQuery extends Notifier<String> {
 final filteredUsersProvider = Provider<AsyncValue<List<UserProfile>>>((ref) {
   final query = ref.watch(debouncedQueryProvider).toLowerCase().trim();
   final profilesAsync = ref.watch(userProfilesProvider);
+  final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
   return profilesAsync.whenData((profiles) {
     if (query.isEmpty) return [];
     return profiles.where((profile) {
+      if (blockedUsers.contains(profile.id)) return false;
       final haystack = '${profile.username} ${profile.displayName}'
           .toLowerCase();
       return haystack.contains(query);
@@ -93,6 +96,7 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
   }
 
   final user = ref.watch(authStateProvider).value;
+  final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
   final parsedRecipes = snapshot.docs
       .map((doc) => RecipeModel.fromMap(doc.id, doc.data()))
       .toList();
@@ -127,11 +131,17 @@ final recipeSearchProvider = FutureProvider<List<Recipe>>((ref) async {
           return (recipe: recipe, score: -1.0);
         }
 
+        if (blockedUsers.contains(recipe.authorId)) {
+          isFiltered = true;
+        }
+
         // Check for allergens and prohibitions (Filtering)
-        for (final allergy in personalization.allergies) {
-          if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
-            isFiltered = true;
-            break;
+        if (!isFiltered) {
+          for (final allergy in personalization.allergies) {
+            if (AllergenDictionary.matchesAllergy(allergy, haystack)) {
+              isFiltered = true;
+              break;
+            }
           }
         }
 

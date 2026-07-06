@@ -1,4 +1,4 @@
-import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
+import 'package:slera/features/activity/presentation/pages/activity_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

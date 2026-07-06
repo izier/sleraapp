@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bumbu/services/ai/gemini_receipt_parser.dart';
+import 'package:slera/services/ai/gemini_receipt_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -8,7 +8,7 @@ void main() {
     test('keeps evidenced grocery rows and drops total/payment rows', () {
       final data = GeminiReceiptParser.parseJsonForTesting(
         jsonEncode({
-          'storeName': 'Pasar Bumbu',
+          'storeName': 'Pasar Slera',
           'total': 20000,
           'currency': 'IDR',
           'items': [

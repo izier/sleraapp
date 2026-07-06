@@ -55,9 +55,11 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
   Future<void> adapt(Recipe recipe, String goal, {String? goalKey}) async {
     if (state.isAdapting) return;
 
-    final isVariationDerived = recipe.sourceType == 'variation' ||
+    final isVariationDerived =
+        recipe.sourceType == 'variation' ||
         (recipe.parentRecipeId != null && recipe.parentRecipeId!.isNotEmpty) ||
-        (recipe.inspiredByRecipeId != null && recipe.inspiredByRecipeId!.isNotEmpty) ||
+        (recipe.inspiredByRecipeId != null &&
+            recipe.inspiredByRecipeId!.isNotEmpty) ||
         recipe.variationKind != null;
 
     if (isVariationDerived) {
@@ -148,9 +150,7 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
       final adapted = await service.adaptRecipe(recipe, goal);
 
       if (variationKind == 'custom') {
-        final newDocRef = FirebaseFirestore.instance.collection('recipes').doc();
         final userOwnedAdapted = adapted.copyWith(
-          id: newDocRef.id,
           authorId: user.id,
           sourceType: 'manual',
           parentRecipeId: null,
@@ -162,15 +162,15 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
           visibility: recipe.visibility,
           createdAt: DateTime.now(),
         );
-        final cacheData = RecipeModel.fromRecipe(
-          userOwnedAdapted,
-        ).toMap(includeSearchIndex: true);
 
-        await newDocRef.set(cacheData);
+        final createdId = await ref.read(createRecipeProvider)(
+          userOwnedAdapted,
+        );
+        final finalAdapted = userOwnedAdapted.copyWith(id: createdId);
 
         ref.invalidate(userRecipesProvider(user.id));
 
-        state = state.copyWith(adaptedRecipe: userOwnedAdapted, isAdapting: false);
+        state = state.copyWith(adaptedRecipe: finalAdapted, isAdapting: false);
         return;
       }
 

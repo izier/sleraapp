@@ -9,6 +9,7 @@ import '../../domain/entities/regional_price_index.dart';
 import '../../domain/services/generated_ingredient_price_cache_service.dart';
 import '../../domain/services/ingredient_cost_resolver.dart';
 import '../../domain/services/regional_price_index_service.dart';
+import '../../domain/entities/shopping_item.dart';
 import 'shopping_list_provider.dart';
 
 final shoppingTripPriceEstimateProvider =

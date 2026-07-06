@@ -1,8 +1,8 @@
-import 'package:bumbu/features/home/presentation/widgets/recipe_card.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
-import 'package:bumbu/l10n/app_localizations_en.dart';
+import 'package:slera/features/home/presentation/widgets/recipe_card.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
+import 'package:slera/l10n/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

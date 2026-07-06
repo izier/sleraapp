@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../widgets/shopping_list_tab_content.dart';
 
 bool shoppingStandaloneUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class ShoppingPage extends StatelessWidget {
@@ -14,11 +14,16 @@ class ShoppingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = shoppingStandaloneUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return Scaffold(
       body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         slivers: [
           SliverAppBar.large(
             title: Text(t.shopping),
@@ -26,8 +31,11 @@ class ShoppingPage extends StatelessWidget {
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
           ),
-          const SliverFillRemaining(
-            child: AdaptiveContentWidth(child: ShoppingListTabContent()),
+          SliverFillRemaining(
+            child: AdaptiveContentWidth(
+              maxWidth: isBounded ? null : double.infinity,
+              child: const ShoppingListTabContent(),
+            ),
           ),
         ],
       ),

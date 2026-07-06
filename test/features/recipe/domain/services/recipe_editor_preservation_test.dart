@@ -1,7 +1,7 @@
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
-import 'package:bumbu/features/recipe/domain/services/recipe_editor_preservation.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/recipe/domain/services/recipe_editor_preservation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -123,7 +123,7 @@ Recipe _recipe({String? mainImageUrl, List<String> imageUrls = const []}) {
         description: '',
         ingredients: [],
         steps: [],
-        authorId: 'bumbu_ai',
+        authorId: 'slera_ai',
         createdAt: DateTime(2026, 6, 1),
         servings: 4,
         sourceType: 'variation',

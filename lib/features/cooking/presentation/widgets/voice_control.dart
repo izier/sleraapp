@@ -11,6 +11,7 @@ import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../core/utils/logger.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/services/cooking_voice_command_parser.dart';
+import 'cooking_voice_commands_help_sheet.dart';
 
 export '../../domain/services/cooking_voice_command_parser.dart';
 
@@ -73,7 +74,6 @@ class _VoiceControlState extends State<VoiceControl> {
   int _restartAttempts = 0;
 
   static const _maxRestartAttempts = 2;
-  static const _restartAfterCommandDelay = Duration(milliseconds: 650);
 
   @override
   void initState() {
@@ -97,12 +97,12 @@ class _VoiceControlState extends State<VoiceControl> {
           if (value == 'listening') {
             _restartAttempts = 0;
           }
-          if (value == 'notListening' &&
-              _isListening &&
-              mounted &&
-              _restartAttempts < _maxRestartAttempts) {
-            _restartAttempts += 1;
-            _startListening(resetRestartAttempts: false);
+          if (value == 'notListening' && _isListening && mounted) {
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (mounted && _isListening) {
+                _startListening(resetRestartAttempts: false);
+              }
+            });
           }
         },
         onError: (value) {
@@ -111,7 +111,11 @@ class _VoiceControlState extends State<VoiceControl> {
               mounted &&
               _restartAttempts < _maxRestartAttempts) {
             _restartAttempts += 1;
-            _startListening(resetRestartAttempts: false);
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (mounted && _isListening) {
+                _startListening(resetRestartAttempts: false);
+              }
+            });
           }
         },
       );
@@ -254,11 +258,10 @@ class _VoiceControlState extends State<VoiceControl> {
   void _triggerAction(VoidCallback callback) {
     callback();
     _restartAttempts = 0;
-    _isListening = false;
     _restartTimer?.cancel();
     unawaited(_speech.stop());
-    _restartTimer = Timer(_restartAfterCommandDelay, () {
-      if (mounted && _speechEnabled) {
+    _restartTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted && _speechEnabled && _isListening && !_speech.isListening) {
         unawaited(_startListening());
       }
     });
@@ -276,6 +279,10 @@ class _VoiceControlState extends State<VoiceControl> {
     if (!_speech.isListening) {
       await _startListening();
     }
+  }
+
+  void _showHelpSheet(BuildContext context) {
+    CookingVoiceCommandsHelpSheet.show(context, widget.languageCode);
   }
 
   @override
@@ -360,6 +367,19 @@ class _VoiceControlState extends State<VoiceControl> {
                           style: AppTypography.caption1.copyWith(
                             color: textColor,
                             fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showHelpSheet(context),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(
+                            CupertinoIcons.question_circle,
+                            size: 16,
+                            color: textColor.withValues(alpha: 0.8),
                           ),
                         ),
                       ),

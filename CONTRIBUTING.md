@@ -1,6 +1,6 @@
-# Contributing to Bumbu
+# Contributing to Slera
 
-Thank you for your interest in contributing to Bumbu! This document provides guidelines and information for contributors.
+Thank you for your interest in contributing to Slera! This document provides guidelines and information for contributors.
 
 ## Development Setup
 
@@ -12,8 +12,8 @@ Thank you for your interest in contributing to Bumbu! This document provides gui
 
 ### Installation
 ```bash
-git clone https://github.com/your-username/bumbu.git
-cd bumbu
+git clone https://github.com/your-username/slera.git
+cd slera
 flutter pub get
 ```
 

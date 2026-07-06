@@ -12,14 +12,14 @@ class EnvConfig {
 
   static EnvConfig dev() => const EnvConfig(
     environment: 'dev',
-    apiBaseUrl: 'https://dev.api.bumbu.app',
+    apiBaseUrl: 'https://dev.api.slera.app',
     enableLogging: true,
     enableAnalytics: false,
   );
 
   static EnvConfig prod() => const EnvConfig(
     environment: 'prod',
-    apiBaseUrl: 'https://api.bumbu.app',
+    apiBaseUrl: 'https://api.slera.app',
     enableLogging: false,
     enableAnalytics: true,
   );

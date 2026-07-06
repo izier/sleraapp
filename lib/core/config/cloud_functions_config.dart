@@ -2,10 +2,10 @@ class CloudFunctionsConfig {
   const CloudFunctionsConfig._();
 
   static const _defaultBaseUrl =
-      'https://asia-southeast2-bumbu-351fc.cloudfunctions.net';
+      'https://asia-southeast2-slera-351fc.cloudfunctions.net';
 
   static const baseUrl = String.fromEnvironment(
-    'BUMBU_FUNCTIONS_BASE_URL',
+    'SLERA_FUNCTIONS_BASE_URL',
     defaultValue: _defaultBaseUrl,
   );
 

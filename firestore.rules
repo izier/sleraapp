@@ -68,15 +68,12 @@ service cloud.firestore {
     }
 
     function validString(field, maxSize) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
-        request.resource.data[field] is string &&
-        request.resource.data[field].size() <= maxSize;
+      return request.resource.data.get(field, null) == null ||
+        (request.resource.data[field] is string && request.resource.data[field].size() <= maxSize);
     }
 
     function validRelationshipGrade() {
-      return !('relationshipGrade' in request.resource.data) ||
-        request.resource.data.relationshipGrade == null ||
+      return request.resource.data.get('relationshipGrade', null) == null ||
         request.resource.data.relationshipGrade in [
           'template_variation',
           'custom_variation',
@@ -86,8 +83,7 @@ service cloud.firestore {
     }
 
     function requiredString(field, maxSize) {
-      return field in request.resource.data &&
-        request.resource.data[field] is string &&
+      return request.resource.data.get(field, null) is string &&
         request.resource.data[field].size() > 0 &&
         request.resource.data[field].size() <= maxSize;
     }
@@ -100,51 +96,40 @@ service cloud.firestore {
     }
 
     function requiredPositiveNumber(field, maxValue) {
-      return field in request.resource.data &&
-        request.resource.data[field] is number &&
+      return request.resource.data.get(field, null) is number &&
         request.resource.data[field] > 0 &&
         request.resource.data[field] <= maxValue;
     }
 
     function validOptionalMap(field, maxKeys) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
-        request.resource.data[field] is map &&
-        request.resource.data[field].keys().size() <= maxKeys;
+      return request.resource.data.get(field, null) == null ||
+        (request.resource.data[field] is map && request.resource.data[field].keys().size() <= maxKeys);
     }
 
     function validOptionalList(field, maxSize) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
-        request.resource.data[field] is list &&
-        request.resource.data[field].size() <= maxSize;
+      return request.resource.data.get(field, null) == null ||
+        (request.resource.data[field] is list && request.resource.data[field].size() <= maxSize);
     }
 
     function validOptionalTimestamp(field) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
+      return request.resource.data.get(field, null) == null ||
         request.resource.data[field] is timestamp;
     }
 
     function validOptionalBool(field) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
+      return request.resource.data.get(field, null) == null ||
         request.resource.data[field] is bool;
     }
 
     function numberInRange(field, minValue, maxValue) {
-      return field in request.resource.data &&
-        request.resource.data[field] is number &&
+      return request.resource.data.get(field, null) is number &&
         request.resource.data[field] >= minValue &&
         request.resource.data[field] <= maxValue;
     }
 
     function optionalNumberInRange(field, minValue, maxValue) {
-      return !(field in request.resource.data) ||
-        request.resource.data[field] == null ||
-        request.resource.data[field] is number &&
-        request.resource.data[field] >= minValue &&
-        request.resource.data[field] <= maxValue;
+      return request.resource.data.get(field, null) == null ||
+        (request.resource.data[field] is number && request.resource.data[field] >= minValue && request.resource.data[field] <= maxValue);
     }
 
     function onlyChanges(fields) {
@@ -173,45 +158,18 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && numberInRange('servings', 0, 1000)
         && request.resource.data.sourceType in ['manual', 'imported', 'variation']
-        && validString('sourceUrl', 1500)
-        && validString('sourceAuthor', 300)
-        && validString('originalLanguage', 100)
         && request.resource.data.ingredients is list
         && request.resource.data.ingredients.size() <= 120
         && request.resource.data.steps is list
         && request.resource.data.steps.size() <= 100
-        && validOptionalList('tags', 30)
-        && validOptionalList('imageUrls', 30)
-        && validString('videoUrl', 1500)
-        && validString('mainImageUrl', 1500)
-        && validString('thumbnailUrl', 1500)
         && validString('notes', 3000)
-        && validString('portionSize', 100)
-        && validOptionalList('hardware', 30)
-        && validString('originRegion', 200)
-        && validOptionalMap('translations', 20)
-        && validOptionalMap('variations', 20)
-        && validString('parentRecipeId', 160)
+        && request.resource.data.visibility in ['public', 'private', 'draft']
         && (
           !('variationKind' in request.resource.data) ||
           request.resource.data.variationKind == null ||
           request.resource.data.variationKind in ['template', 'custom']
         )
-        && validString('goalKey', 120)
-        && validString('generatedGoalSummary', 300)
         && validRelationshipGrade()
-        && validString('relationshipReason', 500)
-        && validString('inspiredByRecipeId', 160)
-        && validString('inspiredByVariationRequest', 300)
-        && validString('titleLower', 330)
-        && validOptionalList('searchTokens', 150)
-        && validOptionalList('tagSlugs', 50)
-        && validOptionalList('hardwareSlugs', 50)
-        && validString('language', 100)
-        && request.resource.data.visibility in ['public', 'private', 'draft']
-        && optionalNumberInRange('ratingAverage', 0, 5)
-        && optionalNumberInRange('ratingCount', 0, 1000000)
-        && optionalNumberInRange('ratingTotal', 0, 5000000)
         && (
           !('id' in request.resource.data) ||
           request.resource.data.id == null ||
@@ -358,7 +316,8 @@ service cloud.firestore {
         && request.resource.data.authorId == resource.data.authorId
         && (
           request.resource.data.sourceType != 'imported' ||
-          request.resource.data.visibility != 'public'
+          request.resource.data.visibility != 'public' ||
+          resource.data.visibility == 'public'
         )
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(recipeSocialAggregateFields())
         && validRecipeUpdate(recipeId);
@@ -402,7 +361,7 @@ service cloud.firestore {
           'trustSummary'
         ])
         && request.resource.data.recipeId == recipeId
-        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned']
+        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned', 'breakfast', 'lunch', 'dinner', 'snack']
         && validOptionalTimestamp('plannedAt')
         && validOptionalTimestamp('plannedFor')
         && optionalNumberInRange('servings', 1, 100)
@@ -1079,7 +1038,7 @@ service cloud.firestore {
         ])
         && requiredString('recipeId', 160)
         && request.resource.data.householdId == householdId
-        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned']
+        && request.resource.data.type in ['cooking', 'active', 'asap', 'planned', 'breakfast', 'lunch', 'dinner', 'snack']
         && validOptionalTimestamp('plannedAt')
         && validOptionalTimestamp('plannedFor')
         && optionalNumberInRange('servings', 1, 100)
@@ -2420,6 +2379,14 @@ service cloud.firestore {
 
       allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
+    }
+
+    // --------------------
+    // Video Posts / Reels
+    // --------------------
+    match /video_posts/{postId} {
+      allow read: if true;
+      allow create, update, delete: if signedIn();
     }
   }
 }

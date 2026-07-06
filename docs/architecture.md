@@ -1,8 +1,8 @@
-# Bumbu Architecture Documentation
+# Slera Architecture Documentation
 
 ## Overview
 
-Bumbu follows Clean Architecture principles with a feature-driven modular structure. This ensures separation of concerns, testability, and maintainability.
+Slera follows Clean Architecture principles with a feature-driven modular structure. This ensures separation of concerns, testability, and maintainability.
 
 ## Architecture Layers
 
@@ -64,7 +64,7 @@ features/{feature}/
 
 ## State Management
 
-Bumbu uses **Riverpod** for state management:
+Slera uses **Riverpod** for state management:
 - **Providers**: Dependency injection and state management
 - **Notifiers**: Business logic and state updates
 - **AsyncValue**: Handling asynchronous operations

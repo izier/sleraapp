@@ -1,13 +1,13 @@
-# Implementation Plan - BUMBU Intelligence Backbone & Monetizable Knowledge Graph
+# Implementation Plan - SLERA Intelligence Backbone & Monetizable Knowledge Graph
 
-Build a universal, community-driven 3-tier intelligence system that serves as the data backbone for all BUMBU features and generates anonymized market insights.
+Build a universal, community-driven 3-tier intelligence system that serves as the data backbone for all SLERA features and generates anonymized market insights.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> This architecture transforms BUMBU from an app into a **Food Data Platform**. Every interaction (adding a recipe, scanning a receipt, updating a profile) enriches a centralized Knowledge Graph. We will implement strict **Anonymized Data Aggregation** to ensure user privacy while building high-value market trend data.
+> This architecture transforms SLERA from an app into a **Food Data Platform**. Every interaction (adding a recipe, scanning a receipt, updating a profile) enriches a centralized Knowledge Graph. We will implement strict **Anonymized Data Aggregation** to ensure user privacy while building high-value market trend data.
 
-## Proposed Data Architecture (The "BUMBU Brain")
+## Proposed Data Architecture (The "SLERA Brain")
 
 ### 1. `ingredients_canonical` (Universal Language)
 Master dictionary for Recipes, Pantry, and AI.
@@ -41,10 +41,10 @@ Public/Aggregated view of the knowledge graph.
 
 ### [Intelligence Layer]
 
-#### [NEW] [pantry_canonical_service.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/domain/services/pantry_canonical_service.dart)
+#### [NEW] [pantry_canonical_service.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/pantry/domain/services/pantry_canonical_service.dart)
 - Primary resolver: `Branded Product -> Generic Ingredient -> User Pantry Stock`.
 
-#### [recipe_cost_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/providers/recipe_cost_provider.dart)
+#### [recipe_cost_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/providers/recipe_cost_provider.dart)
 - Update to fetch baseline costs from `market_trends_aggregated` when user history is missing.
 
 ---
@@ -63,7 +63,7 @@ Public/Aggregated view of the knowledge graph.
 
 ### [Monetization & Tiers]
 
-#### [NEW] [user_tier_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/auth/presentation/providers/user_tier_provider.dart)
+#### [NEW] [user_tier_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/auth/presentation/providers/user_tier_provider.dart)
 - Manages feature gating based on L0, L1, L2 tiers.
 - Implements PPP-adjusted pricing logic for subscription views.
 

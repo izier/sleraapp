@@ -15,14 +15,14 @@ import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 
-class BumbuApp extends ConsumerStatefulWidget {
-  const BumbuApp({super.key});
+class SleraApp extends ConsumerStatefulWidget {
+  const SleraApp({super.key});
 
   @override
-  ConsumerState<BumbuApp> createState() => _BumbuAppState();
+  ConsumerState<SleraApp> createState() => _SleraAppState();
 }
 
-class _BumbuAppState extends ConsumerState<BumbuApp> {
+class _SleraAppState extends ConsumerState<SleraApp> {
   late final PantryExpiryNotificationScheduler _pantryExpiryScheduler;
 
   @override

@@ -1,4 +1,4 @@
-import 'package:bumbu/features/cooking/presentation/pages/cooking_mode_page.dart';
+import 'package:slera/features/cooking/presentation/pages/cooking_mode_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

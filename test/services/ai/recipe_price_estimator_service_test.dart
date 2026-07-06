@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/services/ai/recipe_price_estimator_service.dart';
+import 'package:slera/services/ai/recipe_price_estimator_service.dart';
 
 void main() {
   group('IngredientPriceRequest', () {

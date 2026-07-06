@@ -1,10 +1,11 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
+import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
@@ -183,6 +184,9 @@ class EditorTile extends StatelessWidget {
               child: SizedBox(
                 height: 120, // Increased height for better visibility
                 child: ListView.separated(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
                   scrollDirection: Axis.horizontal,
                   itemCount: imageUrls.length,
                   separatorBuilder: (_, _) =>
@@ -191,7 +195,7 @@ class EditorTile extends StatelessWidget {
                     url: imageUrls[i],
                     width: 160, // Increased width
                     height: 120,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AppRadius.chipRadius,
                     enableFullscreen: true,
                   ),
                 ),

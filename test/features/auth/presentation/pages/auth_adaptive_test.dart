@@ -1,9 +1,9 @@
-import 'package:bumbu/features/auth/presentation/pages/auth_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/forgot_password_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/landing_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/username_setup_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/verification_waiting_page.dart';
-import 'package:bumbu/features/personalization/presentation/pages/onboarding_flow_page.dart';
+import 'package:slera/features/auth/presentation/pages/auth_page.dart';
+import 'package:slera/features/auth/presentation/pages/forgot_password_page.dart';
+import 'package:slera/features/auth/presentation/pages/landing_page.dart';
+import 'package:slera/features/auth/presentation/pages/username_setup_page.dart';
+import 'package:slera/features/auth/presentation/pages/verification_waiting_page.dart';
+import 'package:slera/features/personalization/presentation/pages/onboarding_flow_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

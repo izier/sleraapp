@@ -1,4 +1,4 @@
-import 'package:bumbu/features/shopping/domain/services/ingredient_lookup_service.dart';
+import 'package:slera/features/shopping/domain/services/ingredient_lookup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

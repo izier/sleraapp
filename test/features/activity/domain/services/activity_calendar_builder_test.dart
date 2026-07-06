@@ -1,4 +1,4 @@
-import 'package:bumbu/features/activity/domain/services/activity_calendar_builder.dart';
+import 'package:slera/features/activity/domain/services/activity_calendar_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

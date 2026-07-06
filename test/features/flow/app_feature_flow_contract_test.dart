@@ -1,10 +1,10 @@
-import 'package:bumbu/app/router/app_router.dart';
-import 'package:bumbu/app/router/route_names.dart';
+import 'package:slera/app/router/app_router.dart';
+import 'package:slera/app/router/route_names.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('implemented app feature routes', () {
-    test('exposes the current BUMBU product surface', () {
+    test('exposes the current SLERA product surface', () {
       final routesByFeature = <String, String>{
         'splash': RouteNames.splash,
         'landing': RouteNames.landing,
@@ -26,7 +26,7 @@ void main() {
         'account settings': RouteNames.accountSettings,
         'preferences settings': RouteNames.preferencesSettings,
         'ai credits settings': RouteNames.aiCreditsSettings,
-        'bumbu points settings': RouteNames.bumbuPointsSettings,
+        'slera points settings': RouteNames.sleraPointsSettings,
         'privacy safety settings': RouteNames.privacySafetySettings,
         'notification settings': RouteNames.notificationSettings,
         'billing plans settings': RouteNames.billingPlansSettings,
@@ -57,7 +57,7 @@ void main() {
         RouteNames.accountSettings,
         RouteNames.preferencesSettings,
         RouteNames.aiCreditsSettings,
-        RouteNames.bumbuPointsSettings,
+        RouteNames.sleraPointsSettings,
         RouteNames.privacySafetySettings,
         RouteNames.notificationSettings,
         RouteNames.billingPlansSettings,

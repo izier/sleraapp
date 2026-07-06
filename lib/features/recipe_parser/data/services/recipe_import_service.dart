@@ -148,9 +148,12 @@ class RecipeImportService {
       CloudFunctionsConfig.endpoint('importparsedrecipe'),
       data: {
         'recipe': _jsonPayloadForRecipe(recipe),
-        'nationalPriceEstimates': nationalPriceEstimates
-            .map((estimate) => estimate.toMap())
-            .toList(),
+        'nationalPriceEstimates': nationalPriceEstimates.map((estimate) {
+          final map = estimate.toMap();
+          map['generatedAt'] = estimate.generatedAt.toIso8601String();
+          map['expiresAt'] = estimate.expiresAt.toIso8601String();
+          return map;
+        }).toList(),
         if (region != null && region.trim().isNotEmpty) 'priceRegion': region,
         if (currency != null && currency.trim().isNotEmpty)
           'priceCurrency': currency,
@@ -182,6 +185,21 @@ class RecipeImportService {
       }
     }
     return recipeId;
+  }
+
+  Future<Map<String, dynamic>> scrapeVideoMetadata(String url) async {
+    final idToken = await _auth.currentUser?.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      throw StateError('not-authenticated');
+    }
+
+    final response = await _dio.post<Map<String, dynamic>>(
+      CloudFunctionsConfig.endpoint('scrapevideometadata'),
+      data: {'url': url},
+      options: Options(headers: await _headers(idToken)),
+    );
+
+    return response.data ?? const {};
   }
 
   Map<(String, String), List<GeneratedIngredientPriceEstimate>> _estimateGroups(

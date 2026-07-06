@@ -14,7 +14,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
@@ -23,7 +23,7 @@ import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
 bool authUsesBoundedFormForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class AuthPage extends ConsumerStatefulWidget {
@@ -69,6 +69,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = authUsesBoundedFormForWidth(width);
     final signInState = ref.watch(signInStateProvider);
     final notifier = ref.read(signInStateProvider.notifier);
 
@@ -112,7 +114,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                    horizontal: SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -120,7 +122,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       AdaptiveContentWidth(
-                        maxWidth: 560,
+                        maxWidth: isBounded ? 560 : double.infinity,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

@@ -1,4 +1,4 @@
-# Advanced UI and Functional Enhancements for Bumbu
+# Advanced UI and Functional Enhancements for Slera
 
 This plan covers font consistency in personalization, tightening chip layouts, manual editing for pantry/shopping items, and a flexible categorization system.
 
@@ -12,14 +12,14 @@ This plan covers font consistency in personalization, tightening chip layouts, m
 
 ### Theme & Styling
 
-#### [app_theme_data.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/app/theme/app_theme_data.dart)
+#### [app_theme_data.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/app/theme/app_theme_data.dart)
 
 - Explicitly set `labelStyle` and `secondaryLabelStyle` in `chipTheme` to use the same font weight and family to ensure consistency between `ChoiceChip` and `FilterChip`.
 - Set `padding: EdgeInsets.symmetric(horizontal: 12, vertical: 0)` (or near zero) to further reduce vertical spacing.
 
 ### Personalization Feature
 
-#### [personalization_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/personalization/presentation/pages/personalization_page.dart)
+#### [personalization_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/personalization/presentation/pages/personalization_page.dart)
 
 - Reduce `runSpacing` in `Wrap` from `AppSpacing.sm` to `AppSpacing.xs` (4dp) to tighten the vertical layout of pills.
 
@@ -27,12 +27,12 @@ This plan covers font consistency in personalization, tightening chip layouts, m
 
 ### Pantry & Shopping Functional Core
 
-#### [pantry_line.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/domain/entities/pantry_line.dart)
+#### [pantry_line.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/pantry/domain/entities/pantry_line.dart)
 
 - Add `category` and `storageType` fields to `PantryLine`.
 - Update `fromJson` and `toJson`.
 
-#### [shopping_list_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/providers/shopping_list_provider.dart)
+#### [shopping_list_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/shopping/presentation/providers/shopping_list_provider.dart)
 
 - Add `storageType` field to `ShoppingListItem`.
 - Add `updateItem` method to the controller.
@@ -41,13 +41,13 @@ This plan covers font consistency in personalization, tightening chip layouts, m
 
 ### UI: Manual Editing & Categorization
 
-#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
+#### [pantry_list_content.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/pantry/presentation/widgets/pantry_list_content.dart)
 
 - Implement a "Group By" dropdown or toggle.
 - Create a `_showEditDialog` (bottom sheet) to manually edit item details (Name, Qty, Unit, Category, Storage).
 - Update the list to render grouped sections based on the selected grouping type.
 
-#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
+#### [shopping_list_tab_content.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/shopping/presentation/widgets/shopping_list_tab_content.dart)
 
 - Similar to pantry, add "Group By" and manual edit capabilities.
 

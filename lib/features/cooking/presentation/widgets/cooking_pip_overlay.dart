@@ -73,6 +73,20 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     );
 
     final currentOffset = _offset ?? globalOffset ?? defaultOffset;
+    final padding = MediaQuery.of(context).padding;
+    final topBound = padding.top + AppSpacing.md;
+    final bottomBound =
+        screenSize.height -
+        padding.bottom -
+        _cardEstimatedHeight -
+        AppSpacing.md;
+    const leftBound = AppSpacing.md;
+    final rightBound = screenSize.width - _cardWidth - AppSpacing.md;
+
+    final clampedOffset = Offset(
+      currentOffset.dx.clamp(leftBound, rightBound),
+      currentOffset.dy.clamp(topBound, bottomBound),
+    );
 
     final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
       (t) => t?.isRunning == true,
@@ -83,24 +97,13 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         (session.timers.isNotEmpty ? session.timers.first : null);
 
     return Positioned(
-      left: currentOffset.dx,
-      top: currentOffset.dy,
+      left: clampedOffset.dx,
+      top: clampedOffset.dy,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onPanUpdate: (details) {
-          final padding = MediaQuery.of(context).padding;
-          final sensitivity = isAlarmActive ? 2.0 : 1.65;
-          final next = currentOffset + (details.delta * sensitivity);
-
-          // Enforce strict boundaries based on screen size and system padding
-          final topBound = padding.top + AppSpacing.md;
-          final bottomBound =
-              screenSize.height -
-              padding.bottom -
-              _cardEstimatedHeight -
-              AppSpacing.md;
-          const leftBound = AppSpacing.md;
-          final rightBound = screenSize.width - _cardWidth - AppSpacing.md;
+          final sensitivity = isAlarmActive ? 2.85 : 2.5;
+          final next = clampedOffset + (details.delta * sensitivity);
 
           setState(() {
             _offset = Offset(
@@ -245,6 +248,20 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
                                     onPressed: () {
+                                      _cyclePosition(screenSize, padding);
+                                    },
+                                    icon: Icon(
+                                      CupertinoIcons.fullscreen,
+                                      size: 14,
+                                      color: secondaryTextColor.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () {
                                       if (isAlarmActive) {
                                         ref
                                             .read(cookingProvider.notifier)
@@ -273,9 +290,38 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
-                                    children: List.generate(
-                                      state.sessions.length,
-                                      (index) {
+                                    children: [
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          final ids = state.sessions.keys
+                                              .toList();
+                                          final currentIndex = ids.indexOf(
+                                            recipe.id,
+                                          );
+                                          final prevIndex =
+                                              (currentIndex - 1 + ids.length) %
+                                              ids.length;
+                                          ref
+                                              .read(cookingProvider.notifier)
+                                              .setActiveSession(ids[prevIndex]);
+                                          HapticFeedback.lightImpact();
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.chevron_left,
+                                            size: 10,
+                                            color: secondaryTextColor
+                                                .withValues(alpha: 0.8),
+                                          ),
+                                        ),
+                                      ),
+                                      ...List.generate(state.sessions.length, (
+                                        index,
+                                      ) {
                                         final isMe =
                                             state.sessions.keys.elementAt(
                                               index,
@@ -297,8 +343,35 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                                   ),
                                           ),
                                         );
-                                      },
-                                    ),
+                                      }),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          final ids = state.sessions.keys
+                                              .toList();
+                                          final currentIndex = ids.indexOf(
+                                            recipe.id,
+                                          );
+                                          final nextIndex =
+                                              (currentIndex + 1) % ids.length;
+                                          ref
+                                              .read(cookingProvider.notifier)
+                                              .setActiveSession(ids[nextIndex]);
+                                          HapticFeedback.lightImpact();
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.chevron_right,
+                                            size: 10,
+                                            color: secondaryTextColor
+                                                .withValues(alpha: 0.8),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               const SizedBox(height: 2),
@@ -367,6 +440,51 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         ),
       ),
     );
+  }
+
+  void _cyclePosition(Size screenSize, EdgeInsets padding) {
+    final br = Offset(
+      screenSize.width - _cardWidth - AppSpacing.lg,
+      screenSize.height - padding.bottom - _cardEstimatedHeight - AppSpacing.lg,
+    );
+    final bl = Offset(
+      AppSpacing.lg,
+      screenSize.height - padding.bottom - _cardEstimatedHeight - AppSpacing.lg,
+    );
+    final tl = Offset(AppSpacing.lg, padding.top + AppSpacing.lg);
+    final tr = Offset(
+      screenSize.width - _cardWidth - AppSpacing.lg,
+      padding.top + AppSpacing.lg,
+    );
+
+    final globalOffset = ref.read(cookingPipOffsetProvider);
+    final defaultOffset = Offset(
+      screenSize.width - _cardWidth - AppSpacing.lg,
+      screenSize.height - 200,
+    );
+    final current = _offset ?? globalOffset ?? defaultOffset;
+
+    final distBR = (current - br).distance;
+    final distBL = (current - bl).distance;
+    final distTL = (current - tl).distance;
+    final distTR = (current - tr).distance;
+
+    Offset nextOffset;
+    if (distBR <= distBL && distBR <= distTL && distBR <= distTR) {
+      nextOffset = bl;
+    } else if (distBL <= distBR && distBL <= distTL && distBL <= distTR) {
+      nextOffset = tl;
+    } else if (distTL <= distBR && distTL <= distBL && distTL <= distTR) {
+      nextOffset = tr;
+    } else {
+      nextOffset = br;
+    }
+
+    setState(() {
+      _offset = nextOffset;
+    });
+    ref.read(cookingPipOffsetProvider.notifier).state = nextOffset;
+    HapticFeedback.mediumImpact();
   }
 
   String _formatTimer(int totalSeconds) {

@@ -32,7 +32,7 @@ Future<void> bootstrap() async {
         runApp(
           UncontrolledProviderScope(
             container: container,
-            child: const BumbuApp(),
+            child: const SleraApp(),
           ),
         );
       } catch (error, stack) {
@@ -67,7 +67,9 @@ Future<ProviderContainer> _initializeServices() async {
 
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
-        ? const AndroidDebugProvider(debugToken: '45BEB3DF-0E8F-4F66-B2CF-BA952A35AE1E')
+        ? const AndroidDebugProvider(
+            debugToken: '45BEB3DF-0E8F-4F66-B2CF-BA952A35AE1E',
+          )
         : const AndroidPlayIntegrityProvider(),
     providerApple: kDebugMode
         ? const AppleDebugProvider()

@@ -1,5 +1,5 @@
-import 'package:bumbu/core/monetization/ai_credit_policy.dart';
-import 'package:bumbu/features/profile/domain/entities/user_profile.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/features/profile/domain/entities/user_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

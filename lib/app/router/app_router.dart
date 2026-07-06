@@ -2,39 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:bumbu/features/activity/presentation/pages/notification_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/auth_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/forgot_password_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/username_setup_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/verification_waiting_page.dart';
-import 'package:bumbu/features/auth/presentation/pages/landing_page.dart';
-import 'package:bumbu/features/auth/presentation/providers/auth_provider.dart';
-import 'package:bumbu/features/cooking/presentation/pages/cooking_mode_page.dart';
-import 'package:bumbu/features/home/presentation/pages/home_page.dart';
-import 'package:bumbu/features/pantry/presentation/pages/pantry_page.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
-import 'package:bumbu/features/recipe/presentation/pages/recipe_detail_page.dart';
-import 'package:bumbu/features/recipe/presentation/pages/recipe_editor_page.dart';
-import 'package:bumbu/features/shopping/presentation/pages/shopping_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/edit_profile_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/profile_menu_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/profile_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/user_profile_detail_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/social_user_list_page.dart';
-import 'package:bumbu/features/profile/domain/entities/user_profile.dart';
-import 'package:bumbu/features/profile/presentation/settings/profile_settings_page_factory.dart';
-import 'package:bumbu/features/search/presentation/pages/search_page.dart';
-import 'package:bumbu/features/splash/presentation/pages/splash_page.dart';
-import 'package:bumbu/features/activity/presentation/pages/activity_page.dart';
-import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
-import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
-import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
-import 'package:bumbu/features/cooking/presentation/providers/cooking_provider.dart';
-import 'package:bumbu/features/personalization/presentation/pages/onboarding_flow_page.dart';
-import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/activity/presentation/pages/notification_page.dart';
+import 'package:slera/features/auth/presentation/pages/auth_page.dart';
+import 'package:slera/features/auth/presentation/pages/forgot_password_page.dart';
+import 'package:slera/features/auth/presentation/pages/username_setup_page.dart';
+import 'package:slera/features/auth/presentation/pages/verification_waiting_page.dart';
+import 'package:slera/features/auth/presentation/pages/landing_page.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/cooking/presentation/pages/cooking_mode_page.dart';
+import 'package:slera/features/home/presentation/pages/home_page.dart';
+import 'package:slera/features/pantry/presentation/pages/pantry_page.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/presentation/pages/recipe_detail_page.dart';
+import 'package:slera/features/recipe/presentation/pages/recipe_editor_page.dart';
+import 'package:slera/features/shopping/presentation/pages/shopping_page.dart';
+import 'package:slera/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:slera/features/profile/presentation/pages/profile_menu_page.dart';
+import 'package:slera/features/profile/presentation/pages/profile_page.dart';
+import 'package:slera/features/profile/presentation/pages/user_profile_detail_page.dart';
+import 'package:slera/features/profile/presentation/pages/social_user_list_page.dart';
+import 'package:slera/features/profile/presentation/pages/blocked_users_page.dart';
+import 'package:slera/features/profile/presentation/pages/reports_page.dart';
+import 'package:slera/features/profile/presentation/pages/privacy_policy_page.dart';
+import 'package:slera/features/profile/domain/entities/user_profile.dart';
+import 'package:slera/features/profile/presentation/settings/profile_settings_page_factory.dart';
+import 'package:slera/features/search/presentation/pages/search_page.dart';
+import 'package:slera/features/splash/presentation/pages/splash_page.dart';
+import 'package:slera/features/activity/presentation/pages/activity_page.dart';
+import 'package:slera/features/chat/presentation/pages/chat_page.dart';
+import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
+import 'package:slera/features/personalization/presentation/pages/onboarding_flow_page.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/social/presentation/pages/video_feed_page.dart';
 
-import 'package:bumbu/app/shell/pages/app_shell.dart';
-import 'package:bumbu/app/router/route_names.dart';
+import 'package:slera/app/shell/pages/app_shell.dart';
+import 'package:slera/app/router/route_names.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -252,7 +256,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
-        path: RouteNames.bumbuPointsSettings,
+        path: RouteNames.sleraPointsSettings,
         builder: (context, state) =>
             profileSettingsPageForRoute(state.matchedLocation),
       ),
@@ -270,6 +274,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.billingPlansSettings,
         builder: (context, state) =>
             profileSettingsPageForRoute(state.matchedLocation),
+      ),
+      GoRoute(
+        path: RouteNames.blockedUsers,
+        builder: (context, state) => const BlockedUsersPage(),
+      ),
+      GoRoute(
+        path: RouteNames.reports,
+        builder: (context, state) => const ReportsPage(),
+      ),
+      GoRoute(
+        path: RouteNames.privacyPolicy,
+        builder: (context, state) => const PrivacyPolicyPage(),
       ),
       GoRoute(
         path: RouteNames.onboarding,
@@ -421,6 +437,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             otherParticipantId: extra['otherParticipantId']?.toString(),
             targetMessageId: extra['targetMessageId']?.toString(),
           );
+        },
+      ),
+      GoRoute(
+        path: RouteNames.videoFeed,
+        builder: (context, state) {
+          final extra = mapRouteExtra(state.extra);
+          final initialIndex = extra['initialIndex'] as int? ?? 0;
+          return VideoFeedPage(initialIndex: initialIndex);
         },
       ),
     ],

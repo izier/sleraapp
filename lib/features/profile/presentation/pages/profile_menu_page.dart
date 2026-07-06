@@ -8,7 +8,8 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -17,7 +18,7 @@ import '../settings/profile_settings_page_factory.dart';
 import '../settings/profile_settings_registry.dart';
 
 bool profileSettingsUsesSplitPaneForWidth(double width) {
-  return BumbuBreakpoints.supportsTwoPane(width);
+  return SleraBreakpoints.supportsTwoPane(width);
 }
 
 class ProfileMenuPage extends ConsumerStatefulWidget {
@@ -65,42 +66,51 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
       );
     }
 
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
+
     return Scaffold(
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: [
-          SliverAppBar.large(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
-              onPressed: () => context.pop(),
+      body: Center(
+        child: AdaptiveContentWidth(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
             ),
-            title: Text(t.settings),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              AppSpacing.base,
-              AppSpacing.screenPadding,
-              AppSpacing.huge + MediaQuery.of(context).padding.bottom,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate(
-                _settingsMenuChildren(
-                  context,
-                  user,
-                  selectedPane: _selectedPane,
-                  onSelectPane: _selectPane,
-                  useSplitPane: false,
+            slivers: [
+              SliverAppBar.large(
+                backgroundColor: theme.scaffoldBackgroundColor,
+                surfaceTintColor: theme.colorScheme.surface,
+                scrolledUnderElevation: 3.0,
+                leading: IconButton(
+                  icon: const Icon(CupertinoIcons.back),
+                  onPressed: () => context.pop(),
+                ),
+                title: Text(t.settings),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  AppSpacing.base,
+                  sidePadding,
+                  AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(
+                    _settingsMenuChildren(
+                      context,
+                      user,
+                      selectedPane: _selectedPane,
+                      onSelectPane: _selectPane,
+                      useSplitPane: false,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -213,8 +223,8 @@ List<Widget> _settingsMenuChildren(
   final aiCredits = profileSettingsDestinationFor(
     ProfileSettingsPane.aiCredits,
   );
-  final bumbuPoints = profileSettingsDestinationFor(
-    ProfileSettingsPane.bumbuPoints,
+  final sleraPoints = profileSettingsDestinationFor(
+    ProfileSettingsPane.sleraPoints,
   );
 
   return [
@@ -236,11 +246,11 @@ List<Widget> _settingsMenuChildren(
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: _CompactSettingCard(
-            icon: bumbuPoints.icon,
-            title: bumbuPoints.title(t),
+            icon: sleraPoints.icon,
+            title: sleraPoints.title(t),
             value: user == null ? '-' : '${user.points}',
-            selected: useSplitPane && selectedPane == bumbuPoints.pane,
-            onTap: actionFor(bumbuPoints),
+            selected: useSplitPane && selectedPane == sleraPoints.pane,
+            onTap: actionFor(sleraPoints),
           ),
         ),
       ],

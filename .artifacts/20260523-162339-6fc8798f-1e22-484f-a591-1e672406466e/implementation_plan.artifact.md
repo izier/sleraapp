@@ -6,7 +6,7 @@ This plan improves social interactions by allowing users to manage their own con
 
 ### Social Logic
 
-#### [social_actions_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/social/presentation/providers/social_actions_provider.dart)
+#### [social_actions_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/social/presentation/providers/social_actions_provider.dart)
 
 - **Task 1: Content Management Logic**
     - Add `editComment`, `deleteComment`.
@@ -16,7 +16,7 @@ This plan improves social interactions by allowing users to manage their own con
 - **Task 2: Reporting Logic**
     - Add a `reportContent` method that writes to a new `reports` collection in Firestore.
 
-#### [notification_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/activity/presentation/providers/notification_provider.dart)
+#### [notification_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/activity/presentation/providers/notification_provider.dart)
 
 - **Task 6: Individual Notification Actions**
     - Ensure `markAsRead` and `deleteNotification` are correctly implemented and used in the UI.
@@ -25,7 +25,7 @@ This plan improves social interactions by allowing users to manage their own con
 
 ### UI Enhancements
 
-#### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
+#### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
 
 - **Task 3: Comment Tree Fix & Enhancements**
     - Improve `_CommentItem` visual hierarchy (better indentation, connection lines).
@@ -36,25 +36,25 @@ This plan improves social interactions by allowing users to manage their own con
 - **Task 7: Real-time Like Updates**
     - Use optimistic UI updates for likes in `_SocialInteractionRow` and `_CommentItem`.
 
-#### [rating_list_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_list_sheet.dart)
+#### [rating_list_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/widgets/rating_list_sheet.dart)
 
 - **Task 4: Rating Management**
     - Add `...` menu for ratings:
         - Owner: Edit (reopens `RatingSheet` with initial data), Delete.
         - Others: Report, Block User.
 
-#### [rating_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_sheet.dart)
+#### [rating_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/widgets/rating_sheet.dart)
 
 - **Task 8: Rating Edit Support**
     - Add `initialRating` parameter to support editing.
     - Update Firestore logic to update existing rating instead of always adding new.
 
-#### [activity_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/activity/presentation/pages/activity_page.dart)
+#### [activity_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/activity/presentation/pages/activity_page.dart)
 
 - **Task 9: Notification UI Polish**
     - Add swipe-to-delete or individual "mark as read" actions for notifications.
 
-#### [NEW] [report_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/social/presentation/widgets/report_sheet.dart)
+#### [NEW] [report_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/social/presentation/widgets/report_sheet.dart)
 
 - **Task 5: Reporting UI**
     - Create a bottom sheet for reporting content with common reasons (Spam, Inappropriate, Harassment, etc.).

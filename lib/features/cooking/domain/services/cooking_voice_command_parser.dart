@@ -98,36 +98,63 @@ bool isRepeatedCookingVoiceCommand({
   required DateTime now,
   Duration cooldown = const Duration(milliseconds: 1800),
 }) {
-  if (lastWords == null || lastTriggeredAt == null || lastAction == null) {
+  if (lastTriggeredAt == null || lastAction == null) {
     return false;
   }
 
+  final isScrollAction =
+      action == VoiceCommandAction.scrollIngredientsDown ||
+      action == VoiceCommandAction.scrollIngredientsUp ||
+      action == VoiceCommandAction.scrollStepDown ||
+      action == VoiceCommandAction.scrollStepUp;
+
+  final dynamicCooldown = isScrollAction
+      ? const Duration(milliseconds: 800)
+      : cooldown;
+
   return lastAction == action &&
-      lastWords == words &&
-      now.difference(lastTriggeredAt) < cooldown;
+      now.difference(lastTriggeredAt) < dynamicCooldown;
 }
 
 _ParsedCommand? _parseEnglish(String words) {
-  if (_hasAny(words, const ['what can i say', 'help', 'voice help'])) {
+  if (_hasAny(words, const [
+    'what can i say',
+    'help',
+    'voice help',
+    'help me',
+    'show help',
+    'open help',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.voiceHelp);
   }
-  if (_hasAny(words, const ['what did you hear', 'what you heard'])) {
+  if (_hasAny(words, const [
+    'what did you hear',
+    'what you heard',
+    'what did you hear again',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.whatHeard);
   }
-  if (_hasAny(words, const ['repeat that', 'say that again'])) {
+  if (_hasAny(words, const [
+    'repeat that',
+    'say that again',
+    'repeat last response',
+    'repeat response',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.repeatLastResponse);
   }
   if (_hasAny(words, const [
     'stop listening',
     'mute voice',
     'turn off voice',
+    'stop voice',
+    'mute',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.stopListening);
   }
-  if (_hasAny(words, const ['cancel command', 'cancel that'])) {
+  if (_hasAny(words, const ['cancel command', 'cancel that', 'cancel'])) {
     return const _ParsedCommand(VoiceCommandAction.cancelCommand);
   }
-  if (_hasAny(words, const ['undo', 'undo that'])) {
+  if (_hasAny(words, const ['undo', 'undo that', 'go back command'])) {
     return const _ParsedCommand(VoiceCommandAction.undoCommand);
   }
 
@@ -137,16 +164,43 @@ _ParsedCommand? _parseEnglish(String words) {
     return _ParsedCommand(VoiceCommandAction.goToStep, stepNumber: stepNumber);
   }
 
-  if (_hasAny(words, const [
-    'read current step',
-    'read the step',
-    'read step',
-    'say the step',
-    'current step',
-  ])) {
+  if (words == 'read' ||
+      words == 'speak' ||
+      _hasAny(words, const [
+        'read current step',
+        'read the step',
+        'read step',
+        'read the step again',
+        'read step again',
+        'read current step again',
+        'read the current step again',
+        'say the step',
+        'say step',
+        'current step',
+        'what is the step',
+        'what\'s the step',
+        'speak step',
+        'speak instruction',
+        'tell me the step',
+        'tell me step',
+        'read instructions',
+        'read instruction',
+        'read it',
+        'read text',
+        'read the step please',
+      ])) {
     return const _ParsedCommand(VoiceCommandAction.readCurrentStep);
   }
-  if (_hasAny(words, const ['repeat step', 'repeat instruction'])) {
+  if (_hasAny(words, const [
+    'repeat step',
+    'repeat instruction',
+    'repeat last step',
+    'repeat instructions',
+    'repeat the step',
+    'repeat step again',
+    'repeat current step',
+    'repeat instructions again',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.repeatStep);
   }
   if (_hasAny(words, const [
@@ -154,6 +208,10 @@ _ParsedCommand? _parseEnglish(String words) {
     'read ingredient list',
     'say ingredients',
     'what ingredients',
+    'read the ingredients',
+    'read the ingredient list',
+    'read ingredient list again',
+    'read ingredients again',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.readIngredients);
   }
@@ -172,10 +230,20 @@ _ParsedCommand? _parseEnglish(String words) {
     'timer left',
     'remaining time',
     'how much time',
+    'how much time left',
+    'how much time is left',
+    'timer remaining',
+    'remaining time on timer',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.timerRemaining);
   }
-  if (_hasAny(words, const ['stop timer', 'end timer', 'cancel timer'])) {
+  if (_hasAny(words, const [
+    'stop timer',
+    'end timer',
+    'cancel timer',
+    'stop the timer',
+    'cancel the timer',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.stopTimer);
   }
   if (_hasAny(words, const [
@@ -183,16 +251,29 @@ _ParsedCommand? _parseEnglish(String words) {
     'reset timer',
     'restart',
     'reset',
+    'restart the timer',
+    'reset the timer',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.restartTimer);
   }
-  if (_hasAny(words, const ['pause timer', 'stop timer']) ||
+  if (_hasAny(words, const [
+        'pause timer',
+        'stop timer',
+        'pause the timer',
+        'hold timer',
+      ]) ||
       (words == 'pause' &&
           !words.contains('video') &&
           !words.contains('media'))) {
     return const _ParsedCommand(VoiceCommandAction.pauseTimer);
   }
-  if (_hasAny(words, const ['resume timer', 'continue timer', 'resume'])) {
+  if (_hasAny(words, const [
+    'resume timer',
+    'continue timer',
+    'resume',
+    'resume the timer',
+    'continue',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.resumeTimer);
   }
   if (_hasAny(words, const [
@@ -200,6 +281,12 @@ _ParsedCommand? _parseEnglish(String words) {
     'begin timer',
     'play timer',
     'start the timer',
+    'set timer',
+    'timer',
+    'create timer',
+    'new timer',
+    'start a timer',
+    'start timer for',
   ])) {
     return _ParsedCommand(VoiceCommandAction.startTimer, seconds: seconds);
   }
@@ -209,6 +296,7 @@ _ParsedCommand? _parseEnglish(String words) {
     'explain step',
     'what does this mean',
     'how do i do this',
+    'explain the step',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.explainStep);
   }
@@ -273,10 +361,17 @@ _ParsedCommand? _parseEnglish(String words) {
     'resume video',
     'start video',
     'play media',
+    'play the video',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.playVideo);
   }
-  if (_hasAny(words, const ['pause video', 'stop video', 'pause media'])) {
+  if (_hasAny(words, const [
+    'pause video',
+    'stop video',
+    'pause media',
+    'pause the video',
+    'stop the video',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.pauseVideo);
   }
   if (_hasAny(words, const [
@@ -305,6 +400,12 @@ _ParsedCommand? _parseEnglish(String words) {
     'ingredients list',
     'list down',
     'list up',
+    'scroll ingredients down',
+    'scroll ingredients up',
+    'scroll list down',
+    'scroll list up',
+    'scroll the ingredient list down',
+    'scroll the ingredient list up',
   ])) {
     if (words.contains('up')) {
       return const _ParsedCommand(VoiceCommandAction.scrollIngredientsUp);
@@ -324,6 +425,12 @@ _ParsedCommand? _parseEnglish(String words) {
     'move down',
     'go up',
     'go down',
+    'scroll step down',
+    'scroll step up',
+    'scroll instruction down',
+    'scroll instruction up',
+    'scroll down',
+    'scroll up',
   ])) {
     if (_hasAny(words, const ['up', 'go up', 'move up'])) {
       return const _ParsedCommand(VoiceCommandAction.scrollStepUp);
@@ -337,6 +444,14 @@ _ParsedCommand? _parseEnglish(String words) {
     'close list',
     'hide',
     'close',
+    'close ingredient list',
+    'hide ingredient list',
+    'close drawer',
+    'hide drawer',
+    'close panel',
+    'hide panel',
+    'close the ingredients list',
+    'hide the ingredients list',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.closeIngredients);
   }
@@ -346,6 +461,17 @@ _ParsedCommand? _parseEnglish(String words) {
     'ingredients list',
     'view ingredients',
     'ingredients',
+    'open list',
+    'show list',
+    'open ingredient list',
+    'show ingredient list',
+    'view ingredient list',
+    'open drawer',
+    'show drawer',
+    'open the ingredients list',
+    'show the ingredients list',
+    'open panel',
+    'show panel',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.openIngredients);
   }
@@ -356,6 +482,15 @@ _ParsedCommand? _parseEnglish(String words) {
     'previous step',
     'last step',
     'last',
+    'go to previous step',
+    'go to previous',
+    'previous instruction',
+    'step back',
+    'back step',
+    'go back a step',
+    'go back to previous step',
+    'back to previous',
+    'previous step please',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.previousStep);
   }
@@ -365,6 +500,18 @@ _ParsedCommand? _parseEnglish(String words) {
     'forward',
     'go forward',
     'continue',
+    'next instruction',
+    'go to next step',
+    'go to next',
+    'advance',
+    'step forward',
+    'go forward a step',
+    'next please',
+    'go to the next step',
+    'go next',
+    'next step please',
+    'read next step',
+    'read next',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.nextStep);
   }
@@ -377,26 +524,39 @@ _ParsedCommand? _parseIndonesian(String words) {
     'bantuan suara',
     'tolong',
     'bantuan',
+    'buka bantuan',
+    'tampilkan bantuan',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.voiceHelp);
   }
-  if (_hasAny(words, const ['apa yang terdengar', 'tadi dengar apa'])) {
+  if (_hasAny(words, const [
+    'apa yang terdengar',
+    'tadi dengar apa',
+    'dengar apa',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.whatHeard);
   }
-  if (_hasAny(words, const ['ulangi itu', 'katakan lagi'])) {
+  if (_hasAny(words, const ['ulangi itu', 'katakan lagi', 'ulangi respon'])) {
     return const _ParsedCommand(VoiceCommandAction.repeatLastResponse);
   }
   if (_hasAny(words, const [
     'berhenti mendengarkan',
     'matikan suara',
     'diam dulu',
+    'berhenti dengar',
+    'stop dengar',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.stopListening);
   }
-  if (_hasAny(words, const ['batalkan perintah', 'batal itu'])) {
+  if (_hasAny(words, const [
+    'batalkan perintah',
+    'batal itu',
+    'batalkan',
+    'batal',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.cancelCommand);
   }
-  if (_hasAny(words, const ['undo', 'urungkan'])) {
+  if (_hasAny(words, const ['undo', 'urungkan', 'batalkan tadi'])) {
     return const _ParsedCommand(VoiceCommandAction.undoCommand);
   }
 
@@ -406,19 +566,38 @@ _ParsedCommand? _parseIndonesian(String words) {
     return _ParsedCommand(VoiceCommandAction.goToStep, stepNumber: stepNumber);
   }
 
-  if (_hasAny(words, const [
-    'bacakan langkah',
-    'baca langkah',
-    'baca instruksi',
-    'langkah sekarang',
-    'instruksi sekarang',
-  ])) {
+  if (words == 'baca' ||
+      words == 'bacakan' ||
+      _hasAny(words, const [
+        'bacakan langkah',
+        'baca langkah',
+        'baca instruksi',
+        'bacakan instruksi',
+        'langkah sekarang',
+        'instruksi sekarang',
+        'apa langkahnya',
+        'apa instruksinya',
+        'baca teks',
+        'baca langkah lagi',
+        'bacakan langkah lagi',
+        'bacakan langkah ini lagi',
+        'baca langkah ini lagi',
+        'baca langkah sekarang lagi',
+        'bacakan langkah sekarang lagi',
+        'ulangi langkah',
+        'ulang langkah',
+      ])) {
     return const _ParsedCommand(VoiceCommandAction.readCurrentStep);
   }
   if (_hasAny(words, const [
     'ulang langkah',
     'ulangi langkah',
     'ulang instruksi',
+    'ulangi langkah ini',
+    'ulang langkah ini',
+    'ulangi instruksi ini',
+    'ulangi langkah lagi',
+    'ulang langkah lagi',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.repeatStep);
   }
@@ -427,6 +606,12 @@ _ParsedCommand? _parseIndonesian(String words) {
     'baca bahan',
     'daftar bahan',
     'apa saja bahannya',
+    'bacakan daftar bahan',
+    'baca daftar bahan',
+    'baca bahan-bahan',
+    'bacakan bahan-bahan',
+    'bacakan bahan lagi',
+    'baca bahan lagi',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.readIngredients);
   }
@@ -445,10 +630,18 @@ _ParsedCommand? _parseIndonesian(String words) {
     'timer berapa lama',
     'berapa menit lagi',
     'waktu tersisa',
+    'sisa waktu timer',
+    'berapa lama lagi',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.timerRemaining);
   }
-  if (_hasAny(words, const ['stop timer', 'hentikan timer', 'matikan timer'])) {
+  if (_hasAny(words, const [
+    'stop timer',
+    'hentikan timer',
+    'matikan timer',
+    'batalkan timer',
+    'hentikan timernya',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.stopTimer);
   }
   if (_hasAny(words, const [
@@ -457,13 +650,28 @@ _ParsedCommand? _parseIndonesian(String words) {
     'ulangi timer',
     'reset timer',
     'reset',
+    'ulangi timernya',
+    'setel ulang timer',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.restartTimer);
   }
-  if (_hasAny(words, const ['pause timer', 'jeda timer', 'stop timer'])) {
+  if (_hasAny(words, const [
+    'pause timer',
+    'jeda timer',
+    'stop timer',
+    'jeda timernya',
+    'hentikan sementara timer',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.pauseTimer);
   }
-  if (_hasAny(words, const ['lanjutkan timer', 'resume timer'])) {
+  if (_hasAny(words, const [
+    'lanjutkan timer',
+    'resume timer',
+    'lanjut timer',
+    'lanjutkan timernya',
+    'lanjutkan',
+    'mulai lagi timer',
+  ])) {
     return const _ParsedCommand(VoiceCommandAction.resumeTimer);
   }
   if (_hasAny(words, const [
@@ -471,6 +679,11 @@ _ParsedCommand? _parseIndonesian(String words) {
     'start timer',
     'jalankan timer',
     'nyalakan timer',
+    'timer',
+    'setel timer',
+    'buat timer',
+    'mulai timer untuk',
+    'setel timer untuk',
   ])) {
     return _ParsedCommand(VoiceCommandAction.startTimer, seconds: seconds);
   }
@@ -480,6 +693,7 @@ _ParsedCommand? _parseIndonesian(String words) {
     'jelaskan langkah',
     'maksudnya apa',
     'caranya bagaimana',
+    'jelaskan langkah ini',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.explainStep);
   }
@@ -596,6 +810,14 @@ _ParsedCommand? _parseIndonesian(String words) {
     'scroll daftar',
     'geser bahan',
     'geser daftar',
+    'scroll bahan ke bawah',
+    'scroll bahan ke atas',
+    'geser bahan ke bawah',
+    'geser bahan ke atas',
+    'scroll daftar ke bawah',
+    'scroll daftar ke atas',
+    'geser daftar ke bawah',
+    'geser daftar ke atas',
   ])) {
     if (_hasAny(words, const ['atas', 'naik'])) {
       return const _ParsedCommand(VoiceCommandAction.scrollIngredientsUp);
@@ -611,6 +833,14 @@ _ParsedCommand? _parseIndonesian(String words) {
     'ke bawah',
     'turun',
     'bawah',
+    'geser ke bawah',
+    'geser ke atas',
+    'scroll ke bawah',
+    'scroll ke atas',
+    'geser langkah ke bawah',
+    'geser langkah ke atas',
+    'scroll langkah ke bawah',
+    'scroll langkah ke atas',
   ])) {
     if (_hasAny(words, const ['atas', 'naik', 'ke atas'])) {
       return const _ParsedCommand(VoiceCommandAction.scrollStepUp);
@@ -629,6 +859,12 @@ _ParsedCommand? _parseIndonesian(String words) {
     'sembunyikan bahan',
     'sembunyikan daftar',
     'tutup',
+    'tutup daftar bahan',
+    'tutup list bahan',
+    'sembunyikan daftar bahan',
+    'sembunyikan list bahan',
+    'tutup panel bahan',
+    'sembunyikan panel bahan',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.closeIngredients);
   }
@@ -638,6 +874,15 @@ _ParsedCommand? _parseIndonesian(String words) {
     'daftar bahan',
     'tampilkan bahan',
     'bahan',
+    'buka daftar bahan',
+    'lihat daftar bahan',
+    'tampilkan daftar bahan',
+    'buka list bahan',
+    'list bahan',
+    'buka list',
+    'tampilkan list bahan',
+    'buka panel bahan',
+    'buka laci bahan',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.openIngredients);
   }
@@ -646,6 +891,15 @@ _ParsedCommand? _parseIndonesian(String words) {
     'sebelumnya',
     'mundur',
     'langkah sebelumnya',
+    'ke langkah sebelumnya',
+    'kembali ke langkah sebelumnya',
+    'langkah lalu',
+    'langkah kemarin',
+    'balik',
+    'balik ke langkah sebelumnya',
+    'langkah sebelum',
+    'mundur langkah',
+    'sebelumnya tolong',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.previousStep);
   }
@@ -654,6 +908,17 @@ _ParsedCommand? _parseIndonesian(String words) {
     'berikutnya',
     'langkah berikutnya',
     'selanjutnya',
+    'langkah selanjutnya',
+    'lanjut langkah',
+    'maju',
+    'ke langkah berikutnya',
+    'terus',
+    'lanjutkan',
+    'langkah berikut',
+    'maju langkah',
+    'ke langkah selanjutnya',
+    'langkah berikutnya tolong',
+    'langkah selanjutnya tolong',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.nextStep);
   }

@@ -26,6 +26,7 @@ const path = require("path");
 const os = require("os");
 
 const {YoutubeTranscript} = require("youtube-transcript");
+const ytdl = require("@distube/ytdl-core");
 const {
   dayId: priceDayId,
   moderatePriceContribution,
@@ -43,7 +44,7 @@ const INSUFFICIENT_REASON =
   "This video does not provide enough readable recipe evidence.";
 
 const SYSTEM_PROMPT = `
-You are a precision recipe parser for the BUMBU app.
+You are a precision recipe parser for the SLERA app.
 Your goal is to extract a recipe from the provided video and/or text evidence.
 
 CRITICAL RULES:
@@ -69,8 +70,7 @@ CRITICAL RULES:
 7. VIDEO FILE RULE: If a video file is attached, inspect the visible text,
    spoken audio, scene context, ingredients, quantities, timers, and steps.
    Only extract what is visible or audible.
-8. TIMESTAMPS: For videos, include "videoTimestamp" only when the evidence
-   supports it. Do not invent timestamps.
+8. TIMESTAMPS & STEP MEDIA: For video sources, populate the step's "videoTimestamp" with the start time of the step in seconds (integer) whenever the evidence supports it. Do not invent timestamps. If the evidence provides step-specific video URLs or step-specific image URLs, extract them strictly into their respective step's "videoUrls" or "imageUrls" array.
 9. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
    Extract other high-level finished dish images into root-level "imageUrls".
    Extract step-by-step preparation or cooking instruction images strictly into
@@ -603,12 +603,33 @@ async function uploadVideoForGemini(url, tempVideoPath, fileManager) {
 }
 
 /**
+ * @param {string} videoId YouTube video ID.
+ * @param {string} tempVideoPath Temp file path.
+ * @return {Promise<void>}
+ */
+async function downloadYouTubeVideoDirectly(videoId, tempVideoPath) {
+  const stream = ytdl(`https://www.youtube.com/watch?v=${videoId}`, {
+    quality: "lowest",
+    filter: "audioandvideo",
+  });
+
+  const writer = fs.createWriteStream(tempVideoPath);
+  stream.pipe(writer);
+
+  await new Promise((resolve, reject) => {
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+    stream.on("error", reject);
+  });
+}
+
+/**
  * @param {string} evidence Evidence text.
  * @return {boolean}
  */
 function hasRecipeKeywords(evidence) {
   const pattern =
-    /ingredient|ingredients|bahan|cara\s+membuat|langkah|method|instruction|instructions|step|steps|resep|recipe|masak|memasak|goreng|rebus|panggang|kukus|tumis|aduk|campur|campurkan|masukkan|masukan|tuang|iris|potong|haluskan|marinasi|balur|bumbuin|mix|stir|bake|fry|boil|saute|sauté|steam|roast|cup|cups|tbsp|tsp|tablespoon|teaspoon|gram|grams|ml\b|liter|litre|oz\b|lb\b|sdm|sdt|gr\b|kg\b|siung|lembar|butir|ruas|sendok|mangkuk|wadah|panci|wajan|°[cf]|derajat|\d+\s*(menit|jam|minutes?|hours?|detik|seconds?)/i;
+    /ingredient|ingredients|bahan|cara\s+membuat|langkah|method|instruction|instructions|step|steps|resep|recipe|masak|memasak|goreng|rebus|panggang|kukus|tumis|aduk|campur|campurkan|masukkan|masukan|tuang|iris|potong|haluskan|marinasi|balur|slerain|mix|stir|bake|fry|boil|saute|sauté|steam|roast|cup|cups|tbsp|tsp|tablespoon|teaspoon|gram|grams|ml\b|liter|litre|oz\b|lb\b|sdm|sdt|gr\b|kg\b|siung|lembar|butir|ruas|sendok|mangkuk|wadah|panci|wajan|°[cf]|derajat|\d+\s*(menit|jam|minutes?|hours?|detik|seconds?)/i;
 
   return pattern.test(evidence);
 }
@@ -902,49 +923,83 @@ exports.scrapevideometadata = onRequest(
         if (needsVisualFallback) {
           logger.info("TIER 2 Proxy metadata/video fallback triggered.");
 
-          proxyData = await fetchProxyMetadata(url);
+          if (isYouTube && videoId) {
+            try {
+              logger.info("Direct YouTube video download triggered.");
+              await downloadYouTubeVideoDirectly(videoId, tempVideoPath);
+              uploadedFile = await fileManager.uploadFile(tempVideoPath, {
+                mimeType: "video/mp4",
+                displayName: "recipe_video",
+              });
 
-          if (proxyData) {
-            const proxyEvidence = proxyDataToEvidence(proxyData);
-
-            if (proxyEvidence.trim()) {
-              promptEvidence += `\n${proxyEvidence}\n`;
-              hasReadableEvidence = true;
-            }
-
-            const directVideoUrl = findDirectVideoUrl(proxyData);
-
-            if (directVideoUrl) {
-              try {
-                logger.info("Direct video URL found. Uploading to Gemini.");
-
-                uploadedFile = await uploadVideoForGemini(
-                    directVideoUrl,
-                    tempVideoPath,
-                    fileManager,
-                );
-
-                hasVideoEvidence = true;
-
-                logger.info(
-                    "Video uploaded to Gemini File API for visual/audio " +
-                    "recipe extraction.",
-                );
-              } catch (videoError) {
-                logger.warn("Video upload fallback failed", {
-                  message: videoError.message,
-                });
+              let file = await fileManager.getFile(uploadedFile.file.name);
+              while (file.state === "PROCESSING") {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                file = await fileManager.getFile(uploadedFile.file.name);
               }
-            } else {
-              logger.warn("Proxy returned no direct video URL.");
+
+              if (file.state === "FAILED") {
+                throw new Error("Gemini video file processing failed.");
+              }
+
+              hasVideoEvidence = true;
+              logger.info(
+                  "YouTube video downloaded and uploaded successfully to Gemini File API.",
+              );
+            } catch (ytdlError) {
+              logger.warn("Direct YouTube video download/upload failed", {
+                message: ytdlError.message,
+              });
+            }
+          }
+
+          if (!hasVideoEvidence) {
+            proxyData = await fetchProxyMetadata(url);
+
+            if (proxyData) {
+              const proxyEvidence = proxyDataToEvidence(proxyData);
+
+              if (proxyEvidence.trim()) {
+                promptEvidence += `\n${proxyEvidence}\n`;
+                hasReadableEvidence = true;
+              }
+
+              const directVideoUrl = findDirectVideoUrl(proxyData);
+
+              if (directVideoUrl) {
+                try {
+                  logger.info("Direct video URL found. Uploading to Gemini.");
+
+                  uploadedFile = await uploadVideoForGemini(
+                      directVideoUrl,
+                      tempVideoPath,
+                      fileManager,
+                  );
+
+                  hasVideoEvidence = true;
+
+                  logger.info(
+                      "Video uploaded to Gemini File API for visual/audio " +
+                      "recipe extraction.",
+                  );
+                } catch (videoError) {
+                  logger.warn("Video upload fallback failed", {
+                    message: videoError.message,
+                  });
+                }
+              } else {
+                logger.warn("Proxy returned no direct video URL.");
+              }
             }
           }
         }
 
-        if (!hasVideoEvidence && !hasReadableEvidence) {
+        const hasKeywords = hasRecipeKeywords(promptEvidence);
+        if (!hasVideoEvidence && (!hasReadableEvidence || !hasKeywords)) {
+          logger.info("Direct video unavailable and text evidence lacks recipe keywords. Rejecting to prevent hallucination.");
           return res.status(200).json(
               needsMoreContent(
-                  "Bumbu could not read enough recipe details from this link.",
+                  "Slera could not read enough recipe details from this link.",
               ),
           );
         }
@@ -1053,7 +1108,7 @@ const HOUSEHOLD_REGION = "asia-southeast2";
 const RECIPE_IMPORT_REGION = "asia-southeast2";
 const VARIATION_REGION = "asia-southeast2";
 const SOURCE_IMPORT_AUTHOR_ID = "external_source";
-const BUMBU_VARIATION_AUTHOR_ID = "bumbu_ai";
+const SLERA_VARIATION_AUTHOR_ID = "slera_ai";
 
 const AI_TIERS = {
   free: {
@@ -1373,8 +1428,7 @@ function cleanRecipeSteps(value) {
  */
 function cleanParsedRecipeImport(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
-  const sourceUrl = safeHttpUrl(source.sourceUrl);
-  if (!sourceUrl) return {recipe: null, error: "invalid_source_url"};
+  const sourceUrl = safeHttpUrl(source.sourceUrl) || null;
 
   const ingredients = cleanRecipeIngredients(source.ingredients);
   const steps = cleanRecipeSteps(source.steps);
@@ -1799,12 +1853,12 @@ function cleanPublicVariationRecipe(raw, parent, meta) {
       safeString(parent.description, 3000),
     ingredients,
     steps,
-    authorId: BUMBU_VARIATION_AUTHOR_ID,
+    authorId: SLERA_VARIATION_AUTHOR_ID,
     createdAt: FieldValue.serverTimestamp(),
     servings: clampedInt(source.servings, 1, 100, parent.servings || 1),
     sourceType: inspiredRecipe ? "manual" : "variation",
     sourceUrl: safeHttpUrl(source.sourceUrl) || safeHttpUrl(parent.sourceUrl),
-    sourceAuthor: "BUMBU",
+    sourceAuthor: "SLERA",
     originalLanguage: safeString(
         source.originalLanguage || parent.originalLanguage || "en",
         100,
@@ -2522,12 +2576,15 @@ exports.importparsedrecipe = onRequest(
       );
 
       try {
-        const existing = await db
-            .collection("recipes")
-            .where("sourceUrl", "==", cleaned.recipe.sourceUrl)
-            .where("visibility", "==", "public")
-            .limit(1)
-            .get();
+        let existing = {empty: true};
+        if (cleaned.recipe.sourceUrl) {
+          existing = await db
+              .collection("recipes")
+              .where("sourceUrl", "==", cleaned.recipe.sourceUrl)
+              .where("visibility", "==", "public")
+              .limit(1)
+              .get();
+        }
         if (!existing.empty) {
           const existingDoc = existing.docs[0];
           await writeGeneratedRecipeCostSidecars({

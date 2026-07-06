@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'bumbu_breakpoints.dart';
+import 'slera_breakpoints.dart';
 
 class AdaptiveContentWidth extends StatelessWidget {
   const AdaptiveContentWidth({
@@ -24,7 +24,7 @@ class AdaptiveContentWidth extends StatelessWidget {
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
         final resolvedMaxWidth =
-            maxWidth ?? BumbuBreakpoints.contentMaxWidthForWidth(viewportWidth);
+            maxWidth ?? SleraBreakpoints.contentMaxWidthForWidth(viewportWidth);
 
         Widget content = Align(
           alignment: alignment,

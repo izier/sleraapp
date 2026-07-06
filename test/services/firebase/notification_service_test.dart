@@ -1,6 +1,6 @@
-import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
-import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
-import 'package:bumbu/services/firebase/notification_service.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/pantry/domain/entities/unit_family.dart';
+import 'package:slera/services/firebase/notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

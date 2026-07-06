@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme_extension.dart';

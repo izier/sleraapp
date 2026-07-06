@@ -3,22 +3,30 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "bumbu-351fc",
-          "appId": "1:803803897017:android:4ec72d55aa0f86e6e50f68",
+          "projectId": "sleraapp",
+          "appId": "1:1021653153978:android:a45a5c0f9ce0e19c1dea83",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "bumbu-351fc",
+          "projectId": "sleraapp",
           "configurations": {
-            "android": "1:803803897017:android:4ec72d55aa0f86e6e50f68",
-            "ios": "1:803803897017:ios:d3cc1ad538470f92e50f68",
-            "web": "1:803803897017:web:0eee2ba03bac5894e50f68"
+            "android": "1:1021653153978:android:a45a5c0f9ce0e19c1dea83",
+            "ios": "1:1021653153978:ios:e5e4aa2e709172081dea83",
+            "web": "1:1021653153978:web:ac38e3b4206e95571dea83"
           }
         }
       }
     }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
   },
   "firestore": {
     "rules": "firestore.rules",

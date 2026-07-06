@@ -10,7 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/inputs/amount_adjuster.dart';
 import '../../../../services/ai/ai_providers.dart';
@@ -32,7 +32,7 @@ import '../widgets/step_video_sync.dart';
 import '../widgets/voice_control.dart';
 
 bool cookingUsesWideStationForWidth(double width) {
-  return BumbuBreakpoints.supportsTwoPane(width);
+  return SleraBreakpoints.supportsTwoPane(width);
 }
 
 class CookingPage extends ConsumerStatefulWidget {

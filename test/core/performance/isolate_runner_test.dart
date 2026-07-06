@@ -1,6 +1,6 @@
 import 'dart:isolate';
 
-import 'package:bumbu/core/performance/isolate_runner.dart';
+import 'package:slera/core/performance/isolate_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

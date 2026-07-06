@@ -1,6 +1,6 @@
-import 'package:bumbu/features/kitchen/presentation/pages/kitchen_page.dart';
-import 'package:bumbu/features/pantry/presentation/pages/pantry_page.dart';
-import 'package:bumbu/features/shopping/presentation/pages/shopping_page.dart';
+import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:slera/features/pantry/presentation/pages/pantry_page.dart';
+import 'package:slera/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

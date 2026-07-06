@@ -1,10 +1,10 @@
 # Firestore Phase 1 Findings
 
-Target project: `bumbu-351fc`
+Target project: `slera-351fc`
 
 Database:
 
-* Name: `projects/bumbu-351fc/databases/(default)`
+* Name: `projects/slera-351fc/databases/(default)`
 * Edition: `STANDARD`
 * Type: `FIRESTORE_NATIVE`
 

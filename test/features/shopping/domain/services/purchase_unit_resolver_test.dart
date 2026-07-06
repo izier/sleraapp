@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import 'package:bumbu/features/shopping/domain/services/purchase_unit_resolver.dart';
-import 'package:bumbu/shared/models/integrated_ingredient.dart';
+import 'package:slera/features/shopping/domain/services/purchase_unit_resolver.dart';
+import 'package:slera/shared/models/integrated_ingredient.dart';
 
 void main() {
   group('PurchaseUnitResolver', () {

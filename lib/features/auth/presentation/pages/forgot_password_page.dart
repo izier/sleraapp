@@ -12,14 +12,14 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
 bool forgotPasswordUsesBoundedFormForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class ForgotPasswordPage extends ConsumerStatefulWidget {
@@ -42,6 +42,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = forgotPasswordUsesBoundedFormForWidth(width);
     final t = AppLocalizations.of(context)!;
     final state = ref.watch(signInStateProvider);
     final isLoading = state.isLoading;
@@ -86,7 +88,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                    horizontal: SleraBreakpoints.contentSidePaddingForWidth(
                       MediaQuery.sizeOf(context).width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
@@ -95,7 +97,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       AdaptiveContentWidth(
-                        maxWidth: 560,
+                        maxWidth: isBounded ? 560 : double.infinity,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

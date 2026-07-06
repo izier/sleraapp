@@ -1,5 +1,5 @@
-import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
-import 'package:bumbu/shared/utils/unit_converter.dart';
+import 'package:slera/shared/utils/ingredient_analyzer.dart';
+import 'package:slera/shared/utils/unit_converter.dart';
 import '../entities/confidence_level.dart';
 import '../entities/pantry_line.dart';
 import '../entities/unit_family.dart';

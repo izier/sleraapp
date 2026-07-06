@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bumbu/shared/providers/app_settings_provider.dart';
+import 'package:slera/shared/providers/app_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +11,7 @@ void main() {
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    tempDir = await Directory.systemTemp.createTemp('bumbu_settings_test_');
+    tempDir = await Directory.systemTemp.createTemp('slera_settings_test_');
     Hive.init(tempDir.path);
     await Hive.openBox('settings');
   });
@@ -37,6 +37,10 @@ void main() {
     expect(settings.voiceTimerAnnouncements, isTrue);
     expect(settings.voiceLanguageCode, 'app');
     expect(settings.voiceSpeechRate, 1.0);
+    expect(settings.notifyRecommendations, isTrue);
+    expect(settings.notifyPantryExpiry, isTrue);
+    expect(settings.notifySocial, isTrue);
+    expect(settings.notifyCookingTimers, isTrue);
   });
 
   test('persists voice guide settings and clamps speech rate', () async {
@@ -50,6 +54,10 @@ void main() {
     await notifier.setVoiceTimerAnnouncements(false);
     await notifier.setVoiceLanguageCode('id');
     await notifier.setVoiceSpeechRate(2.0);
+    await notifier.setNotifyRecommendations(false);
+    await notifier.setNotifyPantryExpiry(false);
+    await notifier.setNotifySocial(false);
+    await notifier.setNotifyCookingTimers(false);
 
     final saved = Hive.box('settings');
     expect(saved.get('voiceGuideEnabled'), isFalse);
@@ -58,6 +66,10 @@ void main() {
     expect(saved.get('voiceTimerAnnouncements'), isFalse);
     expect(saved.get('voiceLanguageCode'), 'id');
     expect(saved.get('voiceSpeechRate'), 1.4);
+    expect(saved.get('notifyRecommendations'), isFalse);
+    expect(saved.get('notifyPantryExpiry'), isFalse);
+    expect(saved.get('notifySocial'), isFalse);
+    expect(saved.get('notifyCookingTimers'), isFalse);
 
     final restored = ProviderContainer();
     addTearDown(restored.dispose);
@@ -69,5 +81,9 @@ void main() {
     expect(settings.voiceTimerAnnouncements, isFalse);
     expect(settings.voiceLanguageCode, 'id');
     expect(settings.voiceSpeechRate, 1.4);
+    expect(settings.notifyRecommendations, isFalse);
+    expect(settings.notifyPantryExpiry, isFalse);
+    expect(settings.notifySocial, isFalse);
+    expect(settings.notifyCookingTimers, isFalse);
   });
 }

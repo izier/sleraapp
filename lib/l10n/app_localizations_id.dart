@@ -9,7 +9,7 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
-  String get appName => 'Bumbu';
+  String get appName => 'Slera';
 
   @override
   String get motto => 'Dapurmu. Caramu.';
@@ -676,7 +676,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get username => 'Username';
 
   @override
-  String get claimUsernameTitle => 'Pilih username Bumbu kamu';
+  String get claimUsernameTitle => 'Pilih username Slera kamu';
 
   @override
   String get claimUsernameSubtitle =>
@@ -831,7 +831,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get shoppingEmptyMessage =>
-      'Susun daftar dari bahan resep, tambah item manual, atau biarkan Bumbu menyarankan kebutuhan dapur berikutnya.';
+      'Susun daftar dari bahan resep, tambah item manual, atau biarkan Slera menyarankan kebutuhan dapur berikutnya.';
 
   @override
   String get shoppingAddEssentials => 'Sarankan restock';
@@ -989,7 +989,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get pantryEmptyMessage =>
-      'Tambahkan bahan yang kamu simpan di rumah agar Bumbu bisa melacak yang siap dipakai, yang mungkin menipis, dan yang perlu masuk daftar belanja.';
+      'Tambahkan bahan yang kamu simpan di rumah agar Slera bisa melacak yang siap dipakai, yang mungkin menipis, dan yang perlu masuk daftar belanja.';
 
   @override
   String get pantryEmptyInStock =>
@@ -1052,7 +1052,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get voiceGuideEnabledSubtitle =>
-      'Izinkan BUMBU berbicara saat memasak bebas tangan.';
+      'Izinkan SLERA berbicara saat memasak bebas tangan.';
 
   @override
   String get voiceAutoReadNextStep => 'Bacakan langkah berikutnya otomatis';
@@ -1350,7 +1350,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get noPlansYetMessage =>
-      'Rencanakan resep yang ingin kamu masak, lalu Bumbu akan mengaturnya sebagai sedang dimasak, secepatnya, atau terjadwal.';
+      'Rencanakan resep yang ingin kamu masak, lalu Slera akan mengaturnya sebagai sedang dimasak, secepatnya, atau terjadwal.';
 
   @override
   String get noHistoryYet => 'Belum ada riwayat';
@@ -1611,14 +1611,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get personalizationTitleSettings => 'Personalisasi';
 
   @override
-  String get personalizationTitleOnboarding => 'Sesuaikan BUMBU untukmu';
+  String get personalizationTitleOnboarding => 'Sesuaikan SLERA untukmu';
 
   @override
   String get personalizationSkip => 'Lewati';
 
   @override
   String get personalizationIntro =>
-      'Ceritakan preferensimu agar BUMBU bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
+      'Ceritakan preferensimu agar SLERA bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
 
   @override
   String get personalizationEatingStyle => 'Gaya makan';
@@ -1685,7 +1685,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Ini otomatis mengatur mata uang, sistem satuan, dan bahan pokok lokal.';
 
   @override
-  String get quantityDisplayTitle => 'Bagaimana BUMBU menampilkan takaran?';
+  String get quantityDisplayTitle => 'Bagaimana SLERA menampilkan takaran?';
 
   @override
   String get quantityDisplaySubtitle =>
@@ -1732,7 +1732,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get householdSizeSubtitle =>
-      'Bumbu memakai ini untuk menyesuaikan porsi resep otomatis.';
+      'Slera memakai ini untuk menyesuaikan porsi resep otomatis.';
 
   @override
   String get personSingular => 'Orang';
@@ -1765,20 +1765,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get restrictionsSubtitle =>
-      'Apa yang tidak boleh Bumbu tampilkan untukmu?';
+      'Apa yang tidak boleh Slera tampilkan untukmu?';
 
   @override
   String get prohibitions => 'Pantangan';
 
   @override
   String get prohibitionsSubtitle =>
-      'Bahan apa yang harus Bumbu hindari untukmu?';
+      'Bahan apa yang harus Slera hindari untukmu?';
 
   @override
   String get allergies => 'Alergi';
 
   @override
-  String get allergiesSubtitle => 'Alergi apa yang perlu Bumbu perhatikan?';
+  String get allergiesSubtitle => 'Alergi apa yang perlu Slera perhatikan?';
 
   @override
   String get prohibitionCustomHint => 'Tambah pantangan lain';
@@ -1805,7 +1805,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get primaryGoalsSubtitle =>
-      'Apa yang paling ingin kamu dibantu oleh Bumbu?';
+      'Apa yang paling ingin kamu dibantu oleh Slera?';
 
   @override
   String get cuisineCustomHint => 'Tambah masakan lain';
@@ -1844,7 +1844,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get authRegisterSubtitle =>
-      'Buat profil Bumbu dan mulai memasak dengan AI.';
+      'Buat profil Slera dan mulai memasak dengan AI.';
 
   @override
   String get planOptionsTitle => 'Opsi paket tersedia';
@@ -1888,11 +1888,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get aiParsedResult => 'Hasil Analisis AI';
 
   @override
-  String get importToCommunity => 'Impor ke Komunitas Bumbu';
+  String get importToCommunity => 'Impor ke Komunitas Slera';
 
   @override
   String get errorRecipeEvidenceMissing =>
-      'Bumbu tidak dapat membaca bukti resep yang cukup dari URL ini. Coba tautan resep lain.';
+      'Slera tidak dapat membaca bukti resep yang cukup dari URL ini. Coba tautan resep lain.';
 
   @override
   String get errorLinkUnavailable =>
@@ -1920,15 +1920,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get recipeImportHint =>
-      'BUMBU akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
+      'SLERA akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
 
   @override
   String get checkingExistingRecipe =>
-      'Mengecek apakah resep ini sudah ada di BUMBU...';
+      'Mengecek apakah resep ini sudah ada di SLERA...';
 
   @override
   String get parsingInBackground =>
-      'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai BUMBU.';
+      'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai SLERA.';
 
   @override
   String get existingRecipeFound => 'Sumber ini sudah pernah diimpor';
@@ -2509,7 +2509,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get chatShareToBumbu => 'Bagikan ke Obrolan Bumbu';
+  String get chatShareToSlera => 'Bagikan ke Obrolan Slera';
 
   @override
   String get chatShareToOther => 'Bagikan ke aplikasi lain';
@@ -2864,6 +2864,55 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get quickPlan => 'Rencana Cepat';
+
+  @override
+  String get scheduleMeal => 'Jadwalkan Makan';
+
+  @override
+  String get mealTime => 'Waktu Makan';
+
+  @override
+  String get planLeftovers => 'Rencana Sisa Makanan';
+
+  @override
+  String get leftoverServingsLabel => 'Porsi Sisa';
+
+  @override
+  String get savePlan => 'Simpan Rencana';
+
+  @override
+  String get notificationPreferences => 'Preferensi Notifikasi';
+
+  @override
+  String get notificationRecommendations => 'Rekomendasi Resep';
+
+  @override
+  String get notificationRecommendationsSubtitle =>
+      'Dapatkan saran dan rekomendasi resep yang dipersonalisasi.';
+
+  @override
+  String get notificationPantry => 'Pengingat Stok Dapur';
+
+  @override
+  String get notificationPantrySubtitle =>
+      'Dapatkan peringatan saat bahan di stok dapur Anda akan segera kedaluwarsa.';
+
+  @override
+  String get notificationSocial => 'Pembaruan Sosial';
+
+  @override
+  String get notificationSocialSubtitle =>
+      'Dapatkan pemberitahuan tentang komentar, suka, dan pengikut.';
+
+  @override
+  String get notificationTimers => 'Timer Memasak';
+
+  @override
+  String get notificationTimersSubtitle =>
+      'Dapatkan peringatan saat langkah memasak atau timer selesai.';
+
+  @override
   String get receiptNoItemsFound =>
       'Item belanja tidak bisa dibaca dari struk ini. Coba foto yang lebih jelas atau tambahkan manual.';
 
@@ -2888,11 +2937,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String aiCreditConfirmSummary(Object action, Object cost) {
-    return 'Bumbu memeriksa hasil tersimpan terlebih dahulu. Jika AI dibutuhkan untuk $action, aksi ini memakai $cost kredit.';
+    return 'Slera memeriksa hasil tersimpan terlebih dahulu. Jika AI dibutuhkan untuk $action, aksi ini memakai $cost kredit.';
   }
 
   @override
-  String get aiCreditConfirmTrustTitle => 'Sebelum Bumbu memakai kredit';
+  String get aiCreditConfirmTrustTitle => 'Sebelum Slera memakai kredit';
 
   @override
   String get aiCreditConfirmCacheNote =>
@@ -2929,7 +2978,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String resolveMappingMessage(Object name) {
-    return 'Bantu Bumbu mengenali item merek ini. Petakan \"$name\" ke bahan dasar untuk mendaftarkannya secara global dan mengajukan poin untuk ditinjau.';
+    return 'Bantu Slera mengenali item merek ini. Petakan \"$name\" ke bahan dasar untuk mendaftarkannya secara global dan mengajukan poin untuk ditinjau.';
   }
 
   @override
@@ -3120,7 +3169,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cameraPermissionExplanation =>
-      'Bumbu memerlukan akses kamera untuk memindai barcode produk dan struk belanja. Silakan aktifkan di pengaturan perangkat Anda untuk melanjutkan.';
+      'Slera memerlukan akses kamera untuk memindai barcode produk dan struk belanja. Silakan aktifkan di pengaturan perangkat Anda untuk melanjutkan.';
 
   @override
   String get openSettings => 'Buka Pengaturan';
@@ -3180,6 +3229,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get userBlocked => 'Pengguna diblokir.';
+
+  @override
+  String get unblockUser => 'Buka Blokir Pengguna';
+
+  @override
+  String get userUnblocked => 'Blokir dibuka.';
+
+  @override
+  String get reportRecipe => 'Laporkan Resep';
+
+  @override
+  String get reportUser => 'Laporkan Pengguna';
 
   @override
   String get deleteComment => 'Hapus Komentar';
@@ -3242,7 +3303,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get aiCreditResetUtcNote =>
-      'Bumbu mengikuti waktu reset backend UTC; waktu di atas ditampilkan sesuai zona waktumu.';
+      'Slera mengikuti waktu reset backend UTC; waktu di atas ditampilkan sesuai zona waktumu.';
 
   @override
   String get aiCreditPooled =>
@@ -3271,7 +3332,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Harga lokal akan tampil setelah produk App Store dan Play Store tersambung.';
 
   @override
-  String get rewardsTitle => 'Bumbu Points';
+  String get rewardsTitle => 'Slera Points';
 
   @override
   String get rewardsSubtitle =>
@@ -3425,4 +3486,80 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get landingCookPrevCommand => 'Langkah Sebelumnya';
+
+  @override
+  String get landingMockScraperPreview => 'Pratinjau Pengurai AI';
+
+  @override
+  String get landingMockCabinetInventory => 'Stok Lemari Dapur';
+
+  @override
+  String landingMockAiEstimate(String amount) {
+    return 'Estimasi Nasional AI: $amount';
+  }
+
+  @override
+  String landingMockPurchasedCount(String progress) {
+    return '$progress dibeli';
+  }
+
+  @override
+  String get landingCookStep1 =>
+      'Langkah 1: Siapkan bahan (cincang bawang putih, rebus telur setengah matang).';
+
+  @override
+  String get landingCookStep3 =>
+      'Langkah 3: Rebus kuah ramen dengan slera dan bawang putih.';
+
+  @override
+  String get landingCookStep4 =>
+      'Langkah 4: Sajikan ramen dengan topping telur dan daun bawang.';
+
+  @override
+  String get kitchenGlance => 'Kilasan Dapur';
+
+  @override
+  String get toBuy => 'Harus Dibeli';
+
+  @override
+  String get yourCookingPlan => 'Rencana Memasak Anda';
+
+  @override
+  String get foodReels => 'Slera Bites';
+
+  @override
+  String get recommendedRecipes => 'Rekomendasi Resep';
+
+  @override
+  String get seeMore => 'Lihat Semua';
+
+  @override
+  String get addMore => 'Tambah Rencana';
+
+  @override
+  String get cookNow => 'Mulai Masak';
+
+  @override
+  String get recipeOfTheMonth => 'Resep Bulan Ini';
+
+  @override
+  String get noMealsPlannedToday => 'Belum ada rencana makan hari ini.';
+
+  @override
+  String get noIngredientsInPantry => 'Pantry Anda kosong.';
+
+  @override
+  String get unscheduledShelf => 'Segera Dimasak / Tanpa Tanggal';
+
+  @override
+  String get todaySchedule => 'Jadwal Hari Ini';
+
+  @override
+  String get unscheduled => 'Tanpa Tanggal';
+
+  @override
+  String get shoppingAddSheetTitle => 'Tambah ke daftar belanja';
+
+  @override
+  String get shoppingItemAdded => 'Ditambahkan ke daftar belanja';
 }

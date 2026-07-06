@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'dart:io' show Platform;

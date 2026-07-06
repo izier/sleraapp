@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -6,7 +6,7 @@ import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
 /// Unified adaptive loading indicator.
-/// Uses a Cupertino-style activity affordance across BUMBU.
+/// Uses a Cupertino-style activity affordance across SLERA.
 class AppleLoadingIndicator extends StatelessWidget {
   const AppleLoadingIndicator({
     super.key,

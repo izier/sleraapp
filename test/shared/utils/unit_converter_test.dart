@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/shared/utils/unit_converter.dart';
-import 'package:bumbu/shared/utils/culinary_quantity_formatter.dart';
-import 'package:bumbu/shared/utils/kitchen_quantity_stepper.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/pantry/domain/entities/confidence_level.dart';
-import 'package:bumbu/features/pantry/domain/entities/pantry_item.dart';
-import 'package:bumbu/features/pantry/domain/extensions/pantry_item_ui.dart';
+import 'package:slera/shared/utils/unit_converter.dart';
+import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
+import 'package:slera/shared/utils/kitchen_quantity_stepper.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/pantry/domain/entities/confidence_level.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_item.dart';
+import 'package:slera/features/pantry/domain/extensions/pantry_item_ui.dart';
 
 void main() {
   group('UnitConverter and Ingredient Scaling Tests', () {
@@ -119,6 +119,36 @@ void main() {
         expect(telur.quantity, 2);
         expect(telur.unit, '');
         expect(telur.name, 'telur');
+
+        final halfMilk = UnitConverter.parseSmart('half liter milk');
+        expect(halfMilk.quantity, 0.5);
+        expect(halfMilk.unit, 'liter');
+        expect(halfMilk.name, 'milk');
+
+        final halfKiloSugar = UnitConverter.parseSmart('half a kilo of sugar');
+        expect(halfKiloSugar.quantity, 0.5);
+        expect(halfKiloSugar.unit, 'kg');
+        expect(halfKiloSugar.name, 'sugar');
+
+        final setengahWortel = UnitConverter.parseSmart('setengah kilo wortel');
+        expect(setengahWortel.quantity, 0.5);
+        expect(setengahWortel.unit, 'kg');
+        expect(setengahWortel.name, 'wortel');
+
+        final duaBelasTelur = UnitConverter.parseSmart('dua belas butir telur');
+        expect(duaBelasTelur.quantity, 12);
+        expect(duaBelasTelur.unit, 'butir');
+        expect(duaBelasTelur.name, 'telur');
+
+        final twentyEggs = UnitConverter.parseSmart('twenty eggs');
+        expect(twentyEggs.quantity, 20);
+        expect(twentyEggs.unit, '');
+        expect(twentyEggs.name, 'eggs');
+
+        final seratusTepung = UnitConverter.parseSmart('seratus gram tepung');
+        expect(seratusTepung.quantity, 100);
+        expect(seratusTepung.unit, 'gram');
+        expect(seratusTepung.name, 'tepung');
       },
     );
 

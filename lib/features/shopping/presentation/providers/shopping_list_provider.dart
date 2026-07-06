@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
-import '../../../../shared/utils/number_utils.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
@@ -16,13 +15,14 @@ import '../../../pantry/domain/services/pantry_quick_parser.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import 'package:bumbu/shared/utils/ingredient_analyzer.dart';
-import 'package:bumbu/shared/utils/unit_converter.dart';
-import 'package:bumbu/shared/utils/allergen_dictionary.dart';
-import 'package:bumbu/shared/utils/culinary_quantity_terms.dart';
-import 'package:bumbu/features/pantry/domain/services/pantry_ingredient_service.dart';
-import 'package:bumbu/features/pantry/domain/services/pantry_ingredient.dart';
-import 'package:bumbu/features/shopping/domain/services/purchase_unit_resolver.dart';
+import 'package:slera/shared/utils/ingredient_analyzer.dart';
+import 'package:slera/shared/utils/unit_converter.dart';
+import 'package:slera/shared/utils/allergen_dictionary.dart';
+import 'package:slera/shared/utils/culinary_quantity_terms.dart';
+import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
+import 'package:slera/features/pantry/domain/services/pantry_ingredient_service.dart';
+import 'package:slera/features/pantry/domain/services/pantry_ingredient.dart';
+import 'package:slera/features/shopping/domain/services/purchase_unit_resolver.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/gemini_receipt_parser.dart';
 import '../../../../services/media/image_optimization_service.dart';
@@ -30,189 +30,7 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
-
-class ShoppingListItem {
-  const ShoppingListItem({
-    required this.id,
-    required this.name,
-    required this.quantity,
-    this.quantityValue = 0,
-    this.quantityUnit = '',
-    this.quantityIntent = 'measured',
-    this.recipeNeededQuantityValue = 0,
-    this.recipeNeededQuantityUnit = '',
-    this.recipeNeededQuantityLabel = '',
-    required this.category,
-    this.storageType = 'Pantry',
-    required this.isChecked,
-    required this.pantrySynced,
-    required this.createdAt,
-    this.recipeId,
-    this.recipeTitle,
-    this.price,
-    this.currency = 'IDR',
-    this.warning,
-    this.ingredientId,
-    this.needsMapping = false,
-    this.city,
-    this.district,
-    this.subdistrict,
-  });
-
-  factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
-    int parseCreatedAt(dynamic v) {
-      return NumberUtils.safeParseInt(v);
-    }
-
-    final quantityLabel = data['quantity']?.toString() ?? '';
-    final parsedQuantity = IntegratedIngredient.parseQuantity(quantityLabel);
-
-    return ShoppingListItem(
-      id: data['id']?.toString() ?? '',
-      name: data['name']?.toString() ?? '',
-      quantity: quantityLabel,
-      quantityValue:
-          (data['quantityValue'] as num?)?.toDouble() ??
-          parsedQuantity.quantity,
-      quantityUnit: data['quantityUnit']?.toString() ?? parsedQuantity.unit,
-      quantityIntent:
-          data['quantityIntent']?.toString() ??
-          _quantityIntentFor(parsedQuantity.quantity, parsedQuantity.unit),
-      recipeNeededQuantityValue:
-          (data['recipeNeededQuantityValue'] as num?)?.toDouble() ?? 0,
-      recipeNeededQuantityUnit:
-          data['recipeNeededQuantityUnit']?.toString() ?? '',
-      recipeNeededQuantityLabel:
-          data['recipeNeededQuantityLabel']?.toString() ?? '',
-      category: data['category']?.toString() ?? 'Other',
-      storageType: data['storageType']?.toString() ?? 'Pantry',
-      isChecked: data['isChecked'] == true,
-      pantrySynced: data['pantrySynced'] == true,
-      createdAt: parseCreatedAt(data['createdAt']),
-      recipeId: data['recipeId']?.toString(),
-      recipeTitle: data['recipeTitle']?.toString(),
-      price: NumberUtils.safeParseDouble(data['price'], defaultValue: 0.0),
-      currency: data['currency']?.toString() ?? 'IDR',
-      warning: data['warning']?.toString(),
-      ingredientId: data['ingredientId']?.toString(),
-      needsMapping: data['needsMapping'] == true,
-      city: data['city']?.toString(),
-      district: data['district']?.toString(),
-      subdistrict: data['subdistrict']?.toString(),
-    );
-  }
-
-  final String id;
-  final String name;
-  final String quantity;
-  final double quantityValue;
-  final String quantityUnit;
-  final String quantityIntent;
-  final double recipeNeededQuantityValue;
-  final String recipeNeededQuantityUnit;
-  final String recipeNeededQuantityLabel;
-  final String category;
-  final String storageType;
-  final bool isChecked;
-  final bool pantrySynced;
-  final int createdAt;
-  final String? recipeId;
-  final String? recipeTitle;
-  final double? price;
-  final String currency;
-  final String? warning;
-  final String? ingredientId;
-  final bool needsMapping;
-  final String? city;
-  final String? district;
-  final String? subdistrict;
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'quantity': quantity,
-      'quantityValue': quantityValue,
-      'quantityUnit': quantityUnit,
-      'quantityIntent': quantityIntent,
-      'recipeNeededQuantityValue': recipeNeededQuantityValue,
-      'recipeNeededQuantityUnit': recipeNeededQuantityUnit,
-      'recipeNeededQuantityLabel': recipeNeededQuantityLabel,
-      'category': category,
-      'storageType': storageType,
-      'isChecked': isChecked,
-      'pantrySynced': pantrySynced,
-      'createdAt': createdAt,
-      'recipeId': recipeId,
-      'recipeTitle': recipeTitle,
-      'price': price,
-      'currency': currency,
-      'warning': warning,
-      'ingredientId': ingredientId,
-      'needsMapping': needsMapping,
-      'city': city,
-      'district': district,
-      'subdistrict': subdistrict,
-    };
-  }
-
-  ShoppingListItem copyWith({
-    String? id,
-    String? name,
-    String? quantity,
-    double? quantityValue,
-    String? quantityUnit,
-    String? quantityIntent,
-    double? recipeNeededQuantityValue,
-    String? recipeNeededQuantityUnit,
-    String? recipeNeededQuantityLabel,
-    String? category,
-    String? storageType,
-    bool? isChecked,
-    bool? pantrySynced,
-    int? createdAt,
-    String? recipeId,
-    String? recipeTitle,
-    double? price,
-    String? currency,
-    String? warning,
-    String? ingredientId,
-    bool? needsMapping,
-    String? city,
-    String? district,
-    String? subdistrict,
-  }) {
-    return ShoppingListItem(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      quantity: quantity ?? this.quantity,
-      quantityValue: quantityValue ?? this.quantityValue,
-      quantityUnit: quantityUnit ?? this.quantityUnit,
-      quantityIntent: quantityIntent ?? this.quantityIntent,
-      recipeNeededQuantityValue:
-          recipeNeededQuantityValue ?? this.recipeNeededQuantityValue,
-      recipeNeededQuantityUnit:
-          recipeNeededQuantityUnit ?? this.recipeNeededQuantityUnit,
-      recipeNeededQuantityLabel:
-          recipeNeededQuantityLabel ?? this.recipeNeededQuantityLabel,
-      category: category ?? this.category,
-      storageType: storageType ?? this.storageType,
-      isChecked: isChecked ?? this.isChecked,
-      pantrySynced: pantrySynced ?? this.pantrySynced,
-      createdAt: createdAt ?? this.createdAt,
-      recipeId: recipeId ?? this.recipeId,
-      recipeTitle: recipeTitle ?? this.recipeTitle,
-      price: price ?? this.price,
-      currency: currency ?? this.currency,
-      warning: warning ?? this.warning,
-      ingredientId: ingredientId ?? this.ingredientId,
-      needsMapping: needsMapping ?? this.needsMapping,
-      city: city ?? this.city,
-      district: district ?? this.district,
-      subdistrict: subdistrict ?? this.subdistrict,
-    );
-  }
-}
+import '../../domain/entities/shopping_item.dart';
 
 Map<String, dynamic> _shoppingHistoryCostSnapshot(
   List<ShoppingListItem> items,
@@ -262,11 +80,8 @@ ShoppingListItem _canonicalShoppingItem(ShoppingListItem item) {
   return item.copyWith(id: shoppingListItemDocumentId(item));
 }
 
-String _quantityIntentFor(double quantity, String unit) {
-  if (CulinaryQuantityTerms.isAsNeededUnit(unit)) return 'as_needed';
-  if (quantity > 0) return 'measured';
-  return 'unspecified';
-}
+String _quantityIntentFor(double quantity, String unit) =>
+    quantityIntentFor(quantity, unit);
 
 String _shoppingQuantityLabel(double quantity, String unit) {
   if (CulinaryQuantityTerms.isAsNeededUnit(unit)) {
@@ -534,10 +349,19 @@ buildPersonalizedShoppingRecommendations({
 
   if (candidates.isEmpty) {
     for (final key in _fallbackRecommendationKeys(personalization.region)) {
-      addCandidate(
-        key,
-        _localizedRecommendationReason('cold_start', languageCode),
-        30,
+      final catalog = _shoppingRecommendationCatalog[key];
+      if (catalog == null) continue;
+      final id = PantryIngredientIds.localFromDisplayName(catalog.englishName);
+      if (shoppingIds.contains(id)) continue;
+      if (_blockedByPersonalization(catalog.englishName, personalization)) {
+        continue;
+      }
+      candidates.add(
+        _ShoppingRecommendationCandidate(
+          catalog: catalog,
+          reason: _localizedRecommendationReason('cold_start', languageCode),
+          score: 30,
+        ),
       );
     }
   }
@@ -1400,6 +1224,11 @@ class ShoppingListController {
     final nextItems = <ShoppingListItem>[];
     var addedCount = 0;
 
+    final userMetric = CulinaryQuantityFormatter.metricNormForRegion(
+      personalization.region,
+      fallback: personalization.isMetric,
+    );
+
     for (final ingredient in recipe.ingredients) {
       final scaledQty = ingredient.quantity * scale;
       if (scaledQty <= 0 &&
@@ -1408,8 +1237,14 @@ class ShoppingListController {
         continue;
       }
 
+      final converted = UnitConverter.convertForUser(
+        scaledQty,
+        ingredient.unit,
+        userMetric,
+      );
+
       final integrated = IntegratedIngredient.fromRecipeIngredient(
-        ingredient.copyWith(quantity: scaledQty),
+        ingredient.copyWith(quantity: converted.quantity, unit: converted.unit),
       );
       final canonicalIngredientId = _recipeIngredientIdFor(ingredient);
       final key = _shoppingIdentityKey(
@@ -1458,6 +1293,16 @@ class ShoppingListController {
         final recipeNeededQuantity = needed > 0
             ? (quantity: needed, unit: baseUnit)
             : (quantity: reqNorm.quantity, unit: baseUnit);
+
+        final userNeededVal =
+            UnitConverter.convert(
+              recipeNeededQuantity.quantity,
+              recipeNeededQuantity.unit,
+              converted.unit,
+            ) ??
+            recipeNeededQuantity.quantity;
+        final userNeededUnit = converted.unit;
+
         final purchaseQuantity = _purchaseQuantityFor(
           integrated.copyWith(
             quantity: needed > 0 ? needed : integrated.quantity,
@@ -1477,11 +1322,11 @@ class ShoppingListController {
             quantityValue: purchaseQuantity.quantity,
             quantityUnit: purchaseQuantity.unit,
             quantityIntent: purchaseQuantity.intent,
-            recipeNeededQuantityValue: recipeNeededQuantity.quantity,
-            recipeNeededQuantityUnit: recipeNeededQuantity.unit,
+            recipeNeededQuantityValue: userNeededVal,
+            recipeNeededQuantityUnit: userNeededUnit,
             recipeNeededQuantityLabel: _shoppingQuantityLabel(
-              recipeNeededQuantity.quantity,
-              recipeNeededQuantity.unit,
+              userNeededVal,
+              userNeededUnit,
             ),
             category: analysis.category,
             storageType: analysis.storageType,
@@ -1851,11 +1696,6 @@ class ShoppingListController {
       if (mergedSeeds.isEmpty) return;
 
       await db.runTransaction<void>((transaction) async {
-        final listSnapshot = await transaction.get(listRef);
-        final itemCount =
-            (listSnapshot.data()?['itemCount'] as num?)?.toInt() ?? 0;
-        if (itemCount > 0) return;
-
         final existingSeedSnapshots =
             <DocumentSnapshot<Map<String, dynamic>>>[];
         for (final seed in mergedSeeds) {

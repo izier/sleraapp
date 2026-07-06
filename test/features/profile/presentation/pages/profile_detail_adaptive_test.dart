@@ -1,7 +1,7 @@
-import 'package:bumbu/features/profile/presentation/pages/edit_profile_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/profile_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/social_user_list_page.dart';
-import 'package:bumbu/features/profile/presentation/pages/user_profile_detail_page.dart';
+import 'package:slera/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:slera/features/profile/presentation/pages/profile_page.dart';
+import 'package:slera/features/profile/presentation/pages/social_user_list_page.dart';
+import 'package:slera/features/profile/presentation/pages/user_profile_detail_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

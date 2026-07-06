@@ -1,23 +1,23 @@
-# Privacy Policy for Bumbu
+# Privacy Policy for Slera
 
 **Effective date:** May 19, 2026
-**App name:** Bumbu
+**App name:** Slera
 **Developer:** Faiz Irfanudin
 **Contact email:** faizirfanudin@gmail.com
 
-Bumbu is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Bumbu collects, uses, stores, shares, and protects user information when users access or use the Bumbu mobile application, website, and related services.
+Slera is a recipe, cooking, and kitchen management application. This Privacy Policy explains how Slera collects, uses, stores, shares, and protects user information when users access or use the Slera mobile application, website, and related services.
 
-By using Bumbu, you agree to the collection and use of information in accordance with this Privacy Policy.
+By using Slera, you agree to the collection and use of information in accordance with this Privacy Policy.
 
 ---
 
 ## 1. Information We Collect
 
-Bumbu may collect the following types of information depending on the features you use.
+Slera may collect the following types of information depending on the features you use.
 
 ### 1.1 Account Information
 
-When you create an account or sign in to Bumbu, we may collect:
+When you create an account or sign in to Slera, we may collect:
 
 - Name
 - Email address
@@ -26,11 +26,11 @@ When you create an account or sign in to Bumbu, we may collect:
 - Authentication provider information, such as Google Sign-In
 - Account creation and login information
 
-This information is used to create and manage your Bumbu account.
+This information is used to create and manage your Slera account.
 
 ### 1.2 Recipe and Cooking Data
 
-When you use Bumbu, you may create, save, upload, import, or generate recipe-related data. This may include:
+When you use Slera, you may create, save, upload, import, or generate recipe-related data. This may include:
 
 - Recipe titles
 - Ingredients
@@ -45,11 +45,11 @@ When you use Bumbu, you may create, save, upload, import, or generate recipe-rel
 - Recipe descriptions
 - Recipe categories or tags
 
-If you use a feature that imports recipes from a link or video, Bumbu may process the content available from that source, such as captions, descriptions, audio transcription, or other publicly available recipe-related content.
+If you use a feature that imports recipes from a link or video, Slera may process the content available from that source, such as captions, descriptions, audio transcription, or other publicly available recipe-related content.
 
 ### 1.3 Kitchen, Pantry, and Shopping Data
 
-If you use kitchen management features, Bumbu may collect and store:
+If you use kitchen management features, Slera may collect and store:
 
 - Pantry items
 - Inventory items
@@ -67,7 +67,7 @@ This data is used to provide inventory, shopping, and recipe management features
 
 ### 1.4 User-Generated Content
 
-Bumbu may allow you to create or share content, such as:
+Slera may allow you to create or share content, such as:
 
 - Recipes
 - Comments
@@ -81,7 +81,7 @@ If you choose to share content publicly or with other users, that content may be
 
 ### 1.5 Device and App Information
 
-Bumbu may automatically collect technical information, such as:
+Slera may automatically collect technical information, such as:
 
 - Device type
 - Operating system
@@ -96,13 +96,13 @@ This information helps us maintain, secure, debug, and improve the app.
 
 ### 1.6 Images and Media
 
-If you upload images, such as recipe photos, pantry item photos, or profile pictures, Bumbu may store and process those images to provide app features.
+If you upload images, such as recipe photos, pantry item photos, or profile pictures, Slera may store and process those images to provide app features.
 
-Bumbu does not access your photos or media unless you choose to upload or select media through the app.
+Slera does not access your photos or media unless you choose to upload or select media through the app.
 
 ### 1.7 AI Processing Data
 
-Bumbu may use artificial intelligence features to help extract, format, summarize, or generate recipe-related information.
+Slera may use artificial intelligence features to help extract, format, summarize, or generate recipe-related information.
 
 When you use AI-powered features, the content you provide may be processed by third-party AI services to generate a response. This may include:
 
@@ -114,13 +114,13 @@ When you use AI-powered features, the content you provide may be processed by th
 - User-provided cooking information
 - Other content needed to provide the requested AI feature
 
-Bumbu aims to use AI only to support the feature you request and not to create unrelated content without your input.
+Slera aims to use AI only to support the feature you request and not to create unrelated content without your input.
 
 ---
 
 ## 2. How We Use Your Information
 
-Bumbu uses collected information to:
+Slera uses collected information to:
 
 - Create and manage user accounts
 - Authenticate users
@@ -145,7 +145,7 @@ Depending on your location, we may process your information based on one or more
 
 - Your consent
 - The need to provide the app and services you requested
-- Our legitimate interest in improving and securing Bumbu
+- Our legitimate interest in improving and securing Slera
 - Compliance with legal obligations
 - Protection of users, the app, and the public from abuse or security risks
 
@@ -153,13 +153,13 @@ Depending on your location, we may process your information based on one or more
 
 ## 4. Third-Party Services
 
-Bumbu may use third-party services to operate, secure, and improve the app. These services may process data according to their own privacy policies.
+Slera may use third-party services to operate, secure, and improve the app. These services may process data according to their own privacy policies.
 
-Third-party services used by Bumbu may include:
+Third-party services used by Slera may include:
 
 ### Firebase
 
-Bumbu may use Firebase services provided by Google, including but not limited to:
+Slera may use Firebase services provided by Google, including but not limited to:
 
 - Firebase Authentication
 - Cloud Firestore
@@ -177,7 +177,7 @@ https://firebase.google.com/support/privacy
 
 ### Google Sign-In
 
-If you sign in using Google, Bumbu may receive basic account information from your Google account, such as your name, email address, profile photo, and unique user ID.
+If you sign in using Google, Slera may receive basic account information from your Google account, such as your name, email address, profile photo, and unique user ID.
 
 Google’s Privacy Policy is available at:
 
@@ -185,7 +185,7 @@ https://policies.google.com/privacy
 
 ### Google Gemini or Other AI Services
 
-Bumbu may use Google Gemini or other AI services to process recipe-related content and generate recipe information.
+Slera may use Google Gemini or other AI services to process recipe-related content and generate recipe information.
 
 Data sent to AI services is used to provide the requested feature, such as extracting a recipe from a link, caption, video description, or user-provided content.
 
@@ -197,19 +197,19 @@ https://policies.google.com/privacy
 
 ### Other Service Providers
 
-Bumbu may use additional service providers for hosting, analytics, app distribution, error monitoring, or infrastructure. These providers are only given access to information needed to perform their services.
+Slera may use additional service providers for hosting, analytics, app distribution, error monitoring, or infrastructure. These providers are only given access to information needed to perform their services.
 
 ---
 
 ## 5. Data Sharing
 
-Bumbu does not sell your personal information.
+Slera does not sell your personal information.
 
 We may share information only in the following situations:
 
-- With service providers that help operate Bumbu
+- With service providers that help operate Slera
 - When required by law or legal process
-- To protect the rights, safety, and security of users, Bumbu, or others
+- To protect the rights, safety, and security of users, Slera, or others
 - To prevent fraud, abuse, or unauthorized access
 - With your consent
 - When you choose to share content publicly or with other users
@@ -220,7 +220,7 @@ Publicly shared content may be visible to other users and may include your profi
 
 ## 6. Data Storage and Security
 
-Bumbu stores user data using cloud-based services such as Firebase.
+Slera stores user data using cloud-based services such as Firebase.
 
 We use reasonable technical and organizational measures to protect user data, including:
 
@@ -237,7 +237,7 @@ However, no method of electronic storage or transmission over the internet is co
 
 ## 7. Data Retention
 
-Bumbu keeps your information for as long as necessary to:
+Slera keeps your information for as long as necessary to:
 
 - Provide the app and its features
 - Maintain your account
@@ -255,7 +255,7 @@ Some data may remain temporarily in backups or logs before being fully deleted.
 
 ## 8. Account and Data Deletion
 
-You may request deletion of your Bumbu account and associated data.
+You may request deletion of your Slera account and associated data.
 
 ### How to Request Account Deletion
 
@@ -265,17 +265,17 @@ You can request account deletion by contacting us at:
 
 Use the email subject:
 
-**Delete my Bumbu account**
+**Delete my Slera account**
 
-Please include the email address associated with your Bumbu account so we can identify your account.
+Please include the email address associated with your Slera account so we can identify your account.
 
-If Bumbu provides an in-app account deletion feature, you may also delete or request deletion of your account directly from the app settings.
+If Slera provides an in-app account deletion feature, you may also delete or request deletion of your account directly from the app settings.
 
 ### Account Deletion URL
 
 When available, the account deletion page will be located at:
 
-**https://bumbu.app/account-deletion**
+**https://slera.app/account-deletion**
 
 If this domain is not yet active, users may request deletion by email at:
 
@@ -335,11 +335,11 @@ To exercise these rights, contact us at:
 
 ## 10. Children’s Privacy
 
-Bumbu is not intended for children under the age of 13 or the minimum age required by applicable law in your country.
+Slera is not intended for children under the age of 13 or the minimum age required by applicable law in your country.
 
 We do not knowingly collect personal information from children. If we become aware that we have collected personal information from a child without appropriate consent, we will take steps to delete that information.
 
-If you believe a child has provided personal information to Bumbu, please contact us at:
+If you believe a child has provided personal information to Slera, please contact us at:
 
 **faizirfanudin@gmail.com**
 
@@ -347,9 +347,9 @@ If you believe a child has provided personal information to Bumbu, please contac
 
 ## 11. International Data Transfers
 
-Bumbu may use cloud services that process and store data in countries outside your country of residence.
+Slera may use cloud services that process and store data in countries outside your country of residence.
 
-By using Bumbu, you understand that your information may be transferred to and processed in countries where data protection laws may differ from those in your location.
+By using Slera, you understand that your information may be transferred to and processed in countries where data protection laws may differ from those in your location.
 
 We rely on service providers that implement security and privacy protections for user data.
 
@@ -357,7 +357,7 @@ We rely on service providers that implement security and privacy protections for
 
 ## 12. Analytics and Diagnostics
 
-Bumbu may collect analytics and diagnostic data to understand how the app is used and to improve stability and performance.
+Slera may collect analytics and diagnostic data to understand how the app is used and to improve stability and performance.
 
 This may include:
 
@@ -368,13 +368,13 @@ This may include:
 - Feature usage
 - Performance metrics
 
-This information is used to improve Bumbu and fix technical issues.
+This information is used to improve Slera and fix technical issues.
 
 ---
 
 ## 13. Push Notifications
 
-Bumbu may send push notifications if you enable them.
+Slera may send push notifications if you enable them.
 
 Notifications may include:
 
@@ -391,7 +391,7 @@ You can disable notifications at any time through your device settings or app se
 
 ## 14. Permissions
 
-Bumbu may request certain device permissions depending on the features you use.
+Slera may request certain device permissions depending on the features you use.
 
 These may include:
 
@@ -411,13 +411,13 @@ Used to send reminders and app-related notifications.
 
 Used to sync data, authenticate accounts, fetch recipes, process AI features, and connect to online services.
 
-Bumbu only requests permissions needed for app functionality. You can manage permissions through your device settings.
+Slera only requests permissions needed for app functionality. You can manage permissions through your device settings.
 
 ---
 
 ## 15. Public and Shared Content
 
-Bumbu may include social or sharing features.
+Slera may include social or sharing features.
 
 If you publish or share recipes, comments, profile details, or other content, that information may be visible to other users.
 
@@ -429,7 +429,7 @@ You are responsible for the content you choose to share.
 
 ## 16. Links to Other Websites
 
-Bumbu may contain links to third-party websites, recipe sources, video platforms, or external services.
+Slera may contain links to third-party websites, recipe sources, video platforms, or external services.
 
 We are not responsible for the privacy practices, content, or policies of third-party websites or services.
 
@@ -439,9 +439,9 @@ You should review the privacy policies of any external websites or services you 
 
 ## 17. Payments and Subscriptions
 
-If Bumbu offers paid features, subscriptions, or in-app purchases, payment processing may be handled by third-party platforms such as Google Play.
+If Slera offers paid features, subscriptions, or in-app purchases, payment processing may be handled by third-party platforms such as Google Play.
 
-Bumbu does not directly collect or store your full payment card information.
+Slera does not directly collect or store your full payment card information.
 
 Payment-related information may be processed according to the policies of the relevant payment provider.
 
@@ -474,9 +474,9 @@ If you have questions, concerns, or requests about this Privacy Policy or your p
 
 ## 20. Summary
 
-Bumbu collects data needed to provide recipe, cooking, pantry, shopping, account, and AI-powered features.
+Slera collects data needed to provide recipe, cooking, pantry, shopping, account, and AI-powered features.
 
-Bumbu does not sell your personal information.
+Slera does not sell your personal information.
 
 You can request deletion of your account and associated data by contacting:
 
@@ -484,4 +484,4 @@ You can request deletion of your account and associated data by contacting:
 
 Use the subject:
 
-**Delete my Bumbu account**
+**Delete my Slera account**

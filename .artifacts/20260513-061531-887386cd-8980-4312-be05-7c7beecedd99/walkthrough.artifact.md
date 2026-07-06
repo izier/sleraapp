@@ -1,4 +1,4 @@
-# Bumbu Smart Shopping and Pantry Walkthrough
+# Slera Smart Shopping and Pantry Walkthrough
 
 I have implemented significant automation and UI improvements to the Shopping and Pantry systems, focused on reducing manual input and providing proactive inventory awareness.
 

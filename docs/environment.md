@@ -1,6 +1,6 @@
 # Environment Configuration
 
-This document outlines the environment variables required for the Bumbu application.
+This document outlines the environment variables required for the Slera application.
 
 ## Required Environment Variables
 

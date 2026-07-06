@@ -209,7 +209,7 @@ class PurchaseUnitResolver {
     'ketumbar',
     'kunyit',
     'kaldu',
-    'bumbu',
+    'slera',
   ];
 
   static const _dryStapleKeywords = [

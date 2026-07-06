@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -23,10 +23,12 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/ads/banner_ad_widget.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 import '../../domain/entities/regional_price_index.dart';
 import '../../domain/services/ingredient_lookup_service.dart';
 import '../../domain/services/price_trust_summary.dart';
+import '../../domain/entities/shopping_item.dart';
 import '../providers/shopping_list_provider.dart';
 import '../providers/shopping_price_estimate_provider.dart';
 import '../providers/shopping_selection_provider.dart';
@@ -452,6 +454,7 @@ class _ShoppingListTabContentState
                   ),
               ],
             ],
+            const BannerAdWidget(),
           ],
         );
       },

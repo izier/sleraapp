@@ -83,7 +83,50 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
 
   @override
   Future<void> updateRecipe(RecipeModel recipe) async {
-    await firestore.collection('recipes').doc(recipe.id).update(recipe.toMap());
+    final data = recipe.toMap();
+
+    final allowedKeys = {
+      'id',
+      'title',
+      'description',
+      'ingredients',
+      'steps',
+      'authorId',
+      'createdAt',
+      'servings',
+      'sourceType',
+      'sourceUrl',
+      'sourceAuthor',
+      'originalLanguage',
+      'tags',
+      'imageUrls',
+      'videoUrl',
+      'mainImageUrl',
+      'thumbnailUrl',
+      'notes',
+      'portionSize',
+      'hardware',
+      'originRegion',
+      'translations',
+      'variations',
+      'titleLower',
+      'searchTokens',
+      'tagSlugs',
+      'hardwareSlugs',
+      'language',
+      'visibility',
+      'parentRecipeId',
+      'variationKind',
+      'goalKey',
+      'generatedGoalSummary',
+      'relationshipGrade',
+      'relationshipReason',
+      'inspiredByRecipeId',
+      'inspiredByVariationRequest',
+    };
+
+    data.removeWhere((key, value) => !allowedKeys.contains(key));
+    await firestore.collection('recipes').doc(recipe.id).update(data);
   }
 
   @override

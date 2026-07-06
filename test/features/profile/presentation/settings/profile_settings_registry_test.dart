@@ -1,6 +1,6 @@
-import 'package:bumbu/app/router/route_names.dart';
-import 'package:bumbu/features/profile/presentation/settings/profile_settings_page_factory.dart';
-import 'package:bumbu/features/profile/presentation/settings/profile_settings_registry.dart';
+import 'package:slera/app/router/route_names.dart';
+import 'package:slera/features/profile/presentation/settings/profile_settings_page_factory.dart';
+import 'package:slera/features/profile/presentation/settings/profile_settings_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -35,7 +35,7 @@ void main() {
         RouteNames.privacySafetySettings,
         RouteNames.billingPlansSettings,
         RouteNames.aiCreditsSettings,
-        RouteNames.bumbuPointsSettings,
+        RouteNames.sleraPointsSettings,
       });
     });
 
@@ -44,7 +44,7 @@ void main() {
         profileSettingsDestinationsForSection(
           ProfileSettingsSection.quick,
         ).map((destination) => destination.pane),
-        [ProfileSettingsPane.aiCredits, ProfileSettingsPane.bumbuPoints],
+        [ProfileSettingsPane.aiCredits, ProfileSettingsPane.sleraPoints],
       );
       expect(
         profileSettingsDestinationsForSection(

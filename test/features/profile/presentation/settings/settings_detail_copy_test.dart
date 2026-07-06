@@ -1,5 +1,5 @@
-import 'package:bumbu/features/profile/presentation/pages/settings_detail_pages.dart';
-import 'package:bumbu/l10n/app_localizations.dart';
+import 'package:slera/features/profile/presentation/pages/settings_detail_pages.dart';
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

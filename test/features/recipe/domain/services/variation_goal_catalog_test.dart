@@ -1,4 +1,4 @@
-import 'package:bumbu/features/recipe/domain/services/variation_goal_catalog.dart';
+import 'package:slera/features/recipe/domain/services/variation_goal_catalog.dart';
 import 'package:test/test.dart';
 
 void main() {

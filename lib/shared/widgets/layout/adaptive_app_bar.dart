@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../app/theme/tokens/app_typography.dart';
-import '../navigation/bumbu_back_button.dart';
+import '../navigation/slera_back_button.dart';
 
 class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdaptiveAppBar({
@@ -28,7 +28,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
     final effectiveLeading =
         leading ??
-        (Navigator.of(context).canPop() ? const BumbuBackButton() : null);
+        (Navigator.of(context).canPop() ? const SleraBackButton() : null);
 
     if (isIOS) {
       return CupertinoNavigationBar(

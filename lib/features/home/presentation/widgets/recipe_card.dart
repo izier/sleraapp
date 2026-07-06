@@ -28,6 +28,7 @@ import '../../../recipe/domain/services/recipe_trust_signals.dart';
 import '../../../recipe/presentation/widgets/rating_list_sheet.dart';
 import '../../../recipe/presentation/widgets/recipe_trust_labels.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 
 class RecipeCard extends ConsumerWidget {
   const RecipeCard({
@@ -359,152 +360,147 @@ class RecipeCard extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.base),
               Expanded(
-                child: SizedBox(
-                  height: 120,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min, // Keep column compact
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              recipe.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.headline.copyWith(
-                                color: theme.colorScheme.onSurface,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                          ratingWidget,
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      if (recipe.sourceAuthor != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min, // Keep column compact
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            t.byAuthor(recipe.sourceAuthor!),
-                            maxLines: 1,
+                            recipe.title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.footnoteEmphasized.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontSize: 11,
+                            style: AppTypography.headline.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              fontSize: 16,
                             ),
                           ),
-                        )
-                      else if (authorProfile != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  authorProfile!.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.footnote.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                              UserTierBadge(
-                                tier: authorProfile!.subscriptionTier,
-                                size: 12,
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        authorAsync.when(
-                          data: (author) => author != null
-                              ? Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          author.displayName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.footnote
-                                              .copyWith(
-                                                color:
-                                                    theme.colorScheme.primary,
-                                                fontSize: 11,
-                                              ),
-                                        ),
-                                      ),
-                                      UserTierBadge(
-                                        tier: author.subscriptionTier,
-                                        size: 12,
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                          loading: () => const SizedBox.shrink(),
-                          error: (_, _) => const SizedBox.shrink(),
                         ),
-                      if (recipe.description.isNotEmpty)
-                        Text(
-                          recipe.description,
+                        ratingWidget,
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    if (recipe.sourceAuthor != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          t.byAuthor(recipe.sourceAuthor!),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.footnote.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 13,
+                          style: AppTypography.footnoteEmphasized.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontSize: 11,
                           ),
                         ),
-                      const SizedBox(height: AppSpacing.xs),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 42),
-                        child: Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: 4,
-                          clipBehavior: Clip.hardEdge,
+                      )
+                    else if (authorProfile != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Row(
                           children: [
-                            if (matchedAllergens.isNotEmpty)
-                              _TagBadge(
-                                label: t.pantryAllergenWarning(
-                                  matchedAllergens.first,
+                            Expanded(
+                              child: Text(
+                                authorProfile!.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.footnote.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontSize: 11,
                                 ),
-                                color: theme.colorScheme.error,
                               ),
-                            if (matchedProhibitions.isNotEmpty)
-                              _TagBadge(
-                                label: matchedProhibitions.first,
-                                color: theme.colorScheme.tertiary,
-                              ),
-                            if (matchedCustom.isNotEmpty)
-                              _TagBadge(
-                                label: matchedCustom.first,
-                                color: theme.colorScheme.outline,
-                              ),
-                            ...RecipeTrustSignals.forRecipe(recipe)
-                                .take(1)
-                                .map(
-                                  (signal) => _TagBadge(
-                                    label: recipeTrustSignalLabel(t, signal),
-                                    color: theme.colorScheme.primary,
-                                  ),
+                            ),
+                            UserTierBadge(
+                              tier: authorProfile!.subscriptionTier,
+                              size: 12,
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      authorAsync.when(
+                        data: (author) => author != null
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        author.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.footnote.copyWith(
+                                          color: theme.colorScheme.primary,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                    UserTierBadge(
+                                      tier: author.subscriptionTier,
+                                      size: 12,
+                                    ),
+                                  ],
                                 ),
-                            if (missingCount > 0)
-                              _TagBadge(
-                                label:
-                                    '$missingCount ${t.missingIngredients.toLowerCase()}',
-                                color: theme.colorScheme.error,
                               )
-                            else if (recipe.ingredients.isNotEmpty)
-                              _TagBadge(
-                                label: t
-                                    .allIngredientsInStock, // Changed back to correct label
-                                color: AppColors.success,
+                            : const SizedBox.shrink(),
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
+                    if (recipe.description.isNotEmpty)
+                      Text(
+                        recipe.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.footnote.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: 4,
+                      children: [
+                        if (matchedAllergens.isNotEmpty)
+                          _TagBadge(
+                            label: t.pantryAllergenWarning(
+                              matchedAllergens.first,
+                            ),
+                            color: theme.colorScheme.error,
+                          ),
+                        if (matchedProhibitions.isNotEmpty)
+                          _TagBadge(
+                            label: matchedProhibitions.first,
+                            color: theme.colorScheme.tertiary,
+                          ),
+                        if (matchedCustom.isNotEmpty)
+                          _TagBadge(
+                            label: matchedCustom.first,
+                            color: theme.colorScheme.outline,
+                          ),
+                        ...RecipeTrustSignals.forRecipe(recipe)
+                            .take(1)
+                            .map(
+                              (signal) => _TagBadge(
+                                label: recipeTrustSignalLabel(t, signal),
+                                color: theme.colorScheme.primary,
                               ),
-                            ...sortedTags.map(
+                            ),
+                        if (missingCount > 0)
+                          _TagBadge(
+                            label:
+                                '$missingCount ${t.missingIngredients.toLowerCase()}',
+                            color: theme.colorScheme.error,
+                          )
+                        else if (recipe.ingredients.isNotEmpty)
+                          _TagBadge(
+                            label: t
+                                .allIngredientsInStock, // Changed back to correct label
+                            color: AppColors.success,
+                          ),
+                        ...sortedTags
+                            .take(3)
+                            .map(
                               (tag) => _TagBadge(
                                 label: tag,
                                 onTap: onTagTap != null
@@ -512,27 +508,22 @@ class RecipeCard extends ConsumerWidget {
                                     : null,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          if (duration != null) ...[
-                            _Metric(
-                              icon: CupertinoIcons.timer,
-                              label: duration,
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                          ],
-                          _Metric(
-                            icon: CupertinoIcons.person_2,
-                            label: _servingCountLabel(t, recipe.servings),
-                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        if (duration != null) ...[
+                          _Metric(icon: CupertinoIcons.timer, label: duration),
+                          const SizedBox(width: AppSpacing.md),
                         ],
-                      ),
-                    ],
-                  ),
+                        _Metric(
+                          icon: CupertinoIcons.person_2,
+                          label: _servingCountLabel(t, recipe.servings),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -612,6 +603,25 @@ class _StandardRecipeMenu extends ConsumerWidget {
           social.toggleSave(recipe.id, recipe.isSavedByMe);
         } else if (value == 'share') {
           _shareRecipe(context, ref);
+        } else if (value == 'schedule') {
+          MealPlanSchedulingSheet.show(
+            context: context,
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+            defaultServings: recipe.servings,
+          ).then((result) {
+            if (result != null) {
+              social.togglePlan(
+                recipe.id,
+                false,
+                type: result.type,
+                plannedFor: result.plannedFor,
+                servings: result.servings,
+                leftoversPlanned: result.leftoversPlanned,
+                leftoverServings: result.leftoverServings,
+              );
+            }
+          });
         } else {
           social.togglePlan(recipe.id, false, type: value);
         }
@@ -626,7 +636,8 @@ class _StandardRecipeMenu extends ConsumerWidget {
         const PopupMenuDivider(),
         PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.planned)),
+        PopupMenuItem(value: 'planned', child: Text(t.quickPlan)),
+        PopupMenuItem(value: 'schedule', child: Text(t.scheduleMeal)),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'share',
@@ -662,7 +673,7 @@ class _StandardRecipeMenu extends ConsumerWidget {
                 color: theme.colorScheme.primary,
               ),
             ),
-            title: Text(t.chatShareToBumbu, style: AppTypography.labelMedium),
+            title: Text(t.chatShareToSlera, style: AppTypography.labelMedium),
             onTap: () {
               Navigator.pop(context);
               _showChatSelectionSheet(context, ref);
@@ -684,7 +695,7 @@ class _StandardRecipeMenu extends ConsumerWidget {
               SharePlus.instance.share(
                 ShareParams(
                   text:
-                      'Check out this recipe on Bumbu: ${recipe.title}\n\nDownload Bumbu to see more!',
+                      'Check out this recipe on Slera: ${recipe.title}\n\nDownload Slera to see more!',
                   subject: recipe.title,
                 ),
               );
@@ -759,7 +770,7 @@ class _StandardRecipeMenu extends ConsumerWidget {
             }),
           ],
         ),
-        loading: () => const AppleLoadingIndicator(),
+        loading: () => const Center(child: AppleLoadingIndicator()),
         error: (e, _) => Text(e.toString()),
       ),
     );

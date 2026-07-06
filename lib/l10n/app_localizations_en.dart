@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Bumbu';
+  String get appName => 'Slera';
 
   @override
   String get motto => 'Your kitchen. Your flow.';
@@ -679,7 +679,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get username => 'Username';
 
   @override
-  String get claimUsernameTitle => 'Choose your Bumbu username';
+  String get claimUsernameTitle => 'Choose your Slera username';
 
   @override
   String get claimUsernameSubtitle =>
@@ -835,7 +835,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shoppingEmptyMessage =>
-      'Build your list from recipe ingredients, add items manually, or let Bumbu suggest what this kitchen may need next.';
+      'Build your list from recipe ingredients, add items manually, or let Slera suggest what this kitchen may need next.';
 
   @override
   String get shoppingAddEssentials => 'Suggest restock';
@@ -993,7 +993,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pantryEmptyMessage =>
-      'Add ingredients you keep at home so Bumbu can track what is ready, what might be low, and what belongs on your shopping list.';
+      'Add ingredients you keep at home so Slera can track what is ready, what might be low, and what belongs on your shopping list.';
 
   @override
   String get pantryEmptyInStock =>
@@ -1055,7 +1055,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceGuideEnabledSubtitle =>
-      'Let BUMBU speak during hands-free cooking.';
+      'Let SLERA speak during hands-free cooking.';
 
   @override
   String get voiceAutoReadNextStep => 'Auto-read next step';
@@ -1207,7 +1207,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeTrustPublic => 'Public recipe';
 
   @override
-  String get inStock => 'In stock';
+  String get inStock => 'In Stock';
 
   @override
   String get ingredientNote => 'Note';
@@ -1353,7 +1353,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noPlansYetMessage =>
-      'Plan recipes you want to cook soon and Bumbu will keep them organized by active cooking, ASAP, and planned meals.';
+      'Plan recipes you want to cook soon and Slera will keep them organized by active cooking, ASAP, and planned meals.';
 
   @override
   String get noHistoryYet => 'No history yet';
@@ -1614,14 +1614,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationTitleSettings => 'Personalization';
 
   @override
-  String get personalizationTitleOnboarding => 'Make BUMBU yours';
+  String get personalizationTitleOnboarding => 'Make SLERA yours';
 
   @override
   String get personalizationSkip => 'Skip';
 
   @override
   String get personalizationIntro =>
-      'Tell BUMBU what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
+      'Tell SLERA what fits your kitchen so recipes, shopping, and feed picks avoid the wrong ingredients.';
 
   @override
   String get personalizationEatingStyle => 'Eating style';
@@ -1688,7 +1688,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This auto-sets your currency, unit system, and local staples.';
 
   @override
-  String get quantityDisplayTitle => 'How should BUMBU show quantities?';
+  String get quantityDisplayTitle => 'How should SLERA show quantities?';
 
   @override
   String get quantityDisplaySubtitle =>
@@ -1735,7 +1735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get householdSizeSubtitle =>
-      'Bumbu uses this to auto-scale recipe portions.';
+      'Slera uses this to auto-scale recipe portions.';
 
   @override
   String get personSingular => 'Person';
@@ -1766,20 +1766,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restrictionsTitle => 'Restrictions';
 
   @override
-  String get restrictionsSubtitle => 'What should Bumbu never show you?';
+  String get restrictionsSubtitle => 'What should Slera never show you?';
 
   @override
   String get prohibitions => 'Prohibitions';
 
   @override
   String get prohibitionsSubtitle =>
-      'Which ingredients should Bumbu avoid for you?';
+      'Which ingredients should Slera avoid for you?';
 
   @override
   String get allergies => 'Allergies';
 
   @override
-  String get allergiesSubtitle => 'Which allergies should Bumbu watch for?';
+  String get allergiesSubtitle => 'Which allergies should Slera watch for?';
 
   @override
   String get prohibitionCustomHint => 'Add other prohibition';
@@ -1806,7 +1806,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get primaryGoalsSubtitle =>
-      'What do you want Bumbu to help with most?';
+      'What do you want Slera to help with most?';
 
   @override
   String get cuisineCustomHint => 'Add other cuisine';
@@ -1845,7 +1845,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authRegisterSubtitle =>
-      'Create your Bumbu profile and start cooking with AI.';
+      'Create your Slera profile and start cooking with AI.';
 
   @override
   String get planOptionsTitle => 'Available plans';
@@ -1889,11 +1889,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiParsedResult => 'AI Parsed Result';
 
   @override
-  String get importToCommunity => 'Import to Bumbu Community';
+  String get importToCommunity => 'Import to Slera Community';
 
   @override
   String get errorRecipeEvidenceMissing =>
-      'Bumbu could not read enough recipe evidence from this URL. Try another recipe link.';
+      'Slera could not read enough recipe evidence from this URL. Try another recipe link.';
 
   @override
   String get errorLinkUnavailable =>
@@ -1920,15 +1920,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recipeImportHint =>
-      'BUMBU checks existing source links first, then parses supported recipe pages in the background.';
+      'SLERA checks existing source links first, then parses supported recipe pages in the background.';
 
   @override
   String get checkingExistingRecipe =>
-      'Checking whether this recipe is already in BUMBU...';
+      'Checking whether this recipe is already in SLERA...';
 
   @override
   String get parsingInBackground =>
-      'Parsing in the background. You can minimize this and keep using BUMBU.';
+      'Parsing in the background. You can minimize this and keep using SLERA.';
 
   @override
   String get existingRecipeFound => 'This source was already imported';
@@ -2510,7 +2510,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatShareToBumbu => 'Share to Bumbu Chat';
+  String get chatShareToSlera => 'Share to Slera Chat';
 
   @override
   String get chatShareToOther => 'Share to other apps';
@@ -2867,6 +2867,55 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get quickPlan => 'Quick Plan';
+
+  @override
+  String get scheduleMeal => 'Schedule Meal';
+
+  @override
+  String get mealTime => 'Meal Time';
+
+  @override
+  String get planLeftovers => 'Plan Leftovers';
+
+  @override
+  String get leftoverServingsLabel => 'Leftover Servings';
+
+  @override
+  String get savePlan => 'Save Plan';
+
+  @override
+  String get notificationPreferences => 'Notification Preferences';
+
+  @override
+  String get notificationRecommendations => 'Recipe Recommendations';
+
+  @override
+  String get notificationRecommendationsSubtitle =>
+      'Get suggestions and personalized recipe recommendations.';
+
+  @override
+  String get notificationPantry => 'Pantry Reminders';
+
+  @override
+  String get notificationPantrySubtitle =>
+      'Get alerted when ingredients in your pantry are expiring soon.';
+
+  @override
+  String get notificationSocial => 'Social Updates';
+
+  @override
+  String get notificationSocialSubtitle =>
+      'Get notified about comments, likes, and follows.';
+
+  @override
+  String get notificationTimers => 'Cooking Timers';
+
+  @override
+  String get notificationTimersSubtitle =>
+      'Get alerts when cooking steps or timers are finished.';
+
+  @override
   String get receiptNoItemsFound =>
       'Could not extract grocery items from this receipt. Try a clearer image or add items manually.';
 
@@ -2891,11 +2940,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiCreditConfirmSummary(Object action, Object cost) {
-    return 'Bumbu checks saved results first. If AI is needed for $action, this uses $cost credit.';
+    return 'Slera checks saved results first. If AI is needed for $action, this uses $cost credit.';
   }
 
   @override
-  String get aiCreditConfirmTrustTitle => 'Before Bumbu spends';
+  String get aiCreditConfirmTrustTitle => 'Before Slera spends';
 
   @override
   String get aiCreditConfirmCacheNote =>
@@ -2932,7 +2981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String resolveMappingMessage(Object name) {
-    return 'Help Bumbu identify this brand item. Map \"$name\" to a generic ingredient to register it globally and submit points for review.';
+    return 'Help Slera identify this brand item. Map \"$name\" to a generic ingredient to register it globally and submit points for review.';
   }
 
   @override
@@ -3124,7 +3173,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraPermissionExplanation =>
-      'Bumbu uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.';
+      'Slera uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.';
 
   @override
   String get openSettings => 'Open Settings';
@@ -3184,6 +3233,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get userBlocked => 'User blocked.';
+
+  @override
+  String get unblockUser => 'Unblock User';
+
+  @override
+  String get userUnblocked => 'User unblocked.';
+
+  @override
+  String get reportRecipe => 'Report Recipe';
+
+  @override
+  String get reportUser => 'Report User';
 
   @override
   String get deleteComment => 'Delete Comment';
@@ -3246,7 +3307,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiCreditResetUtcNote =>
-      'Bumbu follows the backend UTC reset window; the time above is shown in your local time.';
+      'Slera follows the backend UTC reset window; the time above is shown in your local time.';
 
   @override
   String get aiCreditPooled =>
@@ -3275,7 +3336,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Localized billing prices will appear after App Store and Play Store products are connected.';
 
   @override
-  String get rewardsTitle => 'Bumbu Points';
+  String get rewardsTitle => 'Slera Points';
 
   @override
   String get rewardsSubtitle =>
@@ -3430,4 +3491,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get landingCookPrevCommand => 'Back Step';
+
+  @override
+  String get landingMockScraperPreview => 'AI Scraper Preview';
+
+  @override
+  String get landingMockCabinetInventory => 'Cabinet Inventory';
+
+  @override
+  String landingMockAiEstimate(String amount) {
+    return 'AI National Estimate: $amount';
+  }
+
+  @override
+  String landingMockPurchasedCount(String progress) {
+    return '$progress purchased';
+  }
+
+  @override
+  String get landingCookStep1 =>
+      'Step 1: Prep ingredients (chop garlic, soft-boil eggs).';
+
+  @override
+  String get landingCookStep3 =>
+      'Step 3: Simmer ramen broth with spices and garlic.';
+
+  @override
+  String get landingCookStep4 =>
+      'Step 4: Serve ramen topped with egg and spring onion.';
+
+  @override
+  String get kitchenGlance => 'Kitchen Glance';
+
+  @override
+  String get toBuy => 'To Buy';
+
+  @override
+  String get yourCookingPlan => 'Your Cooking Plan';
+
+  @override
+  String get foodReels => 'Slera Bites';
+
+  @override
+  String get recommendedRecipes => 'Recommended Recipes';
+
+  @override
+  String get seeMore => 'See More';
+
+  @override
+  String get addMore => 'Add More';
+
+  @override
+  String get cookNow => 'Cook Now';
+
+  @override
+  String get recipeOfTheMonth => 'Recipe of the Month';
+
+  @override
+  String get noMealsPlannedToday => 'No meals planned for today.';
+
+  @override
+  String get noIngredientsInPantry => 'Pantry is empty.';
+
+  @override
+  String get unscheduledShelf => 'Cook ASAP / Unscheduled';
+
+  @override
+  String get todaySchedule => 'Today\'s Schedule';
+
+  @override
+  String get unscheduled => 'Unscheduled';
+
+  @override
+  String get shoppingAddSheetTitle => 'Add to shopping list';
+
+  @override
+  String get shoppingItemAdded => 'Added to shopping list';
 }

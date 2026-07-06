@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
-import 'package:bumbu/services/ai/web_recipe_extractor.dart';
+import 'package:slera/services/ai/web_recipe_extractor.dart';
 
 void main() {
   group('WebRecipeExtraction', () {
@@ -91,7 +91,7 @@ void main() {
                 "@context": "https://schema.org",
                 "@type": "Recipe",
                 "name": "Nasi Goreng",
-                "author": {"name": "Bumbu Test Kitchen"},
+                "author": {"name": "Slera Test Kitchen"},
                 "recipeIngredient": ["2 cups rice", "1 egg"],
                 "recipeInstructions": [
                   {"@type": "HowToStep", "text": "Fry the egg."},
@@ -108,7 +108,7 @@ void main() {
       expect(extraction, isNotNull);
       expect(extraction!.hasRecipeEvidence, isTrue);
       expect(extraction.title, 'Nasi Goreng');
-      expect(extraction.author, 'Bumbu Test Kitchen');
+      expect(extraction.author, 'Slera Test Kitchen');
       expect(
         extraction.metaImages,
         contains('https://example.com/images/nasi.jpg'),

@@ -1,8 +1,8 @@
-import 'package:bumbu/features/meal_planning/domain/services/pantry_recipe_recommender.dart';
-import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
-import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/meal_planning/domain/services/pantry_recipe_recommender.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/pantry/domain/entities/unit_family.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('uses injected recommendation copy for user-facing explanations', () {
-      final now = DateTime(2026, 5, 31, 10);
+      final now = DateTime.now();
       const recommender = PantryRecipeRecommender();
 
       final result = recommender.recommend(

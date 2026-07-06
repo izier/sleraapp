@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
 
 void main() {
   group('AiCreditPolicy', () {

@@ -1,4 +1,4 @@
-import 'package:bumbu/l10n/app_localizations.dart';
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 

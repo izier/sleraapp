@@ -121,6 +121,54 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
               ),
             ),
           ),
+          if (widget.urls.length > 1) ...[
+            // Left Chevron
+            if (_currentIndex > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16.0),
+                  child: CircleAvatar(
+                    backgroundColor: Colors.black45,
+                    child: IconButton(
+                      icon: const Icon(
+                        CupertinoIcons.chevron_left,
+                        color: Colors.white,
+                      ),
+                      onPressed: () {
+                        _pageController.previousPage(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            // Right Chevron
+            if (_currentIndex < widget.urls.length - 1)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16.0),
+                  child: CircleAvatar(
+                    backgroundColor: Colors.black45,
+                    child: IconButton(
+                      icon: const Icon(
+                        CupertinoIcons.chevron_right,
+                        color: Colors.white,
+                      ),
+                      onPressed: () {
+                        _pageController.nextPage(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

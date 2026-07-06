@@ -9,7 +9,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -22,11 +22,13 @@ import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
+import '../../../social/presentation/widgets/report_sheet.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
 bool userProfileDetailUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class UserProfileDetailPage extends ConsumerWidget {
@@ -56,10 +58,7 @@ class UserProfileDetailPage extends ConsumerWidget {
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                   surfaceTintColor: Theme.of(context).colorScheme.surface,
                   scrolledUnderElevation: 3.0,
-                  leading: IconButton(
-                    icon: const Icon(CupertinoIcons.back),
-                    onPressed: () => context.pop(),
-                  ),
+                  leading: const SleraBackButton(),
                 ),
                 SliverFillRemaining(
                   child: AppEmptyState(
@@ -80,10 +79,7 @@ class UserProfileDetailPage extends ConsumerWidget {
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               surfaceTintColor: Theme.of(context).colorScheme.surface,
               scrolledUnderElevation: 3.0,
-              leading: IconButton(
-                icon: const Icon(CupertinoIcons.back),
-                onPressed: () => context.pop(),
-              ),
+              leading: const SleraBackButton(),
             ),
             const SliverFillRemaining(
               child: Center(child: AppleLoadingIndicator()),
@@ -120,6 +116,8 @@ class _ProfileDetailContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = userProfileDetailUsesBoundedContentForWidth(width);
     final recipesAsync = ref.watch(userRecipesProvider(profile.id));
     final theme = Theme.of(context);
 
@@ -134,10 +132,8 @@ class _ProfileDetailContent extends ConsumerWidget {
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
             title: Text(profile.displayName),
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
-              onPressed: () => context.pop(),
-            ),
+            leading: const SleraBackButton(),
+            actions: [if (!isMe) _ProfileMenuButton(userId: profile.id)],
           ),
           recipesAsync.when(
             data: (recipes) => SliverPadding(
@@ -151,13 +147,14 @@ class _ProfileDetailContent extends ConsumerWidget {
                 delegate: SliverChildBuilderDelegate((context, index) {
                   if (index == 0) {
                     return AdaptiveContentWidth(
+                      maxWidth: isBounded ? null : double.infinity,
                       padding: EdgeInsets.fromLTRB(
-                        BumbuBreakpoints.contentSidePaddingForWidth(
+                        SleraBreakpoints.contentSidePaddingForWidth(
                           MediaQuery.sizeOf(context).width,
                           compactPadding: AppSpacing.screenPadding,
                         ),
                         0,
-                        BumbuBreakpoints.contentSidePaddingForWidth(
+                        SleraBreakpoints.contentSidePaddingForWidth(
                           MediaQuery.sizeOf(context).width,
                           compactPadding: AppSpacing.screenPadding,
                         ),
@@ -174,9 +171,10 @@ class _ProfileDetailContent extends ConsumerWidget {
                   if (index == 1) {
                     if (recipes.isEmpty) {
                       return AdaptiveContentWidth(
+                        maxWidth: isBounded ? null : double.infinity,
                         padding: EdgeInsets.symmetric(
                           horizontal:
-                              BumbuBreakpoints.contentSidePaddingForWidth(
+                              SleraBreakpoints.contentSidePaddingForWidth(
                                 MediaQuery.sizeOf(context).width,
                                 compactPadding: AppSpacing.screenPadding,
                               ),
@@ -189,6 +187,14 @@ class _ProfileDetailContent extends ConsumerWidget {
                           message: isMe
                               ? t.profileNoRecipesYetBody
                               : t.publicProfileNoRecipesDetail,
+                          action: isMe
+                              ? OutlinedButton.icon(
+                                  onPressed: () =>
+                                      context.push(RouteNames.recipeEditor),
+                                  icon: const Icon(CupertinoIcons.add),
+                                  label: Text(t.createRecipe),
+                                )
+                              : null,
                         ),
                       );
                     }
@@ -197,13 +203,14 @@ class _ProfileDetailContent extends ConsumerWidget {
 
                   final recipe = recipes[index - 2];
                   return AdaptiveContentWidth(
+                    maxWidth: isBounded ? null : double.infinity,
                     padding: EdgeInsets.fromLTRB(
-                      BumbuBreakpoints.contentSidePaddingForWidth(
+                      SleraBreakpoints.contentSidePaddingForWidth(
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
                       0,
-                      BumbuBreakpoints.contentSidePaddingForWidth(
+                      SleraBreakpoints.contentSidePaddingForWidth(
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
@@ -655,6 +662,61 @@ class _RecipeQuickMenu extends ConsumerWidget {
         PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
         PopupMenuItem(value: 'planned', child: Text(t.planned)),
       ],
+    );
+  }
+}
+
+class _ProfileMenuButton extends ConsumerWidget {
+  const _ProfileMenuButton({required this.userId});
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
+    final isBlocked = blockedUsers.contains(userId);
+    final theme = Theme.of(context);
+    final social = ref.read(socialActionsProvider.notifier);
+    final t = AppLocalizations.of(context)!;
+
+    return PopupMenuButton<String>(
+      icon: Icon(
+        CupertinoIcons.ellipsis,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (value) async {
+        if (value == 'block') {
+          if (isBlocked) {
+            await social.unblockUser(userId);
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(t.userUnblocked)));
+            }
+          } else {
+            await social.blockUser(userId);
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
+            }
+          }
+        } else if (value == 'report') {
+          ReportSheet.show(
+            context: context,
+            contentId: userId,
+            contentType: 'user',
+          );
+        }
+      },
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem(
+            value: 'block',
+            child: Text(isBlocked ? t.unblockUser : t.blockUser),
+          ),
+          PopupMenuItem(value: 'report', child: Text(t.reportContent)),
+        ];
+      },
     );
   }
 }

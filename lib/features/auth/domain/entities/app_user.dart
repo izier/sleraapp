@@ -1,5 +1,5 @@
-import 'package:bumbu/core/base/entity.dart';
-import 'package:bumbu/core/monetization/ai_credit_policy.dart';
+import 'package:slera/core/base/entity.dart';
+import 'package:slera/core/monetization/ai_credit_policy.dart';
 
 class AppUser extends Entity {
   const AppUser({

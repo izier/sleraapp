@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'bumbu_breakpoints.dart';
+import 'slera_breakpoints.dart';
 
 class AdaptiveRecipeGrid extends StatelessWidget {
   const AdaptiveRecipeGrid({
@@ -35,7 +35,7 @@ class AdaptiveRecipeGrid extends StatelessWidget {
         final viewportWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
-        final columns = BumbuBreakpoints.gridColumnsForWidth(
+        final columns = SleraBreakpoints.gridColumnsForWidth(
           viewportWidth,
           minTileWidth: minTileWidth,
           maxColumns: maxColumns,

@@ -1,4 +1,4 @@
-import 'package:bumbu/features/profile/presentation/pages/household_settings_page.dart';
+import 'package:slera/features/profile/presentation/pages/household_settings_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

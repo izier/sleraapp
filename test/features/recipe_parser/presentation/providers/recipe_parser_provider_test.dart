@@ -1,9 +1,9 @@
-import 'package:bumbu/features/recipe_parser/domain/services/recipe_import_input.dart';
-import 'package:bumbu/features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
-import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
-import 'package:bumbu/features/recipe/data/models/recipe_model.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart';
+import 'package:slera/features/recipe_parser/domain/services/recipe_import_input.dart';
+import 'package:slera/features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/recipe/data/models/recipe_model.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

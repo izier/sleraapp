@@ -1,6 +1,6 @@
-import 'package:bumbu/features/recipe/data/models/recipe_model.dart';
-import 'package:bumbu/features/recipe/data/services/legacy_recipe_variation_id.dart';
-import 'package:bumbu/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/features/recipe/data/models/recipe_model.dart';
+import 'package:slera/features/recipe/data/services/legacy_recipe_variation_id.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

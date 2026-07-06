@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:bumbu/app/theme/tokens/app_spacing.dart';
-import 'package:bumbu/shared/widgets/loading/loading_widgets.dart';
-import 'package:bumbu/l10n/app_localizations.dart';
+import 'package:slera/app/theme/tokens/app_spacing.dart';
+import 'package:slera/shared/widgets/loading/loading_widgets.dart';
+import 'package:slera/l10n/app_localizations.dart';
 
 class SplashPage extends StatelessWidget {
   const SplashPage({super.key});

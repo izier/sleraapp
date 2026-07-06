@@ -1,7 +1,7 @@
 # Task Management
 
 - [/] Researching Project Structure and Context
-	- [x] Read `bumbu_context.md`
+	- [x] Read `slera_context.md`
 	- [x] Explore `recipe_detail_page.dart`
 	- [x] Find `cooking_mode_page.dart`
 	- [x] Find `shopping_list_provider.dart`

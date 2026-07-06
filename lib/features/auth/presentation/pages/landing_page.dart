@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -15,12 +16,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class LandingPage extends ConsumerStatefulWidget {
@@ -107,18 +108,96 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     });
   }
 
+  Widget _buildLanguageSwitcher(
+    BuildContext context,
+    Locale locale,
+    AppLocalizations t,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.cardDark : AppColors.cardLight,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+        border: Border.all(
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Locale>(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          value: locale,
+          dropdownColor: isDark
+              ? AppColors.surfaceDark
+              : AppColors.surfaceLight,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          icon: Icon(
+            Icons.language,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.6),
+            size: 16,
+          ),
+          items: [
+            DropdownMenuItem(
+              value: const Locale('en'),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6.0),
+                child: Text(
+                  t.english,
+                  style: AppTypography.labelMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            DropdownMenuItem(
+              value: const Locale('id'),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6.0),
+                child: Text(
+                  t.indonesian,
+                  style: AppTypography.labelMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              HapticFeedback.lightImpact();
+              ref.read(appSettingsProvider.notifier).setLocale(value);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final locale = ref.watch(localeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final currencyFormat = NumberFormat.currency(
+      locale: locale.languageCode == 'id' ? 'id_ID' : 'en_US',
+      symbol: locale.languageCode == 'id' ? 'Rp ' : '\$',
+      decimalDigits: 0,
+    );
+
     final steps = [
       _WalkthroughStep(
         title: t.landingStepCaptureTitle,
         description: t.landingStepCaptureDesc,
         icon: Icons.auto_awesome_rounded,
-        previewBuilder: (context) => _buildCapturePreview(context, t),
+        previewBuilder: (context) =>
+            _buildCapturePreview(context, t, currencyFormat),
       ),
       _WalkthroughStep(
         title: t.landingStepPantryTitle,
@@ -130,7 +209,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         title: t.landingStepShoppingTitle,
         description: t.landingStepShoppingDesc,
         icon: Icons.shopping_basket_rounded,
-        previewBuilder: (context) => _buildShoppingPreview(context, t),
+        previewBuilder: (context) =>
+            _buildShoppingPreview(context, t, currencyFormat),
       ),
       _WalkthroughStep(
         title: t.landingStepCookingTitle,
@@ -140,20 +220,270 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       ),
     ];
 
+    final double width = MediaQuery.sizeOf(context).width;
+    final bool isWide = landingUsesBoundedWalkthroughForWidth(width);
+
+    if (isWide) {
+      return Scaffold(
+        backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                    width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                  vertical: AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Image.asset(AppConstants.logo, height: 40),
+                    const Spacer(),
+                    _buildLanguageSwitcher(context, locale, t),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 340,
+                      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                      child: Center(
+                        child: SizedBox(
+                          width: 240,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: Row(
+                                  key: ValueKey('title_$_currentPage'),
+                                  children: [
+                                    Icon(
+                                      steps[_currentPage].icon,
+                                      color: AppColors.primary,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Flexible(
+                                      child: Text(
+                                        steps[_currentPage].title,
+                                        style: AppTypography.title3Emphasized
+                                            .copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: Text(
+                                  steps[_currentPage].description,
+                                  key: ValueKey('desc_$_currentPage'),
+                                  style: AppTypography.callout.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.7),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _currentPage > 0
+                                        ? () {
+                                            _pageController.previousPage(
+                                              duration: const Duration(
+                                                milliseconds: 350,
+                                              ),
+                                              curve: Curves.easeInOutCubic,
+                                            );
+                                          }
+                                        : null,
+                                    icon: const Icon(
+                                      CupertinoIcons.chevron_left,
+                                      size: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  ...List.generate(
+                                    steps.length,
+                                    (index) => GestureDetector(
+                                      onTap: () {
+                                        _pageController.animateToPage(
+                                          index,
+                                          duration: const Duration(
+                                            milliseconds: 350,
+                                          ),
+                                          curve: Curves.easeInOutCubic,
+                                        );
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        width: _currentPage == index ? 20 : 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          color: _currentPage == index
+                                              ? AppColors.primary
+                                              : Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface
+                                                    .withValues(alpha: 0.2),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _currentPage < steps.length - 1
+                                        ? () {
+                                            _pageController.nextPage(
+                                              duration: const Duration(
+                                                milliseconds: 350,
+                                              ),
+                                              curve: Curves.easeInOutCubic,
+                                            );
+                                          }
+                                        : null,
+                                    icon: const Icon(
+                                      CupertinoIcons.chevron_right,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                              AdaptiveButton(
+                                color: AppColors.primary,
+                                textColor: Colors.white,
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  context.push(RouteNames.auth);
+                                },
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  width: double.infinity,
+                                  child: Text(
+                                    t.getStarted,
+                                    style: AppTypography.buttonLarge.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: Alignment.center,
+                            radius: 0.8,
+                            colors: [
+                              AppColors.primary.withValues(
+                                alpha: isDark ? 0.15 : 0.08,
+                              ),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: Center(
+                          child: Container(
+                            width: 360,
+                            height: 640,
+                            decoration: BoxDecoration(
+                              borderRadius: AppRadius.cardRadius,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isDark ? 0.4 : 0.1,
+                                  ),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 15),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: AppRadius.cardRadius,
+                              child: Scaffold(
+                                backgroundColor: isDark
+                                    ? AppColors.surfaceDark
+                                    : AppColors.surfaceLight,
+                                body: PageView.builder(
+                                  controller: _pageController,
+                                  itemCount: steps.length,
+                                  onPageChanged: (index) {
+                                    setState(() {
+                                      _currentPage = index;
+                                    });
+                                  },
+                                  itemBuilder: (context, index) {
+                                    return Center(
+                                      child: SingleChildScrollView(
+                                        padding: const EdgeInsets.all(
+                                          AppSpacing.md,
+                                        ),
+                                        child: steps[index].previewBuilder(
+                                          context,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
       body: Stack(
         children: [
-          // --- Main Scrollable Walkthrough Layout ---
           SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top header: Bumbu Logo/Title + Language Switcher
                 Padding(
                   padding: EdgeInsets.all(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
+                    SleraBreakpoints.contentSidePaddingForWidth(
+                      width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                   ),
@@ -162,87 +492,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       children: [
                         Image.asset(AppConstants.logo, height: 40),
                         const Spacer(),
-                        // Language dropdown styled with subtle border
-                        Container(
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.cardDark
-                                : AppColors.cardLight,
-                            borderRadius: BorderRadius.circular(AppRadius.xs),
-                            border: Border.all(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .outlineVariant
-                                  .withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<Locale>(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              value: locale,
-                              dropdownColor: isDark
-                                  ? AppColors.surfaceDark
-                                  : AppColors.surfaceLight,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              icon: Icon(
-                                Icons.language,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.6),
-                                size: 16,
-                              ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: const Locale('en'),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 6.0),
-                                    child: Text(
-                                      t.english,
-                                      style: AppTypography.labelMedium.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurface,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: const Locale('id'),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 6.0),
-                                    child: Text(
-                                      t.indonesian,
-                                      style: AppTypography.labelMedium.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurface,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  HapticFeedback.lightImpact();
-                                  ref
-                                      .read(appSettingsProvider.notifier)
-                                      .setLocale(value);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
+                        _buildLanguageSwitcher(context, locale, t),
                       ],
                     ),
                   ),
                 ),
-
-                // Interactive Content PageView
                 Expanded(
                   child: PageView.builder(
                     controller: _pageController,
@@ -257,8 +511,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         child: AdaptiveContentWidth(
                           padding: EdgeInsets.symmetric(
                             horizontal:
-                                BumbuBreakpoints.contentSidePaddingForWidth(
-                                  MediaQuery.sizeOf(context).width,
+                                SleraBreakpoints.contentSidePaddingForWidth(
+                                  width,
                                   compactPadding: AppSpacing.screenPadding,
                                 ),
                           ),
@@ -270,12 +524,10 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     },
                   ),
                 ),
-
-                // Step Details Overlay Panel (Glassmorphic)
                 AdaptiveContentWidth(
                   padding: EdgeInsets.all(
-                    BumbuBreakpoints.contentSidePaddingForWidth(
-                      MediaQuery.sizeOf(context).width,
+                    SleraBreakpoints.contentSidePaddingForWidth(
+                      width,
                       compactPadding: AppSpacing.screenPadding,
                     ),
                   ),
@@ -284,7 +536,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Icon + Title
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -305,7 +556,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        // Description text
                         Text(
                           steps[_currentPage].description,
                           textAlign: TextAlign.center,
@@ -317,41 +567,79 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // Page Indicators (Dots)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(
-                            steps.length,
-                            (index) => GestureDetector(
-                              onTap: () {
-                                _pageController.animateToPage(
-                                  index,
-                                  duration: const Duration(milliseconds: 350),
-                                  curve: Curves.easeInOutCubic,
-                                );
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                width: _currentPage == index ? 20 : 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(4),
-                                  color: _currentPage == index
-                                      ? AppColors.primary
-                                      : Theme.of(context).colorScheme.onSurface
-                                            .withValues(alpha: 0.2),
+                          children: [
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              onPressed: _currentPage > 0
+                                  ? () {
+                                      _pageController.previousPage(
+                                        duration: const Duration(
+                                          milliseconds: 350,
+                                        ),
+                                        curve: Curves.easeInOutCubic,
+                                      );
+                                    }
+                                  : null,
+                              icon: const Icon(
+                                CupertinoIcons.chevron_left,
+                                size: 16,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            ...List.generate(
+                              steps.length,
+                              (index) => GestureDetector(
+                                onTap: () {
+                                  _pageController.animateToPage(
+                                    index,
+                                    duration: const Duration(milliseconds: 350),
+                                    curve: Curves.easeInOutCubic,
+                                  );
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  width: _currentPage == index ? 20 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(4),
+                                    color: _currentPage == index
+                                        ? AppColors.primary
+                                        : Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                              .withValues(alpha: 0.2),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              onPressed: _currentPage < steps.length - 1
+                                  ? () {
+                                      _pageController.nextPage(
+                                        duration: const Duration(
+                                          milliseconds: 350,
+                                        ),
+                                        curve: Curves.easeInOutCubic,
+                                      );
+                                    }
+                                  : null,
+                              icon: const Icon(
+                                CupertinoIcons.chevron_right,
+                                size: 16,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // Primary Action Button (Unified button)
                         AdaptiveButton(
                           color: AppColors.primary,
                           textColor: Colors.white,
@@ -384,7 +672,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   }
 
   // --- STAGE 1 (Capture) Preview Widget ---
-  Widget _buildCapturePreview(BuildContext context, AppLocalizations t) {
+  Widget _buildCapturePreview(
+    BuildContext context,
+    AppLocalizations t,
+    NumberFormat currencyFormat,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
 
@@ -552,7 +844,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'AI National Estimate: Rp 45.000',
+                                  t.landingMockAiEstimate(
+                                    currencyFormat.format(45000),
+                                  ),
                                   style: AppTypography.footnoteEmphasized
                                       .copyWith(
                                         color: theme.colorScheme.primary,
@@ -638,7 +932,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     ),
                   ),
                   child: Text(
-                    'AI Scraper Preview',
+                    t.landingMockScraperPreview,
                     style: AppTypography.caption1.copyWith(
                       color: Theme.of(
                         context,
@@ -667,7 +961,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Cabinet Inventory',
+                t.landingMockCabinetInventory,
                 style: AppTypography.labelLarge.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -749,9 +1043,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   }
 
   // --- STAGE 3 (Shopping) Preview Widget ---
-  Widget _buildShoppingPreview(BuildContext context, AppLocalizations t) {
+  Widget _buildShoppingPreview(
+    BuildContext context,
+    AppLocalizations t,
+    NumberFormat currencyFormat,
+  ) {
     // Missing gaps: Egg, Spring Onion
-    // Cost calculation: Egg: Rp 3.000, Spring Onion: Rp 2.000.
+    // Cost calculation: Egg: 3.000, Spring Onion: 2.000.
     final eggChecked = _shoppingCheck['Egg'] ?? false;
     final onionChecked = _shoppingCheck['Spring Onion'] ?? false;
 
@@ -760,8 +1058,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     if (eggChecked) currentTotal += 3000;
     if (onionChecked) currentTotal += 2000;
 
-    const formattedTotal = 'Rp $totalBudget';
-    final formattedProgress = 'Rp $currentTotal';
+    final formattedTotal = currencyFormat.format(totalBudget);
+    final formattedProgress = currencyFormat.format(currentTotal);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -785,13 +1083,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 context,
                 t.landingShopEgg,
                 'Egg',
-                'Rp 3.000',
+                currencyFormat.format(3000),
               ),
               _buildShoppingCheckRow(
                 context,
                 t.landingShopSpringOnion,
                 'Spring Onion',
-                'Rp 2.000',
+                currencyFormat.format(2000),
               ),
               const Divider(height: AppSpacing.lg),
 
@@ -806,7 +1104,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     ),
                   ),
                   Text(
-                    '$formattedProgress purchased',
+                    t.landingMockPurchasedCount(formattedProgress),
                     style: AppTypography.caption2Emphasized.copyWith(
                       color: AppColors.success,
                     ),
@@ -870,10 +1168,10 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   Widget _buildCookingPreview(BuildContext context, AppLocalizations t) {
     final theme = Theme.of(context);
     final stepsList = [
-      'Step 1: Prep ingredients (chop garlic, soft-boil eggs).',
+      t.landingCookStep1,
       t.landingCookStepText,
-      'Step 3: Simmer ramen broth with spices and garlic.',
-      'Step 4: Serve ramen topped with egg and spring onion.',
+      t.landingCookStep3,
+      t.landingCookStep4,
     ];
 
     return Column(
@@ -966,7 +1264,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               ),
               const SizedBox(height: AppSpacing.md),
 
-              // Mock Voice Command buttons (matching hands free Bumbu button sizes)
+              // Mock Voice Command buttons (matching hands free Slera button sizes)
               Row(
                 children: [
                   Expanded(

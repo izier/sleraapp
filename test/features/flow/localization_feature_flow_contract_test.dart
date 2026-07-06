@@ -37,7 +37,7 @@ void main() {
         'cookingDeductionMessage',
         'leftoversSaveMessage',
         'notifications',
-        'chatShareToBumbu',
+        'chatShareToSlera',
         'voiceItemAddCount',
         'priceContributionStoreTypeLabel',
         'recipeCostGenerateCreditHint',

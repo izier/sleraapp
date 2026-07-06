@@ -1,5 +1,5 @@
-import 'package:bumbu/features/recipe/presentation/pages/recipe_detail_page.dart';
-import 'package:bumbu/features/recipe/presentation/pages/recipe_editor_page.dart';
+import 'package:slera/features/recipe/presentation/pages/recipe_detail_page.dart';
+import 'package:slera/features/recipe/presentation/pages/recipe_editor_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

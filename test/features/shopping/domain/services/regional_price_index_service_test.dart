@@ -1,10 +1,10 @@
-import 'package:bumbu/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
-import 'package:bumbu/features/shopping/domain/entities/regional_price_index.dart';
-import 'package:bumbu/features/shopping/domain/services/generated_ingredient_price_cache_service.dart';
-import 'package:bumbu/features/shopping/domain/services/ingredient_cost_resolver.dart';
-import 'package:bumbu/features/shopping/domain/services/regional_price_index_service.dart';
-import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
-import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
+import 'package:slera/features/shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import 'package:slera/features/shopping/domain/entities/regional_price_index.dart';
+import 'package:slera/features/shopping/domain/services/generated_ingredient_price_cache_service.dart';
+import 'package:slera/features/shopping/domain/services/ingredient_cost_resolver.dart';
+import 'package:slera/features/shopping/domain/services/regional_price_index_service.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/pantry/domain/entities/unit_family.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

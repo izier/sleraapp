@@ -1,5 +1,5 @@
 - [x] Fix Household Duplication and Account Deletion
-- [x] Build BUMBU Intelligence Backbone & monetizable Knowledge Graph
+- [x] Build SLERA Intelligence Backbone & monetizable Knowledge Graph
 	- [x] Update `recipe-parser.txt` with high-fidelity hero image and hardware extraction
 	- [x] Update `Recipe` and `Ingredient` entities with canonical IDs and origin regions
 	- [x] Implement Regional PPP cost intelligence logic

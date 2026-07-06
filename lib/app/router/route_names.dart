@@ -21,10 +21,13 @@ class RouteNames {
   static const accountSettings = '/profile/account';
   static const preferencesSettings = '/profile/preferences';
   static const aiCreditsSettings = '/profile/ai-credits';
-  static const bumbuPointsSettings = '/profile/bumbu-points';
+  static const sleraPointsSettings = '/profile/slera-points';
   static const privacySafetySettings = '/profile/privacy-safety';
   static const notificationSettings = '/profile/notification-settings';
   static const billingPlansSettings = '/profile/billing-plans';
+  static const blockedUsers = '/profile/blocked-users';
+  static const reports = '/profile/reports';
+  static const privacyPolicy = '/profile/privacy-policy';
   static const personalization = '/personalization';
 
   /// Full-screen search (recipes + people).
@@ -51,4 +54,5 @@ class RouteNames {
   // Cooking
   static const cooking = '/cooking';
   static const onboarding = '/onboarding';
+  static const videoFeed = '/video-feed';
 }

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/features/recipe/data/models/recipe_model.dart';
-import 'package:bumbu/features/recipe/domain/entities/ingredient.dart';
-import 'package:bumbu/features/recipe/domain/entities/step.dart' as recipe_step;
+import 'package:slera/features/recipe/data/models/recipe_model.dart';
+import 'package:slera/features/recipe/domain/entities/ingredient.dart';
+import 'package:slera/features/recipe/domain/entities/step.dart' as recipe_step;
 
 void main() {
   group('RecipeModel', () {
@@ -144,6 +144,7 @@ void main() {
             instruction: 'Toast the spices.',
             imageUrls: ['https://example.com/step-1.jpg'],
             videoUrls: ['https://example.com/step-1.mp4'],
+            videoTimestamp: 45,
           ),
         ],
         authorId: 'user1',
@@ -159,18 +160,18 @@ void main() {
       final steps = map['steps'] as List;
       expect(steps.single['imageUrls'], ['https://example.com/step-1.jpg']);
       expect(steps.single['videoUrls'], ['https://example.com/step-1.mp4']);
+      expect(steps.single['videoTimestamp'], 45);
       expect(map['mainImageUrl'], 'https://example.com/main.jpg');
       expect(map['imageUrls'], ['https://example.com/gallery.jpg']);
 
       final restored = RecipeModel.fromMap('1', map);
-      expect(
-        restored.steps.single.imageUrls,
-        ['https://example.com/step-1.jpg'],
-      );
-      expect(
-        restored.steps.single.videoUrls,
-        ['https://example.com/step-1.mp4'],
-      );
+      expect(restored.steps.single.imageUrls, [
+        'https://example.com/step-1.jpg',
+      ]);
+      expect(restored.steps.single.videoUrls, [
+        'https://example.com/step-1.mp4',
+      ]);
+      expect(restored.steps.single.videoTimestamp, 45);
       expect(restored.mainImageUrl, 'https://example.com/main.jpg');
       expect(restored.imageUrls, ['https://example.com/gallery.jpg']);
     });
@@ -181,7 +182,7 @@ void main() {
         'description': '',
         'ingredients': [],
         'steps': [],
-        'authorId': 'bumbu_ai',
+        'authorId': 'slera_ai',
         'createdAt': DateTime.now(),
         'servings': 1,
         'sourceType': 'variation',
@@ -198,7 +199,7 @@ void main() {
       });
 
       expect(recipe.sourceType, 'variation');
-      expect(recipe.authorId, 'bumbu_ai');
+      expect(recipe.authorId, 'slera_ai');
       expect(recipe.parentRecipeId, 'parent_1');
       expect(recipe.variationKind, 'template');
       expect(recipe.goalKey, 'halal');
@@ -230,7 +231,7 @@ void main() {
         'description': '',
         'ingredients': [],
         'steps': [],
-        'authorId': 'bumbu_ai',
+        'authorId': 'slera_ai',
         'createdAt': DateTime.now(),
         'servings': 1,
         'sourceType': 'manual',

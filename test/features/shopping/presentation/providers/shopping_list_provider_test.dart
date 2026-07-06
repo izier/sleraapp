@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bumbu/features/pantry/domain/entities/pantry_line.dart';
-import 'package:bumbu/features/pantry/domain/entities/unit_family.dart';
-import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
-import 'package:bumbu/features/shopping/presentation/providers/shopping_list_provider.dart';
-import 'package:bumbu/shared/widgets/inputs/unified_item_sheet.dart';
+import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
+import 'package:slera/features/pantry/domain/entities/unit_family.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
+import 'package:slera/features/shopping/presentation/providers/shopping_list_provider.dart';
+import 'package:slera/shared/widgets/inputs/unified_item_sheet.dart';
 
 void main() {
   group('mergeShoppingItemIntoList', () {

@@ -4,8 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
-import 'package:bumbu/shared/widgets/media/recipe_image_web.dart'
-    if (dart.library.io) 'package:bumbu/shared/widgets/media/recipe_image_stub.dart'
+import 'package:slera/shared/widgets/media/recipe_image_stub.dart'
+    if (dart.library.js_interop) 'package:slera/shared/widgets/media/recipe_image_web.dart'
     as web_image;
 
 import '../../../app/theme/tokens/app_radius.dart';

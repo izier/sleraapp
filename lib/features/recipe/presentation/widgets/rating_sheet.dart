@@ -1,5 +1,5 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -132,7 +133,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                     ? CupertinoIcons.star_fill
                     : CupertinoIcons.star,
                 color: (_rating ?? 0) >= starValue
-                    ? Colors.amber
+                    ? AppColors.star
                     : theme.colorScheme.outline,
                 size: 32,
               ),

@@ -6,7 +6,7 @@ import '../../../../services/ai/ai_providers.dart';
 import '../../../../shared/widgets/layout/adaptive_app_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_scaffold.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/confidence_level.dart';
@@ -14,7 +14,7 @@ import '../providers/pantry_providers.dart';
 import '../widgets/pantry_list_content.dart';
 
 bool pantryStandaloneUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 /// Standalone pantry route with overlay app bar. Prefer [KitchenPage] for the main flow.
@@ -23,6 +23,8 @@ class PantryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = pantryStandaloneUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
 
     return AppScaffold(
@@ -39,8 +41,12 @@ class PantryPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: const AdaptiveContentWidth(
-        child: PantryListContent(topSpacerHeight: 80, showInlineActions: false),
+      body: AdaptiveContentWidth(
+        maxWidth: isBounded ? null : double.infinity,
+        child: const PantryListContent(
+          topSpacerHeight: 80,
+          showInlineActions: false,
+        ),
       ),
     );
   }

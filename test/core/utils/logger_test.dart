@@ -1,10 +1,10 @@
-import 'package:bumbu/core/utils/logger.dart';
+import 'package:slera/core/utils/logger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('redact hides common personal and credential values', () {
     final redacted = Logger.redact(
-      'chef@example.com https://bumbu.app/import?token=abc123&recipe=42 '
+      'chef@example.com https://slera.app/import?token=abc123&recipe=42 '
       'Bearer secret-token apiKey: live-key password=hunter2',
     );
 

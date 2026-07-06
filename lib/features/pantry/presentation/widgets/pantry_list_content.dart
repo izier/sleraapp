@@ -1,9 +1,9 @@
 import 'dart:async';
 
 // Triggering re-analysis
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:bumbu/app/theme/app_theme.dart';
-import 'package:bumbu/app/shell/widgets/floating_nav_bar.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/app_theme.dart';
+import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +19,7 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/ads/banner_ad_widget.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -791,6 +792,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 isFullPage: true,
               ),
             ],
+            const BannerAdWidget(),
             SizedBox(height: FloatingNavBar.totalHeight(context)),
           ],
         );

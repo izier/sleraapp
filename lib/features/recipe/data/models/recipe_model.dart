@@ -126,10 +126,17 @@ class RecipeModel extends Recipe {
       title: map['title']?.toString() ?? '',
       description: map['description']?.toString() ?? '',
       ingredients: (map['ingredients'] as List? ?? [])
-          .map((e) => IngredientModel.fromMap(e as Map<String, dynamic>? ?? {}))
+          .map(
+            (e) => IngredientModel.fromMap(
+              Map<String, dynamic>.from(e as Map? ?? {}),
+            ),
+          )
           .toList(),
       steps: (map['steps'] as List? ?? [])
-          .map((e) => StepModel.fromMap(e as Map<String, dynamic>? ?? {}))
+          .map(
+            (e) =>
+                StepModel.fromMap(Map<String, dynamic>.from(e as Map? ?? {})),
+          )
           .toList(),
       authorId: map['authorId']?.toString() ?? '',
       createdAt: _dateTimeFromMap(map['createdAt']),
@@ -175,7 +182,7 @@ class RecipeModel extends Recipe {
           key.toString(),
           RecipeModel.fromMap(
             '${id}_var_$key',
-            value as Map<String, dynamic>?,
+            value != null ? Map<String, dynamic>.from(value as Map) : null,
             currentUserId: currentUserId,
           ),
         ),

@@ -1,5 +1,5 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +22,7 @@ import '../../../recipe/presentation/widgets/editor_section_header.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import '../../data/services/recipe_import_service.dart';
+import '../../../../core/utils/logger.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../domain/services/recipe_import_input.dart';
 import '../providers/recipe_parser_provider.dart';
@@ -32,13 +33,17 @@ class RecipeImportSheet extends ConsumerStatefulWidget {
   final String? initialInput;
 
   static Future<void> show(BuildContext context, {String? initialInput}) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    container.read(isImportSheetVisibleProvider.notifier).state = true;
     return AppBottomSheet.show<void>(
       context: context,
       title: AppLocalizations.of(context)!.recipeParser,
       useNavbarPadding: true,
       actions: [_ImportSheetActions()],
       child: RecipeImportSheet(initialInput: initialInput),
-    );
+    ).then((_) {
+      container.read(isImportSheetVisibleProvider.notifier).state = false;
+    });
   }
 
   @override
@@ -229,24 +234,6 @@ class _ImportStatus extends StatelessWidget {
           ),
         ],
       );
-    }
-
-    final importedRecipeId = job!.importedRecipeId;
-    if (job!.reusedExistingRecipe ||
-        job!.status == RecipeImportStatus.imported &&
-            importedRecipeId != null &&
-            importedRecipeId.isNotEmpty) {
-      // Auto-open reused and newly imported recipes.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final router = GoRouter.of(context);
-        Navigator.of(context).pop();
-        router.push(
-          RouteNames.recipeDetailPath(
-            importedRecipeId ?? job!.parsedRecipe!.id,
-          ),
-        );
-      });
-      return const SizedBox.shrink();
     }
 
     return const SizedBox.shrink();
@@ -508,7 +495,8 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                               region: personalization.region,
                               currency: personalization.currency,
                             );
-                      } catch (_) {
+                      } catch (e, st) {
+                        Logger.error('Manual recipe import failed', e, st);
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(t.errorSomethingWentWrong)),
@@ -663,4 +651,3 @@ String _formatImportCurrency(
     locale: resolvedCurrency == 'IDR' ? 'id_ID' : 'en_US',
   ).format(amount);
 }
-

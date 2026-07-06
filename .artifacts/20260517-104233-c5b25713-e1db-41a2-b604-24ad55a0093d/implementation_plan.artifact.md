@@ -11,56 +11,56 @@ This plan addresses a fourth set of 10 items focused on UI polishing, chat messa
 
 ### UI & UX Polish
 
-#### [search_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/search/presentation/pages/search_page.dart)
+#### [search_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/search/presentation/pages/search_page.dart)
 - **Item 1:** Remove the follow button from `_SearchUserTile` to prevent overflow and clutter.
 
-#### [cooking_pip_overlay.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/widgets/cooking_pip_overlay.dart)
+#### [cooking_pip_overlay.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/cooking/presentation/widgets/cooking_pip_overlay.dart)
 - **Item 4:** Add `BackdropFilter` with blur to the PiP background.
 
-#### [app_router.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/app/router/app_router.dart)
+#### [app_router.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/app/router/app_router.dart)
 - **Item 5:** Ensure `notifications` route is correctly registered and accessible. I will use named routes more consistently.
 
 ---
 
 ### Chat Module
 
-#### [chat_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/chat/presentation/providers/chat_provider.dart)
+#### [chat_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/chat/presentation/providers/chat_provider.dart)
 - **Item 3:** Add `pendingMessagesProvider` to track messages currently being uploaded.
 - **Item 3:** Update `sendMessage` to manage pending state.
 - **Item 6:** Implement notification trigger for new messages.
 
-#### [chat_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/chat/presentation/pages/chat_page.dart)
+#### [chat_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/chat/presentation/pages/chat_page.dart)
 - **Item 7:** Ensure user avatars are displayed in the chat list.
 - **Item 7:** Update time display to include date groupings (Today, Yesterday, etc.).
 
-#### [chat_room_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/chat/presentation/pages/chat_room_page.dart)
+#### [chat_room_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/chat/presentation/pages/chat_room_page.dart)
 - **Item 3:** Display different icons for sending (clock), sent (single check), and read (double check).
 
 ---
 
 ### Expanded Notifications
 
-#### [social_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/profile/presentation/providers/social_provider.dart)
+#### [social_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/profile/presentation/providers/social_provider.dart)
 - **Item 6:** Trigger notifications when a user is followed.
 
-#### [social_actions_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/social/presentation/providers/social_actions_provider.dart)
+#### [social_actions_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/social/presentation/providers/social_actions_provider.dart)
 - **Item 6:** Trigger notifications for recipe likes and comments.
 
 ---
 
 ### Recipe Module
 
-#### [rating_list_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_list_sheet.dart)
+#### [rating_list_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/widgets/rating_list_sheet.dart)
 - **Item 8:** Sort ratings in memory to prioritize current user and followed users.
 
 ---
 
 ### Infrastructure
 
-#### [firestore.rules](file:///C:/Users/ASUS/StudioProjects/bumbu/firestore.rules)
+#### [firestore.rules](file:///C:/Users/ASUS/StudioProjects/slera/firestore.rules)
 - **Item 9:** Update rules to allow users to write notifications for others (limited to specific fields/types like follows/chats) or use a system collection.
 
-#### [Button Unification](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/buttons/bumbu_buttons.dart)
+#### [Button Unification](file:///C:/Users/ASUS/StudioProjects/slera/lib/shared/widgets/buttons/slera_buttons.dart)
 - **Item 10:** Audit all pages and ensure standard theme-based buttons are used.
 
 ## Verification Plan

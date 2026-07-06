@@ -1,5 +1,5 @@
 class AppConstants {
-  static const appName = 'Bumbu';
+  static const appName = 'Slera';
   static const defaultPageSize = 20;
   static const logo = 'assets/images/logo.png';
   static const logobgprimary = 'assets/images/logo_bg_primary.png';

@@ -1,4 +1,4 @@
-import 'package:bumbu/features/personalization/presentation/providers/personalization_provider.dart';
+import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

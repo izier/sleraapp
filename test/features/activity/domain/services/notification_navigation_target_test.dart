@@ -1,6 +1,6 @@
-import 'package:bumbu/app/router/route_names.dart';
-import 'package:bumbu/features/activity/domain/entities/user_notification.dart';
-import 'package:bumbu/features/activity/domain/services/notification_navigation_target.dart';
+import 'package:slera/app/router/route_names.dart';
+import 'package:slera/features/activity/domain/entities/user_notification.dart';
+import 'package:slera/features/activity/domain/services/notification_navigation_target.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

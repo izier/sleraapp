@@ -1,4 +1,4 @@
-import 'package:bumbu/app/theme/app_theme_extension.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +13,8 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -21,7 +22,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import 'settings_detail_pages.dart';
 
 bool householdSettingsUsesSplitPaneForWidth(double width) {
-  return BumbuBreakpoints.supportsTwoPane(width);
+  return SleraBreakpoints.supportsTwoPane(width);
 }
 
 class HouseholdSettingsPage extends ConsumerStatefulWidget {
@@ -114,9 +115,15 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                 ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding,
+                  SleraBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
                   AppSpacing.base,
-                  AppSpacing.screenPadding,
+                  SleraBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
                   (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
                       MediaQuery.of(context).padding.bottom,
                 ),
@@ -362,16 +369,20 @@ class _HouseholdSettingsShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      MediaQuery.sizeOf(context).width,
+      compactPadding: AppSpacing.screenPadding,
+    );
 
     if (embedded) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
+            padding: EdgeInsets.fromLTRB(
+              sidePadding,
               AppSpacing.xl,
-              AppSpacing.screenPadding,
+              sidePadding,
               AppSpacing.sm,
             ),
             child: Text(
@@ -398,7 +409,7 @@ class _HouseholdSettingsShell extends StatelessWidget {
               title: Text(title),
             )
           : null,
-      body: child,
+      body: Center(child: AdaptiveContentWidth(child: child)),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../app/theme/tokens/app_spacing.dart';
-import 'bumbu_breakpoints.dart';
+import 'slera_breakpoints.dart';
 
 enum CompactPane { primary, secondary }
 
@@ -34,7 +34,7 @@ class AdaptiveTwoPaneLayout extends StatelessWidget {
         final viewportWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
-        final twoPaneWidth = minTwoPaneWidth ?? BumbuBreakpoints.mediumMax + 1;
+        final twoPaneWidth = minTwoPaneWidth ?? SleraBreakpoints.mediumMax + 1;
         final canShowTwoPane =
             viewportWidth >= twoPaneWidth &&
             constraints.maxWidth >= twoPaneWidth &&

@@ -16,7 +16,7 @@ const {
 } = require('firebase/firestore');
 const assert = require('node:assert/strict');
 
-const projectId = 'bumbu-h2-rules-test';
+const projectId = 'slera-h2-rules-test';
 
 describe('H2 Firestore price and history rules', function () {
   this.timeout(30000);

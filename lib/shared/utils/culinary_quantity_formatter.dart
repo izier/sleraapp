@@ -90,7 +90,7 @@ class CulinaryQuantityFormatter {
     final converted = UnitConverter.convertForUser(
       quantity,
       unit,
-      _metricNormForRegion(region, fallback: isMetric),
+      metricNormForRegion(region, fallback: isMetric),
     );
     final displayUnit = displayUnitForRegion(
       converted.unit,
@@ -211,7 +211,7 @@ class CulinaryQuantityFormatter {
     return region.toLowerCase().contains('indonesia') ? 'id' : 'en';
   }
 
-  static bool _metricNormForRegion(String region, {required bool fallback}) {
+  static bool metricNormForRegion(String region, {required bool fallback}) {
     final normalized = region.trim().toLowerCase();
     if (normalized.isEmpty) return fallback;
     if (normalized.contains('indonesia') ||

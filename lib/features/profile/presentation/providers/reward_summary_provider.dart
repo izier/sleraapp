@@ -3,23 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 
-final rewardSummaryProvider =
-    StreamProvider.autoDispose<RewardSummary>((ref) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value(RewardSummary.empty());
+final rewardSummaryProvider = StreamProvider.autoDispose<RewardSummary>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(RewardSummary.empty());
 
-      return FirebaseFirestore.instance
-          .collection('reward_events')
-          .where('userId', isEqualTo: user.id)
-          .limit(80)
-          .snapshots()
-          .map(
-            (snapshot) => RewardSummary.fromDocs(
-              snapshot.docs,
-              acceptedPointsFallback: user.points,
-            ),
-          );
-    });
+  return FirebaseFirestore.instance
+      .collection('reward_events')
+      .where('userId', isEqualTo: user.id)
+      .limit(80)
+      .snapshots()
+      .map(
+        (snapshot) => RewardSummary.fromDocs(
+          snapshot.docs,
+          acceptedPointsFallback: user.points,
+        ),
+      );
+});
 
 enum RewardTrustLevel { newContributor, growing, trusted }
 

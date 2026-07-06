@@ -5,7 +5,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let voiceSynthesizer = AVSpeechSynthesizer()
-  private let cookingVoiceChannel = "bumbu/cooking_voice_guide"
+  private let cookingVoiceChannel = "slera/cooking_voice_guide"
 
   override func application(
     _ application: UIApplication,

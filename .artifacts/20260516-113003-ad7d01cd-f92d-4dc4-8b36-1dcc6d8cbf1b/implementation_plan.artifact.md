@@ -1,6 +1,6 @@
-# Implementation Plan - Bumbu Project Improvements
+# Implementation Plan - Slera Project Improvements
 
-This plan addresses 16 specific improvements and fixes for the Bumbu app, ranging from UI/UX refinements to state persistence and new feature implementations (Ratings).
+This plan addresses 16 specific improvements and fixes for the Slera app, ranging from UI/UX refinements to state persistence and new feature implementations (Ratings).
 
 ## User Review Required
 
@@ -13,7 +13,7 @@ This plan addresses 16 specific improvements and fixes for the Bumbu app, rangin
 
 ### Core UI & Navigation Improvements
 
-#### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
+#### [recipe_detail_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/pages/recipe_detail_page.dart)
 
 - **Item 1**: Display `username` for comments. Wrap avatar/username in `InkWell` to navigate to user profile using `RouteNames.userProfilePath`.
 - **Item 2**: Fix serving scaling logic. Ensure that if `servings * scale` rounds to the same integer, we pick the scale closest to 1.0 (or specifically 1.0 if it rounds to original servings).
@@ -21,13 +21,13 @@ This plan addresses 16 specific improvements and fixes for the Bumbu app, rangin
 - **Item 8**: Add "Resume Cooking" button if `recipe.isPlanned` and type is `cooking`. This will link directly to `CookingPage`.
 - **Item 15**: Update snackbar navigation to use `context.go('${RouteNames.kitchen}?tab=shopping')`.
 
-#### [cooking_mode_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/pages/cooking_mode_page.dart)
+#### [cooking_mode_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/cooking/presentation/pages/cooking_mode_page.dart)
 
 - **Item 4**: Fix gesture exception by ensuring `context` usage after `pop()` is safe (using `ref.read(appRouterProvider)` or checking `mounted` on the parent context).
 - **Item 5**: Add `ScaffoldMessenger.of(context).hideCurrentSnackBar()` before showing new ones to ensure clean transition.
 - **Item 10**: Enhance `RatingSheet.show` call to happen after a successful cooking finish.
 
-#### [kitchen_page.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/kitchen/presentation/pages/kitchen_page.dart)
+#### [kitchen_page.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/kitchen/presentation/pages/kitchen_page.dart)
 
 - **Item 15**: Update `KitchenPage` to read `tab` query parameter and set initial `TabController` index.
 
@@ -35,7 +35,7 @@ This plan addresses 16 specific improvements and fixes for the Bumbu app, rangin
 
 ### Cooking & State Persistence
 
-#### [cooking_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/cooking/presentation/providers/cooking_provider.dart)
+#### [cooking_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/cooking/presentation/providers/cooking_provider.dart)
 
 - **Item 7**: Implement Firestore-backed state persistence for `CookingNotifier`.
 - **Item 7**: Add `resetTimer(String id)` and `updateTimerDuration(String id, int seconds)` for custom timing.
@@ -45,11 +45,11 @@ This plan addresses 16 specific improvements and fixes for the Bumbu app, rangin
 
 ### Ratings System
 
-#### [recipe_rating.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/domain/entities/recipe_rating.dart) [NEW]
+#### [recipe_rating.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/domain/entities/recipe_rating.dart) [NEW]
 
 - Define `RecipeRating` entity: `id`, `recipeId`, `userId`, `username`, `avatarUrl`, `rating` (double), `comment`, `notes`, `imageUrls`, `createdAt`, `cookCountAtTime`.
 
-#### [rating_sheet.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/recipe/presentation/widgets/rating_sheet.dart)
+#### [rating_sheet.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/recipe/presentation/widgets/rating_sheet.dart)
 
 - **Item 9-11**: Redesign rating sheet to include:
     - 5-star selector.
@@ -62,11 +62,11 @@ This plan addresses 16 specific improvements and fixes for the Bumbu app, rangin
 
 ### Bug Fixes & Refinement
 
-#### [user_avatar.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/shared/widgets/media/user_avatar.dart)
+#### [user_avatar.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/shared/widgets/media/user_avatar.dart)
 
 - **Item 13**: Refactor to use conditional imports for `dart:ui_web` or remove direct web dependencies to fix mobile display issues.
 
-#### [shopping_list_provider.dart](file:///C:/Users/ASUS/StudioProjects/bumbu/lib/features/shopping/presentation/providers/shopping_list_provider.dart)
+#### [shopping_list_provider.dart](file:///C:/Users/ASUS/StudioProjects/slera/lib/features/shopping/presentation/providers/shopping_list_provider.dart)
 
 - **Item 14**: Fix "add missing ingredients" logic to better handle scaled quantities and ensure non-numeric ingredients are added as "1 pack" or similar instead of being skipped.
 

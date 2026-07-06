@@ -1,6 +1,6 @@
-import 'package:bumbu/features/chat/domain/entities/chat_message.dart';
-import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
-import 'package:bumbu/l10n/app_localizations.dart';
+import 'package:slera/features/chat/domain/entities/chat_message.dart';
+import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +67,9 @@ void main() {
       timestamp: DateTime.now(),
     );
 
-    testWidgets('renders Replying to headers and original text correctly', (tester) async {
+    testWidgets('renders Replying to headers and original text correctly', (
+      tester,
+    ) async {
       bool cancelled = false;
 
       await tester.pumpWidget(
@@ -95,7 +97,9 @@ void main() {
       expect(cancelled, isTrue);
     });
 
-    testWidgets('renders "Replying to You" when message is from currentUser', (tester) async {
+    testWidgets('renders "Replying to You" when message is from currentUser', (
+      tester,
+    ) async {
       final myMsg = ChatMessage(
         id: 'msg-2',
         senderId: 'user-1',

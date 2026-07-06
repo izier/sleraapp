@@ -9,7 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../providers/social_provider.dart';
@@ -17,7 +17,7 @@ import '../providers/social_provider.dart';
 enum SocialListType { followers, following }
 
 bool socialUserListUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class SocialUserListPage extends ConsumerWidget {
@@ -33,6 +33,8 @@ class SocialUserListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = socialUserListUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final usersAsync = type == SocialListType.followers
@@ -80,8 +82,9 @@ class SocialUserListPage extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final user = users[index];
                     return AdaptiveContentWidth(
+                      maxWidth: isBounded ? null : double.infinity,
                       padding: EdgeInsets.symmetric(
-                        horizontal: BumbuBreakpoints.contentSidePaddingForWidth(
+                        horizontal: SleraBreakpoints.contentSidePaddingForWidth(
                           MediaQuery.sizeOf(context).width,
                           compactPadding: AppSpacing.screenPadding,
                         ),

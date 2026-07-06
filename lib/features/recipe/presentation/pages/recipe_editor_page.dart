@@ -1,5 +1,5 @@
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +11,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/recipe.dart';
@@ -25,7 +25,7 @@ import '../widgets/step_sheet.dart';
 import '../providers/recipe_draft_provider.dart';
 
 bool recipeEditorUsesBoundedContentForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class RecipeEditorPage extends ConsumerStatefulWidget {
@@ -296,6 +296,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isBounded = recipeEditorUsesBoundedContentForWidth(width);
     final t = AppLocalizations.of(context)!;
     final authState = ref.watch(authStateProvider);
     final user = authState.value;
@@ -364,14 +366,9 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                 child: FilledButton(
                   onPressed: isSaving ? null : () => _saveRecipe(t, user.id),
                   child: isSaving
-                      ? const SizedBox.square(
-                          dimension: AppSpacing.lg,
-                          child: CircularProgressIndicator.adaptive(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
+                      ? const AppleLoadingIndicator(
+                          size: AppSpacing.lg,
+                          color: Colors.white,
                         )
                       : Text(t.saveRecipe),
                 ),
@@ -382,13 +379,14 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
             padding: const EdgeInsets.only(bottom: AppSpacing.huge),
             sliver: SliverToBoxAdapter(
               child: AdaptiveContentWidth(
+                maxWidth: isBounded ? null : double.infinity,
                 padding: EdgeInsets.fromLTRB(
-                  BumbuBreakpoints.contentSidePaddingForWidth(
+                  SleraBreakpoints.contentSidePaddingForWidth(
                     MediaQuery.sizeOf(context).width,
                     compactPadding: AppSpacing.screenPadding,
                   ),
                   AppSpacing.base,
-                  BumbuBreakpoints.contentSidePaddingForWidth(
+                  SleraBreakpoints.contentSidePaddingForWidth(
                     MediaQuery.sizeOf(context).width,
                     compactPadding: AppSpacing.screenPadding,
                   ),

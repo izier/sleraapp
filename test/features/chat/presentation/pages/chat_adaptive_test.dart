@@ -1,5 +1,5 @@
-import 'package:bumbu/features/chat/presentation/pages/chat_page.dart';
-import 'package:bumbu/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:slera/features/chat/presentation/pages/chat_page.dart';
+import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

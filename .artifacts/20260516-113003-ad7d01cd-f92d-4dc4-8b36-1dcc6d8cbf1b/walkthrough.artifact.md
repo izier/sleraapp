@@ -1,4 +1,4 @@
-# Walkthrough - Bumbu UX Refinement & Global Features
+# Walkthrough - Slera UX Refinement & Global Features
 
 This major update unifies the cooking experience, secures social interactions, and polishes the user interface for better accessibility and multitasking.
 
@@ -20,7 +20,7 @@ This major update unifies the cooking experience, secures social interactions, a
 
 ### 4. Technical Fixes & UI Polish
 - **Navigator Key Conflict**: Resolved the `!keyReservation.contains(key)` assertion error by implementing a global `rootNavigatorKey` and ensuring unique key handling during chat transitions.
-- **Theme Consistency**: Replaced the "weird" yellowish chat button with a polished `primaryContainer` scheme that matches the Bumbu brand.
+- **Theme Consistency**: Replaced the "weird" yellowish chat button with a polished `primaryContainer` scheme that matches the Slera brand.
 - **Detailed History**: Timestamps in history now show the exact hour and minute of completion.
 
 ## Verification Summary

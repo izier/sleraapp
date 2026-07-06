@@ -1,5 +1,5 @@
-import 'package:bumbu/app/theme/tokens/app_typography.dart';
-import 'package:bumbu/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart';

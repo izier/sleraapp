@@ -1,4 +1,4 @@
-# BUMBU Release Gate
+# SLERA Release Gate
 
 Use this checklist before any public build, rules deploy, or production schema cutover.
 
@@ -18,7 +18,7 @@ flutter test
 npm.cmd run check:indexes
 npm.cmd run check:functions
 npm.cmd run check:rules
-npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project bumbu-351fc --dry-run
+npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project slera-351fc --dry-run
 git diff --check
 ```
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bumbu/shared/widgets/layout/app_empty_state.dart';
+import 'package:slera/shared/widgets/layout/app_empty_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,17 +11,18 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/layout/bumbu_breakpoints.dart';
+import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../providers/chat_provider.dart';
 
 bool chatUsesBoundedListForWidth(double width) {
-  return BumbuBreakpoints.classifyWidth(width).isMediumUp;
+  return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
 class ChatPage extends ConsumerWidget {
@@ -34,10 +35,13 @@ class ChatPage extends ConsumerWidget {
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUser = ref.watch(authStateProvider).value;
     final width = MediaQuery.sizeOf(context).width;
-    final sidePadding = BumbuBreakpoints.contentSidePaddingForWidth(width);
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
 
     return Scaffold(
       body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         slivers: [
           SliverAppBar.large(
             title: Text(t.chat),
@@ -298,6 +302,9 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
                       }
 
                       return ListView.separated(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
                         itemCount: results.length,
                         separatorBuilder: (_, _) =>
                             const SizedBox(height: AppSpacing.sm),
@@ -367,7 +374,7 @@ class _ChatListContentWidth extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: BumbuBreakpoints.contentMaxWidthForWidth(width),
+          maxWidth: SleraBreakpoints.contentMaxWidthForWidth(width),
         ),
         child: child,
       ),
@@ -487,6 +494,9 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
               }
 
               return ListView.builder(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {
                   final profile = filtered[index];
@@ -511,9 +521,20 @@ class _UserTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ListTile(
       leading: UserAvatar(url: profile.avatarUrl, radius: 20),
-      title: Text(
-        profile.displayName,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              profile.displayName,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 4),
+          UserTierBadge(tier: profile.subscriptionTier, size: 14),
+        ],
       ),
       subtitle: Text('@${profile.username}'),
       onTap: () async {

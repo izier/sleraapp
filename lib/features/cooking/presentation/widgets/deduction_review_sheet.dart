@@ -211,9 +211,8 @@ class _AmountAdjuster extends StatelessWidget {
         ),
         IconButton(
           icon: const Icon(CupertinoIcons.plus_circle, size: 20),
-          onPressed: () => onChanged(
-            KitchenQuantityStepper.increment(value, unit),
-          ),
+          onPressed: () =>
+              onChanged(KitchenQuantityStepper.increment(value, unit)),
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),

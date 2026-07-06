@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'dart:typed_data';
 
-import 'package:bumbu/core/utils/logger.dart';
+import 'package:slera/core/utils/logger.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 
 class ReceiptItem {
@@ -156,7 +156,7 @@ class GeminiReceiptParser {
       );
 
       const prompt = '''
-You are BUMBU's Grocery Receipt Intelligence. Extract structured data from the provided receipt image to facilitate pantry tracking and spending analysis.
+You are SLERA's Grocery Receipt Intelligence. Extract structured data from the provided receipt image to facilitate pantry tracking and spending analysis.
 Be conservative. Only extract grocery line items that are visibly present on the receipt image. Do not infer, complete, translate, or add items that are not directly supported by a visible receipt line.
 
 EXTRACTION LOGIC:
