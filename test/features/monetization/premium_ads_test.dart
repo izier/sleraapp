@@ -10,6 +10,7 @@ import 'package:slera/shared/widgets/ads/banner_ad_widget.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
+import 'package:slera/services/ads/ad_service.dart';
 
 class MockAuthNotifier extends StateNotifier<AsyncValue<AppUser?>>
     implements AuthNotifier {
@@ -97,6 +98,33 @@ void main() {
       matching: find.byType(SizedBox),
     );
     expect(sizedBoxFinder, findsOneWidget);
+  });
+
+  test('AdService grants reward on rewarded ad fallback', () {
+    final adService = AdService();
+    int rewardedAmount = 0;
+    bool isCompleted = false;
+
+    adService.showRewardedAd(
+      onUserRewarded: (amount) {
+        rewardedAmount = amount;
+      },
+      onAdDismissedOrFailed: () {
+        isCompleted = true;
+      },
+    );
+
+    expect(rewardedAmount, equals(5));
+    expect(isCompleted, isTrue);
+  });
+
+  test('AdService bypasses interstitial ad for Pro users', () {
+    final adService = AdService();
+    // Does not throw and bypasses ad
+    expect(
+      () => adService.showInterstitialAd(userTier: SubscriptionTier.pro),
+      returnsNormally,
+    );
   });
 }
 

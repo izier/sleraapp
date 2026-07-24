@@ -81,25 +81,46 @@ class CulinaryQuantityFormatter {
     required String region,
     String? languageCode,
     QuantityDisplayStyle style = QuantityDisplayStyle.fraction,
+    bool showDualUnit = true,
   }) {
     if (_isAsNeeded(quantity, unit, '')) {
       return asNeededLabel(region, languageCode: languageCode);
     }
     if (quantity <= 0) return '';
 
-    final converted = UnitConverter.convertForUser(
+    final detailed = UnitConverter.convertForUserDetailed(
       quantity,
       unit,
       metricNormForRegion(region, fallback: isMetric),
     );
-    final displayUnit = displayUnitForRegion(
-      converted.unit,
+
+    final convUnit = displayUnitForRegion(
+      detailed.convertedUnit,
       region,
       languageCode: languageCode,
     );
-    final displayQuantity = formatNumber(converted.quantity, style: style);
-    if (displayQuantity.isEmpty) return '';
-    return '$displayQuantity $displayUnit'.trim();
+    final convQtyStr = formatNumber(detailed.convertedQuantity, style: style);
+    if (convQtyStr.isEmpty) return '';
+    final convLabel = '$convQtyStr $convUnit'.trim();
+
+    if (!showDualUnit || !detailed.isConverted) {
+      return convLabel;
+    }
+
+    final origUnit = displayUnitForRegion(
+      detailed.originalUnit,
+      region,
+      languageCode: languageCode,
+    );
+    final origQtyStr = formatNumber(detailed.originalQuantity, style: style);
+    if (origQtyStr.isEmpty) return convLabel;
+    final origLabel = '$origQtyStr $origUnit'.trim();
+
+    if (convQtyStr == origQtyStr && convUnit == origUnit) {
+      return convLabel;
+    }
+
+    return '$origLabel (~$convLabel)';
   }
 
   static String formatNumber(

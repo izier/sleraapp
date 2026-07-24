@@ -48,6 +48,13 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
               (key, value) =>
                   MapEntry(key.toString(), value is num ? value.toInt() : 0),
             ),
+            isGroup: data['isGroup'] == true,
+            groupName: data['groupName'],
+            groupAvatarUrl: data['groupAvatarUrl'],
+            adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
+            pinnedMessageId: data['pinnedMessageId'],
+            pinnedMessageText: data['pinnedMessageText'],
+            typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
           );
         }).toList();
 
@@ -79,6 +86,14 @@ final chatMessagesProvider = StreamProvider.autoDispose
           .map((snapshot) {
             return snapshot.docs.map((doc) {
               final data = doc.data();
+              final reactionsRaw = data['reactions'] as Map? ?? {};
+              final reactions = reactionsRaw.map(
+                (key, value) => MapEntry(
+                  key.toString(),
+                  List<String>.from(value is List ? value : []),
+                ),
+              );
+
               return ChatMessage(
                 id: doc.id,
                 senderId: data['senderId'] ?? '',
@@ -94,6 +109,13 @@ final chatMessagesProvider = StreamProvider.autoDispose
                 replyToId: data['replyToId'],
                 replyToText: data['replyToText'],
                 replyToSenderName: data['replyToSenderName'],
+                reactions: reactions,
+                isEdited: data['isEdited'] == true,
+                editedAt: (data['editedAt'] as Timestamp?)?.toDate(),
+                isPinned: data['isPinned'] == true,
+                isSystemMessage: data['isSystemMessage'] == true,
+                audioUrl: data['audioUrl'],
+                audioDurationSeconds: (data['audioDurationSeconds'] as num?)?.toInt(),
               );
             }).toList();
           });
@@ -187,6 +209,8 @@ class ChatController {
     String? replyToId,
     String? replyToText,
     String? replyToSenderName,
+    String? audioUrl,
+    int? audioDurationSeconds,
   }) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
@@ -227,13 +251,15 @@ class ChatController {
         'text': text,
         'type': type,
         'imageUrl': imageUrl,
+        'audioUrl': audioUrl,
+        'audioDurationSeconds': audioDurationSeconds,
         'timestamp': FieldValue.serverTimestamp(),
         'isRead': false,
         'recipeId': recipeId,
         'recipeTitle': recipeTitle,
-        'replyToId': ?replyToId,
-        'replyToText': ?replyToText,
-        'replyToSenderName': ?replyToSenderName,
+        'replyToId': replyToId,
+        'replyToText': replyToText,
+        'replyToSenderName': replyToSenderName,
       };
 
       final batch = FirebaseFirestore.instance.batch();
@@ -249,6 +275,195 @@ class ChatController {
       _ref
           .read(sendingMessageIdsProvider.notifier)
           .update((state) => {...state}..remove(tempId));
+    }
+  }
+
+  /// Create a new group chat room
+  Future<String> createGroup({
+    required String name,
+    required List<String> participantIds,
+    String? avatarUrl,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) throw Exception('Not authenticated');
+
+    final allParticipants = {...participantIds, user.id}.toList();
+    final docRef = FirebaseFirestore.instance.collection('chat_rooms').doc();
+
+    final participantNames = <String, String>{
+      user.id: user.displayName.isNotEmpty ? user.displayName : user.username,
+    };
+
+    final unreadCounts = {for (final id in allParticipants) id: 0};
+
+    await docRef.set({
+      'isGroup': true,
+      'groupName': name,
+      'groupAvatarUrl': avatarUrl,
+      'adminUserIds': [user.id],
+      'participantIds': allParticipants,
+      'participantNames': participantNames,
+      'unreadCounts': unreadCounts,
+      'lastMessage': '${user.displayName.isNotEmpty ? user.displayName : 'Admin'} created group "$name"',
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+
+    // Add initial system message
+    await docRef.collection('messages').add({
+      'senderId': user.id,
+      'text': '${user.displayName.isNotEmpty ? user.displayName : 'Admin'} created group "$name"',
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+
+    return docRef.id;
+  }
+
+  /// Leave a group chat room
+  Future<void> leaveGroup({required String roomId}) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final snapshot = await roomRef.get();
+    if (!snapshot.exists) return;
+
+    final data = snapshot.data()!;
+    final participantIds = List<String>.from(data['participantIds'] ?? []);
+    final participantNames = Map<String, String>.from(data['participantNames'] ?? {});
+    final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
+
+    participantIds.remove(user.id);
+    participantNames.remove(user.id);
+
+    await roomRef.update({
+      'participantIds': participantIds,
+      'participantNames': participantNames,
+      'unreadCounts.${user.id}': FieldValue.delete(),
+    });
+
+    await roomRef.collection('messages').add({
+      'senderId': user.id,
+      'text': '$userName left the group',
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+  }
+
+  /// Toggle an emoji reaction on a message
+  Future<void> toggleReaction({
+    required String roomId,
+    required String messageId,
+    required String emoji,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final messageRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId)
+        .collection('messages')
+        .doc(messageId);
+
+    final snapshot = await messageRef.get();
+    if (!snapshot.exists) return;
+
+    final reactionsRaw = snapshot.data()?['reactions'] as Map? ?? {};
+    final reactions = reactionsRaw.map(
+      (key, value) => MapEntry(key.toString(), List<String>.from(value is List ? value : [])),
+    );
+
+    final usersForEmoji = List<String>.from(reactions[emoji] ?? []);
+    if (usersForEmoji.contains(user.id)) {
+      usersForEmoji.remove(user.id);
+      if (usersForEmoji.isEmpty) {
+        reactions.remove(emoji);
+      } else {
+        reactions[emoji] = usersForEmoji;
+      }
+    } else {
+      usersForEmoji.add(user.id);
+      reactions[emoji] = usersForEmoji;
+    }
+
+    await messageRef.update({'reactions': reactions});
+  }
+
+  /// Edit a sent text message
+  Future<void> editMessage({
+    required String roomId,
+    required String messageId,
+    required String newText,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null || newText.trim().isEmpty) return;
+
+    final messageRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId)
+        .collection('messages')
+        .doc(messageId);
+
+    await messageRef.update({
+      'text': newText.trim(),
+      'isEdited': true,
+      'editedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Pin a message in the chat room
+  Future<void> pinMessage({
+    required String roomId,
+    required String messageId,
+    required String text,
+  }) async {
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    await roomRef.update({
+      'pinnedMessageId': messageId,
+      'pinnedMessageText': text,
+    });
+
+    final messageRef = roomRef.collection('messages').doc(messageId);
+    await messageRef.update({'isPinned': true});
+  }
+
+  /// Unpin the current pinned message
+  Future<void> unpinMessage({required String roomId}) async {
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final snapshot = await roomRef.get();
+    final oldPinnedId = snapshot.data()?['pinnedMessageId'] as String?;
+
+    await roomRef.update({
+      'pinnedMessageId': null,
+      'pinnedMessageText': null,
+    });
+
+    if (oldPinnedId != null) {
+      await roomRef.collection('messages').doc(oldPinnedId).update({'isPinned': false});
+    }
+  }
+
+  /// Set typing status indicator
+  Future<void> setTypingStatus({
+    required String roomId,
+    required bool isTyping,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    if (isTyping) {
+      await roomRef.update({
+        'typingUserIds': FieldValue.arrayUnion([user.id]),
+      });
+    } else {
+      await roomRef.update({
+        'typingUserIds': FieldValue.arrayRemove([user.id]),
+      });
     }
   }
 

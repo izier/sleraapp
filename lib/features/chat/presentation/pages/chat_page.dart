@@ -20,6 +20,7 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/create_group_sheet.dart';
 
 bool chatUsesBoundedListForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -50,6 +51,11 @@ class ChatPage extends ConsumerWidget {
             scrolledUnderElevation: 3.0,
             actions: [
               IconButton(
+                icon: const Icon(CupertinoIcons.person_3),
+                tooltip: 'New Group',
+                onPressed: () => CreateGroupSheet.show(context),
+              ),
+              IconButton(
                 icon: const Icon(CupertinoIcons.search),
                 onPressed: () => _showChatSearch(context),
               ),
@@ -79,14 +85,16 @@ class ChatPage extends ConsumerWidget {
                   : SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final room = rooms[index];
+                        final isGroup = room.isGroup;
                         final otherParticipantId = room.participantIds
                             .firstWhere(
                               (id) => id != currentUser?.id,
                               orElse: () => '',
                             );
-                        final otherParticipantName =
-                            room.participantNames[otherParticipantId] ??
-                            'Unknown';
+                        final displayTitle = isGroup
+                            ? (room.groupName ?? 'Group Chat')
+                            : (room.participantNames[otherParticipantId] ??
+                                'Unknown');
                         final otherAvatarAsync = ref.watch(
                           userProfileProvider(otherParticipantId),
                         );
@@ -104,32 +112,43 @@ class ChatPage extends ConsumerWidget {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
-                                    otherAvatarAsync.when(
-                                      data: (p) => UserAvatar(
-                                        url: p?.avatarUrl,
+                                    if (isGroup)
+                                      CircleAvatar(
                                         radius: 28,
-                                      ),
-                                      loading: () => CircleAvatar(
-                                        radius: 28,
-                                        backgroundColor: theme
-                                            .colorScheme
-                                            .surfaceContainerHighest,
-                                        child: const AppleLoadingIndicator(
-                                          size: 16,
+                                        backgroundColor: theme.colorScheme.primaryContainer,
+                                        child: Icon(
+                                          CupertinoIcons.group_solid,
+                                          size: 24,
+                                          color: theme.colorScheme.onPrimaryContainer,
+                                        ),
+                                      )
+                                    else
+                                      otherAvatarAsync.when(
+                                        data: (p) => UserAvatar(
+                                          url: p?.avatarUrl,
+                                          radius: 28,
+                                        ),
+                                        loading: () => CircleAvatar(
+                                          radius: 28,
+                                          backgroundColor: theme
+                                              .colorScheme
+                                              .surfaceContainerHighest,
+                                          child: const AppleLoadingIndicator(
+                                            size: 16,
+                                          ),
+                                        ),
+                                        error: (_, _) => CircleAvatar(
+                                          radius: 28,
+                                          backgroundColor: theme
+                                              .colorScheme
+                                              .surfaceContainerHighest,
+                                          child: Text(
+                                            displayTitle.isNotEmpty
+                                                ? displayTitle[0]
+                                                : '?',
+                                          ),
                                         ),
                                       ),
-                                      error: (_, _) => CircleAvatar(
-                                        radius: 28,
-                                        backgroundColor: theme
-                                            .colorScheme
-                                            .surfaceContainerHighest,
-                                        child: Text(
-                                          otherParticipantName.isNotEmpty
-                                              ? otherParticipantName[0]
-                                              : '?',
-                                        ),
-                                      ),
-                                    ),
                                     const SizedBox(width: AppSpacing.md),
                                     Expanded(
                                       child: GestureDetector(
@@ -140,9 +159,9 @@ class ChatPage extends ConsumerWidget {
                                             extra: {
                                               'roomId': room.id,
                                               'otherParticipantName':
-                                                  otherParticipantName,
+                                                  displayTitle,
                                               'otherParticipantId':
-                                                  otherParticipantId,
+                                                  isGroup ? null : otherParticipantId,
                                             },
                                           );
                                         },
@@ -151,7 +170,7 @@ class ChatPage extends ConsumerWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              otherParticipantName,
+                                              displayTitle,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: theme.textTheme.titleMedium

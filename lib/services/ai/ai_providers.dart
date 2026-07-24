@@ -16,6 +16,7 @@ import 'recipe_translation_service.dart';
 import 'recipe_price_estimator_service.dart';
 import 'web_recipe_extractor.dart';
 import 'url_recipe_processor.dart';
+import 'pantry_chef_service.dart';
 
 /// Provider for the unified [UrlRecipeProcessor] workflow coordinator.
 final urlRecipeProcessorProvider = Provider<UrlRecipeProcessor>((ref) {
@@ -139,4 +140,18 @@ final openFoodFactsServiceProvider = Provider<OpenFoodFactsService>((ref) {
 
 final webRecipeExtractorProvider = Provider<WebRecipeExtractor>((ref) {
   return WebRecipeExtractor(ref.watch(recipeWebDioProvider));
+});
+
+final pantryChefModelProvider = Provider<TemplateGenerativeModel>((ref) {
+  final ai = ref.watch(firebaseAIProvider);
+  return ai.templateGenerativeModel();
+});
+
+final pantryChefServiceProvider = Provider<PantryChefService>((ref) {
+  final model = ref.watch(pantryChefModelProvider);
+  final remoteConfig = ref.watch(remoteConfigServiceProvider);
+  return PantryChefService(
+    model,
+    remoteConfig.recipeParserTemplateId,
+  );
 });

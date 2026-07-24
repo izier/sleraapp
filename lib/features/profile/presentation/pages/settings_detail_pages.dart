@@ -22,7 +22,7 @@ import '../../../cooking/presentation/widgets/cooking_voice_commands_help_sheet.
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../widgets/account_insights_cards.dart';
-import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
 
 class AccountSettingsPage extends ConsumerWidget {
   const AccountSettingsPage({super.key});
@@ -653,77 +653,6 @@ class NotificationSettingsPage extends ConsumerWidget {
 class BillingPlansSettingsPage extends ConsumerWidget {
   const BillingPlansSettingsPage({super.key});
 
-  Future<void> _changeTier(
-    BuildContext context,
-    WidgetRef ref,
-    SubscriptionTier tier,
-  ) async {
-    final t = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Change Subscription Plan'),
-        content: Text(
-          'Are you sure you want to switch your plan to ${tier.name.toUpperCase()}?',
-        ),
-        actions: [
-          TextButton(
-            child: Text(t.cancel),
-            onPressed: () => Navigator.pop(context, false),
-          ),
-          TextButton(
-            child: const Text('Confirm'),
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      if (!context.mounted) return;
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const PopScope(
-          canPop: false,
-          child: Center(child: AppleLoadingIndicator(size: 32.0)),
-        ),
-      );
-
-      try {
-        await ref.read(authStateProvider.notifier).updateSubscriptionTier(tier);
-        if (context.mounted) {
-          Navigator.pop(context); // pop loading
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Plan successfully updated to ${tier.name.toUpperCase()}!',
-              ),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        if (context.mounted) {
-          Navigator.pop(context); // pop loading
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Error'),
-              content: Text('Failed to update subscription plan: $e'),
-              actions: [
-                TextButton(
-                  child: const Text('OK'),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          );
-        }
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
@@ -776,7 +705,7 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                     isCurrent: tier == currentTier,
                     onTap: tier == currentTier
                         ? null
-                        : () => _changeTier(context, ref, tier),
+                        : () => AppPaywallSheet.show(context),
                   ),
                 ),
               ),

@@ -1,15 +1,16 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
+import '../modals/app_paywall_sheet.dart';
 
 class BannerAdWidget extends ConsumerStatefulWidget {
   const BannerAdWidget({super.key});
@@ -19,6 +20,8 @@ class BannerAdWidget extends ConsumerStatefulWidget {
 }
 
 class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
+  BannerAd? _bannerAd;
+  bool _isAdLoaded = false;
   late final int _sponsorIndex;
 
   final List<Map<String, String>> _sponsors = [
@@ -50,6 +53,54 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
   void initState() {
     super.initState();
     _sponsorIndex = Random().nextInt(_sponsors.length);
+    _loadAdMobBanner();
+  }
+
+  void _loadAdMobBanner() {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+
+    final adUnitId = defaultTargetPlatform == TargetPlatform.android
+        ? 'ca-app-pub-3940256099942544/6300978111'
+        : 'ca-app-pub-3940256099942544/2934735716';
+
+    try {
+      _bannerAd = BannerAd(
+        adUnitId: adUnitId,
+        request: const AdRequest(),
+        size: AdSize.banner,
+        listener: BannerAdListener(
+          onAdLoaded: (ad) {
+            if (mounted) {
+              setState(() {
+                _isAdLoaded = true;
+              });
+            }
+          },
+          onAdFailedToLoad: (ad, err) {
+            ad.dispose();
+            if (mounted) {
+              setState(() {
+                _isAdLoaded = false;
+                _bannerAd = null;
+              });
+            }
+          },
+        ),
+      )..load();
+    } catch (_) {
+      _isAdLoaded = false;
+      _bannerAd = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    super.dispose();
   }
 
   @override
@@ -62,6 +113,32 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
       return const SizedBox.shrink();
     }
 
+    // Render AdMob banner if loaded successfully
+    if (_isAdLoaded && _bannerAd != null) {
+      final theme = Theme.of(context);
+      return Container(
+        margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        alignment: Alignment.center,
+        width: double.infinity,
+        height: _bannerAd!.size.height.toDouble(),
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardRadius,
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.15),
+            width: 0.5,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: AppRadius.cardRadius,
+          child: AdWidget(ad: _bannerAd!),
+        ),
+      );
+    }
+
+    // Fallback house sponsor banner
     final sponsor = _sponsors[_sponsorIndex];
     final theme = Theme.of(context);
 
@@ -163,7 +240,7 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
             color: theme.colorScheme.primary,
             borderRadius: BorderRadius.circular(16),
             onPressed: () {
-              context.push(RouteNames.billingPlansSettings);
+              AppPaywallSheet.show(context, reason: 'ad_free');
             },
             child: Text(
               sponsor['action']!,

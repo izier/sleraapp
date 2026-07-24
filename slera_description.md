@@ -1,6 +1,6 @@
-# SLERA
+# slera
 
-> Your kitchen, understood.
+> See it. Cook it. (Lihat. Masak.)
 
 SLERA is a consumer kitchen companion for planning, shopping, cooking, and learning from everyday food decisions. It connects recipes, pantry inventory, shopping lists, guided cooking, household collaboration, regional prices, and AI assistance into one continuous kitchen loop.
 
@@ -37,7 +37,7 @@ The brand should feel calm, capable, useful, and local. It should not feel like 
 
 ### Brand Promise
 
-SLERA helps people turn what they have into what they can cook.
+slera helps people turn what they see into what they can cook: "See it. Cook it." (Lihat. Masak.)
 
 ### Brand Personality
 

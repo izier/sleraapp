@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme_extension.dart';
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import '../../app/theme/tokens/app_typography.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/ads/ad_service.dart';
 import '../../shared/widgets/modals/app_bottom_sheet.dart';
 
 Future<bool> confirmAiCreditSpend(
@@ -29,7 +31,7 @@ Future<bool> confirmAiCreditSpend(
   return confirmed == true;
 }
 
-class _AiCreditConfirmationSheet extends StatelessWidget {
+class _AiCreditConfirmationSheet extends ConsumerWidget {
   const _AiCreditConfirmationSheet({
     required this.t,
     required this.action,
@@ -43,7 +45,7 @@ class _AiCreditConfirmationSheet extends StatelessWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final appTheme =
         theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
@@ -141,7 +143,25 @@ class _AiCreditConfirmationSheet extends StatelessWidget {
           icon: const Icon(CupertinoIcons.sparkles),
           label: Text(t.aiCreditConfirmUse(cost)),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.xs),
+        OutlinedButton.icon(
+          onPressed: () {
+            ref.read(adServiceProvider).showRewardedAd(
+              onUserRewarded: (amount) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Earned +$amount Bonus AI Credits!'),
+                    backgroundColor: theme.colorScheme.primary,
+                  ),
+                );
+              },
+              onAdDismissedOrFailed: () {},
+            );
+          },
+          icon: const Icon(CupertinoIcons.play_circle_fill),
+          label: const Text('Watch Ad to Earn +5 Bonus Credits'),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(t.cancel),

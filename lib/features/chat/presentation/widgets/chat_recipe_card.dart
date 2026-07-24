@@ -47,21 +47,39 @@ class ChatRecipeCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: AppTypography.subheadlineEmphasized,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: AppTypography.subheadlineEmphasized,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Icon(
+                        CupertinoIcons.chevron_right_circle_fill,
+                        size: 20,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    CupertinoIcons.chevron_right_circle_fill,
-                    size: 20,
-                    color: theme.colorScheme.primary,
+                  const SizedBox(height: AppSpacing.xs),
+                  FilledButton.icon(
+                    onPressed: () => context.push(RouteNames.recipeDetailPath(recipeId)),
+                    icon: const Icon(CupertinoIcons.flame_fill, size: 14),
+                    label: const Text('Cook Now', style: TextStyle(fontSize: 12)),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      visualDensity: VisualDensity.compact,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillRadius,
+                      ),
+                    ),
                   ),
                 ],
               ),

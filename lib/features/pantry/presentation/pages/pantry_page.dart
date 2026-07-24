@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/confidence_level.dart';
 import '../providers/pantry_providers.dart';
+import '../widgets/pantry_chef_sheet.dart';
 import '../widgets/pantry_list_content.dart';
 
 bool pantryStandaloneUsesBoundedContentForWidth(double width) {
@@ -31,6 +33,11 @@ class PantryPage extends ConsumerWidget {
       appBar: AdaptiveAppBar(
         title: t.pantry,
         actions: [
+          IconButton(
+            icon: const Icon(CupertinoIcons.sparkles),
+            tooltip: 'Cook with AI Chef',
+            onPressed: () => PantryChefSheet.show(context),
+          ),
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
             onPressed: () => openScanner(context, ref),

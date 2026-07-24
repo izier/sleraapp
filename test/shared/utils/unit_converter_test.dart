@@ -301,10 +301,30 @@ void main() {
           languageCode: 'en',
           style: QuantityDisplayStyle.decimal,
         );
+        expect(indonesiaImperialInput, contains('1 lb'));
         expect(indonesiaImperialInput, contains('g'));
-        expect(indonesiaImperialInput, isNot(contains('lb')));
       },
     );
+
+    test('CulinaryQuantityFormatter shows dual before and after conversion labels', () {
+      final dualVolume = CulinaryQuantityFormatter.displayAmount(
+        quantity: 1,
+        unit: 'cup',
+        isMetric: true,
+        region: 'Indonesia',
+      );
+      expect(dualVolume, contains('1 cup'));
+      expect(dualVolume, contains('240 ml'));
+
+      final dualMass = CulinaryQuantityFormatter.displayAmount(
+        quantity: 500,
+        unit: 'g',
+        isMetric: false,
+        region: 'USA',
+      );
+      expect(dualMass, contains('500 g'));
+      expect(dualMass, contains('lb'));
+    });
 
     test('shared formatter powers recipe, shopping, and pantry labels', () {
       const ingredient = Ingredient(

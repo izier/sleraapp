@@ -20,7 +20,10 @@ import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../providers/video_post_provider.dart';
+import '../../../../services/ads/ad_service.dart';
+import 'package:image_picker/image_picker.dart';
 
 class VideoFeedPage extends ConsumerStatefulWidget {
   const VideoFeedPage({super.key, this.initialIndex = 0});
@@ -70,6 +73,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
               listWithAds.add(
                 VideoPost(
                   id: 'ad_reel_1',
+                  creatorId: 'ad_creator',
                   creatorName: 'Kecap Bango (Ad)',
                   creatorAvatar:
                       'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=150',
@@ -117,6 +121,11 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                   setState(() {
                     _currentIndex = index;
                   });
+                  if (!isPremium && index > 0 && index % 4 == 0) {
+                    ref.read(adServiceProvider).showInterstitialAd(
+                          userTier: subscriptionTier,
+                        );
+                  }
                 },
                 itemBuilder: (context, index) {
                   final post = listWithAds[index];
@@ -131,6 +140,18 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                 left: AppSpacing.sm,
                 child: const SleraBackButton(color: Colors.white),
               ),
+              Positioned(
+                top: MediaQuery.of(context).padding.top + AppSpacing.sm,
+                right: AppSpacing.sm,
+                child: IconButton(
+                  icon: const Icon(
+                    CupertinoIcons.plus_circle,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                  onPressed: () => _showUploadSheet(context),
+                ),
+              ),
             ],
           );
         },
@@ -144,6 +165,20 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _showUploadSheet(BuildContext context) async {
+    final picker = ImagePicker();
+    final file = await picker.pickVideo(source: ImageSource.gallery);
+    if (file == null) return;
+
+    if (!context.mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _BitesVideoUploadSheet(videoPath: file.path),
     );
   }
 }
@@ -402,24 +437,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
           .snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data?.exists != true) {
-          // If no database recipe matches, render a mock recipe card for visual completeness
-          return _buildCard(
-            context,
-            recipe: Recipe(
-              id: 'mock_recipe_id',
-              title: 'Creamy Carbonara Classic',
-              description: 'Authentic Roman carbonara',
-              ingredients: const [],
-              steps: const [],
-              tags: const ['Italian', 'Pasta'],
-              authorId: 'system',
-              createdAt: DateTime.now(),
-              servings: 2,
-              sourceType: 'manual',
-              originalLanguage: 'en',
-            ),
-            pantry: pantry,
-          );
+          return const SizedBox.shrink();
         }
 
         final doc = snapshot.data!;
@@ -517,6 +535,223 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BitesVideoUploadSheet extends ConsumerStatefulWidget {
+  const _BitesVideoUploadSheet({required this.videoPath});
+  final String videoPath;
+
+  @override
+  ConsumerState<_BitesVideoUploadSheet> createState() => _BitesVideoUploadSheetState();
+}
+
+class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> {
+  final _captionController = TextEditingController();
+  String _selectedCategory = 'cooking_hacks';
+  String? _selectedRecipeId;
+  bool _isUploading = false;
+  String? _errorMessage;
+
+  final List<Map<String, String>> _categories = const [
+    {'value': 'cooking_hacks', 'label': 'Cooking Hacks'},
+    {'value': 'urban_garden', 'label': 'Urban Garden'},
+    {'value': 'hardware_review', 'label': 'Hardware Review'},
+    {'value': 'other', 'label': 'Other'},
+  ];
+
+  @override
+  void dispose() {
+    _captionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleUpload() async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) {
+      setState(() => _errorMessage = 'Not signed in');
+      return;
+    }
+
+    setState(() {
+      _isUploading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(uploadVideoPostProvider)(
+        userId: user.id,
+        creatorName: user.displayName.isNotEmpty ? user.displayName : user.username,
+        creatorAvatar: user.avatarUrl ?? '',
+        filePath: widget.videoPath,
+        caption: _captionController.text.trim(),
+        category: _selectedCategory,
+        recipeId: _selectedRecipeId,
+      );
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bite uploaded successfully!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recipesAsync = ref.watch(allSearchableRecipesProvider);
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: EdgeInsets.only(
+        left: AppSpacing.md,
+        right: AppSpacing.md,
+        top: AppSpacing.md,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.grey[900],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Upload Bite Video',
+                  style: AppTypography.headline.copyWith(color: Colors.white),
+                ),
+                IconButton(
+                  icon: const Icon(CupertinoIcons.xmark, color: Colors.white),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (_errorMessage != null) ...[
+              Text(
+                _errorMessage!,
+                style: const TextStyle(color: Colors.redAccent),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            TextField(
+              controller: _captionController,
+              maxLines: 3,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Enter caption...',
+                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                fillColor: Colors.white12,
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Category Dropdown
+            DropdownButtonFormField<String>(
+              initialValue: _selectedCategory,
+              dropdownColor: Colors.grey[900],
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Category',
+                labelStyle: const TextStyle(color: Colors.white70),
+                fillColor: Colors.white12,
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              items: _categories.map((cat) {
+                return DropdownMenuItem<String>(
+                  value: cat['value'],
+                  child: Text(cat['label']!),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedCategory = val);
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Recipe Dropdown
+            recipesAsync.when(
+              data: (recipes) {
+                return DropdownButtonFormField<String?>(
+                  initialValue: _selectedRecipeId,
+                  dropdownColor: Colors.grey[900],
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'Link to Recipe (Optional)',
+                    labelStyle: const TextStyle(color: Colors.white70),
+                    fillColor: Colors.white12,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('None'),
+                    ),
+                    ...recipes.map((rec) {
+                      return DropdownMenuItem<String?>(
+                        value: rec.id,
+                        child: Text(rec.title),
+                      );
+                    }),
+                  ],
+                  onChanged: (val) {
+                    setState(() => _selectedRecipeId = val);
+                  },
+                );
+              },
+              loading: () => const Center(
+                child: AppleLoadingIndicator(size: 20, color: Colors.white),
+              ),
+              error: (_, st) => const Text(
+                'Failed to load recipes',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            CupertinoButton(
+              color: theme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(12),
+              onPressed: _isUploading ? null : _handleUpload,
+              child: _isUploading
+                  ? const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppleLoadingIndicator(size: 16, color: Colors.white),
+                        SizedBox(width: AppSpacing.sm),
+                        Text('Uploading...'),
+                      ],
+                    )
+                  : const Text('Publish Bite'),
+            ),
+          ],
+        ),
       ),
     );
   }

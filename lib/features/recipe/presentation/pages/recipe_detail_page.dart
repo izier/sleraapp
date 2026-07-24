@@ -24,7 +24,6 @@ import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -206,14 +205,9 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
             servings: finalServings,
             ingredients: activeRecipe.ingredients.map((ing) {
               final scaledQty = ing.quantity * finalScale;
-              final userConverted = UnitConverter.convertForUser(
-                scaledQty,
-                ing.unit,
-                personalization.isMetric,
-              );
               return ing.copyWith(
-                quantity: userConverted.quantity,
-                unit: userConverted.unit,
+                quantity: scaledQty,
+                unit: ing.unit,
               );
             }).toList(),
           );

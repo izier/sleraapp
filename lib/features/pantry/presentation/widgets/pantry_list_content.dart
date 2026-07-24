@@ -32,6 +32,7 @@ import '../../domain/mappers/pantry_line_ui_mapper.dart';
 import '../../../../shared/widgets/list_items/probabilistic_pantry_tile.dart';
 import '../providers/pantry_providers.dart';
 import '../providers/pantry_selection_provider.dart';
+import 'pantry_chef_sheet.dart';
 
 /// Pantry list UI (smart add, sections, tiles). Use inside a [TabBarView], full
 /// [Scaffold], or nested scroll view — set [topSpacerHeight] and [showInlineActions] accordingly.
@@ -570,6 +571,81 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                 onAdd: () => unawaited(_addInline(_pantryController.text, t)),
                 onVoiceInput: () => unawaited(_addFromVoice(t)),
                 voiceTooltip: t.voiceItemTitle,
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            if (!isSelectionMode)
+              InkWell(
+                onTap: () => PantryChefSheet.show(context),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Theme.of(context).colorScheme.primaryContainer,
+                        Theme.of(context).colorScheme.tertiaryContainer,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: Icon(
+                          CupertinoIcons.sparkles,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Chef Slera — Cook from Pantry',
+                              style: AppTypography.subheadline.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Generate custom recipes with AI using your owned ingredients.',
+                              style: AppTypography.caption1.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer
+                                    .withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Icon(
+                        CupertinoIcons.chevron_right_circle_fill,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(

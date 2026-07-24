@@ -46,6 +46,7 @@ void main() {
   testWidgets('FoodReelsCarouselWidget renders correctly', (tester) async {
     final mockPost = VideoPost(
       id: 'post_1',
+      creatorId: 'mock_creator',
       creatorName: 'Chef Michael',
       creatorAvatar: 'avatar',
       videoUrl: 'video',

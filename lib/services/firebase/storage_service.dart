@@ -80,6 +80,38 @@ class StorageService {
     return await ref.getDownloadURL();
   }
 
+  Future<String> uploadBitesVideo({
+    required String userId,
+    required String filePath,
+  }) async {
+    if (filePath.isEmpty) {
+      throw Exception('Cannot upload bites video: filePath is empty');
+    }
+
+    final xFile = XFile(filePath);
+    final bytes = await xFile.readAsBytes();
+
+    String ext = 'mp4';
+    if (filePath.contains('.')) {
+      ext = filePath.split('.').last.split('?').first.toLowerCase();
+    }
+
+    final fileName = '${const Uuid().v4()}.$ext';
+    final ref = _storage.ref().child('bites/$userId/$fileName');
+
+    String mimeType = 'video/mp4';
+    if (ext == 'mov') {
+      mimeType = 'video/quicktime';
+    } else if (ext == 'webm') {
+      mimeType = 'video/webm';
+    }
+
+    final metadata = SettableMetadata(contentType: mimeType);
+    await ref.putData(bytes, metadata);
+
+    return await ref.getDownloadURL();
+  }
+
   Future<void> deleteFile(String url) async {
     try {
       final ref = _storage.refFromURL(url);

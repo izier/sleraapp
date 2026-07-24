@@ -8,6 +8,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
 import '../l10n/app_localizations.dart';
@@ -81,6 +83,16 @@ Future<ProviderContainer> _initializeServices() async {
 
   await Hive.initFlutter();
   await Hive.openBox('settings');
+
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    try {
+      await MobileAds.instance.initialize();
+    } catch (e, stack) {
+      _logError('MobileAds initialization failed', e, stack);
+    }
+  }
 
   final container = ProviderContainer();
   await container.read(remoteConfigServiceProvider).initialize();

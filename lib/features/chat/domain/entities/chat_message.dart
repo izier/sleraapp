@@ -13,6 +13,13 @@ class ChatMessage {
     this.replyToId,
     this.replyToText,
     this.replyToSenderName,
+    this.reactions = const {},
+    this.isEdited = false,
+    this.editedAt,
+    this.isPinned = false,
+    this.isSystemMessage = false,
+    this.audioUrl,
+    this.audioDurationSeconds,
   });
 
   final String id;
@@ -28,6 +35,15 @@ class ChatMessage {
   final String? replyToId;
   final String? replyToText;
   final String? replyToSenderName;
+
+  /// Map of emoji (e.g. "👍") -> list of user IDs who reacted with this emoji
+  final Map<String, List<String>> reactions;
+  final bool isEdited;
+  final DateTime? editedAt;
+  final bool isPinned;
+  final bool isSystemMessage;
+  final String? audioUrl;
+  final int? audioDurationSeconds;
 }
 
 class ChatRoom {
@@ -39,6 +55,13 @@ class ChatRoom {
     this.lastMessageTime,
     this.isHouseholdRoom = false,
     this.unreadCounts = const {},
+    this.isGroup = false,
+    this.groupName,
+    this.groupAvatarUrl,
+    this.adminUserIds = const [],
+    this.pinnedMessageId,
+    this.pinnedMessageText,
+    this.typingUserIds = const [],
   });
 
   final String id;
@@ -48,4 +71,13 @@ class ChatRoom {
   final DateTime? lastMessageTime;
   final bool isHouseholdRoom;
   final Map<String, int> unreadCounts;
+
+  /// Group chat extensions
+  final bool isGroup;
+  final String? groupName;
+  final String? groupAvatarUrl;
+  final List<String> adminUserIds;
+  final String? pinnedMessageId;
+  final String? pinnedMessageText;
+  final List<String> typingUserIds;
 }

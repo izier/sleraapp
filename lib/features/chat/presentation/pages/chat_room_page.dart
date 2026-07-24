@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:slera/app/router/route_names.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
@@ -14,6 +16,7 @@ import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -24,9 +27,9 @@ import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../../domain/entities/chat_message.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../widgets/group_info_sheet.dart';
 
 final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
   (ref) => {},
@@ -64,18 +67,37 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   bool _isUploadingAttachment = false;
   ChatMessage? _replyingTo;
   String? _highlightedMessageId;
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
+  Timer? _typingTimer;
 
   @override
   void initState() {
     super.initState();
     _markRead();
+    _messageController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    final hasText = _messageController.text.trim().isNotEmpty;
+    if (hasText) {
+      ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: true);
+      _typingTimer?.cancel();
+      _typingTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) {
+          ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
+        }
+      });
+    } else {
+      ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _typingTimer?.cancel();
+    _messageController.removeListener(_onTextChanged);
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _markRead() {
@@ -87,6 +109,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
+
+    ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
 
     ref
         .read(chatControllerProvider)
@@ -113,6 +137,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final t = AppLocalizations.of(context)!;
     final messagesAsync = ref.watch(chatMessagesProvider(widget.roomId));
 
+    final rooms = ref.watch(chatRoomsProvider).value ?? [];
+    final currentRoom = rooms.firstWhere(
+      (r) => r.id == widget.roomId,
+      orElse: () => ChatRoom(
+        id: widget.roomId,
+        participantIds: const [],
+        participantNames: const {},
+      ),
+    );
+
     final selectedIds = ref.watch(chatSelectedMessageIdsProvider);
     final isSelectionMode = selectedIds.isNotEmpty;
 
@@ -120,11 +154,15 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         ? ref.watch(userProfileProvider(widget.otherParticipantId!))
         : const AsyncValue.data(null);
     final otherProfile = otherProfileAsync.value;
-    final resolvedParticipantName = widget.otherParticipantName.isNotEmpty
-        ? widget.otherParticipantName
-        : (otherProfile?.displayName.isNotEmpty == true
-              ? otherProfile!.displayName
-              : otherProfile?.username ?? t.chat);
+    final resolvedParticipantName = currentRoom.isGroup
+        ? (currentRoom.groupName ?? 'Group Chat')
+        : (widget.otherParticipantName.isNotEmpty
+            ? widget.otherParticipantName
+            : (otherProfile?.displayName.isNotEmpty == true
+                ? otherProfile!.displayName
+                : otherProfile?.username ?? t.chat));
+
+    final isOtherTyping = currentRoom.typingUserIds.any((id) => id != currentUser?.id);
 
     return Scaffold(
       appBar: AppBar(
@@ -146,7 +184,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               )
             : InkWell(
                 onTap: () {
-                  if (widget.otherParticipantId != null) {
+                  if (currentRoom.isGroup) {
+                    GroupInfoSheet.show(context, currentRoom);
+                  } else if (widget.otherParticipantId != null) {
                     context.push(
                       RouteNames.userProfilePath(widget.otherParticipantId!),
                     );
@@ -154,15 +194,49 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 },
                 child: Row(
                   children: [
-                    UserAvatar(
-                      url: otherProfileAsync.value?.avatarUrl,
-                      radius: 16,
-                    ),
+                    if (currentRoom.isGroup)
+                      CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                        child: Icon(
+                          CupertinoIcons.group_solid,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
+                      )
+                    else
+                      UserAvatar(
+                        url: otherProfileAsync.value?.avatarUrl,
+                        radius: 16,
+                      ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Text(
-                        resolvedParticipantName,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            resolvedParticipantName,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.subheadline.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (isOtherTyping)
+                            Text(
+                              'typing...',
+                              style: AppTypography.caption2.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            )
+                          else if (currentRoom.isGroup)
+                            Text(
+                              '${currentRoom.participantIds.length} members',
+                              style: AppTypography.caption2.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -180,6 +254,51 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         child: AdaptiveContentWidth(
           child: Column(
             children: [
+              if (currentRoom.pinnedMessageText != null &&
+                  currentRoom.pinnedMessageText!.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: 8,
+                  ),
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  child: Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.pin_fill,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pinned Message',
+                              style: AppTypography.caption2.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            Text(
+                              currentRoom.pinnedMessageText!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(CupertinoIcons.xmark, size: 16),
+                        onPressed: () => ref
+                            .read(chatControllerProvider)
+                            .unpinMessage(roomId: widget.roomId),
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: messagesAsync.when(
                   data: (messages) {
@@ -659,6 +778,29 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (widget.message.isSystemMessage || widget.message.type == 'system') {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              widget.message.text,
+              textAlign: TextAlign.center,
+              style: AppTypography.caption1.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final isSending = ref
         .watch(sendingMessageIdsProvider)
         .contains(widget.message.id);
@@ -805,6 +947,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                             isMe: widget.isMe,
                                             isRead: widget.message.isRead,
                                             isSending: isSending,
+                                            isEdited: widget.message.isEdited,
                                           ),
                                         ),
                                       ],
@@ -827,9 +970,11 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                           isMe: widget.isMe,
                                           isRead: widget.message.isRead,
                                           isSending: isSending,
+                                          isEdited: widget.message.isEdited,
                                         ),
                                       ],
                                     )),
+                        _buildReactionsBar(context, ref),
                       ],
                     ),
                   ),
@@ -839,6 +984,69 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             if (widget.isMe) const SizedBox(width: AppSpacing.xs),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildReactionsBar(BuildContext context, WidgetRef ref) {
+    if (widget.message.reactions.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final currentUserId = ref.watch(authStateProvider).value?.id;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: widget.message.reactions.entries.map((entry) {
+          final emoji = entry.key;
+          final userIds = entry.value;
+          if (userIds.isEmpty) return const SizedBox.shrink();
+          final hasReacted = currentUserId != null && userIds.contains(currentUserId);
+
+          return GestureDetector(
+            onTap: () {
+              ref.read(chatControllerProvider).toggleReaction(
+                roomId: widget.roomId,
+                messageId: widget.message.id,
+                emoji: emoji,
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: hasReacted
+                    ? theme.colorScheme.primaryContainer
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: hasReacted
+                      ? theme.colorScheme.primary
+                      : Colors.transparent,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(emoji, style: const TextStyle(fontSize: 12)),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${userIds.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: hasReacted
+                          ? theme.colorScheme.onPrimaryContainer
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -861,6 +1069,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   void _showMessageActions(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
+    final isPinned = widget.message.isPinned;
 
     AppBottomSheet.show<void>(
       context: context,
@@ -870,6 +1079,33 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
         builder: (menuContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Emoji Quick Reaction Bar
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: ['👍', '❤️', '😂', '😮', '😢', '🔥'].map((emoji) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      Navigator.pop(menuContext);
+                      ref.read(chatControllerProvider).toggleReaction(
+                            roomId: widget.roomId,
+                            messageId: widget.message.id,
+                            emoji: emoji,
+                          );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.xs),
+
             _ChatSheetAction(
               icon: CupertinoIcons.reply,
               title: t.reply,
@@ -877,6 +1113,31 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                 Navigator.pop(menuContext);
                 if (widget.onReply != null) {
                   widget.onReply!();
+                }
+              },
+            ),
+            if (widget.isMe && widget.message.type == 'text')
+              _ChatSheetAction(
+                icon: CupertinoIcons.pencil,
+                title: 'Edit Message',
+                onTap: () {
+                  Navigator.pop(menuContext);
+                  _showEditDialog(context, ref);
+                },
+              ),
+            _ChatSheetAction(
+              icon: isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
+              title: isPinned ? 'Unpin Message' : 'Pin Message',
+              onTap: () {
+                Navigator.pop(menuContext);
+                if (isPinned) {
+                  ref.read(chatControllerProvider).unpinMessage(roomId: widget.roomId);
+                } else {
+                  ref.read(chatControllerProvider).pinMessage(
+                        roomId: widget.roomId,
+                        messageId: widget.message.id,
+                        text: widget.message.text,
+                      );
                 }
               },
             ),
@@ -891,14 +1152,6 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                 messenger.showSnackBar(
                   SnackBar(content: Text(t.chatMessageCopied)),
                 );
-              },
-            ),
-            _ChatSheetAction(
-              icon: CupertinoIcons.forward,
-              title: t.chatForward,
-              onTap: () {
-                Navigator.pop(menuContext);
-                // TODO: Implement forward logic
               },
             ),
             _ChatSheetAction(
@@ -931,6 +1184,41 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       ),
     );
   }
+
+  void _showEditDialog(BuildContext context, WidgetRef ref) {
+    final controller = TextEditingController(text: widget.message.text);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Message'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Edit your message...'),
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.pop(context),
+          ),
+          TextButton(
+            child: const Text('Save'),
+            onPressed: () {
+              final newText = controller.text.trim();
+              if (newText.isNotEmpty && newText != widget.message.text) {
+                ref.read(chatControllerProvider).editMessage(
+                      roomId: widget.roomId,
+                      messageId: widget.message.id,
+                      newText: newText,
+                    );
+              }
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MessageMeta extends StatelessWidget {
@@ -939,12 +1227,14 @@ class _MessageMeta extends StatelessWidget {
     required this.isMe,
     required this.isRead,
     required this.isSending,
+    this.isEdited = false,
   });
 
   final String time;
   final bool isMe;
   final bool isRead;
   final bool isSending;
+  final bool isEdited;
 
   @override
   Widget build(BuildContext context) {
@@ -954,6 +1244,16 @@ class _MessageMeta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (isEdited) ...[
+          Text(
+            'edited ',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              fontStyle: FontStyle.italic,
+              color: muted,
+            ),
+          ),
+        ],
         Text(
           time,
           style: theme.textTheme.labelSmall?.copyWith(

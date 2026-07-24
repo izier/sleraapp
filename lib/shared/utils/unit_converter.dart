@@ -633,23 +633,36 @@ class UnitConverter {
     return double.parse(val.toStringAsFixed(2));
   }
 
-  static ({double quantity, String unit}) convertForUser(
+  static ({
+    double originalQuantity,
+    String originalUnit,
+    double convertedQuantity,
+    String convertedUnit,
+    bool isConverted,
+  }) convertForUserDetailed(
     double quantity,
     String unit,
     bool isMetric,
   ) {
     final u = unit.toLowerCase().trim();
+    final roundedOrig = _roundSmart(quantity);
     final type = _type[u];
+
     if (type == null || type == 'count') {
-      return (quantity: _roundSmart(quantity), unit: unit);
+      return (
+        originalQuantity: roundedOrig,
+        originalUnit: unit,
+        convertedQuantity: roundedOrig,
+        convertedUnit: unit,
+        isConverted: false,
+      );
     }
 
-    // Heuristic: If original unit is already a common culinary unit (tbsp, tsp, cup, pinch, etc.),
-    // we keep it regardless of region to preserve recipe intent, unless it's a large amount better shown in kg/l.
     final commonCulinary = [
       'tbsp',
       'tsp',
-      'cup',
+      'sdt',
+      'sdm',
       'pinch',
       'cubit',
       'dash',
@@ -658,40 +671,84 @@ class UnitConverter {
       'clove',
       'butir',
       'siung',
-      'sdt',
-      'sdm',
       'gelas',
     ];
     if (commonCulinary.contains(u) && quantity < 10.0) {
-      return (quantity: _roundSmart(quantity), unit: unit);
+      return (
+        originalQuantity: roundedOrig,
+        originalUnit: unit,
+        convertedQuantity: roundedOrig,
+        convertedUnit: unit,
+        isConverted: false,
+      );
     }
+
+    double convQty = quantity;
+    String convUnit = unit;
 
     if (isMetric) {
       if (type == 'mass') {
         final g = convert(quantity, unit, 'g') ?? quantity;
-        if (g >= 1000) return (quantity: _roundSmart(g / 1000), unit: 'kg');
-        return (quantity: _roundSmart(g), unit: 'g');
+        if (g >= 1000) {
+          convQty = _roundSmart(g / 1000);
+          convUnit = 'kg';
+        } else {
+          convQty = _roundSmart(g);
+          convUnit = 'g';
+        }
       } else {
         final ml = convert(quantity, unit, 'ml') ?? quantity;
-        if (ml >= 1000) return (quantity: _roundSmart(ml / 1000), unit: 'l');
-        return (quantity: _roundSmart(ml), unit: 'ml');
+        if (ml >= 1000) {
+          convQty = _roundSmart(ml / 1000);
+          convUnit = 'l';
+        } else {
+          convQty = _roundSmart(ml);
+          convUnit = 'ml';
+        }
       }
     } else {
       if (type == 'mass') {
         final lb = convert(quantity, unit, 'lb') ?? quantity;
         if (lb < 1.0) {
           final oz = convert(quantity, unit, 'oz') ?? quantity;
-          return (quantity: _roundSmart(oz), unit: 'oz');
+          convQty = _roundSmart(oz);
+          convUnit = 'oz';
+        } else {
+          convQty = _roundSmart(lb);
+          convUnit = 'lb';
         }
-        return (quantity: _roundSmart(lb), unit: 'lb');
       } else {
         final cup = convert(quantity, unit, 'cup') ?? quantity;
         if (cup < 0.25) {
           final tbsp = convert(quantity, unit, 'tbsp') ?? quantity;
-          return (quantity: _roundSmart(tbsp), unit: 'tbsp');
+          convQty = _roundSmart(tbsp);
+          convUnit = 'tbsp';
+        } else {
+          convQty = _roundSmart(cup);
+          convUnit = 'cup';
         }
-        return (quantity: _roundSmart(cup), unit: 'cup');
       }
     }
+
+    final isCrossSystemConversion =
+        ((u == 'lb' || u == 'oz' || u == 'cup' || u == 'pt' || u == 'qt' || u == 'gal') && isMetric) ||
+        ((u == 'g' || u == 'kg' || u == 'ml' || u == 'l') && !isMetric);
+
+    return (
+      originalQuantity: roundedOrig,
+      originalUnit: unit,
+      convertedQuantity: convQty,
+      convertedUnit: convUnit,
+      isConverted: isCrossSystemConversion,
+    );
+  }
+
+  static ({double quantity, String unit}) convertForUser(
+    double quantity,
+    String unit,
+    bool isMetric,
+  ) {
+    final detailed = convertForUserDetailed(quantity, unit, isMetric);
+    return (quantity: detailed.convertedQuantity, unit: detailed.convertedUnit);
   }
 }
