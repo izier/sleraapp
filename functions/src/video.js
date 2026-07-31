@@ -1,0 +1,1069 @@
+const {onRequest} = require("firebase-functions/v2/https");
+const {GoogleGenerativeAI} = require("@google/generative-ai");
+const {GoogleAIFileManager} = require("@google/generative-ai/server");
+const axios = require("axios");
+const cheerio = require("cheerio");
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+
+const {YoutubeTranscript} = require("youtube-transcript");
+const ytdl = require("@distube/ytdl-core");
+const {logger, geminiApiKey} = require("./config");
+
+const MODEL_NAME = "gemini-2.5-flash";
+const INSUFFICIENT_REASON =
+  "This video does not provide enough readable recipe evidence.";
+
+const SYSTEM_PROMPT = `
+You are a precision recipe parser for the SLERA app.
+Your goal is to extract a recipe from the provided video and/or text evidence.
+
+CRITICAL RULES:
+1. EVIDENCE ONLY: Use only the collected evidence from the source URL:
+   accessible video/audio, transcript/captions, title, author,
+   description/caption, visible page text, recipe JSON-LD, scraped images,
+   or attached video evidence.
+2. NO HALLUCINATION: Never invent ingredients, quantities, steps, cook times,
+   temperatures, yields, servings, tags, or details that are not clearly
+   present in the evidence.
+3. NO INTERNAL KNOWLEDGE: Do not recognize a title or URL and fill in missing
+   recipe details from memory.
+4. UNIFORM JSON: Return ONLY valid JSON. No markdown.
+5. IF INSUFFICIENT: If ingredients and steps are not clearly present in the
+   evidence, return:
+   {
+     "needsMoreContent": true,
+     "reason": "This video does not provide enough readable recipe evidence."
+   }
+6. SHORT VIDEO RULE: YouTube Shorts, TikToks, and Reels are valid. Do not
+   reject them just because they are short. If ingredients and steps are
+   visible, spoken, captioned, or described, extract them.
+7. VIDEO FILE RULE: If a video file is attached, inspect the visible text,
+   spoken audio, scene context, ingredients, quantities, timers, and steps.
+   Only extract what is visible or audible.
+8. TIMESTAMPS & STEP MEDIA: For video sources, populate the step's "videoTimestamp" with the start time of the step in seconds (integer) whenever the evidence supports it. Do not invent timestamps. If the evidence provides step-specific video URLs or step-specific image URLs, extract them strictly into their respective step's "videoUrls" or "imageUrls" array.
+9. IMAGES: Extract the primary finished dish hero image into "mainImageUrl".
+   Extract other high-level finished dish images into root-level "imageUrls".
+   Extract step-by-step preparation or cooking instruction images strictly into
+   their respective step's "imageUrls" array. Do NOT duplicate step-by-step
+   images into the root-level "imageUrls" or "mainImageUrl".
+   Only use real HTTP/HTTPS image URLs found in the evidence. Do not invent URLs.
+10. TIMERS: Parse cooking/waiting durations into "timers" as integer seconds.
+    For ranges, use the upper bound.
+11. INGREDIENT COMPLETENESS: Extract every ingredient clearly present in the
+    evidence. Do not omit spices, sauces, oils, garnish, or seasonings.
+12. VARIATION PRIORITY: Parse the exact recipe variation from the evidence.
+    Never replace it with a classic/original version from memory.
+
+JSON SCHEMA:
+{
+  "needsMoreContent": false,
+  "title": "",
+  "sourceAuthor": "",
+  "description": "",
+  "mainImageUrl": "",
+  "imageUrls": [],
+  "servings": 1,
+  "ingredients": [
+    {
+      "name": "",
+      "quantity": 0.0,
+      "unit": "",
+      "note": ""
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "",
+      "timers": [],
+      "imageUrls": [],
+      "videoUrls": [],
+      "videoTimestamp": 0
+    }
+  ],
+  "originalLanguage": "en",
+  "tags": []
+}
+`;
+
+/**
+ * @param {string=} reason User-facing explanation.
+ * @return {{needsMoreContent: boolean, reason: string}}
+ */
+function needsMoreContent(reason = INSUFFICIENT_REASON) {
+  return {
+    needsMoreContent: true,
+    reason,
+  };
+}
+
+/**
+ * @param {string} text Raw Gemini response text.
+ * @return {string} JSON object text.
+ */
+function cleanGeminiJson(text) {
+  const cleaned = text
+      .replace(/```json/g, "")
+      .replace(/```/g, "")
+      .trim();
+
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error("Gemini response did not contain a JSON object.");
+  }
+
+  return cleaned.substring(start, end + 1);
+}
+
+/**
+ * @param {*} value Parsed response object.
+ * @return {boolean}
+ */
+function hasRecipeResult(value) {
+  return value &&
+    value.needsMoreContent !== true &&
+    Array.isArray(value.ingredients) &&
+    value.ingredients.length > 0 &&
+    Array.isArray(value.steps) &&
+    value.steps.length > 0;
+}
+
+/**
+ * @param {string} text HTML-ish text.
+ * @return {string}
+ */
+function decodeHtmlEntities(text) {
+  return String(text || "")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, "\"")
+      .replace(/&#39;/g, "'")
+      .replace(/&#x27;/g, "'")
+      .replace(/&nbsp;/g, " ");
+}
+
+/**
+ * Extracts a balanced JSON object that appears after a marker.
+ * Safer than a simple non-greedy regex for ytInitialPlayerResponse.
+ *
+ * @param {string} html Page HTML.
+ * @param {string} marker JS variable marker.
+ * @return {Object|null}
+ */
+function extractJsonAfterMarker(html, marker) {
+  const markerIndex = html.indexOf(marker);
+  if (markerIndex === -1) return null;
+
+  const start = html.indexOf("{", markerIndex);
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+
+  for (let i = start; i < html.length; i++) {
+    const char = html[i];
+
+    if (escape) {
+      escape = false;
+      continue;
+    }
+
+    if (char === "\\") {
+      escape = true;
+      continue;
+    }
+
+    if (char === "\"") {
+      inString = !inString;
+      continue;
+    }
+
+    if (inString) continue;
+
+    if (char === "{") depth++;
+    if (char === "}") depth--;
+
+    if (depth === 0) {
+      const json = html.substring(start, i + 1);
+      return JSON.parse(json);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * @param {string} baseUrl Caption track URL.
+ * @return {Promise<string>}
+ */
+async function fetchCaptionTrackText(baseUrl) {
+  const url = new URL(baseUrl);
+
+  if (!url.searchParams.has("fmt")) {
+    url.searchParams.set("fmt", "json3");
+  }
+
+  const response = await axios.get(url.toString(), {
+    timeout: 10000,
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/120.0.0.0 Safari/537.36",
+      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+    },
+  });
+
+  const data = response.data;
+
+  if (data && typeof data === "object" && Array.isArray(data.events)) {
+    const parts = [];
+
+    for (const event of data.events) {
+      if (!Array.isArray(event.segs)) continue;
+
+      for (const seg of event.segs) {
+        if (seg && seg.utf8) {
+          parts.push(seg.utf8);
+        }
+      }
+    }
+
+    return parts
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+  }
+
+  return decodeHtmlEntities(String(data || ""))
+      .replace(/<text[^>]*>/g, " ")
+      .replace(/<\/text>/g, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+}
+
+/**
+ * @param {string} videoId YouTube video ID.
+ * @return {Promise<{title: string, description: string, transcript: string}>}
+ */
+async function fetchYouTubeMetadataHtmlFallback(videoId) {
+  try {
+    const response = await axios.get(
+        `https://www.youtube.com/watch?v=${videoId}`,
+        {
+          timeout: 15000,
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+              "AppleWebKit/537.36 (KHTML, like Gecko) " +
+              "Chrome/120.0.0.0 Safari/537.36",
+            "Accept-Language":
+              "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+          },
+        },
+    );
+
+    const html = response.data;
+    const playerResponse =
+      extractJsonAfterMarker(html, "ytInitialPlayerResponse") || {};
+    const details = playerResponse.videoDetails || {};
+
+    let transcript = "";
+    const captions = playerResponse.captions;
+    const renderer = captions ?
+      captions.playerCaptionsTracklistRenderer :
+      null;
+    const tracks = renderer && Array.isArray(renderer.captionTracks) ?
+      renderer.captionTracks :
+      [];
+
+    if (tracks.length > 0) {
+      const chosenTrack =
+        tracks.find((t) => t.languageCode === "id") ||
+        tracks.find((t) => t.vssId && String(t.vssId).includes(".id")) ||
+        tracks.find((t) => t.languageCode === "en") ||
+        tracks.find((t) => t.kind === "asr") ||
+        tracks[0];
+
+      if (chosenTrack && chosenTrack.baseUrl) {
+        try {
+          transcript = await fetchCaptionTrackText(chosenTrack.baseUrl);
+          logger.info(
+              "HTML captionTrack fetched " + transcript.length + " chars.",
+          );
+        } catch (captionError) {
+          logger.warn("Failed to fetch captionTrack", {
+            message: captionError.message,
+          });
+        }
+      }
+    }
+
+    return {
+      title: details.title || "",
+      description: details.shortDescription || "",
+      transcript,
+    };
+  } catch (error) {
+    logger.warn("HTML fallback for YouTube metadata failed", {
+      message: error.message,
+    });
+
+    return {
+      title: "",
+      description: "",
+      transcript: "",
+    };
+  }
+}
+
+/**
+ * @param {string} url YouTube URL.
+ * @return {Promise<Object>}
+ */
+async function fetchYouTubeOEmbed(url) {
+  const response = await axios.get("https://www.youtube.com/oembed", {
+    params: {
+      url,
+      format: "json",
+    },
+    timeout: 10000,
+  });
+
+  return response.data;
+}
+
+/**
+ * @param {PromiseSettledResult<*>} result Result.
+ * @return {string}
+ */
+function extractYoutubeTranscriptPackageText(result) {
+  if (
+    result.status !== "fulfilled" ||
+    !Array.isArray(result.value) ||
+    result.value.length === 0
+  ) {
+    return "";
+  }
+
+  return result.value
+      .map((item) => item.text || "")
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+}
+
+/**
+ * @param {string} videoId YouTube video ID.
+ * @return {Promise<{title: string, description: string, transcript: string}>}
+ */
+async function fetchYouTubeMetadataAndTranscript(videoId) {
+  const [defaultResult, idResult, enResult, htmlResult] =
+    await Promise.allSettled([
+      YoutubeTranscript.fetchTranscript(videoId),
+      YoutubeTranscript.fetchTranscript(videoId, {lang: "id"}),
+      YoutubeTranscript.fetchTranscript(videoId, {lang: "en"}),
+      fetchYouTubeMetadataHtmlFallback(videoId),
+    ]);
+
+  let transcript =
+    extractYoutubeTranscriptPackageText(defaultResult) ||
+    extractYoutubeTranscriptPackageText(idResult) ||
+    extractYoutubeTranscriptPackageText(enResult);
+
+  if (!transcript) {
+    [defaultResult, idResult, enResult].forEach((result, index) => {
+      if (result.status === "rejected") {
+        logger.warn(
+            "youtube-transcript strategy " + (index + 1) + " failed",
+            {
+              message: result.reason && result.reason.message,
+            },
+        );
+      }
+    });
+  }
+
+  const htmlData =
+    htmlResult.status === "fulfilled" ?
+      htmlResult.value :
+      {
+        title: "",
+        description: "",
+        transcript: "",
+      };
+
+  if (!transcript && htmlData.transcript) {
+    transcript = htmlData.transcript;
+    logger.info(
+        "Using HTML captionTrack fallback: " + transcript.length + " chars.",
+    );
+  }
+
+  logger.info(
+      "YouTube metadata result",
+      {
+        title: Boolean(htmlData.title),
+        descriptionChars: htmlData.description.length,
+        transcriptChars: transcript.length,
+      },
+  );
+
+  return {
+    title: htmlData.title || "",
+    description: htmlData.description || "",
+    transcript,
+  };
+}
+
+/**
+ * @param {*} value Value to search.
+ * @return {string}
+ */
+function findDirectVideoUrl(value) {
+  if (!value) return "";
+
+  if (typeof value === "string") {
+    const lower = value.toLowerCase();
+
+    const looksVideo =
+      lower.includes(".mp4") ||
+      lower.includes("videoplayback") ||
+      lower.includes("video") ||
+      lower.includes("playaddr") ||
+      lower.includes("download");
+
+    const looksUrl =
+      lower.startsWith("http://") ||
+      lower.startsWith("https://");
+
+    if (looksUrl && looksVideo) {
+      return value;
+    }
+
+    return "";
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findDirectVideoUrl(item);
+      if (found) return found;
+    }
+    return "";
+  }
+
+  if (typeof value === "object") {
+    const priorityKeys = [
+      "videoUrl",
+      "video_url",
+      "downloadUrl",
+      "download_url",
+      "playAddr",
+      "play_addr",
+      "url",
+      "src",
+      "media",
+    ];
+
+    for (const key of priorityKeys) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) {
+        const found = findDirectVideoUrl(value[key]);
+        if (found) return found;
+      }
+    }
+
+    for (const key of Object.keys(value)) {
+      const found = findDirectVideoUrl(value[key]);
+      if (found) return found;
+    }
+  }
+
+  return "";
+}
+
+/**
+ * @param {string} url Target social/video URL.
+ * @return {Promise<Object|null>}
+ */
+async function fetchProxyMetadata(url) {
+  try {
+    const rapidApiKey = process.env.RAPIDAPI_KEY || "";
+
+    if (!rapidApiKey) {
+      logger.warn("RAPIDAPI_KEY is not set. Skipping proxy fallback.");
+      return null;
+    }
+
+    logger.info("Triggering proxy metadata API fallback.");
+
+    const response = await axios.get(
+        "https://social-media-video-downloader.p.rapidapi.com/metadata",
+        {
+          params: {url},
+          timeout: 20000,
+          headers: {
+            "X-RapidAPI-Key": rapidApiKey,
+            "X-RapidAPI-Host":
+              "social-media-video-downloader.p.rapidapi.com",
+          },
+        },
+    );
+
+    return response.data;
+  } catch (error) {
+    logger.warn("Proxy metadata scraper failed", {
+      message: error.message,
+    });
+
+    return null;
+  }
+}
+
+/**
+ * @param {string} url Direct video URL.
+ * @param {string} tempVideoPath Temp file path.
+ * @param {GoogleAIFileManager} fileManager Gemini file manager.
+ * @return {Promise<Object>}
+ */
+async function uploadVideoForGemini(url, tempVideoPath, fileManager) {
+  const response = await axios.get(url, {
+    responseType: "stream",
+    timeout: 180000,
+    maxRedirects: 5,
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/120.0.0.0 Safari/537.36",
+      "Accept": "*/*",
+    },
+  });
+
+  const writer = fs.createWriteStream(tempVideoPath);
+  response.data.pipe(writer);
+
+  await new Promise((resolve, reject) => {
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+    response.data.on("error", reject);
+  });
+
+  const uploadedFile = await fileManager.uploadFile(tempVideoPath, {
+    mimeType: "video/mp4",
+    displayName: "recipe_video",
+  });
+
+  let file = await fileManager.getFile(uploadedFile.file.name);
+
+  while (file.state === "PROCESSING") {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    file = await fileManager.getFile(uploadedFile.file.name);
+  }
+
+  if (file.state === "FAILED") {
+    throw new Error("Gemini video file processing failed.");
+  }
+
+  return uploadedFile;
+}
+
+/**
+ * @param {string} videoId YouTube video ID.
+ * @param {string} tempVideoPath Temp file path.
+ * @return {Promise<void>}
+ */
+async function downloadYouTubeVideoDirectly(videoId, tempVideoPath) {
+  const stream = ytdl(`https://www.youtube.com/watch?v=${videoId}`, {
+    quality: "lowest",
+    filter: "audioandvideo",
+  });
+
+  const writer = fs.createWriteStream(tempVideoPath);
+  stream.pipe(writer);
+
+  await new Promise((resolve, reject) => {
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+    stream.on("error", reject);
+  });
+}
+
+/**
+ * @param {string} evidence Evidence text.
+ * @return {boolean}
+ */
+function hasRecipeKeywords(evidence) {
+  const pattern =
+    /ingredient|ingredients|bahan|cara\s+membuat|langkah|method|instruction|instructions|step|steps|resep|recipe|masak|memasak|goreng|rebus|panggang|kukus|tumis|aduk|campur|campurkan|masukkan|masukan|tuang|iris|potong|haluskan|marinasi|balur|slerain|mix|stir|bake|fry|boil|saute|sauté|steam|roast|cup|cups|tbsp|tsp|tablespoon|teaspoon|gram|grams|ml\b|liter|litre|oz\b|lb\b|sdm|sdt|gr\b|kg\b|siung|lembar|butir|ruas|sendok|mangkuk|wadah|panci|wajan|°[cf]|derajat|\d+\s*(menit|jam|minutes?|hours?|detik|seconds?)/i;
+
+  return pattern.test(evidence);
+}
+
+/**
+ * @param {string} url Any YouTube URL.
+ * @return {string}
+ */
+function extractYouTubeVideoId(url) {
+  try {
+    const pattern =
+      "(?:youtube\\.com\\/(?:watch\\?v=|embed\\/|v\\/|shorts\\/)" +
+      "|youtu\\.be\\/)([^?&#\\s]+)";
+    const match = url.match(new RegExp(pattern));
+    return match ? match[1] : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isYouTubeUrl(url) {
+  return (
+    url.includes("youtube.com/shorts") ||
+    url.includes("youtube.com/watch") ||
+    url.includes("youtube.com/embed") ||
+    url.includes("youtu.be")
+  );
+}
+
+/**
+ * @param {string} url URL.
+ * @return {boolean}
+ */
+function isVideoSocialUrl(url) {
+  const lower = url.toLowerCase();
+
+  return (
+    isYouTubeUrl(lower) ||
+    lower.includes("tiktok.com") ||
+    lower.includes("instagram.com") ||
+    lower.includes("facebook.com/reel") ||
+    lower.includes("fb.watch")
+  );
+}
+
+/**
+ * @param {Object} proxyData Proxy metadata object.
+ * @return {string}
+ */
+function proxyDataToEvidence(proxyData) {
+  if (!proxyData) return "";
+
+  const parts = [];
+
+  const pushField = (label, value) => {
+    if (value && typeof value === "string") {
+      parts.push(`${label}: ${value}`);
+    }
+  };
+
+  pushField("PROXY TITLE", proxyData.title);
+  pushField("PROXY DESCRIPTION", proxyData.description);
+  pushField("PROXY CAPTION", proxyData.caption);
+  pushField("PROXY AUTHOR", proxyData.author);
+  pushField("PROXY AUTHOR", proxyData.author_name);
+
+  return parts.join("\n");
+}
+
+/**
+ * @param {string} url URL.
+ * @return {Promise<string>}
+ */
+async function scrapeStandardPageEvidence(url) {
+  let directUrl = url;
+
+  if (url.includes("reddit.com")) {
+    directUrl = url.split("?")[0].replace(/\/$/, "") + ".json";
+  }
+
+  const response = await axios.get(directUrl, {
+    timeout: 15000,
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/120.0.0.0 Safari/537.36",
+      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+    },
+  });
+
+  let evidence = "";
+
+  if (url.includes("reddit.com") && Array.isArray(response.data)) {
+    const post = response.data[0] && response.data[0].data;
+    const postChild = post && post.children && post.children[0];
+    const postData = postChild ? postChild.data : null;
+
+    const comments = response.data[1] && response.data[1].data;
+    const commentsData = comments ? comments.children : null;
+
+    if (postData) {
+      evidence += `REDDIT TITLE: ${postData.title || ""}\n`;
+      evidence += `POST BODY:\n${postData.selftext || ""}\n`;
+    }
+
+    if (commentsData && commentsData.length > 0) {
+      evidence += "TOP COMMENTS:\n";
+
+      for (let i = 0; i < Math.min(commentsData.length, 5); i++) {
+        const body = commentsData[i].data && commentsData[i].data.body;
+        evidence += `- ${body || ""}\n`;
+      }
+    }
+
+    return evidence;
+  }
+
+  const $ = cheerio.load(response.data);
+  const pageTitle = $("title").text();
+  const body = $("body").text().replace(/\s+/g, " ").trim();
+  const bodyText = body.substring(0, 7000);
+  const jsonLdData = [];
+
+  $("script[type=\"application/ld+json\"]").each((_, el) => {
+    try {
+      const text = $(el).html();
+      if (text) jsonLdData.push(JSON.parse(text.trim()));
+    } catch (_) {
+      // Ignore invalid JSON-LD.
+    }
+  });
+
+  if (pageTitle) {
+    evidence += `PAGE TITLE: ${pageTitle}\n`;
+  }
+
+  if (bodyText) {
+    evidence += `CONTENT EXCERPT:\n${bodyText}\n`;
+  }
+
+  if (jsonLdData.length > 0) {
+    evidence += `JSON-LD METADATA:\n${JSON.stringify(jsonLdData, null, 2)}\n`;
+  }
+
+  const images = [];
+  const imageSelector =
+    "meta[property=\"og:image\"], meta[name=\"twitter:image\"]";
+
+  $(imageSelector).each((_, el) => {
+    const content = $(el).attr("content");
+    if (content && content.startsWith("http")) {
+      images.push(content);
+    }
+  });
+
+  if (images.length > 0) {
+    evidence += `META/OG IMAGES:\n${JSON.stringify(images)}\n`;
+  }
+
+  return evidence;
+}
+
+const scrapevideometadata = onRequest(
+    {
+      cors: true,
+      timeoutSeconds: 540,
+      memory: "2GiB",
+      region: "asia-southeast2",
+      secrets: [geminiApiKey],
+    },
+    async (req, res) => {
+      const {url} = req.body || {};
+
+      if (!url) {
+        return res.status(400).json({
+          needsMoreContent: true,
+          reason: "Missing URL.",
+        });
+      }
+
+      const apiKey = geminiApiKey.value();
+
+      if (!apiKey) {
+        logger.error("Backend Error: GEMINI_API_KEY is missing");
+
+        return res.status(500).json({
+          needsMoreContent: true,
+          reason: "Server configuration error.",
+        });
+      }
+
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const fileManager = new GoogleAIFileManager(apiKey);
+
+      logger.info(`Starting recipe ingestion pipeline for: ${url}`);
+
+      const isYouTube = isYouTubeUrl(url);
+      const videoId = isYouTube ? extractYouTubeVideoId(url) : "";
+      const normalizedUrl =
+        isYouTube && videoId ?
+          `https://www.youtube.com/watch?v=${videoId}` :
+          url;
+
+      const tempVideoPath = path.join(os.tmpdir(), `vid_${Date.now()}.mp4`);
+
+      let uploadedFile = null;
+
+      try {
+        let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
+        let hasReadableEvidence = false;
+        let hasVideoEvidence = false;
+        let proxyData = null;
+
+        if (isYouTube) {
+          logger.info(
+              "TIER 1 YouTube: transcript, HTML captionTracks, metadata",
+          );
+
+          if (videoId) {
+            const ytData = await fetchYouTubeMetadataAndTranscript(videoId);
+
+            if (ytData.title) {
+              promptEvidence += `TITLE: ${ytData.title}\n`;
+              hasReadableEvidence = true;
+            }
+
+            if (ytData.description) {
+              promptEvidence += `DESCRIPTION:\n${ytData.description}\n`;
+              hasReadableEvidence = true;
+            }
+
+            if (ytData.transcript) {
+              promptEvidence += `VIDEO TRANSCRIPT:\n${ytData.transcript}\n`;
+              hasReadableEvidence = true;
+              logger.info("Successfully fetched YouTube captions.");
+            }
+          }
+
+          try {
+            const oEmbed = await fetchYouTubeOEmbed(normalizedUrl);
+
+            if (oEmbed.title && !promptEvidence.includes("TITLE:")) {
+              promptEvidence += `TITLE: ${oEmbed.title}\n`;
+              hasReadableEvidence = true;
+            }
+
+            if (oEmbed.author_name) {
+              promptEvidence += `AUTHOR: ${oEmbed.author_name}\n`;
+              hasReadableEvidence = true;
+            }
+
+            if (oEmbed.thumbnail_url) {
+              promptEvidence += `THUMBNAIL: ${oEmbed.thumbnail_url}\n`;
+              hasReadableEvidence = true;
+            }
+          } catch (oEmbedError) {
+            logger.warn("YouTube oEmbed failed", {
+              message: oEmbedError.message,
+            });
+          }
+        } else {
+          logger.info("TIER 1 Direct HTML/JSON metadata extraction");
+
+          try {
+            const pageEvidence = await scrapeStandardPageEvidence(url);
+
+            if (pageEvidence.trim()) {
+              promptEvidence += pageEvidence;
+              hasReadableEvidence = true;
+            }
+          } catch (scrapeError) {
+            logger.warn("Tier 1 scraping failed or blocked", {
+              message: scrapeError.message,
+            });
+          }
+        }
+
+        const needsVisualFallback =
+          isVideoSocialUrl(url) &&
+          (
+            !hasReadableEvidence ||
+            !hasRecipeKeywords(promptEvidence) ||
+            isYouTube
+          );
+
+        if (needsVisualFallback) {
+          logger.info("TIER 2 Proxy metadata/video fallback triggered.");
+
+          if (isYouTube && videoId) {
+            try {
+              logger.info("Direct YouTube video download triggered.");
+              await downloadYouTubeVideoDirectly(videoId, tempVideoPath);
+              uploadedFile = await fileManager.uploadFile(tempVideoPath, {
+                mimeType: "video/mp4",
+                displayName: "recipe_video",
+              });
+
+              let file = await fileManager.getFile(uploadedFile.file.name);
+              while (file.state === "PROCESSING") {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                file = await fileManager.getFile(uploadedFile.file.name);
+              }
+
+              if (file.state === "FAILED") {
+                throw new Error("Gemini video file processing failed.");
+              }
+
+              hasVideoEvidence = true;
+              logger.info(
+                  "YouTube video downloaded and uploaded successfully to Gemini File API.",
+              );
+            } catch (ytdlError) {
+              logger.warn("Direct YouTube video download/upload failed", {
+                message: ytdlError.message,
+              });
+            }
+          }
+
+          if (!hasVideoEvidence) {
+            proxyData = await fetchProxyMetadata(url);
+
+            if (proxyData) {
+              const proxyEvidence = proxyDataToEvidence(proxyData);
+
+              if (proxyEvidence.trim()) {
+                promptEvidence += `\n${proxyEvidence}\n`;
+                hasReadableEvidence = true;
+              }
+
+              const directVideoUrl = findDirectVideoUrl(proxyData);
+
+              if (directVideoUrl) {
+                try {
+                  logger.info("Direct video URL found. Uploading to Gemini.");
+
+                  uploadedFile = await uploadVideoForGemini(
+                      directVideoUrl,
+                      tempVideoPath,
+                      fileManager,
+                  );
+
+                  hasVideoEvidence = true;
+
+                  logger.info(
+                      "Video uploaded to Gemini File API for visual/audio " +
+                      "recipe extraction.",
+                  );
+                } catch (videoError) {
+                  logger.warn("Video upload fallback failed", {
+                    message: videoError.message,
+                  });
+                }
+              } else {
+                logger.warn("Proxy returned no direct video URL.");
+              }
+            }
+          }
+        }
+
+        const hasKeywords = hasRecipeKeywords(promptEvidence);
+        if (!hasVideoEvidence && (!hasReadableEvidence || !hasKeywords)) {
+          logger.info("Direct video unavailable and text evidence lacks recipe keywords. Rejecting to prevent hallucination.");
+          return res.status(200).json(
+              needsMoreContent(
+                  "Slera could not read enough recipe details from this link.",
+              ),
+          );
+        }
+
+        const model = genAI.getGenerativeModel({
+          model: MODEL_NAME,
+        });
+
+        const content = [];
+
+        if (uploadedFile) {
+          content.push({
+            fileData: {
+              mimeType: uploadedFile.file.mimeType,
+              fileUri: uploadedFile.file.uri,
+            },
+          });
+        }
+
+        const sanitizedEvidence = promptEvidence
+            .replace(/New York Times/gi, "Classic Cooking")
+            .replace(/NYT/gi, "Classic Cooking")
+            .replace(/nytimes\.com/gi, "cooking.com");
+
+        let finalPrompt =
+          `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${sanitizedEvidence}`;
+
+        if (uploadedFile) {
+          finalPrompt +=
+            "\n\nA video file is attached. Inspect it for visible recipe " +
+            "text, spoken instructions, ingredients, quantities, timers, " +
+            "and cooking steps. Only use what is visible or audible.";
+        }
+
+        content.push({
+          text: finalPrompt,
+        });
+
+        const result = await model.generateContent(content);
+        const text = result.response.text();
+
+        let recipeJson;
+
+        try {
+          recipeJson = JSON.parse(cleanGeminiJson(text));
+        } catch (parseError) {
+          logger.warn("Gemini JSON parse failed", {
+            message: parseError.message,
+            raw: text.substring(0, 500),
+          });
+
+          recipeJson = needsMoreContent();
+        }
+
+        const isInvalid =
+          !hasRecipeResult(recipeJson) &&
+          recipeJson.needsMoreContent !== true;
+
+        if (isInvalid) {
+          recipeJson = needsMoreContent();
+        }
+
+        return res.status(200).json(recipeJson);
+      } catch (error) {
+        logger.error(`Scrape failed for URL: ${url}`, {
+          message: error.message,
+          stack: error.stack,
+        });
+
+        return res.status(200).json({
+          needsMoreContent: true,
+          reason: "Link currently unavailable for parsing.",
+          details: error.message,
+        });
+      } finally {
+        if (uploadedFile) {
+          await fileManager
+              .deleteFile(uploadedFile.file.name)
+              .catch((deleteError) => {
+                logger.error("File deletion failed", {
+                  message: deleteError.message,
+                });
+              });
+        }
+
+        if (fs.existsSync(tempVideoPath)) {
+          fs.unlinkSync(tempVideoPath);
+        }
+      }
+    },
+);
+
+module.exports = {
+  scrapevideometadata,
+};

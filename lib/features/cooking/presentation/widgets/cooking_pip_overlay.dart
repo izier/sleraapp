@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../providers/cooking_provider.dart';
 
 class CookingPipOverlay extends ConsumerStatefulWidget {
@@ -21,8 +21,8 @@ class CookingPipOverlay extends ConsumerStatefulWidget {
 
 class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _cardWidth = 178;
-  static const double _cardEstimatedHeight = 136;
+  static const double _cardWidthCollapsed = 184;
+  static const double _cardWidthExpanded = 300;
   static const double _touchPadding = AppSpacing.sm;
 
   Offset? _offset;
@@ -49,6 +49,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     final theme = Theme.of(context);
     final isVisible = ref.watch(cookingPipVisibleProvider);
     final isCookingPageActive = ref.watch(isCookingPageActiveProvider);
+    final isExpanded = ref.watch(cookingPipExpandedProvider);
 
     if (state.sessions.isEmpty || !isVisible || isCookingPageActive) {
       return const SizedBox.shrink();
@@ -62,26 +63,29 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       HapticFeedback.vibrate();
     }
 
-    // Use global offset if set, otherwise default to bottom right
+    final cardWidth = isExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
+    final estimatedHeight = isExpanded ? 270.0 : 140.0;
+
     final globalOffset = ref.watch(cookingPipOffsetProvider);
     final screenSize = MediaQuery.of(context).size;
+    final padding = MediaQuery.of(context).padding;
 
-    // Default position: above the bottom nav, with a larger drag-safe target.
     final defaultOffset = Offset(
-      screenSize.width - _cardWidth - AppSpacing.lg,
-      screenSize.height - 200, // Sit above floating nav bar
+      screenSize.width - cardWidth - AppSpacing.lg,
+      screenSize.height - estimatedHeight - 100,
     );
 
     final currentOffset = _offset ?? globalOffset ?? defaultOffset;
-    final padding = MediaQuery.of(context).padding;
+
     final topBound = padding.top + AppSpacing.md;
     final bottomBound =
-        screenSize.height -
-        padding.bottom -
-        _cardEstimatedHeight -
-        AppSpacing.md;
+        (screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md)
+            .clamp(topBound, screenSize.height);
     const leftBound = AppSpacing.md;
-    final rightBound = screenSize.width - _cardWidth - AppSpacing.md;
+    final rightBound = (screenSize.width - cardWidth - AppSpacing.md).clamp(
+      leftBound,
+      screenSize.width,
+    );
 
     final clampedOffset = Offset(
       currentOffset.dx.clamp(leftBound, rightBound),
@@ -96,13 +100,19 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
         activeTimer ??
         (session.timers.isNotEmpty ? session.timers.first : null);
 
+    final stepIndex = session.currentStepIndex;
+    final totalSteps = recipe.steps.length;
+    final currentInstruction = stepIndex < totalSteps
+        ? recipe.steps[stepIndex].instruction
+        : '';
+
     return Positioned(
       left: clampedOffset.dx,
       top: clampedOffset.dy,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onPanUpdate: (details) {
-          final sensitivity = isAlarmActive ? 2.85 : 2.5;
+          final sensitivity = isAlarmActive ? 1.8 : 1.5;
           final next = clampedOffset + (details.delta * sensitivity);
 
           setState(() {
@@ -130,23 +140,14 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
           String nextId;
           if (details.primaryVelocity! > 0) {
-            // Swipe right -> previous
             nextId = ids[(currentIndex - 1 + ids.length) % ids.length];
           } else if (details.primaryVelocity! < 0) {
-            // Swipe left -> next
             nextId = ids[(currentIndex + 1) % ids.length];
           } else {
             return;
           }
 
           ref.read(cookingProvider.notifier).setActiveSession(nextId);
-        },
-        onTap: () {
-          if (isAlarmActive) {
-            ref.read(cookingProvider.notifier).dismissAlarm(recipe.id);
-          }
-          // Use root router to avoid "No GoRouter found in context" when PiP is in builder stack
-          ref.read(appRouterProvider).push(RouteNames.cooking, extra: recipe);
         },
         child: Padding(
           padding: const EdgeInsets.all(_touchPadding),
@@ -163,9 +164,10 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                   ? theme.colorScheme.errorContainer.withValues(alpha: 0.94)
                   : (theme.brightness == Brightness.dark
                         ? theme.colorScheme.surfaceContainerHigh.withValues(
-                            alpha: 0.92,
+                            alpha: 0.93,
                           )
-                        : theme.colorScheme.surface.withValues(alpha: 0.94));
+                        : theme.colorScheme.surface.withValues(alpha: 0.95));
+
               final primaryTextColor = isAlarmActive
                   ? theme.colorScheme.onErrorContainer
                   : theme.colorScheme.onSurface;
@@ -176,9 +178,11 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
               return ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    width: _cardWidth,
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.fastOutSlowIn,
+                    width: cardWidth,
                     padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
                       color: containerColor,
@@ -189,7 +193,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                 color: theme.colorScheme.error.withValues(
                                   alpha: 0.5,
                                 ),
-                                blurRadius: 10,
+                                blurRadius: 12,
                                 spreadRadius: 2,
                               ),
                             ]
@@ -220,44 +224,66 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // Header Row
                               Row(
                                 children: [
                                   Icon(
                                     isAlarmActive
                                         ? CupertinoIcons.bell_fill
                                         : CupertinoIcons.flame_fill,
-                                    size: 14,
+                                    size: 15,
                                     color: isAlarmActive
                                         ? theme.colorScheme.error
                                         : theme.colorScheme.primary,
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       recipe.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelSmall
+                                      style: theme.textTheme.labelMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: primaryTextColor,
                                           ),
                                     ),
                                   ),
+                                  // Expand / Collapse Toggle
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
+                                    tooltip: isExpanded ? 'Collapse' : 'Expand',
                                     onPressed: () {
-                                      _cyclePosition(screenSize, padding);
+                                      _toggleExpand(
+                                        screenSize,
+                                        padding,
+                                        isExpanded,
+                                      );
                                     },
                                     icon: Icon(
-                                      CupertinoIcons.fullscreen,
-                                      size: 14,
-                                      color: secondaryTextColor.withValues(
-                                        alpha: 0.85,
-                                      ),
+                                      isExpanded
+                                          ? CupertinoIcons
+                                                .arrow_down_right_arrow_up_left
+                                          : CupertinoIcons
+                                                .arrow_up_left_arrow_down_right,
+                                      size: 15,
+                                      color: secondaryTextColor,
                                     ),
                                   ),
+                                  // Fullscreen button
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    tooltip: 'Open Cooking Mode',
+                                    onPressed: () => _openCookingPage(recipe),
+                                    icon: Icon(
+                                      CupertinoIcons.fullscreen,
+                                      size: 15,
+                                      color: secondaryTextColor,
+                                    ),
+                                  ),
+                                  // Close PiP button
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
@@ -278,16 +304,19 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                     icon: Icon(
                                       CupertinoIcons.xmark_circle,
                                       size: 16,
-                                      color: secondaryTextColor.withValues(
-                                        alpha: 0.85,
-                                      ),
+                                      color: secondaryTextColor,
                                     ),
                                   ),
                                 ],
                               ),
+
+                              // Multi-session indicator
                               if (state.sessions.length > 1)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
+                                  padding: const EdgeInsets.only(
+                                    bottom: 6,
+                                    top: 2,
+                                  ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -313,9 +342,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                           ),
                                           child: Icon(
                                             CupertinoIcons.chevron_left,
-                                            size: 10,
-                                            color: secondaryTextColor
-                                                .withValues(alpha: 0.8),
+                                            size: 11,
+                                            color: secondaryTextColor,
                                           ),
                                         ),
                                       ),
@@ -327,18 +355,19 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                               index,
                                             ) ==
                                             recipe.id;
-                                        final dotColor = primaryTextColor;
                                         return Container(
-                                          width: 4,
+                                          width: isMe ? 8 : 4,
                                           height: 4,
                                           margin: const EdgeInsets.symmetric(
                                             horizontal: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
                                             color: isMe
-                                                ? dotColor
-                                                : dotColor.withValues(
+                                                ? primaryTextColor
+                                                : primaryTextColor.withValues(
                                                     alpha: 0.3,
                                                   ),
                                           ),
@@ -365,68 +394,58 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                           ),
                                           child: Icon(
                                             CupertinoIcons.chevron_right,
-                                            size: 10,
-                                            color: secondaryTextColor
-                                                .withValues(alpha: 0.8),
+                                            size: 11,
+                                            color: secondaryTextColor,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              const SizedBox(height: 2),
+
+                              const SizedBox(height: 4),
+
+                              // Content depending on Expanded vs Collapsed mode
                               if (isAlarmActive)
                                 Center(
-                                  child: Text(
-                                    'ALARM!',
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.error,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      '🔔 ALARM FINISHED!',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.colorScheme.error,
+                                          ),
                                     ),
                                   ),
                                 )
-                              else if (displayTimer != null) ...[
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      _formatTimer(
-                                        displayTimer.currentRemaining,
-                                      ),
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontFamily: 'monospace',
-                                            fontWeight: FontWeight.bold,
-                                            color: primaryTextColor,
-                                          ),
-                                    ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => ref
-                                          .read(cookingProvider.notifier)
-                                          .toggleTimer(
-                                            recipe.id,
-                                            displayTimer.id,
-                                          ),
-                                      icon: Icon(
-                                        displayTimer.isRunning
-                                            ? CupertinoIcons.pause_fill
-                                            : CupertinoIcons.play_fill,
-                                        size: 16,
-                                        color: primaryTextColor,
-                                      ),
-                                    ),
-                                  ],
+                              else if (isExpanded)
+                                _buildExpandedContent(
+                                  context: context,
+                                  theme: theme,
+                                  session: session,
+                                  recipe: recipe,
+                                  stepIndex: stepIndex,
+                                  totalSteps: totalSteps,
+                                  currentInstruction: currentInstruction,
+                                  displayTimer: displayTimer,
+                                  primaryTextColor: primaryTextColor,
+                                  secondaryTextColor: secondaryTextColor,
+                                )
+                              else
+                                _buildCollapsedContent(
+                                  context: context,
+                                  theme: theme,
+                                  recipe: recipe,
+                                  stepIndex: stepIndex,
+                                  totalSteps: totalSteps,
+                                  displayTimer: displayTimer,
+                                  primaryTextColor: primaryTextColor,
+                                  secondaryTextColor: secondaryTextColor,
                                 ),
-                              ] else ...[
-                                Text(
-                                  'Step ${session.currentStepIndex + 1}/${recipe.steps.length}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: secondaryTextColor,
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -442,49 +461,324 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     );
   }
 
-  void _cyclePosition(Size screenSize, EdgeInsets padding) {
-    final br = Offset(
-      screenSize.width - _cardWidth - AppSpacing.lg,
-      screenSize.height - padding.bottom - _cardEstimatedHeight - AppSpacing.lg,
+  Widget _buildCollapsedContent({
+    required BuildContext context,
+    required ThemeData theme,
+    required dynamic recipe,
+    required int stepIndex,
+    required int totalSteps,
+    required StepTimer? displayTimer,
+    required Color primaryTextColor,
+    required Color secondaryTextColor,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (displayTimer != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _formatTimer(displayTimer.currentRemaining),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.bold,
+                  color: primaryTextColor,
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => ref
+                    .read(cookingProvider.notifier)
+                    .toggleTimer(recipe.id, displayTimer.id),
+                icon: Icon(
+                  displayTimer.isRunning
+                      ? CupertinoIcons.pause_fill
+                      : CupertinoIcons.play_fill,
+                  size: 16,
+                  color: primaryTextColor,
+                ),
+              ),
+            ],
+          )
+        else
+          Text(
+            'Step ${stepIndex + 1}/$totalSteps',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: secondaryTextColor,
+            ),
+          ),
+      ],
     );
-    final bl = Offset(
-      AppSpacing.lg,
-      screenSize.height - padding.bottom - _cardEstimatedHeight - AppSpacing.lg,
+  }
+
+  Widget _buildExpandedContent({
+    required BuildContext context,
+    required ThemeData theme,
+    required dynamic session,
+    required dynamic recipe,
+    required int stepIndex,
+    required int totalSteps,
+    required String currentInstruction,
+    required StepTimer? displayTimer,
+    required Color primaryTextColor,
+    required Color secondaryTextColor,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Step header pill
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Text(
+            'Step ${stepIndex + 1} of $totalSteps',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onPrimaryContainer,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // Step Instruction text preview
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 70),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Text(
+              currentInstruction.isEmpty
+                  ? 'No instruction text'
+                  : currentInstruction,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: primaryTextColor,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Timer Section if present
+        if (displayTimer != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  CupertinoIcons.timer,
+                  size: 16,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _formatTimer(displayTimer.currentRemaining),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    color: primaryTextColor,
+                  ),
+                ),
+                const Spacer(),
+                // Play / Pause button
+                InkWell(
+                  onTap: () {
+                    ref
+                        .read(cookingProvider.notifier)
+                        .toggleTimer(recipe.id, displayTimer.id);
+                    HapticFeedback.lightImpact();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      displayTimer.isRunning
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                // +1 Min button
+                InkWell(
+                  onTap: () {
+                    ref
+                        .read(cookingProvider.notifier)
+                        .addTimeToTimer(recipe.id, displayTimer.id, 60);
+                    HapticFeedback.lightImpact();
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '+1m',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                // Reset button
+                InkWell(
+                  onTap: () {
+                    ref
+                        .read(cookingProvider.notifier)
+                        .resetTimer(recipe.id, displayTimer.id);
+                    HapticFeedback.lightImpact();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      CupertinoIcons.arrow_counterclockwise,
+                      size: 15,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+
+        // Navigation Controls Bar
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Previous Step Button
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                visualDensity: VisualDensity.compact,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: stepIndex > 0
+                  ? () {
+                      ref
+                          .read(cookingProvider.notifier)
+                          .previousStep(recipe.id);
+                      HapticFeedback.lightImpact();
+                    }
+                  : null,
+              icon: const Icon(CupertinoIcons.chevron_left, size: 12),
+              label: const Text('Prev', style: TextStyle(fontSize: 11)),
+            ),
+
+            // Open Full Mode
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                visualDensity: VisualDensity.compact,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => _openCookingPage(recipe),
+              child: const Text('Full View', style: TextStyle(fontSize: 11)),
+            ),
+
+            // Next Step Button
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                visualDensity: VisualDensity.compact,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: stepIndex < totalSteps - 1
+                  ? () {
+                      ref.read(cookingProvider.notifier).nextStep(recipe.id);
+                      HapticFeedback.lightImpact();
+                    }
+                  : () => _openCookingPage(recipe),
+              icon: Icon(
+                stepIndex < totalSteps - 1
+                    ? CupertinoIcons.chevron_right
+                    : CupertinoIcons.check_mark,
+                size: 12,
+              ),
+              label: Text(
+                stepIndex < totalSteps - 1 ? 'Next' : 'Finish',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
-    final tl = Offset(AppSpacing.lg, padding.top + AppSpacing.lg);
-    final tr = Offset(
-      screenSize.width - _cardWidth - AppSpacing.lg,
-      padding.top + AppSpacing.lg,
-    );
+  }
+
+  void _toggleExpand(
+    Size screenSize,
+    EdgeInsets padding,
+    bool currentlyExpanded,
+  ) {
+    final nextExpanded = !currentlyExpanded;
+    ref.read(cookingPipExpandedProvider.notifier).state = nextExpanded;
+
+    final nextWidth = nextExpanded ? _cardWidthExpanded : _cardWidthCollapsed;
+    final estimatedHeight = nextExpanded ? 270.0 : 140.0;
 
     final globalOffset = ref.read(cookingPipOffsetProvider);
-    final defaultOffset = Offset(
-      screenSize.width - _cardWidth - AppSpacing.lg,
-      screenSize.height - 200,
+    final current =
+        _offset ??
+        globalOffset ??
+        Offset(screenSize.width - 200, screenSize.height - 200);
+
+    final topBound = padding.top + AppSpacing.md;
+    final bottomBound =
+        (screenSize.height - padding.bottom - estimatedHeight - AppSpacing.md)
+            .clamp(topBound, screenSize.height);
+    const leftBound = AppSpacing.md;
+    final rightBound = (screenSize.width - nextWidth - AppSpacing.md).clamp(
+      leftBound,
+      screenSize.width,
     );
-    final current = _offset ?? globalOffset ?? defaultOffset;
 
-    final distBR = (current - br).distance;
-    final distBL = (current - bl).distance;
-    final distTL = (current - tl).distance;
-    final distTR = (current - tr).distance;
-
-    Offset nextOffset;
-    if (distBR <= distBL && distBR <= distTL && distBR <= distTR) {
-      nextOffset = bl;
-    } else if (distBL <= distBR && distBL <= distTL && distBL <= distTR) {
-      nextOffset = tl;
-    } else if (distTL <= distBR && distTL <= distBL && distTL <= distTR) {
-      nextOffset = tr;
-    } else {
-      nextOffset = br;
-    }
+    final nextOffset = Offset(
+      current.dx.clamp(leftBound, rightBound),
+      current.dy.clamp(topBound, bottomBound),
+    );
 
     setState(() {
       _offset = nextOffset;
     });
     ref.read(cookingPipOffsetProvider.notifier).state = nextOffset;
     HapticFeedback.mediumImpact();
+  }
+
+  void _openCookingPage(dynamic recipe) {
+    ref.read(appRouterProvider).push(RouteNames.cooking, extra: recipe);
   }
 
   String _formatTimer(int totalSeconds) {

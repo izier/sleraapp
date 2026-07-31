@@ -15,7 +15,6 @@ void main() {
     final service = RegionalPricingService();
 
     test('resolves Indonesian regional pricing and PPP discount', () {
-      const context = null;
       final config = service.getPricingForContext(
         _BuildContextStub(const Locale('id', 'ID')),
         userRegion: 'Indonesia',

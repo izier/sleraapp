@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../../services/billing/in_app_billing_service.dart';
 import '../../../../services/monetization/regional_pricing_service.dart';
 import 'app_bottom_sheet.dart';
 
@@ -53,10 +54,11 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
         ? '${proPlan.annualPerMonthFormatted}/mo'
         : '${proPlan.monthlyPriceFormatted}/mo';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         // PPP Regional Pricing Banner
         if (pricingConfig.pppDiscountPercentage > 0) ...[
           Container(
@@ -314,14 +316,73 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: AppSpacing.xs),
+        TextButton(
+          onPressed: _handleRestorePurchases,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+          ),
+          child: Text(
+            'Restore Purchases',
+            style: AppTypography.caption1.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
       ],
-    );
+    ),
+  );
+}
+
+  Future<void> _handleRestorePurchases() async {
+    final billing = ref.read(inAppBillingServiceProvider);
+    if (!billing.isAvailable) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Store billing is not available on this device.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      await billing.restorePurchases();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Restoring purchases... Please wait.'),
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _handleSubscribe() async {
     setState(() => _isSubscribing = true);
 
     try {
+      final billing = ref.read(inAppBillingServiceProvider);
+      final targetSku = _selectedTier == SubscriptionTier.plus
+          ? (_isAnnual
+              ? InAppBillingService.plusAnnualSku
+              : InAppBillingService.plusMonthlySku)
+          : (_isAnnual
+              ? InAppBillingService.proAnnualSku
+              : InAppBillingService.proMonthlySku);
+
+      final product = billing.getProductBySku(targetSku);
+
+      if (billing.isAvailable && product != null) {
+        final success = await billing.buyProduct(product);
+        if (!success && mounted) {
+          setState(() => _isSubscribing = false);
+        }
+        return;
+      }
+
+      // Fallback mock upgrade for testing environments
       final user = ref.read(authStateProvider).value;
       if (user != null) {
         final updatedUser = user.copyWith(subscriptionTier: _selectedTier);

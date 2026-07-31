@@ -23,6 +23,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../widgets/account_insights_cards.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
+import '../../../../services/billing/in_app_billing_service.dart';
 
 class AccountSettingsPage extends ConsumerWidget {
   const AccountSettingsPage({super.key});
@@ -709,10 +710,35 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                t.billingProviderNotConfigured,
-                style: AppTypography.footnote,
+              const SizedBox(height: AppSpacing.md),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final billing = ref.read(inAppBillingServiceProvider);
+                    if (billing.isAvailable) {
+                      await billing.restorePurchases();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Restoring purchases... Please wait.'),
+                          ),
+                        );
+                      }
+                    } else {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Store billing is not available on this device.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(CupertinoIcons.refresh, size: 16),
+                  label: const Text('Restore Purchases'),
+                ),
               ),
             ],
           ),

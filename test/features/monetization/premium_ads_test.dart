@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify it renders the ad layout (e.g. AD badge or upgrade action)
-    expect(find.text('AD'), findsOneWidget);
+    expect(find.text('SPONSORED'), findsOneWidget);
     expect(find.byType(BannerAdWidget), findsOneWidget);
   });
 
@@ -91,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify nothing is rendered (SizedBox.shrink)
-    expect(find.text('AD'), findsNothing);
+    expect(find.text('SPONSORED'), findsNothing);
 
     final sizedBoxFinder = find.descendant(
       of: find.byType(BannerAdWidget),

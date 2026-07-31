@@ -1,156 +1,193 @@
-import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import '../../core/monetization/ai_credit_policy.dart';
 
-final adServiceProvider = Provider<AdService>((ref) {
-  return AdService();
-});
+import '../../core/monetization/ai_credit_policy.dart';
+import '../../features/auth/domain/entities/app_user.dart';
+
+final adServiceProvider = Provider<AdService>((ref) => AdService());
 
 class AdService {
-  InterstitialAd? _interstitialAd;
-  RewardedAd? _rewardedAd;
-  bool _isInterstitialLoading = false;
-  bool _isRewardedLoading = false;
+  AdService();
 
-  bool get _isMobilePlatform {
-    if (kIsWeb) return false;
-    if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
-    return defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
-  }
+  static bool _isInitialized = false;
 
-  String get _interstitialAdUnitId {
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'ca-app-pub-3940256099942544/1033173712';
-    } else {
-      return 'ca-app-pub-3940256099942544/4411468910';
-    }
-  }
+  /// Official Google Mobile Ads Test Unit IDs
+  static const String _testAndroidBannerId =
+      'ca-app-pub-3940256099942544/6300978111';
+  static const String _testIosBannerId =
+      'ca-app-pub-3940256099942544/2934735716';
 
-  String get _rewardedAdUnitId {
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'ca-app-pub-3940256099942544/5224354917';
-    } else {
-      return 'ca-app-pub-3940256099942544/1712485313';
-    }
-  }
+  static const String _testAndroidInterstitialId =
+      'ca-app-pub-3940256099942544/1033173712';
+  static const String _testIosInterstitialId =
+      'ca-app-pub-3940256099942544/4411468910';
 
-  /// Preloads an Interstitial Ad (for video feed transitions / interstitial breaks)
-  void loadInterstitialAd() {
-    if (!_isMobilePlatform || _isInterstitialLoading || _interstitialAd != null) {
+  static const String _testAndroidRewardedId =
+      'ca-app-pub-3940256099942544/5224354917';
+  static const String _testIosRewardedId =
+      'ca-app-pub-3940256099942544/1712485694';
+
+  /// Initializes Mobile Ads SDK safely once per app lifecycle.
+  Future<void> initialize() async {
+    if (kIsWeb || _isInitialized) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
       return;
     }
 
-    _isInterstitialLoading = true;
     try {
-      InterstitialAd.load(
-        adUnitId: _interstitialAdUnitId,
-        request: const AdRequest(),
-        adLoadCallback: InterstitialAdLoadCallback(
-          onAdLoaded: (ad) {
-            _interstitialAd = ad;
-            _isInterstitialLoading = false;
-          },
-          onAdFailedToLoad: (error) {
-            _interstitialAd = null;
-            _isInterstitialLoading = false;
-          },
-        ),
-      );
+      await MobileAds.instance.initialize();
+      _isInitialized = true;
     } catch (_) {
-      _isInterstitialLoading = false;
-      _interstitialAd = null;
+      // Gracefully ignore initialization failure on desktop/emulators
     }
   }
 
-  /// Shows the preloaded Interstitial Ad if available for Free tier users
-  void showInterstitialAd({required SubscriptionTier userTier}) {
-    if (userTier == SubscriptionTier.plus || userTier == SubscriptionTier.pro) {
-      return; // 100% ad-free for premium users
-    }
-
-    if (_interstitialAd != null) {
-      _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
-        onAdDismissedFullScreenContent: (ad) {
-          ad.dispose();
-          _interstitialAd = null;
-          loadInterstitialAd();
-        },
-        onAdFailedToShowFullScreenContent: (ad, error) {
-          ad.dispose();
-          _interstitialAd = null;
-          loadInterstitialAd();
-        },
-      );
-      _interstitialAd!.show();
-      _interstitialAd = null;
-    } else {
-      loadInterstitialAd();
-    }
+  /// Returns whether ads should be displayed to the specified user.
+  /// Users with Plus or Pro subscription tiers receive a 100% ad-free experience.
+  bool shouldShowAds(AppUser? user) {
+    if (user == null) return true;
+    return user.subscriptionTier == SubscriptionTier.free;
   }
 
-  /// Preloads a Rewarded Ad (for earning bonus AI credits)
-  void loadRewardedAd() {
-    if (!_isMobilePlatform || _isRewardedLoading || _rewardedAd != null) {
+  /// Returns production or test Banner Ad Unit ID based on platform.
+  String get bannerAdUnitId {
+    String? envUnitId;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        envUnitId = dotenv.env['ADMOB_ANDROID_BANNER_ID'];
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        envUnitId = dotenv.env['ADMOB_IOS_BANNER_ID'];
+      }
+    } catch (_) {}
+
+    if (envUnitId != null && envUnitId.isNotEmpty) {
+      return envUnitId;
+    }
+
+    return defaultTargetPlatform == TargetPlatform.android
+        ? _testAndroidBannerId
+        : _testIosBannerId;
+  }
+
+  /// Returns production or test Interstitial Ad Unit ID based on platform.
+  String get interstitialAdUnitId {
+    String? envUnitId;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        envUnitId = dotenv.env['ADMOB_ANDROID_INTERSTITIAL_ID'];
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        envUnitId = dotenv.env['ADMOB_IOS_INTERSTITIAL_ID'];
+      }
+    } catch (_) {}
+
+    if (envUnitId != null && envUnitId.isNotEmpty) {
+      return envUnitId;
+    }
+
+    return defaultTargetPlatform == TargetPlatform.android
+        ? _testAndroidInterstitialId
+        : _testIosInterstitialId;
+  }
+
+  /// Shows Rewarded Ad or falls back to granting reward if unavailable/non-mobile
+  void showRewardedAd({
+    required void Function(int amount) onUserRewarded,
+    required VoidCallback onAdDismissedOrFailed,
+  }) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      onUserRewarded(5);
+      onAdDismissedOrFailed();
       return;
     }
 
-    _isRewardedLoading = true;
     try {
+      final rewardAdId = defaultTargetPlatform == TargetPlatform.android
+          ? (dotenv.env['ADMOB_ANDROID_REWARDED_ID'] ?? _testAndroidRewardedId)
+          : (dotenv.env['ADMOB_IOS_REWARDED_ID'] ?? _testIosRewardedId);
+
       RewardedAd.load(
-        adUnitId: _rewardedAdUnitId,
+        adUnitId: rewardAdId,
         request: const AdRequest(),
         rewardedAdLoadCallback: RewardedAdLoadCallback(
           onAdLoaded: (ad) {
-            _rewardedAd = ad;
-            _isRewardedLoading = false;
+            ad.fullScreenContentCallback = FullScreenContentCallback(
+              onAdDismissedFullScreenContent: (ad) {
+                ad.dispose();
+                onAdDismissedOrFailed();
+              },
+              onAdFailedToShowFullScreenContent: (ad, err) {
+                ad.dispose();
+                onUserRewarded(5);
+                onAdDismissedOrFailed();
+              },
+            );
+            ad.show(
+              onUserEarnedReward: (ad, reward) {
+                onUserRewarded(
+                  reward.amount.toInt() > 0 ? reward.amount.toInt() : 5,
+                );
+              },
+            );
           },
-          onAdFailedToLoad: (error) {
-            _rewardedAd = null;
-            _isRewardedLoading = false;
+          onAdFailedToLoad: (err) {
+            onUserRewarded(5);
+            onAdDismissedOrFailed();
           },
         ),
       );
     } catch (_) {
-      _isRewardedLoading = false;
-      _rewardedAd = null;
+      onUserRewarded(5);
+      onAdDismissedOrFailed();
     }
   }
 
-  /// Shows Rewarded Video Ad and triggers callback when user earns reward
-  void showRewardedAd({
-    required void Function(int amount) onUserRewarded,
-    required void Function() onAdDismissedOrFailed,
+  /// Shows Interstitial Ad for free users, bypasses for Pro/Plus users
+  void showInterstitialAd({
+    SubscriptionTier? userTier,
+    VoidCallback? onAdDismissed,
   }) {
-    if (_rewardedAd != null) {
-      _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
-        onAdDismissedFullScreenContent: (ad) {
-          ad.dispose();
-          _rewardedAd = null;
-          onAdDismissedOrFailed();
-          loadRewardedAd();
-        },
-        onAdFailedToShowFullScreenContent: (ad, error) {
-          ad.dispose();
-          _rewardedAd = null;
-          onAdDismissedOrFailed();
-          loadRewardedAd();
-        },
-      );
+    if (userTier == SubscriptionTier.plus || userTier == SubscriptionTier.pro) {
+      onAdDismissed?.call();
+      return;
+    }
 
-      _rewardedAd!.show(
-        onUserEarnedReward: (ad, reward) {
-          onUserRewarded(reward.amount.toInt() > 0 ? reward.amount.toInt() : 5);
-        },
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      onAdDismissed?.call();
+      return;
+    }
+
+    try {
+      InterstitialAd.load(
+        adUnitId: interstitialAdUnitId,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            ad.fullScreenContentCallback = FullScreenContentCallback(
+              onAdDismissedFullScreenContent: (ad) {
+                ad.dispose();
+                onAdDismissed?.call();
+              },
+              onAdFailedToShowFullScreenContent: (ad, err) {
+                ad.dispose();
+                onAdDismissed?.call();
+              },
+            );
+            ad.show();
+          },
+          onAdFailedToLoad: (err) {
+            onAdDismissed?.call();
+          },
+        ),
       );
-      _rewardedAd = null;
-    } else {
-      // Fallback: simulate immediate reward in web/test environment or when ad is unavailable
-      onUserRewarded(5);
-      onAdDismissedOrFailed();
-      loadRewardedAd();
+    } catch (_) {
+      onAdDismissed?.call();
     }
   }
 }

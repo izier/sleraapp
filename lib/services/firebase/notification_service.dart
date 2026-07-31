@@ -384,6 +384,59 @@ class NotificationService {
     await _localNotifications.cancel(id: id);
   }
 
+  static const int ongoingCookingNotificationId = 999000;
+
+  Future<void> showOngoingCookingNotification({
+    required String recipeId,
+    required String recipeTitle,
+    required int stepIndex,
+    required int totalSteps,
+    required String stepInstruction,
+    String? timerText,
+  }) async {
+    const androidDetails = AndroidNotificationDetails(
+      'active_cooking_session',
+      'Active Cooking Session',
+      channelDescription:
+          'Ongoing status card showing step instructions and timer progress',
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      autoCancel: false,
+      onlyAlertOnce: true,
+      showWhen: false,
+    );
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentSound: false,
+    );
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    final stepLabel = 'Step ${stepIndex + 1}/$totalSteps';
+    final title = '🍳 $recipeTitle ($stepLabel)';
+    final body = timerText != null && timerText.isNotEmpty
+        ? '⏱️ $timerText • $stepInstruction'
+        : stepInstruction;
+
+    await _localNotifications.show(
+      id: ongoingCookingNotificationId,
+      title: title,
+      body: body,
+      notificationDetails: details,
+      payload: json.encode({
+        'type': NotificationType.cooking.name,
+        'recipeId': recipeId,
+      }),
+    );
+  }
+
+  Future<void> cancelOngoingCookingNotification() async {
+    await _localNotifications.cancel(id: ongoingCookingNotificationId);
+  }
+
   Future<bool> saveNotification({
     required String title,
     required String body,

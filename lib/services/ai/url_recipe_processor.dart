@@ -21,35 +21,19 @@ class UrlRecipeProcessor {
     final trimmedUrl = url.trim();
     if (trimmedUrl.isEmpty) return _notEnoughEvidence;
 
-    Logger.log('PARSER: URL-only mode. Sending raw URL to Gemini.');
-
     try {
-      // 1. Try passing the raw URL directly to take advantage of your console's Google Search grounding
-      return await _aiService.process(trimmedUrl, locale: locale);
-    } catch (e, st) {
-      Logger.error('PARSER: Primary Gemini grounding parse failed', e, st);
+      final extraction = await _extractor.extract(trimmedUrl);
+      final extractedContent = extraction?.toPromptEvidence();
 
-      // 2. Fallback: Local content scrape via WebRecipeExtractor before trying AI process again
-      try {
-        Logger.log(
-          'PARSER: Falling back to local text extraction via WebRecipeExtractor.',
-        );
-        final extraction = await _extractor.extract(trimmedUrl);
-        final extractedContent = extraction?.toPromptEvidence();
-
-        if (extractedContent != null && extractedContent.trim().isNotEmpty) {
-          final enrichedEvidence =
-              'URL: $trimmedUrl\n\nEXTRACTED EVIDENCE CONTENT:\n$extractedContent';
-          return await _aiService.process(enrichedEvidence, locale: locale);
-        }
-      } catch (extractorError, extractorStackTrace) {
-        Logger.error(
-          'PARSER: Local fallback extraction failed',
-          extractorError,
-          extractorStackTrace,
-        );
+      if (extractedContent != null && extractedContent.trim().isNotEmpty) {
+        Logger.log('PARSER: Extracted local web evidence successfully.');
+        return await _aiService.process(extractedContent, locale: locale);
       }
 
+      Logger.log('PARSER: Falling back to direct URL grounding attempt.');
+      return await _aiService.process(trimmedUrl, locale: locale);
+    } catch (e, st) {
+      Logger.error('PARSER: URL recipe processing failed', e, st);
       return _notEnoughEvidence;
     }
   }

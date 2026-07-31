@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,8 +7,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
-import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../../services/ads/ad_service.dart';
 import '../modals/app_paywall_sheet.dart';
 
 class BannerAdWidget extends ConsumerStatefulWidget {
@@ -53,7 +52,9 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
   void initState() {
     super.initState();
     _sponsorIndex = Random().nextInt(_sponsors.length);
-    _loadAdMobBanner();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadAdMobBanner();
+    });
   }
 
   void _loadAdMobBanner() {
@@ -63,9 +64,12 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
       return;
     }
 
-    final adUnitId = defaultTargetPlatform == TargetPlatform.android
-        ? 'ca-app-pub-3940256099942544/6300978111'
-        : 'ca-app-pub-3940256099942544/2934735716';
+    final adService = ref.read(adServiceProvider);
+    final user = ref.read(authStateProvider).value;
+
+    if (!adService.shouldShowAds(user)) return;
+
+    final adUnitId = adService.bannerAdUnitId;
 
     try {
       _bannerAd = BannerAd(
@@ -106,10 +110,10 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
-    final tier = user?.subscriptionTier ?? SubscriptionTier.free;
+    final adService = ref.watch(adServiceProvider);
 
-    // Ad-free for plus and pro tiers
-    if (tier == SubscriptionTier.plus || tier == SubscriptionTier.pro) {
+    // Ad-free experience for Plus and Pro subscribers
+    if (!adService.shouldShowAds(user)) {
       return const SizedBox.shrink();
     }
 
@@ -121,135 +125,123 @@ class _BannerAdWidgetState extends ConsumerState<BannerAdWidget> {
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        alignment: Alignment.center,
-        width: double.infinity,
-        height: _bannerAd!.size.height.toDouble(),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           borderRadius: AppRadius.cardRadius,
-          border: Border.all(
-            color: theme.colorScheme.primary.withValues(alpha: 0.15),
-            width: 0.5,
-          ),
         ),
-        child: ClipRRect(
-          borderRadius: AppRadius.cardRadius,
-          child: AdWidget(ad: _bannerAd!),
-        ),
+        alignment: Alignment.center,
+        width: _bannerAd!.size.width.toDouble(),
+        height: _bannerAd!.size.height.toDouble(),
+        child: AdWidget(ad: _bannerAd!),
       );
     }
 
-    // Fallback house sponsor banner
-    final sponsor = _sponsors[_sponsorIndex];
+    // Native Slera Sponsor Fallback Card
     final theme = Theme.of(context);
+    final sponsor = _sponsors[_sponsorIndex];
 
-    return Container(
-      margin: const EdgeInsets.symmetric(
+    return Padding(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.primaryContainer.withValues(alpha: 0.15),
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: AppRadius.cardRadius,
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.2),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        children: [
-          // Sponsor image
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.cardRadius,
-              image: DecorationImage(
-                image: NetworkImage(sponsor['image']!),
-                fit: BoxFit.cover,
-              ),
-            ),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: AppRadius.cardRadius,
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
           ),
-          const SizedBox(width: AppSpacing.md),
-          // Sponsor info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.15,
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: theme.colorScheme.primary,
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Text(
-                        'AD',
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        sponsor['title']!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption1Emphasized,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  sponsor['desc']!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Image.network(
+                sponsor['image']!,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  width: 48,
+                  height: 48,
+                  color: theme.colorScheme.primaryContainer,
+                  child: Icon(
+                    Icons.star_rounded,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          // Call to action
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(16),
-            onPressed: () {
-              AppPaywallSheet.show(context, reason: 'ad_free');
-            },
-            child: Text(
-              sponsor['action']!,
-              style: AppTypography.caption2Emphasized.copyWith(
-                color: theme.colorScheme.onPrimary,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'SPONSORED',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.primary,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          sponsor['title']!,
+                          style: AppTypography.caption1Emphasized,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sponsor['desc']!,
+                    style: AppTypography.caption2.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              onPressed: () {
+                AppPaywallSheet.show(context, reason: 'ad_free');
+              },
+              child: Text(
+                sponsor['action']!,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

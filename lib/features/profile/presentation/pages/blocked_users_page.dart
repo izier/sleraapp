@@ -11,6 +11,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../presentation/providers/social_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
+import '../../../../shared/widgets/media/user_avatar.dart';
 import 'settings_detail_pages.dart';
 
 class BlockedUsersPage extends ConsumerWidget {
@@ -172,19 +173,9 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
     final theme = Theme.of(context);
 
     return ListTile(
-      leading: CircleAvatar(
+      leading: UserAvatar(
+        url: widget.profile.avatarUrl,
         radius: 18,
-        backgroundColor: Colors.white10,
-        backgroundImage: widget.profile.avatarUrl != null
-            ? NetworkImage(widget.profile.avatarUrl!)
-            : null,
-        child: widget.profile.avatarUrl == null
-            ? const Icon(
-                CupertinoIcons.person_fill,
-                color: Colors.white54,
-                size: 18,
-              )
-            : null,
       ),
       title: Text(
         widget.profile.displayName,

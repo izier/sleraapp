@@ -1,0 +1,756 @@
+const {onRequest} = require("firebase-functions/v2/https");
+const crypto = require("crypto");
+const {
+  db,
+  FieldPath,
+  FieldValue,
+  Timestamp,
+  logger,
+  RECIPE_IMPORT_REGION,
+  VARIATION_REGION,
+  SOURCE_IMPORT_AUTHOR_ID,
+  SLERA_VARIATION_AUTHOR_ID,
+  safeString,
+  normalizedIdPart,
+  recipeSearchIndexFields,
+  safeNumber,
+  clampedInt,
+  safeHttpUrl,
+  cleanStringList,
+  cleanHttpUrlList,
+  cleanRecipeIngredients,
+  cleanRecipeSteps,
+  verifyRequestUser,
+} = require("./config");
+
+/**
+ * @param {*} raw Raw recipe payload from the client preview.
+ * @return {Object}
+ */
+function cleanParsedRecipeImport(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const sourceUrl = safeHttpUrl(source.sourceUrl) || null;
+
+  const ingredients = cleanRecipeIngredients(source.ingredients);
+  const steps = cleanRecipeSteps(source.steps);
+  if (ingredients.length === 0 || steps.length === 0) {
+    return {recipe: null, error: "recipe_content_missing"};
+  }
+
+  const title = safeString(source.title, 300);
+  if (!title) return {recipe: null, error: "title_missing"};
+
+  const imageUrls = cleanHttpUrlList(source.imageUrls, 30);
+  const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
+    (imageUrls.length > 0 ? imageUrls[0] : null);
+  const remainingImageUrls = mainImageUrl ?
+    imageUrls.filter((url) => url !== mainImageUrl) :
+    imageUrls;
+
+  const recipe = {
+    title,
+    description: safeString(source.description, 3000),
+    ingredients,
+    steps,
+    authorId: SOURCE_IMPORT_AUTHOR_ID,
+    createdAt: FieldValue.serverTimestamp(),
+    servings: clampedInt(source.servings, 1, 100, 1),
+    sourceType: "imported",
+    sourceUrl,
+    sourceAuthor: safeString(source.sourceAuthor, 300) || null,
+    originalLanguage: safeString(source.originalLanguage, 100) || "en",
+    tags: cleanStringList(source.tags, 30, 50).map((tag) => tag.toLowerCase()),
+    imageUrls: remainingImageUrls.slice(0, 29),
+    videoUrl: safeHttpUrl(source.videoUrl),
+    mainImageUrl,
+    thumbnailUrl: safeHttpUrl(source.thumbnailUrl),
+    notes: safeString(source.notes, 3000) || null,
+    portionSize: safeString(source.portionSize, 100) || null,
+    hardware: cleanStringList(source.hardware, 30, 80),
+    originRegion: safeString(source.originRegion, 200) || null,
+    translations: source.translations && typeof source.translations === "object" ?
+      source.translations :
+      {},
+    variations: {},
+    visibility: "public",
+  };
+
+  Object.assign(recipe, recipeSearchIndexFields(recipe));
+  return {recipe, error: null};
+}
+
+/**
+ * @param {*} value Raw generated estimates.
+ * @param {string} region Region from import request.
+ * @param {string} currency Currency from import request.
+ * @return {Array<Object>}
+ */
+function cleanGeneratedNationalEstimates(value, region, currency) {
+  if (!Array.isArray(value)) return [];
+  const cleanRegion = safeString(region, 80);
+  const cleanCurrency = safeString(currency, 10).toUpperCase();
+  if (!cleanRegion || !cleanCurrency) return [];
+
+  const result = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const ingredient = safeString(item.ingredient, 160);
+    const ingredientId = safeString(item.ingredientId, 160) ||
+      normalizedIdPart(ingredient);
+    const estimatedPrice = safeNumber(item.estimatedPrice || item.price, 0);
+    if (!ingredient || !ingredientId || estimatedPrice <= 0) continue;
+
+    const estimateRegion = safeString(item.region || cleanRegion, 80);
+    const estimateCurrency = safeString(
+        item.currency || cleanCurrency,
+        10,
+    ).toUpperCase();
+    if (estimateRegion !== cleanRegion || estimateCurrency !== cleanCurrency) {
+      continue;
+    }
+
+    const minPrice = safeNumber(item.minPrice, estimatedPrice);
+    const maxPrice = safeNumber(item.maxPrice, estimatedPrice);
+    result.push({
+      id: safeString(item.id, 400) ||
+        [
+          ingredientId,
+          normalizedIdPart(cleanRegion),
+          normalizedIdPart(cleanCurrency),
+          normalizedIdPart(item.quantity || 1),
+          normalizedIdPart(item.unit || "pcs"),
+        ].filter(Boolean).join("_"),
+      ingredientId,
+      ingredient,
+      region: cleanRegion,
+      currency: cleanCurrency,
+      quantity: Math.max(safeNumber(item.quantity, 1), 0.000001),
+      unit: safeString(item.unit, 80) || "pcs",
+      estimatedPrice,
+      minPrice: Math.min(minPrice, estimatedPrice),
+      maxPrice: Math.max(maxPrice, estimatedPrice),
+      confidence: Math.min(Math.max(safeNumber(item.confidence, 0.45), 0), 1),
+    });
+    if (result.length >= 120) break;
+  }
+  return result;
+}
+
+/**
+ * @param {*} value Raw generated estimates.
+ * @param {string} fallbackRegion Fallback region from import request.
+ * @param {string} fallbackCurrency Fallback currency from import request.
+ * @return {Array<Object>}
+ */
+function cleanGeneratedNationalEstimatesForImport(
+    value,
+    fallbackRegion,
+    fallbackCurrency,
+) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const cleanFallbackRegion = safeString(fallbackRegion, 80);
+  const cleanFallbackCurrency = safeString(
+      fallbackCurrency,
+      10,
+  ).toUpperCase();
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const region = safeString(item.region || cleanFallbackRegion, 80);
+    const currency = safeString(
+        item.currency || cleanFallbackCurrency,
+        10,
+    ).toUpperCase();
+    if (!region || !currency) continue;
+    const cleaned = cleanGeneratedNationalEstimates([item], region, currency);
+    if (cleaned.length === 0) continue;
+    result.push(cleaned[0]);
+    if (result.length >= 240) break;
+  }
+
+  return result;
+}
+
+/**
+ * @param {Array<Object>} estimates Generated estimates.
+ * @return {Array<{region: string, currency: string, estimates: Array<Object>}>}
+ */
+function generatedEstimateGroups(estimates) {
+  const groups = new Map();
+  for (const estimate of estimates) {
+    const region = safeString(estimate.region, 80);
+    const currency = safeString(estimate.currency, 10).toUpperCase();
+    if (!region || !currency) continue;
+    const key = `${region}\u0000${currency}`;
+    if (!groups.has(key)) {
+      groups.set(key, {region, currency, estimates: []});
+    }
+    groups.get(key).estimates.push(estimate);
+  }
+  return Array.from(groups.values());
+}
+
+/**
+ * @param {Object} recipe Cleaned recipe.
+ * @return {string}
+ */
+function recipeIngredientRevision(recipe) {
+  const payload = Array.isArray(recipe.ingredients) ?
+    recipe.ingredients.map((ingredient) => ({
+      id: safeString(ingredient.id, 120),
+      ingredientId: safeString(ingredient.ingredientId, 160) || null,
+      name: safeString(ingredient.name, 160).toLowerCase(),
+      quantity: safeNumber(ingredient.quantity, 0),
+      unit: safeString(ingredient.unit, 40).toLowerCase(),
+    })) :
+    [];
+  return crypto
+      .createHash("sha256")
+      .update(JSON.stringify(payload))
+      .digest("hex");
+}
+
+/**
+ * @param {string} recipeId Recipe id.
+ * @param {string} region Region.
+ * @param {string} currency Currency.
+ * @param {number} servings Servings.
+ * @param {string} ingredientRevision Revision hash.
+ * @return {string}
+ */
+function recipeCostSidecarId(
+    recipeId,
+    region,
+    currency,
+    servings,
+    ingredientRevision,
+) {
+  return [
+    normalizedIdPart(recipeId),
+    normalizedIdPart(region),
+    normalizedIdPart(currency),
+    String(servings),
+    ingredientRevision,
+  ].filter(Boolean).join("_");
+}
+
+/**
+ * @param {Object} ingredient Recipe ingredient.
+ * @param {Map<string, Object>} estimateMap Estimates by identity.
+ * @return {Object|null}
+ */
+function matchedGeneratedEstimate(ingredient, estimateMap) {
+  const ingredientId = safeString(ingredient.ingredientId, 160).toLowerCase();
+  if (ingredientId && estimateMap.has(ingredientId)) {
+    return estimateMap.get(ingredientId);
+  }
+  const name = normalizedIdPart(ingredient.name);
+  if (name && estimateMap.has(name)) return estimateMap.get(name);
+
+  for (const [key, estimate] of estimateMap.entries()) {
+    if (!name || !key) continue;
+    if (name === key || name.includes(key) || key.includes(name)) {
+      return estimate;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {Object} params Build params.
+ * @return {Object|null}
+ */
+function buildGeneratedRecipeCostSidecar(params) {
+  const recipe = params.recipe;
+  const recipeId = safeString(params.recipeId, 160);
+  const region = safeString(params.region, 80);
+  const currency = safeString(params.currency, 10).toUpperCase();
+  const estimates = params.estimates || [];
+  if (!recipeId || !region || !currency || estimates.length === 0) return null;
+
+  const estimateMap = new Map();
+  for (const estimate of estimates) {
+    estimateMap.set(safeString(estimate.id, 400).toLowerCase(), estimate);
+    estimateMap.set(safeString(estimate.ingredientId, 160).toLowerCase(),
+        estimate);
+    estimateMap.set(normalizedIdPart(estimate.ingredient), estimate);
+  }
+
+  const ingredientCosts = [];
+  for (const ingredient of recipe.ingredients || []) {
+    const estimate = matchedGeneratedEstimate(ingredient, estimateMap);
+    if (!estimate) continue;
+    ingredientCosts.push({
+      ingredientRowId: safeString(ingredient.id, 120),
+      ingredientId: safeString(estimate.ingredientId, 160),
+      ingredient: safeString(ingredient.name, 160),
+      quantity: Math.max(safeNumber(ingredient.quantity, 1), 0.000001),
+      unit: safeString(ingredient.unit, 80) || "pcs",
+      estimatedPrice: estimate.estimatedPrice,
+      minPrice: estimate.minPrice,
+      maxPrice: estimate.maxPrice,
+      currency: estimate.currency,
+      source: "generated_national",
+      confidence: estimate.confidence,
+      sourceId: estimate.id,
+    });
+    if (ingredientCosts.length >= 120) break;
+  }
+  if (ingredientCosts.length === 0) return null;
+
+  const totalCost = ingredientCosts.reduce(
+      (total, item) => total + item.estimatedPrice,
+      0,
+  );
+  const totalMin = ingredientCosts.reduce(
+      (total, item) => total + item.minPrice,
+      0,
+  );
+  const totalMax = ingredientCosts.reduce(
+      (total, item) => total + item.maxPrice,
+      0,
+  );
+  const servings = Math.max(clampedInt(recipe.servings, 1, 1000, 1), 1);
+  const ingredientRevision = recipeIngredientRevision(recipe);
+  const id = recipeCostSidecarId(
+      recipeId,
+      region,
+      currency,
+      servings,
+      ingredientRevision,
+  );
+  const now = new Date();
+  const expires = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+  return {
+    id,
+    userId: "parser_import",
+    recipeId,
+    region,
+    currency,
+    servings,
+    ingredientRevision,
+    totalCost,
+    totalMin,
+    totalMax,
+    pricePerServing: totalCost / servings,
+    priceCount: ingredientCosts.length,
+    sources: ["generated_national"],
+    ingredientCosts,
+    generatedAt: Timestamp.fromDate(now),
+    updatedAt: Timestamp.fromDate(now),
+    expiresAt: Timestamp.fromDate(expires),
+    sourceJobId: safeString(params.sourceJobId, 160) || null,
+    sourceUrl: safeHttpUrl(recipe.sourceUrl),
+    schemaVersion: 1,
+  };
+}
+
+/**
+ * @param {Object} params Persist params.
+ * @return {Promise<void>}
+ */
+async function writeGeneratedRecipeCostSidecar(params) {
+  const sidecar = buildGeneratedRecipeCostSidecar(params);
+  if (!sidecar) return;
+  await db
+      .collection("recipe_generated_price_sidecars")
+      .doc(sidecar.id)
+      .set(sidecar, {merge: true});
+}
+
+/**
+ * @param {Object} params Persist params with multi-region estimates.
+ * @return {Promise<void>}
+ */
+async function writeGeneratedRecipeCostSidecars(params) {
+  const groups = generatedEstimateGroups(params.estimates || []);
+  for (const group of groups) {
+    await writeGeneratedRecipeCostSidecar({
+      ...params,
+      region: group.region,
+      currency: group.currency,
+      estimates: group.estimates,
+    });
+  }
+}
+
+const RELATIONSHIP_GRADES = new Set([
+  "template_variation",
+  "custom_variation",
+  "major_adaptation",
+  "new_recipe_candidate",
+]);
+
+/**
+ * @param {*} value Raw relationship grade.
+ * @param {string} variationKind Sanitized requested variation kind.
+ * @return {string}
+ */
+function normalizedRelationshipGrade(value, variationKind) {
+  const normalized = safeString(value, 80)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+  if (RELATIONSHIP_GRADES.has(normalized)) return normalized;
+  return variationKind === "template" ?
+    "template_variation" :
+    "custom_variation";
+}
+
+/**
+ * @param {string} grade Normalized relationship grade.
+ * @return {string}
+ */
+function defaultRelationshipReason(grade) {
+  if (grade === "new_recipe_candidate") {
+    return "The generated result is better treated as an inspired recipe.";
+  }
+  if (grade === "major_adaptation") {
+    return "The generated result changes a major part of the recipe.";
+  }
+  return "The generated result remains connected to the parent recipe.";
+}
+
+/**
+ * @param {*} raw Raw variation payload from the client AI preview.
+ * @param {Object} parent Parent public recipe document data.
+ * @param {Object} meta Sanitized variation metadata.
+ * @return {Object}
+ */
+function cleanPublicVariationRecipe(raw, parent, meta) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const relationshipGrade = normalizedRelationshipGrade(
+      source.relationshipGrade,
+      meta.variationKind,
+  );
+  const relationshipReason = safeString(source.relationshipReason, 500) ||
+    defaultRelationshipReason(relationshipGrade);
+  const inspiredRecipe = relationshipGrade === "new_recipe_candidate";
+
+  const ingredients = cleanRecipeIngredients(source.ingredients);
+  const steps = cleanRecipeSteps(source.steps);
+  if (ingredients.length === 0 || steps.length === 0) {
+    return {recipe: null, error: "recipe_content_missing"};
+  }
+
+  const title = safeString(source.title, 300);
+  if (!title) return {recipe: null, error: "title_missing"};
+
+  const sourceImageUrls = cleanHttpUrlList(source.imageUrls, 30);
+  const parentImageUrls = cleanHttpUrlList(parent.imageUrls, 30);
+  const imageUrls = sourceImageUrls.length > 0 ? sourceImageUrls : parentImageUrls;
+  const mainImageUrl = safeHttpUrl(source.mainImageUrl) ||
+    safeHttpUrl(parent.mainImageUrl) ||
+    (imageUrls.length > 0 ? imageUrls[0] : null);
+  const remainingImageUrls = mainImageUrl ?
+    imageUrls.filter((url) => url !== mainImageUrl) :
+    imageUrls;
+
+  const recipe = {
+    title,
+    description: safeString(source.description, 3000) ||
+      safeString(parent.description, 3000),
+    ingredients,
+    steps,
+    authorId: SLERA_VARIATION_AUTHOR_ID,
+    createdAt: FieldValue.serverTimestamp(),
+    servings: clampedInt(source.servings, 1, 100, parent.servings || 1),
+    sourceType: inspiredRecipe ? "manual" : "variation",
+    sourceUrl: safeHttpUrl(source.sourceUrl) || safeHttpUrl(parent.sourceUrl),
+    sourceAuthor: "SLERA",
+    originalLanguage: safeString(
+        source.originalLanguage || parent.originalLanguage || "en",
+        100,
+    ),
+    tags: cleanStringList(source.tags, 30, 50).map((tag) => tag.toLowerCase()),
+    imageUrls: remainingImageUrls.slice(0, 29),
+    videoUrl: safeHttpUrl(source.videoUrl) || safeHttpUrl(parent.videoUrl),
+    mainImageUrl,
+    thumbnailUrl: safeHttpUrl(source.thumbnailUrl) ||
+      safeHttpUrl(parent.thumbnailUrl),
+    notes: safeString(source.notes, 3000) || null,
+    portionSize: safeString(source.portionSize, 100) ||
+      safeString(parent.portionSize, 100) ||
+      null,
+    hardware: cleanStringList(source.hardware, 30, 80),
+    originRegion: safeString(source.originRegion || parent.originRegion, 200) ||
+      null,
+    translations: {},
+    variations: {},
+    visibility: "public",
+    parentRecipeId: inspiredRecipe ? null : meta.parentRecipeId,
+    variationKind: inspiredRecipe ? null : meta.variationKind,
+    goalKey: inspiredRecipe ? null : meta.goalKey,
+    generatedGoalSummary: meta.goal,
+    relationshipGrade,
+    relationshipReason,
+    inspiredByRecipeId: inspiredRecipe ? meta.parentRecipeId : null,
+    inspiredByVariationRequest: inspiredRecipe ? meta.goal : null,
+  };
+
+  Object.assign(recipe, recipeSearchIndexFields(recipe));
+  return {recipe, error: null};
+}
+
+/**
+ * @param {string} parentRecipeId Parent recipe id.
+ * @param {string} goalKey Sanitized goal key.
+ * @return {string}
+ */
+function templateVariationDocId(parentRecipeId, goalKey) {
+  return `${normalizedIdPart(parentRecipeId)}_var_${normalizedIdPart(goalKey)}`;
+}
+
+const importparsedrecipe = onRequest(
+    {
+      cors: true,
+      region: RECIPE_IMPORT_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const body = req.body || {};
+      const payload = body.recipe || body;
+      const cleaned = cleanParsedRecipeImport(payload);
+      if (cleaned.error || !cleaned.recipe) {
+        return res.status(400).json({error: cleaned.error || "invalid_recipe"});
+      }
+      const priceRegion = safeString(body.priceRegion, 80);
+      const priceCurrency = safeString(body.priceCurrency, 10).toUpperCase();
+      const sourceJobId = safeString(body.sourceJobId, 160);
+      const generatedEstimates = cleanGeneratedNationalEstimatesForImport(
+          body.nationalPriceEstimates,
+          priceRegion,
+          priceCurrency,
+      );
+
+      try {
+        let existing = {empty: true};
+        if (cleaned.recipe.sourceUrl) {
+          existing = await db
+              .collection("recipes")
+              .where("sourceUrl", "==", cleaned.recipe.sourceUrl)
+              .where("visibility", "==", "public")
+              .limit(1)
+              .get();
+        }
+        if (!existing.empty) {
+          const existingDoc = existing.docs[0];
+          await writeGeneratedRecipeCostSidecars({
+            recipeId: existingDoc.id,
+            recipe: existingDoc.data() || cleaned.recipe,
+            estimates: generatedEstimates,
+            sourceJobId,
+          });
+          return res.status(200).json({recipeId: existingDoc.id});
+        }
+
+        const doc = db.collection("recipes").doc();
+        await doc.set({
+          id: doc.id,
+          ...cleaned.recipe,
+        });
+        await writeGeneratedRecipeCostSidecars({
+          recipeId: doc.id,
+          recipe: {id: doc.id, ...cleaned.recipe},
+          estimates: generatedEstimates,
+          sourceJobId,
+        });
+
+        return res.status(200).json({recipeId: doc.id});
+      } catch (error) {
+        logger.error("Parsed recipe import failed", {
+          message: error.message,
+          userId: decoded.uid,
+          sourceUrl: cleaned.recipe.sourceUrl,
+        });
+        return res.status(500).json({error: "internal"});
+      }
+    },
+);
+
+const publishpublicvariation = onRequest(
+    {
+      cors: true,
+      region: VARIATION_REGION,
+      enforceAppCheck: true,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const body = req.body || {};
+      const parentRecipeId = safeString(body.parentRecipeId, 160);
+      const requestedKind = safeString(body.variationKind, 40).toLowerCase();
+      const variationKind = requestedKind === "template" ?
+        "template" :
+        "custom";
+      const goal = safeString(body.goal, 300);
+      const goalKey = normalizedIdPart(body.goalKey || goal || "custom");
+      if (!parentRecipeId || !goal || !goalKey) {
+        return res.status(400).json({error: "invalid_variation_request"});
+      }
+
+      try {
+        const parentRef = db.collection("recipes").doc(parentRecipeId);
+        const parentDoc = await parentRef.get();
+        const parent = parentDoc.data() || {};
+        if (!parentDoc.exists || parent.visibility !== "public") {
+          return res.status(404).json({error: "parent_not_found"});
+        }
+        if (parent.sourceType === "variation") {
+          return res.status(400).json({error: "nested_variation"});
+        }
+
+        const cleaned = cleanPublicVariationRecipe(body.recipe, parent, {
+          parentRecipeId,
+          variationKind,
+          goalKey,
+          goal,
+        });
+        if (cleaned.error || !cleaned.recipe) {
+          return res.status(400).json({
+            error: cleaned.error || "invalid_variation",
+          });
+        }
+
+        const recipes = db.collection("recipes");
+        const publishedAs = cleaned.recipe.sourceType === "manual" ?
+          "inspired_recipe" :
+          "variation";
+        const usesTemplateSlot = publishedAs === "variation" &&
+          variationKind === "template";
+        const docRef = usesTemplateSlot ?
+          recipes.doc(templateVariationDocId(parentRecipeId, goalKey)) :
+          recipes.doc();
+
+        const result = await db.runTransaction(async (transaction) => {
+          const existingDoc = await transaction.get(docRef);
+          if (existingDoc.exists) {
+            const existing = existingDoc.data() || {};
+            return {
+              recipeId: docRef.id,
+              reusedExisting: true,
+              publishedAs: "variation",
+              relationshipGrade: existing.relationshipGrade ||
+                cleaned.recipe.relationshipGrade,
+            };
+          }
+
+          transaction.set(docRef, {
+            id: docRef.id,
+            ...cleaned.recipe,
+          });
+          transaction.set(
+              db.collection("recipe_variation_audits").doc(docRef.id),
+              {
+                recipeId: docRef.id,
+                parentRecipeId,
+                requesterUserId: decoded.uid,
+                variationKind,
+                goalKey,
+                goal,
+                publishedAs,
+                relationshipGrade: cleaned.recipe.relationshipGrade,
+                relationshipReason: cleaned.recipe.relationshipReason,
+                createdAt: FieldValue.serverTimestamp(),
+              },
+              {merge: false},
+          );
+          return {
+            recipeId: docRef.id,
+            reusedExisting: false,
+            publishedAs,
+            relationshipGrade: cleaned.recipe.relationshipGrade,
+          };
+        });
+
+        return res.status(200).json(result);
+      } catch (error) {
+        logger.error("Public variation publish failed", {
+          message: error.message,
+          userId: decoded.uid,
+          parentRecipeId,
+          goalKey,
+        });
+        return res.status(500).json({error: "internal"});
+      }
+    },
+);
+
+const backfillrecipesearchindex = onRequest(async (req, res) => {
+  try {
+    const decoded = await verifyRequestUser(req);
+    if (!decoded) {
+      return res.status(401).json({updated: 0, reason: "unauthenticated"});
+    }
+
+    if (decoded.admin !== true) {
+      return res.status(403).json({updated: 0, reason: "forbidden"});
+    }
+
+    const limit = Math.min(
+        Math.max(Number(req.query.limit || 200), 1),
+        400,
+    );
+    const after = safeString(req.query.after, 200);
+    let query = db
+        .collection("recipes")
+        .orderBy(FieldPath.documentId())
+        .limit(limit);
+
+    if (after) {
+      query = query.startAfter(after);
+    }
+
+    const snapshot = await query.get();
+    if (snapshot.empty) {
+      return res.status(200).json({updated: 0, done: true});
+    }
+
+    const batch = db.batch();
+    let updated = 0;
+    let nextAfter = "";
+
+    snapshot.docs.forEach((doc) => {
+      const data = doc.data() || {};
+      batch.set(doc.ref, recipeSearchIndexFields(data), {merge: true});
+      updated++;
+      nextAfter = doc.id;
+    });
+
+    await batch.commit();
+    return res.status(200).json({
+      updated,
+      done: snapshot.size < limit,
+      nextAfter,
+    });
+  } catch (error) {
+    logger.error("Recipe search index backfill failed", {
+      message: error.message,
+    });
+    return res.status(500).json({updated: 0, reason: "internal"});
+  }
+});
+
+module.exports = {
+  importparsedrecipe,
+  publishpublicvariation,
+  backfillrecipesearchindex,
+};

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 
@@ -28,7 +27,7 @@ void main() {
     });
 
     test('ChatRoom supports group attributes and typing status', () {
-      final room = ChatRoom(
+      const room = ChatRoom(
         id: 'group-1',
         participantIds: ['user-1', 'user-2', 'user-3'],
         participantNames: {

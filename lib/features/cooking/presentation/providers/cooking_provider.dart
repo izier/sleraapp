@@ -1270,6 +1270,21 @@ class CookingNotifier extends StateNotifier<CookingState> {
     );
     unawaited(_cancelTimerAlarm(recipeId, timerId));
     unawaited(_persist(recipeId));
+    _syncOngoingNotification();
+  }
+
+  void addTimeToTimer(String recipeId, String timerId, int secondsToAdd) {
+    final session = state.sessions[recipeId];
+    if (session == null) return;
+
+    final timer = session.timers.firstWhere(
+      (t) => t.id == timerId,
+      orElse: () => const StepTimer(id: '', duration: 0, remaining: 0),
+    );
+    if (timer.id.isEmpty) return;
+
+    final currentRemaining = timer.currentRemaining;
+    setTimer(recipeId, timerId, currentRemaining + secondsToAdd);
   }
 
   void pauseAllTimers(String recipeId) {
@@ -1507,7 +1522,56 @@ class CookingNotifier extends StateNotifier<CookingState> {
       for (final recipeId in triggeredRecipeIds) {
         unawaited(_persist(recipeId));
       }
+      _syncOngoingNotification();
     }
+  }
+
+  void _syncOngoingNotification() {
+    if (state.sessions.isEmpty) {
+      unawaited(
+        ref
+            .read(notificationServiceProvider)
+            .cancelOngoingCookingNotification(),
+      );
+      return;
+    }
+
+    final session = state.activeSession ?? state.sessions.values.first;
+    final recipe = session.recipe;
+    final stepIndex = session.currentStepIndex;
+    final totalSteps = recipe.steps.length;
+    final currentInstruction = stepIndex < totalSteps
+        ? recipe.steps[stepIndex].instruction
+        : 'Cooking in progress';
+
+    final activeTimer = session.timers.cast<StepTimer?>().firstWhere(
+      (t) => t?.isRunning == true,
+      orElse: () => null,
+    );
+    final displayTimer =
+        activeTimer ??
+        (session.timers.isNotEmpty ? session.timers.first : null);
+
+    String? timerText;
+    if (displayTimer != null) {
+      final remaining = displayTimer.currentRemaining;
+      final m = (remaining ~/ 60).toString().padLeft(2, '0');
+      final s = (remaining % 60).toString().padLeft(2, '0');
+      timerText = '$m:$s';
+    }
+
+    unawaited(
+      ref
+          .read(notificationServiceProvider)
+          .showOngoingCookingNotification(
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+            stepIndex: stepIndex,
+            totalSteps: totalSteps,
+            stepInstruction: currentInstruction,
+            timerText: timerText,
+          ),
+    );
   }
 
   void dismissAlarm(String recipeId) {
@@ -1523,11 +1587,13 @@ class CookingNotifier extends StateNotifier<CookingState> {
       sessions: {...state.sessions, recipeId: nextSession},
     );
     unawaited(_persist(recipeId));
+    _syncOngoingNotification();
   }
 
   void setActiveSession(String recipeId) {
     if (state.sessions.containsKey(recipeId)) {
       state = state.copyWith(activeRecipeId: recipeId);
+      _syncOngoingNotification();
     }
   }
 
@@ -1548,6 +1614,8 @@ final cookingProvider = StateNotifierProvider<CookingNotifier, CookingState>((
 final cookingPipOffsetProvider = StateProvider<Offset?>((ref) => null);
 
 final cookingPipVisibleProvider = StateProvider<bool>((ref) => true);
+
+final cookingPipExpandedProvider = StateProvider<bool>((ref) => false);
 
 final isCookingPageActiveProvider = StateProvider<bool>((ref) => false);
 
