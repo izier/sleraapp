@@ -263,6 +263,47 @@ const onReplyLikeDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{comme
   });
 });
 
+// VIDEO REPORTS MODERATION TRIGGER
+const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async (event) => {
+  if (!event.data) return;
+  const reportData = event.data.data() || {};
+  const postId = safeString(reportData.postId, 180);
+  if (!postId) return;
+
+  const reportsSnapshot = await db
+      .collection("video_reports")
+      .where("postId", "==", postId)
+      .get();
+
+  const reportCount = reportsSnapshot.size;
+
+  // Audit log entry
+  await db.collection("audit_logs").add({
+    action: "video_report_created",
+    reportId: event.params.reportId,
+    postId: postId,
+    reporterUserId: reportData.reporterUserId || "anonymous",
+    totalReportsForPost: reportCount,
+    timestamp: FieldValue.serverTimestamp(),
+  });
+
+  // Auto-flag post if report count threshold reached (>= 3 reports)
+  if (reportCount >= 3) {
+    await db.collection("video_posts").doc(postId).update({
+      status: "flagged_moderation",
+      flaggedAt: FieldValue.serverTimestamp(),
+      flagReason: "exceeded_user_report_threshold",
+    });
+
+    await db.collection("audit_logs").add({
+      action: "video_post_auto_flagged",
+      postId: postId,
+      totalReports: reportCount,
+      timestamp: FieldValue.serverTimestamp(),
+    });
+  }
+});
+
 module.exports = {
   onRecipeRatingWritten,
   onRecipeLikeCreated,
@@ -279,4 +320,5 @@ module.exports = {
   onCommentLikeDeleted,
   onReplyLikeCreated,
   onReplyLikeDeleted,
+  onVideoReportCreated,
 };

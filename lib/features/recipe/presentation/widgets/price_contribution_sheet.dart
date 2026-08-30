@@ -7,6 +7,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -79,19 +80,17 @@ class _PriceContributionSheetState
             children: [
               Expanded(
                 flex: 2,
-                child: TextField(
+                child: AppTextField(
                   controller: _priceController,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: t.priceContributionPriceLabel(currency),
-                    hintText: t.priceContributionPriceHint,
-                    prefixText: currency == 'IDR'
-                        ? 'Rp '
-                        : (currency == 'USD' ? '\$ ' : '$currency '),
-                  ),
+                  labelText: t.priceContributionPriceLabel(currency),
+                  hintText: t.priceContributionPriceHint,
+                  prefixText: currency == 'IDR'
+                      ? 'Rp '
+                      : (currency == 'USD' ? '\$ ' : '$currency '),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -118,12 +117,10 @@ class _PriceContributionSheetState
         const SizedBox(height: AppSpacing.md),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: TextField(
+          child: AppTextField(
             controller: _storeController,
-            decoration: InputDecoration(
-              labelText: t.priceContributionStoreLabel,
-              hintText: t.priceContributionStoreHint,
-            ),
+            labelText: t.priceContributionStoreLabel,
+            hintText: t.priceContributionStoreHint,
           ),
         ),
         const SizedBox(height: AppSpacing.md),

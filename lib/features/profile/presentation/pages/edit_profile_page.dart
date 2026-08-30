@@ -15,6 +15,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -195,13 +196,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  TextField(
+                  AppTextField(
                     controller: _displayNameController,
                     textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(labelText: t.displayName),
+                    labelText: t.displayName,
                   ),
                   const SizedBox(height: AppSpacing.base),
-                  TextField(
+                  AppTextField(
                     controller: _usernameController,
                     textInputAction: TextInputAction.done,
                     autocorrect: false,
@@ -210,35 +211,27 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                         setState(() => _usernameError = null);
                       }
                     },
-                    decoration: InputDecoration(
-                      labelText: t.username,
-                      errorText: _usernameError,
-                    ),
+                    labelText: t.username,
+                    errorText: _usernameError,
                   ),
                   const SizedBox(height: AppSpacing.base),
-                  TextField(
+                  AppTextField(
                     controller: _bioController,
                     maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: t.bio,
-                      hintText: t.tellUsAboutYourself,
-                    ),
+                    labelText: t.bio,
+                    hintText: t.tellUsAboutYourself,
                   ),
                   const SizedBox(height: AppSpacing.base),
-                  TextField(
+                  AppTextField(
                     controller: _locationController,
-                    decoration: InputDecoration(
-                      labelText: t.location,
-                      prefixIcon: const Icon(CupertinoIcons.location),
-                    ),
+                    labelText: t.location,
+                    prefixIcon: CupertinoIcons.location,
                   ),
                   const SizedBox(height: AppSpacing.base),
-                  TextField(
+                  AppTextField(
                     controller: _websiteController,
-                    decoration: InputDecoration(
-                      labelText: t.website,
-                      prefixIcon: const Icon(CupertinoIcons.link),
-                    ),
+                    labelText: t.website,
+                    prefixIcon: CupertinoIcons.link,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
@@ -246,25 +239,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(
+                  AppTextField(
                     controller: _instagramController,
-                    decoration: const InputDecoration(
-                      labelText: 'Instagram',
-                      prefixText: '@',
-                    ),
+                    labelText: 'Instagram',
+                    prefixText: '@',
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  TextField(
+                  AppTextField(
                     controller: _tiktokController,
-                    decoration: const InputDecoration(
-                      labelText: 'TikTok',
-                      prefixText: '@',
-                    ),
+                    labelText: 'TikTok',
+                    prefixText: '@',
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  TextField(
+                  AppTextField(
                     controller: _youtubeController,
-                    decoration: const InputDecoration(labelText: 'YouTube'),
+                    labelText: 'YouTube',
                   ),
                   const SizedBox(height: AppSpacing.huge),
                   OutlinedButton(

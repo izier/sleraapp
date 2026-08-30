@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../providers/social_actions_provider.dart';
@@ -83,14 +84,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
         ),
         if (_selectedReason == 'Other') ...[
           const SizedBox(height: AppSpacing.sm),
-          TextField(
+          AppTextField(
             controller: _detailsController,
             maxLines: 3,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              hintText: t.reportDetailsHint,
-              border: const OutlineInputBorder(),
-            ),
+            hintText: t.reportDetailsHint,
           ),
         ],
         const SizedBox(height: AppSpacing.xl),

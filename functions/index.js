@@ -9,8 +9,10 @@ const {
   importparsedrecipe,
   publishpublicvariation,
   backfillrecipesearchindex,
+  claimcreatorrecipe,
 } = require("./src/recipes");
-const {onFollowCreated, onChatMessageCreated} = require("./src/social");
+
+const {rendersharecard, onFollowCreated, onChatMessageCreated} = require("./src/social");
 const {
   onProductMappingContributionCreated,
   onIngredientPriceContributionCreated,
@@ -31,6 +33,7 @@ const {
   onCommentLikeDeleted,
   onReplyLikeCreated,
   onReplyLikeDeleted,
+  onVideoReportCreated,
 } = require("./src/social_triggers");
 
 module.exports = {
@@ -44,8 +47,12 @@ module.exports = {
   importparsedrecipe,
   publishpublicvariation,
   backfillrecipesearchindex,
+  claimcreatorrecipe,
+
+  rendersharecard,
   onFollowCreated,
   onChatMessageCreated,
+
   onProductMappingContributionCreated,
   onIngredientPriceContributionCreated,
   onRecipeRatingWritten,
@@ -63,4 +70,5 @@ module.exports = {
   onCommentLikeDeleted,
   onReplyLikeCreated,
   onReplyLikeDeleted,
+  onVideoReportCreated,
 };

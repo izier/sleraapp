@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -42,7 +43,6 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(userRecipesProvider(widget.userId));
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     return recipesAsync.when(
       data: (recipes) {
@@ -77,17 +77,10 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
                       ),
                       0,
                     ),
-                    child: SearchBar(
+                    child: AppSearchBar(
                       controller: _searchController,
                       hintText: t.searchForRecipe,
-                      leading: const Icon(CupertinoIcons.search, size: 18),
                       onChanged: (v) => setState(() => _query = v),
-                      elevation: const WidgetStatePropertyAll(0),
-                      backgroundColor: WidgetStatePropertyAll(
-                        theme.colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
                     ),
                   ),
                 ),

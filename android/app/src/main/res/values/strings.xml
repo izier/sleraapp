@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Slera</string>
+    <string name="widget_shopping_name">Shopping List</string>
+    <string name="widget_shopping_desc">Quickly view and manage shopping items.</string>
+    <string name="widget_pantry_name">Pantry Freshness</string>
+    <string name="widget_pantry_desc">Track pantry items and expiry alerts at a glance.</string>
+    <string name="widget_meal_plan_name">Today\'s Meal Plan</string>
+    <string name="widget_meal_plan_desc">View today\'s scheduled meals and start cooking instantly.</string>
+    <string name="widget_quick_actions_name">Quick Actions</string>
+    <string name="widget_quick_actions_desc">Fast shortcuts to Scan, Shopping, Pantry, and AI Chef.</string>
+</resources>

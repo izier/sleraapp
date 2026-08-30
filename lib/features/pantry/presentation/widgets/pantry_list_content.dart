@@ -15,6 +15,7 @@ import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
@@ -33,6 +34,7 @@ import '../../../../shared/widgets/list_items/probabilistic_pantry_tile.dart';
 import '../providers/pantry_providers.dart';
 import '../providers/pantry_selection_provider.dart';
 import 'pantry_chef_sheet.dart';
+import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
 /// Pantry list UI (smart add, sections, tiles). Use inside a [TabBarView], full
 /// [Scaffold], or nested scroll view — set [topSpacerHeight] and [showInlineActions] accordingly.
@@ -180,6 +182,21 @@ class PantryListContent extends ConsumerStatefulWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
+              leading: const Icon(CupertinoIcons.paperplane_fill, color: Colors.blue),
+              title: const Text('Send to Chat', style: AppTypography.labelMedium),
+              onTap: () {
+                Navigator.pop(menuContext);
+                ShareToChatSheet.show(
+                  context,
+                  content: ShareablePantryItemContent(
+                    name: item.name,
+                    amount: item.amount,
+                    unit: item.unit,
+                  ),
+                );
+              },
+            ),
+            ListTile(
               leading: const Icon(CupertinoIcons.pencil),
               title: Text(t.edit, style: AppTypography.labelMedium),
               onTap: () {
@@ -254,6 +271,7 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
+    final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
 
     final updated = line.copyWith(
       displayName: data.name.toLowerCase(),
@@ -267,6 +285,8 @@ class PantryListContent extends ConsumerStatefulWidget {
       storageType: data.storageType,
       shelfLifeDays: data.shelfLifeDays,
       locationLabel: data.locationLabel,
+      lastModifiedByUserId: user.id,
+      lastModifiedByName: userName,
       lastUpdatedAt: DateTime.now(),
     );
 
@@ -459,30 +479,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             Row(
               children: [
                 Expanded(
-                  child: SearchBar(
+                  child: AppSearchBar(
                     controller: _searchController,
                     hintText: t.searchTitle,
-                    leading: Icon(
-                      CupertinoIcons.search,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    elevation: const WidgetStatePropertyAll(0),
                     onChanged: (value) => setState(() => _searchQuery = value),
-                    trailing: [
-                      if (_searchQuery.isNotEmpty)
-                        IconButton(
-                          icon: Icon(
-                            CupertinoIcons.xmark_circle_fill,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        ),
-                    ],
+                    onClear: () => setState(() => _searchQuery = ''),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -690,6 +691,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       languageCode,
                     ),
                     confidence: item.confidence01,
+                    attributionLabel: _attributionForLine(line),
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
                     isStaple: isStaple,
@@ -744,6 +746,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       languageCode,
                     ),
                     confidence: item.confidence01,
+                    attributionLabel: _attributionForLine(line),
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
                     isStaple: isStaple,
@@ -795,6 +798,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       languageCode,
                     ),
                     confidence: item.confidence01,
+                    attributionLabel: _attributionForLine(line),
                     isSelected: selectedIds.contains(item.id),
                     selectionMode: isSelectionMode,
                     isStaple: isStaple,
@@ -834,6 +838,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                           languageCode,
                         ),
                         confidence: item.confidence01,
+                        attributionLabel: _attributionForLine(line),
                         isSelected: selectedIds.contains(item.id),
                         selectionMode: isSelectionMode,
                         isStaple: isStaple,
@@ -893,6 +898,17 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         ],
       ),
     );
+  }
+
+  String? _attributionForLine(PantryLine line) {
+    if (line.lastModifiedByName != null &&
+        line.lastModifiedByName!.isNotEmpty) {
+      return 'Updated by ${line.lastModifiedByName}';
+    }
+    if (line.addedByName != null && line.addedByName!.isNotEmpty) {
+      return 'Added by ${line.addedByName}';
+    }
+    return null;
   }
 
   Future<void> _addInline(String text, AppLocalizations t) async {

@@ -11,6 +11,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -21,6 +22,7 @@ import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/create_group_sheet.dart';
+import '../../domain/entities/chat_message.dart';
 
 bool chatUsesBoundedListForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -52,15 +54,17 @@ class ChatPage extends ConsumerWidget {
             actions: [
               IconButton(
                 icon: const Icon(CupertinoIcons.person_3),
-                tooltip: 'New Group',
+                tooltip: t.chatNewGroup,
                 onPressed: () => CreateGroupSheet.show(context),
               ),
               IconButton(
                 icon: const Icon(CupertinoIcons.search),
+                tooltip: t.chatSearchMessages,
                 onPressed: () => _showChatSearch(context),
               ),
               IconButton(
                 icon: const Icon(CupertinoIcons.square_pencil),
+                tooltip: t.newMessage,
                 onPressed: () => _showUserSearch(context, ref),
               ),
             ],
@@ -92,9 +96,9 @@ class ChatPage extends ConsumerWidget {
                               orElse: () => '',
                             );
                         final displayTitle = isGroup
-                            ? (room.groupName ?? 'Group Chat')
+                            ? (room.groupName ?? t.chatGroupChat)
                             : (room.participantNames[otherParticipantId] ??
-                                'Unknown');
+                                t.unknownUser);
                         final otherAvatarAsync = ref.watch(
                           userProfileProvider(otherParticipantId),
                         );
@@ -102,81 +106,106 @@ class ChatPage extends ConsumerWidget {
                         final unreadCount =
                             room.unreadCounts[currentUser?.id] ?? 0;
 
+                        final isPinned = room.pinnedByUsers.contains(currentUser?.id);
+                        final isMuted = room.mutedByUsers.contains(currentUser?.id);
+
                         return _ChatListContentWidth(
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    if (isGroup)
-                                      CircleAvatar(
-                                        radius: 28,
-                                        backgroundColor: theme.colorScheme.primaryContainer,
-                                        child: Icon(
-                                          CupertinoIcons.group_solid,
-                                          size: 24,
-                                          color: theme.colorScheme.onPrimaryContainer,
-                                        ),
-                                      )
-                                    else
-                                      otherAvatarAsync.when(
-                                        data: (p) => UserAvatar(
-                                          url: p?.avatarUrl,
+                          child: InkWell(
+                            onTap: () {
+                              context.push(
+                                RouteNames.chatRoom,
+                                extra: {
+                                  'roomId': room.id,
+                                  'otherParticipantName': displayTitle,
+                                  'otherParticipantId':
+                                      isGroup ? null : otherParticipantId,
+                                },
+                              );
+                            },
+                            onLongPress: () {
+                              _showRoomContextMenu(
+                                context,
+                                ref,
+                                room: room,
+                                displayTitle: displayTitle,
+                                isPinned: isPinned,
+                                isMuted: isMuted,
+                              );
+                            },
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      if (isGroup)
+                                        CircleAvatar(
                                           radius: 28,
-                                        ),
-                                        loading: () => CircleAvatar(
-                                          radius: 28,
-                                          backgroundColor: theme
-                                              .colorScheme
-                                              .surfaceContainerHighest,
-                                          child: const AppleLoadingIndicator(
-                                            size: 16,
+                                          backgroundColor: theme.colorScheme.primaryContainer,
+                                          child: Icon(
+                                            CupertinoIcons.group_solid,
+                                            size: 24,
+                                            color: theme.colorScheme.onPrimaryContainer,
+                                          ),
+                                        )
+                                      else
+                                        otherAvatarAsync.when(
+                                          data: (p) => UserAvatar(
+                                            url: p?.avatarUrl,
+                                            radius: 28,
+                                          ),
+                                          loading: () => CircleAvatar(
+                                            radius: 28,
+                                            backgroundColor: theme
+                                                .colorScheme
+                                                .surfaceContainerHighest,
+                                            child: const AppleLoadingIndicator(
+                                              size: 16,
+                                            ),
+                                          ),
+                                          error: (_, _) => CircleAvatar(
+                                            radius: 28,
+                                            backgroundColor: theme
+                                                .colorScheme
+                                                .surfaceContainerHighest,
+                                            child: Text(
+                                              displayTitle.isNotEmpty
+                                                  ? displayTitle[0]
+                                                  : '?',
+                                            ),
                                           ),
                                         ),
-                                        error: (_, _) => CircleAvatar(
-                                          radius: 28,
-                                          backgroundColor: theme
-                                              .colorScheme
-                                              .surfaceContainerHighest,
-                                          child: Text(
-                                            displayTitle.isNotEmpty
-                                                ? displayTitle[0]
-                                                : '?',
-                                          ),
-                                        ),
-                                      ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    Expanded(
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () {
-                                          context.push(
-                                            RouteNames.chatRoom,
-                                            extra: {
-                                              'roomId': room.id,
-                                              'otherParticipantName':
-                                                  displayTitle,
-                                              'otherParticipantId':
-                                                  isGroup ? null : otherParticipantId,
-                                            },
-                                          );
-                                        },
+                                      const SizedBox(width: AppSpacing.md),
+                                      Expanded(
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              displayTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    displayTitle,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: theme.textTheme.titleMedium
+                                                        ?.copyWith(
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
                                                   ),
+                                                ),
+                                                if (isMuted) ...[
+                                                  const SizedBox(width: 4),
+                                                  Icon(
+                                                    CupertinoIcons.bell_slash_fill,
+                                                    size: 14,
+                                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
@@ -197,23 +226,24 @@ class ChatPage extends ConsumerWidget {
                                           ],
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    _RoomMeta(
-                                      time: room.lastMessageTime == null
-                                          ? null
-                                          : _formatTime(room.lastMessageTime!),
-                                      unreadCount: unreadCount,
-                                    ),
-                                  ],
+                                      const SizedBox(width: AppSpacing.md),
+                                      _RoomMeta(
+                                        time: room.lastMessageTime == null
+                                            ? null
+                                            : _formatTime(room.lastMessageTime!),
+                                        unreadCount: unreadCount,
+                                        isPinned: isPinned,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              if (index < rooms.length - 1)
-                                Divider(
-                                  indent: 72,
-                                  color: theme.colorScheme.outlineVariant,
-                                ),
-                            ],
+                                if (index < rooms.length - 1)
+                                  Divider(
+                                    indent: 72,
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                              ],
+                            ),
                           ),
                         );
                       }, childCount: rooms.length),
@@ -251,6 +281,90 @@ class ChatPage extends ConsumerWidget {
 
     // Older than a week
     return DateFormat('dd/MM/yyyy').format(dt);
+  }
+
+  void _showRoomContextMenu(
+    BuildContext context,
+    WidgetRef ref, {
+    required ChatRoom room,
+    required String displayTitle,
+    required bool isPinned,
+    required bool isMuted,
+  }) {
+    final t = AppLocalizations.of(context)!;
+    final controller = ref.read(chatControllerProvider);
+
+    AppBottomSheet.show<void>(
+      context: context,
+      title: displayTitle,
+      scrollable: false,
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
+                color: Theme.of(sheetContext).colorScheme.primary,
+              ),
+              title: Text(isPinned ? t.chatUnpinChat : t.chatPinToTop),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                controller.togglePinChat(roomId: room.id, isPinned: !isPinned);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                isMuted ? CupertinoIcons.bell : CupertinoIcons.bell_slash,
+                color: Theme.of(sheetContext).colorScheme.primary,
+              ),
+              title: Text(isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                controller.toggleMuteChat(roomId: room.id, isMuted: !isMuted);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                CupertinoIcons.check_mark_circled,
+                color: Theme.of(sheetContext).colorScheme.primary,
+              ),
+              title: Text(t.chatMarkAsRead),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                controller.markAsRead(room.id);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                CupertinoIcons.trash,
+                color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+              ),
+              title: Text(t.chatClearHistory),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                controller.clearChatHistory(roomId: room.id);
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(
+                CupertinoIcons.delete,
+                color: Colors.redAccent,
+              ),
+              title: Text(
+                t.delete,
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                controller.deleteChatForUser(roomId: room.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showUserSearch(BuildContext context, WidgetRef ref) {
@@ -299,15 +413,17 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
       height: MediaQuery.of(context).size.height * 0.62,
       child: Column(
         children: [
-          SearchBar(
+          AppSearchBar(
             controller: _controller,
             hintText: t.chatSearchMessagesHint,
-            leading: const Icon(CupertinoIcons.search),
             onChanged: (value) {
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 250), () {
                 if (mounted) setState(() => _query = value.trim());
               });
+            },
+            onClear: () {
+              setState(() => _query = '');
             },
           ),
           const SizedBox(height: AppSpacing.md),
@@ -387,10 +503,11 @@ class _ChatListContentWidth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    if (!chatUsesBoundedListForWidth(width)) return child;
+    if (!chatUsesBoundedListForWidth(width)) {
+      return child;
+    }
 
-    return Align(
-      alignment: Alignment.topCenter,
+    return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: SleraBreakpoints.contentMaxWidthForWidth(width),
@@ -402,10 +519,15 @@ class _ChatListContentWidth extends StatelessWidget {
 }
 
 class _RoomMeta extends StatelessWidget {
-  const _RoomMeta({required this.time, required this.unreadCount});
+  const _RoomMeta({
+    required this.time,
+    required this.unreadCount,
+    this.isPinned = false,
+  });
 
   final String? time;
   final int unreadCount;
+  final bool isPinned;
 
   @override
   Widget build(BuildContext context) {
@@ -426,25 +548,37 @@ class _RoomMeta extends StatelessWidget {
               fontWeight: hasUnread ? FontWeight.w700 : null,
             ),
           ),
-        if (hasUnread) ...[
-          const SizedBox(height: 4),
-          Container(
-            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              unreadCount > 99 ? '99+' : '$unreadCount',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onPrimary,
-                fontWeight: FontWeight.w800,
+        const SizedBox(height: 4),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isPinned) ...[
+              Icon(
+                CupertinoIcons.pin_fill,
+                size: 14,
+                color: theme.colorScheme.primary,
               ),
-            ),
-          ),
-        ],
+              const SizedBox(width: 4),
+            ],
+            if (hasUnread)
+              Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  unreadCount > 99 ? '99+' : '$unreadCount',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -478,15 +612,17 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SearchBar(
+        AppSearchBar(
           controller: _searchController,
           hintText: t.chatSearchUsersHint,
-          leading: const Icon(CupertinoIcons.search),
           onChanged: (value) {
             _debounce?.cancel();
             _debounce = Timer(const Duration(milliseconds: 500), () {
               setState(() => _query = value);
             });
+          },
+          onClear: () {
+            setState(() => _query = '');
           },
         ),
         const SizedBox(height: AppSpacing.md),

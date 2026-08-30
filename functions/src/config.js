@@ -6,12 +6,14 @@ const {
   Timestamp,
 } = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
+const {getAppCheck} = require("firebase-admin/app-check");
 const logger = require("firebase-functions/logger");
 const {defineSecret} = require("firebase-functions/params");
 
 initializeApp();
 const db = getFirestore();
 const auth = getAuth();
+const appCheck = getAppCheck();
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 const NOTIFICATION_TYPE = {
@@ -382,6 +384,36 @@ async function verifyRequestUser(req) {
 }
 
 /**
+ * Verifies both Bearer Auth ID token and optional/required App Check header.
+ * @param {Object} req HTTP request.
+ * @param {boolean=} requireAppCheck Whether to enforce App Check header validation.
+ * @return {Promise<Object|null>} Decoded user token if valid, null otherwise.
+ */
+async function verifyServerAuth(req, requireAppCheck = false) {
+  const user = await verifyRequestUser(req);
+  if (!user) {
+    logger.warn("Unauthorized request: Missing or invalid Bearer ID token");
+    return null;
+  }
+
+  if (requireAppCheck && process.env.FUNCTIONS_EMULATOR !== "true") {
+    const appCheckToken = req.get("x-firebase-appcheck") || req.get("X-Firebase-AppCheck");
+    if (!appCheckToken) {
+      logger.warn("Unauthorized request: Missing X-Firebase-AppCheck header");
+      return null;
+    }
+    try {
+      await appCheck.verifyToken(appCheckToken);
+    } catch (error) {
+      logger.warn("Failed to verify App Check token", {message: error.message});
+      return null;
+    }
+  }
+
+  return user;
+}
+
+/**
  * @param {string} uid User id.
  * @return {Promise<Object>}
  */
@@ -512,6 +544,7 @@ module.exports = {
   aiCreditPeriodId,
   aiCreditDayId,
   verifyRequestUser,
+  verifyServerAuth,
   resolveAiCreditAccount,
   canAccessAiCreditAccount,
   createPendingRewardEvent,

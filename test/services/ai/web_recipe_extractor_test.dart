@@ -282,5 +282,61 @@ void main() {
         'https://example.com/images/rendang-1800.webp',
       );
     });
+
+    test('extracts Cookpad recipe page structure with Indonesian headings', () {
+      final extractor = WebRecipeExtractor(Dio());
+      final extraction = extractor.extractFromHtml(
+        'https://cookpad.com/id/resep/26450885',
+        '''
+        <html>
+          <head>
+            <meta property="og:title" content="Resep Rendang Daging Praktis oleh Mba Wen">
+            <meta property="og:image" content="https://img-global.cpcdn.com/recipes/e272af9acc01cc67/1200x630cq80/photo.jpg">
+          </head>
+          <body>
+            <article id="recipe">
+              <h1>Rendang Daging Praktis</h1>
+              <div class="ingredients-list">
+                <section id="ingredients">
+                  <h2>Bahan-bahan</h2>
+                  <div class="ingredient-list">
+                    <ul>
+                      <li><bdi>500 gr</bdi> <span>daging rendang</span></li>
+                      <li><bdi>1 bungkus</bdi> <span>Sajiku Bumbu Rendang</span></li>
+                      <li><bdi>500 gr</bdi> <span>santan encer</span></li>
+                      <li><bdi>200 gr</bdi> <span>santan kental</span></li>
+                    </ul>
+                  </div>
+                </section>
+              </div>
+              <section id="steps">
+                <h2>Cara Membuat</h2>
+                <ol>
+                  <li class="step">
+                    <p>Siapkan bahan. Potong daging dengan ketebalan 1 cm.</p>
+                  </li>
+                  <li class="step">
+                    <p>Tambahkan santan encer. Lalu masak dengan api sedang selama 20 menit.</p>
+                  </li>
+                </ol>
+              </section>
+            </article>
+          </body>
+        </html>
+        ''',
+      );
+
+      expect(extraction, isNotNull);
+      expect(extraction!.hasRecipeEvidence, isTrue);
+      expect(extraction.title, contains('Rendang Daging Praktis'));
+      expect(extraction.pageText, contains('500 gr'));
+      expect(extraction.pageText, contains('Sajiku Bumbu Rendang'));
+      expect(extraction.pageText, contains('Potong daging'));
+      expect(
+        extraction.metaImages,
+        contains('https://img-global.cpcdn.com/recipes/e272af9acc01cc67/1200x630cq80/photo.jpg'),
+      );
+    });
   });
 }
+

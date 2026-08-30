@@ -9,6 +9,7 @@ import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -147,26 +148,18 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             child: Text(t.clearRating),
           ),
         const SizedBox(height: AppSpacing.xl),
-        TextField(
+        AppTextField(
           controller: _commentController,
           maxLines: 2,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            labelText: t.comments,
-            hintText: t.addAComment,
-            labelStyle: AppTypography.labelMedium,
-          ),
+          labelText: t.comments,
+          hintText: t.addAComment,
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
+        AppTextField(
           controller: _notesController,
           maxLines: 2,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            labelText: t.notes,
-            hintText: t.recipeNotesHint,
-            labelStyle: AppTypography.labelMedium,
-          ),
+          labelText: t.notes,
+          hintText: t.recipeNotesHint,
         ),
         const SizedBox(height: AppSpacing.md),
         if (_localImagePaths.isNotEmpty)
@@ -174,6 +167,7 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
             height: 80,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               itemCount: _localImagePaths.length,
               itemBuilder: (context, index) {
                 return Padding(

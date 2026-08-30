@@ -51,6 +51,7 @@ enum VoiceCommandAction {
   whatHeard,
   repeatLastResponse,
   voiceHelp,
+  tasteRescue,
 }
 
 String cookingVoiceLocaleId(String languageCode) {
@@ -321,6 +322,27 @@ _ParsedCommand? _parseEnglish(String words) {
   }
   if (_hasAny(words, const ['less spicy', 'reduce spice', 'make it milder'])) {
     return const _ParsedCommand(VoiceCommandAction.reduceSpice);
+  }
+  if (_hasAny(words, const [
+    'taste rescue',
+    'emergency',
+    'kitchen emergency',
+    'taste fix',
+    'fix taste',
+    'too salty',
+    'too spicy',
+    'too sweet',
+    'too sour',
+    'too bitter',
+    'sauce too runny',
+    'sauce too thick',
+    'burnt',
+    'burnt bottom',
+    'too oily',
+    'dry meat',
+    'help taste',
+  ])) {
+    return const _ParsedCommand(VoiceCommandAction.tasteRescue);
   }
   if (_hasAny(words, const [
     'add to shopping',
@@ -722,6 +744,30 @@ _ParsedCommand? _parseIndonesian(String words) {
     'lebih mild',
   ])) {
     return const _ParsedCommand(VoiceCommandAction.reduceSpice);
+  }
+  if (_hasAny(words, const [
+    'taste rescue',
+    'pertolongan rasa',
+    'perbaiki rasa',
+    'bantuan rasa',
+    'darurat dapur',
+    'terlalu asin',
+    'keasinan',
+    'terlalu pedas',
+    'kepedasan',
+    'terlalu manis',
+    'kemanisan',
+    'terlalu asam',
+    'kecut',
+    'terlalu pahit',
+    'kepahitan',
+    'terlalu encer',
+    'terlalu kental',
+    'gosong',
+    'terlalu berminyak',
+    'daging alot',
+  ])) {
+    return const _ParsedCommand(VoiceCommandAction.tasteRescue);
   }
   if (_hasAny(words, const [
     'tambah ke belanja',

@@ -10,6 +10,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
     function isSelf(userId) {
       return signedIn() && request.auth.uid == userId;
     }
@@ -64,7 +71,7 @@ service cloud.firestore {
         roomId != null &&
         roomId != "" &&
         exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
-        request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participantIds;
+        request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('participantIds', []);
     }
 
     function validString(field, maxSize) {
@@ -340,6 +347,13 @@ service cloud.firestore {
         && validOptionalTimestamp('savedAt');
     }
 
+    function validSavedBite(biteId) {
+      return request.resource.data.keys().hasOnly(['biteId', 'recipeId', 'savedAt'])
+        && request.resource.data.biteId == biteId
+        && validOptionalTimestamp('savedAt')
+        && validString('recipeId', 160);
+    }
+
     function validCookingPlan(recipeId) {
       return request.resource.data.keys().hasOnly([
           'recipeId',
@@ -577,7 +591,11 @@ service cloud.firestore {
           'schemaVersion',
           'lastPurchasePrice',
           'barcode',
-          'currency'
+          'currency',
+          'addedByUserId',
+          'addedByName',
+          'lastModifiedByUserId',
+          'lastModifiedByName'
         ])
         && request.resource.data.householdId == householdId
         && requiredString('ingredientId', 160)
@@ -601,7 +619,11 @@ service cloud.firestore {
         && optionalNumberInRange('schemaVersion', 1, 20)
         && optionalNumberInRange('lastPurchasePrice', 0, 1000000000)
         && validString('barcode', 80)
-        && validString('currency', 10);
+        && validString('currency', 10)
+        && validString('addedByUserId', 128)
+        && validString('addedByName', 120)
+        && validString('lastModifiedByUserId', 128)
+        && validString('lastModifiedByName', 120);
     }
 
     function validPantryEvent() {
@@ -664,7 +686,11 @@ service cloud.firestore {
         'needsMapping',
         'city',
         'district',
-        'subdistrict'
+        'subdistrict',
+        'addedByUserId',
+        'addedByName',
+        'boughtByUserId',
+        'boughtByName'
       ])
       && requiredString('id', 80)
       && request.resource.data.id == itemId
@@ -797,50 +823,6 @@ service cloud.firestore {
       && request.resource.data.isRead is bool
       && validOptionalMap('metadata', 20)
       && validOptionalTimestamp('timestamp');
-    }
-
-    function validChatMessageCreate(roomId) {
-      return request.resource.data.keys().hasOnly([
-        'senderId',
-        'text',
-        'type',
-        'imageUrl',
-        'timestamp',
-        'isRead',
-        'recipeId',
-        'recipeTitle',
-        'replyToId',
-        'replyToText',
-        'replyToSenderName'
-      ])
-      && request.resource.data.senderId == request.auth.uid
-      && requiredString('senderId', 128)
-      && validString('text', 2000)
-      && (
-        !('type' in request.resource.data) ||
-        request.resource.data.type == null ||
-        request.resource.data.type in ['text', 'image', 'recipe']
-      )
-      && validString('imageUrl', 1000)
-      && validString('recipeId', 128)
-      && validString('recipeTitle', 200)
-      && validString('replyToId', 128)
-      && validString('replyToText', 500)
-      && validString('replyToSenderName', 120)
-      && (
-        !('replyToId' in request.resource.data) ||
-        request.resource.data.replyToId == null ||
-        request.resource.data.replyToId == '' ||
-        exists(/databases/$(database)/documents/chat_rooms/$(roomId)/messages/$(request.resource.data.replyToId))
-      )
-      && request.resource.data.isRead is bool
-      && validOptionalTimestamp('timestamp');
-    }
-
-    function validChatReadReceiptUpdate() {
-      return resource.data.senderId != request.auth.uid
-        && onlyChanges(['isRead'])
-        && request.resource.data.isRead == true;
     }
 
     function validProductMappingContribution() {
@@ -1269,10 +1251,14 @@ service cloud.firestore {
         'costTotal',
         'costCurrency',
         'costItemCount',
-        'costPricedItemCount'
+        'costPricedItemCount',
+        'shopperName',
+        'completedByName'
       ])
       && request.resource.data.userId == request.auth.uid
       && requiredString('userId', 128)
+      && validString('shopperName', 120)
+      && validString('completedByName', 120)
       && (
         !('householdId' in request.resource.data) ||
         request.resource.data.householdId == null ||
@@ -1314,10 +1300,14 @@ service cloud.firestore {
         'costMissingPriceCount',
         'costPerServing',
         'costServings',
-        'costGeneratedNational'
+        'costGeneratedNational',
+        'cookedByName',
+        'completedByName'
       ])
       && request.resource.data.userId == request.auth.uid
       && requiredString('userId', 128)
+      && validString('cookedByName', 120)
+      && validString('completedByName', 120)
       && validString('householdId', 128)
       && (
         !('householdId' in request.resource.data) ||
@@ -1381,36 +1371,65 @@ service cloud.firestore {
       && validOptionalMap('metadata', 30);
     }
 
-    function validChatRoomDocument() {
+    function validNotificationDocument() {
       return request.resource.data.keys().hasOnly([
-        'participantIds',
-        'participantNames',
-        'lastMessage',
-        'lastMessageTime',
-        'isHouseholdRoom',
-        'unreadCounts',
-        'householdId'
+        'userId',
+        'title',
+        'body',
+        'type',
+        'timestamp',
+        'isRead',
+        'metadata',
+        'id',
+        'createdAt',
+        'updatedAt'
       ])
-      && request.resource.data.participantIds is list
-      && request.resource.data.participantIds.size() >= 2
-      && request.resource.data.participantIds.size() <= 20
-      && request.auth.uid in request.resource.data.participantIds
-      && validOptionalMap('participantNames', 20)
-      && validString('lastMessage', 2000)
-      && validOptionalTimestamp('lastMessageTime')
-      && validOptionalBool('isHouseholdRoom')
-      && validOptionalMap('unreadCounts', 20)
-      && validString('householdId', 128);
+      && request.resource.data.userId == request.auth.uid
+      && requiredString('userId', 128)
+      && requiredString('title', 200)
+      && validString('body', 1000)
+      && (
+        request.resource.data.get('type', null) == null ||
+        request.resource.data.type in ['pantry', 'cooking', 'system', 'alert', 'chat', 'social', 'recipe']
+      )
+      && validOptionalTimestamp('timestamp')
+      && request.resource.data.isRead is bool
+      && validOptionalMap('metadata', 30)
+      && validString('id', 128)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('updatedAt');
     }
 
-    function validChatRoomCreate() {
-      return validChatRoomDocument();
-    }
-
-    function validChatRoomUpdate() {
-      return validChatRoomDocument()
-        && request.resource.data.participantIds == resource.data.participantIds
-        && onlyChanges(['lastMessage', 'lastMessageTime', 'unreadCounts']);
+    function validCallSessionDocument() {
+      return request.resource.data.keys().hasOnly([
+        'id',
+        'roomId',
+        'callerId',
+        'callerName',
+        'callerAvatarUrl',
+        'receiverId',
+        'receiverName',
+        'receiverAvatarUrl',
+        'type',
+        'status',
+        'createdAt',
+        'connectedAt',
+        'endedAt',
+        'durationSeconds'
+      ])
+      && validString('roomId', 128)
+      && validString('callerId', 128)
+      && validString('callerName', 160)
+      && validString('callerAvatarUrl', 1000)
+      && validString('receiverId', 128)
+      && validString('receiverName', 160)
+      && validString('receiverAvatarUrl', 1000)
+      && validString('type', 32)
+      && validString('status', 32)
+      && validOptionalTimestamp('createdAt')
+      && validOptionalTimestamp('connectedAt')
+      && validOptionalTimestamp('endedAt')
+      && optionalNumberInRange('durationSeconds', 0, 86400);
     }
 
     function validFollowCreate(followId) {
@@ -1429,25 +1448,39 @@ service cloud.firestore {
 
     function validCollectionDocument() {
       return request.resource.data.keys().hasOnly([
+        'id',
         'userId',
+        'ownerName',
         'title',
         'description',
         'recipeIds',
+        'biteIds',
+        'items',
         'visibility',
+        'isCollaborative',
+        'householdId',
+        'collaboratorIds',
+        'collaborators',
         'coverImageUrl',
         'createdAt',
         'updatedAt'
       ])
-      && request.resource.data.userId == request.auth.uid
       && requiredString('userId', 128)
       && requiredString('title', 160)
+      && validString('ownerName', 120)
       && validString('description', 2000)
       && validOptionalList('recipeIds', 500)
+      && validOptionalList('biteIds', 500)
+      && validOptionalList('items', 500)
+      && validOptionalList('collaboratorIds', 50)
+      && validOptionalMap('collaborators', 50)
       && (
         !('visibility' in request.resource.data) ||
         request.resource.data.visibility == null ||
-        request.resource.data.visibility in ['public', 'private']
+        request.resource.data.visibility in ['public', 'private', 'shared']
       )
+      && validOptionalBool('isCollaborative')
+      && validString('householdId', 128)
       && validString('coverImageUrl', 1500)
       && validOptionalTimestamp('createdAt')
       && validOptionalTimestamp('updatedAt');
@@ -1457,7 +1490,14 @@ service cloud.firestore {
       return resource.data.get('visibility', '') == 'public' ||
         (
           signedIn() &&
-          resource.data.userId == request.auth.uid
+          (
+            resource.data.userId == request.auth.uid ||
+            request.auth.uid in resource.data.get('collaboratorIds', []) ||
+            (
+              resource.data.get('householdId', '') != '' &&
+              isHouseholdMember(resource.data.get('householdId', ''))
+            )
+          )
         );
     }
 
@@ -1863,6 +1903,10 @@ service cloud.firestore {
         allow create, update: if isHouseholdMember(householdId)
           && validHouseholdMealPlan(householdId);
       }
+
+      match /auto_replenish_rules/{ruleId} {
+        allow read, write, delete: if isHouseholdMember(householdId);
+      }
     }
 
     // --------------------
@@ -1961,6 +2005,14 @@ service cloud.firestore {
             allow delete: if signedIn() && request.auth.uid == userId;
           }
         }
+      }
+
+      match /reviews/{reviewId} {
+        allow read: if recipeDocReadable(id);
+        allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if signedIn()
+          && (resource.data.userId == request.auth.uid || isAdmin());
       }
     }
 
@@ -2173,6 +2225,12 @@ service cloud.firestore {
           && validSavedRecipe(recipeId);
       }
 
+      match /saved_bites/{biteId} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && validSavedBite(biteId);
+      }
+
 
       match /cooking_plans/{recipeId} {
         allow read, delete: if isSelf(userId);
@@ -2320,29 +2378,101 @@ service cloud.firestore {
     // --------------------
     match /chat_rooms/{roomId} {
       allow read: if signedIn()
-        && request.auth.uid in resource.data.participantIds;
+                  && (
+                    !exists(/databases/$(database)/documents/chat_rooms/$(roomId)) ||
+                    request.auth.uid in resource.data.get('participantIds', []) ||
+                    isAdmin()
+                  );
 
       allow create: if signedIn()
-        && validChatRoomCreate();
+                    && request.auth.uid in request.resource.data.get('participantIds', []);
 
       allow update: if signedIn()
-        && request.auth.uid in resource.data.participantIds
-        && validChatRoomUpdate();
+                    && (
+                      request.auth.uid in resource.data.get('participantIds', []) ||
+                      isAdmin()
+                    );
 
-      allow delete: if false;
+      allow delete: if signedIn()
+                    && (
+                      request.auth.uid in resource.data.get('participantIds', []) ||
+                      isAdmin()
+                    );
 
       match /messages/{messageId} {
-        allow read: if isRoomParticipant(roomId);
+        allow read: if signedIn() && (isRoomParticipant(roomId) || isAdmin());
 
-        allow create: if isRoomParticipant(roomId)
-          && validChatMessageCreate(roomId);
+        allow create: if signedIn()
+                      && (isRoomParticipant(roomId) || isAdmin())
+                      && request.resource.data.senderId == request.auth.uid;
 
-        allow update: if isRoomParticipant(roomId)
-          && validChatReadReceiptUpdate();
+        allow update: if signedIn()
+                      && (isRoomParticipant(roomId) || isAdmin());
 
         allow delete: if signedIn()
-          && resource.data.senderId == request.auth.uid;
+                      && (
+                        isRoomParticipant(roomId) ||
+                        isAdmin()
+                      );
       }
+    }
+
+    // --------------------
+    // Notifications
+    // --------------------
+    match /notifications/{notificationId} {
+      allow read: if signedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if signedIn()
+        && validNotificationDocument();
+
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && (
+          // Read receipts / status toggle
+          onlyChanges(['isRead']) &&
+          request.resource.data.isRead is bool
+          ||
+          // Full document updates
+          validNotificationDocument()
+        );
+
+      allow delete: if signedIn()
+        && (
+          resource.data.userId == request.auth.uid ||
+          isAdmin()
+        );
+    }
+
+    // --------------------
+    // Call Sessions (Audio & Video Calling)
+    // --------------------
+    match /call_sessions/{callId} {
+      allow read: if signedIn()
+        && (
+          resource.data.callerId == request.auth.uid ||
+          resource.data.receiverId == request.auth.uid ||
+          isAdmin()
+        );
+
+      allow create: if signedIn()
+        && request.auth.uid == request.resource.data.callerId
+        && validCallSessionDocument();
+
+      allow update: if signedIn()
+        && (
+          resource.data.callerId == request.auth.uid ||
+          resource.data.receiverId == request.auth.uid
+        )
+        && validCallSessionDocument();
+
+      allow delete: if signedIn()
+        && (
+          resource.data.callerId == request.auth.uid ||
+          resource.data.receiverId == request.auth.uid ||
+          isAdmin()
+        );
     }
 
     // --------------------
@@ -2370,10 +2500,18 @@ service cloud.firestore {
       allow read: if collectionReadable();
 
       allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
         && validCollectionDocument();
 
       allow update: if signedIn()
-        && resource.data.userId == request.auth.uid
+        && (
+          resource.data.userId == request.auth.uid ||
+          request.auth.uid in resource.data.get('collaboratorIds', []) ||
+          (
+            resource.data.get('householdId', '') != '' &&
+            isHouseholdMember(resource.data.get('householdId', ''))
+          )
+        )
         && request.resource.data.userId == resource.data.userId
         && validCollectionDocument();
 
@@ -2382,11 +2520,95 @@ service cloud.firestore {
     }
 
     // --------------------
-    // Video Posts / Reels
+    // Video Posts / Reels (Hardened)
     // --------------------
     match /video_posts/{postId} {
+      allow read: if resource.data.get('status', 'approved') == 'approved'
+                  || (signedIn() && (
+                    resource.data.get('userId', '') == request.auth.uid ||
+                    resource.data.get('creatorId', '') == request.auth.uid
+                  ));
+
+      allow create: if signedIn()
+                    && (
+                      request.resource.data.get('userId', '') == request.auth.uid ||
+                      request.resource.data.get('creatorId', '') == request.auth.uid
+                    )
+                    && (request.resource.data.get('status', 'pending_review') in ['pending_review', 'approved'])
+                    && request.resource.data.get('viewsCount', 0) == 0
+                    && request.resource.data.get('likesCount', 0) == 0;
+
+      allow update: if signedIn()
+                    && (
+                      resource.data.get('userId', '') == request.auth.uid ||
+                      resource.data.get('creatorId', '') == request.auth.uid
+                    );
+
+      allow delete: if signedIn() && (
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('creatorId', '') == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // --------------------
+    // Video Reports / Moderation Queue
+    // --------------------
+    match /video_reports/{reportId} {
+      allow read: if signedIn() && (resource.data.reporterUserId == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+                    && request.resource.data.reporterUserId == request.auth.uid
+                    && request.resource.data.status == 'pending_staff_review';
+      allow update, delete: if signedIn() && isAdmin();
+    }
+
+    // --------------------
+    // User Metrics & Analytics Events
+    // --------------------
+    match /user_metrics/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+
+      match /events/{eventId} {
+        allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if signedIn() && request.auth.uid == userId;
+        allow update, delete: if false;
+      }
+    }
+
+    // --------------------
+    // Group Cook Sessions
+    // --------------------
+    match /group_cook_sessions/{sessionId} {
+      allow read: if signedIn()
+                  && (
+                    resource.data.hostUserId == request.auth.uid ||
+                    isHouseholdMember(resource.data.get('householdId', '')) ||
+                    isAdmin()
+                  );
+
+      allow create: if signedIn()
+                    && request.resource.data.hostUserId == request.auth.uid;
+
+      allow update: if signedIn()
+                    && (
+                      resource.data.hostUserId == request.auth.uid ||
+                      isHouseholdMember(resource.data.get('householdId', '')) ||
+                      isAdmin()
+                    );
+
+      allow delete: if signedIn()
+                    && (
+                      resource.data.hostUserId == request.auth.uid ||
+                      isAdmin()
+                    );
+    }
+
+    // --------------------
+    // Home Feed Cache
+    // --------------------
+    match /home/{docId} {
       allow read: if true;
-      allow create, update, delete: if signedIn();
+      allow write: if isAdmin();
     }
   }
 }

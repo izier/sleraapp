@@ -54,8 +54,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get getStarted => 'Mulai';
 
   @override
-  String get createANewAccount =>
-      'Bergabung dengan komunitas pecinta kuliner kami.';
+  String get createANewAccount => 'Bergabung dengan komunitas pecinta kuliner kami.';
 
   @override
   String get logInToYourAccount => 'Selamat datang kembali! Yuk, mulai masak.';
@@ -88,8 +87,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorWrongPassword => 'Kata sandi yang kamu masukkan salah.';
 
   @override
-  String get errorUserNotFound =>
-      'Akun dengan email atau username ini tidak ditemukan.';
+  String get errorUserNotFound => 'Akun dengan email atau username ini tidak ditemukan.';
 
   @override
   String get errorEmailAlreadyUsed => 'Email ini sudah terdaftar.';
@@ -116,12 +114,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorPasswordEmpty => 'Masukkan kata sandimu.';
 
   @override
-  String get errorInvalidCredential =>
-      'Email atau kata sandi yang kamu masukkan salah.';
+  String get errorInvalidCredential => 'Email atau kata sandi yang kamu masukkan salah.';
 
   @override
-  String get errorRequiresRecentLogin =>
-      'Operasi ini sensitif dan memerlukan autentikasi terbaru. Silakan masuk kembali untuk menghapus akun Anda.';
+  String get errorRequiresRecentLogin => 'Operasi ini sensitif dan memerlukan autentikasi terbaru. Silakan masuk kembali untuk menghapus akun Anda.';
 
   @override
   String get recipeTitle => 'Judul Resep';
@@ -165,8 +161,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get description => 'Deskripsi';
 
   @override
-  String get descriptionHint =>
-      'Cerita singkat atau tips tentang masakan ini...';
+  String get descriptionHint => 'Cerita singkat atau tips tentang masakan ini...';
 
   @override
   String get servings => 'Porsi';
@@ -400,12 +395,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsEmailVerified => 'Email terverifikasi';
 
   @override
-  String get settingsNotificationSubtitle =>
-      'Kotak masuk, jumlah belum dibaca, dan tindakan notifikasi';
+  String get settingsNotificationSubtitle => 'Kotak masuk, jumlah belum dibaca, dan tindakan notifikasi';
 
   @override
-  String get settingsPrivacySubtitle =>
-      'Pengguna diblokir, laporan, dan batas data';
+  String get settingsPrivacySubtitle => 'Pengguna diblokir, laporan, dan batas data';
 
   @override
   String get settingsBillingSubtitle => 'Status paket dan penyedia tagihan';
@@ -414,8 +407,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get blockedUsers => 'Pengguna diblokir';
 
   @override
-  String get blockedUsersSubtitle =>
-      'Akun yang diblokir disembunyikan dari permukaan komunitas.';
+  String get blockedUsersSubtitle => 'Akun yang diblokir disembunyikan dari permukaan komunitas.';
 
   @override
   String blockedUsersCount(Object count) {
@@ -426,27 +418,22 @@ class AppLocalizationsId extends AppLocalizations {
   String get reports => 'Laporan';
 
   @override
-  String get reportsSubtitle =>
-      'Laporan yang kamu kirim disimpan untuk tinjauan moderasi.';
+  String get reportsSubtitle => 'Laporan yang kamu kirim disimpan untuk tinjauan moderasi.';
 
   @override
-  String get privacyPolicy => 'Kebijakan privasi';
+  String get privacyPolicy => 'Kebijakan Privasi';
 
   @override
-  String get privacyPolicySubtitle =>
-      'Tautan kebijakan publik belum tersambung; batas data saat ini tercantum di bawah.';
+  String get privacyPolicySubtitle => 'Tautan kebijakan publik belum tersambung; batas data saat ini tercantum di bawah.';
 
   @override
-  String get privacyRulesSummary =>
-      'Profil publik, data dapur pribadi, dan data rumah tanggamu memakai aturan akses terpisah.';
+  String get privacyRulesSummary => 'Profil publik, data dapur pribadi, dan data rumah tanggamu memakai aturan akses terpisah.';
 
   @override
-  String get notificationSettingsSubtitle =>
-      'Buka kotak masuk notifikasi dan tindakan notifikasi.';
+  String get notificationSettingsSubtitle => 'Buka kotak masuk notifikasi dan tindakan notifikasi.';
 
   @override
-  String get notificationSettingsFutureControls =>
-      'Sakelar preferensi push perangkat belum tersambung; tindakan kotak masuk di atas sudah aktif.';
+  String get notificationSettingsFutureControls => 'Sakelar preferensi push perangkat belum tersambung; tindakan kotak masuk di atas sudah aktif.';
 
   @override
   String notificationActivityUnread(Object count) {
@@ -483,31 +470,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get billingPlanIncluded => 'Termasuk saat ini';
 
   @override
-  String get billingFreePromise =>
-      'Free menjaga loop dapur inti tetap bisa dipakai.';
+  String get billingFreePromise => 'Free menjaga loop dapur inti tetap bisa dipakai.';
 
   @override
-  String get billingPlusPromise =>
-      'Plus untuk masak rutin sendiri atau berdua.';
+  String get billingPlusPromise => 'Plus untuk masak rutin sendiri atau berdua.';
 
   @override
-  String get billingProPromise =>
-      'Pro untuk rumah tangga yang koordinasi bersama.';
+  String get billingProPromise => 'Pro untuk rumah tangga yang koordinasi bersama.';
 
   @override
   String get settingsDataBoundaries => 'Batas data';
 
   @override
-  String get settingsPublicProfileBoundary =>
-      'Profil publik: username, nama tampilan, avatar, bio, resep publik, dan jumlah sosial.';
+  String get settingsPublicProfileBoundary => 'Profil publik: username, nama tampilan, avatar, bio, resep publik, dan jumlah sosial.';
 
   @override
-  String get settingsPrivateKitchenBoundary =>
-      'Dapur pribadi: stok dapur, belanja, struk, memasak, dan preferensi.';
+  String get settingsPrivateKitchenBoundary => 'Dapur pribadi: stok dapur, belanja, struk, memasak, dan preferensi.';
 
   @override
-  String get settingsHouseholdBoundary =>
-      'Data rumah tangga: stok bersama, belanja, rencana, akses anggota, dan kredit bersama.';
+  String get settingsHouseholdBoundary => 'Data rumah tangga: stok bersama, belanja, rencana, akses anggota, dan kredit bersama.';
 
   @override
   String get settingsOpenAccountControls => 'Buka kontrol akun';
@@ -537,15 +518,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get indonesian => 'Indonesia';
 
   @override
-  String get searchLoadedRecipes =>
-      'Jelajahi berbagai cita rasa dengan mencari resep.';
+  String get searchLoadedRecipes => 'Jelajahi berbagai cita rasa dengan mencari resep.';
 
   @override
   String get noRecipesFound => 'Tidak ada resep yang cocok dengan pencarianmu.';
 
   @override
-  String get tryAnotherSearchOrAddRecipe =>
-      'Coba kata kunci lain atau buat resepmu sendiri untuk dibagikan!';
+  String get tryAnotherSearchOrAddRecipe => 'Coba kata kunci lain atau buat resepmu sendiri untuk dibagikan!';
 
   @override
   String get couldNotLoadRecipes => 'Resep tidak bisa dimuat saat ini.';
@@ -566,15 +545,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get allCaughtUp => 'Kamu sudah melihat semua yang terbaru!';
 
   @override
-  String get yourRecipesWillAppearHere =>
-      'Mahakarya kulinermu akan tampil di sini.';
+  String get yourRecipesWillAppearHere => 'Mahakarya kulinermu akan tampil di sini.';
 
   @override
   String get profileNoRecipesYetTitle => 'Siap berbagi resep pertamamu?';
 
   @override
-  String get profileNoRecipesYetBody =>
-      'Kamu belum punya resep. Yuk mulai dengan mengunggah kreasi pertamamu!';
+  String get profileNoRecipesYetBody => 'Kamu belum punya resep. Yuk mulai dengan mengunggah kreasi pertamamu!';
 
   @override
   String get loadingRecipes => 'Memuat resep';
@@ -651,8 +628,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorInvalidQuantity => 'Masukkan jumlah yang valid.';
 
   @override
-  String get errorEmptyInstruction =>
-      'Jangan lupa isi instruksi untuk langkah ini!';
+  String get errorEmptyInstruction => 'Jangan lupa isi instruksi untuk langkah ini!';
 
   @override
   String get errorInvalidDuration => 'Berapa lama langkah ini?';
@@ -679,8 +655,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get claimUsernameTitle => 'Pilih username Slera kamu';
 
   @override
-  String get claimUsernameSubtitle =>
-      'Ini nama yang dipakai pengguna lain untuk menemukan dan mengenalimu.';
+  String get claimUsernameSubtitle => 'Ini nama yang dipakai pengguna lain untuk menemukan dan mengenalimu.';
 
   @override
   String get displayName => 'Nama tampilan';
@@ -701,8 +676,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get searchTitle => 'Cari';
 
   @override
-  String get searchPeopleAndRecipes =>
-      'Temukan foodie dan resep yang lagi tren.';
+  String get searchPeopleAndRecipes => 'Temukan foodie dan resep yang lagi tren.';
 
   @override
   String get tabAccounts => 'Kreator';
@@ -761,43 +735,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get publicProfileNoRecipes => 'Kreator ini belum punya resep.';
 
   @override
-  String get publicProfileNoRecipesDetail =>
-      'Ikuti mereka agar kamu tahu saat mereka posting resep pertamanya!';
+  String get publicProfileNoRecipesDetail => 'Ikuti mereka agar kamu tahu saat mereka posting resep pertamanya!';
 
   @override
-  String get searchCreatorsEngage =>
-      'Temukan kreator baru dan sesama pecinta kuliner.';
+  String get searchCreatorsEngage => 'Temukan kreator baru dan sesama pecinta kuliner.';
 
   @override
-  String get searchRecipesEngage =>
-      'Cari inspirasi makan berikutnya atau jelajahi cita rasa yang lagi hits.';
+  String get searchRecipesEngage => 'Cari inspirasi makan berikutnya atau jelajahi cita rasa yang lagi hits.';
 
   @override
-  String get searchPermissionDenied =>
-      'Kamu tidak punya izin untuk memuat hasil ini. Masuk ulang lalu coba lagi.';
+  String get searchPermissionDenied => 'Kamu tidak punya izin untuk memuat hasil ini. Masuk ulang lalu coba lagi.';
 
   @override
-  String get searchOfflineMessage =>
-      'Sepertinya kamu sedang offline. Periksa koneksi lalu coba lagi.';
+  String get searchOfflineMessage => 'Sepertinya kamu sedang offline. Periksa koneksi lalu coba lagi.';
 
   @override
-  String get searchIndexPreparing =>
-      'Indeks pencarian sedang disiapkan. Coba lagi sebentar lagi.';
+  String get searchIndexPreparing => 'Indeks pencarian sedang disiapkan. Coba lagi sebentar lagi.';
 
   @override
   String get searchPartialFailureTitle => 'Sebagian hasil gagal dimuat';
 
   @override
-  String get searchPartialFailureMessage =>
-      'Hasil yang sudah tampil tetap bisa dibuka. Coba lagi untuk lanjut memuat.';
+  String get searchPartialFailureMessage => 'Hasil yang sudah tampil tetap bisa dibuka. Coba lagi untuk lanjut memuat.';
 
   @override
-  String get addMissingToShoppingTooltip =>
-      'Tambah bahan yang kurang ke daftar belanja';
+  String get addMissingToShoppingTooltip => 'Tambah bahan yang kurang ke daftar belanja';
 
   @override
-  String get shoppingRecipeAlreadyCovered =>
-      'Mantap, stok dapur dan daftar belanjamu sudah cukup untuk resep ini.';
+  String get shoppingRecipeAlreadyCovered => 'Mantap, stok dapur dan daftar belanjamu sudah cukup untuk resep ini.';
 
   @override
   String shoppingRecipeIngredientsAdded(Object count) {
@@ -830,8 +795,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingEmptyTitle => 'Mulai belanja';
 
   @override
-  String get shoppingEmptyMessage =>
-      'Susun daftar dari bahan resep, tambah item manual, atau biarkan Slera menyarankan kebutuhan dapur berikutnya.';
+  String get shoppingEmptyMessage => 'Susun daftar dari bahan resep, tambah item manual, atau biarkan Slera menyarankan kebutuhan dapur berikutnya.';
 
   @override
   String get shoppingAddEssentials => 'Sarankan restock';
@@ -857,8 +821,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingPutAwayBought => 'Simpan ke stok';
 
   @override
-  String get shoppingPutAwayHint =>
-      'Barang yang sudah dibeli baru masuk ke stok dapurmu setelah disimpan.';
+  String get shoppingPutAwayHint => 'Barang yang sudah dibeli baru masuk ke stok dapurmu setelah disimpan.';
 
   @override
   String shoppingBoughtClearedToPantry(Object count) {
@@ -988,16 +951,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryEmptyTitle => 'Isi stok dapurmu';
 
   @override
-  String get pantryEmptyMessage =>
-      'Tambahkan bahan yang kamu simpan di rumah agar Slera bisa melacak yang siap dipakai, yang mungkin menipis, dan yang perlu masuk daftar belanja.';
+  String get pantryEmptyMessage => 'Tambahkan bahan yang kamu simpan di rumah agar Slera bisa melacak yang siap dipakai, yang mungkin menipis, dan yang perlu masuk daftar belanja.';
 
   @override
-  String get pantryEmptyInStock =>
-      'Tambah item di atas untuk mulai pantau stok dapurmu.';
+  String get pantryEmptyInStock => 'Tambah item di atas untuk mulai pantau stok dapurmu.';
 
   @override
-  String get pantryEmptyUncertain =>
-      'Item yang tidak terlalu yakin stoknya akan muncul di sini.';
+  String get pantryEmptyUncertain => 'Item yang tidak terlalu yakin stoknya akan muncul di sini.';
 
   @override
   String get pantryEmptyOut => 'Item yang sudah habis akan muncul di sini.';
@@ -1009,8 +969,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get cancelCooking => 'Batal Masak?';
 
   @override
-  String get cancelCookingProgressLost =>
-      'Progres masakmu saat ini akan hilang.';
+  String get cancelCookingProgressLost => 'Progres masakmu saat ini akan hilang.';
 
   @override
   String get cookingHandsFreeMode => 'Mode bebas tangan';
@@ -1028,8 +987,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get cookingResumeTimers => 'Lanjut timer';
 
   @override
-  String get voiceControlPermissionDenied =>
-      'Mikrofon diblokir. Ketuk untuk buka Pengaturan.';
+  String get voiceControlPermissionDenied => 'Mikrofon diblokir. Ketuk untuk buka Pengaturan.';
 
   @override
   String get voiceControlInitializing => 'Menyiapkan kontrol suara...';
@@ -1044,36 +1002,31 @@ class AppLocalizationsId extends AppLocalizations {
   String get voiceGuideSettingsTitle => 'Panduan suara';
 
   @override
-  String get voiceGuideSettingsSubtitle =>
-      'Bacaan langkah masak, konfirmasi, timer, dan bahasa';
+  String get voiceGuideSettingsSubtitle => 'Bacaan langkah masak, konfirmasi, timer, dan bahasa';
 
   @override
   String get voiceGuideEnabled => 'Panduan suara';
 
   @override
-  String get voiceGuideEnabledSubtitle =>
-      'Izinkan SLERA berbicara saat memasak bebas tangan.';
+  String get voiceGuideEnabledSubtitle => 'Izinkan SLERA berbicara saat memasak bebas tangan.';
 
   @override
   String get voiceAutoReadNextStep => 'Bacakan langkah berikutnya otomatis';
 
   @override
-  String get voiceAutoReadNextStepSubtitle =>
-      'Bacakan langkah baru setelah perintah lanjut atau kembali.';
+  String get voiceAutoReadNextStepSubtitle => 'Bacakan langkah baru setelah perintah lanjut atau kembali.';
 
   @override
   String get voiceConfirmActions => 'Konfirmasi tindakan dengan suara';
 
   @override
-  String get voiceConfirmActionsSubtitle =>
-      'Ucapkan konfirmasi singkat untuk drawer dan perintah pemulihan.';
+  String get voiceConfirmActionsSubtitle => 'Ucapkan konfirmasi singkat untuk drawer dan perintah pemulihan.';
 
   @override
   String get voiceTimerAnnouncements => 'Pengumuman timer';
 
   @override
-  String get voiceTimerAnnouncementsSubtitle =>
-      'Ucapkan timer mulai, jeda, berhenti, sisa waktu, dan tambahan waktu.';
+  String get voiceTimerAnnouncementsSubtitle => 'Ucapkan timer mulai, jeda, berhenti, sisa waktu, dan tambahan waktu.';
 
   @override
   String get voiceGuideLanguage => 'Bahasa suara';
@@ -1096,15 +1049,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get voiceItemListening => 'Mendengarkan item...';
 
   @override
-  String get voiceItemTapToStart =>
-      'Ketuk mikrofon dan ucapkan satu item stok atau belanja.';
+  String get voiceItemTapToStart => 'Ketuk mikrofon dan ucapkan satu item stok atau belanja.';
 
   @override
   String get voiceItemTranscriptLabel => 'Terdengar';
 
   @override
-  String get voiceItemEmptyTranscript =>
-      'Ucapkan seperti \"tambah dua telur\" atau \"500 gram ayam\".';
+  String get voiceItemEmptyTranscript => 'Ucapkan seperti \"tambah dua telur\" atau \"500 gram ayam\".';
 
   @override
   String get voiceItemReview => 'Tinjau item';
@@ -1113,12 +1064,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get voiceItemTryAgain => 'Coba lagi';
 
   @override
-  String get voiceItemPermissionDenied =>
-      'Mikrofon diblokir. Aktifkan di Pengaturan untuk menambah item dengan suara.';
+  String get voiceItemPermissionDenied => 'Mikrofon diblokir. Aktifkan di Pengaturan untuk menambah item dengan suara.';
 
   @override
-  String get voiceItemUnavailable =>
-      'Pengenalan suara belum tersedia saat ini.';
+  String get voiceItemUnavailable => 'Pengenalan suara belum tersedia saat ini.';
 
   @override
   String voiceItemExample(Object example) {
@@ -1176,8 +1125,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get zeroSpend => 'Tanpa Belanja';
 
   @override
-  String get pantryOnlyDescription =>
-      'Lihat resep yang bisa dimasak dengan stok yang ada';
+  String get pantryOnlyDescription => 'Lihat resep yang bisa dimasak dengan stok yang ada';
 
   @override
   String get filterReadyToCook => 'Siap Masak';
@@ -1349,15 +1297,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get noPlansYet => 'Belum ada rencana';
 
   @override
-  String get noPlansYetMessage =>
-      'Rencanakan resep yang ingin kamu masak, lalu Slera akan mengaturnya sebagai sedang dimasak, secepatnya, atau terjadwal.';
+  String get noPlansYetMessage => 'Rencanakan resep yang ingin kamu masak, lalu Slera akan mengaturnya sebagai sedang dimasak, secepatnya, atau terjadwal.';
 
   @override
   String get noHistoryYet => 'Belum ada riwayat';
 
   @override
-  String get noHistoryYetMessage =>
-      'Belanja dan sesi masak yang selesai akan muncul di sini agar kamu bisa melihat lagi apa yang pernah dibeli atau dimasak.';
+  String get noHistoryYetMessage => 'Belanja dan sesi masak yang selesai akan muncul di sini agar kamu bisa melihat lagi apa yang pernah dibeli atau dimasak.';
 
   @override
   String get customServings => 'Kustom...';
@@ -1483,15 +1429,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get leftoversSaveTitle => 'Simpan sisa makanan?';
 
   @override
-  String get leftoversSaveMessage =>
-      'Tambahkan sisa makanan ke stok dapur dengan pengingat kulkas 2 hari.';
+  String get leftoversSaveMessage => 'Tambahkan sisa makanan ke stok dapur dengan pengingat kulkas 2 hari.';
 
   @override
   String get leftoversNone => 'Tidak ada sisa';
 
   @override
-  String get leftoversSaveFailed =>
-      'Sisa makanan belum bisa disimpan. Tambahkan dari Stok Dapur saat siap.';
+  String get leftoversSaveFailed => 'Sisa makanan belum bisa disimpan. Tambahkan dari Stok Dapur saat siap.';
 
   @override
   String get tapToView => 'Ketuk untuk melihat';
@@ -1509,22 +1453,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryRecommendationReady => 'Siap dimasak dari stok dapur.';
 
   @override
-  String get pantryRecommendationConfirmMatches =>
-      'Beberapa kecocokan stok perlu dikonfirmasi.';
+  String get pantryRecommendationConfirmMatches => 'Beberapa kecocokan stok perlu dikonfirmasi.';
 
   @override
-  String get pantryRecommendationHiddenVegan =>
-      'Disembunyikan karena preferensi vegan';
+  String get pantryRecommendationHiddenVegan => 'Disembunyikan karena preferensi vegan';
 
   @override
-  String get pantryRecommendationHiddenVegetarian =>
-      'Disembunyikan karena preferensi vegetarian';
+  String get pantryRecommendationHiddenVegetarian => 'Disembunyikan karena preferensi vegetarian';
 
   @override
-  String pantryRecommendationConfidenceWarning(
-    Object confidencePercent,
-    Object name,
-  ) {
+  String pantryRecommendationConfidenceWarning(Object confidencePercent, Object name) {
     return 'Periksa $name; keyakinan stok $confidencePercent%.';
   }
 
@@ -1567,8 +1505,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get cookingDeductionTitle => 'Konfirmasi Bahan Digunakan';
 
   @override
-  String get cookingDeductionMessage =>
-      'Sesuaikan apa yang benar-benar Anda gunakan agar stok dapur tetap akurat.';
+  String get cookingDeductionMessage => 'Sesuaikan apa yang benar-benar Anda gunakan agar stok dapur tetap akurat.';
 
   @override
   String get cookingDeductionUsed => 'Digunakan';
@@ -1583,12 +1520,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryChangesRestored => 'Perubahan stok dipulihkan.';
 
   @override
-  String get pantryUpdateConflict =>
-      'Item stok ini berubah di perangkat lain. Periksa stok terbaru lalu coba lagi.';
+  String get pantryUpdateConflict => 'Item stok ini berubah di perangkat lain. Periksa stok terbaru lalu coba lagi.';
 
   @override
-  String get shoppingUpdateConflict =>
-      'Daftar belanjamu berubah di perangkat lain. Periksa daftar terbaru lalu coba lagi.';
+  String get shoppingUpdateConflict => 'Daftar belanjamu berubah di perangkat lain. Periksa daftar terbaru lalu coba lagi.';
 
   @override
   String get groupByRecipe => 'Kelompokkan per resep';
@@ -1617,8 +1552,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get personalizationSkip => 'Lewati';
 
   @override
-  String get personalizationIntro =>
-      'Ceritakan preferensimu agar SLERA bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
+  String get personalizationIntro => 'Ceritakan preferensimu agar SLERA bisa menyesuaikan resep, belanja, dan konten yang tepat untukmu.';
 
   @override
   String get personalizationEatingStyle => 'Gaya makan';
@@ -1681,15 +1615,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get personalizationRegionTitle => 'Di mana kamu tinggal?';
 
   @override
-  String get personalizationRegionSubtitle =>
-      'Ini otomatis mengatur mata uang, sistem satuan, dan bahan pokok lokal.';
+  String get personalizationRegionSubtitle => 'Ini otomatis mengatur mata uang, sistem satuan, dan bahan pokok lokal.';
 
   @override
   String get quantityDisplayTitle => 'Bagaimana SLERA menampilkan takaran?';
 
   @override
-  String get quantityDisplaySubtitle =>
-      'Pilih gaya yang paling mudah saat memasak.';
+  String get quantityDisplaySubtitle => 'Pilih gaya yang paling mudah saat memasak.';
 
   @override
   String get quantityDisplayFraction => 'Pecahan (1 1/2 cup)';
@@ -1731,8 +1663,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get householdSizeTitle => 'Jumlah anggota rumah';
 
   @override
-  String get householdSizeSubtitle =>
-      'Slera memakai ini untuk menyesuaikan porsi resep otomatis.';
+  String get householdSizeSubtitle => 'Slera memakai ini untuk menyesuaikan porsi resep otomatis.';
 
   @override
   String get personSingular => 'Orang';
@@ -1744,8 +1675,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get hardwareTitle => 'Peralatan dapur';
 
   @override
-  String get hardwareSubtitle =>
-      'Resep yang perlu alat yang belum kamu punya akan diturunkan prioritasnya atau diadaptasi.';
+  String get hardwareSubtitle => 'Resep yang perlu alat yang belum kamu punya akan diturunkan prioritasnya atau diadaptasi.';
 
   @override
   String get hardwareCustomHint => 'Tambah alat lain';
@@ -1754,8 +1684,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingHabitsTitle => 'Kebiasaan belanja';
 
   @override
-  String get shoppingHabitsSubtitle =>
-      'Biasanya kamu belanja bahan makanan bagaimana?';
+  String get shoppingHabitsSubtitle => 'Biasanya kamu belanja bahan makanan bagaimana?';
 
   @override
   String get dietaryCustomHint => 'Tambah gaya makan lain';
@@ -1764,15 +1693,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get restrictionsTitle => 'Batasan';
 
   @override
-  String get restrictionsSubtitle =>
-      'Apa yang tidak boleh Slera tampilkan untukmu?';
+  String get restrictionsSubtitle => 'Apa yang tidak boleh Slera tampilkan untukmu?';
 
   @override
   String get prohibitions => 'Pantangan';
 
   @override
-  String get prohibitionsSubtitle =>
-      'Bahan apa yang harus Slera hindari untukmu?';
+  String get prohibitionsSubtitle => 'Bahan apa yang harus Slera hindari untukmu?';
 
   @override
   String get allergies => 'Alergi';
@@ -1790,22 +1717,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get cuisineGoalsTitle => 'Rasa dan tujuan';
 
   @override
-  String get cuisineGoalsSubtitle =>
-      'Ceritakan rasa yang kamu suka dan target yang ingin kamu capai.';
+  String get cuisineGoalsSubtitle => 'Ceritakan rasa yang kamu suka dan target yang ingin kamu capai.';
 
   @override
   String get favoriteCuisines => 'Masakan favorit';
 
   @override
-  String get favoriteCuisinesSubtitle =>
-      'Masakan apa yang perlu membentuk rekomendasimu?';
+  String get favoriteCuisinesSubtitle => 'Masakan apa yang perlu membentuk rekomendasimu?';
 
   @override
   String get primaryGoals => 'Tujuan utama';
 
   @override
-  String get primaryGoalsSubtitle =>
-      'Apa yang paling ingin kamu dibantu oleh Slera?';
+  String get primaryGoalsSubtitle => 'Apa yang paling ingin kamu dibantu oleh Slera?';
 
   @override
   String get cuisineCustomHint => 'Tambah masakan lain';
@@ -1839,12 +1763,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get resendVerificationEmail => 'Kirim ulang email verifikasi';
 
   @override
-  String get authLoginSubtitle =>
-      'Masukkan detail akunmu dan kembali ke dapurmu.';
+  String get authLoginSubtitle => 'Masukkan detail akunmu dan kembali ke dapurmu.';
 
   @override
-  String get authRegisterSubtitle =>
-      'Buat profil Slera dan mulai memasak dengan AI.';
+  String get authRegisterSubtitle => 'Buat profil Slera dan mulai memasak dengan AI.';
 
   @override
   String get planOptionsTitle => 'Opsi paket tersedia';
@@ -1891,20 +1813,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get importToCommunity => 'Impor ke Komunitas Slera';
 
   @override
-  String get errorRecipeEvidenceMissing =>
-      'Slera tidak dapat membaca bukti resep yang cukup dari URL ini. Coba tautan resep lain.';
+  String get errorRecipeEvidenceMissing => 'Slera tidak dapat membaca bukti resep yang cukup dari URL ini. Coba tautan resep lain.';
 
   @override
-  String get errorLinkUnavailable =>
-      'Link resep ini belum didukung. Coba URL resep lain.';
+  String get errorLinkUnavailable => 'Link resep ini belum didukung. Coba URL resep lain.';
 
   @override
-  String get errorRecipeUrlRequired =>
-      'Tempel hanya satu URL resep untuk diimpor.';
+  String get errorRecipeUrlRequired => 'Tempel hanya satu URL resep untuk diimpor.';
 
   @override
-  String get errorNoRecipeContent =>
-      'Tidak ada konten resep yang ditemukan di tautan ini. Pastikan tautan tersebut mengarah ke resep dengan bahan dan langkah-langkah.';
+  String get errorNoRecipeContent => 'Tidak ada konten resep yang ditemukan di tautan ini. Pastikan tautan tersebut mengarah ke resep dengan bahan dan langkah-langkah.';
 
   @override
   String get recipeImported => 'Resep berhasil diimpor ke koleksi komunitas';
@@ -1919,16 +1837,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get openRecipe => 'Buka resep';
 
   @override
-  String get recipeImportHint =>
-      'SLERA akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
+  String get recipeImportHint => 'SLERA akan cek link yang sudah ada terlebih dahulu, lalu memproses halaman resep yang didukung di latar belakang.';
 
   @override
-  String get checkingExistingRecipe =>
-      'Mengecek apakah resep ini sudah ada di SLERA...';
+  String get checkingExistingRecipe => 'Mengecek apakah resep ini sudah ada di SLERA...';
 
   @override
-  String get parsingInBackground =>
-      'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai SLERA.';
+  String get parsingInBackground => 'Sedang diproses di latar belakang. Kamu bisa mengecilkan ini dan tetap pakai SLERA.';
 
   @override
   String get existingRecipeFound => 'Sumber ini sudah pernah diimpor';
@@ -1937,11 +1852,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get recipeImportPriceCoverageTitle => 'Pratinjau harga bahan';
 
   @override
-  String recipeImportPriceCoverageSummary(
-    Object amount,
-    Object count,
-    Object total,
-  ) {
+  String recipeImportPriceCoverageSummary(Object amount, Object count, Object total) {
     return '$count dari $total bahan punya estimasi. Subtotal harga: $amount';
   }
 
@@ -2338,8 +2249,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get pantryPersonalizedStaple => 'Bahan dapur andalanmu';
 
   @override
-  String get shoppingPersonalizedEssential =>
-      'Bahan penting sesuai preferensimu';
+  String get shoppingPersonalizedEssential => 'Bahan penting sesuai preferensimu';
 
   @override
   String shoppingAllergenWarning(Object name) {
@@ -2350,8 +2260,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get deleteAccount => 'Hapus Akun';
 
   @override
-  String get deleteAccountConfirmation =>
-      'Apakah Anda yakin ingin menghapus akun Anda? Tindakan ini permanen dan semua data Anda (resep, stok dapur, riwayat) akan hilang selamanya.';
+  String get deleteAccountConfirmation => 'Apakah Anda yakin ingin menghapus akun Anda? Tindakan ini permanen dan semua data Anda (resep, stok dapur, riwayat) akan hilang selamanya.';
 
   @override
   String get deleteAccountSuccess => 'Akun Anda telah berhasil dihapus.';
@@ -2360,19 +2269,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get forgotPassword => 'Lupa kata sandi';
 
   @override
-  String get forgotPasswordInstruction =>
-      'Masukkan alamat email Anda dan kami akan mengirimkan tautan untuk mengatur ulang kata sandi Anda.';
+  String get forgotPasswordInstruction => 'Masukkan alamat email Anda dan kami akan mengirimkan tautan untuk mengatur ulang kata sandi Anda.';
 
   @override
   String get sendResetLink => 'Kirim tautan reset';
 
   @override
-  String get resetLinkSent =>
-      'Tautan reset kata sandi telah dikirim! Silakan periksa kotak masuk email Anda.';
+  String get resetLinkSent => 'Tautan reset kata sandi telah dikirim! Silakan periksa kotak masuk email Anda.';
 
   @override
-  String get resetLinkSentDetail =>
-      'Instruksi reset sudah dikirim ke email Anda. Silakan cek folder spam jika belum menerimanya sebentar lagi.';
+  String get resetLinkSentDetail => 'Instruksi reset sudah dikirim ke email Anda. Silakan cek folder spam jika belum menerimanya sebentar lagi.';
 
   @override
   String get backToLogin => 'Kembali ke login';
@@ -2411,8 +2317,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingEstimatedRange => 'Rentang estimasi';
 
   @override
-  String get shoppingRegionalPriceCoverage =>
-      'item diestimasi dari harga lokal';
+  String get shoppingRegionalPriceCoverage => 'item diestimasi dari harga lokal';
 
   @override
   String get shoppingEstimatedPriceCoverage => 'item diestimasi';
@@ -2421,13 +2326,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get shoppingBudgetWatch => 'Pantau budget: harga toko bisa berubah';
 
   @override
-  String shoppingPriceTrustLine(
-    Object generatedCount,
-    Object indexedCount,
-    Object missingCount,
-    Object scope,
-    Object userCount,
-  ) {
+  String shoppingPriceTrustLine(Object generatedCount, Object indexedCount, Object missingCount, Object scope, Object userCount) {
     return 'Alasannya: $userCount tersimpan, $indexedCount terindeks, $generatedCount AI, $missingCount belum ada harga · $scope';
   }
 
@@ -2450,22 +2349,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get verifyEmail => 'Verifikasi email';
 
   @override
-  String get verificationEmailSent =>
-      'Email verifikasi telah dikirim! Silakan periksa kotak masuk Anda.';
+  String get verificationEmailSent => 'Email verifikasi telah dikirim! Silakan periksa kotak masuk Anda.';
 
   @override
   String get chatNoMessagesYet => 'Belum ada pesan.';
 
   @override
-  String get chatNoMessagesYetMessage =>
-      'Mulai percakapan dengan pengguna lain untuk berbagi resep, foto, dan ide makan di satu tempat.';
+  String get chatNoMessagesYetMessage => 'Mulai percakapan dengan pengguna lain untuk berbagi resep, foto, dan ide makan di satu tempat.';
 
   @override
   String get householdNoHousehold => 'Rumah tangga tidak ditemukan';
 
   @override
-  String get householdNoHouseholdMessage =>
-      'Profil dapurmu sedang disiapkan. Jika ini memakan waktu terlalu lama, silakan coba masuk kembali.';
+  String get householdNoHouseholdMessage => 'Profil dapurmu sedang disiapkan. Jika ini memakan waktu terlalu lama, silakan coba masuk kembali.';
 
   @override
   String get chatStartConversation => 'Mulai percakapan.';
@@ -2548,8 +2444,325 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatImageSendFailed => 'Foto tidak bisa dikirim.';
 
   @override
-  String get chatRecipeSendSoon =>
-      'Berbagi resep perlu pilihan resep berikutnya.';
+  String get chatRecipeSendSoon => 'Berbagi resep perlu pilihan resep berikutnya.';
+
+  @override
+  String get chatNewGroup => 'Grup Baru';
+
+  @override
+  String get chatGroupChat => 'Obrolan Grup';
+
+  @override
+  String get chatUnpinChat => 'Lepas Sematan';
+
+  @override
+  String get chatPinToTop => 'Sematkan ke Atas';
+
+  @override
+  String get chatUnmuteNotifications => 'Bunyikan Notifikasi';
+
+  @override
+  String get chatMuteNotifications => 'Bisukan Notifikasi';
+
+  @override
+  String get chatMarkAsRead => 'Tandai Telah Dibaca';
+
+  @override
+  String get chatClearHistory => 'Hapus Riwayat';
+
+  @override
+  String get chatClearHistoryConfirm => 'Apakah Anda yakin ingin menghapus riwayat obrolan? Semua pesan dan media bersama akan dihapus.';
+
+  @override
+  String get chatDeleteChat => 'Hapus Obrolan';
+
+  @override
+  String get chatDeleteChatConfirm => 'Apakah Anda yakin ingin menghapus percakapan obrolan ini?';
+
+  @override
+  String get chatTyping => 'sedang mengetik...';
+
+  @override
+  String chatMembersCount(int count) {
+    return '$count anggota';
+  }
+
+  @override
+  String get chatSearchInChat => 'Cari di Obrolan';
+
+  @override
+  String get chatAudioCall => 'Panggilan Suara';
+
+  @override
+  String get chatVideoCall => 'Panggilan Video';
+
+  @override
+  String get chatDetails => 'Detail Obrolan';
+
+  @override
+  String get chatSearchConversationHint => 'Cari dalam percakapan...';
+
+  @override
+  String get chatPinnedMessage => 'Pesan Tersemat';
+
+  @override
+  String get chatUnpin => 'Lepas Sematan';
+
+  @override
+  String get chatPin => 'Sematkan';
+
+  @override
+  String get chatStar => 'Bintang';
+
+  @override
+  String get chatUnstar => 'Hapus Bintang';
+
+  @override
+  String get chatReply => 'Balas';
+
+  @override
+  String get chatEdit => 'Edit';
+
+  @override
+  String get chatCall => 'Panggilan';
+
+  @override
+  String get chatVideo => 'Video';
+
+  @override
+  String get chatMute => 'Bisukan';
+
+  @override
+  String get chatMuted => 'Dibisukan';
+
+  @override
+  String chatTabMedia(int count) {
+    return 'Media ($count)';
+  }
+
+  @override
+  String chatTabRecipes(int count) {
+    return 'Resep ($count)';
+  }
+
+  @override
+  String chatTabAudio(int count) {
+    return 'Audio ($count)';
+  }
+
+  @override
+  String chatTabLinks(int count) {
+    return 'Tautan ($count)';
+  }
+
+  @override
+  String chatTabStarred(int count) {
+    return 'Berbintang ($count)';
+  }
+
+  @override
+  String get chatNoSharedMedia => 'Belum ada media bersama';
+
+  @override
+  String get chatNoSharedRecipes => 'Belum ada resep bersama';
+
+  @override
+  String get chatNoSharedAudio => 'Belum ada pesan suara';
+
+  @override
+  String get chatNoSharedLinks => 'Belum ada tautan bersama';
+
+  @override
+  String get chatNoStarredMessages => 'Belum ada pesan berbintang';
+
+  @override
+  String get chatCalling => 'Memanggil...';
+
+  @override
+  String get chatCallConnected => 'Terhubung';
+
+  @override
+  String get chatCallEnded => 'Panggilan Berakhir';
+
+  @override
+  String get chatSpeaker => 'Speaker';
+
+  @override
+  String get chatEndCall => 'Akhiri Panggilan';
+
+  @override
+  String get chatCamera => 'Kamera';
+
+  @override
+  String get chatGroupName => 'Nama Grup';
+
+  @override
+  String get chatGroupNameHint => 'cth. Klub Memasak Akhir Pekan';
+
+  @override
+  String get chatSelectParticipants => 'Pilih Peserta';
+
+  @override
+  String get chatCreateGroup => 'Buat Grup';
+
+  @override
+  String get chatCreatePoll => 'Buat Polling';
+
+  @override
+  String get chatPollQuestionHint => 'Ajukan pertanyaan...';
+
+  @override
+  String chatPollOption(int number) {
+    return 'Pilihan $number';
+  }
+
+  @override
+  String get chatPollAddOption => 'Tambah Pilihan';
+
+  @override
+  String get chatPollMultipleAnswers => 'Izinkan beberapa pilihan';
+
+  @override
+  String get chatShareLocation => 'Bagikan Lokasi';
+
+  @override
+  String get chatCurrentLocation => 'Lokasi Saat Ini';
+
+  @override
+  String get chatSearchLocationHint => 'Cari kota, tempat, atau alamat...';
+
+  @override
+  String get chatLocationNoGpsHint => 'GPS nonaktif. Geser peta atau cari untuk memilih lokasi.';
+
+  @override
+  String get chatLocationSearching => 'Mencari lokasi...';
+
+  @override
+  String get chatLocationNoResults => 'Lokasi tidak ditemukan';
+
+  @override
+  String get chatLocationPinName => 'Nama Lokasi';
+
+  @override
+  String get chatLocationAddress => 'Alamat';
+
+  @override
+  String get chatLocatingGps => 'Mencari koordinat GPS...';
+
+  @override
+  String get chatZoomIn => 'Perbesar';
+
+  @override
+  String get chatZoomOut => 'Perkecil';
+
+  @override
+  String get chatPhotosAndVideos => 'Foto & Video';
+
+  @override
+  String get chatLocation => 'Lokasi';
+
+  @override
+  String get chatPoll => 'Polling';
+
+  @override
+  String get chatBiteVideo => 'Video Bite';
+
+  @override
+  String get chatWatchBite => 'Tonton Bite';
+
+  @override
+  String get chatCookingSessionLive => 'Sesi Memasak Langsung';
+
+  @override
+  String get chatJoinCooking => 'Gabung Memasak';
+
+  @override
+  String get chatSharedPantryItem => 'Bahan Dapur Bersama';
+
+  @override
+  String get chatSharedShoppingList => 'Daftar Belanja Bersama';
+
+  @override
+  String get chatChecklist => 'Daftar Tugas';
+
+  @override
+  String get chatCreateChecklist => 'Buat Daftar Tugas';
+
+  @override
+  String get chatChecklistTitleHint => 'Judul daftar tugas (contoh: Persiapan Makan Malam)';
+
+  @override
+  String get chatChecklistAddItem => 'Tambah Tugas';
+
+  @override
+  String get chatChecklistShare => 'Bagikan Daftar Tugas';
+
+  @override
+  String chatChecklistCompletedCount(int completed, int total) {
+    return '$completed dari $total selesai';
+  }
+
+  @override
+  String get chatChecklistAllCompleted => 'Semua tugas selesai!';
+
+  @override
+  String get chatChecklistTaskHint => 'Item tugas';
+
+  @override
+  String chatShoppingShareAll(int count) {
+    return 'Bagikan Semua ($count item)';
+  }
+
+  @override
+  String chatImportedShoppingList(int count) {
+    return '$count item berhasil ditambahkan ke daftar belanja';
+  }
+
+  @override
+  String get chatAddToPantry => 'Tambah ke Dapur Saya';
+
+  @override
+  String get chatAddToShopping => 'Tambah ke Daftar Belanja';
+
+  @override
+  String get chatVote => 'Pilih';
+
+  @override
+  String chatVotesCount(int count) {
+    return '$count suara';
+  }
+
+  @override
+  String get chatSlideToCancel => 'Geser untuk batalkan';
+
+  @override
+  String get chatReleaseToSend => 'Lepas untuk kirim';
+
+  @override
+  String get chatCrop => 'Pangkas';
+
+  @override
+  String get chatDraw => 'Gambar';
+
+  @override
+  String get chatText => 'Teks';
+
+  @override
+  String get chatFilters => 'Filter';
+
+  @override
+  String get chatTrimVideo => 'Potong Video';
+
+  @override
+  String chatStepsCount(int count) {
+    return '$count langkah';
+  }
+
+  @override
+  String get chatEmptyShoppingList => 'Daftar belanja Anda kosong.';
+
+  @override
+  String get chatRecordVoiceNote => 'Rekam Pesan Suara';
 
   @override
   String get unknownUser => 'Tidak diketahui';
@@ -2560,16 +2773,13 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get storageErrorEmptyRecipeImage =>
-      'Tidak bisa mengunggah gambar resep: filePath kosong';
+  String get storageErrorEmptyRecipeImage => 'Tidak bisa mengunggah gambar resep: filePath kosong';
 
   @override
-  String get storageErrorEmptyAvatar =>
-      'Tidak bisa mengunggah avatar: filePath kosong';
+  String get storageErrorEmptyAvatar => 'Tidak bisa mengunggah avatar: filePath kosong';
 
   @override
-  String get storageErrorEmptyChatImage =>
-      'Tidak bisa mengunggah gambar chat: filePath kosong';
+  String get storageErrorEmptyChatImage => 'Tidak bisa mengunggah gambar chat: filePath kosong';
 
   @override
   String get aiErrorEmptyTranslation => 'Respons terjemahan dari Gemini kosong';
@@ -2633,8 +2843,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get noNotificationsYet => 'Belum ada notifikasi';
 
   @override
-  String get noNotificationsYetMessage =>
-      'Suka, komentar, pengikut baru, pembaruan chat, dan pengingat masak akan muncul di sini saat ada kabar baru.';
+  String get noNotificationsYetMessage => 'Suka, komentar, pengikut baru, pembaruan chat, dan pengingat masak akan muncul di sini saat ada kabar baru.';
 
   @override
   String get clearAllNotificationsTitle => 'Hapus semua notifikasi?';
@@ -2676,8 +2885,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get noVariationsYet => 'Belum ada variasi';
 
   @override
-  String get noVariationsYetSubtitle =>
-      'Gunakan AI untuk membuat versi kustom resep ini!';
+  String get noVariationsYetSubtitle => 'Gunakan AI untuk membuat versi kustom resep ini!';
 
   @override
   String get variationPeanutFree => 'Bebas kacang tanah';
@@ -2771,14 +2979,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get variationGoalPersonalizedProfile =>
-      'Personalisasi resep ini berdasarkan profil makan dan preferensi dapur saya.';
+  String get variationGoalPersonalizedProfile => 'Personalisasi resep ini berdasarkan profil makan dan preferensi dapur saya.';
 
   @override
-  String variationGoalReplaceUnsafeIngredient(
-    Object ingredient,
-    Object restriction,
-  ) {
+  String variationGoalReplaceUnsafeIngredient(Object ingredient, Object restriction) {
     return 'Buat resep ini aman untuk $restriction dengan mengganti $ingredient.';
   }
 
@@ -2815,19 +3019,16 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get videoParsingFailed =>
-      'Link resep video belum didukung. Coba URL halaman resep.';
+  String get videoParsingFailed => 'Link resep video belum didukung. Coba URL halaman resep.';
 
   @override
-  String get parsingVideoReceipt =>
-      'Menganalisis video memasak dengan Magic AI...';
+  String get parsingVideoReceipt => 'Menganalisis video memasak dengan Magic AI...';
 
   @override
   String get videoInputTitle => 'Link Video Memasak';
 
   @override
-  String get startConversationAboutRecipe =>
-      'Mulai percakapan tentang resep ini!';
+  String get startConversationAboutRecipe => 'Mulai percakapan tentang resep ini!';
 
   @override
   String get scanBarcode => 'Pindai Barcode';
@@ -2888,33 +3089,28 @@ class AppLocalizationsId extends AppLocalizations {
   String get notificationRecommendations => 'Rekomendasi Resep';
 
   @override
-  String get notificationRecommendationsSubtitle =>
-      'Dapatkan saran dan rekomendasi resep yang dipersonalisasi.';
+  String get notificationRecommendationsSubtitle => 'Dapatkan saran dan rekomendasi resep yang dipersonalisasi.';
 
   @override
   String get notificationPantry => 'Pengingat Stok Dapur';
 
   @override
-  String get notificationPantrySubtitle =>
-      'Dapatkan peringatan saat bahan di stok dapur Anda akan segera kedaluwarsa.';
+  String get notificationPantrySubtitle => 'Dapatkan peringatan saat bahan di stok dapur Anda akan segera kedaluwarsa.';
 
   @override
   String get notificationSocial => 'Pembaruan Sosial';
 
   @override
-  String get notificationSocialSubtitle =>
-      'Dapatkan pemberitahuan tentang komentar, suka, dan pengikut.';
+  String get notificationSocialSubtitle => 'Dapatkan pemberitahuan tentang komentar, suka, dan pengikut.';
 
   @override
   String get notificationTimers => 'Timer Memasak';
 
   @override
-  String get notificationTimersSubtitle =>
-      'Dapatkan peringatan saat langkah memasak atau timer selesai.';
+  String get notificationTimersSubtitle => 'Dapatkan peringatan saat langkah memasak atau timer selesai.';
 
   @override
-  String get receiptNoItemsFound =>
-      'Item belanja tidak bisa dibaca dari struk ini. Coba foto yang lebih jelas atau tambahkan manual.';
+  String get receiptNoItemsFound => 'Item belanja tidak bisa dibaca dari struk ini. Coba foto yang lebih jelas atau tambahkan manual.';
 
   @override
   String receiptProcessingError(Object error) {
@@ -2925,12 +3121,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get aiCreditsInsufficient => 'Kredit AI tidak cukup untuk aksi ini.';
 
   @override
-  String get aiCreditsDailyGuardrail =>
-      'Batas aman AI hari ini sudah tercapai. Coba lagi besok.';
+  String get aiCreditsDailyGuardrail => 'Batas aman AI hari ini sudah tercapai. Coba lagi besok.';
 
   @override
-  String get aiCreditsUnavailable =>
-      'Kredit AI sementara tidak tersedia. Coba lagi nanti.';
+  String get aiCreditsUnavailable => 'Kredit AI sementara tidak tersedia. Coba lagi nanti.';
 
   @override
   String get aiCreditConfirmTitle => 'Gunakan kredit AI?';
@@ -2944,12 +3138,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get aiCreditConfirmTrustTitle => 'Sebelum Slera memakai kredit';
 
   @override
-  String get aiCreditConfirmCacheNote =>
-      'Hasil cache atau tersimpan dipakai lebih dulu.';
+  String get aiCreditConfirmCacheNote => 'Hasil cache atau tersimpan dipakai lebih dulu.';
 
   @override
-  String get aiCreditConfirmRefundNote =>
-      'Generasi yang gagal otomatis dikembalikan.';
+  String get aiCreditConfirmRefundNote => 'Generasi yang gagal otomatis dikembalikan.';
 
   @override
   String aiCreditConfirmCostLabel(Object cost) {
@@ -2982,8 +3174,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get resolveMappingSuccess =>
-      'Pemetaan dikirim. Poin kontribusi sedang menunggu validasi.';
+  String get resolveMappingSuccess => 'Pemetaan dikirim. Poin kontribusi sedang menunggu validasi.';
 
   @override
   String resolveMappingError(Object error) {
@@ -2991,8 +3182,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get productNotFoundTryManual =>
-      'Produk tidak ditemukan. Coba tambahkan manual.';
+  String get productNotFoundTryManual => 'Produk tidak ditemukan. Coba tambahkan manual.';
 
   @override
   String get contributePriceTooltip => 'Kontribusi harga untuk ditinjau';
@@ -3049,8 +3239,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get priceContributionSubmit => 'Kirim untuk Ditinjau';
 
   @override
-  String get priceContributionThanksPending =>
-      'Terima kasih. Poin kontribusi sedang menunggu validasi.';
+  String get priceContributionThanksPending => 'Terima kasih. Poin kontribusi sedang menunggu validasi.';
 
   @override
   String priceContributionError(Object error) {
@@ -3069,8 +3258,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get recipeCostLoadError =>
-      'Perkiraan biaya resep belum bisa dimuat. Kamu bisa mengisi harga bahan secara manual lewat ikon label di samping bahan.';
+  String get recipeCostLoadError => 'Perkiraan biaya resep belum bisa dimuat. Kamu bisa mengisi harga bahan secara manual lewat ikon label di samping bahan.';
 
   @override
   String recipeCostPerServing(Object amount) {
@@ -3096,12 +3284,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get recipeCostSourceMixed => 'Sumber harga campuran';
 
   @override
-  String recipeCostTrustLine(
-    Object confidencePercent,
-    Object missingCount,
-    Object pricedCount,
-    Object scope,
-  ) {
+  String recipeCostTrustLine(Object confidencePercent, Object missingCount, Object pricedCount, Object scope) {
     return 'Alasannya: $pricedCount dihitung, $missingCount belum ada · $scope · keyakinan minimum $confidencePercent%';
   }
 
@@ -3127,8 +3310,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get recipeCostNoGeneratedPrices =>
-      'Belum ada harga baru yang bisa diestimasi. Isi harga lokal manual atau coba lagi nanti.';
+  String get recipeCostNoGeneratedPrices => 'Belum ada harga baru yang bisa diestimasi. Isi harga lokal manual atau coba lagi nanti.';
 
   @override
   String addedProductToPantry(Object name) {
@@ -3168,8 +3350,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get cameraPermissionRequired => 'Akses Kamera Diperlukan';
 
   @override
-  String get cameraPermissionExplanation =>
-      'Slera memerlukan akses kamera untuk memindai barcode produk dan struk belanja. Silakan aktifkan di pengaturan perangkat Anda untuk melanjutkan.';
+  String get cameraPermissionExplanation => 'Slera memerlukan akses kamera untuk memindai barcode produk dan struk belanja. Silakan aktifkan di pengaturan perangkat Anda untuk melanjutkan.';
 
   @override
   String get openSettings => 'Buka Pengaturan';
@@ -3178,8 +3359,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get grantPermission => 'Berikan Izin';
 
   @override
-  String get cameraNoAvailableDescription =>
-      'Perangkat kamera tidak ditemukan pada ponsel ini.';
+  String get cameraNoAvailableDescription => 'Perangkat kamera tidak ditemukan pada ponsel ini.';
 
   @override
   String cameraErrorOccurred(Object error) {
@@ -3187,8 +3367,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get barcodeScannerInstructions =>
-      'Posisikan barcode di dalam bingkai untuk memindai';
+  String get barcodeScannerInstructions => 'Posisikan barcode di dalam bingkai untuk memindai';
 
   @override
   String get reportContent => 'Laporkan Konten';
@@ -3221,8 +3400,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get reportSubmit => 'Kirim Laporan';
 
   @override
-  String get reportThankYou =>
-      'Terima kasih telah melaporkan. Kami akan segera meninjaunya.';
+  String get reportThankYou => 'Terima kasih telah melaporkan. Kami akan segera meninjaunya.';
 
   @override
   String get blockUser => 'Blokir Pengguna';
@@ -3246,22 +3424,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get deleteComment => 'Hapus Komentar';
 
   @override
-  String get deleteCommentConfirmation =>
-      'Apakah Anda yakin ingin menghapus komentar Anda?';
+  String get deleteCommentConfirmation => 'Apakah Anda yakin ingin menghapus komentar Anda?';
 
   @override
   String get deleteRating => 'Hapus Rating';
 
   @override
-  String get deleteRatingConfirmation =>
-      'Apakah Anda yakin ingin menghapus rating Anda?';
+  String get deleteRatingConfirmation => 'Apakah Anda yakin ingin menghapus rating Anda?';
 
   @override
   String get aiCreditMeterTitle => 'Kredit AI';
 
   @override
-  String get aiCreditMeterSubtitle =>
-      'Kredit bulanan, batas aman harian, dan pemakaian dapur bersama.';
+  String get aiCreditMeterSubtitle => 'Kredit bulanan, batas aman harian, dan pemakaian dapur bersama.';
 
   @override
   String get subscriptionFree => 'Free';
@@ -3302,12 +3477,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get aiCreditResetUtcNote =>
-      'Slera mengikuti waktu reset backend UTC; waktu di atas ditampilkan sesuai zona waktumu.';
+  String get aiCreditResetUtcNote => 'Slera mengikuti waktu reset backend UTC; waktu di atas ditampilkan sesuai zona waktumu.';
 
   @override
-  String get aiCreditPooled =>
-      'Kredit Plus dan Pro dipakai bersama dalam dapur bersama.';
+  String get aiCreditPooled => 'Kredit Plus dan Pro dipakai bersama dalam dapur bersama.';
 
   @override
   String get aiCreditSolo => 'Kredit hanya untuk akun ini.';
@@ -3324,19 +3497,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get aiCreditUpgradeCta => 'Lihat opsi paket';
 
   @override
-  String get aiCreditUsageUnavailable =>
-      'Pemakaian kredit belum bisa dimuat saat ini.';
+  String get aiCreditUsageUnavailable => 'Pemakaian kredit belum bisa dimuat saat ini.';
 
   @override
-  String get billingProviderNotConfigured =>
-      'Harga lokal akan tampil setelah produk App Store dan Play Store tersambung.';
+  String get billingProviderNotConfigured => 'Harga lokal akan tampil setelah produk App Store dan Play Store tersambung.';
 
   @override
   String get rewardsTitle => 'Slera Points';
 
   @override
-  String get rewardsSubtitle =>
-      'Poin kontribusi tetap pending sampai kiriman divalidasi.';
+  String get rewardsSubtitle => 'Poin kontribusi tetap pending sampai kiriman divalidasi.';
 
   @override
   String rewardPendingPoints(Object points) {
@@ -3371,8 +3541,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get rewardRedemptionTitle => 'Penukaran';
 
   @override
-  String get rewardRedemptionBody =>
-      'Poin diterima bisa ditukar menjadi kredit AI bonus setelah validasi dan anti-abuse aktif.';
+  String get rewardRedemptionBody => 'Poin diterima bisa ditukar menjadi kredit AI bonus setelah validasi dan anti-abuse aktif.';
 
   @override
   String rewardMonthlyCap(Object cap, Object used) {
@@ -3380,8 +3549,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get rewardNoEventsYet =>
-      'Kirim kontribusi harga atau pemetaan produk untuk mulai mendapat poin pending.';
+  String get rewardNoEventsYet => 'Kirim kontribusi harga atau pemetaan produk untuk mulai mendapat poin pending.';
 
   @override
   String get rewardLoadError => 'Aktivitas reward belum bisa dimuat saat ini.';
@@ -3420,29 +3588,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get landingStepCaptureTitle => '1. Tangkap & Impor';
 
   @override
-  String get landingStepCaptureDesc =>
-      'Tempel tautan resep atau teks apa pun. AI mengurai bahan, langkah, dan perkiraan biaya secara instan.';
+  String get landingStepCaptureDesc => 'Tempel tautan resep atau teks apa pun. AI mengurai bahan, langkah, dan perkiraan biaya secara instan.';
 
   @override
   String get landingStepPantryTitle => '2. Pantau Dapur';
 
   @override
-  String get landingStepPantryDesc =>
-      'Pantau persediaan bahan di rumah. Kurangi limbah dapur dan masak dengan bahan yang tersedia.';
+  String get landingStepPantryDesc => 'Pantau persediaan bahan di rumah. Kurangi limbah dapur dan masak dengan bahan yang tersedia.';
 
   @override
   String get landingStepShoppingTitle => '3. Daftar Belanja Otomatis';
 
   @override
-  String get landingStepShoppingDesc =>
-      'Susun daftar belanja pintar secara otomatis berdasarkan kekurangan antara resep dan dapur Anda.';
+  String get landingStepShoppingDesc => 'Susun daftar belanja pintar secara otomatis berdasarkan kekurangan antara resep dan dapur Anda.';
 
   @override
   String get landingStepCookingTitle => '4. Memasak Bebas Genggam';
 
   @override
-  String get landingStepCookingDesc =>
-      'Ikuti panduan langkah demi langkah dengan perintah suara. Ubah langkah dan timer tanpa menyentuh layar.';
+  String get landingStepCookingDesc => 'Ikuti panduan langkah demi langkah dengan perintah suara. Ubah langkah dan timer tanpa menyentuh layar.';
 
   @override
   String get landingTryImportBtn => 'Impor dengan AI';
@@ -3474,12 +3638,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get landingCookVoiceStatus =>
-      'Mendengarkan... Coba ucapkan \'Langkah berikutnya\'';
+  String get landingCookVoiceStatus => 'Mendengarkan... Coba ucapkan \'Langkah berikutnya\'';
 
   @override
-  String get landingCookStepText =>
-      'Langkah 2: Rebus mi ramen selama 3 menit sampai al dente.';
+  String get landingCookStepText => 'Langkah 2: Rebus mi ramen selama 3 menit sampai al dente.';
 
   @override
   String get landingCookNextCommand => 'Langkah Selanjutnya';
@@ -3504,16 +3666,13 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get landingCookStep1 =>
-      'Langkah 1: Siapkan bahan (cincang bawang putih, rebus telur setengah matang).';
+  String get landingCookStep1 => 'Langkah 1: Siapkan bahan (cincang bawang putih, rebus telur setengah matang).';
 
   @override
-  String get landingCookStep3 =>
-      'Langkah 3: Rebus kuah ramen dengan slera dan bawang putih.';
+  String get landingCookStep3 => 'Langkah 3: Rebus kuah ramen dengan slera dan bawang putih.';
 
   @override
-  String get landingCookStep4 =>
-      'Langkah 4: Sajikan ramen dengan topping telur dan daun bawang.';
+  String get landingCookStep4 => 'Langkah 4: Sajikan ramen dengan topping telur dan daun bawang.';
 
   @override
   String get kitchenGlance => 'Kilasan Dapur';
@@ -3555,11 +3714,302 @@ class AppLocalizationsId extends AppLocalizations {
   String get todaySchedule => 'Jadwal Hari Ini';
 
   @override
-  String get unscheduled => 'Tanpa Tanggal';
-
-  @override
   String get shoppingAddSheetTitle => 'Tambah ke daftar belanja';
 
   @override
   String get shoppingItemAdded => 'Ditambahkan ke daftar belanja';
+
+  @override
+  String get posts => 'Postingan';
+
+  @override
+  String get bites => 'Bites';
+
+  @override
+  String get uploadBite => 'Unggah Bite';
+
+  @override
+  String get searchBites => 'Cari Bites...';
+
+  @override
+  String get searchSavedBites => 'Cari bites tersimpan...';
+
+  @override
+  String get searchCollections => 'Cari koleksi...';
+
+  @override
+  String get noBitesFound => 'Bites Tidak Ditemukan';
+
+  @override
+  String noBitesFoundQuery(String query) {
+    return 'Tidak ada video bites yang cocok dengan \"$query\".';
+  }
+
+  @override
+  String get noBitesYet => 'Belum Ada Bites';
+
+  @override
+  String get noBitesYetMe => 'Rekam atau unggah bite memasak pertama Anda yang terhubung dengan resep terstruktur!';
+
+  @override
+  String get noBitesYetCreator => 'Kreator ini belum membagikan video bites.';
+
+  @override
+  String get noSavedBitesFound => 'Bites Tersimpan Tidak Ditemukan';
+
+  @override
+  String noSavedBitesFoundQuery(String query) {
+    return 'Tidak ada bites tersimpan yang cocok dengan \"$query\".';
+  }
+
+  @override
+  String get noSavedBites => 'Belum Ada Bites Tersimpan';
+
+  @override
+  String get noSavedBitesDesc => 'Video bites yang Anda simpan saat menonton akan muncul di sini.';
+
+  @override
+  String get newCollection => 'Koleksi Baru';
+
+  @override
+  String get curateRecipesBites => 'Kurasi resep & bites';
+
+  @override
+  String get termsOfService => 'Ketentuan Layanan';
+
+  @override
+  String get logOut => 'Keluar';
+
+  @override
+  String get logOutConfirmation => 'Apakah Anda yakin ingin keluar dari Slera?';
+
+  @override
+  String get editImage => 'Edit Gambar';
+
+  @override
+  String get crop => 'Pangkas';
+
+  @override
+  String get freeCrop => 'Bebas';
+
+  @override
+  String get rotate => 'Putar';
+
+  @override
+  String get flipHorizontal => 'Balik Horizontal';
+
+  @override
+  String get flipVertical => 'Balik Vertikal';
+
+  @override
+  String get draw => 'Gambar';
+
+  @override
+  String get pen => 'Pena';
+
+  @override
+  String get pencil => 'Pensil';
+
+  @override
+  String get brush => 'Kuas';
+
+  @override
+  String get highlighter => 'Stabilo';
+
+  @override
+  String get addText => 'Tambah Teks';
+
+  @override
+  String get adjustments => 'Penyesuaian';
+
+  @override
+  String get exposure => 'Pencahayaan';
+
+  @override
+  String get contrast => 'Kontras';
+
+  @override
+  String get saturation => 'Saturasi';
+
+  @override
+  String get warmth => 'Suhu Warna';
+
+  @override
+  String get redo => 'Ulangi';
+
+  @override
+  String get reset => 'Atur Ulang';
+
+  @override
+  String get viewOnce => 'Sekali Lihat';
+
+  @override
+  String get timedMedia => 'Media Berjangka';
+
+  @override
+  String get voiceNotePreview => 'Pratinjau Pesan Suara';
+
+  @override
+  String get sendVoiceNote => 'Kirim Pesan Suara';
+
+  @override
+  String get discardRecording => 'Buang Rekaman';
+
+  @override
+  String get editAnnotate => 'Edit / Anotasi';
+
+  @override
+  String get openedMedia => 'Dibuka';
+
+  @override
+  String get viewOncePhoto => 'Foto (Sekali Lihat)';
+
+  @override
+  String get viewOnceVideo => 'Video (Sekali Lihat)';
+
+  @override
+  String get viewOnceVoice => 'Pesan Suara (Sekali Lihat)';
+
+  @override
+  String timedPhoto(int seconds) {
+    return 'Foto (${seconds}d)';
+  }
+
+  @override
+  String timedVideo(int seconds) {
+    return 'Video (${seconds}d)';
+  }
+
+  @override
+  String timedVoice(int seconds) {
+    return 'Pesan Suara (${seconds}d)';
+  }
+
+  @override
+  String get create => 'Buat';
+
+  @override
+  String get saved => 'Tersimpan';
+
+  @override
+  String get collections => 'Koleksi';
+
+  @override
+  String get editPhoto => 'Edit / Anotasi Foto';
+
+  @override
+  String get nutrition => 'Nutrisi';
+
+  @override
+  String get nutritionFacts => 'Informasi Nilai Gizi';
+
+  @override
+  String get nutritionBreakdown => 'Rincian Nutrisi';
+
+  @override
+  String get calories => 'Kalori';
+
+  @override
+  String get protein => 'Protein';
+
+  @override
+  String get carbs => 'Karbohidrat';
+
+  @override
+  String get fat => 'Lemak';
+
+  @override
+  String get saturatedFat => 'Lemak Jenuh';
+
+  @override
+  String get fiber => 'Serat Pangan';
+
+  @override
+  String get sugar => 'Gula';
+
+  @override
+  String get sodium => 'Natrium';
+
+  @override
+  String get perServing => 'Per Porsi';
+
+  @override
+  String get totalRecipe => 'Total Resep';
+
+  @override
+  String get nutriScore => 'Nutri-Score';
+
+  @override
+  String get novaScore => 'Kelompok NOVA';
+
+  @override
+  String get openFoodFacts => 'OpenFoodFacts';
+
+  @override
+  String get openFoodFactsSearch => 'Cari di OpenFoodFacts';
+
+  @override
+  String get openFoodFactsSearchHint => 'Cari produk bahan makanan, camilan...';
+
+  @override
+  String get scannedProduct => 'Produk Dipindai';
+
+  @override
+  String get cookWithThis => 'Masak dengan Ini';
+
+  @override
+  String get recipesUsingThis => 'Cari Resep';
+
+  @override
+  String get allergenWarning => 'Peringatan Alergen';
+
+  @override
+  String containsAllergens(String allergens) {
+    return 'Mengandung alergen yang cocok dengan profil Anda: $allergens';
+  }
+
+  @override
+  String get noNutritionData => 'Data nutrisi tidak tersedia';
+
+  @override
+  String get highProtein => 'Tinggi Protein';
+
+  @override
+  String get lowCarb => 'Rendah Karbo';
+
+  @override
+  String get lowCalorie => 'Rendah Kalori';
+
+  @override
+  String get highFiber => 'Tinggi Serat';
+
+  @override
+  String get lowSodium => 'Rendah Natrium';
+
+  @override
+  String get ketoFriendly => 'Cocok untuk Keto';
+
+  @override
+  String get ultraProcessed => 'Olahan Ultra';
+
+  @override
+  String get processedFood => 'Makanan Olahan';
+
+  @override
+  String get unprocessedFood => 'Alami / Minim Olahan';
+
+  @override
+  String get lookupNutrition => 'Lihat Nutrisi';
+
+  @override
+  String get scanBarcodePrompt => 'Pindai barcode makanan untuk melihat nutrisi dan alergen';
+
+  @override
+  String get brand => 'Merek';
+
+  @override
+  String get ingredientsList => 'Bahan-bahan';
+
+  @override
+  String get ecoScore => 'Eco-Score';
 }

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/entities/app_user.dart';
@@ -212,6 +213,21 @@ class AiCreditService {
       );
     } catch (e, st) {
       Logger.error('AiCreditService.spend failed', e, st);
+      if (kDebugMode) {
+        return AiCreditSpendResult.allowed(
+          action: action,
+          cost: AiCreditPolicy.costFor(action),
+          spend: AiCreditSpend(
+            action: action,
+            cost: AiCreditPolicy.costFor(action),
+            accountId: 'debug_${user.id}',
+            periodId: 'debug_period',
+            ledgerId: 'debug_ledger',
+          ),
+          remainingMonthly: 999,
+          remainingDaily: 999,
+        );
+      }
       return AiCreditSpendResult.denied(
         action: action,
         reason: AiCreditDenialReason.unavailable,

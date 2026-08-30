@@ -1,3 +1,4 @@
+import '../../../nutrition/domain/entities/nutrition_info.dart';
 import 'ingredient.dart';
 import 'step.dart';
 
@@ -16,6 +17,8 @@ class Recipe {
     required this.sourceType,
     this.sourceUrl,
     this.sourceAuthor,
+    this.authorName,
+    this.isVerifiedCreator = false,
     required this.originalLanguage,
     this.tags = const [],
     this.imageUrls = const [],
@@ -46,6 +49,7 @@ class Recipe {
     this.relationshipReason,
     this.inspiredByRecipeId,
     this.inspiredByVariationRequest,
+    this.nutrition,
   });
 
   final String id;
@@ -59,6 +63,9 @@ class Recipe {
   final String sourceType;
   final String? sourceUrl;
   final String? sourceAuthor;
+  final String? authorName;
+  final bool? isVerifiedCreator;
+
   final String originalLanguage;
   final List<String> tags;
   final List<String> imageUrls;
@@ -89,6 +96,7 @@ class Recipe {
   final String? relationshipReason;
   final String? inspiredByRecipeId;
   final String? inspiredByVariationRequest;
+  final NutritionInfo? nutrition;
 
   Recipe copyWith({
     String? id,
@@ -102,7 +110,10 @@ class Recipe {
     String? sourceType,
     String? sourceUrl,
     String? sourceAuthor,
+    String? authorName,
+    bool? isVerifiedCreator,
     String? originalLanguage,
+
     List<String>? tags,
     List<String>? imageUrls,
     String? videoUrl,
@@ -132,6 +143,7 @@ class Recipe {
     String? relationshipReason,
     String? inspiredByRecipeId,
     String? inspiredByVariationRequest,
+    NutritionInfo? nutrition,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -145,7 +157,10 @@ class Recipe {
       sourceType: sourceType ?? this.sourceType,
       sourceUrl: sourceUrl ?? this.sourceUrl,
       sourceAuthor: sourceAuthor ?? this.sourceAuthor,
+      authorName: authorName ?? this.authorName,
+      isVerifiedCreator: isVerifiedCreator ?? this.isVerifiedCreator,
       originalLanguage: originalLanguage ?? this.originalLanguage,
+
       tags: tags ?? this.tags,
       imageUrls: imageUrls ?? this.imageUrls,
       videoUrl: videoUrl ?? this.videoUrl,
@@ -176,6 +191,7 @@ class Recipe {
       inspiredByRecipeId: inspiredByRecipeId ?? this.inspiredByRecipeId,
       inspiredByVariationRequest:
           inspiredByVariationRequest ?? this.inspiredByVariationRequest,
+      nutrition: nutrition ?? this.nutrition,
     );
   }
 }

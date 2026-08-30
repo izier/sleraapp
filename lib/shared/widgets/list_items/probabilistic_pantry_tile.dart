@@ -12,6 +12,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
     required this.name,
     required this.amount,
     this.confidence = 1.0,
+    this.attributionLabel,
+    this.attributionIcon,
     this.onTap,
     this.onLongPress,
     this.onConfirm,
@@ -25,6 +27,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
   final String name;
   final String amount;
   final double confidence;
+  final String? attributionLabel;
+  final IconData? attributionIcon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onConfirm;
@@ -66,6 +70,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
       icon: icon,
       statusLabel: isStaple ? t.pantryPersonalizedStaple : statusLabel,
       statusColor: statusColor,
+      attributionLabel: attributionLabel,
+      attributionIcon: attributionIcon,
       onTap: selectionMode
           ? () => onSelectionChanged?.call(!isSelected)
           : onTap,

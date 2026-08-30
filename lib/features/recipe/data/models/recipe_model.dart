@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../nutrition/domain/entities/nutrition_info.dart';
 import '../../../../shared/utils/number_utils.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
@@ -43,6 +44,8 @@ class RecipeModel extends Recipe {
     super.translations = const {},
     super.variations = const {},
     super.visibility = 'public',
+    super.authorName,
+    super.isVerifiedCreator = false,
     super.parentRecipeId,
     super.variationKind,
     super.goalKey,
@@ -51,6 +54,7 @@ class RecipeModel extends Recipe {
     super.relationshipReason,
     super.inspiredByRecipeId,
     super.inspiredByVariationRequest,
+    super.nutrition,
   });
 
   factory RecipeModel.fromRecipe(Recipe recipe) {
@@ -96,6 +100,7 @@ class RecipeModel extends Recipe {
       relationshipReason: recipe.relationshipReason,
       inspiredByRecipeId: recipe.inspiredByRecipeId,
       inspiredByVariationRequest: recipe.inspiredByVariationRequest,
+      nutrition: recipe.nutrition,
     );
   }
 
@@ -169,7 +174,10 @@ class RecipeModel extends Recipe {
       isPlanned: false,
       translations: Map<String, dynamic>.from(map['translations'] ?? {}),
       visibility: visibility,
+      authorName: map['authorName']?.toString(),
+      isVerifiedCreator: map['isVerifiedCreator'] == true,
       parentRecipeId: map['parentRecipeId']?.toString(),
+
       variationKind: map['variationKind']?.toString(),
       goalKey: map['goalKey']?.toString(),
       generatedGoalSummary: map['generatedGoalSummary']?.toString(),
@@ -177,6 +185,11 @@ class RecipeModel extends Recipe {
       relationshipReason: map['relationshipReason']?.toString(),
       inspiredByRecipeId: map['inspiredByRecipeId']?.toString(),
       inspiredByVariationRequest: map['inspiredByVariationRequest']?.toString(),
+      nutrition: map['nutrition'] != null
+          ? NutritionInfo.fromMap(
+              Map<String, dynamic>.from(map['nutrition'] as Map),
+            )
+          : null,
       variations: (map['variations'] as Map? ?? {}).map(
         (key, value) => MapEntry(
           key.toString(),
@@ -203,6 +216,8 @@ class RecipeModel extends Recipe {
     String? sourceType,
     String? sourceUrl,
     String? sourceAuthor,
+    String? authorName,
+    bool? isVerifiedCreator,
     String? originalLanguage,
     List<String>? tags,
     List<String>? imageUrls,
@@ -233,6 +248,7 @@ class RecipeModel extends Recipe {
     String? relationshipReason,
     String? inspiredByRecipeId,
     String? inspiredByVariationRequest,
+    NutritionInfo? nutrition,
   }) {
     return RecipeModel(
       id: id ?? this.id,
@@ -246,6 +262,9 @@ class RecipeModel extends Recipe {
       sourceType: sourceType ?? this.sourceType,
       sourceUrl: sourceUrl ?? this.sourceUrl,
       sourceAuthor: sourceAuthor ?? this.sourceAuthor,
+      authorName: authorName ?? this.authorName,
+      isVerifiedCreator: isVerifiedCreator ?? this.isVerifiedCreator,
+
       originalLanguage: originalLanguage ?? this.originalLanguage,
       tags: tags ?? this.tags,
       imageUrls: imageUrls ?? this.imageUrls,
@@ -277,6 +296,7 @@ class RecipeModel extends Recipe {
       inspiredByRecipeId: inspiredByRecipeId ?? this.inspiredByRecipeId,
       inspiredByVariationRequest:
           inspiredByVariationRequest ?? this.inspiredByVariationRequest,
+      nutrition: nutrition ?? this.nutrition,
     );
   }
 
@@ -312,6 +332,7 @@ class RecipeModel extends Recipe {
       'relationshipReason': relationshipReason,
       'inspiredByRecipeId': inspiredByRecipeId,
       'inspiredByVariationRequest': inspiredByVariationRequest,
+      if (nutrition != null) 'nutrition': nutrition!.toMap(),
       'variations': variations.map((key, value) {
         return MapEntry(
           key,

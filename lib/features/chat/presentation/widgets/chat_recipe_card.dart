@@ -2,10 +2,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
+
 
 class ChatRecipeCard extends StatelessWidget {
   const ChatRecipeCard({
@@ -13,11 +15,13 @@ class ChatRecipeCard extends StatelessWidget {
     required this.recipeId,
     required this.title,
     this.imageUrl,
+    this.estimatedPriceLabel,
   });
 
   final String recipeId;
   final String title;
   final String? imageUrl;
+  final String? estimatedPriceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +42,50 @@ class ChatRecipeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: RecipeImage(
-                url: imageUrl,
-                borderRadius: BorderRadius.zero,
-              ),
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: RecipeImage(
+                    url: imageUrl,
+                    borderRadius: BorderRadius.zero,
+                  ),
+                ),
+                if (estimatedPriceLabel != null && estimatedPriceLabel!.isNotEmpty)
+                  Positioned(
+                    top: AppSpacing.xs,
+                    left: AppSpacing.xs,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.tag_fill,
+                            color: AppColors.success,
+                            size: 10,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            estimatedPriceLabel!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.sm),
@@ -90,3 +132,4 @@ class ChatRecipeCard extends StatelessWidget {
     );
   }
 }
+

@@ -188,6 +188,7 @@ class EditorTile extends StatelessWidget {
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
                   scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
                   itemCount: imageUrls.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: AppSpacing.xs),

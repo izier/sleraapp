@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
+import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
 import '../../../pantry/presentation/pages/pantry_page.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -242,6 +243,11 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final showShoppingActions = showAllActions || _tabController.index == 1;
 
     return [
+      IconButton(
+        tooltip: t.openFoodFactsSearch,
+        icon: const Icon(CupertinoIcons.search),
+        onPressed: () => OpenFoodFactsSearchSheet.show(context),
+      ),
       if (showPantryActions) ...[
         IconButton(
           tooltip: t.scanBarcode,

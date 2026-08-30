@@ -29,6 +29,10 @@ class PantryLine extends Equatable {
     this.lastPurchasePrice,
     this.barcode,
     this.currency = 'IDR',
+    this.addedByUserId,
+    this.addedByName,
+    this.lastModifiedByUserId,
+    this.lastModifiedByName,
   });
 
   factory PantryLine.fromJson(Map<String, dynamic> map) {
@@ -70,6 +74,10 @@ class PantryLine extends Equatable {
       lastPurchasePrice: (map['lastPurchasePrice'] as num?)?.toDouble(),
       barcode: map['barcode'] as String?,
       currency: map['currency'] as String? ?? 'IDR',
+      addedByUserId: map['addedByUserId'] as String?,
+      addedByName: map['addedByName'] as String?,
+      lastModifiedByUserId: map['lastModifiedByUserId'] as String?,
+      lastModifiedByName: map['lastModifiedByName'] as String?,
     );
   }
 
@@ -97,6 +105,10 @@ class PantryLine extends Equatable {
   final double? lastPurchasePrice;
   final String? barcode;
   final String currency;
+  final String? addedByUserId;
+  final String? addedByName;
+  final String? lastModifiedByUserId;
+  final String? lastModifiedByName;
 
   double get effectiveConfidence {
     if (quantityValue <= 0) return 0.0;
@@ -137,6 +149,10 @@ class PantryLine extends Equatable {
     double? lastPurchasePrice,
     String? barcode,
     String? currency,
+    String? addedByUserId,
+    String? addedByName,
+    String? lastModifiedByUserId,
+    String? lastModifiedByName,
   }) {
     return PantryLine(
       id: id,
@@ -163,6 +179,10 @@ class PantryLine extends Equatable {
       lastPurchasePrice: lastPurchasePrice ?? this.lastPurchasePrice,
       barcode: barcode ?? this.barcode,
       currency: currency ?? this.currency,
+      addedByUserId: addedByUserId ?? this.addedByUserId,
+      addedByName: addedByName ?? this.addedByName,
+      lastModifiedByUserId: lastModifiedByUserId ?? this.lastModifiedByUserId,
+      lastModifiedByName: lastModifiedByName ?? this.lastModifiedByName,
     );
   }
 
@@ -194,6 +214,10 @@ class PantryLine extends Equatable {
     'lastPurchasePrice': lastPurchasePrice,
     'barcode': barcode,
     'currency': currency,
+    if (addedByUserId != null) 'addedByUserId': addedByUserId,
+    if (addedByName != null) 'addedByName': addedByName,
+    if (lastModifiedByUserId != null) 'lastModifiedByUserId': lastModifiedByUserId,
+    if (lastModifiedByName != null) 'lastModifiedByName': lastModifiedByName,
   };
 
   @override

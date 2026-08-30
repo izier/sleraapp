@@ -1,0 +1,130 @@
+# Kebijakan Privasi Slera
+
+**Tanggal Berlaku:** 19 Mei 2026  
+**Nama Aplikasi:** Slera  
+**Pengembang:** Faiz Irfanudin  
+**Email Kontak:** supportslera@gmail.com  
+
+Slera adalah aplikasi manajemen resep, memasak, dan dapur pintar. Kebijakan Privasi ini menjelaskan bagaimana Slera mengumpulkan, menggunakan, menyimpan, membagikan, dan melindungi informasi pengguna saat Anda mengakses atau menggunakan aplikasi seluler, situs web, dan layanan terkait Slera.
+
+Dengan menggunakan Slera, Anda menyetujui pengumpulan dan penggunaan informasi sesuai dengan Kebijakan Privasi ini.
+
+---
+
+## 1. Informasi yang Kami Kumpulkan
+
+Slera dapat mengumpulkan jenis informasi berikut tergantung pada fitur yang Anda gunakan:
+
+### 1.1 Informasi Akun
+Saat Anda membuat akun atau masuk ke Slera, kami dapat mengumpulkan:
+- Nama dan Nama Tampilan (Display Name)
+- Alamat email
+- Nama pengguna (Username unik)
+- Foto profil / URL Avatar
+- ID Pengguna unik (UID)
+- Informasi penyedia autentikasi (seperti Google Sign-In atau Apple Sign-In)
+- Waktu pembuatan akun, riwayat masuk, dan status langganan
+
+### 1.2 Data Resep dan Memasak
+Saat Anda menggunakan Slera, Anda dapat membuat, menyimpan, mengunggah, mengimpor, atau menghasilkan data terkait resep:
+- Judul resep, deskripsi, dan catatan memasak
+- Bahan-bahan, takaran kuantitas, dan satuan unit
+- Langkah memasak dan pengatur waktu (timer)
+- Waktu persiapan dan waktu memasak
+- Porsi saji dan penyesuaian porsi
+- Foto dan video resep
+- Resep tersimpan, koleksi, dan favorit
+- Tautan sumber dan atribusi pembuat asli
+- Tag diet, wilayah asal kuliner, dan kategori peralatan masak
+
+Jika Anda menggunakan fitur impor resep dari tautan atau video, Slera dapat memproses konten dari sumber tersebut seperti teks takarir (caption), deskripsi, atau transkrip audio untuk mengekstrak resep.
+
+### 1.3 Data Dapur, Pantri, dan Belanja
+Jika Anda menggunakan fitur manajemen dapur, Slera dapat mengumpulkan dan menyimpan:
+- Barang pantri dan inventaris bahan dapur
+- Nama bahan, jumlah stok, dan satuan
+- Tanggal kedaluwarsa dan lokasi penyimpanan
+- Daftar belanja, status centang beli, dan perkiraan harga
+- Foto bahan dan pemindaian struk belanja
+- Keanggotaan grup rumah tangga (Household) dan konfigurasi dapur bersama
+
+### 1.4 Konten Pengguna & Komunitas
+Slera memungkinkan Anda untuk berinteraksi dan berbagi konten:
+- Resep publik dan variasi masakan
+- Komentar, penilaian (rating), dan ulasan resep
+- Rencana jadwal memasak dan log aktivitas
+- Pesan obrolan bersama dalam grup rumah tangga
+
+### 1.5 Informasi Perangkat dan Teknis
+Slera secara otomatis mengumpulkan data diagnostik teknis:
+- Jenis perangkat, model, dan sistem operasi
+- Versi aplikasi dan pengaturan bahasa/lokalisasi
+- Log crash, diagnostik error, dan metrik performa
+- Sinyal keamanan dan pencegahan penyalahgunaan App Check
+
+### 1.6 Pemrosesan Kecerdasan Buatan (AI)
+Slera menyediakan fitur AI untuk membantu mengekstrak resep, memindai struk belanja (OCR), memperkirakan harga bahan, menerjemahkan resep, dan memberikan saran masakan. Konten yang Anda kirimkan diproses melalui penyedia AI resmi (seperti Google Gemini) khusus untuk menghasilkan fitur yang Anda minta.
+
+---
+
+## 2. Cara Kami Menggunakan Informasi Anda
+
+Slera menggunakan informasi yang dikumpulkan untuk:
+- Membuat, mengautentikasi, dan mengelola akun pengguna
+- Menyediakan fitur resep, memasak, pantri, dan belanja
+- Menyinkronkan data kuliner Anda di berbagai perangkat secara real-time
+- Menjalankan pemrosesan AI untuk impor resep, OCR struk, estimasi harga, dan terjemahan
+- Memfasilitasi kolaborasi memasak dalam grup rumah tangga
+- Mengirimkan pengingat kedaluwarsa bahan pantri dan jadwal memasak
+- Mencegah penipuan, spam, peretasan, dan akses tidak sah
+- Memberikan layanan bantuan pelanggan dan perbaikan kendala teknis
+- Mematuhi kewajiban hukum dan menegakkan Ketentuan Layanan kami
+
+---
+
+## 3. Layanan Pihak Ketiga
+
+Slera bekerja sama dengan penyedia layanan pihak ketiga yang terpercaya:
+- **Firebase / Google Cloud**: Autentikasi, basis data Cloud Firestore, Cloud Storage, App Check, dan Crashlytics. (https://firebase.google.com/support/privacy)
+- **Google Sign-In & Apple Sign-In**: Layanan masuk pihak ketiga yang aman.
+- **Google Gemini AI**: Pemrosesan multimodal resep, OCR struk, dan saran kuliner.
+- **Google Mobile Ads (AdMob)**: Penayangan iklan yang tidak mengganggu untuk pengguna paket Gratis.
+- **In-App Billing (Google Play / Apple App Store)**: Pemrosesan transaksi langganan. Detail kartu pembayaran diproses langsung oleh platform toko aplikasi dan tidak pernah disimpan di server Slera.
+
+---
+
+## 4. Berbagi Informasi & Perlindungan Data
+
+**Slera tidak menjual data pribadi Anda kepada pihak mana pun.**  
+Kami hanya membagikan data:
+- Kepada penyedia infrastruktur yang diperlukan untuk operasional aplikasi.
+- Kepada anggota grup Rumah Tangga (Household) Anda sesuai pengaturan privasi Anda.
+- Saat Anda secara sukarela memublikasikan resep atau profil ke publik.
+- Jika diwajibkan oleh hukum, pengadilan, atau peraturan perundang-undangan.
+
+---
+
+## 5. Keamanan & Retensi Data
+
+Kami menerapkan standar keamanan tinggi termasuk enkripsi data (HTTPS/TLS), aturan keamanan database Firestore berbasis izin otentikasi, App Check, dan pemantauan sistem.
+
+Data Anda disimpan selama akun Anda aktif. Saat akun dihapus, data pribadi, resep privat, inventaris pantri, dan kredensial Anda akan dihapus secara permanen atau dianonimkan dalam waktu **30 hari** (dengan cadangan backup terhapus penuh dalam 90 hari).
+
+---
+
+## 6. Penghapusan Akun & Data
+
+Anda berhak menghapus akun dan seluruh data terkait kapan saja:
+1. **Di Dalam Aplikasi**: Buka menu **Pengaturan > Pengaturan Akun > Hapus Akun**.
+2. **Melalui Email**: Kirim email ke **supportslera@gmail.com** dengan subjek **"Delete my Slera account"** dari email yang terdaftar.
+3. **Portal Web**: Kunjungi **https://slera.app/account-deletion** (bila tersedia).
+
+---
+
+## 7. Hubungi Kami
+
+Jika Anda memiliki pertanyaan, keluhan, atau permintaan terkait Kebijakan Privasi ini, silakan hubungi:
+
+**Slera Support**  
+**Pengembang:** Faiz Irfanudin  
+**Email:** supportslera@gmail.com  

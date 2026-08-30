@@ -7,6 +7,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -303,6 +304,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
           // Suggestion Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
             child: Row(
               children: [
@@ -344,20 +346,11 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: AppTextField(
                     controller: _inputController,
-                    decoration: InputDecoration(
-                      hintText: chefState.isStrict
-                          ? 'Ask Chef Slera for pantry-only ideas...'
-                          : 'Ask Chef Slera (+extra ingredients allowed)...',
-                      border: const OutlineInputBorder(
-                        borderRadius: AppRadius.pillRadius,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 10,
-                      ),
-                    ),
+                    hintText: chefState.isStrict
+                        ? 'Ask Chef Slera for pantry-only ideas...'
+                        : 'Ask Chef Slera (+extra ingredients allowed)...',
                     onSubmitted: (_) => _sendMessage(),
                   ),
                 ),

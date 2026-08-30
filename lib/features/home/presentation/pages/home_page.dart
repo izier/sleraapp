@@ -267,33 +267,22 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ],
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                AppSpacing.md,
-                sidePadding,
-                0,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                child: KitchenGlanceWidget(sidePadding: sidePadding),
               ),
-              sliver: const SliverToBoxAdapter(child: KitchenGlanceWidget()),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                AppSpacing.md,
-                sidePadding,
-                0,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                child: CookingPlanWidget(sidePadding: sidePadding),
               ),
-              sliver: const SliverToBoxAdapter(child: CookingPlanWidget()),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                AppSpacing.md,
-                sidePadding,
-                0,
-              ),
-              sliver: const SliverToBoxAdapter(
-                child: FoodReelsCarouselWidget(),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                child: FoodReelsCarouselWidget(sidePadding: sidePadding),
               ),
             ),
             SliverPadding(

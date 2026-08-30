@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
@@ -85,15 +87,10 @@ class _VariationSelectionSheetState
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SearchBar(
+        AppSearchBar(
           controller: _searchController,
           hintText: t.searchForRecipe,
-          leading: const Icon(CupertinoIcons.search, size: 18),
           onChanged: (v) => setState(() => _query = v),
-          elevation: const WidgetStatePropertyAll(0),
-          backgroundColor: WidgetStatePropertyAll(
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          ),
         ),
         const SizedBox(height: AppSpacing.md),
         _VariationTile(
@@ -131,31 +128,22 @@ class _VariationSelectionSheetState
           }).toList(),
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
+        AppTextField(
           controller: _customGoalController,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            hintText: t.enterCustomGoal,
-            hintStyle: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            suffixIcon: IconButton(
-              onPressed: () {
-                if (_customGoalController.text.isNotEmpty) {
-                  widget.onGenerate?.call(_customGoalController.text);
-                }
-              },
-              icon: const Icon(CupertinoIcons.arrow_right),
-            ),
+          hintText: t.enterCustomGoal,
+          suffixWidget: IconButton(
+            onPressed: () {
+              if (_customGoalController.text.isNotEmpty) {
+                widget.onGenerate?.call(_customGoalController.text);
+              }
+            },
+            icon: const Icon(CupertinoIcons.arrow_right, size: 18),
           ),
+          onSubmitted: (val) {
+            if (val.isNotEmpty) {
+              widget.onGenerate?.call(val);
+            }
+          },
         ),
         const SizedBox(height: AppSpacing.lg),
         const Divider(height: 1),

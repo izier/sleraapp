@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
 enum ScreenType { mobile, tablet, desktop }
@@ -40,18 +41,20 @@ class AppScaffold extends StatelessWidget {
     final screenType = getScreenType(context);
     final isDesktop = screenType == ScreenType.desktop;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    // Ensure status bar is transparent and icons adapt to brightness
+    // Ensure status bar is transparent and navigation bar matches app background
     final systemOverlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: statusBarBrightness == Brightness.dark
           ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness:
-          statusBarBrightness ??
-          (theme.brightness == Brightness.dark
+          : (statusBarBrightness == Brightness.light
               ? Brightness.dark
-              : Brightness.light),
+              : (isDark ? Brightness.light : Brightness.dark)),
+      statusBarBrightness: statusBarBrightness ?? (isDark ? Brightness.dark : Brightness.light),
+      systemNavigationBarColor: isDark ? AppColors.bgDark : AppColors.bgLight,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

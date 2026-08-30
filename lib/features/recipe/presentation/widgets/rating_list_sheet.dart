@@ -284,6 +284,7 @@ class _RatingItem extends ConsumerWidget {
                         parent: AlwaysScrollableScrollPhysics(),
                       ),
                       scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
                       itemCount: rating.imageUrls.length,
                       itemBuilder: (context, i) {
                         return Padding(

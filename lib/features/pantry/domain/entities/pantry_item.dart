@@ -10,6 +10,8 @@ class PantryItem extends Entity {
     this.confidence = ConfidenceLevel.high,
     this.status = 'in_stock',
     required this.updatedAt,
+    this.addedByName,
+    this.lastModifiedByName,
   });
   final String id;
   final String name;
@@ -18,6 +20,8 @@ class PantryItem extends Entity {
   final ConfidenceLevel confidence;
   final String status;
   final DateTime updatedAt;
+  final String? addedByName;
+  final String? lastModifiedByName;
 
   PantryItem copyWith({
     String? name,
@@ -26,6 +30,8 @@ class PantryItem extends Entity {
     ConfidenceLevel? confidence,
     String? status,
     DateTime? updatedAt,
+    String? addedByName,
+    String? lastModifiedByName,
   }) {
     return PantryItem(
       id: id,
@@ -35,6 +41,8 @@ class PantryItem extends Entity {
       confidence: confidence ?? this.confidence,
       status: status ?? this.status,
       updatedAt: updatedAt ?? this.updatedAt,
+      addedByName: addedByName ?? this.addedByName,
+      lastModifiedByName: lastModifiedByName ?? this.lastModifiedByName,
     );
   }
 }

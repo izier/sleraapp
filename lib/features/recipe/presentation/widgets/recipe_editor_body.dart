@@ -308,6 +308,8 @@ class _ImagePickerSection extends StatelessWidget {
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
           child: Row(
             children: [
               ...imageUrls.asMap().entries.map((entry) {

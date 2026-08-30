@@ -25,11 +25,17 @@ import '../../domain/services/cooking_voice_guide_service.dart';
 import '../../domain/services/cooking_voice_inventory_matcher.dart';
 import '../../domain/services/cooking_voice_inventory_planner.dart';
 import '../../domain/services/cooking_voice_recipe_text.dart';
+import '../providers/group_cook_provider.dart';
+import '../widgets/co_chef_header_banner.dart';
 import '../providers/cooking_provider.dart';
 import '../widgets/deduction_review_sheet.dart';
 import '../widgets/timer_widget.dart';
 import '../widgets/step_video_sync.dart';
 import '../widgets/voice_control.dart';
+import '../widgets/taste_rescue_sheet.dart';
+import '../../domain/services/taste_rescue_catalog.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
 
 bool cookingUsesWideStationForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -83,12 +89,14 @@ class _CookingPageState extends ConsumerState<CookingPage>
         ref.read(cookingProvider.notifier).startCooking(widget.recipe);
         _activeStateNotifier.state = true;
         _pipVisibleNotifier.state = true;
+        unawaited(WakelockPlus.enable());
       }
     });
   }
 
   @override
   void dispose() {
+    unawaited(WakelockPlus.disable());
     _pageController.dispose();
     _sheetController.dispose();
     _alarmController.dispose();
@@ -606,6 +614,21 @@ class _CookingPageState extends ConsumerState<CookingPage>
         unawaited(_markVoiceIngredientUsed(command, settings));
       case VoiceCommandAction.saveLeftovers:
         unawaited(_saveVoiceLeftovers(command, settings));
+      case VoiceCommandAction.tasteRescue:
+        final detected = TasteRescueCatalog.detectProblemFromVoiceQuery(command.words);
+        final session = ref.read(cookingProvider).sessions[widget.recipe.id];
+        if (session != null && mounted) {
+          TasteRescueSheet.show(
+            context,
+            recipe: widget.recipe,
+            currentStepIndex: session.currentStepIndex,
+            initialProblem: detected,
+          );
+          final spokenFeedback = languageCode.startsWith('id')
+              ? 'Membuka pertolongan rasa'
+              : 'Opening taste rescue';
+          unawaited(_speak(spokenFeedback));
+        }
       case VoiceCommandAction.stopListening:
         unawaited(_speak(phrases.stoppedListening));
       case VoiceCommandAction.scrollIngredientsDown:
@@ -844,6 +867,16 @@ class _CookingPageState extends ConsumerState<CookingPage>
                   .read(cookingProvider.notifier)
                   .toggleHandsFreeMode(widget.recipe.id),
             ),
+            IconButton(
+              icon: const Icon(CupertinoIcons.bandage_fill),
+              color: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
+              tooltip: 'Taste Rescue',
+              onPressed: () => TasteRescueSheet.show(
+                context,
+                recipe: widget.recipe,
+                currentStepIndex: session.currentStepIndex,
+              ),
+            ),
             if (isAlarmActive)
               IconButton(
                 icon: const Icon(CupertinoIcons.bell_slash_fill),
@@ -896,6 +929,44 @@ class _CookingPageState extends ConsumerState<CookingPage>
                         backgroundColor:
                             theme.colorScheme.surfaceContainerHighest,
                       ),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final user = ref.watch(authStateProvider).value;
+                          final householdId = user?.currentHouseholdId;
+                          if (householdId == null) return const SizedBox.shrink();
+
+                          final groupCooksAsync = ref.watch(
+                            activeHouseholdGroupCooksProvider(householdId),
+                          );
+
+                          return groupCooksAsync.when(
+                            data: (sessions) {
+                              final matching = sessions.where(
+                                (s) => s.recipeId == widget.recipe.id,
+                              ).toList();
+                              if (matching.isEmpty) return const SizedBox.shrink();
+                              final activeGroupCook = matching.first;
+
+                              return CoChefHeaderBanner(
+                                session: activeGroupCook,
+                                currentUserId: user?.id ?? '',
+                                onAssignStep: () {
+                                  ref
+                                      .read(groupCookControllerProvider)
+                                      .assignStepToSelf(
+                                        activeGroupCook.id,
+                                        session.currentStepIndex,
+                                      );
+                                },
+                              );
+                            },
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, _) => const SizedBox.shrink(),
+
+                          );
+                        },
+                      ),
+
                       Expanded(
                         child: PageView.builder(
                           controller: _pageController,
@@ -922,7 +993,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
                                     key: isCurrentStep ? _stepMediaKey : null,
                                     imageUrls: step.imageUrls,
                                     videoUrls: step.videoUrls,
+                                    videoTimestamp: step.videoTimestamp,
+                                    fallbackVideoUrl: session.recipe.videoUrl,
                                   ),
+
                                   const SizedBox(height: AppSpacing.md),
                                   Text(
                                     '$stepLabel ${index + 1}'.toUpperCase(),

@@ -62,8 +62,7 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('id'),
+    Locale('id')
   ];
 
   /// No description provided for @appName.
@@ -899,7 +896,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPolicy.
   ///
   /// In en, this message translates to:
-  /// **'Privacy policy'**
+  /// **'Privacy Policy'**
   String get privacyPolicy;
 
   /// No description provided for @privacyPolicySubtitle.
@@ -2862,10 +2859,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Check {name}; pantry confidence is {confidencePercent}%.'**
-  String pantryRecommendationConfidenceWarning(
-    Object confidencePercent,
-    Object name,
-  );
+  String pantryRecommendationConfidenceWarning(Object confidencePercent, Object name);
 
   /// No description provided for @pantryRecommendationBudgetWarning.
   ///
@@ -3573,11 +3567,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} of {total} ingredients estimated. Priced subtotal: {amount}'**
-  String recipeImportPriceCoverageSummary(
-    Object amount,
-    Object count,
-    Object total,
-  );
+  String recipeImportPriceCoverageSummary(Object amount, Object count, Object total);
 
   /// No description provided for @translateRecipe.
   ///
@@ -4501,13 +4491,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Why this: {userCount} saved, {indexedCount} indexed, {generatedCount} AI, {missingCount} unpriced · {scope}'**
-  String shoppingPriceTrustLine(
-    Object generatedCount,
-    Object indexedCount,
-    Object missingCount,
-    Object scope,
-    Object userCount,
-  );
+  String shoppingPriceTrustLine(Object generatedCount, Object indexedCount, Object missingCount, Object scope, Object userCount);
 
   /// No description provided for @shoppingPreferredStoreEstimate.
   ///
@@ -4736,6 +4720,594 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recipe sharing needs recipe selection next.'**
   String get chatRecipeSendSoon;
+
+  /// No description provided for @chatNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New Group'**
+  String get chatNewGroup;
+
+  /// No description provided for @chatGroupChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Chat'**
+  String get chatGroupChat;
+
+  /// No description provided for @chatUnpinChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin Chat'**
+  String get chatUnpinChat;
+
+  /// No description provided for @chatPinToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to Top'**
+  String get chatPinToTop;
+
+  /// No description provided for @chatUnmuteNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute Notifications'**
+  String get chatUnmuteNotifications;
+
+  /// No description provided for @chatMuteNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute Notifications'**
+  String get chatMuteNotifications;
+
+  /// No description provided for @chatMarkAsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as Read'**
+  String get chatMarkAsRead;
+
+  /// No description provided for @chatClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get chatClearHistory;
+
+  /// No description provided for @chatClearHistoryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to clear the chat history? All messages and shared media will be deleted.'**
+  String get chatClearHistoryConfirm;
+
+  /// No description provided for @chatDeleteChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Chat'**
+  String get chatDeleteChat;
+
+  /// No description provided for @chatDeleteChatConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this chat conversation?'**
+  String get chatDeleteChatConfirm;
+
+  /// No description provided for @chatTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'typing...'**
+  String get chatTyping;
+
+  /// No description provided for @chatMembersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String chatMembersCount(int count);
+
+  /// No description provided for @chatSearchInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in Chat'**
+  String get chatSearchInChat;
+
+  /// No description provided for @chatAudioCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Call'**
+  String get chatAudioCall;
+
+  /// No description provided for @chatVideoCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Call'**
+  String get chatVideoCall;
+
+  /// No description provided for @chatDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Details'**
+  String get chatDetails;
+
+  /// No description provided for @chatSearchConversationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in conversation...'**
+  String get chatSearchConversationHint;
+
+  /// No description provided for @chatPinnedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned message'**
+  String get chatPinnedMessage;
+
+  /// No description provided for @chatUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get chatUnpin;
+
+  /// No description provided for @chatPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get chatPin;
+
+  /// No description provided for @chatStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get chatStar;
+
+  /// No description provided for @chatUnstar.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstar'**
+  String get chatUnstar;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatReply;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get chatEdit;
+
+  /// No description provided for @chatCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get chatCall;
+
+  /// No description provided for @chatVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get chatVideo;
+
+  /// No description provided for @chatMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get chatMute;
+
+  /// No description provided for @chatMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted'**
+  String get chatMuted;
+
+  /// No description provided for @chatTabMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Media ({count})'**
+  String chatTabMedia(int count);
+
+  /// No description provided for @chatTabRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes ({count})'**
+  String chatTabRecipes(int count);
+
+  /// No description provided for @chatTabAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio ({count})'**
+  String chatTabAudio(int count);
+
+  /// No description provided for @chatTabLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links ({count})'**
+  String chatTabLinks(int count);
+
+  /// No description provided for @chatTabStarred.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred ({count})'**
+  String chatTabStarred(int count);
+
+  /// No description provided for @chatNoSharedMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared media yet'**
+  String get chatNoSharedMedia;
+
+  /// No description provided for @chatNoSharedRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared recipes yet'**
+  String get chatNoSharedRecipes;
+
+  /// No description provided for @chatNoSharedAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio messages yet'**
+  String get chatNoSharedAudio;
+
+  /// No description provided for @chatNoSharedLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'No links shared yet'**
+  String get chatNoSharedLinks;
+
+  /// No description provided for @chatNoStarredMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'No starred messages yet'**
+  String get chatNoStarredMessages;
+
+  /// No description provided for @chatCalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Calling...'**
+  String get chatCalling;
+
+  /// No description provided for @chatCallConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get chatCallConnected;
+
+  /// No description provided for @chatCallEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Call Ended'**
+  String get chatCallEnded;
+
+  /// No description provided for @chatSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker'**
+  String get chatSpeaker;
+
+  /// No description provided for @chatEndCall.
+  ///
+  /// In en, this message translates to:
+  /// **'End Call'**
+  String get chatEndCall;
+
+  /// No description provided for @chatCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get chatCamera;
+
+  /// No description provided for @chatGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Name'**
+  String get chatGroupName;
+
+  /// No description provided for @chatGroupNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Weekend Cooking Club'**
+  String get chatGroupNameHint;
+
+  /// No description provided for @chatSelectParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Participants'**
+  String get chatSelectParticipants;
+
+  /// No description provided for @chatCreateGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Group'**
+  String get chatCreateGroup;
+
+  /// No description provided for @chatCreatePoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Poll'**
+  String get chatCreatePoll;
+
+  /// No description provided for @chatPollQuestionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a question...'**
+  String get chatPollQuestionHint;
+
+  /// No description provided for @chatPollOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Option {number}'**
+  String chatPollOption(int number);
+
+  /// No description provided for @chatPollAddOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Option'**
+  String get chatPollAddOption;
+
+  /// No description provided for @chatPollMultipleAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow multiple answers'**
+  String get chatPollMultipleAnswers;
+
+  /// No description provided for @chatShareLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Location'**
+  String get chatShareLocation;
+
+  /// No description provided for @chatCurrentLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Location'**
+  String get chatCurrentLocation;
+
+  /// No description provided for @chatSearchLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search city, place, or address...'**
+  String get chatSearchLocationHint;
+
+  /// No description provided for @chatLocationNoGpsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS disabled. Drag map or search to pick any location.'**
+  String get chatLocationNoGpsHint;
+
+  /// No description provided for @chatLocationSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching locations...'**
+  String get chatLocationSearching;
+
+  /// No description provided for @chatLocationNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No locations found'**
+  String get chatLocationNoResults;
+
+  /// No description provided for @chatLocationPinName.
+  ///
+  /// In en, this message translates to:
+  /// **'Location Name'**
+  String get chatLocationPinName;
+
+  /// No description provided for @chatLocationAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get chatLocationAddress;
+
+  /// No description provided for @chatLocatingGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Locating via GPS...'**
+  String get chatLocatingGps;
+
+  /// No description provided for @chatZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom In'**
+  String get chatZoomIn;
+
+  /// No description provided for @chatZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom Out'**
+  String get chatZoomOut;
+
+  /// No description provided for @chatPhotosAndVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & Videos'**
+  String get chatPhotosAndVideos;
+
+  /// No description provided for @chatLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get chatLocation;
+
+  /// No description provided for @chatPoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll'**
+  String get chatPoll;
+
+  /// No description provided for @chatBiteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Bite Video'**
+  String get chatBiteVideo;
+
+  /// No description provided for @chatWatchBite.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Bite'**
+  String get chatWatchBite;
+
+  /// No description provided for @chatCookingSessionLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Cooking Session'**
+  String get chatCookingSessionLive;
+
+  /// No description provided for @chatJoinCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Cooking'**
+  String get chatJoinCooking;
+
+  /// No description provided for @chatSharedPantryItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Pantry Item'**
+  String get chatSharedPantryItem;
+
+  /// No description provided for @chatSharedShoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Shopping List'**
+  String get chatSharedShoppingList;
+
+  /// No description provided for @chatChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get chatChecklist;
+
+  /// No description provided for @chatCreateChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Checklist'**
+  String get chatCreateChecklist;
+
+  /// No description provided for @chatChecklistTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist title (e.g. Dinner Party Prep)'**
+  String get chatChecklistTitleHint;
+
+  /// No description provided for @chatChecklistAddItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Task'**
+  String get chatChecklistAddItem;
+
+  /// No description provided for @chatChecklistShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Checklist'**
+  String get chatChecklistShare;
+
+  /// No description provided for @chatChecklistCompletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} of {total} completed'**
+  String chatChecklistCompletedCount(int completed, int total);
+
+  /// No description provided for @chatChecklistAllCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'All tasks completed!'**
+  String get chatChecklistAllCompleted;
+
+  /// No description provided for @chatChecklistTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Task item'**
+  String get chatChecklistTaskHint;
+
+  /// No description provided for @chatShoppingShareAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Share All ({count} items)'**
+  String chatShoppingShareAll(int count);
+
+  /// No description provided for @chatImportedShoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} items to your shopping list'**
+  String chatImportedShoppingList(int count);
+
+  /// No description provided for @chatAddToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to My Pantry'**
+  String get chatAddToPantry;
+
+  /// No description provided for @chatAddToShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to My Shopping List'**
+  String get chatAddToShopping;
+
+  /// No description provided for @chatVote.
+  ///
+  /// In en, this message translates to:
+  /// **'Vote'**
+  String get chatVote;
+
+  /// No description provided for @chatVotesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vote} other{{count} votes}}'**
+  String chatVotesCount(int count);
+
+  /// No description provided for @chatSlideToCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get chatSlideToCancel;
+
+  /// No description provided for @chatReleaseToSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to send'**
+  String get chatReleaseToSend;
+
+  /// No description provided for @chatCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop'**
+  String get chatCrop;
+
+  /// No description provided for @chatDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get chatDraw;
+
+  /// No description provided for @chatText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get chatText;
+
+  /// No description provided for @chatFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get chatFilters;
+
+  /// No description provided for @chatTrimVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim Video'**
+  String get chatTrimVideo;
+
+  /// No description provided for @chatStepsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String chatStepsCount(int count);
+
+  /// No description provided for @chatEmptyShoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shopping list is empty.'**
+  String get chatEmptyShoppingList;
+
+  /// No description provided for @chatRecordVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Voice Note'**
+  String get chatRecordVoiceNote;
 
   /// No description provided for @unknownUser.
   ///
@@ -5119,10 +5691,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Make this recipe safe for {restriction} by replacing {ingredient}.'**
-  String variationGoalReplaceUnsafeIngredient(
-    Object ingredient,
-    Object restriction,
-  );
+  String variationGoalReplaceUnsafeIngredient(Object ingredient, Object restriction);
 
   /// No description provided for @variationGenerationStarted.
   ///
@@ -5650,12 +6219,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Why this: {pricedCount} priced, {missingCount} missing · {scope} · confidence floor {confidencePercent}%'**
-  String recipeCostTrustLine(
-    Object confidencePercent,
-    Object missingCount,
-    Object pricedCount,
-    Object scope,
-  );
+  String recipeCostTrustLine(Object confidencePercent, Object missingCount, Object pricedCount, Object scope);
 
   /// No description provided for @recipeCostMissingPrices.
   ///
@@ -6431,12 +6995,6 @@ abstract class AppLocalizations {
   /// **'Today\'s Schedule'**
   String get todaySchedule;
 
-  /// No description provided for @unscheduled.
-  ///
-  /// In en, this message translates to:
-  /// **'Unscheduled'**
-  String get unscheduled;
-
   /// No description provided for @shoppingAddSheetTitle.
   ///
   /// In en, this message translates to:
@@ -6448,10 +7006,573 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added to shopping list'**
   String get shoppingItemAdded;
+
+  /// No description provided for @posts.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts'**
+  String get posts;
+
+  /// No description provided for @bites.
+  ///
+  /// In en, this message translates to:
+  /// **'Bites'**
+  String get bites;
+
+  /// No description provided for @uploadBite.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Bite'**
+  String get uploadBite;
+
+  /// No description provided for @searchBites.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Bites...'**
+  String get searchBites;
+
+  /// No description provided for @searchSavedBites.
+  ///
+  /// In en, this message translates to:
+  /// **'Search saved bites...'**
+  String get searchSavedBites;
+
+  /// No description provided for @searchCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Search collections...'**
+  String get searchCollections;
+
+  /// No description provided for @noBitesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No Bites Found'**
+  String get noBitesFound;
+
+  /// No description provided for @noBitesFoundQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'No video bites matched \"{query}\".'**
+  String noBitesFoundQuery(String query);
+
+  /// No description provided for @noBitesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No Bites Yet'**
+  String get noBitesYet;
+
+  /// No description provided for @noBitesYetMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Record or upload your first cooking bite linked to a structured recipe!'**
+  String get noBitesYetMe;
+
+  /// No description provided for @noBitesYetCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'This creator has not posted any video bites yet.'**
+  String get noBitesYetCreator;
+
+  /// No description provided for @noSavedBitesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No Saved Bites Found'**
+  String get noSavedBitesFound;
+
+  /// No description provided for @noSavedBitesFoundQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved bites matched \"{query}\".'**
+  String noSavedBitesFoundQuery(String query);
+
+  /// No description provided for @noSavedBites.
+  ///
+  /// In en, this message translates to:
+  /// **'No Saved Bites'**
+  String get noSavedBites;
+
+  /// No description provided for @noSavedBitesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Video bites you bookmark while watching will appear here.'**
+  String get noSavedBitesDesc;
+
+  /// No description provided for @newCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'New Collection'**
+  String get newCollection;
+
+  /// No description provided for @curateRecipesBites.
+  ///
+  /// In en, this message translates to:
+  /// **'Curate recipes & bites'**
+  String get curateRecipesBites;
+
+  /// No description provided for @termsOfService.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Service'**
+  String get termsOfService;
+
+  /// No description provided for @logOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Out'**
+  String get logOut;
+
+  /// No description provided for @logOutConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to log out of Slera?'**
+  String get logOutConfirmation;
+
+  /// No description provided for @editImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Image'**
+  String get editImage;
+
+  /// No description provided for @crop.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop'**
+  String get crop;
+
+  /// No description provided for @freeCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeform'**
+  String get freeCrop;
+
+  /// No description provided for @rotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get rotate;
+
+  /// No description provided for @flipHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip Horizontal'**
+  String get flipHorizontal;
+
+  /// No description provided for @flipVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip Vertical'**
+  String get flipVertical;
+
+  /// No description provided for @draw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get draw;
+
+  /// No description provided for @pen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get pen;
+
+  /// No description provided for @pencil.
+  ///
+  /// In en, this message translates to:
+  /// **'Pencil'**
+  String get pencil;
+
+  /// No description provided for @brush.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush'**
+  String get brush;
+
+  /// No description provided for @highlighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter'**
+  String get highlighter;
+
+  /// No description provided for @addText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Text'**
+  String get addText;
+
+  /// No description provided for @adjustments.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments'**
+  String get adjustments;
+
+  /// No description provided for @exposure.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposure'**
+  String get exposure;
+
+  /// No description provided for @contrast.
+  ///
+  /// In en, this message translates to:
+  /// **'Contrast'**
+  String get contrast;
+
+  /// No description provided for @saturation.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturation'**
+  String get saturation;
+
+  /// No description provided for @warmth.
+  ///
+  /// In en, this message translates to:
+  /// **'Warmth'**
+  String get warmth;
+
+  /// No description provided for @redo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get redo;
+
+  /// No description provided for @reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset;
+
+  /// No description provided for @viewOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'View Once'**
+  String get viewOnce;
+
+  /// No description provided for @timedMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed Media'**
+  String get timedMedia;
+
+  /// No description provided for @voiceNotePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Note Preview'**
+  String get voiceNotePreview;
+
+  /// No description provided for @sendVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Voice Note'**
+  String get sendVoiceNote;
+
+  /// No description provided for @discardRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Recording'**
+  String get discardRecording;
+
+  /// No description provided for @editAnnotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Annotate'**
+  String get editAnnotate;
+
+  /// No description provided for @openedMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened'**
+  String get openedMedia;
+
+  /// No description provided for @viewOncePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo (View Once)'**
+  String get viewOncePhoto;
+
+  /// No description provided for @viewOnceVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video (View Once)'**
+  String get viewOnceVideo;
+
+  /// No description provided for @viewOnceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Note (View Once)'**
+  String get viewOnceVoice;
+
+  /// No description provided for @timedPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo ({seconds}s)'**
+  String timedPhoto(int seconds);
+
+  /// No description provided for @timedVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video ({seconds}s)'**
+  String timedVideo(int seconds);
+
+  /// No description provided for @timedVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Note ({seconds}s)'**
+  String timedVoice(int seconds);
+
+  /// No description provided for @create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get create;
+
+  /// No description provided for @saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saved;
+
+  /// No description provided for @collections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get collections;
+
+  /// No description provided for @editPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Annotate Photo'**
+  String get editPhoto;
+
+  /// No description provided for @nutrition.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition'**
+  String get nutrition;
+
+  /// No description provided for @nutritionFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition Facts'**
+  String get nutritionFacts;
+
+  /// No description provided for @nutritionBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition Breakdown'**
+  String get nutritionBreakdown;
+
+  /// No description provided for @calories.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories'**
+  String get calories;
+
+  /// No description provided for @protein.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein'**
+  String get protein;
+
+  /// No description provided for @carbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs'**
+  String get carbs;
+
+  /// No description provided for @fat.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat'**
+  String get fat;
+
+  /// No description provided for @saturatedFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturated Fat'**
+  String get saturatedFat;
+
+  /// No description provided for @fiber.
+  ///
+  /// In en, this message translates to:
+  /// **'Dietary Fiber'**
+  String get fiber;
+
+  /// No description provided for @sugar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sugar'**
+  String get sugar;
+
+  /// No description provided for @sodium.
+  ///
+  /// In en, this message translates to:
+  /// **'Sodium'**
+  String get sodium;
+
+  /// No description provided for @perServing.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Serving'**
+  String get perServing;
+
+  /// No description provided for @totalRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Recipe'**
+  String get totalRecipe;
+
+  /// No description provided for @nutriScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutri-Score'**
+  String get nutriScore;
+
+  /// No description provided for @novaScore.
+  ///
+  /// In en, this message translates to:
+  /// **'NOVA Group'**
+  String get novaScore;
+
+  /// No description provided for @openFoodFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenFoodFacts'**
+  String get openFoodFacts;
+
+  /// No description provided for @openFoodFactsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search OpenFoodFacts'**
+  String get openFoodFactsSearch;
+
+  /// No description provided for @openFoodFactsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search grocery products, snacks, ingredients...'**
+  String get openFoodFactsSearchHint;
+
+  /// No description provided for @scannedProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned Product'**
+  String get scannedProduct;
+
+  /// No description provided for @cookWithThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Cook With This'**
+  String get cookWithThis;
+
+  /// No description provided for @recipesUsingThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Recipes'**
+  String get recipesUsingThis;
+
+  /// No description provided for @allergenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergen Warning'**
+  String get allergenWarning;
+
+  /// No description provided for @containsAllergens.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains allergens matching your profile: {allergens}'**
+  String containsAllergens(String allergens);
+
+  /// No description provided for @noNutritionData.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition data not available'**
+  String get noNutritionData;
+
+  /// No description provided for @highProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'High Protein'**
+  String get highProtein;
+
+  /// No description provided for @lowCarb.
+  ///
+  /// In en, this message translates to:
+  /// **'Low Carb'**
+  String get lowCarb;
+
+  /// No description provided for @lowCalorie.
+  ///
+  /// In en, this message translates to:
+  /// **'Low Calorie'**
+  String get lowCalorie;
+
+  /// No description provided for @highFiber.
+  ///
+  /// In en, this message translates to:
+  /// **'High Fiber'**
+  String get highFiber;
+
+  /// No description provided for @lowSodium.
+  ///
+  /// In en, this message translates to:
+  /// **'Low Sodium'**
+  String get lowSodium;
+
+  /// No description provided for @ketoFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Keto Friendly'**
+  String get ketoFriendly;
+
+  /// No description provided for @ultraProcessed.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra-processed'**
+  String get ultraProcessed;
+
+  /// No description provided for @processedFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed'**
+  String get processedFood;
+
+  /// No description provided for @unprocessedFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Unprocessed / Natural'**
+  String get unprocessedFood;
+
+  /// No description provided for @lookupNutrition.
+  ///
+  /// In en, this message translates to:
+  /// **'Lookup Nutrition'**
+  String get lookupNutrition;
+
+  /// No description provided for @scanBarcodePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan food barcode to inspect nutrition and allergens'**
+  String get scanBarcodePrompt;
+
+  /// No description provided for @brand.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand'**
+  String get brand;
+
+  /// No description provided for @ingredientsList.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredients'**
+  String get ingredientsList;
+
+  /// No description provided for @ecoScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Eco-Score'**
+  String get ecoScore;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -6460,26 +7581,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

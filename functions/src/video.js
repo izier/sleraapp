@@ -9,7 +9,7 @@ const os = require("os");
 
 const {YoutubeTranscript} = require("youtube-transcript");
 const ytdl = require("@distube/ytdl-core");
-const {logger, geminiApiKey} = require("./config");
+const {logger, geminiApiKey, verifyServerAuth} = require("./config");
 
 const MODEL_NAME = "gemini-2.5-flash";
 const INSUFFICIENT_REASON =
@@ -778,6 +778,14 @@ const scrapevideometadata = onRequest(
       secrets: [geminiApiKey],
     },
     async (req, res) => {
+      const userToken = await verifyServerAuth(req, true);
+      if (!userToken) {
+        return res.status(401).json({
+          needsMoreContent: true,
+          reason: "Unauthorized: Valid authentication and App Check tokens required.",
+        });
+      }
+
       const {url} = req.body || {};
 
       if (!url) {

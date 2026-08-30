@@ -32,6 +32,9 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",
@@ -51,7 +54,7 @@
         "*.local"
       ],
       "predeploy": [
-        "cd functions && npm run lint"
+        "npm --prefix functions run lint"
       ]
     }
   ]

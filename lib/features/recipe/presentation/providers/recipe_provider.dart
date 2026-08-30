@@ -16,6 +16,7 @@ import '../../data/models/recipe_model.dart';
 import '../../data/services/legacy_recipe_variation_id.dart';
 import '../../data/services/recipe_social_state_hydrator.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../services/offline/offline_recipe_cache_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 final recipeRepositoryProvider = Provider((ref) {
@@ -52,6 +53,8 @@ final recipeControllerProvider =
 final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
   final user = ref.watch(authStateProvider).value;
   final legacyVariationId = LegacyRecipeVariationId.parse(id);
+  final offlineCache = ref.watch(offlineRecipeCacheServiceProvider);
+
   return FirebaseFirestore.instance
       .collection('recipes')
       .doc(id)
@@ -82,11 +85,18 @@ final recipeStreamProvider = StreamProvider.family<Recipe?, String>((ref, id) {
             );
           }
         }
-        if (recipe == null) return null;
-        return RecipeSocialStateHydrator.hydrate(
+
+        if (recipe == null) {
+          return await offlineCache.getCachedRecipe(id);
+        }
+
+        final hydrated = await RecipeSocialStateHydrator.hydrate(
           recipe: recipe,
           userId: user?.id,
         );
+
+        unawaited(offlineCache.cacheRecipe(hydrated));
+        return hydrated;
       });
 });
 

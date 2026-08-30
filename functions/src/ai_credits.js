@@ -16,7 +16,6 @@ const spendaicredit = onRequest(
     {
       cors: true,
       region: AI_CREDIT_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -154,7 +153,6 @@ const refundaicredit = onRequest(
     {
       cors: true,
       region: AI_CREDIT_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {

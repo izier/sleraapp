@@ -80,6 +80,21 @@ class StorageService {
     return await ref.getDownloadURL();
   }
 
+  Future<String> uploadChatAudio({
+    required String userId,
+    required String roomId,
+    required Uint8List bytes,
+    String extension = 'm4a',
+  }) async {
+    final fileName = '${const Uuid().v4()}.$extension';
+    final ref = _storage.ref().child('chat_rooms/$roomId/$userId/audio/$fileName');
+
+    final metadata = SettableMetadata(contentType: 'audio/$extension');
+    await ref.putData(bytes, metadata);
+
+    return await ref.getDownloadURL();
+  }
+
   Future<String> uploadBitesVideo({
     required String userId,
     required String filePath,
@@ -113,6 +128,7 @@ class StorageService {
   }
 
   Future<void> deleteFile(String url) async {
+    if (url.trim().isEmpty || !url.startsWith('https://firebasestorage')) return;
     try {
       final ref = _storage.refFromURL(url);
       await ref.delete();
@@ -126,6 +142,27 @@ class StorageService {
   Future<void> deleteFiles(List<String> urls) async {
     for (final url in urls) {
       await deleteFile(url);
+    }
+  }
+
+  /// Recursively deletes all files and subfolders under a given storage path prefix.
+  Future<void> deleteFolder(String folderPath) async {
+    if (folderPath.trim().isEmpty) return;
+    try {
+      final folderRef = _storage.ref().child(folderPath);
+      final listResult = await folderRef.listAll();
+      for (final item in listResult.items) {
+        try {
+          await item.delete();
+        } catch (_) {}
+      }
+      for (final prefix in listResult.prefixes) {
+        await deleteFolder(prefix.fullPath);
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[StorageService] Error deleting folder $folderPath: $e');
+      }
     }
   }
 

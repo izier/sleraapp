@@ -28,6 +28,10 @@ class ShoppingListItem {
     this.city,
     this.district,
     this.subdistrict,
+    this.addedByUserId,
+    this.addedByName,
+    this.boughtByUserId,
+    this.boughtByName,
   });
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
@@ -70,6 +74,10 @@ class ShoppingListItem {
       city: data['city']?.toString(),
       district: data['district']?.toString(),
       subdistrict: data['subdistrict']?.toString(),
+      addedByUserId: data['addedByUserId']?.toString(),
+      addedByName: data['addedByName']?.toString(),
+      boughtByUserId: data['boughtByUserId']?.toString(),
+      boughtByName: data['boughtByName']?.toString(),
     );
   }
 
@@ -97,6 +105,10 @@ class ShoppingListItem {
   final String? city;
   final String? district;
   final String? subdistrict;
+  final String? addedByUserId;
+  final String? addedByName;
+  final String? boughtByUserId;
+  final String? boughtByName;
 
   Map<String, dynamic> toMap() {
     return {
@@ -124,6 +136,10 @@ class ShoppingListItem {
       'city': city,
       'district': district,
       'subdistrict': subdistrict,
+      if (addedByUserId != null) 'addedByUserId': addedByUserId,
+      if (addedByName != null) 'addedByName': addedByName,
+      if (boughtByUserId != null) 'boughtByUserId': boughtByUserId,
+      if (boughtByName != null) 'boughtByName': boughtByName,
     };
   }
 
@@ -152,6 +168,10 @@ class ShoppingListItem {
     String? city,
     String? district,
     String? subdistrict,
+    String? addedByUserId,
+    String? addedByName,
+    String? boughtByUserId,
+    String? boughtByName,
   }) {
     return ShoppingListItem(
       id: id ?? this.id,
@@ -181,6 +201,10 @@ class ShoppingListItem {
       city: city ?? this.city,
       district: district ?? this.district,
       subdistrict: subdistrict ?? this.subdistrict,
+      addedByUserId: addedByUserId ?? this.addedByUserId,
+      addedByName: addedByName ?? this.addedByName,
+      boughtByUserId: boughtByUserId ?? this.boughtByUserId,
+      boughtByName: boughtByName ?? this.boughtByName,
     );
   }
 }

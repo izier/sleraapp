@@ -1120,7 +1120,21 @@ class WebRecipeExtractor {
       r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^?&#\s]+)',
       caseSensitive: false,
     ).firstMatch(url);
-    return youtube?.group(1);
+    if (youtube != null) return youtube.group(1);
+
+    final tiktok = RegExp(
+      r'(?:tiktok\.com\/@[\w.-]+\/video\/|vm\.tiktok\.com\/|vt\.tiktok\.com\/)([^?&#\s\/]+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (tiktok != null) return tiktok.group(1);
+
+    final instagram = RegExp(
+      r'(?:instagram\.com\/(?:reel|reels|p)\/)([^?&#\s\/]+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (instagram != null) return instagram.group(1);
+
+    return null;
   }
 
   Future<WebRecipeExtraction?> _extractYouTubeData(

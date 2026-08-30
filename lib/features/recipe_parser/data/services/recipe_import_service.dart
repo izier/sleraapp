@@ -10,12 +10,15 @@ import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 
+import '../../../../services/analytics/kitchen_metrics_tracker.dart';
+
 final recipeImportServiceProvider = Provider((ref) {
   return RecipeImportService(
     dio: Dio(),
     auth: FirebaseAuth.instance,
     appCheck: FirebaseAppCheck.instance,
     costSidecarService: ref.watch(recipeCostSidecarServiceProvider),
+    metricsTracker: ref.watch(kitchenMetricsTrackerProvider),
   );
 });
 
@@ -25,16 +28,19 @@ class RecipeImportService {
     required FirebaseAuth auth,
     required FirebaseAppCheck appCheck,
     required RecipeCostSidecarService costSidecarService,
+    KitchenMetricsTracker? metricsTracker,
   }) : _dio = dio,
        _auth = auth,
        _appCheck = appCheck,
-       _costSidecarService = costSidecarService;
+       _costSidecarService = costSidecarService,
+       _metricsTracker = metricsTracker;
 
   final _db = FirebaseFirestore.instance;
   final Dio _dio;
   final FirebaseAuth _auth;
   final FirebaseAppCheck _appCheck;
   final RecipeCostSidecarService _costSidecarService;
+  final KitchenMetricsTracker? _metricsTracker;
 
   Stream<RecipeImportJob?> watchLatestJob(String userId) {
     return _db
@@ -188,18 +194,53 @@ class RecipeImportService {
   }
 
   Future<Map<String, dynamic>> scrapeVideoMetadata(String url) async {
+    final startTime = DateTime.now();
+    await _metricsTracker?.trackImportStarted(
+      url: url,
+      sourceType: url.contains('youtube') || url.contains('youtu.be') ? 'youtube' : 'web',
+    );
+
     final idToken = await _auth.currentUser?.getIdToken();
     if (idToken == null || idToken.isEmpty) {
+      await _metricsTracker?.trackImportFailed(
+        url: url,
+        reason: 'not-authenticated',
+        errorCode: 'UNAUTHENTICATED',
+      );
       throw StateError('not-authenticated');
     }
 
-    final response = await _dio.post<Map<String, dynamic>>(
-      CloudFunctionsConfig.endpoint('scrapevideometadata'),
-      data: {'url': url},
-      options: Options(headers: await _headers(idToken)),
-    );
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        CloudFunctionsConfig.endpoint('scrapevideometadata'),
+        data: {'url': url},
+        options: Options(headers: await _headers(idToken)),
+      );
 
-    return response.data ?? const {};
+      final data = response.data ?? const {};
+      if (data['needsMoreContent'] == true) {
+        await _metricsTracker?.trackImportFailed(
+          url: url,
+          reason: data['reason']?.toString() ?? 'insufficient-evidence',
+          errorCode: 'NEEDS_MORE_CONTENT',
+        );
+      } else {
+        await _metricsTracker?.trackImportCompleted(
+          url: url,
+          recipeId: data['id']?.toString() ?? 'scraped_recipe',
+          duration: DateTime.now().difference(startTime),
+        );
+      }
+
+      return data;
+    } catch (e) {
+      await _metricsTracker?.trackImportFailed(
+        url: url,
+        reason: e.toString(),
+        errorCode: 'HTTP_ERROR',
+      );
+      rethrow;
+    }
   }
 
   Map<(String, String), List<GeneratedIngredientPriceEstimate>> _estimateGroups(

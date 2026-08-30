@@ -12,10 +12,14 @@ class StepVideoSync extends StatefulWidget {
     super.key,
     required this.imageUrls,
     required this.videoUrls,
+    this.videoTimestamp,
+    this.fallbackVideoUrl,
   });
 
   final List<String> imageUrls;
   final List<String> videoUrls;
+  final int? videoTimestamp;
+  final String? fallbackVideoUrl;
 
   @override
   State<StepVideoSync> createState() => StepVideoSyncState();
@@ -25,6 +29,16 @@ class StepVideoSyncState extends State<StepVideoSync> {
   int _currentPage = 0;
   late final PageController _mediaPageController;
   final _videoPlayerKey = GlobalKey<_StepVideoPlayerState>();
+
+  List<String> get _effectiveVideoUrls {
+    if (widget.videoUrls.isNotEmpty) {
+      return widget.videoUrls;
+    }
+    if (widget.fallbackVideoUrl != null && widget.fallbackVideoUrl!.trim().isNotEmpty) {
+      return [widget.fallbackVideoUrl!.trim()];
+    }
+    return const [];
+  }
 
   @override
   void initState() {
@@ -41,7 +55,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
   void nextMedia() {
     if (_mediaPageController.hasClients) {
       final next = _currentPage + 1;
-      final totalItems = widget.imageUrls.length + widget.videoUrls.length;
+      final totalItems = widget.imageUrls.length + _effectiveVideoUrls.length;
       if (next < totalItems) {
         _mediaPageController.animateToPage(
           next,
@@ -75,8 +89,9 @@ class StepVideoSyncState extends State<StepVideoSync> {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveVideos = _effectiveVideoUrls;
     final totalImages = widget.imageUrls.length;
-    final totalVideos = widget.videoUrls.length;
+    final totalVideos = effectiveVideos.length;
     final totalItems = totalImages + totalVideos;
 
     if (totalItems == 0) {
@@ -112,7 +127,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                 );
               } else {
                 // Render video
-                final videoUrl = widget.videoUrls[index - totalImages];
+                final videoUrl = effectiveVideos[index - totalImages];
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
@@ -120,6 +135,7 @@ class StepVideoSyncState extends State<StepVideoSync> {
                   child: _StepVideoPlayer(
                     key: index == _currentPage ? _videoPlayerKey : null,
                     url: videoUrl,
+                    videoTimestamp: widget.videoTimestamp,
                   ),
                 );
               }
@@ -192,8 +208,14 @@ class StepVideoSyncState extends State<StepVideoSync> {
 }
 
 class _StepVideoPlayer extends StatefulWidget {
-  const _StepVideoPlayer({super.key, required this.url});
+  const _StepVideoPlayer({
+    super.key,
+    required this.url,
+    this.videoTimestamp,
+  });
+
   final String url;
+  final int? videoTimestamp;
 
   @override
   State<_StepVideoPlayer> createState() => _StepVideoPlayerState();
@@ -236,6 +258,11 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         _controller = VideoPlayerController.file(File(widget.url));
       }
       await _controller!.initialize();
+      if (widget.videoTimestamp != null && widget.videoTimestamp! > 0) {
+        await _controller!.seekTo(
+          Duration(seconds: widget.videoTimestamp!),
+        );
+      }
       if (mounted) {
         setState(() {});
       }
@@ -260,7 +287,6 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         _showControls = true;
       } else {
         _controller!.play();
-        // Hide controls after a short delay
         Future.delayed(const Duration(milliseconds: 800), () {
           if (mounted && _controller!.value.isPlaying) {
             setState(() => _showControls = false);
@@ -268,6 +294,14 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
         });
       }
     });
+  }
+
+  String _formatTimestamp(int seconds) {
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    final mStr = m.toString().padLeft(2, '0');
+    final sStr = s.toString().padLeft(2, '0');
+    return '$mStr:$sStr';
   }
 
   @override
@@ -330,7 +364,6 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               child: VideoPlayer(controller),
             ),
           ),
-          // Gesture detector to toggle controls visibility
           Positioned.fill(
             child: GestureDetector(
               onTap: () {
@@ -338,7 +371,6 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               },
             ),
           ),
-          // Play / Pause Overlay
           AnimatedOpacity(
             opacity: _showControls ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
@@ -360,7 +392,6 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               ),
             ),
           ),
-          // Progress bar at the bottom
           Positioned(
             left: 0,
             right: 0,
@@ -375,7 +406,56 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               ),
             ),
           ),
-          // Mute / Unmute Button
+          // Step Video Timestamp Chip Badge
+          if (widget.videoTimestamp != null && widget.videoTimestamp! > 0)
+            Positioned(
+              top: AppSpacing.sm,
+              left: AppSpacing.sm,
+              child: AnimatedOpacity(
+                opacity: _showControls ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_showControls,
+                  child: GestureDetector(
+                    onTap: () {
+                      _controller?.seekTo(
+                        Duration(seconds: widget.videoTimestamp!),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white24, width: 0.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.timer,
+                            color: Colors.orangeAccent,
+                            size: 12,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _formatTimestamp(widget.videoTimestamp!),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: AppSpacing.sm,
             right: AppSpacing.sm,
@@ -414,3 +494,4 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
     );
   }
 }
+

@@ -17,8 +17,11 @@ import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/app_user.dart';
+import '../../domain/services/password_policy.dart';
 import '../../domain/services/username_policy.dart';
 
 final authStateProvider =
@@ -291,7 +294,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     if (!kIsWeb) {
       try {
         final googleSignIn = GoogleSignIn.instance;
-        await googleSignIn.initialize();
+        await googleSignIn.initialize(
+          serverClientId:
+              '1021653153978-c371dt063m239nto7upnmk5doqe9e7v4.apps.googleusercontent.com',
+        );
         await googleSignIn.signOut();
       } catch (e) {
         Logger.error('Google sign out failed during logout', e);
@@ -367,19 +373,59 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         Logger.error('Error during recipes deletion in account cleanup', e, st);
       }
 
-      // 2. Delete Avatar if exists
+      // 2. Delete User's Video Posts (Bites) & Storage Files
       try {
-        final userDoc = await _firestore.collection('users').doc(uid).get();
-        final avatarUrl = userDoc.data()?['avatarUrl'] as String?;
-        if (avatarUrl != null &&
-            avatarUrl.startsWith('https://firebasestorage')) {
-          await _ref.read(storageServiceProvider).deleteFile(avatarUrl);
+        final bitesSnapshot = await _firestore
+            .collection('video_posts')
+            .where('userId', isEqualTo: uid)
+            .get();
+        final deleteBite = _ref.read(deleteVideoPostProvider);
+        for (final doc in bitesSnapshot.docs) {
+          try {
+            await deleteBite(doc.id);
+          } catch (_) {}
         }
       } catch (e, st) {
-        Logger.error('Error during avatar deletion in account cleanup', e, st);
+        Logger.error('Error during bites deletion in account cleanup', e, st);
       }
 
-      // 3. Delete Private Households, Pantries, & Shared Lists
+      // 3. Delete All User Storage Folders (avatars, recipes, bites)
+      try {
+        final storage = _ref.read(storageServiceProvider);
+        await storage.deleteFolder('avatars/$uid');
+        await storage.deleteFolder('recipes/$uid');
+        await storage.deleteFolder('bites/$uid');
+      } catch (e, st) {
+        Logger.error('Error during storage folder purge in account cleanup', e, st);
+      }
+
+      // 4. Delete / Leave Chat Rooms and Clean Up User Chat Media
+      try {
+        final roomsSnapshot = await _firestore
+            .collection('chat_rooms')
+            .where('participantIds', arrayContains: uid)
+            .get();
+        final chatCtrl = _ref.read(chatControllerProvider);
+        for (final roomDoc in roomsSnapshot.docs) {
+          final isGroup = roomDoc.data()['isGroup'] == true;
+          final participants = List<String>.from(roomDoc.data()['participantIds'] ?? []);
+          if (!isGroup || participants.length <= 2) {
+            // Private 1-on-1 chat: delete room completely & purge storage
+            try {
+              await chatCtrl.deleteRoomCompletely(roomId: roomDoc.id);
+            } catch (_) {}
+          } else {
+            // Group chat: remove user from participant list
+            try {
+              await chatCtrl.leaveGroup(roomId: roomDoc.id);
+            } catch (_) {}
+          }
+        }
+      } catch (e, st) {
+        Logger.error('Error during chat rooms cleanup in account cleanup', e, st);
+      }
+
+      // 5. Delete Private Households, Pantries, & Shared Lists
       if (householdId != null && householdId.isNotEmpty) {
         // Delete pantry lines subcollection
         try {
@@ -427,7 +473,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         }
       }
 
-      // 4. Delete Social Follows
+      // 6. Delete Social Follows, Comments, and Ratings
       try {
         final followerSnapshot = await _firestore
             .collection('follows')
@@ -450,8 +496,26 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       } catch (e, st) {
         Logger.error('Error deleting following follows in cleanup', e, st);
       }
+      try {
+        final commentsSnapshot = await _firestore
+            .collection('recipe_comments')
+            .where('userId', isEqualTo: uid)
+            .get();
+        for (final doc in commentsSnapshot.docs) {
+          await doc.reference.delete();
+        }
+      } catch (_) {}
+      try {
+        final ratingsSnapshot = await _firestore
+            .collection('recipe_ratings')
+            .where('userId', isEqualTo: uid)
+            .get();
+        for (final doc in ratingsSnapshot.docs) {
+          await doc.reference.delete();
+        }
+      } catch (_) {}
 
-      // 5. Delete Personal History & social records
+      // 7. Delete Personal History & social records
       final logCollections = [
         'shopping_history',
         'cooking_history',
@@ -768,7 +832,7 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         throw const AuthException(AuthErrorType.invalidEmail);
       }
 
-      if (password.length < 6) {
+      if (!PasswordPolicy.isValid(password)) {
         throw const AuthException(AuthErrorType.weakPassword);
       }
 
@@ -865,18 +929,7 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
   }
 
   AuthException _mapRegistrationError(Object e) {
-    if (e is FirebaseAuthException) {
-      return mapFirebaseAuthException(e);
-    }
-    if (e is FirebaseException) {
-      switch (e.code) {
-        case 'permission-denied':
-        case 'unavailable':
-          return const AuthException(AuthErrorType.network);
-        default:
-          return const AuthException(AuthErrorType.unknown);
-      }
-    }
+    if (e is AuthException) return e;
     return mapFirebaseAuthException(e);
   }
 
@@ -927,7 +980,10 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         await _auth.signInWithPopup(provider);
       } else {
         final googleSignIn = GoogleSignIn.instance;
-        await googleSignIn.initialize();
+        await googleSignIn.initialize(
+          serverClientId:
+              '1021653153978-c371dt063m239nto7upnmk5doqe9e7v4.apps.googleusercontent.com',
+        );
 
         // Force sign out first to ensure the account picker is shown
         try {
@@ -937,12 +993,29 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         try {
           final account = await googleSignIn.authenticate();
           final auth = account.authentication;
+          if (auth.idToken == null) {
+            Logger.error(
+              'Google Sign-In failed: idToken is null. Check Web Client ID configuration.',
+            );
+            throw const AuthException(AuthErrorType.invalidCredential);
+          }
           final googleCredential = GoogleAuthProvider.credential(
             idToken: auth.idToken,
           );
           await _auth.signInWithCredential(googleCredential);
-        } catch (_) {
-          throw const AuthException(AuthErrorType.cancelled);
+        } on GoogleSignInException catch (e, st) {
+          Logger.error(
+            'GoogleSignInException during authenticate (code: ${e.code}, description: ${e.description})',
+            e,
+            st,
+          );
+          if (e.code == GoogleSignInExceptionCode.canceled) {
+            throw const AuthException(AuthErrorType.cancelled);
+          }
+          rethrow;
+        } catch (e, st) {
+          Logger.error('Google Sign-In authentication error', e, st);
+          rethrow;
         }
       }
       state = const AsyncData(null);

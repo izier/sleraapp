@@ -8,6 +8,7 @@ const {
 const {
   collection,
   doc,
+  getDoc,
   getDocs,
   increment,
   deleteDoc,
@@ -81,6 +82,108 @@ describe('H5 Firestore data contract mismatch rules', function () {
     });
 
     await assertSucceeds(batch.commit());
+  });
+
+  it('allows rich messages with audio, reactions, editing, and group room creation', async () => {
+    const aliceDb = authed('alice');
+
+    // Create group room
+    const groupRoomRef = doc(aliceDb, 'chat_rooms/group_1');
+    await assertSucceeds(setDoc(groupRoomRef, {
+      isGroup: true,
+      groupName: 'Sunday BBQ',
+      groupAvatarUrl: null,
+      adminUserIds: ['alice'],
+      participantIds: ['alice', 'bob', 'charlie'],
+      participantNames: {alice: 'Alice', bob: 'Bob', charlie: 'Charlie'},
+      unreadCounts: {alice: 0, bob: 0, charlie: 0},
+      lastMessage: 'Admin created group "Sunday BBQ"',
+      lastMessageTime: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+    }));
+
+    // Send voice message in batch with unread increments
+    const msgRef = doc(aliceDb, 'chat_rooms/group_1/messages/voice_msg');
+    const batch = writeBatch(aliceDb);
+    batch.set(msgRef, {
+      senderId: 'alice',
+      text: 'Voice message',
+      type: 'voice',
+      imageUrl: null,
+      audioUrl: 'https://storage.example.com/voice.m4a',
+      audioDurationSeconds: 15,
+      timestamp: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      isRead: false,
+      recipeId: null,
+      recipeTitle: null,
+      replyToId: null,
+      replyToText: null,
+      replyToSenderName: null,
+    });
+    batch.update(groupRoomRef, {
+      lastMessage: 'Voice message',
+      lastMessageTime: Timestamp.fromDate(new Date('2026-06-04T00:01:00Z')),
+      'unreadCounts.alice': 0,
+      'unreadCounts.bob': increment(1),
+      'unreadCounts.charlie': increment(1),
+    });
+    await assertSucceeds(batch.commit());
+
+    // Bob reacts to Alice's message
+    const bobDb = authed('bob');
+    await assertSucceeds(updateDoc(doc(bobDb, 'chat_rooms/group_1/messages/voice_msg'), {
+      reactions: {'👍': ['bob']},
+    }));
+
+    // Pin message and update room pin fields
+    await assertSucceeds(updateDoc(doc(aliceDb, 'chat_rooms/group_1/messages/voice_msg'), {
+      isPinned: true,
+    }));
+    await assertSucceeds(updateDoc(doc(aliceDb, 'chat_rooms/group_1'), {
+      pinnedMessageId: 'voice_msg',
+      pinnedMessageText: 'Voice message',
+    }));
+
+    // Typing status arrayUnion and arrayRemove
+    await assertSucceeds(updateDoc(doc(aliceDb, 'chat_rooms/group_1'), {
+      typingUserIds: ['alice'],
+    }));
+    await assertSucceeds(updateDoc(doc(aliceDb, 'chat_rooms/group_1'), {
+      typingUserIds: [],
+    }));
+  });
+
+  it('allows owner to manage notifications and read receipts', async () => {
+    const aliceDb = authed('alice');
+    const bobDb = authed('bob');
+
+    // Create notification for alice
+    const notifRef = doc(aliceDb, 'notifications/notif_1');
+    await assertSucceeds(setDoc(notifRef, {
+      userId: 'alice',
+      title: 'New message',
+      body: 'Bob sent you a recipe',
+      type: 'chat',
+      timestamp: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+      isRead: false,
+      metadata: {roomId: 'room_1'},
+    }));
+
+    // Alice marks as read
+    await assertSucceeds(updateDoc(notifRef, {
+      isRead: true,
+    }));
+
+    // Alice reads her notification
+    await assertSucceeds(getDoc(notifRef));
+
+    // Bob cannot read or modify Alice's notification
+    await assertFails(getDoc(doc(bobDb, 'notifications/notif_1')));
+    await assertFails(updateDoc(doc(bobDb, 'notifications/notif_1'), {
+      isRead: true,
+    }));
+
+    // Alice deletes her notification
+    await assertSucceeds(deleteDoc(notifRef));
   });
 
   it('only allows public profile tier badges that match the private user tier', async () => {

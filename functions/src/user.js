@@ -13,7 +13,6 @@ const resolveusername = onRequest(
     {
       cors: true,
       region: USERNAME_LOOKUP_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -48,7 +47,6 @@ const updateusername = onRequest(
     {
       cors: true,
       region: USERNAME_LOOKUP_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {

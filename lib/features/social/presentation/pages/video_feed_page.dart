@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 
 import '../../../recipe/domain/entities/recipe.dart';
@@ -22,8 +23,12 @@ import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../providers/video_post_provider.dart';
-import '../../../../services/ads/ad_service.dart';
-import 'package:image_picker/image_picker.dart';
+import '../../domain/services/video_preload_manager.dart';
+import '../../../../services/sharing/share_card_service.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
+import '../../../collections/domain/entities/collection_item.dart';
+import '../../../collections/presentation/widgets/save_to_collection_sheet.dart';
 
 class VideoFeedPage extends ConsumerStatefulWidget {
   const VideoFeedPage({super.key, this.initialIndex = 0});
@@ -34,9 +39,8 @@ class VideoFeedPage extends ConsumerStatefulWidget {
 }
 
 class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
-  late final PageController _pageController;
+  late PageController _pageController;
   int _currentIndex = 0;
-  bool _pageControllerInitialized = false;
 
   @override
   void initState() {
@@ -53,62 +57,147 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final reelsAsync = ref.watch(videoPostsProvider);
-    final subscriptionTier =
-        ref.watch(authStateProvider).value?.subscriptionTier ??
-        SubscriptionTier.free;
-    final isPremium =
-        subscriptionTier == SubscriptionTier.plus ||
-        subscriptionTier == SubscriptionTier.pro;
+    final reelsAsync = ref.watch(filteredVideoPostsProvider);
+    final currentFilter = ref.watch(videoFeedFilterProvider);
+
+    Widget buildTopOverlay() {
+      final topPadding = MediaQuery.of(context).padding.top + AppSpacing.xs;
+      return Positioned(
+        top: topPadding,
+        left: 0,
+        right: 0,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SleraBackButton(color: Colors.white),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: CupertinoSlidingSegmentedControl<VideoFeedFilter>(
+                  groupValue: currentFilter,
+                  backgroundColor: Colors.white24,
+                  thumbColor: AppColors.primary,
+                  children: const {
+                    VideoFeedFilter.all: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      child: Text(
+                        'All',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    VideoFeedFilter.cookableNow: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            CupertinoIcons.flame_fill,
+                            color: Colors.orangeAccent,
+                            size: 13,
+                          ),
+                          SizedBox(width: 3),
+                          Text(
+                            'Cookable',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  },
+                  onValueChanged: (val) {
+                    if (val != null) {
+                      ref.read(videoFeedFilterProvider.notifier).state = val;
+                    }
+                  },
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  CupertinoIcons.plus_circle,
+                  color: Colors.white,
+                  size: 28,
+                ),
+                onPressed: () => _showUploadSheet(context),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: reelsAsync.when(
         data: (reels) {
-          // Intersperse fullscreen video ad if user is on Free tier
-          final listWithAds = <VideoPost>[];
-          for (int i = 0; i < reels.length; i++) {
-            listWithAds.add(reels[i]);
-            if (!isPremium && i == 0) {
-              listWithAds.add(
-                VideoPost(
-                  id: 'ad_reel_1',
-                  creatorId: 'ad_creator',
-                  creatorName: 'Kecap Bango (Ad)',
-                  creatorAvatar:
-                      'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=150',
-                  videoUrl:
-                      'https://player.vimeo.com/external/371433846.sd.mp4?s=236da2f3c93a5db38ce3e7a339baf90b63ec2534&profile_id=165&oauth2_token_id=57447761',
-                  caption:
-                      'Masak lezat dengan Kecap Bango Pilihan Ibu! Penuh cita rasa otentik Indonesia. 🍲✨ #ad #bango #indonesianfood',
-                  category: 'ad',
-                  thumbnail:
-                      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
-                  likesCount: 999,
-                  commentsCount: 154,
+          if (reels.isEmpty) {
+            return Stack(
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.flame,
+                          color: Colors.orangeAccent,
+                          size: 56,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          currentFilter == VideoFeedFilter.cookableNow
+                              ? 'No Cookable Videos Found'
+                              : 'No videos available',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          currentFilter == VideoFeedFilter.cookableNow
+                              ? 'You don\'t have 100% of the required ingredients in your pantry for current videos.'
+                              : 'Check back later for new bites!',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                        if (currentFilter == VideoFeedFilter.cookableNow) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          CupertinoButton(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(20),
+                            onPressed: () {
+                              context.push(RouteNames.pantry);
+                            },
+                            child: const Text(
+                              'Go to Pantry',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            }
-          }
-
-          if (listWithAds.isEmpty) {
-            return const Center(
-              child: Text(
-                'No videos available',
-                style: TextStyle(color: Colors.white),
-              ),
+                buildTopOverlay(),
+              ],
             );
-          }
-
-          // Ensure index stays bounded if lists dynamically change
-          final safeInitialIndex = widget.initialIndex < listWithAds.length
-              ? widget.initialIndex
-              : 0;
-          if (!_pageControllerInitialized) {
-            _currentIndex = safeInitialIndex;
-            _pageController.dispose();
-            _pageController = PageController(initialPage: safeInitialIndex);
-            _pageControllerInitialized = true;
           }
 
           return Stack(
@@ -116,42 +205,41 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
               PageView.builder(
                 controller: _pageController,
                 scrollDirection: Axis.vertical,
-                itemCount: listWithAds.length,
+                itemCount: reels.length,
                 onPageChanged: (index) {
                   setState(() {
                     _currentIndex = index;
                   });
-                  if (!isPremium && index > 0 && index % 4 == 0) {
-                    ref.read(adServiceProvider).showInterstitialAd(
-                          userTier: subscriptionTier,
-                        );
+
+                  // Trigger pre-buffering for upcoming reels
+                  final preloadUrls = <String>[];
+                  for (final offset in [1, 2, -1]) {
+                    final targetIndex = index + offset;
+                    if (targetIndex >= 0 && targetIndex < reels.length) {
+                      final url = reels[targetIndex].videoUrl;
+                      if (url.isNotEmpty) preloadUrls.add(url);
+                    }
                   }
+                  ref.read(videoPreloadManagerProvider).preload(preloadUrls);
+
+                  // Evict distant controllers from memory cache
+                  final activeUrls = <String>{};
+                  for (var i = index - 1; i <= index + 2; i++) {
+                    if (i >= 0 && i < reels.length) {
+                      activeUrls.add(reels[i].videoUrl);
+                    }
+                  }
+                  ref.read(videoPreloadManagerProvider).evictExcept(activeUrls);
                 },
                 itemBuilder: (context, index) {
-                  final post = listWithAds[index];
+                  final post = reels[index];
                   return _VideoReelItem(
                     post: post,
                     isActive: index == _currentIndex,
                   );
                 },
               ),
-              Positioned(
-                top: MediaQuery.of(context).padding.top + AppSpacing.sm,
-                left: AppSpacing.sm,
-                child: const SleraBackButton(color: Colors.white),
-              ),
-              Positioned(
-                top: MediaQuery.of(context).padding.top + AppSpacing.sm,
-                right: AppSpacing.sm,
-                child: IconButton(
-                  icon: const Icon(
-                    CupertinoIcons.plus_circle,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                  onPressed: () => _showUploadSheet(context),
-                ),
-              ),
+              buildTopOverlay(),
             ],
           );
         },
@@ -166,52 +254,114 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
         ),
       ),
     );
+
   }
 
   Future<void> _showUploadSheet(BuildContext context) async {
-    final picker = ImagePicker();
-    final file = await picker.pickVideo(source: ImageSource.gallery);
-    if (file == null) return;
-
-    if (!context.mounted) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _BitesVideoUploadSheet(videoPath: file.path),
-    );
+    context.push(RouteNames.bitesUpload);
   }
 }
 
-class _VideoReelItem extends StatefulWidget {
+class _VideoReelItem extends ConsumerStatefulWidget {
   const _VideoReelItem({required this.post, required this.isActive});
   final VideoPost post;
   final bool isActive;
 
   @override
-  State<_VideoReelItem> createState() => _VideoReelItemState();
+  ConsumerState<_VideoReelItem> createState() => _VideoReelItemState();
 }
 
-class _VideoReelItemState extends State<_VideoReelItem> {
+class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
   VideoPlayerController? _controller;
   bool _isInitialized = false;
   bool _isPlaying = false;
   bool _hasError = false;
 
+  bool _isLiked = false;
+  late int _likesCount;
+  bool _isSaved = false;
+
   @override
   void initState() {
     super.initState();
+    _likesCount = widget.post.likesCount;
     _initializePlayer();
+  }
+
+  void _toggleLike() {
+    setState(() {
+      _isLiked = !_isLiked;
+      _likesCount += _isLiked ? 1 : -1;
+    });
+
+    try {
+      FirebaseFirestore.instance
+          .collection('video_posts')
+          .doc(widget.post.id)
+          .update({
+        'likesCount': FieldValue.increment(_isLiked ? 1 : -1),
+      });
+    } catch (_) {}
+  }
+
+  void _toggleSave() {
+    setState(() {
+      _isSaved = !_isSaved;
+    });
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        final biteDoc = FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('saved_bites')
+            .doc(widget.post.id);
+        if (_isSaved) {
+          biteDoc.set({
+            'biteId': widget.post.id,
+            'recipeId': widget.post.recipeId ?? '',
+            'savedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          biteDoc.delete();
+        }
+
+        if (widget.post.recipeId != null &&
+            widget.post.recipeId!.isNotEmpty) {
+          final doc = FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .collection('saved_recipes')
+              .doc(widget.post.recipeId!);
+          if (_isSaved) {
+            doc.set({
+              'recipeId': widget.post.recipeId,
+              'savedAt': FieldValue.serverTimestamp(),
+            });
+          } else {
+            doc.delete();
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   Future<void> _initializePlayer() async {
     try {
-      final uri = Uri.parse(widget.post.videoUrl);
-      _controller = VideoPlayerController.networkUrl(uri);
-      await _controller!.initialize();
-      _controller!.setLooping(true);
+      final preloadManager = ref.read(videoPreloadManagerProvider);
+      final controller = await preloadManager.getOrCreateController(
+        widget.post.videoUrl,
+      );
+
+      if (controller == null) {
+        if (mounted) setState(() => _hasError = true);
+        return;
+      }
+
       if (mounted) {
         setState(() {
+          _controller = controller;
           _isInitialized = true;
           _hasError = false;
         });
@@ -229,6 +379,7 @@ class _VideoReelItemState extends State<_VideoReelItem> {
     }
   }
 
+
   @override
   void didUpdateWidget(covariant _VideoReelItem oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -245,7 +396,8 @@ class _VideoReelItemState extends State<_VideoReelItem> {
 
   @override
   void dispose() {
-    _controller?.dispose();
+    // Controller lifecycle is solely managed and evicted by VideoPreloadManager
+    _controller = null;
     super.dispose();
   }
 
@@ -310,16 +462,43 @@ class _VideoReelItemState extends State<_VideoReelItem> {
                   backgroundImage: NetworkImage(widget.post.creatorAvatar),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Icon(
-                  CupertinoIcons.heart_fill,
-                  color: Colors.red,
-                  size: 28,
+                GestureDetector(
+                  onTap: _toggleLike,
+                  child: Column(
+                    children: [
+                      Icon(
+                        _isLiked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                        color: _isLiked ? Colors.red : Colors.white,
+                        size: 28,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$_likesCount',
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${widget.post.likesCount}',
-                  style: AppTypography.subheadline.copyWith(
-                    color: Colors.white,
+                const SizedBox(height: AppSpacing.md),
+                GestureDetector(
+                  onTap: _toggleSave,
+                  child: Column(
+                    children: [
+                      Icon(
+                        _isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+                        color: _isSaved ? AppColors.primary : Colors.white,
+                        size: 26,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isSaved ? 'Saved' : 'Save',
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -331,12 +510,95 @@ class _VideoReelItemState extends State<_VideoReelItem> {
                 const SizedBox(height: 4),
                 Text(
                   '${widget.post.commentsCount}',
-                  style: AppTypography.subheadline.copyWith(
+                  style: AppTypography.caption1Emphasized.copyWith(
                     color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Icon(CupertinoIcons.share, color: Colors.white, size: 26),
+                GestureDetector(
+                  onTap: () {
+                    AppBottomSheet.show<void>(
+                      context: context,
+                      title: 'Share Bite',
+                      useNavbarPadding: true,
+                      child: Builder(
+                        builder: (menuContext) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              leading: const Icon(
+                                CupertinoIcons.folder_badge_plus,
+                                color: Colors.orange,
+                              ),
+                              title: const Text(
+                                'Save to Collection...',
+                                style: AppTypography.labelMedium,
+                              ),
+                              onTap: () {
+                                Navigator.pop(menuContext);
+                                SaveToCollectionSheet.show(
+                                  context,
+                                  itemType: CollectionItemType.bite,
+                                  refId: widget.post.id,
+                                  title: widget.post.caption,
+                                  thumbnailUrl: widget.post.thumbnail,
+                                  authorName: widget.post.creatorName,
+                                );
+                              },
+                            ),
+                            ListTile(
+                              leading: const Icon(
+                                CupertinoIcons.paperplane_fill,
+                                color: Colors.blue,
+                              ),
+                              title: const Text(
+                                'Send to Slera Chat',
+                                style: AppTypography.labelMedium,
+                              ),
+                              onTap: () {
+                                Navigator.pop(menuContext);
+                                ShareToChatSheet.show(
+                                  context,
+                                  content: ShareableBiteContent(
+                                    videoPostId: widget.post.id,
+                                    title: widget.post.caption,
+                                    thumbnailUrl: widget.post.thumbnail,
+                                    authorName: widget.post.creatorName,
+                                    authorAvatarUrl: widget.post.creatorAvatar,
+                                  ),
+                                );
+                              },
+                            ),
+                            ListTile(
+                              leading: const Icon(
+                                CupertinoIcons.share,
+                                color: Colors.teal,
+                              ),
+                              title: const Text(
+                                'Share via other apps...',
+                                style: AppTypography.labelMedium,
+                              ),
+                              onTap: () {
+                                Navigator.pop(menuContext);
+                                ShareCardService.shareBite(
+                                  context,
+                                  biteId: widget.post.id,
+                                  caption: widget.post.caption,
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Icon(
+                    CupertinoIcons.share,
+                    color: Colors.white,
+                    size: 26,
+                  ),
+                ),
+
               ],
             ),
           ),
@@ -507,32 +769,52 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   missingCount == 0
-                      ? 'Ready to cook (0 missing)'
-                      : 'Needs $missingCount ingredients',
+                      ? '100% Cookable Now'
+                      : '${const RecipePantryMatcher().calculateMatchPercentage(recipe, pantry).round()}% Match • Needs $missingCount items',
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
                         ? Colors.greenAccent
-                        : Colors.white70,
+                        : Colors.orangeAccent,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(20),
-            onPressed: () {
-              // Navigate to recipe detail page
-              context.push(RouteNames.recipeDetailPath(recipe.id));
-            },
-            child: Text(
-              'Cook',
-              style: AppTypography.caption1Emphasized.copyWith(
-                color: theme.colorScheme.onPrimary,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (missingCount > 0)
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                  onPressed: () {
+                    context.push(RouteNames.recipeDetailPath(recipe.id));
+                  },
+                  child: Text(
+                    '+ Shopping',
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              if (missingCount > 0) const SizedBox(width: 4),
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(20),
+                onPressed: () {
+                  context.push(RouteNames.recipeDetailPath(recipe.id));
+                },
+                child: Text(
+                  'Cook',
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -575,6 +857,11 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
       return;
     }
 
+    if (_selectedRecipeId == null || _selectedRecipeId!.trim().isEmpty) {
+      setState(() => _errorMessage = 'Please attach a structured recipe to this Bite.');
+      return;
+    }
+
     setState(() {
       _isUploading = true;
       _errorMessage = null;
@@ -588,12 +875,12 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
         filePath: widget.videoPath,
         caption: _captionController.text.trim(),
         category: _selectedCategory,
-        recipeId: _selectedRecipeId,
+        recipeId: _selectedRecipeId!,
       );
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bite uploaded successfully!')),
+          const SnackBar(content: Text('Bite submitted for review! It will appear once approved.')),
         );
       }
     } catch (e) {
@@ -648,20 +935,10 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
-            TextField(
+            AppTextField(
               controller: _captionController,
               maxLines: 3,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Enter caption...',
-                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                fillColor: Colors.white12,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              hintText: 'Enter caption...',
             ),
             const SizedBox(height: AppSpacing.md),
             // Category Dropdown

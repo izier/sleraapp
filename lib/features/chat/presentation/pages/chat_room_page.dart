@@ -1,39 +1,57 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:slera/app/router/route_names.dart';
-import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:slera/features/profile/presentation/providers/social_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../services/media/voice_recording_service.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../providers/chat_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
-import '../widgets/group_info_sheet.dart';
+import 'dart:ui' as ui;
 
-final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
-  (ref) => {},
-);
+import '../widgets/voice_note_recorder_widget.dart';
+import '../widgets/voice_note_bubble.dart';
+import '../widgets/media_gallery_viewer.dart';
+import '../widgets/chat_media_picker_sheet.dart';
+import '../widgets/create_poll_sheet.dart';
+import '../widgets/poll_bubble.dart';
+import '../widgets/cooking_session_bubble.dart';
+import '../widgets/location_bubble.dart';
+import '../widgets/pantry_item_bubble.dart';
+import '../widgets/shopping_list_bubble.dart';
+import '../widgets/checklist_bubble.dart';
+import '../widgets/create_checklist_sheet.dart';
+import '../widgets/bite_bubble.dart';
+import '../widgets/history_item_bubble.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../shopping/presentation/providers/shopping_list_provider.dart';
+import '../../domain/entities/pending_chat_media.dart';
+import 'chat_image_editor_page.dart';
+import 'chat_video_editor_page.dart';
+import 'ephemeral_media_viewer_page.dart';
 
 double chatBubbleMaxWidthForWidth(double width) {
   final normalized = width.isFinite && width > 0 ? width : 0.0;
@@ -61,11 +79,18 @@ class ChatRoomPage extends ConsumerStatefulWidget {
 
 class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   final _messageController = TextEditingController();
+  final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   final Map<String, GlobalKey> _messageKeys = {};
   bool _targetMessageRevealed = false;
   bool _isUploadingAttachment = false;
+  bool _isTyping = false;
+  bool _isSearching = false;
+  bool _isRecordingVoice = false;
+  final List<PendingChatMedia> _pendingMedia = [];
+  int _currentPinnedIndex = 0;
   ChatMessage? _replyingTo;
+  ChatMessage? _editingMessage;
   String? _highlightedMessageId;
   Timer? _typingTimer;
 
@@ -79,23 +104,41 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _onTextChanged() {
     final hasText = _messageController.text.trim().isNotEmpty;
     if (hasText) {
-      ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: true);
+      if (!_isTyping) {
+        _isTyping = true;
+        ref
+            .read(chatControllerProvider)
+            .setTypingStatus(roomId: widget.roomId, isTyping: true);
+      }
       _typingTimer?.cancel();
       _typingTimer = Timer(const Duration(seconds: 3), () {
-        if (mounted) {
-          ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
+        if (mounted && _isTyping) {
+          _isTyping = false;
+          ref
+              .read(chatControllerProvider)
+              .setTypingStatus(roomId: widget.roomId, isTyping: false);
         }
       });
-    } else {
-      ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
+    } else if (_isTyping) {
+      _isTyping = false;
+      _typingTimer?.cancel();
+      ref
+          .read(chatControllerProvider)
+          .setTypingStatus(roomId: widget.roomId, isTyping: false);
     }
   }
 
   @override
   void dispose() {
     _typingTimer?.cancel();
+    if (_isTyping) {
+      ref
+          .read(chatControllerProvider)
+          .setTypingStatus(roomId: widget.roomId, isTyping: false);
+    }
     _messageController.removeListener(_onTextChanged);
     _messageController.dispose();
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -106,28 +149,323 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     });
   }
 
-  void _sendMessage() {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+  void _startEditingMessage(ChatMessage message) {
+    setState(() {
+      _editingMessage = message;
+      _replyingTo = null;
+      _messageController.text = message.text;
+      _messageController.selection = TextSelection.fromPosition(
+        TextPosition(offset: message.text.length),
+      );
+    });
+  }
 
-    ref.read(chatControllerProvider).setTypingStatus(roomId: widget.roomId, isTyping: false);
+  void _cancelEditing() {
+    setState(() {
+      _editingMessage = null;
+      _messageController.clear();
+    });
+  }
 
-    ref
-        .read(chatControllerProvider)
-        .sendMessage(
-          roomId: widget.roomId,
-          text: text,
-          replyToId: _replyingTo?.id,
-          replyToText: _replyingTo?.text,
-          replyToSenderName: _replyingTo == null
-              ? null
-              : (_replyingTo!.senderId == ref.read(authStateProvider).value?.id
-                    ? AppLocalizations.of(context)!.you
-                    : widget.otherParticipantName),
+  void _startCall({required bool isVideo}) async {
+    if (widget.otherParticipantId == null) return;
+    try {
+      final callId = await ref
+          .read(chatControllerProvider)
+          .initiateCall(
+            roomId: widget.roomId,
+            receiverId: widget.otherParticipantId!,
+            receiverName: widget.otherParticipantName,
+            type: isVideo ? CallType.video : CallType.audio,
+          );
+      if (mounted) {
+        context.push(
+          RouteNames.callScreen,
+          extra: {
+            'callId': callId,
+            'roomId': widget.roomId,
+            'isCaller': true,
+            'receiverName': widget.otherParticipantName,
+            'receiverId': widget.otherParticipantId,
+            'isVideo': isVideo,
+          },
         );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to start call: $e')));
+      }
+    }
+  }
+
+  Future<void> _openMediaPicker() async {
+    final result = await ChatMediaPickerSheet.show(context);
+    if (result == null || !mounted) return;
+
+    if (result.mediaList.isNotEmpty) {
+      setState(() {
+        for (final m in result.mediaList) {
+          if (!_pendingMedia.any((p) => p.file.path == m.file.path)) {
+            _pendingMedia.add(m);
+          }
+        }
+      });
+    }
+
+    if (result.action != null) {
+      switch (result.action!) {
+        case ChatAttachmentAction.poll:
+          CreatePollSheet.show(context, roomId: widget.roomId);
+          break;
+        case ChatAttachmentAction.recipe:
+          _showRecipePicker();
+          break;
+        case ChatAttachmentAction.shoppingList:
+          _showShoppingListPicker();
+          break;
+        case ChatAttachmentAction.checklist:
+          CreateChecklistSheet.show(context, roomId: widget.roomId);
+          break;
+        case ChatAttachmentAction.pantryItem:
+          _showShoppingListPicker();
+          break;
+        case ChatAttachmentAction.location:
+          if (result.locationResult != null) {
+            ref
+                .read(chatControllerProvider)
+                .shareLocation(
+                  roomId: widget.roomId,
+                  latitude: result.locationResult!.latitude,
+                  longitude: result.locationResult!.longitude,
+                  name: result.locationResult!.name,
+                  address: result.locationResult!.address,
+                );
+          }
+          break;
+        case ChatAttachmentAction.bite:
+          ref
+              .read(chatControllerProvider)
+              .shareBite(
+                roomId: widget.roomId,
+                videoPostId: 'bite_highlight_1',
+                title: 'Chef Special Garlic Butter Pasta',
+                authorName: widget.otherParticipantName,
+                durationSeconds: 45,
+              );
+          break;
+      }
+    }
+  }
+
+  Future<void> _editPendingAttachment(int index) async {
+    if (index < 0 || index >= _pendingMedia.length) return;
+    final item = _pendingMedia[index];
+
+    if (item.isVideo) {
+      final result = await Navigator.of(context).push<EditedVideoResult>(
+        MaterialPageRoute(
+          builder: (_) => ChatVideoEditorPage(
+            videoFile: item.file,
+            initialIsViewOnce: item.isViewOnce,
+            initialEphemeralSeconds: item.ephemeralSeconds,
+          ),
+        ),
+      );
+      if (result != null && mounted) {
+        setState(() {
+          _pendingMedia[index] = item.copyWith(
+            file: File(result.filePath),
+            isViewOnce: result.isViewOnce,
+            ephemeralSeconds: result.ephemeralSeconds,
+            isMuted: result.isMuted,
+            startSeconds: result.startSeconds,
+            endSeconds: result.endSeconds,
+          );
+        });
+      }
+    } else {
+      final result = await Navigator.of(context).push<EditedImageResult>(
+        MaterialPageRoute(
+          builder: (_) => ChatImageEditorPage(
+            imageFile: item.file,
+            initialIsViewOnce: item.isViewOnce,
+            initialEphemeralSeconds: item.ephemeralSeconds,
+          ),
+        ),
+      );
+      if (result != null && mounted) {
+        setState(() {
+          _pendingMedia[index] = item.copyWith(
+            file: File(result.filePath),
+            isViewOnce: result.isViewOnce,
+            ephemeralSeconds: result.ephemeralSeconds,
+          );
+        });
+      }
+    }
+  }
+
+  void _removePendingAttachment(int index) {
+    if (index >= 0 && index < _pendingMedia.length) {
+      setState(() => _pendingMedia.removeAt(index));
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty && _pendingMedia.isEmpty) return;
+
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    if (_isTyping) {
+      _isTyping = false;
+      _typingTimer?.cancel();
+      ref
+          .read(chatControllerProvider)
+          .setTypingStatus(roomId: widget.roomId, isTyping: false);
+    }
+
+    if (_editingMessage != null) {
+      final editing = _editingMessage!;
+      _cancelEditing();
+      try {
+        await ref
+            .read(chatControllerProvider)
+            .editMessage(
+              roomId: widget.roomId,
+              messageId: editing.id,
+              newText: text,
+            );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Failed to edit message: $e')));
+        }
+      }
+      return;
+    }
+
+    final replyingSnapshot = _replyingTo;
+    final mediaToSend = List<PendingChatMedia>.from(_pendingMedia);
+    final youLabel = AppLocalizations.of(context)!.you;
+
     _messageController.clear();
-    if (_replyingTo != null) {
-      setState(() => _replyingTo = null);
+    setState(() {
+      _replyingTo = null;
+      _pendingMedia.clear();
+    });
+
+    if (mediaToSend.isNotEmpty) {
+      final firstItem = mediaToSend.first;
+      final optId = 'temp_media_${DateTime.now().millisecondsSinceEpoch}';
+      final isVideo = firstItem.isVideo;
+      final optimisticMsg = ChatMessage(
+        id: optId,
+        senderId: user.id,
+        text: text,
+        timestamp: DateTime.now(),
+        isSending: true,
+        type: mediaToSend.length > 1
+            ? 'media_group'
+            : (isVideo ? 'video' : 'image'),
+        imageUrl: firstItem.file.path,
+        videoUrl: isVideo ? firstItem.file.path : null,
+        localMediaFilePath: firstItem.file.path,
+        mediaUrls: mediaToSend.map((m) => m.file.path).toList(),
+        mediaTypes: mediaToSend.map((m) => m.isVideo ? 'video' : 'image').toList(),
+        isViewOnce: firstItem.isViewOnce,
+        ephemeralSeconds: firstItem.ephemeralSeconds,
+        replyToId: replyingSnapshot?.id,
+        replyToText: replyingSnapshot?.text,
+        replyToSenderName: replyingSnapshot == null
+            ? null
+            : (replyingSnapshot.senderId == user.id
+                  ? youLabel
+                  : widget.otherParticipantName),
+      );
+      ref
+          .read(optimisticMessagesProvider(widget.roomId).notifier)
+          .update((list) => [optimisticMsg, ...list]);
+
+      setState(() => _isUploadingAttachment = true);
+      try {
+        final uploadedUrls = <String>[];
+        final uploadedTypes = <String>[];
+
+        for (final item in mediaToSend) {
+          final url = await ref
+              .read(storageServiceProvider)
+              .uploadChatImage(
+                userId: user.id,
+                roomId: widget.roomId,
+                filePath: item.file.path,
+              );
+          uploadedUrls.add(url);
+          uploadedTypes.add(item.isVideo ? 'video' : 'image');
+        }
+
+        final isVideoMessage = uploadedTypes.first == 'video';
+        await ref
+            .read(chatControllerProvider)
+            .sendMessage(
+              roomId: widget.roomId,
+              text: text,
+              type: uploadedUrls.length > 1
+                  ? 'media_group'
+                  : (isVideoMessage ? 'video' : 'image'),
+              imageUrl: uploadedUrls.first,
+              videoUrl: isVideoMessage ? uploadedUrls.first : null,
+              mediaUrls: uploadedUrls,
+              mediaTypes: uploadedTypes,
+              isViewOnce: firstItem.isViewOnce,
+              ephemeralSeconds: firstItem.ephemeralSeconds,
+              replyToId: replyingSnapshot?.id,
+              replyToText: replyingSnapshot?.text,
+              replyToSenderName: replyingSnapshot == null
+                  ? null
+                  : (replyingSnapshot.senderId == user.id
+                        ? youLabel
+                        : widget.otherParticipantName),
+            );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Failed to upload media: $e')));
+        }
+      } finally {
+        ref
+            .read(optimisticMessagesProvider(widget.roomId).notifier)
+            .update((list) => list.where((m) => m.id != optId).toList());
+        if (mounted) setState(() => _isUploadingAttachment = false);
+      }
+      return;
+    }
+
+    try {
+      await ref
+          .read(chatControllerProvider)
+          .sendMessage(
+            roomId: widget.roomId,
+            text: text,
+            replyToId: replyingSnapshot?.id,
+            replyToText: replyingSnapshot?.text,
+            replyToSenderName: replyingSnapshot == null
+                ? null
+                : (replyingSnapshot.senderId == user.id
+                      ? AppLocalizations.of(context)!.you
+                      : widget.otherParticipantName),
+          );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -155,14 +493,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         : const AsyncValue.data(null);
     final otherProfile = otherProfileAsync.value;
     final resolvedParticipantName = currentRoom.isGroup
-        ? (currentRoom.groupName ?? 'Group Chat')
+        ? (currentRoom.groupName ?? t.chatGroupChat)
         : (widget.otherParticipantName.isNotEmpty
-            ? widget.otherParticipantName
-            : (otherProfile?.displayName.isNotEmpty == true
-                ? otherProfile!.displayName
-                : otherProfile?.username ?? t.chat));
+              ? widget.otherParticipantName
+              : (otherProfile?.displayName.isNotEmpty == true
+                    ? otherProfile!.displayName
+                    : otherProfile?.username ?? t.chat));
 
-    final isOtherTyping = currentRoom.typingUserIds.any((id) => id != currentUser?.id);
+    final isOtherTyping = currentRoom.typingUserIds.any(
+      (id) => id != currentUser?.id,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -184,24 +524,29 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               )
             : InkWell(
                 onTap: () {
-                  if (currentRoom.isGroup) {
-                    GroupInfoSheet.show(context, currentRoom);
-                  } else if (widget.otherParticipantId != null) {
-                    context.push(
-                      RouteNames.userProfilePath(widget.otherParticipantId!),
-                    );
-                  }
+                  context.push(
+                    RouteNames.chatDetail,
+                    extra: {
+                      'roomId': widget.roomId,
+                      'otherParticipantName': resolvedParticipantName,
+                      'otherParticipantId': widget.otherParticipantId,
+                    },
+                  );
                 },
                 child: Row(
                   children: [
                     if (currentRoom.isGroup)
                       CircleAvatar(
                         radius: 16,
-                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
                         child: Icon(
                           CupertinoIcons.group_solid,
                           size: 16,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
                         ),
                       )
                     else
@@ -223,7 +568,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           ),
                           if (isOtherTyping)
                             Text(
-                              'typing...',
+                              t.chatTyping,
                               style: AppTypography.caption2.copyWith(
                                 color: Theme.of(context).colorScheme.primary,
                                 fontStyle: FontStyle.italic,
@@ -231,9 +576,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             )
                           else if (currentRoom.isGroup)
                             Text(
-                              '${currentRoom.participantIds.length} members',
+                              t.chatMembersCount(currentRoom.participantIds.length),
                               style: AppTypography.caption2.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -247,128 +594,304 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             IconButton(
               icon: const Icon(CupertinoIcons.delete),
               onPressed: () => _deleteSelected(ref),
+            )
+          else ...[
+            IconButton(
+              icon: Icon(
+                _isSearching ? CupertinoIcons.xmark : CupertinoIcons.search,
+              ),
+              tooltip: t.chatSearchInChat,
+              onPressed: () {
+                setState(() {
+                  _isSearching = !_isSearching;
+                  if (!_isSearching) _searchController.clear();
+                });
+              },
             ),
+            if (!currentRoom.isGroup && widget.otherParticipantId != null) ...[
+              IconButton(
+                icon: const Icon(CupertinoIcons.phone_fill),
+                tooltip: t.chatAudioCall,
+                onPressed: () => _startCall(isVideo: false),
+              ),
+              IconButton(
+                icon: const Icon(CupertinoIcons.videocam_fill),
+                tooltip: t.chatVideoCall,
+                onPressed: () => _startCall(isVideo: true),
+              ),
+            ],
+            IconButton(
+              icon: const Icon(CupertinoIcons.ellipsis_vertical),
+              tooltip: t.chatDetails,
+              onPressed: () {
+                context.push(
+                  RouteNames.chatDetail,
+                  extra: {
+                    'roomId': widget.roomId,
+                    'otherParticipantName': resolvedParticipantName,
+                    'otherParticipantId': widget.otherParticipantId,
+                  },
+                );
+              },
+            ),
+          ],
         ],
       ),
       body: Center(
         child: AdaptiveContentWidth(
-          child: Column(
+          child: Stack(
             children: [
-              if (currentRoom.pinnedMessageText != null &&
-                  currentRoom.pinnedMessageText!.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: 8,
-                  ),
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  child: Row(
-                    children: [
-                      Icon(
-                        CupertinoIcons.pin_fill,
-                        size: 16,
-                        color: Theme.of(context).colorScheme.primary,
+              // 1. Message list + Search bar + Pinned bar
+              Column(
+                children: [
+                  if (_isSearching)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pinned Message',
-                              style: AppTypography.caption2.copyWith(
-                                fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      child: TextField(
+                        controller: _searchController,
+                        autofocus: true,
+                        decoration: InputDecoration(
+                          hintText: t.chatSearchConversationHint,
+                          prefixIcon: const Icon(CupertinoIcons.search, size: 20),
+                          suffixIcon: IconButton(
+                            icon: const Icon(
+                              CupertinoIcons.clear_circled,
+                              size: 18,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        onChanged: (val) => setState(() {}),
+                      ),
+                    ),
+                  Builder(
+                    builder: (context) {
+                      final pinnedIds = currentRoom.pinnedMessageIds.isNotEmpty
+                          ? currentRoom.pinnedMessageIds
+                          : (currentRoom.pinnedMessageId != null
+                              ? [currentRoom.pinnedMessageId!]
+                              : <String>[]);
+
+                      if (pinnedIds.isEmpty) return const SizedBox.shrink();
+
+                      final activePinnedIndex = _currentPinnedIndex.clamp(
+                        0,
+                        pinnedIds.length - 1,
+                      );
+                      final activePinnedId = pinnedIds[activePinnedIndex];
+                      final activeMessage = messagesAsync.value?.firstWhere(
+                        (m) => m.id == activePinnedId,
+                        orElse: () => ChatMessage(
+                          id: activePinnedId,
+                          senderId: '',
+                          text: currentRoom.pinnedMessageText ?? t.chatPinnedMessage,
+                          timestamp: DateTime.now(),
+                        ),
+                      );
+
+                      return InkWell(
+                        onTap: () {
+                          _scrollToMessage(activePinnedId);
+                          setState(() {
+                            _currentPinnedIndex =
+                                (_currentPinnedIndex + 1) % pinnedIds.length;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: 8,
+                          ),
+                          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.pin_fill,
+                                size: 16,
                                 color: Theme.of(context).colorScheme.primary,
                               ),
-                            ),
-                            Text(
-                              currentRoom.pinnedMessageText!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption1,
-                            ),
-                          ],
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      pinnedIds.length > 1
+                                          ? '${t.chatPinnedMessage} (${activePinnedIndex + 1}/${pinnedIds.length})'
+                                          : t.chatPinnedMessage,
+                                      style: AppTypography.caption2.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                    ),
+                                    Text(
+                                      activeMessage?.text.isNotEmpty == true
+                                          ? activeMessage!.text
+                                          : (currentRoom.pinnedMessageText ??
+                                              t.chatPinnedMessage),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.caption1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(CupertinoIcons.xmark, size: 16),
+                                tooltip: t.chatUnpin,
+                                onPressed: () => ref
+                                    .read(chatControllerProvider)
+                                    .unpinMessageById(
+                                      roomId: widget.roomId,
+                                      messageId: activePinnedId,
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.xmark, size: 16),
-                        onPressed: () => ref
-                            .read(chatControllerProvider)
-                            .unpinMessage(roomId: widget.roomId),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                ),
-              Expanded(
-                child: messagesAsync.when(
-                  data: (messages) {
-                    if (messages.isEmpty) {
-                      return Center(child: Text(t.chatStartConversation));
-                    }
+                  Expanded(
+                    child: messagesAsync.when(
+                      data: (messages) {
+                        final query = _searchController.text.trim().toLowerCase();
+                        final filteredMessages = query.isEmpty
+                            ? messages
+                            : messages
+                                .where(
+                                  (m) => m.text.toLowerCase().contains(query),
+                                )
+                                .toList();
 
-                    _scheduleTargetReveal(messages);
-                    final grouped = _groupMessages(messages);
-
-                    return ListView.builder(
-                      controller: _scrollController,
-                      reverse: true,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-                          MediaQuery.sizeOf(context).width,
-                        ),
-                        vertical: AppSpacing.md,
-                      ),
-                      itemCount: grouped.length,
-                      itemBuilder: (context, index) {
-                        final item = grouped[index];
-                        if (item is String) {
-                          return _DateSection(label: item);
+                        if (filteredMessages.isEmpty) {
+                          return Center(
+                            child: Text(
+                              query.isEmpty
+                                  ? t.chatStartConversation
+                                  : 'No matching messages found',
+                            ),
+                          );
                         }
-                        final message = item as ChatMessage;
-                        final isMe = message.senderId == currentUser?.id;
-                        final showAvatar =
-                            !isMe && _shouldShowAvatar(messages, message);
-                        return _ChatBubble(
-                          key: _keyForMessage(message.id),
-                          message: message,
-                          isMe: isMe,
-                          roomId: widget.roomId,
-                          showAvatar: showAvatar,
-                          isHighlighted:
-                              message.id == widget.targetMessageId ||
-                              message.id == _highlightedMessageId,
-                          isSelected: selectedIds.contains(message.id),
-                          selectionMode: isSelectionMode,
-                          avatarUrl: isMe
-                              ? currentUser?.avatarUrl
-                              : otherProfileAsync.value?.avatarUrl,
-                          onReply: () {
-                            setState(() => _replyingTo = message);
+
+                        _scheduleTargetReveal(filteredMessages);
+                        final grouped = _groupMessages(filteredMessages);
+
+                        final bottomPadding = isSelectionMode
+                            ? AppSpacing.md
+                            : (90.0 + (_pendingMedia.isNotEmpty ? 80.0 : 0.0));
+
+                        return ListView.builder(
+                          controller: _scrollController,
+                          reverse: true,
+                          padding: EdgeInsets.only(
+                            left: SleraBreakpoints.contentSidePaddingForWidth(
+                              MediaQuery.sizeOf(context).width,
+                            ),
+                            right: SleraBreakpoints.contentSidePaddingForWidth(
+                              MediaQuery.sizeOf(context).width,
+                            ),
+                            top: AppSpacing.md,
+                            bottom: bottomPadding,
+                          ),
+                          itemCount: grouped.length,
+                          itemBuilder: (context, index) {
+                            final item = grouped[index];
+                            if (item is String) {
+                              return _DateSection(label: item);
+                            }
+                            final message = item as ChatMessage;
+                            final isMe = message.senderId == currentUser?.id;
+                            final showAvatar =
+                                !isMe &&
+                                _shouldShowAvatar(filteredMessages, message);
+                            return _ChatBubble(
+                              key: _keyForMessage(message.id),
+                              message: message,
+                              isMe: isMe,
+                              roomId: widget.roomId,
+                              showAvatar: showAvatar,
+                              isHighlighted:
+                                  message.id == widget.targetMessageId ||
+                                  message.id == _highlightedMessageId,
+                              isSelected: selectedIds.contains(message.id),
+                              selectionMode: isSelectionMode,
+                              avatarUrl: isMe
+                                  ? currentUser?.avatarUrl
+                                  : otherProfileAsync.value?.avatarUrl,
+                              onReply: () {
+                                setState(() {
+                                  _replyingTo = message;
+                                  _editingMessage = null;
+                                });
+                              },
+                              onEdit: () => _startEditingMessage(message),
+                              onReplyTap: (replyId) => _scrollToMessage(replyId),
+                            );
                           },
-                          onReplyTap: (replyId) => _scrollToMessage(replyId),
                         );
                       },
-                    );
-                  },
-                  loading: () => const Center(child: AppleLoadingIndicator()),
-                  error: (e, _) => Center(child: Text(e.toString())),
-                ),
-              ),
-              if (!isSelectionMode) ...[
-                if (_replyingTo != null)
-                  ReplyingPreview(
-                    replyingTo: _replyingTo!,
-                    onCancel: () => setState(() => _replyingTo = null),
-                    otherParticipantName: resolvedParticipantName,
-                    currentUserId: currentUser?.id,
+                      loading: () => const Center(child: AppleLoadingIndicator()),
+                      error: (e, _) => Center(child: Text(e.toString())),
+                    ),
                   ),
-                _MessageInput(
-                  controller: _messageController,
-                  onSend: _sendMessage,
-                  onAttach: _showAttachmentSheet,
-                  isUploading: _isUploadingAttachment,
+                ],
+              ),
+
+              // 2. Floating Action / Input Bar placed in front of chats
+              if (!isSelectionMode)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_editingMessage != null)
+                          _EditingPreview(
+                            editingMessage: _editingMessage!,
+                            onCancel: _cancelEditing,
+                          )
+                        else if (_replyingTo != null)
+                          ReplyingPreview(
+                            replyingTo: _replyingTo!,
+                            onCancel: () => setState(() => _replyingTo = null),
+                            otherParticipantName: resolvedParticipantName,
+                            currentUserId: currentUser?.id,
+                          ),
+                        _MessageInput(
+                          controller: _messageController,
+                          onSend: _sendMessage,
+                          onAttach: _openMediaPicker,
+                          pendingMedia: _pendingMedia,
+                          onEditMedia: _editPendingAttachment,
+                          onRemoveMedia: _removePendingAttachment,
+                          isRecordingVoice: _isRecordingVoice,
+                          onStartVoiceNote: () =>
+                              setState(() => _isRecordingVoice = true),
+                          onRecordingComplete: (result) => _sendVoiceNote(result),
+                          onCancelVoiceNote: () =>
+                              setState(() => _isRecordingVoice = false),
+                          isUploading: _isUploadingAttachment,
+                          isEditing: _editingMessage != null,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
             ],
           ),
         ),
@@ -507,52 +1030,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     return DateFormat.yMMMMd().format(date);
   }
 
-  void _showAttachmentSheet() {
+  void _showRecipePicker() {
     final t = AppLocalizations.of(context)!;
     AppBottomSheet.show<void>(
       context: context,
-      title: t.chatAttach,
-      scrollable: false,
-      child: Builder(
-        builder: (menuContext) => Column(
-          children: [
-            _ChatSheetAction(
-              icon: CupertinoIcons.photo,
-              title: t.chatAttachPhoto,
-              onTap: () {
-                Navigator.pop(menuContext);
-                _pickAndSendImage(ImageSource.gallery);
-              },
-            ),
-            _ChatSheetAction(
-              icon: CupertinoIcons.camera,
-              title: t.addPhoto,
-              onTap: () {
-                Navigator.pop(menuContext);
-                _pickAndSendImage(ImageSource.camera);
-              },
-            ),
-            _ChatSheetAction(
-              icon: CupertinoIcons.book,
-              title: t.chatAttachRecipe,
-              onTap: () {
-                Navigator.pop(menuContext);
-                _showRecipePicker();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRecipePicker() {
-    AppBottomSheet.show<void>(
-      context: context,
-      title: AppLocalizations.of(context)!.chatChooseRecipeToSend,
+      title: t.chatChooseRecipeToSend,
       useNavbarPadding: true,
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
+        height: MediaQuery.of(context).size.height * 0.65,
         child: Consumer(
           builder: (context, ref, child) {
             final user = ref.watch(authStateProvider).value;
@@ -561,31 +1046,47 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             final recipesAsync = ref.watch(userRecipesProvider(user.id));
 
             return recipesAsync.when(
-              data: (recipes) => ListView.builder(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                itemCount: recipes.length,
-                itemBuilder: (context, index) {
-                  final recipe = recipes[index];
-                  return ListTile(
-                    leading: RecipeImage(
-                      url: recipe.mainImageUrl,
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                      width: 40,
-                      height: 40,
+              data: (recipes) {
+                if (recipes.isEmpty) {
+                  return Center(
+                    child: Text(
+                      t.noRecipesFound,
                     ),
-                    title: Text(recipe.title, style: AppTypography.labelMedium),
-                    onTap: () {
-                      Navigator.pop(context);
-                      ref
-                          .read(chatControllerProvider)
-                          .sendRecipe(roomId: widget.roomId, recipe: recipe);
-                    },
                   );
-                },
-              ),
-              loading: () => const Center(child: AppleLoadingIndicator()),
+                }
+                return ListView.builder(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  itemCount: recipes.length,
+                  itemBuilder: (context, index) {
+                    final recipe = recipes[index];
+                    return ListTile(
+                      leading: RecipeImage(
+                        url: recipe.mainImageUrl,
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        width: 44,
+                        height: 44,
+                      ),
+                      title: Text(
+                        recipe.title,
+                        style: AppTypography.labelMedium,
+                      ),
+                      subtitle: Text(
+                        '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
+                        style: AppTypography.caption1,
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        ref
+                            .read(chatControllerProvider)
+                            .sendRecipe(roomId: widget.roomId, recipe: recipe);
+                      },
+                    );
+                  },
+                );
+              },
+              loading: () => const Center(child: CupertinoActivityIndicator()),
               error: (e, _) => Center(child: Text(e.toString())),
             );
           },
@@ -594,85 +1095,243 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     );
   }
 
-  Future<void> _pickAndSendImage(ImageSource source) async {
+  void _showShoppingListPicker() {
     final t = AppLocalizations.of(context)!;
+    AppBottomSheet.show<void>(
+      context: context,
+      title: t.chatSharedShoppingList,
+      useNavbarPadding: true,
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.65,
+        child: Consumer(
+          builder: (context, ref, child) {
+            final itemsAsync = ref.watch(shoppingListProvider);
+
+            return itemsAsync.when(
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: Text(t.chatEmptyShoppingList),
+                  );
+                }
+                return Column(
+                  children: [
+                    if (items.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.teal,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                              ),
+                            ),
+                            icon: const Icon(
+                              CupertinoIcons.cart_badge_plus,
+                              size: 16,
+                            ),
+                            label: Text(
+                              t.chatShoppingShareAll(items.length),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              final allFormatted = items.map((i) {
+                                final qty = i.quantityUnit.isNotEmpty
+                                    ? '${i.quantity} ${i.quantityUnit}'
+                                    : i.quantity.toString();
+                                return '$qty - ${i.name}';
+                              }).toList();
+
+                              ref
+                                  .read(chatControllerProvider)
+                                  .shareShoppingList(
+                                    roomId: widget.roomId,
+                                    title: 'Shopping List',
+                                    items: allFormatted,
+                                  );
+                            },
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        itemCount: items.length,
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          final qtyStr = item.quantityUnit.isNotEmpty
+                              ? '${item.quantity} ${item.quantityUnit}'
+                              : item.quantity.toString();
+                          return ListTile(
+                            leading: const CircleAvatar(
+                              radius: 18,
+                              backgroundColor: Color(0x1A34C759),
+                              child: Icon(
+                                CupertinoIcons.cart_fill,
+                                color: Colors.green,
+                                size: 18,
+                              ),
+                            ),
+                            title: Text(item.name, style: AppTypography.labelMedium),
+                            subtitle: Text(qtyStr, style: AppTypography.caption1),
+                            trailing: const Icon(
+                              CupertinoIcons.arrow_up_right,
+                              size: 16,
+                            ),
+                            onTap: () {
+                              Navigator.pop(context);
+                              ref
+                                  .read(chatControllerProvider)
+                                  .shareShoppingList(
+                                    roomId: widget.roomId,
+                                    title: item.name,
+                                    items: ['$qtyStr - ${item.name}'],
+                                  );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+              loading: () => const Center(child: CupertinoActivityIndicator()),
+              error: (e, _) => Center(child: Text(e.toString())),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendVoiceNote(VoiceRecordingResult result) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 85,
-      maxWidth: 1600,
+    final optId = 'temp_vn_${DateTime.now().millisecondsSinceEpoch}';
+    final optimisticMsg = ChatMessage(
+      id: optId,
+      senderId: user.id,
+      text: 'Voice message',
+      timestamp: DateTime.now(),
+      isSending: true,
+      type: 'voice',
+      audioUrl: result.path,
+      audioDurationSeconds: result.durationSeconds,
+      voiceAmplitudes: result.waveform,
+      isViewOnce: result.isViewOnce,
+      ephemeralSeconds: result.ephemeralSeconds,
     );
-    if (picked == null) return;
+    ref
+        .read(optimisticMessagesProvider(widget.roomId).notifier)
+        .update((list) => [optimisticMsg, ...list]);
 
-    setState(() => _isUploadingAttachment = true);
+    setState(() {
+      _isRecordingVoice = false;
+      _isUploadingAttachment = true;
+    });
+
     try {
       final url = await ref
           .read(storageServiceProvider)
-          .uploadChatImage(
+          .uploadChatAudio(
             userId: user.id,
             roomId: widget.roomId,
-            filePath: picked.path,
+            bytes: result.bytes,
           );
+
       await ref
           .read(chatControllerProvider)
           .sendMessage(
             roomId: widget.roomId,
-            text: t.chatPhotoMessage,
-            type: 'image',
-            imageUrl: url,
+            text: 'Voice message',
+            type: 'voice',
+            audioUrl: url,
+            audioDurationSeconds: result.durationSeconds,
+            voiceAmplitudes: result.waveform,
+            isViewOnce: result.isViewOnce,
+            ephemeralSeconds: result.ephemeralSeconds,
           );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.chatImageSendFailed)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to send voice note')),
+      );
     } finally {
+      ref
+          .read(optimisticMessagesProvider(widget.roomId).notifier)
+          .update((list) => list.where((m) => m.id != optId).toList());
       if (mounted) setState(() => _isUploadingAttachment = false);
     }
   }
 }
 
-class _ChatSheetAction extends StatelessWidget {
-  const _ChatSheetAction({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.isDestructive = false,
-  });
+Future<void> _openImageEditorForMessage(
+  BuildContext context,
+  WidgetRef ref,
+  String roomId,
+  ChatMessage message,
+) async {
+  final imageUrl = message.imageUrl;
+  if (imageUrl == null || imageUrl.isEmpty) return;
 
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final bool isDestructive;
+  try {
+    final tempDir = await getTemporaryDirectory();
+    final tempPath =
+        '${tempDir.path}/edit_source_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final request = await HttpClient().getUrl(Uri.parse(imageUrl));
+    final response = await request.close();
+    final bytes = await consolidateHttpClientResponseBytes(response);
+    final file = File(tempPath);
+    await file.writeAsBytes(bytes);
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = isDestructive
-        ? theme.colorScheme.error
-        : theme.colorScheme.primary;
+    if (!context.mounted) return;
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+    final result = await Navigator.of(context).push<EditedImageResult>(
+      MaterialPageRoute(
+        builder: (_) => ChatImageEditorPage(imageFile: file, isSentImage: true),
       ),
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: color.withValues(alpha: 0.1),
-        child: Icon(icon, color: color, size: 18),
-      ),
-      title: Text(
-        title,
-        style: AppTypography.labelMedium.copyWith(
-          color: isDestructive ? color : theme.colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      onTap: onTap,
     );
+
+    if (result != null && context.mounted) {
+      final user = ref.read(authStateProvider).value;
+      if (user == null) return;
+      final url = await ref
+          .read(storageServiceProvider)
+          .uploadChatImage(
+            userId: user.id,
+            roomId: roomId,
+            filePath: result.filePath,
+          );
+      await ref
+          .read(chatControllerProvider)
+          .sendMessage(
+            roomId: roomId,
+            text: 'Edited Photo',
+            type: 'image',
+            imageUrl: url,
+            isViewOnce: result.isViewOnce,
+            ephemeralSeconds: result.ephemeralSeconds,
+          );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to load image for editing: $e')),
+      );
+    }
   }
 }
 
@@ -718,6 +1377,7 @@ class _ChatBubble extends ConsumerStatefulWidget {
     this.selectionMode = false,
     this.avatarUrl,
     this.onReply,
+    this.onEdit,
     this.onReplyTap,
     super.key,
   });
@@ -730,6 +1390,7 @@ class _ChatBubble extends ConsumerStatefulWidget {
   final bool selectionMode;
   final String? avatarUrl;
   final VoidCallback? onReply;
+  final VoidCallback? onEdit;
   final void Function(String)? onReplyTap;
 
   @override
@@ -739,6 +1400,7 @@ class _ChatBubble extends ConsumerStatefulWidget {
 class _ChatBubbleState extends ConsumerState<_ChatBubble>
     with SingleTickerProviderStateMixin {
   late AnimationController _highlightController;
+  double _dragOffset = 0.0;
 
   @override
   void initState() {
@@ -785,7 +1447,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.6,
+              ),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
@@ -812,147 +1476,259 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: InkWell(
-        onTap: widget.selectionMode ? () => _toggleSelection(ref) : null,
-        child: Row(
-          mainAxisAlignment: widget.isMe
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.end,
+      child: GestureDetector(
+        onHorizontalDragUpdate: (details) {
+          if (widget.selectionMode) return;
+          final dx = details.primaryDelta ?? 0;
+          if (widget.isMe ? dx < 0 : dx > 0) {
+            setState(() {
+              _dragOffset = (_dragOffset + dx.abs()).clamp(0.0, 50.0);
+            });
+          }
+        },
+        onHorizontalDragEnd: (details) {
+          if (_dragOffset >= 35 && widget.onReply != null) {
+            HapticFeedback.lightImpact();
+            widget.onReply!();
+          }
+          setState(() => _dragOffset = 0.0);
+        },
+        child: Stack(
+          alignment: widget.isMe ? Alignment.centerRight : Alignment.centerLeft,
           children: [
-            if (widget.selectionMode) ...[
-              Checkbox(
-                value: widget.isSelected,
-                onChanged: (v) => _toggleSelection(ref),
-              ),
-              const SizedBox(width: 4),
-            ],
-            if (!widget.isMe) ...[
-              SizedBox(
-                width: 32,
-                child: widget.showAvatar
-                    ? UserAvatar(
-                        url: widget.avatarUrl,
-                        radius: 16,
-                        onTap: () {
-                          context.push(
-                            RouteNames.userProfilePath(widget.message.senderId),
-                          );
-                        },
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: chatBubbleMaxWidthForWidth(
-                    MediaQuery.sizeOf(context).width,
+            // Slide-in Reply Indicator Icon
+            if (_dragOffset > 10)
+              Positioned(
+                left: widget.isMe ? null : 8,
+                right: widget.isMe ? 8 : null,
+                child: Opacity(
+                  opacity: (_dragOffset / 35.0).clamp(0.0, 1.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      CupertinoIcons.reply,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ),
-                child: GestureDetector(
-                  onLongPress: widget.selectionMode
-                      ? null
-                      : () => _showMessageActions(context, ref),
-                  child: AnimatedBuilder(
-                    animation: _highlightController,
-                    builder: (context, child) {
-                      return Container(
-                        padding: isRecipe
-                            ? EdgeInsets.zero
-                            : const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                        decoration: BoxDecoration(
-                          color: widget.isSelected
-                              ? theme.colorScheme.primary.withValues(alpha: 0.1)
-                              : (isRecipe
-                                    ? Colors.transparent
-                                    : (widget.isMe
-                                          ? (isDark
-                                                ? theme
-                                                      .colorScheme
-                                                      .primaryContainer
-                                                      .withValues(alpha: 0.8)
-                                                : theme
-                                                      .colorScheme
-                                                      .primaryContainer)
-                                          : (isDark
-                                                ? theme
-                                                      .colorScheme
-                                                      .surfaceContainerHighest
-                                                      .withValues(alpha: 0.8)
-                                                : theme
-                                                      .colorScheme
-                                                      .surfaceContainerHighest))),
-                          borderRadius: isRecipe
-                              ? BorderRadius.circular(AppRadius.md)
-                              : BorderRadius.only(
-                                  topLeft: const Radius.circular(16),
-                                  topRight: const Radius.circular(16),
-                                  bottomLeft: widget.isMe
-                                      ? const Radius.circular(16)
-                                      : const Radius.circular(4),
-                                  bottomRight: widget.isMe
-                                      ? const Radius.circular(4)
-                                      : const Radius.circular(16),
-                                ),
-                          border: Border.all(
-                            color: widget.isSelected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.primary.withValues(
-                                    alpha: 0.6 * _highlightController.value,
-                                  ),
-                            width: widget.isSelected ? 1.5 : (isRecipe ? 0 : 2),
+              ),
+
+            // Translating Chat Bubble
+            Transform.translate(
+              offset: Offset(widget.isMe ? -_dragOffset : _dragOffset, 0),
+              child: InkWell(
+                onTap: widget.selectionMode
+                    ? () => _toggleSelection(ref)
+                    : null,
+                child: Row(
+                  mainAxisAlignment: widget.isMe
+                      ? MainAxisAlignment.end
+                      : MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (widget.selectionMode) ...[
+                      Checkbox(
+                        value: widget.isSelected,
+                        onChanged: (v) => _toggleSelection(ref),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    if (!widget.isMe) ...[
+                      SizedBox(
+                        width: 32,
+                        child: widget.showAvatar
+                            ? UserAvatar(
+                                url: widget.avatarUrl,
+                                radius: 16,
+                                onTap: () {
+                                  context.push(
+                                    RouteNames.userProfilePath(
+                                      widget.message.senderId,
+                                    ),
+                                  );
+                                },
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: chatBubbleMaxWidthForWidth(
+                            MediaQuery.sizeOf(context).width,
                           ),
                         ),
-                        child: child,
-                      );
-                    },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.message.replyToId != null) ...[
-                          QuoteBlock(
-                            replyToSenderName: widget.message.replyToSenderName,
-                            replyToText: widget.message.replyToText,
-                            onTap: () {
-                              if (widget.onReplyTap != null &&
-                                  widget.message.replyToId != null) {
-                                widget.onReplyTap!(widget.message.replyToId!);
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 4),
-                        ],
-                        isRecipe
-                            ? _MessageBody(message: widget.message)
-                            : (isLongMessage || widget.message.replyToId != null
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _MessageBody(message: widget.message),
-                                        const SizedBox(height: 3),
-                                        Align(
-                                          alignment: Alignment.centerRight,
-                                          child: _MessageMeta(
-                                            time: _formatTime(
-                                              widget.message.timestamp,
-                                            ),
-                                            isMe: widget.isMe,
-                                            isRead: widget.message.isRead,
-                                            isSending: isSending,
-                                            isEdited: widget.message.isEdited,
-                                          ),
+                        child: GestureDetector(
+                          onLongPress: widget.selectionMode
+                              ? null
+                              : () => _showMessageActions(context, ref),
+                          child: AnimatedBuilder(
+                            animation: _highlightController,
+                            builder: (context, child) {
+                              return Container(
+                                padding: isRecipe
+                                    ? EdgeInsets.zero
+                                    : const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: widget.isSelected
+                                      ? theme.colorScheme.primary.withValues(
+                                          alpha: 0.1,
+                                        )
+                                      : (isRecipe
+                                            ? Colors.transparent
+                                            : (widget.isMe
+                                                  ? (isDark
+                                                        ? theme
+                                                              .colorScheme
+                                                              .primaryContainer
+                                                              .withValues(
+                                                                alpha: 0.8,
+                                                              )
+                                                        : theme
+                                                              .colorScheme
+                                                              .primaryContainer)
+                                                  : (isDark
+                                                        ? theme
+                                                              .colorScheme
+                                                              .surfaceContainerHighest
+                                                              .withValues(
+                                                                alpha: 0.8,
+                                                              )
+                                                        : theme
+                                                              .colorScheme
+                                                              .surfaceContainerHighest))),
+                                  borderRadius: isRecipe
+                                      ? BorderRadius.circular(AppRadius.md)
+                                      : BorderRadius.only(
+                                          topLeft: const Radius.circular(16),
+                                          topRight: const Radius.circular(16),
+                                          bottomLeft: widget.isMe
+                                              ? const Radius.circular(16)
+                                              : const Radius.circular(4),
+                                          bottomRight: widget.isMe
+                                              ? const Radius.circular(4)
+                                              : const Radius.circular(16),
                                         ),
-                                      ],
-                                    )
-                                  : Row(
+                                  border: Border.all(
+                                    color: widget.isSelected
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.primary.withValues(
+                                            alpha:
+                                                0.6 *
+                                                _highlightController.value,
+                                          ),
+                                    width: widget.isSelected
+                                        ? 1.5
+                                        : (isRecipe ? 0 : 2),
+                                  ),
+                                ),
+                                child: child,
+                              );
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (widget.message.replyToId != null) ...[
+                                  QuoteBlock(
+                                    replyToSenderName:
+                                        widget.message.replyToSenderName,
+                                    replyToText: widget.message.replyToText,
+                                    onTap: () {
+                                      if (widget.onReplyTap != null &&
+                                          widget.message.replyToId != null) {
+                                        widget.onReplyTap!(
+                                          widget.message.replyToId!,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
+                                Builder(
+                                  builder: (context) {
+                                    final currentUserId = ref
+                                        .watch(authStateProvider)
+                                        .value
+                                        ?.id;
+                                    final isStarred =
+                                        currentUserId != null &&
+                                        widget.message.starredByUserIds
+                                            .contains(currentUserId);
+
+                                    if (isRecipe ||
+                                        widget.message.type == 'poll' ||
+                                        widget.message.type ==
+                                            'cooking_session' ||
+                                        widget.message.type == 'location' ||
+                                        widget.message.type == 'pantry_item' ||
+                                        widget.message.type ==
+                                            'shopping_list' ||
+                                        widget.message.type == 'video_post' ||
+                                        widget.message.type == 'history_item') {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _MessageBody(
+                                            message: widget.message,
+                                            roomId: widget.roomId,
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: _MessageMeta(
+                                              time: _formatTime(
+                                                widget.message.timestamp,
+                                              ),
+                                              isMe: widget.isMe,
+                                              isRead: widget.message.isRead,
+                                              isSending: isSending,
+                                              isEdited: widget.message.isEdited,
+                                              isStarred: isStarred,
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    }
+
+                                    if (isLongMessage ||
+                                        widget.message.replyToId != null) {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _MessageBody(
+                                            message: widget.message,
+                                            roomId: widget.roomId,
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: _MessageMeta(
+                                              time: _formatTime(
+                                                widget.message.timestamp,
+                                              ),
+                                              isMe: widget.isMe,
+                                              isRead: widget.message.isRead,
+                                              isSending: isSending,
+                                              isEdited: widget.message.isEdited,
+                                              isStarred: isStarred,
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    }
+
+                                    return Row(
                                       mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment:
                                           CrossAxisAlignment.end,
@@ -960,6 +1736,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                         Flexible(
                                           child: _MessageBody(
                                             message: widget.message,
+                                            roomId: widget.roomId,
                                           ),
                                         ),
                                         const SizedBox(width: 8),
@@ -971,17 +1748,24 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                           isRead: widget.message.isRead,
                                           isSending: isSending,
                                           isEdited: widget.message.isEdited,
+                                          isStarred: isStarred,
                                         ),
                                       ],
-                                    )),
-                        _buildReactionsBar(context, ref),
-                      ],
+                                    );
+                                  },
+                                ),
+                                _buildReactionsBar(context, ref),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (widget.isMe) const SizedBox(width: AppSpacing.xs),
+                  ],
                 ),
               ),
             ),
-            if (widget.isMe) const SizedBox(width: AppSpacing.xs),
           ],
         ),
       ),
@@ -1003,15 +1787,18 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
           final emoji = entry.key;
           final userIds = entry.value;
           if (userIds.isEmpty) return const SizedBox.shrink();
-          final hasReacted = currentUserId != null && userIds.contains(currentUserId);
+          final hasReacted =
+              currentUserId != null && userIds.contains(currentUserId);
 
           return GestureDetector(
             onTap: () {
-              ref.read(chatControllerProvider).toggleReaction(
-                roomId: widget.roomId,
-                messageId: widget.message.id,
-                emoji: emoji,
-              );
+              ref
+                  .read(chatControllerProvider)
+                  .toggleReaction(
+                    roomId: widget.roomId,
+                    messageId: widget.message.id,
+                    emoji: emoji,
+                  );
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1067,146 +1854,114 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   }
 
   void _showMessageActions(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final isPinned = widget.message.isPinned;
+    final currentUserId = ref.read(authStateProvider).value?.id;
+    final isStarred =
+        currentUserId != null &&
+        widget.message.starredByUserIds.contains(currentUserId);
 
-    AppBottomSheet.show<void>(
-      context: context,
-      title: t.menu,
-      scrollable: false,
-      child: Builder(
-        builder: (menuContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Emoji Quick Reaction Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: ['👍', '❤️', '😂', '😮', '😢', '🔥'].map((emoji) {
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () {
-                      Navigator.pop(menuContext);
-                      ref.read(chatControllerProvider).toggleReaction(
-                            roomId: widget.roomId,
-                            messageId: widget.message.id,
-                            emoji: emoji,
-                          );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(emoji, style: const TextStyle(fontSize: 24)),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const Divider(height: 1),
-            const SizedBox(height: AppSpacing.xs),
-
-            _ChatSheetAction(
-              icon: CupertinoIcons.reply,
-              title: t.reply,
-              onTap: () {
-                Navigator.pop(menuContext);
-                if (widget.onReply != null) {
-                  widget.onReply!();
-                }
-              },
-            ),
-            if (widget.isMe && widget.message.type == 'text')
-              _ChatSheetAction(
-                icon: CupertinoIcons.pencil,
-                title: 'Edit Message',
-                onTap: () {
-                  Navigator.pop(menuContext);
-                  _showEditDialog(context, ref);
-                },
-              ),
-            _ChatSheetAction(
-              icon: isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
-              title: isPinned ? 'Unpin Message' : 'Pin Message',
-              onTap: () {
-                Navigator.pop(menuContext);
-                if (isPinned) {
-                  ref.read(chatControllerProvider).unpinMessage(roomId: widget.roomId);
-                } else {
-                  ref.read(chatControllerProvider).pinMessage(
-                        roomId: widget.roomId,
-                        messageId: widget.message.id,
-                        text: widget.message.text,
-                      );
-                }
-              },
-            ),
-            _ChatSheetAction(
-              icon: CupertinoIcons.doc_on_doc,
-              title: t.chatCopyMessage,
-              onTap: () async {
-                Navigator.pop(menuContext);
-                await Clipboard.setData(
-                  ClipboardData(text: widget.message.text),
-                );
-                messenger.showSnackBar(
-                  SnackBar(content: Text(t.chatMessageCopied)),
-                );
-              },
-            ),
-            _ChatSheetAction(
-              icon: CupertinoIcons.checkmark_circle,
-              title: t.chatSelect,
-              onTap: () {
-                Navigator.pop(menuContext);
-                _toggleSelection(ref);
-              },
-            ),
-            if (widget.isMe) ...[
-              const Divider(height: AppSpacing.md, indent: 56),
-              _ChatSheetAction(
-                icon: CupertinoIcons.trash,
-                title: t.chatDeleteForEveryone,
-                isDestructive: true,
-                onTap: () async {
-                  Navigator.pop(menuContext);
-                  await ref
-                      .read(chatControllerProvider)
-                      .deleteMessage(
-                        roomId: widget.roomId,
-                        message: widget.message,
-                      );
-                },
-              ),
-            ],
-          ],
-        ),
-      ),
+    _ElevatedMessageActionModal.show(
+      context,
+      message: widget.message,
+      roomId: widget.roomId,
+      isMe: widget.isMe,
+      onReply: () {
+        if (widget.onReply != null) widget.onReply!();
+      },
+      onEdit: (widget.isMe && widget.message.type == 'text')
+          ? () {
+              if (widget.onEdit != null) {
+                widget.onEdit!();
+              } else {
+                _showEditDialog(context, ref);
+              }
+            }
+          : null,
+      onEditImage:
+          (widget.message.type == 'image' &&
+              widget.message.imageUrl != null &&
+              widget.message.imageUrl!.isNotEmpty)
+          ? () => _openImageEditorForMessage(
+              context,
+              ref,
+              widget.roomId,
+              widget.message,
+            )
+          : null,
+      onPin: () {
+        if (isPinned) {
+          ref
+              .read(chatControllerProvider)
+              .unpinMessageById(
+                roomId: widget.roomId,
+                messageId: widget.message.id,
+              );
+        } else {
+          ref
+              .read(chatControllerProvider)
+              .pinMessage(
+                roomId: widget.roomId,
+                messageId: widget.message.id,
+                text: widget.message.text,
+              );
+        }
+      },
+      onStar: () {
+        ref
+            .read(chatControllerProvider)
+            .toggleStarMessage(
+              roomId: widget.roomId,
+              messageId: widget.message.id,
+              isStarred: !isStarred,
+            );
+      },
+      onCopy: () async {
+        await Clipboard.setData(ClipboardData(text: widget.message.text));
+        messenger.showSnackBar(const SnackBar(content: Text('Message copied')));
+      },
+      onSelect: () => _toggleSelection(ref),
+      onDeleteForMe: () {
+        ref
+            .read(chatControllerProvider)
+            .hideMessageForUser(
+              roomId: widget.roomId,
+              messageId: widget.message.id,
+            );
+      },
+      onDeleteForEveryone: widget.isMe
+          ? () => ref
+                .read(chatControllerProvider)
+                .deleteMessage(roomId: widget.roomId, message: widget.message)
+          : null,
     );
   }
 
   void _showEditDialog(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: widget.message.text);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Edit Message'),
+        title: Text(t.chatEdit),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Edit your message...'),
+          decoration: InputDecoration(hintText: t.chatEdit),
         ),
         actions: [
           TextButton(
-            child: const Text('Cancel'),
+            child: Text(t.cancel),
             onPressed: () => Navigator.pop(context),
           ),
           TextButton(
-            child: const Text('Save'),
+            child: Text(t.save),
             onPressed: () {
               final newText = controller.text.trim();
               if (newText.isNotEmpty && newText != widget.message.text) {
-                ref.read(chatControllerProvider).editMessage(
+                ref
+                    .read(chatControllerProvider)
+                    .editMessage(
                       roomId: widget.roomId,
                       messageId: widget.message.id,
                       newText: newText,
@@ -1228,6 +1983,7 @@ class _MessageMeta extends StatelessWidget {
     required this.isRead,
     required this.isSending,
     this.isEdited = false,
+    this.isStarred = false,
   });
 
   final String time;
@@ -1235,6 +1991,7 @@ class _MessageMeta extends StatelessWidget {
   final bool isRead;
   final bool isSending;
   final bool isEdited;
+  final bool isStarred;
 
   @override
   Widget build(BuildContext context) {
@@ -1244,6 +2001,10 @@ class _MessageMeta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (isStarred) ...[
+          const Icon(CupertinoIcons.star_fill, size: 11, color: Colors.amber),
+          const SizedBox(width: 4),
+        ],
         if (isEdited) ...[
           Text(
             'edited ',
@@ -1279,14 +2040,58 @@ class _MessageMeta extends StatelessWidget {
 }
 
 class _MessageBody extends ConsumerWidget {
-  const _MessageBody({required this.message});
+  const _MessageBody({required this.message, required this.roomId});
 
   final ChatMessage message;
+  final String roomId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+    final currentUserId = ref.watch(authStateProvider).value?.id;
+    final isMe = message.senderId == currentUserId;
     final imageUrl = message.imageUrl;
+
+    if (message.type == 'voice' || message.audioUrl != null) {
+      return VoiceNoteBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'poll') {
+      return PollBubble(message: message, roomId: roomId, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'cooking_session') {
+      return CookingSessionBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'location') {
+      return LocationBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'pantry_item') {
+      return PantryItemBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'checklist') {
+      return ChecklistBubble(
+        message: message,
+        roomId: roomId,
+        isCurrentUser: isMe,
+      );
+    }
+
+    if (message.type == 'shopping_list') {
+      return ShoppingListBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'video_post') {
+      return BiteBubble(message: message, isCurrentUser: isMe);
+    }
+
+    if (message.type == 'history_item') {
+      return HistoryItemBubble(message: message, isCurrentUser: isMe);
+    }
 
     if (message.type == 'recipe' && message.recipeId != null) {
       final recipeAsync = ref.watch(recipeStreamProvider(message.recipeId!));
@@ -1324,35 +2129,532 @@ class _MessageBody extends ConsumerWidget {
       );
     }
 
+    if (message.type == 'media_group' || message.mediaUrls.length > 1) {
+      final isEphemeral =
+          message.isViewOnce || message.ephemeralSeconds != null;
+      final isOpenedByMe =
+          currentUserId != null &&
+          (message.openedByUserIds.contains(currentUserId) ||
+              (isMe && message.isOpened));
+
+      if (isEphemeral) {
+        if (isOpenedByMe) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  CupertinoIcons.checkmark_circle_fill,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.7,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  message.isViewOnce ? 'Opened' : 'Expired',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    EphemeralMediaViewerPage(roomId: roomId, message: message),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    message.isViewOnce
+                        ? CupertinoIcons.viewfinder_circle_fill
+                        : CupertinoIcons.timer,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      message.isViewOnce
+                          ? 'Album (${message.mediaUrls.length} items)'
+                          : 'Album (${message.mediaUrls.length} items, ${message.ephemeralSeconds}s)',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Tap to view',
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return _MediaGroupCollage(
+        mediaUrls: message.mediaUrls,
+        mediaTypes: message.mediaTypes,
+        text: message.text,
+        onTap: (idx) {
+          MediaGalleryViewer.show(
+            context,
+            imageUrls: message.mediaUrls,
+            initialIndex: idx,
+          );
+        },
+      );
+    }
+
     if (message.type == 'image' && imageUrl != null && imageUrl.isNotEmpty) {
-      return Column(
+      final isEphemeral =
+          message.isViewOnce || message.ephemeralSeconds != null;
+      final isOpenedByMe =
+          currentUserId != null &&
+          (message.openedByUserIds.contains(currentUserId) ||
+              (isMe && message.isOpened));
+
+      if (isEphemeral) {
+        if (isOpenedByMe) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  CupertinoIcons.checkmark_circle_fill,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.7,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  message.isViewOnce ? 'Opened' : 'Expired',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    EphemeralMediaViewerPage(roomId: roomId, message: message),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    message.isViewOnce
+                        ? CupertinoIcons.viewfinder_circle_fill
+                        : CupertinoIcons.timer,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      message.isViewOnce
+                          ? t.viewOncePhoto
+                          : '${t.editPhoto} (${message.ephemeralSeconds}s)',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.chatPhotosAndVideos,
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return GestureDetector(
+        onTap: () {
+          MediaGalleryViewer.show(context, imageUrls: [imageUrl]);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: CachedNetworkImage(
+                imageUrl: imageUrl,
+                width: 220,
+                fit: BoxFit.cover,
+                placeholder: (context, url) => const SizedBox(
+                  width: 220,
+                  height: 160,
+                  child: Center(child: AppleLoadingIndicator(size: 18)),
+                ),
+                errorWidget: (context, url, error) => SizedBox(
+                  width: 220,
+                  height: 160,
+                  child: Center(
+                    child: Icon(
+                      CupertinoIcons.photo,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (message.text.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message.text,
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (message.type == 'video' ||
+        message.videoUrl != null ||
+        (message.mediaTypes.isNotEmpty && message.mediaTypes.first == 'video')) {
+      return _VideoBubbleContent(
+        message: message,
+        roomId: roomId,
+        isCurrentUser: isMe,
+      );
+    }
+
+    return Text(
+      message.text,
+      style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
+    );
+  }
+}
+
+class _VideoBubbleContent extends StatelessWidget {
+  const _VideoBubbleContent({
+    required this.message,
+    required this.roomId,
+    required this.isCurrentUser,
+  });
+
+  final ChatMessage message;
+  final String roomId;
+  final bool isCurrentUser;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+    final currentUserId = message.senderId;
+    final videoUrl = message.videoUrl ?? message.imageUrl;
+    final thumbUrl = message.videoThumbnailUrl ?? message.imageUrl;
+    final hasLocal = message.localMediaFilePath != null &&
+        File(message.localMediaFilePath!).existsSync();
+
+    final isEphemeral =
+        message.isViewOnce || message.ephemeralSeconds != null;
+    final isOpenedByMe = !isCurrentUser &&
+        (message.openedByUserIds.contains(currentUserId) || message.isOpened);
+
+    if (isEphemeral) {
+      if (isOpenedByMe) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.5,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.checkmark_circle_fill,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.7,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                message.isViewOnce ? t.viewOnce : t.chatMuted,
+                style: TextStyle(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return GestureDetector(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  EphemeralMediaViewerPage(roomId: roomId, message: message),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: theme.colorScheme.primary.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  message.isViewOnce
+                      ? CupertinoIcons.viewfinder_circle_fill
+                      : CupertinoIcons.timer,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    message.isViewOnce
+                        ? t.viewOnceVideo
+                        : '${t.chatVideo} (${message.ephemeralSeconds}s)',
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t.chatWatchBite,
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: () {
+        if (videoUrl != null && videoUrl.isNotEmpty) {
+          MediaGalleryViewer.show(context, imageUrls: [videoUrl]);
+        }
+      },
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.md),
-            child: CachedNetworkImage(
-              imageUrl: imageUrl,
+            child: Container(
               width: 220,
-              fit: BoxFit.cover,
-              placeholder: (context, url) => const SizedBox(
-                width: 220,
-                height: 160,
-                child: Center(child: AppleLoadingIndicator(size: 18)),
-              ),
-              errorWidget: (context, url, error) => SizedBox(
-                width: 220,
-                height: 160,
-                child: Center(
-                  child: Icon(
-                    CupertinoIcons.photo,
-                    color: theme.colorScheme.onSurfaceVariant,
+              height: 160,
+              color: Colors.black26,
+              child: Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.center,
+                children: [
+                  if (thumbUrl != null && thumbUrl.isNotEmpty)
+                    CachedNetworkImage(
+                      imageUrl: thumbUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: AppleLoadingIndicator(size: 18),
+                      ),
+                      errorWidget: (context, url, error) => const Center(
+                        child: Icon(
+                          CupertinoIcons.film,
+                          color: Colors.white70,
+                          size: 36,
+                        ),
+                      ),
+                    )
+                  else if (hasLocal)
+                    Image.file(
+                      File(message.localMediaFilePath!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Icon(
+                          CupertinoIcons.film,
+                          color: Colors.white70,
+                          size: 36,
+                        ),
+                      ),
+                    )
+                  else
+                    const Center(
+                      child: Icon(
+                        CupertinoIcons.film,
+                        color: Colors.white70,
+                        size: 36,
+                      ),
+                    ),
+
+                  // Center Play Overlay
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white38, width: 1.5),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.play_fill,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
                   ),
-                ),
+
+                  // Duration badge if available
+                  if (message.videoPostDurationSeconds != null ||
+                      message.audioDurationSeconds != null)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '${((message.videoPostDurationSeconds ?? message.audioDurationSeconds ?? 0) ~/ 60)}:${((message.videoPostDurationSeconds ?? message.audioDurationSeconds ?? 0) % 60).toString().padLeft(2, '0')}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          if (message.text.isNotEmpty) ...[
+          if (message.text.isNotEmpty && message.text != 'Video') ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
               message.text,
@@ -1363,12 +2665,172 @@ class _MessageBody extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MediaGroupCollage extends StatelessWidget {
+  const _MediaGroupCollage({
+    required this.mediaUrls,
+    this.mediaTypes = const [],
+    this.text,
+    this.onTap,
+  });
+
+  final List<String> mediaUrls;
+  final List<String> mediaTypes;
+  final String? text;
+  final ValueChanged<int>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = mediaUrls.length;
+    if (count == 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+
+    Widget buildTile(
+      int index, {
+      double? width,
+      double? height,
+      BorderRadius? radius,
+    }) {
+      final url = mediaUrls[index];
+      final isVideo = index < mediaTypes.length && mediaTypes[index] == 'video';
+
+      return GestureDetector(
+        onTap: () => onTap?.call(index),
+        child: ClipRRect(
+          borderRadius: radius ?? BorderRadius.circular(AppRadius.sm),
+          child: Container(
+            width: width,
+            height: height,
+            color: Colors.black12,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CachedNetworkImage(
+                  imageUrl: url,
+                  fit: BoxFit.cover,
+                  placeholder: (context, url) =>
+                      const Center(child: AppleLoadingIndicator(size: 16)),
+                  errorWidget: (context, url, error) => const Center(
+                    child: Icon(CupertinoIcons.photo, color: Colors.white54),
+                  ),
+                ),
+                if (isVideo)
+                  const Center(
+                    child: Icon(
+                      CupertinoIcons.play_circle_fill,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
+                if (index == 3 && count > 4)
+                  Container(
+                    color: Colors.black54,
+                    child: Center(
+                      child: Text(
+                        '+${count - 3}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
-    return Text(
-      message.text,
-      style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
+    Widget content;
+    if (count == 1) {
+      content = buildTile(
+        0,
+        width: 220,
+        height: 160,
+        radius: BorderRadius.circular(AppRadius.md),
+      );
+    } else if (count == 2) {
+      content = SizedBox(
+        width: 230,
+        height: 120,
+        child: Row(
+          children: [
+            Expanded(child: buildTile(0)),
+            const SizedBox(width: 3),
+            Expanded(child: buildTile(1)),
+          ],
+        ),
+      );
+    } else if (count == 3) {
+      content = SizedBox(
+        width: 230,
+        height: 160,
+        child: Row(
+          children: [
+            Expanded(flex: 2, child: buildTile(0)),
+            const SizedBox(width: 3),
+            Expanded(
+              flex: 1,
+              child: Column(
+                children: [
+                  Expanded(child: buildTile(1)),
+                  const SizedBox(height: 3),
+                  Expanded(child: buildTile(2)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      content = SizedBox(
+        width: 230,
+        height: 230,
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: buildTile(0)),
+                  const SizedBox(width: 3),
+                  Expanded(child: buildTile(1)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 3),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: buildTile(2)),
+                  const SizedBox(width: 3),
+                  Expanded(child: buildTile(3)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        content,
+        if (text != null && text!.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            text!,
+            style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1494,101 +2956,761 @@ class _SharedRecipeCard extends StatelessWidget {
   }
 }
 
-class _MessageInput extends StatelessWidget {
+class _MessageInput extends StatefulWidget {
   const _MessageInput({
     required this.controller,
     required this.onSend,
     required this.onAttach,
+    this.pendingMedia = const [],
+    this.onEditMedia,
+    this.onRemoveMedia,
+    this.isRecordingVoice = false,
+    this.onStartVoiceNote,
+    this.onRecordingComplete,
+    this.onCancelVoiceNote,
     required this.isUploading,
+    this.isEditing = false,
   });
+
   final TextEditingController controller;
   final VoidCallback onSend;
   final VoidCallback onAttach;
+  final List<PendingChatMedia> pendingMedia;
+  final ValueChanged<int>? onEditMedia;
+  final ValueChanged<int>? onRemoveMedia;
+  final bool isRecordingVoice;
+  final VoidCallback? onStartVoiceNote;
+  final ValueChanged<VoiceRecordingResult>? onRecordingComplete;
+  final VoidCallback? onCancelVoiceNote;
   final bool isUploading;
+  final bool isEditing;
+
+  @override
+  State<_MessageInput> createState() => _MessageInputState();
+}
+
+class _MessageInputState extends State<_MessageInput> {
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+    widget.controller.addListener(_updateHasText);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_updateHasText);
+    super.dispose();
+  }
+
+  void _updateHasText() {
+    final has = widget.controller.text.trim().isNotEmpty;
+    if (has != _hasText && mounted) {
+      setState(() => _hasText = has);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
+    final hasMedia = widget.pendingMedia.isNotEmpty;
+    final hasContent = _hasText || hasMedia;
 
-    return Container(
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.md + MediaQuery.of(context).viewInsets.bottom,
+        12,
+        4,
+        12,
+        8 + MediaQuery.of(context).viewInsets.bottom,
       ),
-      color: theme.scaffoldBackgroundColor,
-      child: Align(
-        alignment: Alignment.center,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: SleraBreakpoints.contentMaxWidthForWidth(
-              MediaQuery.sizeOf(context).width,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: widget.isRecordingVoice
+                ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                : theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.3,
+                  ),
+            width: widget.isRecordingVoice ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeInOut,
+          switchOutCurve: Curves.easeInOut,
+          child: widget.isRecordingVoice && widget.onRecordingComplete != null
+              ? VoiceNoteRecorderWidget(
+                  key: const ValueKey('voice_recorder_active'),
+                  onRecordingComplete: widget.onRecordingComplete!,
+                  onCancel: widget.onCancelVoiceNote ?? () {},
+                )
+              : Column(
+                  key: const ValueKey('text_input_column'),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Embedded Pending Media Attachment Strip inside Input Container
+                    if (hasMedia) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                        child: SizedBox(
+                          height: 72,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            clipBehavior: Clip.none,
+                            itemCount: widget.pendingMedia.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              final item = widget.pendingMedia[index];
+
+                              return GestureDetector(
+                                onTap: () => widget.onEditMedia?.call(index),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Container(
+                                        width: 64,
+                                        height: 64,
+                                        color: Colors.black26,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            Image.file(
+                                              item.file,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  const Center(
+                                                child: Icon(
+                                                  CupertinoIcons.photo,
+                                                  color: Colors.white60,
+                                                ),
+                                              ),
+                                            ),
+                                            if (item.isVideo)
+                                              Center(
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(
+                                                    4,
+                                                  ),
+                                                  decoration: const BoxDecoration(
+                                                    color: Colors.black45,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    CupertinoIcons.play_fill,
+                                                    color: Colors.white,
+                                                    size: 16,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+
+                                    // Per-Media Status Indicator: View Once 1x or Ephemeral Timer Badge
+                                    if (item.isViewOnce)
+                                      Positioned(
+                                        left: 4,
+                                        bottom: 4,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Text(
+                                            '1',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else if (item.ephemeralSeconds != null)
+                                      Positioned(
+                                        left: 4,
+                                        bottom: 4,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange.shade800,
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '⏱️${item.ephemeralSeconds}s',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+
+                                    // Muted indicator for video
+                                    if (item.isVideo && item.isMuted)
+                                      Positioned(
+                                        right: 4,
+                                        bottom: 4,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black54,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            CupertinoIcons.speaker_slash_fill,
+                                            color: Colors.orangeAccent,
+                                            size: 10,
+                                          ),
+                                        ),
+                                      ),
+
+                                    // Delete X button
+                                    Positioned(
+                                      top: -4,
+                                      right: -4,
+                                      child: GestureDetector(
+                                        onTap: () =>
+                                            widget.onRemoveMedia?.call(index),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.redAccent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            CupertinoIcons.clear,
+                                            size: 12,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.2,
+                        ),
+                      ),
+                    ],
+
+                    // Input Row: Attachment Button + Text Field + Unified Action Circle (Send vs VN)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Attachment Icon Button
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              CupertinoIcons.paperclip,
+                              color: theme.colorScheme.primary,
+                              size: 22,
+                            ),
+                            tooltip: t.chatAttach,
+                            onPressed: widget.onAttach,
+                          ),
+
+                          // Dynamic Multi-line text field
+                          Expanded(
+                            child: TextField(
+                              controller: widget.controller,
+                              style: AppTypography.subheadline,
+                              decoration: InputDecoration(
+                                fillColor: Colors.transparent,
+                                hintText: widget.isEditing
+                                    ? t.chatEdit
+                                    : t.chatMessageHint,
+                                hintStyle: AppTypography.subheadline.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.7),
+                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 8,
+                                ),
+                              ),
+                              maxLines: 5,
+                              minLines: 1,
+                              textInputAction: TextInputAction.newline,
+                              textCapitalization: TextCapitalization.sentences,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+
+                          // Unified Action Button: Identical 40x40 circle container and styling for Send and VN
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: hasContent
+                                ? IconButton(
+                                    padding: EdgeInsets.zero,
+                                    onPressed: widget.isUploading
+                                        ? null
+                                        : widget.onSend,
+                                    icon: widget.isUploading
+                                        ? const AppleLoadingIndicator(
+                                            size: 16,
+                                            color: Colors.white,
+                                          )
+                                        : Icon(
+                                            widget.isEditing
+                                                ? CupertinoIcons.checkmark
+                                                : CupertinoIcons
+                                                    .paperplane_fill,
+                                            size: 20,
+                                            color: Colors.white,
+                                          ),
+                                  )
+                                : IconButton(
+                                    padding: EdgeInsets.zero,
+                                    tooltip: t.chatRecordVoiceNote,
+                                    onPressed: widget.onStartVoiceNote,
+                                    icon: const Icon(
+                                      CupertinoIcons.mic_fill,
+                                      size: 20,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 2),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ElevatedMessageActionModal extends StatelessWidget {
+  const _ElevatedMessageActionModal({
+    required this.message,
+    required this.roomId,
+    required this.isMe,
+    required this.onReply,
+    this.onEdit,
+    this.onEditImage,
+    required this.onPin,
+    required this.onStar,
+    required this.onCopy,
+    required this.onSelect,
+    required this.onDeleteForMe,
+    required this.onDeleteForEveryone,
+  });
+
+  final ChatMessage message;
+  final String roomId;
+  final bool isMe;
+  final VoidCallback onReply;
+  final VoidCallback? onEdit;
+  final VoidCallback? onEditImage;
+  final VoidCallback onPin;
+  final VoidCallback onStar;
+  final VoidCallback onCopy;
+  final VoidCallback onSelect;
+  final VoidCallback onDeleteForMe;
+  final VoidCallback? onDeleteForEveryone;
+
+  static Future<void> show(
+    BuildContext context, {
+    required ChatMessage message,
+    required String roomId,
+    required bool isMe,
+    required VoidCallback onReply,
+    VoidCallback? onEdit,
+    VoidCallback? onEditImage,
+    required VoidCallback onPin,
+    required VoidCallback onStar,
+    required VoidCallback onCopy,
+    required VoidCallback onSelect,
+    required VoidCallback onDeleteForMe,
+    VoidCallback? onDeleteForEveryone,
+  }) {
+    return Navigator.of(context, rootNavigator: true).push<void>(
+      PageRouteBuilder(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.65),
+        pageBuilder: (ctx, anim, secAnim) => _ElevatedMessageActionModal(
+          message: message,
+          roomId: roomId,
+          isMe: isMe,
+          onReply: onReply,
+          onEdit: onEdit,
+          onEditImage: onEditImage,
+          onPin: onPin,
+          onStar: onStar,
+          onCopy: onCopy,
+          onSelect: onSelect,
+          onDeleteForMe: onDeleteForMe,
+          onDeleteForEveryone: onDeleteForEveryone,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return BackdropFilter(
+      filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: SafeArea(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => Navigator.pop(context),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Floating emoji quick reactions
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF2C2C2E) : Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 16,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Consumer(
+                      builder: (context, ref, _) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: ['❤️', '👍', '😂', '😮', '😢', '🙏', '🔥']
+                            .map((emoji) {
+                              return GestureDetector(
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  ref
+                                      .read(chatControllerProvider)
+                                      .toggleReaction(
+                                        roomId: roomId,
+                                        messageId: message.id,
+                                        emoji: emoji,
+                                      );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Text(
+                                    emoji,
+                                    style: const TextStyle(fontSize: 26),
+                                  ),
+                                ),
+                              );
+                            })
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Elevated cloned message bubble
+                  Material(
+                    elevation: 12,
+                    borderRadius: BorderRadius.circular(16),
+                    color: isMe
+                        ? (isDark
+                              ? theme.colorScheme.primaryContainer.withValues(
+                                  alpha: 0.95,
+                                )
+                              : theme.colorScheme.primaryContainer)
+                        : (isDark
+                              ? theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.95)
+                              : theme.colorScheme.surfaceContainerHighest),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: _MessageBody(message: message, roomId: roomId),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Actions menu sheet
+                  Container(
+                    width: 280,
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF2C2C2E) : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 16,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Builder(
+                        builder: (context) {
+                          final t = AppLocalizations.of(context)!;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ActionItem(
+                                icon: CupertinoIcons.reply,
+                                title: t.chatReply,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onReply();
+                                },
+                              ),
+                              if (isMe && message.type == 'text' && onEdit != null)
+                                _ActionItem(
+                                  icon: CupertinoIcons.pencil,
+                                  title: t.chatEdit,
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    onEdit!();
+                                  },
+                                ),
+                              if (onEditImage != null)
+                                _ActionItem(
+                                  icon: CupertinoIcons.crop_rotate,
+                                  title: t.editPhoto,
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    onEditImage!();
+                                  },
+                                ),
+                              _ActionItem(
+                                icon: message.isPinned
+                                    ? CupertinoIcons.pin_slash
+                                    : CupertinoIcons.pin,
+                                title: message.isPinned
+                                    ? t.chatUnpin
+                                    : t.chatPin,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onPin();
+                                },
+                              ),
+                              _ActionItem(
+                                icon: CupertinoIcons.star,
+                                title: t.chatStar,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onStar();
+                                },
+                              ),
+                              _ActionItem(
+                                icon: CupertinoIcons.doc_on_doc,
+                                title: t.chatCopyMessage,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onCopy();
+                                },
+                              ),
+                              _ActionItem(
+                                icon: CupertinoIcons.checkmark_circle,
+                                title: t.chatSelect,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onSelect();
+                                },
+                              ),
+                              _ActionItem(
+                                icon: CupertinoIcons.eye_slash,
+                                title: t.chatDeleteForMe,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onDeleteForMe();
+                                },
+                              ),
+                              if (isMe && onDeleteForEveryone != null)
+                                _ActionItem(
+                                  icon: CupertinoIcons.trash,
+                                  title: t.chatDeleteForEveryone,
+                                  isDestructive: true,
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    onDeleteForEveryone!();
+                                  },
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionItem extends StatelessWidget {
+  const _ActionItem({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isDestructive
+        ? Colors.redAccent
+        : Theme.of(context).colorScheme.onSurface;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 14),
+            Text(
+              title,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: isDestructive ? FontWeight.bold : FontWeight.normal,
               ),
-              borderRadius: BorderRadius.circular(28),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditingPreview extends StatelessWidget {
+  const _EditingPreview({required this.editingMessage, required this.onCancel});
+
+  final ChatMessage editingMessage;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.8),
+        border: Border(
+          top: BorderSide(color: theme.colorScheme.outlineVariant, width: 0.5),
+          left: BorderSide(color: theme.colorScheme.primary, width: 4),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.pencil,
+            size: 16,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    CupertinoIcons.paperclip,
+                Text(
+                  'Editing Message',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  editingMessage.text,
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  onPressed: onAttach,
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    style: AppTypography.subheadline,
-                    decoration: InputDecoration(
-                      fillColor: Colors.transparent,
-                      hintText: t.chatMessageHint,
-                      hintStyle: AppTypography.subheadline.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                    ),
-                    maxLines: 5,
-                    minLines: 1,
-                    textInputAction: TextInputAction.newline,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2, right: 2),
-                  child: FloatingActionButton.small(
-                    onPressed: isUploading ? null : onSend,
-                    elevation: 0,
-                    backgroundColor: theme.colorScheme.primary,
-                    shape: const CircleBorder(),
-                    child: isUploading
-                        ? const AppleLoadingIndicator(size: 16)
-                        : const Icon(
-                            CupertinoIcons.paperplane_fill,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-        ),
+          IconButton(
+            icon: const Icon(CupertinoIcons.xmark, size: 18),
+            onPressed: onCancel,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
   }

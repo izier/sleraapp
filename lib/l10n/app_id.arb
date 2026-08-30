@@ -812,6 +812,191 @@
   "chatMessageCopied": "Pesan disalin.",
   "chatImageSendFailed": "Foto tidak bisa dikirim.",
   "chatRecipeSendSoon": "Berbagi resep perlu pilihan resep berikutnya.",
+  "chatNewGroup": "Grup Baru",
+  "chatGroupChat": "Obrolan Grup",
+  "chatUnpinChat": "Lepas Sematan",
+  "chatPinToTop": "Sematkan ke Atas",
+  "chatUnmuteNotifications": "Bunyikan Notifikasi",
+  "chatMuteNotifications": "Bisukan Notifikasi",
+  "chatMarkAsRead": "Tandai Telah Dibaca",
+  "chatClearHistory": "Hapus Riwayat",
+  "chatClearHistoryConfirm": "Apakah Anda yakin ingin menghapus riwayat obrolan? Semua pesan dan media bersama akan dihapus.",
+  "chatDeleteChat": "Hapus Obrolan",
+  "chatDeleteChatConfirm": "Apakah Anda yakin ingin menghapus percakapan obrolan ini?",
+  "chatTyping": "sedang mengetik...",
+  "chatMembersCount": "{count} anggota",
+  "@chatMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchInChat": "Cari di Obrolan",
+  "chatAudioCall": "Panggilan Suara",
+  "chatVideoCall": "Panggilan Video",
+  "chatDetails": "Detail Obrolan",
+  "chatSearchConversationHint": "Cari dalam percakapan...",
+  "chatPinnedMessage": "Pesan Tersemat",
+  "chatUnpin": "Lepas Sematan",
+  "chatPin": "Sematkan",
+  "chatStar": "Bintang",
+  "chatUnstar": "Hapus Bintang",
+  "chatReply": "Balas",
+  "chatEdit": "Edit",
+  "chatCall": "Panggilan",
+  "chatVideo": "Video",
+  "chatMute": "Bisukan",
+  "chatMuted": "Dibisukan",
+  "chatTabMedia": "Media ({count})",
+  "@chatTabMedia": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabRecipes": "Resep ({count})",
+  "@chatTabRecipes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabAudio": "Audio ({count})",
+  "@chatTabAudio": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabLinks": "Tautan ({count})",
+  "@chatTabLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabStarred": "Berbintang ({count})",
+  "@chatTabStarred": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatNoSharedMedia": "Belum ada media bersama",
+  "chatNoSharedRecipes": "Belum ada resep bersama",
+  "chatNoSharedAudio": "Belum ada pesan suara",
+  "chatNoSharedLinks": "Belum ada tautan bersama",
+  "chatNoStarredMessages": "Belum ada pesan berbintang",
+  "chatCalling": "Memanggil...",
+  "chatCallConnected": "Terhubung",
+  "chatCallEnded": "Panggilan Berakhir",
+  "chatSpeaker": "Speaker",
+  "chatEndCall": "Akhiri Panggilan",
+  "chatCamera": "Kamera",
+  "chatGroupName": "Nama Grup",
+  "chatGroupNameHint": "cth. Klub Memasak Akhir Pekan",
+  "chatSelectParticipants": "Pilih Peserta",
+  "chatCreateGroup": "Buat Grup",
+  "chatCreatePoll": "Buat Polling",
+  "chatPollQuestionHint": "Ajukan pertanyaan...",
+  "chatPollOption": "Pilihan {number}",
+  "@chatPollOption": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "chatPollAddOption": "Tambah Pilihan",
+  "chatPollMultipleAnswers": "Izinkan beberapa pilihan",
+  "chatShareLocation": "Bagikan Lokasi",
+  "chatCurrentLocation": "Lokasi Saat Ini",
+  "chatSearchLocationHint": "Cari kota, tempat, atau alamat...",
+  "chatLocationNoGpsHint": "GPS nonaktif. Geser peta atau cari untuk memilih lokasi.",
+  "chatLocationSearching": "Mencari lokasi...",
+  "chatLocationNoResults": "Lokasi tidak ditemukan",
+  "chatLocationPinName": "Nama Lokasi",
+  "chatLocationAddress": "Alamat",
+  "chatLocatingGps": "Mencari koordinat GPS...",
+  "chatZoomIn": "Perbesar",
+  "chatZoomOut": "Perkecil",
+  "chatPhotosAndVideos": "Foto & Video",
+  "chatLocation": "Lokasi",
+  "chatPoll": "Polling",
+  "chatBiteVideo": "Video Bite",
+  "chatWatchBite": "Tonton Bite",
+  "chatCookingSessionLive": "Sesi Memasak Langsung",
+  "chatJoinCooking": "Gabung Memasak",
+  "chatSharedPantryItem": "Bahan Dapur Bersama",
+  "chatSharedShoppingList": "Daftar Belanja Bersama",
+  "chatChecklist": "Daftar Tugas",
+  "chatCreateChecklist": "Buat Daftar Tugas",
+  "chatChecklistTitleHint": "Judul daftar tugas (contoh: Persiapan Makan Malam)",
+  "chatChecklistAddItem": "Tambah Tugas",
+  "chatChecklistShare": "Bagikan Daftar Tugas",
+  "chatChecklistCompletedCount": "{completed} dari {total} selesai",
+  "@chatChecklistCompletedCount": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chatChecklistAllCompleted": "Semua tugas selesai!",
+  "chatChecklistTaskHint": "Item tugas",
+  "chatShoppingShareAll": "Bagikan Semua ({count} item)",
+  "@chatShoppingShareAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatImportedShoppingList": "{count} item berhasil ditambahkan ke daftar belanja",
+  "@chatImportedShoppingList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatAddToPantry": "Tambah ke Dapur Saya",
+  "chatAddToShopping": "Tambah ke Daftar Belanja",
+  "chatVote": "Pilih",
+  "chatVotesCount": "{count} suara",
+  "@chatVotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSlideToCancel": "Geser untuk batalkan",
+  "chatReleaseToSend": "Lepas untuk kirim",
+  "chatCrop": "Pangkas",
+  "chatDraw": "Gambar",
+  "chatText": "Teks",
+  "chatFilters": "Filter",
+  "chatTrimVideo": "Potong Video",
+  "chatStepsCount": "{count} langkah",
+  "@chatStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatEmptyShoppingList": "Daftar belanja Anda kosong.",
+  "chatRecordVoiceNote": "Rekam Pesan Suara",
   "unknownUser": "Tidak diketahui",
   "deleteSelectedItemsConfirmation": "Hapus {count} item?",
   "storageErrorEmptyRecipeImage": "Tidak bisa mengunggah gambar resep: filePath kosong",
@@ -1116,7 +1301,145 @@
   "unscheduledShelf": "Segera Dimasak / Tanpa Tanggal",
   "todaySchedule": "Jadwal Hari Ini",
   "scheduleMeal": "Jadwalkan Makan",
-  "unscheduled": "Tanpa Tanggal",
   "shoppingAddSheetTitle": "Tambah ke daftar belanja",
-  "shoppingItemAdded": "Ditambahkan ke daftar belanja"
+  "shoppingItemAdded": "Ditambahkan ke daftar belanja",
+  "posts": "Postingan",
+  "bites": "Bites",
+  "uploadBite": "Unggah Bite",
+  "searchBites": "Cari Bites...",
+  "searchSavedBites": "Cari bites tersimpan...",
+  "searchCollections": "Cari koleksi...",
+  "noBitesFound": "Bites Tidak Ditemukan",
+  "noBitesFoundQuery": "Tidak ada video bites yang cocok dengan \"{query}\".",
+  "@noBitesFoundQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noBitesYet": "Belum Ada Bites",
+  "noBitesYetMe": "Rekam atau unggah bite memasak pertama Anda yang terhubung dengan resep terstruktur!",
+  "noBitesYetCreator": "Kreator ini belum membagikan video bites.",
+  "noSavedBitesFound": "Bites Tersimpan Tidak Ditemukan",
+  "noSavedBitesFoundQuery": "Tidak ada bites tersimpan yang cocok dengan \"{query}\".",
+  "@noSavedBitesFoundQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSavedBites": "Belum Ada Bites Tersimpan",
+  "noSavedBitesDesc": "Video bites yang Anda simpan saat menonton akan muncul di sini.",
+  "newCollection": "Koleksi Baru",
+  "curateRecipesBites": "Kurasi resep & bites",
+  "privacyPolicy": "Kebijakan Privasi",
+  "termsOfService": "Ketentuan Layanan",
+  "logOut": "Keluar",
+  "logOutConfirmation": "Apakah Anda yakin ingin keluar dari Slera?",
+  "editImage": "Edit Gambar",
+  "crop": "Pangkas",
+  "freeCrop": "Bebas",
+  "rotate": "Putar",
+  "flipHorizontal": "Balik Horizontal",
+  "flipVertical": "Balik Vertikal",
+  "draw": "Gambar",
+  "pen": "Pena",
+  "pencil": "Pensil",
+  "brush": "Kuas",
+  "highlighter": "Stabilo",
+  "addText": "Tambah Teks",
+  "adjustments": "Penyesuaian",
+  "exposure": "Pencahayaan",
+  "contrast": "Kontras",
+  "saturation": "Saturasi",
+  "warmth": "Suhu Warna",
+  "undo": "Urungkan",
+  "redo": "Ulangi",
+  "reset": "Atur Ulang",
+  "viewOnce": "Sekali Lihat",
+  "timedMedia": "Media Berjangka",
+  "voiceNotePreview": "Pratinjau Pesan Suara",
+  "sendVoiceNote": "Kirim Pesan Suara",
+  "discardRecording": "Buang Rekaman",
+  "editAnnotate": "Edit / Anotasi",
+  "openedMedia": "Dibuka",
+  "viewOncePhoto": "Foto (Sekali Lihat)",
+  "viewOnceVideo": "Video (Sekali Lihat)",
+  "viewOnceVoice": "Pesan Suara (Sekali Lihat)",
+  "timedPhoto": "Foto ({seconds}d)",
+  "@timedPhoto": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "timedVideo": "Video ({seconds}d)",
+  "@timedVideo": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "timedVoice": "Pesan Suara ({seconds}d)",
+  "@timedVoice": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "create": "Buat",
+  "saved": "Tersimpan",
+  "collections": "Koleksi",
+  "editPhoto": "Edit / Anotasi Foto",
+  "nutrition": "Nutrisi",
+  "nutritionFacts": "Informasi Nilai Gizi",
+  "nutritionBreakdown": "Rincian Nutrisi",
+  "calories": "Kalori",
+  "protein": "Protein",
+  "carbs": "Karbohidrat",
+  "fat": "Lemak",
+  "saturatedFat": "Lemak Jenuh",
+  "fiber": "Serat Pangan",
+  "sugar": "Gula",
+  "sodium": "Natrium",
+  "perServing": "Per Porsi",
+  "totalRecipe": "Total Resep",
+  "nutriScore": "Nutri-Score",
+  "novaScore": "Kelompok NOVA",
+  "openFoodFacts": "OpenFoodFacts",
+  "openFoodFactsSearch": "Cari di OpenFoodFacts",
+  "openFoodFactsSearchHint": "Cari produk bahan makanan, camilan...",
+  "scannedProduct": "Produk Dipindai",
+  "cookWithThis": "Masak dengan Ini",
+  "recipesUsingThis": "Cari Resep",
+  "allergenWarning": "Peringatan Alergen",
+  "containsAllergens": "Mengandung alergen yang cocok dengan profil Anda: {allergens}",
+  "@containsAllergens": {
+    "placeholders": {
+      "allergens": {
+        "type": "String"
+      }
+    }
+  },
+  "noNutritionData": "Data nutrisi tidak tersedia",
+  "highProtein": "Tinggi Protein",
+  "lowCarb": "Rendah Karbo",
+  "lowCalorie": "Rendah Kalori",
+  "highFiber": "Tinggi Serat",
+  "lowSodium": "Rendah Natrium",
+  "ketoFriendly": "Cocok untuk Keto",
+  "ultraProcessed": "Olahan Ultra",
+  "processedFood": "Makanan Olahan",
+  "unprocessedFood": "Alami / Minim Olahan",
+  "lookupNutrition": "Lihat Nutrisi",
+  "scanBarcodePrompt": "Pindai barcode makanan untuk melihat nutrisi dan alergen",
+  "brand": "Merek",
+  "ingredientsList": "Bahan-bahan",
+  "ecoScore": "Eco-Score"
 }
+

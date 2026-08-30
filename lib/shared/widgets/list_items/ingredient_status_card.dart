@@ -6,6 +6,8 @@ import '../../utils/string_utils.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
+import 'package:flutter/cupertino.dart';
+
 class IngredientStatusCard extends StatelessWidget {
   const IngredientStatusCard({
     super.key,
@@ -15,6 +17,8 @@ class IngredientStatusCard extends StatelessWidget {
     required this.statusLabel,
     required this.statusColor,
     this.priceLabel,
+    this.attributionLabel,
+    this.attributionIcon,
     this.onTap,
     this.onLongPress,
     this.trailing,
@@ -25,6 +29,8 @@ class IngredientStatusCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? priceLabel;
+  final String? attributionLabel;
+  final IconData? attributionIcon;
   final IconData icon;
   final String statusLabel;
   final Color statusColor;
@@ -138,6 +144,35 @@ class IngredientStatusCard extends StatelessWidget {
                               ],
                             ],
                           ),
+                          if (attributionLabel != null &&
+                              attributionLabel!.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  attributionIcon ??
+                                      CupertinoIcons.person_crop_circle_fill,
+                                  size: 11,
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.7),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    attributionLabel!,
+                                    style: AppTypography.caption2.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.85),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

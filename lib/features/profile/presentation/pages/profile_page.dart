@@ -14,6 +14,7 @@ import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../widgets/profile_header.dart';
+import '../widgets/profile_posts_tab.dart';
 import '../widgets/profile_saved_recipes_tab.dart';
 import '../widgets/profile_user_recipes_tab.dart';
 
@@ -67,10 +68,38 @@ class ProfilePage extends ConsumerWidget {
               scrolledUnderElevation: 3.0,
               title: Text(t.profile),
               actions: [
-                IconButton(
-                  tooltip: t.createRecipe,
-                  onPressed: () => context.push(RouteNames.recipeEditor),
-                  icon: const Icon(CupertinoIcons.add),
+                PopupMenuButton<String>(
+                  tooltip: t.create,
+                  icon: const Icon(CupertinoIcons.plus_circle),
+                  onSelected: (val) {
+                    if (val == 'recipe') {
+                      context.push(RouteNames.recipeEditor);
+                    } else if (val == 'bite') {
+                      context.push(RouteNames.bitesUpload);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'recipe',
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.book, size: 18),
+                          const SizedBox(width: 8),
+                          Text(t.createRecipe),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'bite',
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.play_rectangle, size: 18),
+                          const SizedBox(width: 8),
+                          Text(t.uploadBite),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 IconButton(
                   tooltip: t.settings,
@@ -105,15 +134,15 @@ class ProfilePage extends ConsumerWidget {
               delegate: SliverTabBarDelegate(
                 tabController: null,
                 tabs: [
-                  Tab(text: t.statRecipes),
-                  Tab(text: t.savedRecipes),
+                  Tab(text: t.posts),
+                  Tab(text: t.saved),
                 ],
               ),
             ),
           ],
           body: TabBarView(
             children: [
-              UserRecipeListTab(userId: user.id),
+              ProfilePostsTab(userId: user.id),
               const SavedRecipeListTab(),
             ],
           ),

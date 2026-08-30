@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../services/ai/ai_providers.dart';
 import '../../../shared/utils/unit_converter.dart';
+import '../media/barcode_scanner_view.dart';
 import 'app_dropdown.dart';
 import '../../../features/recipe/presentation/widgets/unit_label.dart';
 
@@ -278,6 +280,28 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
     );
   }
 
+  void _scanBarcodeForField() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => BarcodeScannerView(
+          onBarcodeDetected: (barcode) async {
+            Navigator.of(context).pop();
+            final off = ref.read(openFoodFactsServiceProvider);
+            final product = await off.lookupBarcode(barcode);
+            if (product != null && mounted) {
+              setState(() {
+                _nameController.text = product.displayName;
+                if (product.category != null && product.category!.isNotEmpty) {
+                  _category = product.category!;
+                }
+              });
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -433,6 +457,11 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             hintText: t.ingredientNameHint,
             hintStyle: AppTypography.subheadline.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+            ),
+            suffixIcon: IconButton(
+              icon: const Icon(CupertinoIcons.barcode_viewfinder),
+              tooltip: t.scanBarcode,
+              onPressed: _scanBarcodeForField,
             ),
           ),
           validator: (value) => value == null || value.trim().isEmpty

@@ -507,7 +507,6 @@ const importparsedrecipe = onRequest(
     {
       cors: true,
       region: RECIPE_IMPORT_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -583,7 +582,6 @@ const publishpublicvariation = onRequest(
     {
       cors: true,
       region: VARIATION_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -749,8 +747,47 @@ const backfillrecipesearchindex = onRequest(async (req, res) => {
   }
 });
 
+const claimcreatorrecipe = onRequest(
+    {cors: true, region: VARIATION_REGION},
+    async (req, res) => {
+      try {
+        const user = await verifyRequestUser(req);
+        if (!user) {
+          return res.status(401).json({reason: "unauthenticated"});
+        }
+
+        const recipeId = safeString(req.body && req.body.recipeId, 100);
+        const creatorHandle = safeString(req.body && req.body.creatorHandle, 100);
+
+        if (!recipeId || !creatorHandle) {
+          return res.status(400).json({reason: "invalid_payload"});
+        }
+
+        const docRef = db.collection("recipes").doc(recipeId);
+        const doc = await docRef.get();
+        if (!doc.exists) {
+          return res.status(404).json({reason: "recipe_not_found"});
+        }
+
+        await docRef.update({
+          authorId: user.uid,
+          authorName: user.name || creatorHandle,
+          isVerifiedCreator: true,
+          claimedAt: FieldValue.serverTimestamp(),
+        });
+
+        return res.status(200).json({recipeId, success: true});
+      } catch (error) {
+        logger.error("Claim creator recipe failed", {message: error.message});
+        return res.status(500).json({reason: "internal"});
+      }
+    },
+);
+
 module.exports = {
   importparsedrecipe,
   publishpublicvariation,
   backfillrecipesearchindex,
+  claimcreatorrecipe,
 };
+

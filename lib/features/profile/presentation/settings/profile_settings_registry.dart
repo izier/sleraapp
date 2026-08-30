@@ -13,6 +13,7 @@ enum ProfileSettingsPane {
   billingPlans,
   aiCredits,
   sleraPoints,
+  storageManagement,
 }
 
 enum ProfileSettingsSection { quick, accountKitchen, trustPlan }
@@ -42,6 +43,7 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.billingPlans => t.billingPlansSettingsTitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterTitle,
       ProfileSettingsPane.sleraPoints => t.rewardsTitle,
+      ProfileSettingsPane.storageManagement => 'Storage & Data',
     };
   }
 
@@ -58,6 +60,7 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.billingPlans => t.settingsBillingSubtitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterSubtitle,
       ProfileSettingsPane.sleraPoints => null,
+      ProfileSettingsPane.storageManagement => 'Manage caches & offline storage',
     };
   }
 }
@@ -117,6 +120,13 @@ const profileSettingsDestinations = <ProfileSettingsDestination>[
     section: ProfileSettingsSection.trustPlan,
     route: RouteNames.billingPlansSettings,
     icon: CupertinoIcons.creditcard,
+    requiresUser: false,
+  ),
+  ProfileSettingsDestination(
+    pane: ProfileSettingsPane.storageManagement,
+    section: ProfileSettingsSection.trustPlan,
+    route: RouteNames.storageSettings,
+    icon: CupertinoIcons.folder_badge_plus,
     requiresUser: false,
   ),
 ];

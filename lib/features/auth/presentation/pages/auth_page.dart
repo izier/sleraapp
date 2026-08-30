@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +13,18 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
+import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/text/markdown_content_view.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
+import '../../domain/services/password_policy.dart';
 import '../../domain/services/username_policy.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
@@ -48,6 +55,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
   bool _isLogin = true;
   bool _isObscured = true;
+  bool _agreeToTerms = false;
 
   @override
   void didChangeDependencies() {
@@ -77,6 +85,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final isLoading = signInState.isLoading;
     final t = AppLocalizations.of(context)!;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final locale = ref.watch(localeProvider);
 
     String? serverError;
     if (signInState.hasError) {
@@ -88,9 +97,20 @@ class _AuthPageState extends ConsumerState<AuthPage>
       }
     }
 
-    return Scaffold(
-      backgroundColor: isDarkMode ? AppColors.bgDark : AppColors.bgLight,
-      body: Stack(
+    final systemOverlay = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isDarkMode ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDarkMode ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: isDarkMode ? AppColors.bgDark : AppColors.bgLight,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: isDarkMode ? Brightness.light : Brightness.dark,
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemOverlay,
+      child: Scaffold(
+        backgroundColor: isDarkMode ? AppColors.bgDark : AppColors.bgLight,
+        body: Stack(
         children: [
           // ── Scrollable Auth Container ──────────────────────────────────────
           SafeArea(
@@ -126,9 +146,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Image.asset(AppConstants.logo, height: 200),
+                            Image.asset(AppConstants.logo, height: 120),
 
-                            const SizedBox(height: AppSpacing.xxl),
+                            const SizedBox(height: AppSpacing.lg),
 
                             // Header Section
                             Align(
@@ -259,6 +279,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                       ),
                                     ),
                                   ),
+                                  if (!_isLogin) ...[
+                                    _buildPasswordRequirements(locale),
+                                  ],
 
                                   // CONFIRM PASSWORD (REGISTER ONLY)
                                   if (!_isLogin) ...[
@@ -291,6 +314,83 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                           );
                                         }
                                       },
+                                    ),
+                                  ],
+
+                                  if (!_isLogin) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    Row(
+                                      children: [
+                                        Checkbox(
+                                          value: _agreeToTerms,
+                                          activeColor: AppColors.primary,
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _agreeToTerms = val ?? false;
+                                            });
+                                          },
+                                        ),
+                                        Expanded(
+                                          child: RichText(
+                                            text: TextSpan(
+                                              style: AppTypography.caption1.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface,
+                                              ),
+                                              children: [
+                                                TextSpan(
+                                                  text: locale.languageCode == 'id'
+                                                      ? 'Saya menyetujui '
+                                                      : 'I agree to the ',
+                                                ),
+                                                TextSpan(
+                                                  text: locale.languageCode == 'id'
+                                                      ? 'Ketentuan Layanan'
+                                                      : 'Terms of Service',
+                                                  style: const TextStyle(
+                                                    color: AppColors.primary,
+                                                    fontWeight: FontWeight.bold,
+                                                    decoration:
+                                                        TextDecoration.underline,
+                                                  ),
+                                                  recognizer: TapGestureRecognizer()
+                                                    ..onTap = () {
+                                                      _showTermsOfService(
+                                                        context,
+                                                        locale,
+                                                      );
+                                                    },
+                                                ),
+                                                TextSpan(
+                                                  text: locale.languageCode == 'id'
+                                                      ? ' dan '
+                                                      : ' and ',
+                                                ),
+                                                TextSpan(
+                                                  text: locale.languageCode == 'id'
+                                                      ? 'Kebijakan Privasi'
+                                                      : 'Privacy Policy',
+                                                  style: const TextStyle(
+                                                    color: AppColors.primary,
+                                                    fontWeight: FontWeight.bold,
+                                                    decoration:
+                                                        TextDecoration.underline,
+                                                  ),
+                                                  recognizer: TapGestureRecognizer()
+                                                    ..onTap = () {
+                                                      _showPrivacyPolicy(
+                                                        context,
+                                                        locale,
+                                                      );
+                                                    },
+                                                ),
+                                                const TextSpan(text: '.'),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
 
@@ -523,8 +623,9 @@ class _AuthPageState extends ConsumerState<AuthPage>
           ],
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildTextField({
     required TextEditingController controller,
@@ -536,71 +637,16 @@ class _AuthPageState extends ConsumerState<AuthPage>
     ValueChanged<String>? onChanged,
     Widget? suffixIcon,
   }) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(
-              alpha: 0.04,
-            ),
-            borderRadius: AppRadius.inputRadius,
-            border: Border.all(
-              color: errorText != null
-                  ? AppColors.error
-                  : (isDarkMode ? Colors.white : Colors.black).withValues(
-                      alpha: 0.08,
-                    ),
-            ),
-          ),
-          child: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
-            onChanged: onChanged,
-            style: AppTypography.subheadline,
-            decoration: InputDecoration(
-              prefixIcon: Icon(
-                icon,
-                size: 18,
-                color: errorText != null
-                    ? AppColors.error
-                    : Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
-              ),
-              suffixIcon: suffixIcon,
-              labelText: labelText,
-              labelStyle: AppTypography.labelMedium.copyWith(
-                color: errorText != null
-                    ? AppColors.error
-                    : Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
-              ),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm + 2,
-              ),
-            ),
-          ),
-        ),
-        if (errorText != null) ...[
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 6.0),
-            child: Text(
-              errorText,
-              style: AppTypography.caption2.copyWith(
-                color: AppColors.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ],
+    return AppTextField(
+      controller: controller,
+      labelText: labelText,
+      prefixIcon: icon,
+      errorText: errorText,
+      obscureText: obscureText,
+      isPassword: obscureText,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      suffixWidget: suffixIcon,
     );
   }
 
@@ -612,10 +658,19 @@ class _AuthPageState extends ConsumerState<AuthPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onPressed,
-      child: GlassContainer(
-        borderRadius: AppRadius.inputRadius,
+      child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+        decoration: BoxDecoration(
+          color: (isDark ? Colors.white : Colors.black).withValues(
+            alpha: 0.04,
+          ),
+          borderRadius: AppRadius.inputRadius,
+          border: Border.all(
+            color: (isDark ? Colors.white : Colors.black).withValues(
+              alpha: 0.08,
+            ),
+          ),
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -667,7 +722,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
     if (password.isEmpty) {
       _passwordError = t.errorPasswordEmpty;
       hasError = true;
-    } else if (password.length < 6) {
+    } else if (!_isLogin && !PasswordPolicy.isValid(password)) {
+      final locale = ref.read(localeProvider);
+      _passwordError = PasswordPolicy.validate(password, t, locale);
+      hasError = true;
+    } else if (_isLogin && password.length < 6) {
       _passwordError = t.errorWeakPassword;
       hasError = true;
     } else {
@@ -693,6 +752,19 @@ class _AuthPageState extends ConsumerState<AuthPage>
     if (_isLogin) {
       await notifier.signInEmail(email, password);
     } else {
+      if (!_agreeToTerms) {
+        final locale = ref.read(localeProvider);
+        final errorMsg = locale.languageCode == 'id'
+            ? 'Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.'
+            : 'You must agree to the Terms of Service and Privacy Policy.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
       await notifier.registerEmail(
         email: email,
         password: password,
@@ -700,5 +772,76 @@ class _AuthPageState extends ConsumerState<AuthPage>
         displayName: displayName,
       );
     }
+  }
+
+  void _showTermsOfService(BuildContext context, Locale locale) {
+    AppBottomSheet.show(
+      context: context,
+      title: LegalDocuments.getTermsOfServiceTitle(locale),
+      child: MarkdownContentView(
+        data: LegalDocuments.getTermsOfService(locale),
+      ),
+    );
+  }
+
+  void _showPrivacyPolicy(BuildContext context, Locale locale) {
+    AppBottomSheet.show(
+      context: context,
+      title: LegalDocuments.getPrivacyPolicyTitle(locale),
+      child: MarkdownContentView(
+        data: LegalDocuments.getPrivacyPolicy(locale),
+      ),
+    );
+  }
+
+  Widget _buildPasswordRequirements(Locale locale) {
+    final password = _passwordController.text;
+    final isId = locale.languageCode == 'id';
+
+    final hasLen = PasswordPolicy.hasMinLength(password);
+    final hasUpper = PasswordPolicy.hasUppercase(password);
+    final hasNum = PasswordPolicy.hasNumber(password);
+    final hasSpec = PasswordPolicy.hasSpecialChar(password);
+
+    final reqs = [
+      (hasLen, isId ? 'Minimal 8 karakter' : 'At least 8 characters'),
+      (hasUpper, isId ? 'Huruf besar (A-Z)' : 'Uppercase letter (A-Z)'),
+      (hasNum, isId ? 'Angka (0-9)' : 'Number (0-9)'),
+      (hasSpec, isId ? 'Simbol / khusus (@#\$...)' : 'Special symbol (@#\$...)'),
+    ];
+
+    final mutedColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs, left: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: reqs.map((req) {
+          final isMet = req.$1;
+          final label = req.$2;
+          final color = isMet ? AppColors.success : mutedColor;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2.0),
+            child: Row(
+              children: [
+                Icon(
+                  isMet ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+                  size: 13,
+                  color: color,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: AppTypography.caption1.copyWith(
+                    color: color,
+                    fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 }

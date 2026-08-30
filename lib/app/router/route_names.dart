@@ -25,6 +25,7 @@ class RouteNames {
   static const privacySafetySettings = '/profile/privacy-safety';
   static const notificationSettings = '/profile/notification-settings';
   static const billingPlansSettings = '/profile/billing-plans';
+  static const storageSettings = '/profile/storage';
   static const blockedUsers = '/profile/blocked-users';
   static const reports = '/profile/reports';
   static const privacyPolicy = '/profile/privacy-policy';
@@ -39,6 +40,9 @@ class RouteNames {
   static const recipeEditor = '/recipe-editor';
   static String recipeDetailPath(String id) =>
       '$recipeDetail/${Uri.encodeComponent(id)}';
+  static const collectionDetail = '/collection';
+  static String collectionDetailPath(String id) =>
+      '$collectionDetail/${Uri.encodeComponent(id)}';
 
   // Kitchen
   static const pantry = '/kitchen/pantry';
@@ -50,9 +54,12 @@ class RouteNames {
 
   // Chat
   static const chatRoom = '/chat/room';
+  static const chatDetail = '/chat/detail';
+  static const callScreen = '/chat/call';
 
   // Cooking
   static const cooking = '/cooking';
   static const onboarding = '/onboarding';
   static const videoFeed = '/video-feed';
+  static const bitesUpload = '/bites-upload';
 }

@@ -14,6 +14,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/tag_translator.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/ads/banner_ad_widget.dart';
@@ -704,98 +705,98 @@ class _SearchPageState extends ConsumerState<SearchPage>
             title: Text(t.searchTitle),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              searchSidePadding,
-              AppSpacing.md,
-              searchSidePadding,
-              AppSpacing.md,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             sliver: SliverToBoxAdapter(
               child: _boundedSearchRow(
                 context,
                 Column(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SearchBar(
-                            controller: _searchController,
-                            leading: Icon(
-                              CupertinoIcons.search,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            hintText: t.searchPeopleAndRecipes,
-                            onChanged: (value) {
-                              if (value.isEmpty) {
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: searchSidePadding,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: AppSearchBar(
+                              controller: _searchController,
+                              hintText: t.searchPeopleAndRecipes,
+                              onChanged: (value) {
+                                if (value.isEmpty) {
+                                  _searchDebounce?.cancel();
+                                  setState(() {
+                                    _query = '';
+                                    _isDebouncing = false;
+                                  });
+                                  _loadMoreRecipes(clear: true);
+                                  return;
+                                }
+                                setState(() => _isDebouncing = true);
                                 _searchDebounce?.cancel();
-                                setState(() {
-                                  _query = '';
-                                  _isDebouncing = false;
-                                });
-                                _loadMoreRecipes(clear: true);
-                                return;
-                              }
-                              setState(() => _isDebouncing = true);
-                              _searchDebounce?.cancel();
-                              _searchDebounce = Timer(
-                                const Duration(milliseconds: 600),
-                                () {
-                                  if (mounted) {
-                                    setState(() {
-                                      _query = value;
-                                      _isDebouncing = false;
-                                    });
-                                    _loadMoreRecipes(
-                                      clear: true,
-                                    ); // Task 13: Refresh list on search
-                                  }
-                                },
-                              );
-                            },
-                            trailing: [
-                              if (_isDebouncing)
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                  ),
-                                  child: SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: AppleSmallLoadingIndicator(),
-                                  ),
-                                ),
-                              if (_query.isNotEmpty ||
-                                  _searchController.text.isNotEmpty)
-                                IconButton(
-                                  tooltip: t.cancel,
-                                  onPressed: () {
-                                    _searchDebounce?.cancel();
-                                    _searchController.clear();
-                                    setState(() {
-                                      _query = '';
-                                      _isDebouncing = false;
-                                    });
-                                    _loadMoreRecipes(clear: true);
+                                _searchDebounce = Timer(
+                                  const Duration(milliseconds: 300),
+                                  () {
+                                    if (mounted) {
+                                      setState(() {
+                                        _query = value;
+                                        _isDebouncing = false;
+                                      });
+                                      _loadMoreRecipes(
+                                        clear: true,
+                                      );
+                                    }
                                   },
-                                  icon: Icon(
-                                    CupertinoIcons.xmark_circle_fill,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                );
+                              },
+                              trailing: [
+                                if (_isDebouncing)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                    ),
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: AppleSmallLoadingIndicator(),
+                                    ),
                                   ),
-                                ),
-                            ],
+                                if (_query.isNotEmpty ||
+                                    _searchController.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: t.cancel,
+                                    onPressed: () {
+                                      _searchDebounce?.cancel();
+                                      _searchController.clear();
+                                      setState(() {
+                                        _query = '';
+                                        _isDebouncing = false;
+                                      });
+                                      _loadMoreRecipes(clear: true);
+                                    },
+                                    icon: Icon(
+                                      CupertinoIcons.xmark_circle_fill,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        IconButton.filledTonal(
-                          icon: const Icon(CupertinoIcons.slider_horizontal_3),
-                          onPressed: () => _showFilterSheet(context, theme, t),
-                          tooltip: 'Filters',
-                        ),
-                      ],
+                          const SizedBox(width: AppSpacing.sm),
+                          IconButton.filledTonal(
+                            icon: const Icon(CupertinoIcons.slider_horizontal_3),
+                            onPressed: () => _showFilterSheet(context, theme, t),
+                            tooltip: 'Filters',
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: searchSidePadding,
+                      ),
                       child: Row(
                         children: [
                           FilterChip(

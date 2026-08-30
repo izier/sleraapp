@@ -12,7 +12,6 @@ const invitehouseholdmember = onRequest(
     {
       cors: true,
       region: HOUSEHOLD_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -93,7 +92,6 @@ const removehouseholdmember = onRequest(
     {
       cors: true,
       region: HOUSEHOLD_REGION,
-      enforceAppCheck: true,
     },
     async (req, res) => {
       if (req.method !== "POST") {

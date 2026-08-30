@@ -79,6 +79,9 @@ ThemeData get appLightTheme {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: AppColors.bgLight,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
     ),
 
@@ -542,11 +545,17 @@ ThemeData get appLightTheme {
       textStyle: WidgetStateProperty.all(
         const TextStyle(fontSize: 15, color: AppColors.textPrimary),
       ),
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return const BorderSide(color: AppColors.primary, width: 1.5);
+        }
+        return BorderSide(color: AppColors.dividerLight.withValues(alpha: 0.5));
+      }),
       shape: WidgetStateProperty.all(
         const RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
       ),
       padding: WidgetStateProperty.all(
-        const EdgeInsets.symmetric(horizontal: 18),
+        const EdgeInsets.symmetric(horizontal: 16),
       ),
     ),
 
@@ -971,6 +980,9 @@ ThemeData get appDarkTheme {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: AppColors.bgDark,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
     ),
 
@@ -1082,11 +1094,17 @@ ThemeData get appDarkTheme {
       textStyle: WidgetStateProperty.all(
         const TextStyle(fontSize: 15, color: AppColors.textPrimaryDark),
       ),
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return const BorderSide(color: AppColors.primary, width: 1.5);
+        }
+        return const BorderSide(color: Color(0x1AFFFFFF));
+      }),
       shape: WidgetStateProperty.all(
         const RoundedRectangleBorder(borderRadius: AppRadius.inputRadius),
       ),
       padding: WidgetStateProperty.all(
-        const EdgeInsets.symmetric(horizontal: 18),
+        const EdgeInsets.symmetric(horizontal: 16),
       ),
     ),
 

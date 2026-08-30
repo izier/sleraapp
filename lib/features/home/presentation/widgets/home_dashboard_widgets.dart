@@ -29,7 +29,9 @@ import 'recipe_card.dart';
 // ───────── KITCHEN GLANCE WIDGET (PANTRY & SHOPPING) ─────────
 
 class KitchenGlanceWidget extends ConsumerStatefulWidget {
-  const KitchenGlanceWidget({super.key});
+  const KitchenGlanceWidget({super.key, this.sidePadding = AppSpacing.md});
+
+  final double sidePadding;
 
   @override
   ConsumerState<KitchenGlanceWidget> createState() =>
@@ -124,7 +126,7 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -144,7 +146,7 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
           child: CupertinoSegmentedControl<int>(
             groupValue: _activeTab,
             selectedColor: theme.colorScheme.primary,
@@ -197,8 +199,9 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                       });
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: widget.sidePadding,
                       ),
                       itemCount: sorted.length + 1,
                       itemBuilder: (context, index) {
@@ -282,8 +285,9 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                         .toList();
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: widget.sidePadding,
                       ),
                       itemCount: activeItems.length + 1,
                       itemBuilder: (context, index) {
@@ -313,20 +317,13 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTypography.bodyEmphasized,
                               ),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      item.quantity,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.caption1.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                item.quantity,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption1.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -382,7 +379,9 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
 // ───────── YOUR COOKING PLAN WIDGET ─────────
 
 class CookingPlanWidget extends ConsumerWidget {
-  const CookingPlanWidget({super.key});
+  const CookingPlanWidget({super.key, this.sidePadding = AppSpacing.md});
+
+  final double sidePadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -397,7 +396,7 @@ class CookingPlanWidget extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: EdgeInsets.symmetric(horizontal: sidePadding),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -427,18 +426,27 @@ class CookingPlanWidget extends ConsumerWidget {
                   pf.day == now.day;
             }).toList();
 
-            final unscheduledPlans = plans
-                .where((p) => p.plannedFor == null)
-                .toList();
+            final unscheduledPlans =
+                plans.where((p) => p.plannedFor == null).toList();
 
             if (todayPlans.isEmpty && unscheduledPlans.isEmpty) {
               return Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Center(
-                  child: Text(
-                    t.noMealsPlannedToday,
-                    style: AppTypography.body.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                padding: EdgeInsets.symmetric(
+                  horizontal: sidePadding,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: appTheme.cardColor,
+                    borderRadius: AppRadius.cardRadius,
+                  ),
+                  child: Center(
+                    child: Text(
+                      t.noMealsPlannedToday,
+                      style: AppTypography.subheadline.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -446,12 +454,12 @@ class CookingPlanWidget extends ConsumerWidget {
             }
 
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (todayPlans.isNotEmpty) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: sidePadding,
                     ),
                     child: Text(
                       t.todaySchedule,
@@ -462,14 +470,17 @@ class CookingPlanWidget extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   ...todayPlans.map(
-                    (p) => _buildPlannedRecipeRow(context, ref, p, pantryLines),
+                    (p) => Padding(
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      child: _buildPlannedRecipeRow(context, ref, p, pantryLines),
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (unscheduledPlans.isNotEmpty) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: sidePadding,
                     ),
                     child: Text(
                       t.unscheduledShelf,
@@ -483,8 +494,9 @@ class CookingPlanWidget extends ConsumerWidget {
                     height: 140,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: sidePadding,
                       ),
                       itemCount: unscheduledPlans.length,
                       itemBuilder: (context, index) {
@@ -549,12 +561,10 @@ class CookingPlanWidget extends ConsumerWidget {
                                           ),
                                     ),
                                   ),
-                                  CupertinoButton(
-                                    padding: EdgeInsets.zero,
-                                    child: const Icon(
+                                  IconButton(
+                                    icon: const Icon(
                                       CupertinoIcons.play_circle_fill,
-                                      color: AppColors.error,
-                                      size: 32,
+                                      color: AppColors.primary,
                                     ),
                                     onPressed: () {
                                       context.push(
@@ -591,16 +601,11 @@ class CookingPlanWidget extends ConsumerWidget {
     final theme = Theme.of(context);
     final appTheme =
         theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
-    final missingCount = const RecipePantryMatcher().countMissing(
-      p.recipe,
-      pantryLines,
-    );
+    final missingCount =
+        const RecipePantryMatcher().countMissing(p.recipe, pantryLines);
 
     return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: appTheme.cardColor,
@@ -631,32 +636,29 @@ class CookingPlanWidget extends ConsumerWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   p.recipe.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.subheadlineEmphasized,
+                  style: AppTypography.bodyEmphasized,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   missingCount == 0
-                      ? 'Ready to cook (0 missing)'
-                      : 'Needs $missingCount ingredients',
+                      ? 'Ready to cook'
+                      : 'Missing $missingCount items',
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
                         ? AppColors.success
-                        : theme.colorScheme.onSurfaceVariant,
+                        : AppColors.warning,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            child: const Icon(
+          IconButton(
+            icon: const Icon(
               CupertinoIcons.play_circle_fill,
               color: AppColors.error,
               size: 32,
@@ -674,7 +676,9 @@ class CookingPlanWidget extends ConsumerWidget {
 // ───────── FOOD REELS CAROUSEL WIDGET ─────────
 
 class FoodReelsCarouselWidget extends ConsumerWidget {
-  const FoodReelsCarouselWidget({super.key});
+  const FoodReelsCarouselWidget({super.key, this.sidePadding = AppSpacing.md});
+
+  final double sidePadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -688,7 +692,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: EdgeInsets.symmetric(horizontal: sidePadding),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -726,7 +730,8 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
               }
               return ListView.builder(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                clipBehavior: Clip.none,
+                padding: EdgeInsets.symmetric(horizontal: sidePadding),
                 itemCount: reels.length,
                 itemBuilder: (context, index) {
                   final reel = reels[index];

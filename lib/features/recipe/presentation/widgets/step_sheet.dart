@@ -179,6 +179,7 @@ class _StepSheetState extends State<StepSheet> {
                   parent: AlwaysScrollableScrollPhysics(),
                 ),
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
                 itemCount: _imageUrls.length,
                 itemBuilder: (context, index) {
                   return Padding(
@@ -229,6 +230,7 @@ class _StepSheetState extends State<StepSheet> {
                   parent: AlwaysScrollableScrollPhysics(),
                 ),
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
                 itemCount: _videoUrls.length,
                 itemBuilder: (context, index) {
                   final videoUrl = _videoUrls[index];

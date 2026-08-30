@@ -812,6 +812,191 @@
   "chatMessageCopied": "Message copied.",
   "chatImageSendFailed": "Could not send photo.",
   "chatRecipeSendSoon": "Recipe sharing needs recipe selection next.",
+  "chatNewGroup": "New Group",
+  "chatGroupChat": "Group Chat",
+  "chatUnpinChat": "Unpin Chat",
+  "chatPinToTop": "Pin to Top",
+  "chatUnmuteNotifications": "Unmute Notifications",
+  "chatMuteNotifications": "Mute Notifications",
+  "chatMarkAsRead": "Mark as Read",
+  "chatClearHistory": "Clear History",
+  "chatClearHistoryConfirm": "Are you sure you want to clear the chat history? All messages and shared media will be deleted.",
+  "chatDeleteChat": "Delete Chat",
+  "chatDeleteChatConfirm": "Are you sure you want to delete this chat conversation?",
+  "chatTyping": "typing...",
+  "chatMembersCount": "{count, plural, =1{1 member} other{{count} members}}",
+  "@chatMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchInChat": "Search in Chat",
+  "chatAudioCall": "Audio Call",
+  "chatVideoCall": "Video Call",
+  "chatDetails": "Chat Details",
+  "chatSearchConversationHint": "Search in conversation...",
+  "chatPinnedMessage": "Pinned message",
+  "chatUnpin": "Unpin",
+  "chatPin": "Pin",
+  "chatStar": "Star",
+  "chatUnstar": "Unstar",
+  "chatReply": "Reply",
+  "chatEdit": "Edit",
+  "chatCall": "Call",
+  "chatVideo": "Video",
+  "chatMute": "Mute",
+  "chatMuted": "Muted",
+  "chatTabMedia": "Media ({count})",
+  "@chatTabMedia": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabRecipes": "Recipes ({count})",
+  "@chatTabRecipes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabAudio": "Audio ({count})",
+  "@chatTabAudio": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabLinks": "Links ({count})",
+  "@chatTabLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabStarred": "Starred ({count})",
+  "@chatTabStarred": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatNoSharedMedia": "No shared media yet",
+  "chatNoSharedRecipes": "No shared recipes yet",
+  "chatNoSharedAudio": "No audio messages yet",
+  "chatNoSharedLinks": "No links shared yet",
+  "chatNoStarredMessages": "No starred messages yet",
+  "chatCalling": "Calling...",
+  "chatCallConnected": "Connected",
+  "chatCallEnded": "Call Ended",
+  "chatSpeaker": "Speaker",
+  "chatEndCall": "End Call",
+  "chatCamera": "Camera",
+  "chatGroupName": "Group Name",
+  "chatGroupNameHint": "e.g. Weekend Cooking Club",
+  "chatSelectParticipants": "Select Participants",
+  "chatCreateGroup": "Create Group",
+  "chatCreatePoll": "Create Poll",
+  "chatPollQuestionHint": "Ask a question...",
+  "chatPollOption": "Option {number}",
+  "@chatPollOption": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "chatPollAddOption": "Add Option",
+  "chatPollMultipleAnswers": "Allow multiple answers",
+  "chatShareLocation": "Share Location",
+  "chatCurrentLocation": "Current Location",
+  "chatSearchLocationHint": "Search city, place, or address...",
+  "chatLocationNoGpsHint": "GPS disabled. Drag map or search to pick any location.",
+  "chatLocationSearching": "Searching locations...",
+  "chatLocationNoResults": "No locations found",
+  "chatLocationPinName": "Location Name",
+  "chatLocationAddress": "Address",
+  "chatLocatingGps": "Locating via GPS...",
+  "chatZoomIn": "Zoom In",
+  "chatZoomOut": "Zoom Out",
+  "chatPhotosAndVideos": "Photos & Videos",
+  "chatLocation": "Location",
+  "chatPoll": "Poll",
+  "chatBiteVideo": "Bite Video",
+  "chatWatchBite": "Watch Bite",
+  "chatCookingSessionLive": "Live Cooking Session",
+  "chatJoinCooking": "Join Cooking",
+  "chatSharedPantryItem": "Shared Pantry Item",
+  "chatSharedShoppingList": "Shared Shopping List",
+  "chatChecklist": "Checklist",
+  "chatCreateChecklist": "Create Checklist",
+  "chatChecklistTitleHint": "Checklist title (e.g. Dinner Party Prep)",
+  "chatChecklistAddItem": "Add Task",
+  "chatChecklistShare": "Share Checklist",
+  "chatChecklistCompletedCount": "{completed} of {total} completed",
+  "@chatChecklistCompletedCount": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chatChecklistAllCompleted": "All tasks completed!",
+  "chatChecklistTaskHint": "Task item",
+  "chatShoppingShareAll": "Share All ({count} items)",
+  "@chatShoppingShareAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatImportedShoppingList": "Imported {count} items to your shopping list",
+  "@chatImportedShoppingList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatAddToPantry": "Add to My Pantry",
+  "chatAddToShopping": "Add to My Shopping List",
+  "chatVote": "Vote",
+  "chatVotesCount": "{count, plural, =1{1 vote} other{{count} votes}}",
+  "@chatVotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSlideToCancel": "Slide to cancel",
+  "chatReleaseToSend": "Release to send",
+  "chatCrop": "Crop",
+  "chatDraw": "Draw",
+  "chatText": "Text",
+  "chatFilters": "Filters",
+  "chatTrimVideo": "Trim Video",
+  "chatStepsCount": "{count, plural, =1{1 step} other{{count} steps}}",
+  "@chatStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatEmptyShoppingList": "Your shopping list is empty.",
+  "chatRecordVoiceNote": "Record Voice Note",
   "unknownUser": "Unknown",
   "deleteSelectedItemsConfirmation": "Delete {count} items?",
   "storageErrorEmptyRecipeImage": "Cannot upload recipe image: filePath is empty",
@@ -1116,7 +1301,145 @@
   "unscheduledShelf": "Cook ASAP / Unscheduled",
   "todaySchedule": "Today's Schedule",
   "scheduleMeal": "Schedule Meal",
-  "unscheduled": "Unscheduled",
   "shoppingAddSheetTitle": "Add to shopping list",
-  "shoppingItemAdded": "Added to shopping list"
+  "shoppingItemAdded": "Added to shopping list",
+  "posts": "Posts",
+  "bites": "Bites",
+  "uploadBite": "Upload Bite",
+  "searchBites": "Search Bites...",
+  "searchSavedBites": "Search saved bites...",
+  "searchCollections": "Search collections...",
+  "noBitesFound": "No Bites Found",
+  "noBitesFoundQuery": "No video bites matched \"{query}\".",
+  "@noBitesFoundQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noBitesYet": "No Bites Yet",
+  "noBitesYetMe": "Record or upload your first cooking bite linked to a structured recipe!",
+  "noBitesYetCreator": "This creator has not posted any video bites yet.",
+  "noSavedBitesFound": "No Saved Bites Found",
+  "noSavedBitesFoundQuery": "No saved bites matched \"{query}\".",
+  "@noSavedBitesFoundQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSavedBites": "No Saved Bites",
+  "noSavedBitesDesc": "Video bites you bookmark while watching will appear here.",
+  "newCollection": "New Collection",
+  "curateRecipesBites": "Curate recipes & bites",
+  "privacyPolicy": "Privacy Policy",
+  "termsOfService": "Terms of Service",
+  "logOut": "Log Out",
+  "logOutConfirmation": "Are you sure you want to log out of Slera?",
+  "editImage": "Edit Image",
+  "crop": "Crop",
+  "freeCrop": "Freeform",
+  "rotate": "Rotate",
+  "flipHorizontal": "Flip Horizontal",
+  "flipVertical": "Flip Vertical",
+  "draw": "Draw",
+  "pen": "Pen",
+  "pencil": "Pencil",
+  "brush": "Brush",
+  "highlighter": "Highlighter",
+  "addText": "Add Text",
+  "adjustments": "Adjustments",
+  "exposure": "Exposure",
+  "contrast": "Contrast",
+  "saturation": "Saturation",
+  "warmth": "Warmth",
+  "undo": "Undo",
+  "redo": "Redo",
+  "reset": "Reset",
+  "viewOnce": "View Once",
+  "timedMedia": "Timed Media",
+  "voiceNotePreview": "Voice Note Preview",
+  "sendVoiceNote": "Send Voice Note",
+  "discardRecording": "Discard Recording",
+  "editAnnotate": "Edit / Annotate",
+  "openedMedia": "Opened",
+  "viewOncePhoto": "Photo (View Once)",
+  "viewOnceVideo": "Video (View Once)",
+  "viewOnceVoice": "Voice Note (View Once)",
+  "timedPhoto": "Photo ({seconds}s)",
+  "@timedPhoto": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "timedVideo": "Video ({seconds}s)",
+  "@timedVideo": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "timedVoice": "Voice Note ({seconds}s)",
+  "@timedVoice": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "create": "Create",
+  "saved": "Saved",
+  "collections": "Collections",
+  "editPhoto": "Edit / Annotate Photo",
+  "nutrition": "Nutrition",
+  "nutritionFacts": "Nutrition Facts",
+  "nutritionBreakdown": "Nutrition Breakdown",
+  "calories": "Calories",
+  "protein": "Protein",
+  "carbs": "Carbs",
+  "fat": "Fat",
+  "saturatedFat": "Saturated Fat",
+  "fiber": "Dietary Fiber",
+  "sugar": "Sugar",
+  "sodium": "Sodium",
+  "perServing": "Per Serving",
+  "totalRecipe": "Total Recipe",
+  "nutriScore": "Nutri-Score",
+  "novaScore": "NOVA Group",
+  "openFoodFacts": "OpenFoodFacts",
+  "openFoodFactsSearch": "Search OpenFoodFacts",
+  "openFoodFactsSearchHint": "Search grocery products, snacks, ingredients...",
+  "scannedProduct": "Scanned Product",
+  "cookWithThis": "Cook With This",
+  "recipesUsingThis": "Find Recipes",
+  "allergenWarning": "Allergen Warning",
+  "containsAllergens": "Contains allergens matching your profile: {allergens}",
+  "@containsAllergens": {
+    "placeholders": {
+      "allergens": {
+        "type": "String"
+      }
+    }
+  },
+  "noNutritionData": "Nutrition data not available",
+  "highProtein": "High Protein",
+  "lowCarb": "Low Carb",
+  "lowCalorie": "Low Calorie",
+  "highFiber": "High Fiber",
+  "lowSodium": "Low Sodium",
+  "ketoFriendly": "Keto Friendly",
+  "ultraProcessed": "Ultra-processed",
+  "processedFood": "Processed",
+  "unprocessedFood": "Unprocessed / Natural",
+  "lookupNutrition": "Lookup Nutrition",
+  "scanBarcodePrompt": "Scan food barcode to inspect nutrition and allergens",
+  "brand": "Brand",
+  "ingredientsList": "Ingredients",
+  "ecoScore": "Eco-Score"
 }
+

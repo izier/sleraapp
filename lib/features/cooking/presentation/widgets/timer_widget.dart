@@ -27,6 +27,7 @@ class _CookingTimerState extends ConsumerState<CookingTimer> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: Row(
         mainAxisSize: MainAxisSize.min,

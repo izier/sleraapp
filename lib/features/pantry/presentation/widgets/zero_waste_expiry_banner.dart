@@ -1,0 +1,114 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
+import '../providers/zero_waste_expiry_provider.dart';
+
+class ZeroWasteExpiryBanner extends ConsumerWidget {
+  const ZeroWasteExpiryBanner({
+    super.key,
+    required this.onGenerateZeroWasteRecipe,
+  });
+
+  final VoidCallback onGenerateZeroWasteRecipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final expiringItemsAsync = ref.watch(expiringPantryItemsProvider);
+
+
+    return expiringItemsAsync.when(
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+
+        final count = items.length;
+        final service = ref.read(zeroWasteExpiryServiceProvider);
+        final potentialPoints = service.calculateRescuePoints(count);
+
+        return Container(
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.amber.shade900.withValues(alpha: 0.85),
+                Colors.orange.shade800.withValues(alpha: 0.85),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                CupertinoIcons.leaf_arrow_circlepath,
+                color: Colors.lightGreenAccent,
+                size: 28,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Zero-Waste Alert: $count Expiring Items',
+                      style: AppTypography.subheadlineEmphasized.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Prevent waste & earn +$potentialPoints Slera Points!',
+                      style: AppTypography.footnote.copyWith(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: onGenerateZeroWasteRecipe,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Text(
+                    'Cook Now',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+
+    );
+  }
+}

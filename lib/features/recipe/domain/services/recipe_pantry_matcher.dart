@@ -6,6 +6,14 @@ import '../entities/recipe.dart';
 class RecipePantryMatcher {
   const RecipePantryMatcher();
 
+  /// Calculates the percentage (0.0 to 100.0) of recipe ingredients in stock in pantry.
+  double calculateMatchPercentage(Recipe recipe, List<PantryLine> pantry) {
+    if (recipe.ingredients.isEmpty) return 100.0;
+    final missing = countMissing(recipe, pantry);
+    final matched = recipe.ingredients.length - missing;
+    return ((matched / recipe.ingredients.length) * 100.0).clamp(0.0, 100.0);
+  }
+
   /// Returns the count of ingredients missing from the recipe based on the pantry.
   ///
   /// Matches using canonical ingredient IDs, local resolved alias IDs, and normalized display names.

@@ -1,0 +1,180 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../l10n/app_localizations.dart';
+import '../../../shopping/presentation/providers/shopping_list_provider.dart';
+import '../../domain/entities/chat_message.dart';
+
+class ShoppingListBubble extends ConsumerWidget {
+  const ShoppingListBubble({
+    super.key,
+    required this.message,
+    required this.isCurrentUser,
+  });
+
+  final ChatMessage message;
+  final bool isCurrentUser;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final t = AppLocalizations.of(context)!;
+
+    final title = message.shoppingListTitle ?? t.chatSharedShoppingList;
+    final items = message.shoppingListItems;
+    final estimatedCost = message.shoppingListEstimatedCost;
+    final currency = message.shoppingListCurrency ?? '\$';
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 290),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.25),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.teal.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.cart_fill, size: 12, color: Colors.teal),
+                      const SizedBox(width: 4),
+                      Text(
+                        t.chatSharedShoppingList.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.teal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '${items.length} items',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Title & Estimated Cost
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (estimatedCost != null && estimatedCost > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Est. Total: $currency${estimatedCost.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.green,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+
+            // Items Preview (up to 5 items shown)
+            ...items.take(5).map((item) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.checkmark_circle,
+                        size: 14,
+                        color: Colors.teal,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item,
+                          style: const TextStyle(fontSize: 13),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+
+            if (items.length > 5) ...[
+              const SizedBox(height: 4),
+              Text(
+                '+ ${items.length - 5} more items',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 10),
+
+            // Import All Action Button
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: const Icon(CupertinoIcons.arrow_down_doc_fill, size: 16),
+                label: Text(t.chatAddToShopping),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: () async {
+                  final controller = ref.read(shoppingListControllerProvider);
+                  for (final item in items) {
+                    await controller.addItem(name: item);
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(t.chatImportedShoppingList(items.length)),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

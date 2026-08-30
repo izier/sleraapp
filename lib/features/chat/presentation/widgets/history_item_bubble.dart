@@ -1,0 +1,159 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/route_names.dart';
+import '../../domain/entities/chat_message.dart';
+
+class HistoryItemBubble extends StatelessWidget {
+  const HistoryItemBubble({
+    super.key,
+    required this.message,
+    required this.isCurrentUser,
+  });
+
+  final ChatMessage message;
+  final bool isCurrentUser;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final isCooking = message.historyType == 'cooking';
+    final title = message.historyTitle ?? (isCooking ? 'Cooking History' : 'Shopping Trip');
+    final subtitle = message.historySubtitle;
+    final totalCost = message.historyTotalCost;
+    final items = message.historyItems;
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 280),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: (isCooking ? Colors.orange : Colors.indigo).withValues(alpha: 0.3),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (isCooking ? Colors.orange : Colors.indigo).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isCooking ? CupertinoIcons.flame_fill : CupertinoIcons.bag_fill,
+                        size: 12,
+                        color: isCooking ? Colors.orange : Colors.indigo,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isCooking ? 'COOKING ACTIVITY' : 'GROCERY TRIP',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isCooking ? Colors.orange : Colors.indigo,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Title & Subtitle
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (totalCost != null && totalCost > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Total: \$${totalCost.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green,
+                ),
+              ),
+            ],
+
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...items.take(3).map((item) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1),
+                    child: Row(
+                      children: [
+                        const Icon(CupertinoIcons.smallcircle_fill_circle, size: 10, color: Colors.grey),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: const TextStyle(fontSize: 12),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+            ],
+
+            const SizedBox(height: 10),
+
+            // View in Activity Page Button
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(CupertinoIcons.arrow_up_right_square, size: 16),
+                label: const Text('View Activity'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: () {
+                  context.push(RouteNames.activity);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

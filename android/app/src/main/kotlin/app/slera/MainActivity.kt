@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             channelName
@@ -32,6 +33,23 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
                     tts?.stop()
                     pendingSpeech = null
                     result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "slera/screen_security"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "enableSecureScreen" -> {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(true)
+                }
+                "disableSecureScreen" -> {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }

@@ -13,8 +13,10 @@ import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_error_localizer.dart';
 
@@ -157,254 +159,166 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     bool isLoading,
     String? serverError,
   ) {
-    return ClipRRect(
+    return GlassContainer(
       key: const ValueKey('form_view'),
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(
-              alpha: 0.03,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: (isDarkMode ? Colors.white : Colors.black).withValues(
-                alpha: 0.08,
-              ),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t.forgotPasswordInstruction,
+            style: AppTypography.footnote.copyWith(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.7),
+              height: 1.5,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t.forgotPasswordInstruction,
-                style: AppTypography.footnote.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.7),
-                  height: 1.5,
+          const SizedBox(height: AppSpacing.lg),
+
+          // EMAIL INPUT
+          AppTextField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) {
+              if (_emailError != null) {
+                setState(() => _emailError = null);
+              }
+            },
+            prefixIcon: CupertinoIcons.mail,
+            labelText: t.email,
+            errorText: _emailError,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          if (serverError != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.2),
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // EMAIL INPUT
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: (isDarkMode ? Colors.white : Colors.black)
-                          .withValues(alpha: 0.03),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: _emailError != null
-                            ? AppColors.error
-                            : (isDarkMode ? Colors.white : Colors.black)
-                                  .withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: AppTypography.subheadline,
-                      onChanged: (_) {
-                        if (_emailError != null) {
-                          setState(() => _emailError = null);
-                        }
-                      },
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(
-                          CupertinoIcons.mail,
-                          size: 18,
-                          color: _emailError != null
-                              ? AppColors.error
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                        labelText: t.email,
-                        labelStyle: AppTypography.labelMedium.copyWith(
-                          color: _emailError != null
-                              ? AppColors.error
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm + 2,
-                        ),
+                  const Icon(
+                    CupertinoIcons.exclamationmark_circle_fill,
+                    color: AppColors.error,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      serverError,
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  if (_emailError != null) ...[
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6.0),
-                      child: Text(
-                        _emailError!,
-                        style: AppTypography.caption2.copyWith(
-                          color: AppColors.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
-              const SizedBox(height: AppSpacing.lg),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
 
-              if (serverError != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: AppColors.error.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        CupertinoIcons.exclamationmark_circle_fill,
-                        color: AppColors.error,
-                        size: 18,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          serverError,
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.error,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-
-              // SUBMIT BUTTON
-              AdaptiveButton(
-                color: AppColors.primary,
-                onPressed: isLoading
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        _submit();
-                      },
-                child: Text(
-                  t.sendResetLink,
-                  style: AppTypography.buttonLarge.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+          // SUBMIT BUTTON
+          AdaptiveButton(
+            color: AppColors.primary,
+            onPressed: isLoading
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    _submit();
+                  },
+            child: Text(
+              t.sendResetLink,
+              style: AppTypography.buttonLarge.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildSuccessView(BuildContext context, AppLocalizations t) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return ClipRRect(
+    return GlassContainer(
       key: const ValueKey('success_view'),
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding + 8),
-          decoration: BoxDecoration(
-            color: (isDarkMode ? Colors.white : Colors.black).withValues(
-              alpha: 0.03,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: (isDarkMode ? Colors.white : Colors.black).withValues(
-                alpha: 0.08,
-              ),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Glow background
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.success,
-                            blurRadius: 28,
-                            spreadRadius: -4,
-                          ),
-                        ],
+      padding: const EdgeInsets.all(AppSpacing.cardPadding + 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Glow background
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.success,
+                        blurRadius: 28,
+                        spreadRadius: -4,
                       ),
-                    ),
-                    const Icon(
-                      CupertinoIcons.check_mark_circled_solid,
-                      color: AppColors.success,
-                      size: 72,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                t.resetLinkSent,
-                textAlign: TextAlign.center,
-                style: AppTypography.title3Emphasized.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                t.resetLinkSentDetail,
-                textAlign: TextAlign.center,
-                style: AppTypography.footnote.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.6),
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              AdaptiveButton(
-                color: Theme.of(context).colorScheme.onSurface,
-                textColor: Theme.of(context).colorScheme.surface,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  context.pop();
-                },
-                child: Text(
-                  t.backToLogin,
-                  style: AppTypography.buttonLarge.copyWith(
-                    fontWeight: FontWeight.bold,
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const Icon(
+                  CupertinoIcons.check_mark_circled_solid,
+                  color: AppColors.success,
+                  size: 72,
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            t.resetLinkSent,
+            textAlign: TextAlign.center,
+            style: AppTypography.title3Emphasized.copyWith(
+              fontWeight: FontWeight.bold,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            t.resetLinkSentDetail,
+            textAlign: TextAlign.center,
+            style: AppTypography.footnote.copyWith(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.6),
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          AdaptiveButton(
+            color: Theme.of(context).colorScheme.onSurface,
+            textColor: Theme.of(context).colorScheme.surface,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              context.pop();
+            },
+            child: Text(
+              t.backToLogin,
+              style: AppTypography.buttonLarge.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

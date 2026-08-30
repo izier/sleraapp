@@ -7,6 +7,8 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -18,9 +20,10 @@ class CreateGroupSheet extends ConsumerStatefulWidget {
   const CreateGroupSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
-      title: 'New Group Chat',
+      title: t.chatNewGroup,
       child: const CreateGroupSheet(),
     );
   }
@@ -80,6 +83,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final currentUser = ref.watch(authStateProvider).value;
+    final t = AppLocalizations.of(context)!;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -90,26 +94,17 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Group Title Input
-          TextField(
+          AppTextField(
             controller: _groupNameController,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              hintText: 'Group Name (e.g. Family Kitchen)',
-              prefixIcon: Icon(CupertinoIcons.group),
-              border: OutlineInputBorder(
-                borderRadius: AppRadius.pillRadius,
-              ),
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-            ),
+            hintText: t.chatGroupNameHint,
+            prefixIcon: CupertinoIcons.group,
             onChanged: (_) => setState(() {}),
           ),
 
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Select Members (${_selectedUserIds.length})',
+            '${t.chatSelectParticipants} (${_selectedUserIds.length})',
             style: AppTypography.subheadline.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurfaceVariant,
@@ -131,7 +126,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                         child: Text(
-                          'Follow chefs or friends to add them to a group.',
+                          t.chatNoUsersFound,
                           textAlign: TextAlign.center,
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -215,7 +210,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Create Group'),
+                : Text(t.chatCreateGroup),
           ),
         ],
       ),

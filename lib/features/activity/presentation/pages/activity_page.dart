@@ -27,6 +27,7 @@ import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.d
 
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
 bool activityUsesSplitWorkspaceForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -1118,6 +1119,10 @@ class _ShoppingHistoryCard extends ConsumerWidget {
       }
     }
 
+    final shopperName =
+        item['shopperName']?.toString() ?? item['completedByName']?.toString();
+    final dateStr = _formatDate(item['completedAt']);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: GlassContainer(
@@ -1149,7 +1154,11 @@ class _ShoppingHistoryCard extends ConsumerWidget {
                   ),
               ],
             ),
-            subtitle: Text(_formatDate(item['completedAt'])),
+            subtitle: Text(
+              shopperName != null && shopperName.isNotEmpty
+                  ? '$dateStr • Shopper: $shopperName'
+                  : dateStr,
+            ),
             trailing: IconButton(
               icon: const Icon(CupertinoIcons.refresh_thick),
               onPressed: () => _redoList(context, ref, items),
@@ -1276,7 +1285,15 @@ class _CookingHistoryCard extends ConsumerWidget {
               child: ListTile(
                 leading: const Icon(CupertinoIcons.flame),
                 title: Text('${t.cookingHistory}: $title'),
-                subtitle: Text(_formatDate(item['completedAt'])),
+                subtitle: Text(
+                  item['cookedByName'] != null &&
+                          item['cookedByName'].toString().isNotEmpty
+                      ? '${_formatDate(item['completedAt'])} • Chef: ${item['cookedByName']}'
+                      : (item['completedByName'] != null &&
+                              item['completedByName'].toString().isNotEmpty
+                          ? '${_formatDate(item['completedAt'])} • Chef: ${item['completedByName']}'
+                          : _formatDate(item['completedAt'])),
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1638,6 +1655,29 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   leftoverServings: result.leftoverServings,
                 );
               }
+            },
+          ),
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Colors.blue.withValues(alpha: 0.1),
+              child: const Icon(
+                CupertinoIcons.paperplane_fill,
+                color: Colors.blue,
+              ),
+            ),
+            title: const Text('Send to Slera Chat', style: AppTypography.labelMedium),
+            onTap: () {
+              Navigator.pop(context);
+              ShareToChatSheet.show(
+                context,
+                content: ShareableHistoryContent(
+                  historyId: p.recipe.id,
+                  type: 'cooking',
+                  title: p.recipe.title,
+                  subtitle: 'Planned for ${p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : 'Today'} (${p.servings} servings)',
+                  items: p.recipe.ingredients.map((i) => i.name).toList(),
+                ),
+              );
             },
           ),
           ListTile(

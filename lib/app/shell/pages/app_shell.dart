@@ -14,6 +14,8 @@ import '../../../services/firebase/notification_service.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../router/app_router.dart';
 import '../../router/route_names.dart';
+import '../../../features/chat/domain/entities/chat_message.dart';
+import '../../../features/chat/presentation/providers/chat_provider.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -104,6 +106,27 @@ class AppShell extends ConsumerWidget {
             targetContext,
           ).push(RouteNames.recipeDetailPath(recipeId));
         }
+      }
+    });
+
+    // Listen for incoming audio/video calls
+    ref.listen<AsyncValue<CallSession?>>(incomingCallStreamProvider, (previous, next) {
+      final call = next.value;
+      if (call != null && call.status == CallStatus.calling) {
+        final targetContext = rootNavigatorKey.currentContext ?? context;
+        if (!targetContext.mounted) return;
+
+        GoRouter.of(targetContext).push(
+          RouteNames.callScreen,
+          extra: {
+            'callId': call.id,
+            'roomId': call.roomId,
+            'isCaller': false,
+            'receiverName': call.callerName,
+            'receiverAvatarUrl': call.callerAvatarUrl,
+            'isVideo': call.type == CallType.video,
+          },
+        );
       }
     });
 

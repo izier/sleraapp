@@ -1,0 +1,109 @@
+# Terms of Service for Slera
+
+**Effective date:** May 19, 2026  
+**App name:** Slera  
+**Developer:** Faiz Irfanudin  
+**Contact email:** supportslera@gmail.com  
+
+Welcome to Slera. These Terms of Service ("Terms") govern your access to and use of the Slera mobile application, website, content, and kitchen management services (collectively, the "Service").
+
+By creating an account, accessing, or using Slera, you agree to be bound by these Terms. If you do not agree to these Terms, please do not use the Service.
+
+---
+
+## 1. Eligibility & Account Registration
+
+- You must be at least 13 years of age (or the minimum legal age in your country) to create an account and use Slera.
+- When creating an account, you must provide accurate, current, and complete information.
+- You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.
+- You agree to notify us immediately at **supportslera@gmail.com** of any unauthorized use or security breach of your account.
+
+---
+
+## 2. Use of Services & Acceptable Conduct
+
+Slera grants you a personal, non-exclusive, non-transferable, revocable license to use the Service for personal, non-commercial culinary management.
+
+You agree **NOT** to:
+- Use the Service for any unlawful, fraudulent, harmful, or abusive purpose.
+- Upload, post, or distribute content that is defamatory, obscene, harassing, hateful, or infringes on third-party intellectual property or privacy rights.
+- Attempt to reverse engineer, decompile, scrape, overload, or disrupt Slera servers, APIs, or infrastructure.
+- Circumvent or attempt to bypass App Check security, authentication tokens, rate limits, or paywalls.
+- Create multiple accounts to abuse free AI credits, promotions, or referral systems.
+
+---
+
+## 3. User Content & Intellectual Property
+
+### 3.1 Your Content
+You retain all copyright and ownership rights to the original recipe text, images, notes, and content that you create and upload to Slera ("User Content").
+
+### 3.2 License to Slera
+By submitting, posting, or sharing User Content on or through the Service, you grant Slera a worldwide, non-exclusive, royalty-free license to host, store, display, format, reproduce, and adapt your content solely for the purpose of operating, maintaining, providing, and improving the Service (and displaying it to other users if you choose public visibility).
+
+### 3.3 Slera Intellectual Property
+All rights, title, and interest in and to the Slera application, logo, design system, UI/UX components, code, algorithms, and documentation are the exclusive intellectual property of Slera and its developer.
+
+---
+
+## 4. AI-Generated Features & Cooking Disclaimers
+
+### 4.1 AI-Assisted Output
+Slera incorporates AI models (such as Google Gemini) for automated recipe importing, text extraction, receipt OCR parsing, ingredient substitutions, price estimations, and culinary advice. While we strive for high accuracy, AI outputs may occasionally contain errors, hallucinations, or incomplete instructions.
+
+### 4.2 Culinary, Health, and Allergen Disclaimer
+**SLERA IS A COOKING COMPANION AND NOT A SUBSTITUTE FOR PROFESSIONAL MEDICAL, NUTRITIONAL, OR FOOD SAFETY ADVICE.**
+- You are solely responsible for inspecting ingredients, verifying allergen labels, ensuring proper food storage temperatures, checking expiration dates, and observing safe cooking practices (e.g. meat internal temperatures).
+- Slera does not warrant or guarantee that recipes, ingredient substitution suggestions, or allergen warnings are 100% error-free or free from cross-contamination risks.
+- Slera shall not be held liable for foodborne illness, allergic reactions, burns, injuries, or property damage arising from cooking activities.
+
+### 4.3 Market Prices Disclaimer
+Estimated ingredient and recipe prices shown in Slera are approximations based on historical or regional averages and may differ from actual retail store prices.
+
+---
+
+## 5. Subscriptions, In-App Purchases, and Billing
+
+### 5.1 Free and Paid Tiers
+Slera offers free access with standard limits, as well as optional paid subscription plans (such as Slera Plus and Slera Pro) that provide increased AI credits, expanded household accounts, and an ad-free experience.
+
+### 5.2 Store Billing
+Purchases and subscriptions are processed directly through the **Apple App Store** or **Google Play Store**. Subscription fees are billed in advance on a recurring monthly or annual basis depending on your selection.
+
+### 5.3 Cancellation and Refunds
+You can cancel your subscription at any time through your Google Play or Apple ID subscription management settings. Cancellation takes effect at the end of the current billing cycle. Refunds are governed by the respective policies of the Apple App Store and Google Play Store.
+
+---
+
+## 6. Termination & Account Deletion
+
+- You may terminate your account at any time via the in-app settings or by contacting **supportslera@gmail.com**.
+- Slera reserves the right to suspend or terminate your access to the Service immediately, without prior notice or liability, if you violate these Terms or engage in fraudulent or harmful conduct.
+
+---
+
+## 7. Disclaimer of Warranties
+
+THE SERVICE IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
+
+---
+
+## 8. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL SLERA, ITS DEVELOPER, OR ITS AFFILIATES BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, USE, OR GOODWILL, ARISING OUT OF OR IN CONNECTION WITH YOUR USE OF THE SERVICE.
+
+---
+
+## 9. Changes to Terms
+
+We may update or modify these Terms from time to time. When changes occur, the updated date at the top will be revised. Continued use of Slera after changes take effect constitutes your agreement to the new Terms.
+
+---
+
+## 10. Contact Us
+
+If you have any questions or concerns regarding these Terms of Service, please contact:
+
+**Slera Support**  
+**Developer:** Faiz Irfanudin  
+**Email:** supportslera@gmail.com  

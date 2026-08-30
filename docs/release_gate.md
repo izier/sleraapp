@@ -1,16 +1,21 @@
-# SLERA Release Gate
+# Slera Release Gate & Pre-Flight Validation
 
-Use this checklist before any public build, rules deploy, or production schema cutover.
+> **Operational checklist:** This file contains the executable commands and smoke tests. Engineering policy is in [TECH_DEV_RULES_GATES.md](./technical/TECH_DEV_RULES_GATES.md).
 
-## Codex / Windows Command Rule
+---
+**[ 📚 Docs Portal ](./README.md)** | **[ 👑 Master Product ](./master/MASTER_PRODUCT.md)** | **[ 📜 Dev Gates ](./technical/TECH_DEV_RULES_GATES.md)** | **[ 🏗️ Tech Architecture ](./technical/TECH_ARCHITECTURE.md)**
+---
 
-Flutter commands can hang under the Windows sandbox. In Codex, run important Flutter/Dart commands with `sandbox_permissions: "require_escalated"`, a short justification, and a narrow prefix rule for the exact command, as documented in `AGENTS.md`.
 
-Do not request broad shell access for validation. Escalate only the specific Flutter/Dart or Firebase gate command that needs it.
+## Release Validation Overview
 
-## Required Commands
+Use this checklist before any public build, rules deployment, or production schema cutover.
 
-Run these from the repo root unless noted:
+---
+
+## 1. Required Execution Commands
+
+Run these commands from the repository root:
 
 ```powershell
 flutter analyze lib test
@@ -22,37 +27,35 @@ npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes
 git diff --check
 ```
 
-For non-Flutter checks only, use:
+For non-Flutter backend checks only:
 
 ```powershell
 npm.cmd run check:release:nonflutter
 ```
 
-## Continuous Validation
+---
 
-GitHub Actions runs `.github/workflows/release-gate.yml` on pull requests and pushes to `main`.
+## 2. Continuous Integration (GitHub Actions)
 
-- Flutter job: installs Flutter, runs `flutter analyze lib test`, `flutter test`, and checks whitespace in the submitted diff.
-- Backend job: installs Node/Java dependencies and runs `npm.cmd run check:release:nonflutter`.
+GitHub Actions executes `.github/workflows/release-gate.yml` on pull requests and pushes to `main`:
 
-## Manual Smoke Checks
+- **Flutter Job**: Installs Flutter, runs `flutter analyze lib test`, `flutter test`, and checks trailing whitespaces.
+- **Backend Job**: Installs Node/Java dependencies and runs `npm.cmd run check:release:nonflutter`.
 
-- Auth/profile: sign up, sign in, verify email gate, reset password, logout, edit display/profile fields, and confirm username constraints.
-- Onboarding/preferences: complete the flow in English and Indonesian, then verify region, dietary, allergies, equipment, household, and quantity display state.
-- Recipe: create manual recipe, import URL recipe, open detail, save, plan, like, comment/reply, rate, translate, adapt, and verify ingredient/media preservation.
-- AI credits: confirm visible cost/denial/refund behavior for recipe import, translation, adaptation, receipt OCR, and generated price estimate paths.
-- Pantry/shopping: add/edit/delete pantry item, add shopping item, add missing recipe ingredients, scan receipt, put away bought items, and retry failed pantry sync.
-- Cooking: start cooking, use timers, review deductions, finish cooking, record leftovers, and undo pantry deduction where supported.
-- Notifications/activity: receive/open pantry, cooking, social/system, and chat notifications; verify chat stays in chat surfaces and non-chat routes open the right context.
-- Social/chat: search/open profile, follow/unfollow, report/block, send chat text/photo/recipe, reply to a message, mark room read, and test delete semantics.
-- Privacy/security: signed-out users cannot open app-only routes; non-owners cannot read private recipes, households, user-owned AI artifacts, notifications, or chat rooms.
-- Localization/accessibility: repeat core kitchen/recipe/auth/notification paths in English and Indonesian, and inspect long text on small screens.
+---
 
-## Deployment Notes
+## 3. Manual Smoke Test Checklist
 
-- Firestore is currently empty, so Workstream C backfills are deployed but not required for historical data.
-- Do not broadly share the app until emulator rules tests cover the allow/deny matrix in `docs/firestore_rules_test_matrix.md`.
-- `npm.cmd run check:rules` currently runs H2, H4, and H5 rules suites in one Firestore emulator session through `scripts/run_firestore_rules_gate.ps1`; it is not the full rules matrix.
-- The Firestore emulator is pinned to `127.0.0.1:8085` in `firebase.json`. The wrapper cleans up only matching Firestore emulator Java processes for this project and refuses to stop unrelated processes on that port.
-- Rules tests require the Firestore emulator and may need npm/Firebase CLI network/cache access when `firebase-tools` is not already cached. In Codex, run `npm.cmd run check:rules` or `npm.cmd run check:release:nonflutter` with narrow escalation when sandboxed npm/cache/network access fails.
-- If a command fails, fix the root cause and rerun the whole required command set before release.
+- [ ] **Auth / Profile**: Sign up, sign in, verify email gate, reset password, logout, edit display fields, verify handle reservation constraints.
+- [ ] **Onboarding / Preferences**: Complete flow in English and Indonesian; verify region, dietary rules, allergies, and household state.
+- [ ] **Recipes**: Create manual recipe, import URL recipe, open detail, save, plan, like, comment, rate, translate, adapt, verify media preservation.
+- [ ] **AI Credits**: Confirm visible cost/denial/refund behavior for recipe import, adaptation, receipt OCR, and price estimation.
+- [ ] **Pantry & Shopping**: Add/edit/delete pantry line, add missing recipe ingredients to shopping list, scan receipt, put away bought items.
+- [ ] **Guided Cooking Mode**: Start cooking, use step timers, review deductions, finish cooking, record leftovers, undo deduction.
+- [ ] **Notifications & Activity**: Receive/open pantry, cooking, social, and system notifications; verify correct route context opening.
+- [ ] **Social & Chat**: Search/open profile, follow/unfollow, report/block, send chat text/photo/recipe, mark room read.
+- [ ] **Privacy & Security**: Signed-out users cannot open app-only routes; non-owners cannot read private recipes, pantries, or chats.
+- [ ] **Localization & Accessibility**: Repeat core paths in English and Indonesian; inspect text bounds on small screens.
+
+---
+**[ ⬆ Back to top ](#slera-release-gate--pre-flight-validation)**

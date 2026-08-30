@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flag/flag.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,148 @@ import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
 
 bool landingUsesBoundedWalkthroughForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
+}
+
+FlagsCode _flagForLocale(Locale loc) {
+  final lang = loc.languageCode.toLowerCase();
+  final country = loc.countryCode?.toUpperCase();
+  switch (lang) {
+    case 'id':
+      return FlagsCode.ID;
+    case 'en':
+      return country == 'GB' ? FlagsCode.GB : FlagsCode.US;
+    case 'ja':
+      return FlagsCode.JP;
+    case 'de':
+      return FlagsCode.DE;
+    case 'fr':
+      return FlagsCode.FR;
+    case 'es':
+      return FlagsCode.ES;
+    case 'it':
+      return FlagsCode.IT;
+    case 'zh':
+      return FlagsCode.CN;
+    case 'ko':
+      return FlagsCode.KR;
+    case 'hi':
+      return FlagsCode.IN;
+    default:
+      if (country != null && FlagsCode.values.any((e) => e.name == country)) {
+        return FlagsCode.values.firstWhere((e) => e.name == country);
+      }
+      return FlagsCode.US;
+  }
+}
+
+String _nameForLocale(Locale loc, AppLocalizations t) {
+  switch (loc.languageCode.toLowerCase()) {
+    case 'id':
+      return t.indonesian;
+    case 'en':
+    default:
+      return t.english;
+  }
+}
+
+class _LandingMockPricing {
+  const _LandingMockPricing({
+    required this.ramenPrice,
+    required this.eggPrice,
+    required this.onionPrice,
+    required this.totalBudget,
+    required this.locale,
+    required this.symbol,
+    required this.decimalDigits,
+  });
+
+  factory _LandingMockPricing.forLocale(Locale locale) {
+    switch (locale.languageCode.toLowerCase()) {
+      case 'id':
+        return const _LandingMockPricing(
+          ramenPrice: 45000,
+          eggPrice: 3000,
+          onionPrice: 2000,
+          totalBudget: 5000,
+          locale: 'id_ID',
+          symbol: 'Rp ',
+          decimalDigits: 0,
+        );
+      case 'ja':
+        return const _LandingMockPricing(
+          ramenPrice: 650,
+          eggPrice: 45,
+          onionPrice: 30,
+          totalBudget: 75,
+          locale: 'ja_JP',
+          symbol: '¥',
+          decimalDigits: 0,
+        );
+      case 'hi':
+        return const _LandingMockPricing(
+          ramenPrice: 250,
+          eggPrice: 15,
+          onionPrice: 10,
+          totalBudget: 25,
+          locale: 'hi_IN',
+          symbol: '₹',
+          decimalDigits: 0,
+        );
+      case 'de':
+      case 'fr':
+      case 'it':
+      case 'es':
+      case 'nl':
+      case 'pt':
+        return const _LandingMockPricing(
+          ramenPrice: 4.50,
+          eggPrice: 0.60,
+          onionPrice: 0.40,
+          totalBudget: 1.00,
+          locale: 'de_DE',
+          symbol: '€',
+          decimalDigits: 2,
+        );
+      case 'en':
+      default:
+        if (locale.countryCode?.toUpperCase() == 'GB') {
+          return const _LandingMockPricing(
+            ramenPrice: 3.80,
+            eggPrice: 0.50,
+            onionPrice: 0.30,
+            totalBudget: 0.80,
+            locale: 'en_GB',
+            symbol: '£',
+            decimalDigits: 2,
+          );
+        }
+        return const _LandingMockPricing(
+          ramenPrice: 4.50,
+          eggPrice: 0.60,
+          onionPrice: 0.40,
+          totalBudget: 1.00,
+          locale: 'en_US',
+          symbol: '\$',
+          decimalDigits: 2,
+        );
+    }
+  }
+
+  final double ramenPrice;
+  final double eggPrice;
+  final double onionPrice;
+  final double totalBudget;
+  final String locale;
+  final String symbol;
+  final int decimalDigits;
+
+  String format(double amount) {
+    return NumberFormat.currency(
+      locale: locale,
+      symbol: symbol,
+      decimalDigits: decimalDigits,
+    ).format(amount);
+  }
 }
 
 class LandingPage extends ConsumerStatefulWidget {
@@ -115,7 +258,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 36,
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: isDark ? AppColors.cardDark : AppColors.cardLight,
         borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -127,47 +271,71 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<Locale>(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
           value: locale,
           dropdownColor: isDark
               ? AppColors.surfaceDark
               : AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(AppRadius.sm),
           icon: Icon(
-            Icons.language,
+            CupertinoIcons.chevron_down,
             color: Theme.of(
               context,
             ).colorScheme.onSurface.withValues(alpha: 0.6),
-            size: 16,
+            size: 14,
           ),
-          items: [
-            DropdownMenuItem(
-              value: const Locale('en'),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6.0),
-                child: Text(
-                  t.english,
-                  style: AppTypography.labelMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
+          selectedItemBuilder: (context) {
+            return AppLocalizations.supportedLocales.map((loc) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: Flag.fromCode(
+                      _flagForLocale(loc),
+                      height: 14,
+                      width: 20,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                ),
-              ),
-            ),
-            DropdownMenuItem(
-              value: const Locale('id'),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6.0),
-                child: Text(
-                  t.indonesian,
-                  style: AppTypography.labelMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
+                  const SizedBox(width: 6),
+                  Text(
+                    _nameForLocale(loc, t),
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
-                ),
+                ],
+              );
+            }).toList();
+          },
+          items: AppLocalizations.supportedLocales.map((loc) {
+            return DropdownMenuItem<Locale>(
+              value: loc,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: Flag.fromCode(
+                      _flagForLocale(loc),
+                      height: 14,
+                      width: 20,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _nameForLocale(loc, t),
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          }).toList(),
           onChanged: (value) {
             if (value != null) {
               HapticFeedback.lightImpact();
@@ -185,11 +353,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     final locale = ref.watch(localeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final currencyFormat = NumberFormat.currency(
-      locale: locale.languageCode == 'id' ? 'id_ID' : 'en_US',
-      symbol: locale.languageCode == 'id' ? 'Rp ' : '\$',
-      decimalDigits: 0,
-    );
+    final mockPricing = _LandingMockPricing.forLocale(locale);
 
     final steps = [
       _WalkthroughStep(
@@ -197,7 +361,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         description: t.landingStepCaptureDesc,
         icon: Icons.auto_awesome_rounded,
         previewBuilder: (context) =>
-            _buildCapturePreview(context, t, currencyFormat),
+            _buildCapturePreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepPantryTitle,
@@ -210,7 +374,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         description: t.landingStepShoppingDesc,
         icon: Icons.shopping_basket_rounded,
         previewBuilder: (context) =>
-            _buildShoppingPreview(context, t, currencyFormat),
+            _buildShoppingPreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepCookingTitle,
@@ -445,15 +609,25 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     });
                                   },
                                   itemBuilder: (context, index) {
-                                    return Center(
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.all(
-                                          AppSpacing.md,
-                                        ),
-                                        child: steps[index].previewBuilder(
-                                          context,
-                                        ),
-                                      ),
+                                    return LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        return SingleChildScrollView(
+                                          padding: const EdgeInsets.all(
+                                            AppSpacing.md,
+                                          ),
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              minHeight:
+                                                  constraints.maxHeight -
+                                                  (AppSpacing.md * 2),
+                                            ),
+                                            child: Center(
+                                              child: steps[index]
+                                                  .previewBuilder(context),
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     );
                                   },
                                 ),
@@ -516,8 +690,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                   compactPadding: AppSpacing.screenPadding,
                                 ),
                           ),
-                          child: SingleChildScrollView(
-                            child: steps[index].previewBuilder(context),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              return SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: Center(
+                                    child: steps[index].previewBuilder(context),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       );
@@ -675,7 +860,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   Widget _buildCapturePreview(
     BuildContext context,
     AppLocalizations t,
-    NumberFormat currencyFormat,
+    _LandingMockPricing mockPricing,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
@@ -845,7 +1030,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 const SizedBox(height: 2),
                                 Text(
                                   t.landingMockAiEstimate(
-                                    currencyFormat.format(45000),
+                                    mockPricing.format(mockPricing.ramenPrice),
                                   ),
                                   style: AppTypography.footnoteEmphasized
                                       .copyWith(
@@ -1046,20 +1231,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   Widget _buildShoppingPreview(
     BuildContext context,
     AppLocalizations t,
-    NumberFormat currencyFormat,
+    _LandingMockPricing mockPricing,
   ) {
     // Missing gaps: Egg, Spring Onion
-    // Cost calculation: Egg: 3.000, Spring Onion: 2.000.
     final eggChecked = _shoppingCheck['Egg'] ?? false;
     final onionChecked = _shoppingCheck['Spring Onion'] ?? false;
 
-    const totalBudget = 5000;
-    int currentTotal = 0;
-    if (eggChecked) currentTotal += 3000;
-    if (onionChecked) currentTotal += 2000;
+    final totalBudget = mockPricing.totalBudget;
+    double currentTotal = 0;
+    if (eggChecked) currentTotal += mockPricing.eggPrice;
+    if (onionChecked) currentTotal += mockPricing.onionPrice;
 
-    final formattedTotal = currencyFormat.format(totalBudget);
-    final formattedProgress = currencyFormat.format(currentTotal);
+    final formattedTotal = mockPricing.format(totalBudget);
+    final formattedProgress = mockPricing.format(currentTotal);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1083,13 +1267,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 context,
                 t.landingShopEgg,
                 'Egg',
-                currencyFormat.format(3000),
+                mockPricing.format(mockPricing.eggPrice),
               ),
               _buildShoppingCheckRow(
                 context,
                 t.landingShopSpringOnion,
                 'Spring Onion',
-                currencyFormat.format(2000),
+                mockPricing.format(mockPricing.onionPrice),
               ),
               const Divider(height: AppSpacing.lg),
 
@@ -1115,7 +1299,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
-                  value: currentTotal / totalBudget,
+                  value: totalBudget > 0
+                      ? (currentTotal / totalBudget).clamp(0.0, 1.0)
+                      : 0.0,
                   backgroundColor: Theme.of(
                     context,
                   ).colorScheme.onSurface.withValues(alpha: 0.08),

@@ -32,10 +32,14 @@ import 'package:slera/features/activity/presentation/pages/activity_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_page.dart';
 import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:slera/features/chat/presentation/pages/chat_detail_page.dart';
+import 'package:slera/features/chat/presentation/pages/call_screen_page.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/personalization/presentation/pages/onboarding_flow_page.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/social/presentation/pages/video_feed_page.dart';
+import 'package:slera/features/social/presentation/pages/bites_upload_page.dart';
+import 'package:slera/features/collections/presentation/pages/collection_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
 import 'package:slera/app/router/route_names.dart';
@@ -276,6 +280,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             profileSettingsPageForRoute(state.matchedLocation),
       ),
       GoRoute(
+        path: RouteNames.storageSettings,
+        builder: (context, state) =>
+            profileSettingsPageForRoute(state.matchedLocation),
+      ),
+      GoRoute(
         path: RouteNames.blockedUsers,
         builder: (context, state) => const BlockedUsersPage(),
       ),
@@ -416,6 +425,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '${RouteNames.collectionDetail}/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return CollectionDetailPage(collectionId: id);
+        },
+      ),
+      GoRoute(
         path: RouteNames.cooking,
         builder: (context, state) {
           final recipe = recipeRouteExtra(state.extra);
@@ -440,11 +456,46 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: RouteNames.chatDetail,
+        builder: (context, state) {
+          final extra = mapRouteExtra(state.extra);
+          final roomId = extra['roomId']?.toString() ?? '';
+          return ChatDetailPage(
+            roomId: roomId,
+            otherParticipantName:
+                extra['otherParticipantName']?.toString() ?? '',
+            otherParticipantId: extra['otherParticipantId']?.toString(),
+          );
+        },
+      ),
+      GoRoute(
+        path: RouteNames.callScreen,
+        builder: (context, state) {
+          final extra = mapRouteExtra(state.extra);
+          return CallScreenPage(
+            callId: extra['callId']?.toString() ?? '',
+            roomId: extra['roomId']?.toString() ?? '',
+            isCaller: extra['isCaller'] == true,
+            receiverName: extra['receiverName']?.toString() ?? 'Unknown',
+            receiverAvatarUrl: extra['receiverAvatarUrl']?.toString(),
+            isVideo: extra['isVideo'] == true,
+          );
+        },
+      ),
+      GoRoute(
         path: RouteNames.videoFeed,
         builder: (context, state) {
           final extra = mapRouteExtra(state.extra);
           final initialIndex = extra['initialIndex'] as int? ?? 0;
           return VideoFeedPage(initialIndex: initialIndex);
+        },
+      ),
+      GoRoute(
+        path: RouteNames.bitesUpload,
+        builder: (context, state) {
+          final extra = mapRouteExtra(state.extra);
+          final videoPath = extra['videoPath']?.toString();
+          return BitesUploadPage(initialVideoPath: videoPath);
         },
       ),
     ],

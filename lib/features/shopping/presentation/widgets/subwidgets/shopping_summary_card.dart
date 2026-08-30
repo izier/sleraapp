@@ -10,7 +10,10 @@ import 'package:slera/features/shopping/domain/entities/regional_price_index.dar
 import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
 import 'package:slera/features/shopping/domain/services/price_trust_summary.dart';
 import 'package:slera/features/shopping/presentation/providers/shopping_price_estimate_provider.dart';
+import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
+
+
 
 class ShoppingSummaryCard extends ConsumerWidget {
   const ShoppingSummaryCard({super.key, required this.items});
@@ -71,6 +74,41 @@ class ShoppingSummaryCard extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.sm),
+          CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: () {
+              final uncompletedItems = items.where((i) => !i.isChecked).toList();
+              if (uncompletedItems.isNotEmpty) {
+                GroceryCartExportSheet.show(context, uncompletedItems);
+              }
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(CupertinoIcons.cart_badge_plus, color: Colors.white, size: 16),
+                  SizedBox(width: 6),
+                  Text(
+                    'Export to E-Commerce Cart',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+
           if (totalPrice > 0 ||
               (tripEstimateAsync.asData?.value.estimatedItemCount ?? 0) >
                   0) ...[

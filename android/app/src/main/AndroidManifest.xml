@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
-        android:label="slera"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -40,7 +42,68 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
             </intent-filter>
+            <!-- Custom Deep Link Scheme for Home Screen Widgets -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="slera"/>
+            </intent-filter>
         </activity>
+
+        <!-- Slera Home Screen Widgets -->
+        <receiver
+            android:name=".SleraShoppingWidgetProvider"
+            android:label="@string/widget_shopping_name"
+            android:description="@string/widget_shopping_desc"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slera_shopping_widget_info"/>
+        </receiver>
+
+        <receiver
+            android:name=".SleraPantryWidgetProvider"
+            android:label="@string/widget_pantry_name"
+            android:description="@string/widget_pantry_desc"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slera_pantry_widget_info"/>
+        </receiver>
+
+        <receiver
+            android:name=".SleraMealPlanWidgetProvider"
+            android:label="@string/widget_meal_plan_name"
+            android:description="@string/widget_meal_plan_desc"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slera_meal_plan_widget_info"/>
+        </receiver>
+
+        <receiver
+            android:name=".SleraQuickActionsWidgetProvider"
+            android:label="@string/widget_quick_actions_name"
+            android:description="@string/widget_quick_actions_desc"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slera_quick_actions_widget_info"/>
+        </receiver>
+
         <!-- Google Mobile Ads App ID -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

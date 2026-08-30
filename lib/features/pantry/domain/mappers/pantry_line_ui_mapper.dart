@@ -28,6 +28,8 @@ extension PantryLineUiMapper on PantryLine {
               ? 'empty'
               : (tier == ConfidenceLevel.high ? 'in_stock' : 'unsure')),
       updatedAt: lastUpdatedAt,
+      addedByName: addedByName,
+      lastModifiedByName: lastModifiedByName,
     );
   }
 }

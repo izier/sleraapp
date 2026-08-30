@@ -1,0 +1,103 @@
+# Ketentuan Layanan Slera
+
+**Tanggal Berlaku:** 19 Mei 2026  
+**Nama Aplikasi:** Slera  
+**Pengembang:** Faiz Irfanudin  
+**Email Kontak:** supportslera@gmail.com  
+
+Selamat datang di Slera. Ketentuan Layanan ini ("Ketentuan") mengatur akses dan penggunaan Anda atas aplikasi seluler, situs web, konten, dan layanan manajemen dapur Slera (secara kolektif disebut "Layanan").
+
+Dengan membuat akun, mengakses, atau menggunakan Slera, Anda setuju untuk terikat oleh Ketentuan ini. Jika Anda tidak menyetujui Ketentuan ini, mohon untuk tidak menggunakan Layanan.
+
+---
+
+## 1. Kelayakan & Pendaftaran Akun
+
+- Anda harus berusia minimal 13 tahun (atau usia legal minimum di negara Anda) untuk membuat akun dan menggunakan Slera.
+- Saat mendaftar akun, Anda wajib memberikan informasi yang akurat, terkini, dan lengkap.
+- Anda bertanggung jawab penuh untuk menjaga kerahasiaan kata sandi akun Anda dan seluruh aktivitas yang terjadi di bawah akun Anda.
+- Anda wajib segera memberi tahu kami di **supportslera@gmail.com** jika menemukan penggunaan akun tanpa izin atau pelanggaran keamanan.
+
+---
+
+## 2. Penggunaan Layanan & Etika Pengguna
+
+Slera memberi Anda lisensi pribadi, non-eksklusif, tidak dapat dipindahtangankan, dan dapat dibatalkan untuk menggunakan Layanan untuk keperluan manajemen kuliner pribadi non-komersial.
+
+Anda setuju untuk **TIDAK**:
+- Menggunakan Layanan untuk tujuan ilegal, penipuan, merugikan, atau melanggar hukum.
+- Mengunggah, mengirimkan, atau menyebarkan konten yang memfitnah, cabul, melecehkan, mengandung kebencian, atau melanggar hak cipta / privasi pihak lain.
+- Mencoba membongkar kode sumber (reverse engineer), decompile, melakukan scraping massal, atau membebani infrastruktur server Slera.
+- Melewati atau meretas sistem keamanan App Check, token autentikasi, batas kuota, atau sistem pembayaran.
+- Membuat akun ganda secara massal untuk menyalahgunakan kuota AI gratis atau promosi.
+
+---
+
+## 3. Hak Kekayaan Intelektual & Konten Pengguna
+
+### 3.1 Konten Milik Anda
+Hak cipta dan kepemilikan atas teks resep asli, foto, catatan, dan konten yang Anda buat dan unggah ke Slera ("Konten Pengguna") tetap menjadi milik Anda sepenuhnya.
+
+### 3.2 Lisensi untuk Slera
+Dengan mengunggah atau membagikan Konten Pengguna di Slera, Anda memberi Slera lisensi bebas royalti, non-eksklusif di seluruh dunia untuk menyimpan, menampilkan, memformat, dan menyesuaikan konten tersebut semata-mata untuk tujuan operasional, pemeliharaan, dan peningkatan Layanan (serta menampilkannya kepada pengguna lain jika Anda memilih visibilitas publik).
+
+### 3.3 Hak Cipta Slera
+Seluruh hak atas aplikasi Slera, logo, desain visual, antarmuka pengguna (UI/UX), kode program, algoritma, dan dokumentasi adalah kekayaan intelektual eksklusif Slera dan pengembangnya.
+
+---
+
+## 4. Fitur AI & Penafian (Disclaimer) Memasak
+
+### 4.1 Hasil Kecerdasan Buatan (AI)
+Slera menyertakan model AI (seperti Google Gemini) untuk impor resep otomatis, pemindaian OCR struk belanja, substitusi bahan, estimasi harga, dan saran memasak. Meskipun kami mengupayakan akurasi terbaik, hasil AI dapat sesekali memiliki ketidaktepatan atau instruksi yang perlu disesuaikan.
+
+### 4.2 Penafian Kesehatan, Alergi, dan Keselamatan Memasak
+**SLERA ADALAH PENDAMPING MEMASAK DAN BUKAN PENGGANTI SARAN MEDIS, GIZI, ATAU KESELAMATAN PANGAN PROFESIONAL.**
+- Anda bertanggung jawab penuh untuk memeriksa kondisi bahan makanan, memverifikasi label alergen, memastikan suhu penyimpanan yang tepat, memeriksa tanggal kedaluwarsa, dan menerapkan teknik memasak yang aman (misalnya tingkat kematangan daging).
+- Slera tidak menjamin bahwa rekomendasi resep, penggantian bahan, atau peringatan alergen 100% bebas dari risiko atau kontaminasi silang.
+- Slera tidak bertanggung jawab atas keracunan makanan, reaksi alergi, luka bakar, cedera, atau kerusakan materi akibat aktivitas memasak pengguna.
+
+### 4.3 Penafian Harga Pasar
+Estimasi harga bahan dan perkiraan biaya resep yang ditampilkan di Slera adalah estimasi rata-rata pasar dan dapat berbeda dari harga toko fisik di lokasi Anda.
+
+---
+
+## 5. Langganan, Pembelian In-App, dan Pembayaran
+
+### 5.1 Paket Gratis dan Berlangganan
+Slera menyediakan akses gratis dengan batasan standar, serta opsi langganan berbayar (seperti Slera Plus dan Slera Pro) yang memberikan kuota AI lebih besar, kapasitas akun keluarga lebih banyak, dan pengalaman bebas iklan.
+
+### 5.2 Penagihan Toko Aplikasi
+Pembelian dan perpanjangan langganan diproses langsung melalui **Google Play Store** atau **Apple App Store**. Biaya langganan ditagihkan di muka secara berulang (bulanan atau tahunan) sesuai pilihan Anda.
+
+### 5.3 Pembatalan dan Pengembalian Dana
+Anda dapat membatalkan langganan kapan saja melalui pengaturan langganan di Google Play atau Apple ID Anda. Pembatalan berlaku pada akhir periode tagihan aktif. Kebijakan pengembalian dana mengikuti ketentuan resmi Google Play Store dan Apple App Store.
+
+---
+
+## 6. Penghentian & Penghapusan Akun
+
+- Anda dapat menghapus akun Anda kapan saja melalui menu pengaturan aplikasi atau mengirim email ke **supportslera@gmail.com**.
+- Slera berhak menangguhkan atau menghentikan akses Anda ke Layanan jika Anda terbukti melanggar Ketentuan ini atau melakukan tindakan berbahaya/penipuan.
+
+---
+
+## 7. Batasan Tanggung Jawab
+
+LAYANAN INI DISEDIAKAN "SEBAGAIMANA ADANYA" TANPA JAMINAN APAPUN BAIK TERSURAT MAUPUN TERSIRAT. SEJAUH DIIZINKAN OLEH HUKUM YANG BERLAKU, SLERA DAN PENGEMBANGNYA TIDAK BERTANGGUNG JAWAB ATAS KERUGIAN TIDAK LANGSUNG, INSIDENTAL, ATAU KONSEKUENSIAL YANG TIMBUL DARI PENGGUNAAN LAYANAN INI.
+
+---
+
+## 8. Perubahan Ketentuan
+
+Kami dapat memperbarui Ketentuan Layanan ini sewaktu-waktu. Tanggal pembaruan akan tertera di bagian atas dokumen ini. Dengan terus menggunakan Slera setelah perubahan berlaku, Anda menyetujui Ketentuan yang diperbarui tersebut.
+
+---
+
+## 9. Hubungi Kami
+
+Jika Anda memiliki pertanyaan mengenai Ketentuan Layanan ini, silakan hubungi:
+
+**Slera Support**  
+**Pengembang:** Faiz Irfanudin  
+**Email:** supportslera@gmail.com  

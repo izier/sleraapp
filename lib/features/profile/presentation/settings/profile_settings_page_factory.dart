@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../pages/household_settings_page.dart';
 import '../pages/settings_detail_pages.dart';
+import '../pages/storage_management_page.dart';
 import 'profile_settings_registry.dart';
 
 Widget profileSettingsPageForPane(ProfileSettingsPane pane) {
@@ -14,6 +15,7 @@ Widget profileSettingsPageForPane(ProfileSettingsPane pane) {
     ProfileSettingsPane.billingPlans => const BillingPlansSettingsPage(),
     ProfileSettingsPane.aiCredits => const AiCreditsSettingsPage(),
     ProfileSettingsPane.sleraPoints => const SleraPointsSettingsPage(),
+    ProfileSettingsPane.storageManagement => const StorageManagementPage(),
   };
 }
 

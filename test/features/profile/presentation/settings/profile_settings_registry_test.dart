@@ -34,6 +34,7 @@ void main() {
         RouteNames.notificationSettings,
         RouteNames.privacySafetySettings,
         RouteNames.billingPlansSettings,
+        RouteNames.storageSettings,
         RouteNames.aiCreditsSettings,
         RouteNames.sleraPointsSettings,
       });
@@ -64,6 +65,7 @@ void main() {
           ProfileSettingsPane.notifications,
           ProfileSettingsPane.privacySafety,
           ProfileSettingsPane.billingPlans,
+          ProfileSettingsPane.storageManagement,
         ],
       );
     });

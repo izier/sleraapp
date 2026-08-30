@@ -17,6 +17,7 @@ import 'recipe_price_estimator_service.dart';
 import 'web_recipe_extractor.dart';
 import 'url_recipe_processor.dart';
 import 'pantry_chef_service.dart';
+import 'taste_rescue_ai_service.dart';
 
 /// Provider for the unified [UrlRecipeProcessor] workflow coordinator.
 final urlRecipeProcessorProvider = Provider<UrlRecipeProcessor>((ref) {
@@ -154,4 +155,8 @@ final pantryChefServiceProvider = Provider<PantryChefService>((ref) {
     model,
     remoteConfig.recipeParserTemplateId,
   );
+});
+
+final tasteRescueAiServiceProvider = Provider<TasteRescueAiService>((ref) {
+  return TasteRescueAiService(ref.watch(firebaseAIProvider));
 });

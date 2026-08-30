@@ -10,10 +10,12 @@ import '../../../../shared/widgets/layout/app_scaffold.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../domain/entities/confidence_level.dart';
-import '../providers/pantry_providers.dart';
+import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
+import '../../../nutrition/presentation/widgets/scanned_product_modal.dart';
+import '../widgets/auto_replenish_staples_sheet.dart';
 import '../widgets/pantry_chef_sheet.dart';
 import '../widgets/pantry_list_content.dart';
+import '../widgets/zero_waste_expiry_banner.dart';
 
 bool pantryStandaloneUsesBoundedContentForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -34,41 +36,62 @@ class PantryPage extends ConsumerWidget {
         title: t.pantry,
         actions: [
           IconButton(
+            icon: const Icon(CupertinoIcons.search),
+            tooltip: t.openFoodFactsSearch,
+            onPressed: () => OpenFoodFactsSearchSheet.show(context),
+          ),
+          IconButton(
             icon: const Icon(CupertinoIcons.sparkles),
             tooltip: 'Cook with AI Chef',
             onPressed: () => PantryChefSheet.show(context),
           ),
           IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () => openScanner(context, ref),
+            icon: const Icon(CupertinoIcons.repeat),
+            tooltip: 'Auto Replenish Staples',
+            onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: () => PantryListContent.showAddSheet(context, ref),
+            icon: const Icon(CupertinoIcons.barcode_viewfinder),
+            tooltip: t.scanBarcode,
+            onPressed: () => _scanBarcode(context, ref),
           ),
         ],
       ),
-      body: AdaptiveContentWidth(
-        maxWidth: isBounded ? null : double.infinity,
-        child: const PantryListContent(
-          topSpacerHeight: 80,
-          showInlineActions: false,
-        ),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: ZeroWasteExpiryBanner(
+              onGenerateZeroWasteRecipe: () => PantryChefSheet.show(context),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: AdaptiveContentWidth(
+              maxWidth: isBounded ? null : double.infinity,
+              child: const PantryListContent(),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  void openScanner(BuildContext context, WidgetRef ref) {
+  void openScanner(BuildContext context, WidgetRef ref) => _scanBarcode(context, ref);
+
+  static void openScannerStatic(BuildContext context, WidgetRef ref) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => BarcodeScannerView(
-          onBarcodeDetected: (barcode) => _handleBarcode(context, ref, barcode),
+          onBarcodeDetected: (barcode) => _handleBarcodeStatic(context, ref, barcode),
         ),
       ),
     );
   }
 
-  void _handleBarcode(
+  void _scanBarcode(BuildContext context, WidgetRef ref) {
+    openScannerStatic(context, ref);
+  }
+
+  static void _handleBarcodeStatic(
     BuildContext context,
     WidgetRef ref,
     String barcode,
@@ -81,30 +104,17 @@ class PantryPage extends ConsumerWidget {
     if (user == null) return;
 
     messenger.showSnackBar(
-      SnackBar(content: Text(t.lookingUpProduct(barcode))),
+      SnackBar(
+        content: Text(t.lookingUpProduct(barcode)),
+        duration: const Duration(seconds: 1),
+      ),
     );
 
     final product = await off.lookupBarcode(barcode);
 
     if (product != null) {
-      final householdId = await resolvePantryHouseholdId(user);
-      await ref
-          .read(pantryRepositoryProvider)
-          .appendSmartParseAdd(
-            userId: user.id,
-            householdId: householdId,
-            actorUserId: user.id,
-            draft: (
-              name: product.displayName,
-              amount: 1.0, // Default to 1 pack/unit
-              unit: 'pcs',
-              confidence: ConfidenceLevel.high,
-            ),
-          );
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.addedProductToPantry(product.displayName))),
-      );
+      ScannedProductModal.show(context, product);
     } else {
       if (!context.mounted) return;
       messenger.showSnackBar(

@@ -20,11 +20,20 @@ import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../providers/creator_claim_provider.dart';
+import '../widgets/creator_claim_sheet.dart';
 import '../../../../shared/utils/tag_translator.dart';
+import '../../../collections/domain/entities/collection_item.dart';
+import '../../../collections/presentation/widgets/save_to_collection_sheet.dart';
+import '../../../nutrition/presentation/widgets/nutrition_facts_card.dart';
+
+
+
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -37,6 +46,7 @@ import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
+import '../../../cooking/presentation/widgets/meal_prep_scheduler_sheet.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import '../../domain/entities/ingredient.dart';
@@ -482,6 +492,31 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         : const Icon(CupertinoIcons.cart_badge_plus),
                     onPressed: () => _addMissingIngredients(displayRecipe),
                   ),
+                  _AppBarAction(
+                    icon: const Icon(CupertinoIcons.square_stack_3d_up),
+                    onPressed: () => MealPrepSchedulerSheet.show(
+                      context,
+                      initialRecipes: [displayRecipe],
+                    ),
+                  ),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final user = ref.watch(authStateProvider).value;
+                      final claimService = ref.read(creatorClaimServiceProvider);
+                      if (!claimService.canUserClaimRecipe(recipe, user)) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return _AppBarAction(
+                        icon: const Icon(
+                          CupertinoIcons.checkmark_seal_fill,
+                          color: Colors.amber,
+                        ),
+                        onPressed: () => CreatorClaimSheet.show(context, recipe),
+                      );
+                    },
+                  ),
+
                   if (recipe.isPlanned)
                     Consumer(
                       builder: (context, ref, _) {
@@ -538,6 +573,28 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         context.push(RouteNames.cooking, extra: displayRecipe);
                       },
                     ),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final isSaved = ref
+                              .watch(savedRecipesProvider)
+                              .value
+                              ?.any((r) => r.id == recipe.id) ??
+                          false;
+                      return _AppBarAction(
+                        icon: Icon(
+                          isSaved
+                              ? CupertinoIcons.bookmark_fill
+                              : CupertinoIcons.bookmark,
+                          color: isSaved ? AppColors.primary : null,
+                        ),
+                        onPressed: () {
+                          ref
+                              .read(socialActionsProvider.notifier)
+                              .toggleSave(recipe.id, isSaved);
+                        },
+                      );
+                    },
+                  ),
                   _AppBarAction(
                     icon: const Icon(CupertinoIcons.ellipsis_vertical),
                     onPressed: () {
@@ -1388,6 +1445,13 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                         recipe: activeRecipe,
                         scale: finalScale,
                       ),
+                      if (activeRecipe.nutrition != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        NutritionFactsCard(
+                          nutrition: activeRecipe.nutrition!,
+                          servings: (activeRecipe.servings * finalScale).round().clamp(1, 99),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       Text(t.steps, style: AppTypography.title3Emphasized),
                       const SizedBox(height: AppSpacing.md),
@@ -2378,6 +2442,24 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
+              leading: const Icon(
+                CupertinoIcons.folder_badge_plus,
+                color: Colors.orange,
+              ),
+              title: const Text('Save to Collection...', style: AppTypography.headline),
+              onTap: () {
+                Navigator.pop(menuContext);
+                SaveToCollectionSheet.show(
+                  context,
+                  itemType: CollectionItemType.recipe,
+                  refId: recipe.id,
+                  title: recipe.title,
+                  thumbnailUrl: recipe.mainImageUrl ?? recipe.thumbnailUrl,
+                  authorName: recipe.sourceAuthor,
+                );
+              },
+            ),
+            ListTile(
               leading: const Icon(CupertinoIcons.pencil),
               title: Text(t.editRecipe, style: AppTypography.headline),
               onTap: () {
@@ -2464,6 +2546,24 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
         builder: (menuContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(
+                CupertinoIcons.folder_badge_plus,
+                color: Colors.orange,
+              ),
+              title: const Text('Save to Collection...', style: AppTypography.headline),
+              onTap: () {
+                Navigator.pop(menuContext);
+                SaveToCollectionSheet.show(
+                  context,
+                  itemType: CollectionItemType.recipe,
+                  refId: recipe.id,
+                  title: recipe.title,
+                  thumbnailUrl: recipe.mainImageUrl ?? recipe.thumbnailUrl,
+                  authorName: recipe.sourceAuthor,
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(CupertinoIcons.flag),
               title: Text(t.reportRecipe, style: AppTypography.headline),
@@ -2850,6 +2950,7 @@ class _StepItem extends StatelessWidget {
                     height: 200,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
                       itemCount: step.imageUrls.length,
                       itemBuilder: (context, i) {
                         return Padding(
@@ -3725,17 +3826,10 @@ class _CommentSheetBodyState extends State<_CommentSheetBody> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: _controller,
                       focusNode: _focusNode,
-                      style: AppTypography.subheadline,
-                      decoration: InputDecoration(
-                        hintText: t.addAComment,
-                        hintStyle: AppTypography.subheadline.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        border: const OutlineInputBorder(),
-                      ),
+                      hintText: t.addAComment,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -4338,6 +4432,8 @@ class _CookRatingsSection extends ConsumerWidget {
               height: 120,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 itemCount: docs.length,
                 itemBuilder: (context, index) {
                   final rating = RecipeRating.fromMap(

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Slera</string>
+    <string name="widget_shopping_name">Daftar Belanja</string>
+    <string name="widget_shopping_desc">Lihat dan kelola daftar belanja dengan cepat.</string>
+    <string name="widget_pantry_name">Kesegaran Dapur</string>
+    <string name="widget_pantry_desc">Pantau stok bahan dapur dan pengingat kedaluwarsa sekilas.</string>
+    <string name="widget_meal_plan_name">Rencana Makan Hari Ini</string>
+    <string name="widget_meal_plan_desc">Lihat menu makan hari ini dan langsung mulai memasak.</string>
+    <string name="widget_quick_actions_name">Aksi Cepat</string>
+    <string name="widget_quick_actions_desc">Pintasan cepat ke Pindai, Belanja, Dapur, dan AI Chef.</string>
+</resources>

@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/auth_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../domain/services/username_policy.dart';
@@ -249,9 +250,8 @@ class _UsernameInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
-    return TextField(
+    return AppTextField(
       controller: controller,
       autofocus: true,
       autocorrect: false,
@@ -263,19 +263,9 @@ class _UsernameInput extends StatelessWidget {
       ],
       onChanged: onChanged,
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
-      decoration: InputDecoration(
-        labelText: t.username,
-        errorText: errorText,
-        prefixIcon: const Icon(CupertinoIcons.at),
-        filled: true,
-        fillColor: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.48,
-        ),
-        border: const OutlineInputBorder(
-          borderRadius: AppRadius.inputRadius,
-          borderSide: BorderSide.none,
-        ),
-      ),
+      labelText: t.username,
+      errorText: errorText,
+      prefixIcon: CupertinoIcons.at,
     );
   }
 }

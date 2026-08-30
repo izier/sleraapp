@@ -10,11 +10,14 @@ import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_header.dart';
+import 'package:slera/features/profile/presentation/widgets/profile_posts_tab.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_saved_recipes_tab.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_user_recipes_tab.dart';
+import 'package:slera/features/collections/presentation/providers/collections_provider.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
 import 'package:slera/features/social/presentation/providers/cooking_plans_provider.dart';
+import 'package:slera/features/social/presentation/providers/video_post_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
 
@@ -94,8 +97,14 @@ void main() {
         userRecipesProvider('user-1').overrideWith(
           (ref) => Stream.value(sampleRecipes),
         ),
+        userBitesProvider('user-1').overrideWith(
+          (ref) => Stream.value([]),
+        ),
         savedRecipesProvider.overrideWith(
           (ref) => Stream.value([sampleRecipes.first]),
+        ),
+        savedBitesProvider.overrideWith(
+          (ref) => Stream.value([]),
         ),
         followersCountProvider('user-1').overrideWith((ref) => Stream.value(128)),
         followingCountProvider('user-1').overrideWith((ref) => Stream.value(42)),
@@ -130,7 +139,7 @@ void main() {
     });
 
     testWidgets(
-      'renders ProfileHeader, stats, and My Recipes tab for authenticated user',
+      'renders ProfileHeader, stats, and Posts tab for authenticated user',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1400);
         tester.view.devicePixelRatio = 1.0;
@@ -151,13 +160,14 @@ void main() {
         expect(find.text('128'), findsOneWidget);
         expect(find.text('42'), findsOneWidget);
 
+        expect(find.byType(ProfilePostsTab), findsOneWidget);
         expect(find.byType(UserRecipeListTab), findsOneWidget);
         expect(find.text('Spaghetti Carbonara'), findsOneWidget);
         expect(find.text('Nasi Goreng Spesial'), findsOneWidget);
       },
     );
 
-    testWidgets('switches between My Recipes and Saved Recipes tabs', (
+    testWidgets('switches between Posts and Saved tabs', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 1400);
@@ -172,7 +182,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Saved Recipes'));
+      expect(find.text('Posts'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
+
+      await tester.tap(find.text('Saved'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SavedRecipeListTab), findsOneWidget);

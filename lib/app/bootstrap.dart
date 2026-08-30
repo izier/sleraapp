@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -67,11 +68,15 @@ Future<ProviderContainer> _initializeServices() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  // Enable offline Firestore cache persistence across all features
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
-        ? const AndroidDebugProvider(
-            debugToken: '45BEB3DF-0E8F-4F66-B2CF-BA952A35AE1E',
-          )
+        ? const AndroidDebugProvider()
         : const AndroidPlayIntegrityProvider(),
     providerApple: kDebugMode
         ? const AppleDebugProvider()
@@ -80,6 +85,15 @@ Future<ProviderContainer> _initializeServices() async {
         ? WebDebugProvider(debugToken: 'E4A09CA9-042A-4A5C-8C65-F1333938392D')
         : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
   );
+
+  if (kDebugMode) {
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+      debugPrint('🔥 [AppCheck] Active Debug Token: $token');
+    } catch (e, st) {
+      Logger.error('🔥 [AppCheck] Could not retrieve App Check token', e, st);
+    }
+  }
 
   await Hive.initFlutter();
   await Hive.openBox('settings');

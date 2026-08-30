@@ -80,6 +80,7 @@ Recipe buildRecipeEditorSnapshot({
     relationshipReason: existing?.relationshipReason,
     inspiredByRecipeId: existing?.inspiredByRecipeId,
     inspiredByVariationRequest: existing?.inspiredByVariationRequest,
+    nutrition: existing?.nutrition,
   );
 }
 

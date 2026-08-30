@@ -1,0 +1,103 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:slera/core/utils/logger.dart';
+import 'package:slera/features/recipe/data/models/recipe_model.dart';
+import 'package:slera/features/recipe/domain/entities/recipe.dart';
+
+const String kOfflineRecipeBoxName = 'saved_recipes_offline_cache';
+
+final offlineRecipeCacheServiceProvider = Provider((ref) {
+  return OfflineRecipeCacheService();
+});
+
+class OfflineRecipeCacheService {
+  Box? _box;
+
+  Future<Box> _getBox() async {
+    if (_box != null && _box!.isOpen) return _box!;
+    if (Hive.isBoxOpen(kOfflineRecipeBoxName)) {
+      _box = Hive.box(kOfflineRecipeBoxName);
+      return _box!;
+    }
+    _box = await Hive.openBox(kOfflineRecipeBoxName);
+    return _box!;
+  }
+
+  Future<void> cacheRecipe(Recipe recipe) async {
+    try {
+      final box = await _getBox();
+      final model = recipe is RecipeModel ? recipe : RecipeModel.fromRecipe(recipe);
+      await box.put(recipe.id, {
+        'cachedAt': DateTime.now().millisecondsSinceEpoch,
+        'data': model.toMap(),
+      });
+      Logger.log('OFFLINE_CACHE: Cached recipe ${recipe.id} - ${recipe.title}');
+    } catch (e, st) {
+      Logger.error('OFFLINE_CACHE: Failed to cache recipe ${recipe.id}', e, st);
+    }
+  }
+
+  Future<Recipe?> getCachedRecipe(String recipeId) async {
+    try {
+      final box = await _getBox();
+      final entry = box.get(recipeId);
+      if (entry is! Map) return null;
+      final data = entry['data'];
+      if (data is! Map) return null;
+      return RecipeModel.fromMap(recipeId, Map<String, dynamic>.from(data));
+    } catch (e, st) {
+      Logger.error('OFFLINE_CACHE: Failed to read cached recipe $recipeId', e, st);
+      return null;
+    }
+  }
+
+  Future<List<Recipe>> getAllCachedRecipes() async {
+    try {
+      final box = await _getBox();
+      final recipes = <Recipe>[];
+      for (final key in box.keys) {
+        final entry = box.get(key);
+        if (entry is Map && entry['data'] is Map) {
+          final recipe = RecipeModel.fromMap(
+            key.toString(),
+            Map<String, dynamic>.from(entry['data'] as Map),
+          );
+          recipes.add(recipe);
+        }
+      }
+      return recipes;
+    } catch (e, st) {
+      Logger.error('OFFLINE_CACHE: Failed to list cached recipes', e, st);
+      return [];
+    }
+  }
+
+  Future<void> removeCachedRecipe(String recipeId) async {
+    try {
+      final box = await _getBox();
+      await box.delete(recipeId);
+      Logger.log('OFFLINE_CACHE: Removed cached recipe $recipeId');
+    } catch (e, st) {
+      Logger.error('OFFLINE_CACHE: Failed to remove cached recipe $recipeId', e, st);
+    }
+  }
+
+  Future<bool> isCached(String recipeId) async {
+    try {
+      final box = await _getBox();
+      return box.containsKey(recipeId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> clearCache() async {
+    try {
+      final box = await _getBox();
+      await box.clear();
+      Logger.log('OFFLINE_CACHE: Cleared offline recipe box');
+    } catch (e, st) {
+      Logger.error('OFFLINE_CACHE: Failed to clear offline recipe box', e, st);
+    }
+  }
+}

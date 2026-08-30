@@ -242,6 +242,7 @@ class _VoiceControlState extends State<VoiceControl> {
       case VoiceCommandAction.whatHeard:
       case VoiceCommandAction.repeatLastResponse:
       case VoiceCommandAction.voiceHelp:
+      case VoiceCommandAction.tasteRescue:
         break;
     }
   }

@@ -16,6 +16,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/services/legacy_recipe_variation_id.dart';
 import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
+import '../../../../services/analytics/kitchen_metrics_tracker.dart';
 
 const Object _unset = Object();
 const String _cookingSessionCacheBox = 'active_cooking_sessions_cache';
@@ -698,8 +699,10 @@ class CookingNotifier extends StateNotifier<CookingState> {
       if (legacyVariationPlanDoc != null) {
         transaction.delete(legacyVariationPlanDoc);
       }
+      final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
       transaction.set(historyRef, {
         'userId': user.id,
+        'cookedByName': userName,
         'householdId': householdId,
         'recipeId': recipeId,
         'recipeTitle': recipe.title,
@@ -731,6 +734,15 @@ class CookingNotifier extends StateNotifier<CookingState> {
     if (nextSessions.isEmpty) {
       ref.read(cookingPipVisibleProvider.notifier).state = false;
     }
+
+    try {
+      ref.read(kitchenMetricsTrackerProvider).trackMealCookedCompleted(
+        recipeId: recipeId,
+        householdId: householdId,
+        servings: recipe.servings,
+        duration: const Duration(minutes: 30),
+      );
+    } catch (_) {}
 
     return result;
   }
@@ -809,6 +821,35 @@ class CookingNotifier extends StateNotifier<CookingState> {
             historyId: historyId,
             servings: servings,
           );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> submitCookedReviewPhoto({
+    required String recipeId,
+    required String photoUrl,
+    String? comment,
+    double rating = 5.0,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || recipeId.isEmpty || photoUrl.isEmpty) return false;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('recipes')
+          .doc(recipeId)
+          .collection('reviews')
+          .add({
+        'userId': user.id,
+        'userName': user.displayName.isEmpty ? 'Home Cook' : user.displayName,
+        'userAvatar': user.avatarUrl ?? '',
+        'photoUrl': photoUrl,
+        'comment': comment ?? 'Cooked this!',
+        'rating': rating,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
       return true;
     } catch (_) {
       return false;

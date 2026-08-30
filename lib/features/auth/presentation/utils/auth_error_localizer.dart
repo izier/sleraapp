@@ -26,6 +26,9 @@ String localizeAuthError(AuthException e, AppLocalizations t) {
     case AuthErrorType.requiresRecentLogin:
       return t.errorRequiresRecentLogin;
     default:
+      if (e.message != null && e.message!.trim().isNotEmpty) {
+        return e.message!;
+      }
       return t.errorUnknown;
   }
 }

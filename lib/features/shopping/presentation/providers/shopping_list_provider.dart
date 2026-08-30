@@ -894,6 +894,10 @@ class ShoppingListController {
           resolvedIngredientId: resolvedIngredientId,
         );
 
+    final user = _ref.read(authStateProvider).value;
+    final userName = user != null
+        ? (user.displayName.isNotEmpty ? user.displayName : user.username)
+        : null;
     final now = DateTime.now().microsecondsSinceEpoch;
     final qtyLabel = _shoppingQuantityLabel(parsed.quantity, parsed.unit);
     final item = ShoppingListItem(
@@ -913,6 +917,8 @@ class ShoppingListController {
       warning: warning,
       ingredientId: resolvedIngredientId,
       needsMapping: resolvedNeedsMapping,
+      addedByUserId: user?.id,
+      addedByName: userName,
     );
 
     await _mergeShoppingItems([item]);
@@ -1360,9 +1366,17 @@ class ShoppingListController {
   }
 
   Future<bool> toggleItem(String id, bool isChecked) async {
+    final user = _ref.read(authStateProvider).value;
+    final userName = user != null
+        ? (user.displayName.isNotEmpty ? user.displayName : user.username)
+        : null;
     await _mutateExistingItemById(
       id,
-      (item) => item.copyWith(isChecked: isChecked),
+      (item) => item.copyWith(
+        isChecked: isChecked,
+        boughtByUserId: isChecked ? user?.id : null,
+        boughtByName: isChecked ? userName : null,
+      ),
     );
     return false;
   }
@@ -1411,8 +1425,10 @@ class ShoppingListController {
           .toList();
       final costSnapshot = _shoppingHistoryCostSnapshot(completedItems);
       try {
+        final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
         await FirebaseFirestore.instance.collection('shopping_history').add({
           'userId': user.id,
+          'shopperName': userName,
           'householdId': householdId,
           'completedAt': FieldValue.serverTimestamp(),
           'items': completedItems.map((item) => item.toMap()).toList(),

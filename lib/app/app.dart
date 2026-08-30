@@ -15,6 +15,10 @@ import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 
+import '../services/home_widget/kitchen_home_widget_service.dart';
+import '../services/home_widget/kitchen_home_widget_sync_listener.dart';
+import 'package:home_widget/home_widget.dart';
+
 class SleraApp extends ConsumerStatefulWidget {
   const SleraApp({super.key});
 
@@ -24,6 +28,7 @@ class SleraApp extends ConsumerStatefulWidget {
 
 class _SleraAppState extends ConsumerState<SleraApp> {
   late final PantryExpiryNotificationScheduler _pantryExpiryScheduler;
+  StreamSubscription<Uri?>? _homeWidgetSubscription;
 
   @override
   void initState() {
@@ -34,6 +39,7 @@ class _SleraAppState extends ConsumerState<SleraApp> {
       },
     );
     unawaited(_initNotifications());
+    unawaited(_initHomeWidgetDeepLinks());
   }
 
   Future<void> _initNotifications() async {
@@ -44,14 +50,40 @@ class _SleraAppState extends ConsumerState<SleraApp> {
     }
   }
 
+  Future<void> _initHomeWidgetDeepLinks() async {
+    if (!KitchenHomeWidgetService.isSupported) return;
+    try {
+      await KitchenHomeWidgetService.initialize();
+      final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if (initialUri != null) {
+        _handleHomeWidgetUri(initialUri);
+      }
+      _homeWidgetSubscription = HomeWidget.widgetClicked.listen(_handleHomeWidgetUri);
+    } catch (e) {
+      Logger.log('HomeWidget deep link init skipped on platform: $e');
+    }
+  }
+
+  void _handleHomeWidgetUri(Uri? uri) {
+    final route = KitchenHomeWidgetService.resolveRouteFromUri(uri);
+    if (route != null) {
+      try {
+        ref.read(appRouterProvider).push(route);
+      } catch (_) {}
+    }
+  }
+
   @override
   void dispose() {
+    _homeWidgetSubscription?.cancel();
     _pantryExpiryScheduler.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(kitchenHomeWidgetSyncProvider);
+
     ref.listen(pantryLinesProvider, (previous, next) {
       next.whenData((lines) {
         _pantryExpiryScheduler.schedule(lines);

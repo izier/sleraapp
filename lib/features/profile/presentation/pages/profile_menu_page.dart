@@ -4,13 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/legal/legal_documents.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/text/markdown_content_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'settings_detail_pages.dart';
@@ -287,7 +291,99 @@ List<Widget> _settingsMenuChildren(
         ),
       ),
     ),
+    const SizedBox(height: AppSpacing.md),
+    SettingsSurface(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          SettingsNavigationTile(
+            icon: CupertinoIcons.shield_lefthalf_fill,
+            title: t.privacyPolicy,
+            enabled: true,
+            selected: false,
+            onTap: () {
+              final locale = Localizations.localeOf(context);
+              AppBottomSheet.show(
+                context: context,
+                title: LegalDocuments.getPrivacyPolicyTitle(locale),
+                child: MarkdownContentView(
+                  data: LegalDocuments.getPrivacyPolicy(locale),
+                ),
+              );
+            },
+          ),
+          const Divider(height: 1, indent: 56),
+          SettingsNavigationTile(
+            icon: CupertinoIcons.doc_plaintext,
+            title: t.termsOfService,
+            enabled: true,
+            selected: false,
+            onTap: () {
+              final locale = Localizations.localeOf(context);
+              AppBottomSheet.show(
+                context: context,
+                title: LegalDocuments.getTermsOfServiceTitle(locale),
+                child: MarkdownContentView(
+                  data: LegalDocuments.getTermsOfService(locale),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+    if (user != null) ...[
+      const SizedBox(height: AppSpacing.lg),
+      SettingsSurface(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(
+            CupertinoIcons.square_arrow_right,
+            color: AppColors.error,
+          ),
+          title: Text(
+            t.logOut,
+            style: AppTypography.subheadline.copyWith(
+              color: AppColors.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onTap: () => _confirmSignOut(context, t),
+        ),
+      ),
+    ],
   ];
+}
+
+Future<void> _confirmSignOut(BuildContext context, AppLocalizations t) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t.logOut, style: AppTypography.title3Emphasized),
+      content: Text(t.logOutConfirmation),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(t.logOut),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed == true && context.mounted) {
+    final container = ProviderScope.containerOf(context);
+    await container.read(authStateProvider.notifier).logout();
+    if (context.mounted) {
+      context.go(RouteNames.auth);
+    }
+  }
 }
 
 List<Widget> _settingsDestinationTiles(

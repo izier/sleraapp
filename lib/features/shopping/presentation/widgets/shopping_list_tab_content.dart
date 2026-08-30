@@ -17,6 +17,7 @@ import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
@@ -31,6 +32,7 @@ import '../providers/shopping_selection_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import 'subwidgets/shopping_product_mapping_sheet.dart';
 import 'subwidgets/shopping_summary_card.dart';
+import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
 String _shoppingErrorMessage(Object error, AppLocalizations t) {
   if (error is ShoppingListConflictException) {
@@ -272,30 +274,11 @@ class _ShoppingListTabContentState
             Row(
               children: [
                 Expanded(
-                  child: SearchBar(
+                  child: AppSearchBar(
                     controller: _searchController,
                     hintText: t.searchTitle,
-                    leading: Icon(
-                      CupertinoIcons.search,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    elevation: const WidgetStatePropertyAll(0),
                     onChanged: (value) => setState(() => _searchQuery = value),
-                    trailing: [
-                      if (_searchQuery.isNotEmpty)
-                        IconButton(
-                          icon: Icon(
-                            CupertinoIcons.xmark_circle_fill,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        ),
-                    ],
+                    onClear: () => setState(() => _searchQuery = ''),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -320,7 +303,31 @@ class _ShoppingListTabContentState
                     ),
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
-                ] else
+                ] else ...[
+                  IconButton(
+                    icon: const Icon(
+                      CupertinoIcons.paperplane_fill,
+                      color: Colors.blue,
+                    ),
+                    tooltip: 'Share List to Chat',
+                    onPressed: items.isEmpty
+                        ? null
+                        : () {
+                            ShareToChatSheet.show(
+                              context,
+                              content: ShareableShoppingListContent(
+                                title: 'Household Shopping List',
+                                items: items
+                                    .map((i) => i.quantity.isNotEmpty
+                                        ? '${i.quantity} ${i.name}'
+                                        : i.name)
+                                    .toList(),
+                                estimatedCost: tripEstimate?.totalEstimated,
+                                currency: tripEstimate?.currency ?? '\$',
+                              ),
+                            );
+                          },
+                  ),
                   PopupMenuButton<String>(
                     initialValue: _groupBy,
                     icon: Icon(
@@ -345,6 +352,7 @@ class _ShoppingListTabContentState
                       PopupMenuItem(value: 'Recipe', child: Text(t.plan)),
                     ],
                   ),
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -821,6 +829,21 @@ class _ShoppingItemTile extends ConsumerWidget {
       };
     }
 
+    final String? attributionLabel;
+    final IconData? attributionIcon;
+    if (item.isChecked &&
+        item.boughtByName != null &&
+        item.boughtByName!.isNotEmpty) {
+      attributionLabel = 'Bought by ${item.boughtByName}';
+      attributionIcon = CupertinoIcons.bag_fill;
+    } else if (item.addedByName != null && item.addedByName!.isNotEmpty) {
+      attributionLabel = 'Added by ${item.addedByName}';
+      attributionIcon = CupertinoIcons.person_crop_circle;
+    } else {
+      attributionLabel = null;
+      attributionIcon = null;
+    }
+
     return InkWell(
       onLongPress: onLongPress,
       onTap: selectionMode
@@ -841,6 +864,8 @@ class _ShoppingItemTile extends ConsumerWidget {
             : t.shoppingStatusToBuy,
         statusColor: statusColor,
         priceLabel: priceLabel,
+        attributionLabel: attributionLabel,
+        attributionIcon: attributionIcon,
         titleDecoration: item.isChecked ? TextDecoration.lineThrough : null,
         onTap: selectionMode
             ? () => onSelectionChanged?.call(!isSelected)
@@ -916,6 +941,24 @@ class _ShoppingItemTile extends ConsumerWidget {
                   _showProductMappingSheet(context, ref, t);
                 },
               ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.paperplane_fill, color: Colors.blue),
+              title: const Text('Send to Chat', style: AppTypography.labelMedium),
+              onTap: () {
+                Navigator.of(menuContext).pop();
+                ShareToChatSheet.show(
+                  context,
+                  content: ShareableShoppingListContent(
+                    title: item.name,
+                    items: [
+                      item.quantity.isNotEmpty
+                          ? '${item.quantity} ${item.name}'
+                          : item.name
+                    ],
+                  ),
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(CupertinoIcons.pencil),
               title: Text(t.edit, style: AppTypography.labelMedium),
@@ -1090,6 +1133,14 @@ class _ShoppingItemTile extends ConsumerWidget {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     final name = item.name.toLowerCase();
+
+    if (item.recipeTitle == 'Auto-Staple Restock') {
+      return const _ShoppingBadge(
+        label: 'Auto-Staple',
+        color: AppColors.primary,
+        icon: CupertinoIcons.repeat,
+      );
+    }
 
     if (item.needsMapping) {
       return _ShoppingBadge(
