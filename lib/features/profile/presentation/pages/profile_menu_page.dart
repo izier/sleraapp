@@ -98,7 +98,7 @@ class _ProfileMenuPageState extends ConsumerState<ProfileMenuPage> {
                   sidePadding,
                   AppSpacing.base,
                   sidePadding,
-                  AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                  AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(
@@ -186,7 +186,7 @@ class _SettingsMenuScroll extends StatelessWidget {
             AppSpacing.screenPadding,
             AppSpacing.base,
             AppSpacing.screenPadding,
-            AppSpacing.xl + MediaQuery.of(context).padding.bottom,
+            AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
           ),
           sliver: SliverList(
             delegate: SliverChildListDelegate(

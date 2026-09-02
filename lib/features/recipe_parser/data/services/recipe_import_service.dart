@@ -4,6 +4,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/cloud_functions_config.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../domain/entities/recipe_import_job.dart';
 import '../../../recipe/data/services/recipe_cost_sidecar_service.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -14,7 +15,7 @@ import '../../../../services/analytics/kitchen_metrics_tracker.dart';
 
 final recipeImportServiceProvider = Provider((ref) {
   return RecipeImportService(
-    dio: Dio(),
+    dio: DioClient.createDio(),
     auth: FirebaseAuth.instance,
     appCheck: FirebaseAppCheck.instance,
     costSidecarService: ref.watch(recipeCostSidecarServiceProvider),

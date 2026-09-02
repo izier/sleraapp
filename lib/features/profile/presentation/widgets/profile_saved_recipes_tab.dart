@@ -188,7 +188,9 @@ class _SavedRecipesList extends ConsumerWidget {
 
         if (recipes.isEmpty) {
           return CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             slivers: [
               SliverFillRemaining(
                 hasScrollBody: false,

@@ -507,6 +507,8 @@ const importparsedrecipe = onRequest(
     {
       cors: true,
       region: RECIPE_IMPORT_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -582,6 +584,8 @@ const publishpublicvariation = onRequest(
     {
       cors: true,
       region: VARIATION_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -748,7 +752,12 @@ const backfillrecipesearchindex = onRequest(async (req, res) => {
 });
 
 const claimcreatorrecipe = onRequest(
-    {cors: true, region: VARIATION_REGION},
+    {
+      cors: true,
+      region: VARIATION_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
     async (req, res) => {
       try {
         const user = await verifyRequestUser(req);

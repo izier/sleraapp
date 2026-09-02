@@ -356,6 +356,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final q = _query.trim().toLowerCase();
     final pantry = ref.read(pantryLinesProvider).asData?.value ?? [];
     const matcher = RecipePantryMatcher();
+    final pantryIndex = PantryMatchIndex.fromPantry(pantry);
 
     var filtered = _recipes.where((recipe) {
       final title = recipe.title.toLowerCase();
@@ -402,12 +403,12 @@ class _SearchPageState extends ConsumerState<SearchPage>
         if (totalMinutes > maxMinutes) return false;
       }
 
-      // 5. Pantry Match Filter
+      // 5. Pantry Match Filter (Fast O(1) indexed matching)
       if (_filterPantryMatch != 'All') {
         if (_filterPantryMatch == 'Ready') {
-          if (!matcher.isReadyToCook(recipe, pantry)) return false;
+          if (!matcher.isReadyToCookWithIndex(recipe, pantryIndex)) return false;
         } else if (_filterPantryMatch == 'Max2') {
-          if (matcher.countMissing(recipe, pantry) > 2) return false;
+          if (matcher.countMissingWithIndex(recipe, pantryIndex) > 2) return false;
         }
       }
 
@@ -497,7 +498,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 AppSpacing.lg,
                 AppSpacing.md,
                 AppSpacing.lg,
-                MediaQuery.of(context).viewInsets.bottom + AppSpacing.xl,
+                MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -734,7 +735,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                                 setState(() => _isDebouncing = true);
                                 _searchDebounce?.cancel();
                                 _searchDebounce = Timer(
-                                  const Duration(milliseconds: 300),
+                                  const Duration(milliseconds: 200),
                                   () {
                                     if (mounted) {
                                       setState(() {

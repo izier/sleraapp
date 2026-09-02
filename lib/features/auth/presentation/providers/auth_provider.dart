@@ -12,6 +12,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../core/config/cloud_functions_config.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/errors/auth_error_mapper.dart';
 import '../../../../core/errors/auth_exceptions.dart';
@@ -943,7 +944,7 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
 
     try {
       final appCheckToken = await FirebaseAppCheck.instance.getToken();
-      final response = await Dio().post<Map<String, dynamic>>(
+      final response = await DioClient.createDio().post<Map<String, dynamic>>(
         CloudFunctionsConfig.endpoint('resolveusername'),
         data: {'username': username},
         options: Options(

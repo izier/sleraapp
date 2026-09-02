@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +62,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
     final currentFilter = ref.watch(videoFeedFilterProvider);
 
     Widget buildTopOverlay() {
-      final topPadding = MediaQuery.of(context).padding.top + AppSpacing.xs;
+      final topPadding = MediaQuery.paddingOf(context).top + AppSpacing.xs;
       return Positioned(
         top: topPadding,
         left: 0,
@@ -396,7 +397,7 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
 
   @override
   void dispose() {
-    // Controller lifecycle is solely managed and evicted by VideoPreloadManager
+    _controller?.pause();
     _controller = null;
     super.dispose();
   }
@@ -425,7 +426,9 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
             Center(
               child: AspectRatio(
                 aspectRatio: _controller!.value.aspectRatio,
-                child: VideoPlayer(_controller!),
+                child: RepaintBoundary(
+                  child: VideoPlayer(_controller!),
+                ),
               ),
             )
           else if (_hasError)
@@ -459,7 +462,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                 CircleAvatar(
                   radius: 24,
                   backgroundColor: Colors.white30,
-                  backgroundImage: NetworkImage(widget.post.creatorAvatar),
+                  backgroundImage: CachedNetworkImageProvider(
+                    widget.post.creatorAvatar,
+                    maxHeight: 120,
+                    maxWidth: 120,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 GestureDetector(
@@ -903,7 +910,7 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
         left: AppSpacing.md,
         right: AppSpacing.md,
         top: AppSpacing.md,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
       ),
       decoration: BoxDecoration(
         color: Colors.grey[900],

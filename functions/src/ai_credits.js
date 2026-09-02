@@ -16,6 +16,8 @@ const spendaicredit = onRequest(
     {
       cors: true,
       region: AI_CREDIT_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -153,6 +155,8 @@ const refundaicredit = onRequest(
     {
       cors: true,
       region: AI_CREDIT_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {

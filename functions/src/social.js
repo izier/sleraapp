@@ -11,6 +11,8 @@ const rendersharecard = onRequest(
     {
       cors: true,
       region: "asia-southeast2",
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       const id = safeString(req.query.id || (req.body && req.body.id), 180);
@@ -74,6 +76,7 @@ const rendersharecard = onRequest(
 </html>`;
 
       res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
       return res.status(200).send(html);
     },
 );

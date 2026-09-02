@@ -1289,7 +1289,7 @@ class _CookingIngredientsSheet extends StatelessWidget {
                 final delta = details.primaryDelta ?? 0;
                 final currentSize = sheetController.size;
                 final newSize =
-                    (currentSize - delta / MediaQuery.of(context).size.height)
+                    (currentSize - delta / MediaQuery.sizeOf(context).height)
                         .clamp(0.1, 0.6);
                 sheetController.jumpTo(newSize);
               },

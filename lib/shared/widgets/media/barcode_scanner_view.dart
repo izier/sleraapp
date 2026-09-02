@@ -388,7 +388,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
 
   Widget _buildHeaderControls(BuildContext context) {
     return Positioned(
-      top: MediaQuery.of(context).padding.top + AppSpacing.md,
+      top: MediaQuery.paddingOf(context).top + AppSpacing.md,
       left: AppSpacing.screenPadding,
       right: AppSpacing.screenPadding,
       child: Row(
@@ -635,7 +635,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
       );
     }
 
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final width = size.width;
     final height = size.height;
     final scanSize = width * 0.75;

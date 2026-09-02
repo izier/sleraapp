@@ -5,12 +5,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/cloud_functions_config.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../domain/entities/recipe.dart';
 import '../models/recipe_model.dart';
 
 final publicVariationServiceProvider = Provider((ref) {
   return PublicVariationService(
-    dio: Dio(),
+    dio: DioClient.createDio(),
     auth: FirebaseAuth.instance,
     appCheck: FirebaseAppCheck.instance,
     firestore: FirebaseFirestore.instance,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
@@ -897,6 +898,7 @@ class _ShoppingItemTile extends ConsumerWidget {
     AppLocalizations t,
     bool isChecked,
   ) async {
+    HapticFeedback.selectionClick();
     final messenger = ScaffoldMessenger.of(context);
     try {
       final addedToPantry = await ref

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -24,25 +25,29 @@ class BiteCard extends StatelessWidget {
     final isPending = bite.status == 'pending_review';
     final isFlagged = bite.status.startsWith('flagged');
 
-    return ClipRRect(
-      borderRadius: AppRadius.cardRadius,
-      child: Material(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.cardRadius,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Thumbnail
-              if (bite.thumbnail.isNotEmpty)
-                Image.network(
-                  bite.thumbnail,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _fallbackPlaceholder(theme),
-                )
-              else
-                _fallbackPlaceholder(theme),
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: AppRadius.cardRadius,
+        child: Material(
+          color: theme.colorScheme.surfaceContainerHighest,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.cardRadius,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Thumbnail
+                if (bite.thumbnail.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: bite.thumbnail,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 600,
+                    memCacheHeight: 900,
+                    placeholder: (_, _) => _fallbackPlaceholder(theme),
+                    errorWidget: (_, _, _) => _fallbackPlaceholder(theme),
+                  )
+                else
+                  _fallbackPlaceholder(theme),
 
               // Dark gradient overlay
               Positioned.fill(
@@ -201,6 +206,7 @@ class BiteCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 

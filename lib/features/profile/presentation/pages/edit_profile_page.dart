@@ -161,7 +161,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                   MediaQuery.sizeOf(context).width,
                   compactPadding: AppSpacing.groupedPadding,
                 ),
-                AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

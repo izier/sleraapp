@@ -55,7 +55,7 @@ class SocialUserListPage extends ConsumerWidget {
           ),
           SliverPadding(
             padding: EdgeInsets.only(
-              bottom: AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+              bottom: AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
             ),
             sliver: usersAsync.when(
               data: (users) {

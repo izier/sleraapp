@@ -87,11 +87,20 @@ class RecipeImage extends StatelessWidget {
         fit: fit,
       );
     } else {
+      final memWidth = (width != null && width!.isFinite)
+          ? (width! * 2.5).round().clamp(100, 1080)
+          : 600;
+      final memHeight = (height != null && height!.isFinite)
+          ? (height! * 2.5).round().clamp(100, 1080)
+          : null;
+
       content = CachedNetworkImage(
         imageUrl: imageUrl,
         width: width,
         height: height,
         fit: fit,
+        memCacheWidth: memWidth,
+        memCacheHeight: memHeight,
         placeholder: (context, url) => placeholder,
         errorWidget: (context, url, error) {
           if (kDebugMode) {

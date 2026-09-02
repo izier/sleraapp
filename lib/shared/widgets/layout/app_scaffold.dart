@@ -30,7 +30,7 @@ class AppScaffold extends StatelessWidget {
   final Brightness? statusBarBrightness;
 
   static ScreenType getScreenType(BuildContext context) {
-    double width = MediaQuery.of(context).size.width;
+    double width = MediaQuery.sizeOf(context).width;
     if (width < 600) return ScreenType.mobile;
     if (width < 1024) return ScreenType.tablet;
     return ScreenType.desktop;

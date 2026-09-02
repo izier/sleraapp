@@ -65,11 +65,14 @@ class UserAvatar extends StatelessWidget {
       } else if (kIsWeb && url!.startsWith('http')) {
         image = web_avatar.WebAvatarView(url: url!, radius: radius);
       } else {
+        final avatarMemSize = (radius.isFinite ? (radius * 4).round() : 120).clamp(60, 400);
         image = CachedNetworkImage(
           imageUrl: url!,
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
+          memCacheWidth: avatarMemSize,
+          memCacheHeight: avatarMemSize,
           placeholder: (context, url) => placeholder,
           errorWidget: (context, url, error) {
             if (kDebugMode) {

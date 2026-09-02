@@ -410,7 +410,7 @@ class _ChatSearchSheetState extends ConsumerState<_ChatSearchSheet> {
     final resultsAsync = ref.watch(chatSearchResultsProvider(_query));
 
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.62,
+      height: MediaQuery.sizeOf(context).height * 0.62,
       child: Column(
         children: [
           AppSearchBar(
@@ -627,7 +627,7 @@ class _UserSearchSheetState extends ConsumerState<UserSearchSheet> {
         ),
         const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: MediaQuery.of(context).size.height * 0.5,
+          height: MediaQuery.sizeOf(context).height * 0.5,
           child: profilesAsync.when(
             data: (profiles) {
               final filtered = profiles.where((p) {

@@ -21,7 +21,7 @@ class FloatingNavBar extends StatelessWidget {
     if (navigationMode != SleraNavigationMode.bottom) return 0;
     return 64.0 +
         _bottomOuterPadding(context) +
-        MediaQuery.of(context).padding.bottom;
+        MediaQuery.paddingOf(context).bottom;
   }
 
   final int currentIndex;

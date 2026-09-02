@@ -69,13 +69,14 @@ class _IndividualTimer extends ConsumerWidget {
 
     final isTriggered = isAlarmActive && remaining == 0;
 
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm,
-        ),
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.sm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
         decoration: BoxDecoration(
           color: isTriggered
               ? theme.colorScheme.error
@@ -145,6 +146,7 @@ class _IndividualTimer extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 

@@ -171,6 +171,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
     const matcher = RecipePantryMatcher();
+    final pantryIndex = PantryMatchIndex.fromPantry(pantry);
 
     final filteredRecipes = _recipes.where((r) {
       // Hardware Filter: Hide recipes requiring missing major appliances
@@ -190,10 +191,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (missingAppliances) return false;
 
       if (filter == HomeFilter.pantryOnly) {
-        return matcher.countMissing(r, pantry) <= 2;
+        return matcher.countMissingWithIndex(r, pantryIndex) <= 2;
       }
       if (filter == HomeFilter.zeroSpend) {
-        return matcher.isReadyToCook(r, pantry);
+        return matcher.isReadyToCookWithIndex(r, pantryIndex);
       }
       return true;
     }).toList();
@@ -206,7 +207,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Scaffold(
       body: RefreshIndicator.adaptive(
         onRefresh: _refreshRecipes,
-        edgeOffset: MediaQuery.of(context).padding.top + 56,
+        edgeOffset: MediaQuery.paddingOf(context).top + 56,
         child: CustomScrollView(
           controller: _scrollController,
           physics: const BouncingScrollPhysics(

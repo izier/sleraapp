@@ -29,7 +29,7 @@ class AppBottomSheet extends StatelessWidget {
     bool useRootNavigator = true,
   }) {
     final theme = Theme.of(context);
-    final media = MediaQuery.of(context);
+    final height = MediaQuery.sizeOf(context).height;
 
     return showModalBottomSheet<T>(
       context: context,
@@ -38,7 +38,7 @@ class AppBottomSheet extends StatelessWidget {
       showDragHandle: true,
       useSafeArea: true,
       backgroundColor: theme.colorScheme.surface,
-      constraints: BoxConstraints(maxHeight: media.size.height * 0.9),
+      constraints: BoxConstraints(maxHeight: height * 0.9),
       shape:
           theme.bottomSheetTheme.shape ??
           const RoundedRectangleBorder(
@@ -58,9 +58,8 @@ class AppBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final media = MediaQuery.of(context);
-    final bottomInset = media.viewInsets.bottom;
-    final safeBottom = media.padding.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     Widget sheetChild = child;
     if (scrollable) {

@@ -84,7 +84,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
             right: 0,
             child: Container(
               padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 8,
+                top: MediaQuery.paddingOf(context).top + 8,
                 bottom: 16,
                 left: 16,
                 right: 16,

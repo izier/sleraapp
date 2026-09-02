@@ -1076,7 +1076,7 @@ DateTime? _historyDate(Object? value) {
 }
 
 double _activityBottomPadding(BuildContext context) {
-  return 72 + MediaQuery.of(context).padding.bottom;
+  return 72 + MediaQuery.paddingOf(context).bottom;
 }
 
 double _shoppingHistoryTotal(Map<String, dynamic> item) {

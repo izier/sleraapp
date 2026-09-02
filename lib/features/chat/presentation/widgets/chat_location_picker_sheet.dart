@@ -373,7 +373,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
     final centerTile = _latLngToTile(_latitude, _longitude, _zoom);
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.90,
+      height: MediaQuery.sizeOf(context).height * 0.90,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),

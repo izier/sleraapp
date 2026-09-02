@@ -6,12 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/entities/app_user.dart';
 import '../config/cloud_functions_config.dart';
+import '../network/dio_client.dart';
 import '../utils/logger.dart';
 import 'ai_credit_policy.dart';
 
 final aiCreditServiceProvider = Provider<AiCreditService>((ref) {
   return AiCreditService(
-    dio: Dio(),
+    dio: DioClient.createDio(),
     auth: FirebaseAuth.instance,
     appCheck: FirebaseAppCheck.instance,
   );

@@ -13,6 +13,7 @@ class OpenFoodFactsService {
 
   static const _productBaseUrl = 'https://world.openfoodfacts.org/api/v2/product';
   static const _searchBaseUrl = 'https://world.openfoodfacts.org/cgi/search.pl';
+  static const int _maxCacheSize = 150;
 
   final Map<String, OpenFoodFactsProduct> _barcodeCache = {};
 
@@ -36,6 +37,9 @@ class OpenFoodFactsService {
       if (productJson is! Map<String, dynamic>) return null;
 
       final product = OpenFoodFactsProductModel.fromOffJson(cleanBarcode, productJson);
+      if (_barcodeCache.length >= _maxCacheSize) {
+        _barcodeCache.remove(_barcodeCache.keys.first);
+      }
       _barcodeCache[cleanBarcode] = product;
       return product;
     } catch (e) {

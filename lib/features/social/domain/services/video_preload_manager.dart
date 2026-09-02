@@ -71,6 +71,7 @@ class VideoPreloadManager {
     if (_cache.length > maxCacheSize) {
       final oldestKey = _cache.keys.first;
       final controller = _cache.remove(oldestKey);
+      controller?.pause();
       controller?.dispose();
     }
   }
@@ -82,12 +83,14 @@ class VideoPreloadManager {
 
     for (final key in keysToRemove) {
       final controller = _cache.remove(key);
+      controller?.pause();
       controller?.dispose();
     }
   }
 
   void disposeAll() {
     for (final controller in _cache.values) {
+      controller.pause();
       controller.dispose();
     }
     _cache.clear();

@@ -67,8 +67,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     final estimatedHeight = isExpanded ? 270.0 : 140.0;
 
     final globalOffset = ref.watch(cookingPipOffsetProvider);
-    final screenSize = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final screenSize = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
 
     final defaultOffset = Offset(
       screenSize.width - cardWidth - AppSpacing.lg,

@@ -776,6 +776,8 @@ const scrapevideometadata = onRequest(
       memory: "2GiB",
       region: "asia-southeast2",
       secrets: [geminiApiKey],
+      concurrency: 10,
+      maxInstances: 10,
     },
     async (req, res) => {
       const userToken = await verifyServerAuth(req, true);
@@ -1065,8 +1067,14 @@ const scrapevideometadata = onRequest(
               });
         }
 
-        if (fs.existsSync(tempVideoPath)) {
-          fs.unlinkSync(tempVideoPath);
+        try {
+          if (tempVideoPath && fs.existsSync(tempVideoPath)) {
+            fs.unlinkSync(tempVideoPath);
+          }
+        } catch (cleanupError) {
+          logger.warn("Temp video unlinking failed", {
+            message: cleanupError.message,
+          });
         }
       }
     },

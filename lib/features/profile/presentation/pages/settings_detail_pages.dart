@@ -998,7 +998,7 @@ class SettingsDetailScaffold extends StatelessWidget {
             AppSpacing.base,
             sidePadding,
             (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
-                MediaQuery.of(context).padding.bottom,
+                MediaQuery.paddingOf(context).bottom,
           ),
           sliver: SliverList(delegate: SliverChildListDelegate(children)),
         ),

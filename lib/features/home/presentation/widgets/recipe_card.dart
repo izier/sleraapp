@@ -101,7 +101,7 @@ class RecipeCard extends ConsumerWidget {
     final ratingWidget = _RecipeRatingBadge(recipe: recipe);
 
     if (expanded) {
-      return Card(
+      final expandedCard = Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
@@ -332,9 +332,10 @@ class RecipeCard extends ConsumerWidget {
           ),
         ),
       );
+      return RepaintBoundary(child: expandedCard);
     }
 
-    return Card(
+    final standardCard = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
@@ -533,6 +534,7 @@ class RecipeCard extends ConsumerWidget {
         ),
       ),
     );
+    return RepaintBoundary(child: standardCard);
   }
 
   List<String> _sortTags(List<String> tags, UserPersonalization prefs) {

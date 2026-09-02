@@ -54,7 +54,9 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
         return RefreshIndicator.adaptive(
           onRefresh: () async => ref.refresh(userBitesProvider(widget.userId)),
           child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             slivers: [
               // Search Bar (Always accessible when there are bites or active search)
               if (bites.isNotEmpty || _query.isNotEmpty)

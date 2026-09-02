@@ -1,74 +1,121 @@
-const {scrapevideometadata} = require("./src/video");
-const {resolveusername, updateusername} = require("./src/user");
-const {
-  invitehouseholdmember,
-  removehouseholdmember,
-} = require("./src/household");
-const {spendaicredit, refundaicredit} = require("./src/ai_credits");
-const {
-  importparsedrecipe,
-  publishpublicvariation,
-  backfillrecipesearchindex,
-  claimcreatorrecipe,
-} = require("./src/recipes");
-
-const {rendersharecard, onFollowCreated, onChatMessageCreated} = require("./src/social");
-const {
-  onProductMappingContributionCreated,
-  onIngredientPriceContributionCreated,
-} = require("./src/price_contributions");
-const {
-  onRecipeRatingWritten,
-  onRecipeLikeCreated,
-  onRecipeLikeDeleted,
-  onRecipeSaveCreated,
-  onRecipeSaveDeleted,
-  onRecipePlanCreated,
-  onRecipePlanDeleted,
-  onRecipeCommentCreated,
-  onRecipeCommentDeleted,
-  onRecipeReplyCreated,
-  onRecipeReplyDeleted,
-  onCommentLikeCreated,
-  onCommentLikeDeleted,
-  onReplyLikeCreated,
-  onReplyLikeDeleted,
-  onVideoReportCreated,
-} = require("./src/social_triggers");
+/**
+ * Slera Cloud Functions Entrypoint
+ *
+ * Implements lazy on-demand module evaluation via property getters to drastically
+ * accelerate Cloud Functions cold start performance across all endpoints and triggers.
+ */
 
 module.exports = {
-  scrapevideometadata,
-  resolveusername,
-  updateusername,
-  invitehouseholdmember,
-  removehouseholdmember,
-  spendaicredit,
-  refundaicredit,
-  importparsedrecipe,
-  publishpublicvariation,
-  backfillrecipesearchindex,
-  claimcreatorrecipe,
+  // Video Parsing (Heavy AI & Scraper dependencies isolated)
+  get scrapevideometadata() {
+    return require("./src/video").scrapevideometadata;
+  },
 
-  rendersharecard,
-  onFollowCreated,
-  onChatMessageCreated,
+  // User Management
+  get resolveusername() {
+    return require("./src/user").resolveusername;
+  },
+  get updateusername() {
+    return require("./src/user").updateusername;
+  },
 
-  onProductMappingContributionCreated,
-  onIngredientPriceContributionCreated,
-  onRecipeRatingWritten,
-  onRecipeLikeCreated,
-  onRecipeLikeDeleted,
-  onRecipeSaveCreated,
-  onRecipeSaveDeleted,
-  onRecipePlanCreated,
-  onRecipePlanDeleted,
-  onRecipeCommentCreated,
-  onRecipeCommentDeleted,
-  onRecipeReplyCreated,
-  onRecipeReplyDeleted,
-  onCommentLikeCreated,
-  onCommentLikeDeleted,
-  onReplyLikeCreated,
-  onReplyLikeDeleted,
-  onVideoReportCreated,
+  // Household Management
+  get invitehouseholdmember() {
+    return require("./src/household").invitehouseholdmember;
+  },
+  get removehouseholdmember() {
+    return require("./src/household").removehouseholdmember;
+  },
+
+  // AI Credits Ledger
+  get spendaicredit() {
+    return require("./src/ai_credits").spendaicredit;
+  },
+  get refundaicredit() {
+    return require("./src/ai_credits").refundaicredit;
+  },
+
+  // Recipes & Variations
+  get importparsedrecipe() {
+    return require("./src/recipes").importparsedrecipe;
+  },
+  get publishpublicvariation() {
+    return require("./src/recipes").publishpublicvariation;
+  },
+  get backfillrecipesearchindex() {
+    return require("./src/recipes").backfillrecipesearchindex;
+  },
+  get claimcreatorrecipe() {
+    return require("./src/recipes").claimcreatorrecipe;
+  },
+
+  // Social & Dynamic Preview Cards
+  get rendersharecard() {
+    return require("./src/social").rendersharecard;
+  },
+  get onFollowCreated() {
+    return require("./src/social").onFollowCreated;
+  },
+  get onChatMessageCreated() {
+    return require("./src/social").onChatMessageCreated;
+  },
+
+  // Crowdsourced Price Intelligence
+  get onProductMappingContributionCreated() {
+    return require("./src/price_contributions").onProductMappingContributionCreated;
+  },
+  get onIngredientPriceContributionCreated() {
+    return require("./src/price_contributions").onIngredientPriceContributionCreated;
+  },
+
+  // Real-Time Social Aggregate Triggers
+  get onRecipeRatingWritten() {
+    return require("./src/social_triggers").onRecipeRatingWritten;
+  },
+  get onRecipeLikeCreated() {
+    return require("./src/social_triggers").onRecipeLikeCreated;
+  },
+  get onRecipeLikeDeleted() {
+    return require("./src/social_triggers").onRecipeLikeDeleted;
+  },
+  get onRecipeSaveCreated() {
+    return require("./src/social_triggers").onRecipeSaveCreated;
+  },
+  get onRecipeSaveDeleted() {
+    return require("./src/social_triggers").onRecipeSaveDeleted;
+  },
+  get onRecipePlanCreated() {
+    return require("./src/social_triggers").onRecipePlanCreated;
+  },
+  get onRecipePlanDeleted() {
+    return require("./src/social_triggers").onRecipePlanDeleted;
+  },
+  get onRecipeCommentCreated() {
+    return require("./src/social_triggers").onRecipeCommentCreated;
+  },
+  get onRecipeCommentDeleted() {
+    return require("./src/social_triggers").onRecipeCommentDeleted;
+  },
+  get onRecipeReplyCreated() {
+    return require("./src/social_triggers").onRecipeReplyCreated;
+  },
+  get onRecipeReplyDeleted() {
+    return require("./src/social_triggers").onRecipeReplyDeleted;
+  },
+  get onCommentLikeCreated() {
+    return require("./src/social_triggers").onCommentLikeCreated;
+  },
+  get onCommentLikeDeleted() {
+    return require("./src/social_triggers").onCommentLikeDeleted;
+  },
+  get onReplyLikeCreated() {
+    return require("./src/social_triggers").onReplyLikeCreated;
+  },
+  get onReplyLikeDeleted() {
+    return require("./src/social_triggers").onReplyLikeDeleted;
+  },
+  get onVideoReportCreated() {
+    return require("./src/social_triggers").onVideoReportCreated;
+  },
 };
+

@@ -125,7 +125,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                     compactPadding: AppSpacing.screenPadding,
                   ),
                   (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
-                      MediaQuery.of(context).padding.bottom,
+                      MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([

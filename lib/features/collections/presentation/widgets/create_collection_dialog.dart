@@ -118,7 +118,7 @@ class _CreateCollectionDialogState
     final user = ref.watch(authStateProvider).value;
     final hasHousehold = user?.currentHouseholdId != null &&
         user!.currentHouseholdId!.isNotEmpty;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),

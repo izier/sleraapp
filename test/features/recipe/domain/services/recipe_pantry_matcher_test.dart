@@ -164,5 +164,40 @@ void main() {
       expect(matcher.countMissing(recipe, pantry), 1); // Pepper is missing
       expect(matcher.isReadyToCook(recipe, pantry), false);
     });
+
+    test('PantryMatchIndex correctly precomputes indices and matches ingredients in O(1)', () {
+      final pantry = [
+        mockPantryLine(
+          id: 'p1',
+          ingredientId: 'chicken_breast',
+          displayName: 'Chicken Breast',
+        ),
+        mockPantryLine(
+          id: 'p2',
+          ingredientId: 'unknown',
+          displayName: 'egg',
+        ),
+        mockPantryLine(
+          id: 'p3',
+          ingredientId: 'ignored',
+          displayName: 'low confidence item',
+          effectiveConfidence: 0.2,
+        ),
+      ];
+
+      final index = PantryMatchIndex.fromPantry(pantry);
+      expect(index.isEmpty, false);
+      expect(index.canonicalIds.contains('chicken_breast'), true);
+      expect(index.localAliasIds.contains('chicken_egg'), true);
+
+      final recipe = mockRecipe([
+        mockIngredient(id: '1', name: 'Ayam Fillet', ingredientId: 'chicken_breast'),
+        mockIngredient(id: '2', name: 'telur ayam'),
+        mockIngredient(id: '3', name: 'garlic'),
+      ]);
+
+      expect(matcher.countMissingWithIndex(recipe, index), 1); // only garlic missing
+      expect(matcher.calculateMatchPercentageWithIndex(recipe, index), closeTo(66.66, 0.1));
+    });
   });
 }

@@ -141,7 +141,7 @@ class _ProfileDetailContent extends ConsumerWidget {
                 0,
                 AppSpacing.base,
                 0,
-                AppSpacing.huge + MediaQuery.of(context).padding.bottom,
+                AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {

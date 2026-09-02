@@ -816,28 +816,30 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             final showAvatar =
                                 !isMe &&
                                 _shouldShowAvatar(filteredMessages, message);
-                            return _ChatBubble(
-                              key: _keyForMessage(message.id),
-                              message: message,
-                              isMe: isMe,
-                              roomId: widget.roomId,
-                              showAvatar: showAvatar,
-                              isHighlighted:
-                                  message.id == widget.targetMessageId ||
-                                  message.id == _highlightedMessageId,
-                              isSelected: selectedIds.contains(message.id),
-                              selectionMode: isSelectionMode,
-                              avatarUrl: isMe
-                                  ? currentUser?.avatarUrl
-                                  : otherProfileAsync.value?.avatarUrl,
-                              onReply: () {
-                                setState(() {
-                                  _replyingTo = message;
-                                  _editingMessage = null;
-                                });
-                              },
-                              onEdit: () => _startEditingMessage(message),
-                              onReplyTap: (replyId) => _scrollToMessage(replyId),
+                            return RepaintBoundary(
+                              child: _ChatBubble(
+                                key: _keyForMessage(message.id),
+                                message: message,
+                                isMe: isMe,
+                                roomId: widget.roomId,
+                                showAvatar: showAvatar,
+                                isHighlighted:
+                                    message.id == widget.targetMessageId ||
+                                    message.id == _highlightedMessageId,
+                                isSelected: selectedIds.contains(message.id),
+                                selectionMode: isSelectionMode,
+                                avatarUrl: isMe
+                                    ? currentUser?.avatarUrl
+                                    : otherProfileAsync.value?.avatarUrl,
+                                onReply: () {
+                                  setState(() {
+                                    _replyingTo = message;
+                                    _editingMessage = null;
+                                  });
+                                },
+                                onEdit: () => _startEditingMessage(message),
+                                onReplyTap: (replyId) => _scrollToMessage(replyId),
+                              ),
                             );
                           },
                         );
@@ -1037,7 +1039,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       title: t.chatChooseRecipeToSend,
       useNavbarPadding: true,
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.65,
+        height: MediaQuery.sizeOf(context).height * 0.65,
         child: Consumer(
           builder: (context, ref, child) {
             final user = ref.watch(authStateProvider).value;
@@ -1102,7 +1104,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       title: t.chatSharedShoppingList,
       useNavbarPadding: true,
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.65,
+        height: MediaQuery.sizeOf(context).height * 0.65,
         child: Consumer(
           builder: (context, ref, child) {
             final itemsAsync = ref.watch(shoppingListProvider);
@@ -3025,7 +3027,7 @@ class _MessageInputState extends State<_MessageInput> {
         12,
         4,
         12,
-        8 + MediaQuery.of(context).viewInsets.bottom,
+        8 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Container(
         decoration: BoxDecoration(

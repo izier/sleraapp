@@ -144,6 +144,32 @@ class MediaCacheService {
     } catch (_) {}
   }
 
+  /// Automatically purges temporary files older than [maxAge] (default 14 days) to prevent disk bloat.
+  Future<int> evictStaleTempMedia({
+    Duration maxAge = const Duration(days: 14),
+  }) async {
+    int evictedBytes = 0;
+    try {
+      final now = DateTime.now();
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        await for (final entity in tempDir.list(recursive: true, followLinks: false)) {
+          if (entity is File) {
+            try {
+              final stat = await entity.stat();
+              if (now.difference(stat.modified) > maxAge) {
+                final length = stat.size;
+                await entity.delete();
+                evictedBytes += length;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    return evictedBytes;
+  }
+
   /// Clears all temporary cache files and image caches.
   Future<void> clearAllCache() async {
     await clearImageCache();

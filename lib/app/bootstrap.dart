@@ -57,6 +57,32 @@ void _registerGlobalErrorHandlers() {
     _logError('Uncaught Flutter error', details.exception, details.stack);
   };
 
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    if (kDebugMode) {
+      return ErrorWidget(details.exception);
+    }
+    return const Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 28, color: Colors.grey),
+              SizedBox(height: AppSpacing.xs),
+              Text(
+                'Something went wrong displaying this section.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  };
+
   PlatformDispatcher.instance.onError = (error, stack) {
     _logError('Uncaught platform error', error, stack);
     return true;
@@ -64,48 +90,55 @@ void _registerGlobalErrorHandlers() {
 }
 
 Future<ProviderContainer> _initializeServices() async {
-  await AppConfig.initialize();
+  // 1. Parallelize core platform & persistence initialization
+  await Future.wait([
+    AppConfig.initialize(),
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    Hive.initFlutter(),
+  ]);
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  // Enable offline Firestore cache persistence across all features
+  // Enable offline Firestore cache persistence with a bounded 100 MB limit (enables automatic LRU disk GC)
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    cacheSizeBytes: 104857600, // 100 MB
   );
 
-  await FirebaseAppCheck.instance.activate(
-    providerAndroid: kDebugMode
-        ? const AndroidDebugProvider()
-        : const AndroidPlayIntegrityProvider(),
-    providerApple: kDebugMode
-        ? const AppleDebugProvider()
-        : const AppleAppAttestProvider(),
-    providerWeb: kDebugMode
-        ? WebDebugProvider(debugToken: 'E4A09CA9-042A-4A5C-8C65-F1333938392D')
-        : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
-  );
+  // 2. Parallelize AppCheck activation and Hive settings box opening
+  await Future.wait([
+    Hive.openBox('settings'),
+    FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestProvider(),
+      providerWeb: kDebugMode
+          ? WebDebugProvider(debugToken: 'E4A09CA9-042A-4A5C-8C65-F1333938392D')
+          : ReCaptchaV3Provider('6LeNzOUsAAAAAOCLrIybskpIaaB988xPaUqegXTq'),
+    ),
+  ]);
 
   if (kDebugMode) {
-    try {
-      final token = await FirebaseAppCheck.instance.getToken();
-      debugPrint('🔥 [AppCheck] Active Debug Token: $token');
-    } catch (e, st) {
-      Logger.error('🔥 [AppCheck] Could not retrieve App Check token', e, st);
-    }
+    unawaited(
+      FirebaseAppCheck.instance.getToken().then((token) {
+        debugPrint('🔥 [AppCheck] Active Debug Token: $token');
+      }).catchError((e, st) {
+        Logger.error('🔥 [AppCheck] Could not retrieve App Check token', e, st as StackTrace?);
+      }),
+    );
   }
 
-  await Hive.initFlutter();
-  await Hive.openBox('settings');
-
+  // 3. Offload MobileAds to background initialization so it does not block first frame
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)) {
-    try {
-      await MobileAds.instance.initialize();
-    } catch (e, stack) {
-      _logError('MobileAds initialization failed', e, stack);
-    }
+    unawaited(
+      MobileAds.instance.initialize().catchError((e, stack) {
+        _logError('MobileAds background initialization failed', e, stack as StackTrace?);
+        return InitializationStatus(const {});
+      }),
+    );
   }
 
   final container = ProviderContainer();

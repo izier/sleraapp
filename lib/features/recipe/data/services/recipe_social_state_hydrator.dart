@@ -100,16 +100,26 @@ class RecipeSocialStateHydrator {
     final ids = parentIds.toList();
     if (ids.isEmpty) return {};
 
-    final result = <String>{};
-    for (var i = 0; i < ids.length; i += 10) {
-      final end = i + 10 > ids.length ? ids.length : i + 10;
+    // Firestore supports up to 30 elements in a whereIn filter
+    const chunkSize = 30;
+    final futures = <Future<QuerySnapshot<Map<String, dynamic>>>>[];
+
+    for (var i = 0; i < ids.length; i += chunkSize) {
+      final end = i + chunkSize > ids.length ? ids.length : i + chunkSize;
       final chunk = ids.sublist(i, end);
-      final snapshot = await db
-          .collection('users')
-          .doc(userId)
-          .collection(collection)
-          .where(FieldPath.documentId, whereIn: chunk)
-          .get();
+      futures.add(
+        db
+            .collection('users')
+            .doc(userId)
+            .collection(collection)
+            .where(FieldPath.documentId, whereIn: chunk)
+            .get(),
+      );
+    }
+
+    final snapshots = await Future.wait(futures);
+    final result = <String>{};
+    for (final snapshot in snapshots) {
       result.addAll(snapshot.docs.map((doc) => doc.id));
     }
     return result;

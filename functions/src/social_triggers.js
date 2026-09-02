@@ -54,6 +54,16 @@ const onRecipeRatingWritten = onDocumentWritten(
         event.data.after.data() :
         null;
 
+      // Early exit if rating and recipeId are identical (prevents redundant aggregations)
+      if (
+        before &&
+        after &&
+        before.rating === after.rating &&
+        before.recipeId === after.recipeId
+      ) {
+        return;
+      }
+
       const recipeIds = new Set([
         before && before.recipeId,
         after && after.recipeId,

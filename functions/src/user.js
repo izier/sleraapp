@@ -13,6 +13,8 @@ const resolveusername = onRequest(
     {
       cors: true,
       region: USERNAME_LOOKUP_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -39,6 +41,7 @@ const resolveusername = onRequest(
         return res.status(404).json({error: "email-not-found"});
       }
 
+      res.set("Cache-Control", "public, max-age=60, s-maxage=120");
       return res.status(200).json({email});
     },
 );
@@ -47,6 +50,8 @@ const updateusername = onRequest(
     {
       cors: true,
       region: USERNAME_LOOKUP_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {

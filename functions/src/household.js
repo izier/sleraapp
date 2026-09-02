@@ -12,6 +12,8 @@ const invitehouseholdmember = onRequest(
     {
       cors: true,
       region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {
@@ -92,6 +94,8 @@ const removehouseholdmember = onRequest(
     {
       cors: true,
       region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
     },
     async (req, res) => {
       if (req.method !== "POST") {

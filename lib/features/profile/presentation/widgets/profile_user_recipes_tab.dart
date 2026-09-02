@@ -54,7 +54,9 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
           onRefresh: () async =>
               ref.refresh(userRecipesProvider(widget.userId)),
           child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             slivers: [
               if (recipes.isNotEmpty)
                 SliverToBoxAdapter(
