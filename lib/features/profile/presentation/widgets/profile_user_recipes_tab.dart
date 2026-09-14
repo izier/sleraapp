@@ -6,13 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -223,38 +223,13 @@ class _UserRecipeMenuButton extends ConsumerWidget {
     Recipe recipe,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.deleteRecipe, style: AppTypography.title3Emphasized),
-        backgroundColor: theme.colorScheme.surface,
-        content: Text(
-          t.deleteRecipeConfirmation,
-          style: AppTypography.subheadline,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(
-              t.cancel,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              t.delete,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
-          ),
-        ],
-      ),
+      title: t.deleteRecipe,
+      message: t.deleteRecipeConfirmation,
+      confirmText: t.delete,
+      isDestructive: true,
     );
 
     if (confirmed == true && context.mounted) {

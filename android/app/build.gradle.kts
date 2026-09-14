@@ -42,6 +42,10 @@ android {
         multiDexEnabled = true
     }
 
+    base {
+        archivesName.set("slera")
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {

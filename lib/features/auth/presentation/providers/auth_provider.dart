@@ -25,6 +25,22 @@ import '../../domain/entities/app_user.dart';
 import '../../domain/services/password_policy.dart';
 import '../../domain/services/username_policy.dart';
 
+const String _kGoogleServerClientId =
+    '1021653153978-c371dt063m239nto7upnmk5doqe9e7v4.apps.googleusercontent.com';
+bool _googleSignInInitialized = false;
+
+Future<void> _ensureGoogleSignInInitialized() async {
+  if (_googleSignInInitialized) return;
+  try {
+    await GoogleSignIn.instance.initialize(
+      serverClientId: _kGoogleServerClientId,
+    );
+    _googleSignInInitialized = true;
+  } catch (e, st) {
+    Logger.error('GoogleSignIn initialize failed', e, st);
+  }
+}
+
 final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
       return AuthNotifier(ref);
@@ -73,6 +89,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   Completer<void>? _syncTask;
 
   void _init() {
+    if (kIsWeb) {
+      _auth.getRedirectResult().then<void>((_) {}).catchError((e, st) {
+        Logger.error('Google redirect result error on Web init', e, st);
+      });
+    }
+
     _authSubscription = _auth.authStateChanges().listen((user) async {
       _userDocSubscription?.cancel();
 
@@ -294,12 +316,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
     if (!kIsWeb) {
       try {
-        final googleSignIn = GoogleSignIn.instance;
-        await googleSignIn.initialize(
-          serverClientId:
-              '1021653153978-c371dt063m239nto7upnmk5doqe9e7v4.apps.googleusercontent.com',
-        );
-        await googleSignIn.signOut();
+        await _ensureGoogleSignInInitialized();
+        await GoogleSignIn.instance.signOut();
       } catch (e) {
         Logger.error('Google sign out failed during logout', e);
       }
@@ -978,18 +996,22 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
         final provider = GoogleAuthProvider();
         // Force account selection on Web
         provider.setCustomParameters({'prompt': 'select_account'});
-        await _auth.signInWithPopup(provider);
-      } else {
-        final googleSignIn = GoogleSignIn.instance;
-        await googleSignIn.initialize(
-          serverClientId:
-              '1021653153978-c371dt063m239nto7upnmk5doqe9e7v4.apps.googleusercontent.com',
-        );
-
-        // Force sign out first to ensure the account picker is shown
         try {
-          await googleSignIn.signOut();
-        } catch (_) {}
+          await _auth.signInWithPopup(provider);
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'popup-blocked' || e.code == 'cancelled-popup-request') {
+            Logger.log('Google Sign-In popup blocked or cancelled request, attempting signInWithRedirect');
+            await _auth.signInWithRedirect(provider);
+            return;
+          } else if (e.code == 'popup-closed-by-user') {
+            state = const AsyncData(null);
+            return;
+          }
+          rethrow;
+        }
+      } else {
+        await _ensureGoogleSignInInitialized();
+        final googleSignIn = GoogleSignIn.instance;
 
         try {
           final account = await googleSignIn.authenticate();
@@ -1011,7 +1033,8 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
             st,
           );
           if (e.code == GoogleSignInExceptionCode.canceled) {
-            throw const AuthException(AuthErrorType.cancelled);
+            state = const AsyncData(null);
+            return;
           }
           rethrow;
         } catch (e, st) {
@@ -1021,7 +1044,13 @@ class SignInNotifier extends StateNotifier<AsyncValue<void>> {
       }
       state = const AsyncData(null);
     } catch (e, st) {
-      state = AsyncError(mapFirebaseAuthException(e), st);
+      final mapped = mapFirebaseAuthException(e);
+      if (mapped.type == AuthErrorType.cancelled ||
+          mapped.type == AuthErrorType.popupClosed) {
+        state = const AsyncData(null);
+      } else {
+        state = AsyncError(mapped, st);
+      }
     }
   }
 

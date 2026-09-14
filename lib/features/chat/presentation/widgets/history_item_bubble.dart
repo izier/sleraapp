@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../domain/entities/chat_message.dart';
 
 class HistoryItemBubble extends StatelessWidget {
@@ -29,10 +32,10 @@ class HistoryItemBubble extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: (isCooking ? Colors.orange : Colors.indigo).withValues(alpha: 0.3),
+          color: (isCooking ? AppColors.secondary : AppColors.aiMagic).withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
@@ -44,7 +47,7 @@ class HistoryItemBubble extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.base),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -55,8 +58,8 @@ class HistoryItemBubble extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: (isCooking ? Colors.orange : Colors.indigo).withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(6),
+                    color: (isCooking ? AppColors.secondary : AppColors.aiMagic).withValues(alpha: 0.18),
+                    borderRadius: AppRadius.chipRadius,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -64,7 +67,7 @@ class HistoryItemBubble extends StatelessWidget {
                       Icon(
                         isCooking ? CupertinoIcons.flame_fill : CupertinoIcons.bag_fill,
                         size: 12,
-                        color: isCooking ? Colors.orange : Colors.indigo,
+                        color: isCooking ? AppColors.secondary : AppColors.aiMagic,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -72,7 +75,7 @@ class HistoryItemBubble extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: isCooking ? Colors.orange : Colors.indigo,
+                          color: isCooking ? AppColors.secondary : AppColors.aiMagic,
                         ),
                       ),
                     ],
@@ -106,7 +109,7 @@ class HistoryItemBubble extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: Colors.green,
+                  color: AppColors.success,
                 ),
               ),
             ],
@@ -142,8 +145,8 @@ class HistoryItemBubble extends StatelessWidget {
                 label: const Text('View Activity'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.buttonRadius,
                   ),
                 ),
                 onPressed: () {

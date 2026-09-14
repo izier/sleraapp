@@ -7,16 +7,24 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/media_gallery_viewer.dart';
 import '../widgets/voice_note_bubble.dart';
+import '../widgets/chat_delete_modal.dart';
+import '../widgets/chat_mute_modal.dart';
+import 'profile_picture_viewer_page.dart';
 
 class ChatDetailMediaItem {
   const ChatDetailMediaItem({
@@ -57,7 +65,10 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -68,7 +79,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   void _showMuteDialog(BuildContext context, ChatRoom room) {
     final currentUser = ref.read(authStateProvider).value;
-    final isMuted = room.mutedByUsers.contains(currentUser?.id);
+    final isMuted = room.isMutedFor(currentUser?.id ?? '');
 
     if (isMuted) {
       ref.read(chatControllerProvider).toggleMuteChat(
@@ -81,150 +92,84 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       return;
     }
 
-    AppBottomSheet.show<void>(
-      context: context,
-      title: 'Mute Notifications',
-      scrollable: false,
-      child: Builder(
-        builder: (sheetContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.time,
-                color: Theme.of(sheetContext).colorScheme.primary,
-              ),
-              title: const Text('For 1 hour'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _setMuted(true);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.time,
-                color: Theme.of(sheetContext).colorScheme.primary,
-              ),
-              title: const Text('For 8 hours'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _setMuted(true);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.calendar,
-                color: Theme.of(sheetContext).colorScheme.primary,
-              ),
-              title: const Text('For 1 week'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _setMuted(true);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.bell_slash_fill,
-                color: Theme.of(sheetContext).colorScheme.primary,
-              ),
-              title: const Text('Always'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _setMuted(true);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _setMuted(bool isMuted) {
-    ref.read(chatControllerProvider).toggleMuteChat(
-          roomId: widget.roomId,
-          isMuted: isMuted,
+    ChatMuteModal.show(
+      context,
+      onMute: (duration) {
+        ref.read(chatControllerProvider).toggleMuteChat(
+              roomId: widget.roomId,
+              isMuted: true,
+              duration: duration,
+            );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Notifications muted')),
         );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(isMuted ? 'Notifications muted' : 'Notifications unmuted'),
-      ),
+      },
     );
   }
 
-  void _confirmClearHistory(BuildContext context) {
+  Future<void> _confirmClearHistory(BuildContext context) async {
     final t = AppLocalizations.of(context)!;
-    showDialog<void>(
+    final messenger = ScaffoldMessenger.of(context);
+    final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(CupertinoIcons.trash, color: Colors.orangeAccent, size: 22),
-            const SizedBox(width: 8),
-            Text(t.chatClearHistory),
-          ],
-        ),
-        content: Text(t.chatClearHistoryConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final messenger = ScaffoldMessenger.of(context);
-              await ref
-                  .read(chatControllerProvider)
-                  .clearChatHistory(roomId: widget.roomId);
-              if (mounted) {
-                messenger.showSnackBar(
-                  SnackBar(content: Text(t.chatClearHistory)),
-                );
-              }
-            },
-            child: Text(t.chatClearHistory),
-          ),
-        ],
-      ),
+      title: t.chatClearHistory,
+      message: t.chatClearHistoryConfirm,
+      confirmText: t.chatClearHistory,
+      isDestructive: true,
     );
+
+    if (confirm == true && mounted) {
+      await ref
+          .read(chatControllerProvider)
+          .clearChatHistory(roomId: widget.roomId);
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(t.chatClearHistory)),
+        );
+      }
+    }
   }
 
   void _confirmDeleteChat(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(CupertinoIcons.delete_solid, color: Colors.redAccent, size: 22),
-            const SizedBox(width: 8),
-            Text(t.chatDeleteChat),
-          ],
-        ),
-        content: Text(t.chatDeleteChatConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final router = GoRouter.of(context);
-              await ref
-                  .read(chatControllerProvider)
-                  .deleteChatForUser(roomId: widget.roomId);
-              if (mounted) {
-                router.pop(); // Pop detail page
-                router.pop(); // Pop room page back to chat list
-              }
-            },
-            child: Text(t.delete),
-          ),
-        ],
-      ),
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    ChatDeleteModal.show(
+      context,
+      onDeleteForEveryone: () async {
+        try {
+          await ref
+              .read(chatControllerProvider)
+              .deleteChatForBoth(roomId: widget.roomId);
+          if (mounted) {
+            router.pop(); // Pop detail page
+            router.pop(); // Pop room page back to chat list
+          }
+        } catch (e) {
+          if (mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
+      onDeleteForMe: () async {
+        try {
+          await ref
+              .read(chatControllerProvider)
+              .deleteChatForMe(roomId: widget.roomId);
+          if (mounted) {
+            router.pop(); // Pop detail page
+            router.pop(); // Pop room page back to chat list
+          }
+        } catch (e) {
+          if (mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
     );
   }
 
@@ -282,7 +227,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
     final otherProfile = otherProfileAsync.value;
 
     final isPinned = currentRoom.pinnedByUsers.contains(currentUser?.id);
-    final isMuted = currentRoom.mutedByUsers.contains(currentUser?.id);
+    final isMuted = currentRoom.isMutedFor(currentUser?.id ?? '');
     final isGroup = currentRoom.isGroup;
 
     final messages = ref.watch(chatMessagesProvider(widget.roomId)).value ?? [];
@@ -338,9 +283,6 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
     final linkMessages = messages
         .where((m) => m.text.contains('http://') || m.text.contains('https://'))
         .toList();
-    final starredMessages = messages
-        .where((m) => currentUser != null && m.starredByUserIds.contains(currentUser.id))
-        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -364,32 +306,175 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             },
           ),
           PopupMenuButton<String>(
-            onSelected: (val) {
-              if (val == 'clear') _confirmClearHistory(context);
-              if (val == 'delete') _confirmDeleteChat(context);
+            onSelected: (val) async {
+              switch (val) {
+                case 'mute':
+                  _showMuteDialog(context, currentRoom);
+                  break;
+                case 'sharing':
+                  final messenger = ScaffoldMessenger.of(context);
+                  final newRestricted = !currentRoom.isSharingRestricted;
+                  await ref.read(chatControllerProvider).toggleSharingRestriction(
+                        roomId: widget.roomId,
+                        isSharingRestricted: newRestricted,
+                      );
+                  if (mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          newRestricted
+                              ? 'Sharing restricted in this chat'
+                              : 'Sharing enabled for this chat',
+                        ),
+                      ),
+                    );
+                  }
+                  break;
+                case 'clear':
+                  _confirmClearHistory(context);
+                  break;
+                case 'block':
+                  if (widget.otherParticipantId != null) {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref.read(socialActionsProvider.notifier).blockUser(widget.otherParticipantId!);
+                    if (mounted) {
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('User blocked')),
+                      );
+                    }
+                  }
+                  break;
+                case 'unblock':
+                  if (widget.otherParticipantId != null) {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref.read(socialActionsProvider.notifier).unblockUser(widget.otherParticipantId!);
+                    if (mounted) {
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('User unblocked')),
+                      );
+                    }
+                  }
+                  break;
+                case 'delete':
+                  _confirmDeleteChat(context);
+                  break;
+              }
             },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'clear',
-                child: Row(
-                  children: [
-                    const Icon(CupertinoIcons.trash, size: 18),
-                    const SizedBox(width: 8),
-                    Text(t.chatClearHistory),
-                  ],
+            itemBuilder: (context) {
+              final blockedUsers = ref.watch(blockedUsersProvider).value ?? {};
+              final isBlockedByMe = widget.otherParticipantId != null &&
+                  blockedUsers.contains(widget.otherParticipantId);
+
+              return [
+                PopupMenuItem(
+                  value: 'mute',
+                  child: Row(
+                    children: [
+                      Icon(
+                        isMuted ? CupertinoIcons.bell : CupertinoIcons.bell_slash,
+                        size: 18,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    const Icon(CupertinoIcons.delete_solid, size: 18, color: Colors.redAccent),
-                    const SizedBox(width: 8),
-                    Text(t.delete, style: const TextStyle(color: Colors.redAccent)),
-                  ],
+                PopupMenuItem(
+                  value: 'sharing',
+                  child: Row(
+                    children: [
+                      Icon(
+                        currentRoom.isSharingRestricted
+                            ? CupertinoIcons.share_solid
+                            : CupertinoIcons.slash_circle,
+                        size: 18,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        currentRoom.isSharingRestricted
+                            ? 'Enable sharing'
+                            : 'Disable sharing',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'clear',
+                  child: Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.clear_thick,
+                        size: 18,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        t.chatClearHistory,
+                        style: const TextStyle(
+                          color: AppColors.warning,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.otherParticipantId != null)
+                  PopupMenuItem(
+                    value: isBlockedByMe ? 'unblock' : 'block',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          CupertinoIcons.slash_circle,
+                          size: 18,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          isBlockedByMe ? 'Unblock user' : 'Block user',
+                          style: const TextStyle(
+                            color: AppColors.error,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.trash,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        t.chatDeleteChat,
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+            },
           ),
         ],
       ),
@@ -402,7 +487,21 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                 // Avatar with Profile Tap
                 GestureDetector(
                   onTap: () {
-                    if (widget.otherParticipantId != null) {
+                    final avatarUrl = isGroup
+                        ? currentRoom.groupAvatarUrl
+                        : otherProfile?.avatarUrl;
+                    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+                      ProfilePictureViewerPage.show(
+                        context,
+                        imageUrl: avatarUrl,
+                        heroTag: 'chat_detail_avatar_${widget.roomId}',
+                        title: isGroup
+                            ? (currentRoom.groupName ?? t.chatGroupChat)
+                            : (otherProfile?.displayName.isNotEmpty == true
+                                ? otherProfile!.displayName
+                                : widget.otherParticipantName),
+                      );
+                    } else if (!isGroup && widget.otherParticipantId != null) {
                       context.push(
                         RouteNames.userProfilePath(widget.otherParticipantId!),
                       );
@@ -410,20 +509,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   },
                   child: Hero(
                     tag: 'chat_detail_avatar_${widget.roomId}',
-                    child: isGroup
-                        ? CircleAvatar(
-                            radius: 46,
-                            backgroundColor: theme.colorScheme.primaryContainer,
-                            child: Icon(
-                              CupertinoIcons.group_solid,
-                              size: 44,
-                              color: theme.colorScheme.primary,
-                            ),
-                          )
-                        : UserAvatar(
-                            radius: 46,
-                            url: otherProfile?.avatarUrl,
-                          ),
+                    child: UserAvatar(
+                      radius: 46,
+                      url: isGroup
+                          ? currentRoom.groupAvatarUrl
+                          : otherProfile?.avatarUrl,
+                      isGroup: isGroup,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -495,29 +587,38 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Divider(),
               ],
             ),
           ),
           SliverPersistentHeader(
             pinned: true,
-            delegate: _SliverAppBarDelegate(
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                indicatorColor: theme.colorScheme.primary,
-                labelColor: theme.colorScheme.primary,
-                unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                tabs: [
-                  Tab(text: t.chatTabMedia(mediaItems.length)),
-                  Tab(text: t.chatTabRecipes(recipeMessages.length)),
-                  Tab(text: t.chatTabAudio(voiceMessages.length)),
-                  Tab(text: t.chatTabLinks(linkMessages.length)),
-                  Tab(text: t.chatTabStarred(starredMessages.length)),
+            delegate: _SliverSubTabBarDelegate(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              child: SleraSubTabBar<int>.controller(
+                tabController: _tabController,
+                items: [
+                  SleraSubTabItem(
+                    value: 0,
+                    label: t.chatTabMedia(0).split(RegExp(r'\s*\(')).first,
+                    badge: '${mediaItems.length}',
+                  ),
+                  SleraSubTabItem(
+                    value: 1,
+                    label: t.chatTabRecipes(0).split(RegExp(r'\s*\(')).first,
+                    badge: '${recipeMessages.length}',
+                  ),
+                  SleraSubTabItem(
+                    value: 2,
+                    label: t.chatTabAudio(0).split(RegExp(r'\s*\(')).first,
+                    badge: '${voiceMessages.length}',
+                  ),
+                  SleraSubTabItem(
+                    value: 3,
+                    label: t.chatTabLinks(0).split(RegExp(r'\s*\(')).first,
+                    badge: '${linkMessages.length}',
+                  ),
                 ],
               ),
-              backgroundColor: theme.scaffoldBackgroundColor,
             ),
           ),
         ],
@@ -542,11 +643,27 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         onTap: () {
                           MediaGalleryViewer.show(
                             context,
-                            imageUrls: mediaItems
-                                .map((m) => m.url)
-                                .toList(),
+                            mediaItems: mediaItems.map((m) {
+                              return ChatMediaItem(
+                                url: m.url,
+                                thumbnailUrl: m.thumbnailUrl,
+                                isVideo: m.isVideo,
+                                caption: m.message.text.isNotEmpty ? m.message.text : null,
+                                senderName: currentRoom.participantNames[m.message.senderId] ??
+                                    (m.message.senderId == currentUser?.id ? t.you : null),
+                                timestamp: m.message.timestamp,
+                                messageId: m.message.id,
+                              );
+                            }).toList(),
                             initialIndex: index,
+                            onGoToMessage: (viewerIndex) {
+                              Navigator.of(context, rootNavigator: true).pop();
+                              Navigator.of(context).pop(mediaItems[viewerIndex].message.id);
+                            },
                           );
+                        },
+                        onLongPress: () {
+                          _showGoToMessageDialog(context, item.message.id);
                         },
                         child: Stack(
                           fit: StackFit.expand,
@@ -624,7 +741,17 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             DateFormat('MMM d, yyyy').format(item.timestamp),
                             style: const TextStyle(fontSize: 12),
                           ),
-                          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(CupertinoIcons.bubble_left, size: 18),
+                                tooltip: 'Go to message',
+                                onPressed: () => Navigator.of(context).pop(item.id),
+                              ),
+                              const Icon(CupertinoIcons.chevron_right, size: 16),
+                            ],
+                          ),
                           onTap: () {
                             if (item.recipeId != null) {
                               context.push(
@@ -675,6 +802,14 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
+                                const Spacer(),
+                                IconButton(
+                                  icon: const Icon(CupertinoIcons.bubble_left, size: 18),
+                                  tooltip: 'Go to message',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () => Navigator.of(context).pop(item.id),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 6),
@@ -705,10 +840,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: theme.colorScheme.primaryContainer,
+                            backgroundColor:
+                                theme.colorScheme.surfaceContainerHighest,
                             child: Icon(
                               CupertinoIcons.link,
-                              color: theme.colorScheme.primary,
+                              color: theme.colorScheme.onSurfaceVariant,
                               size: 18,
                             ),
                           ),
@@ -722,7 +858,17 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                             DateFormat('MMM d, yyyy · HH:mm').format(item.timestamp),
                             style: const TextStyle(fontSize: 12),
                           ),
-                          trailing: const Icon(CupertinoIcons.arrow_up_right, size: 16),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(CupertinoIcons.bubble_left, size: 18),
+                                tooltip: 'Go to message',
+                                onPressed: () => Navigator.of(context).pop(item.id),
+                              ),
+                              const Icon(CupertinoIcons.arrow_up_right, size: 16),
+                            ],
+                          ),
                           onTap: () async {
                             if (url != null) {
                               final uri = Uri.tryParse(url);
@@ -735,61 +881,31 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                       );
                     },
                   ),
-
-            // Tab 5: Starred Messages
-            starredMessages.isEmpty
-                ? Center(child: Text(t.chatNoStarredMessages))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: starredMessages.length,
-                    itemBuilder: (context, index) {
-                      final item = starredMessages[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFFFF8E1),
-                            child: Icon(
-                              CupertinoIcons.star_fill,
-                              color: Colors.amber,
-                              size: 18,
-                            ),
-                          ),
-                          title: Text(
-                            item.text.isNotEmpty
-                                ? item.text
-                                : (item.type == 'image'
-                                    ? t.chatPhotoMessage
-                                    : (item.type == 'voice'
-                                        ? t.chatTabAudio(1)
-                                        : (item.type == 'poll'
-                                            ? '${t.chatPoll}: ${item.pollQuestion}'
-                                            : (item.recipeTitle ?? t.recipe)))),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w500),
-                          ),
-                          subtitle: Text(
-                            DateFormat('MMM d, yyyy · HH:mm').format(item.timestamp),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(CupertinoIcons.star_slash, size: 18),
-                            tooltip: t.chatUnstar,
-                            onPressed: () {
-                              ref.read(chatControllerProvider).toggleStarMessage(
-                                    roomId: widget.roomId,
-                                    messageId: item.id,
-                                    isStarred: false,
-                                  );
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                  ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showGoToMessageDialog(BuildContext context, String messageId) {
+    AppBottomSheet.show<void>(
+      context: context,
+      showDragHandle: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: Icon(
+              CupertinoIcons.bubble_left,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            title: const Text('Go to message'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).pop(messageId);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -839,16 +955,16 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
   }
 }
 
-class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  _SliverAppBarDelegate(this._tabBar, {required this.backgroundColor});
+class _SliverSubTabBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverSubTabBarDelegate({required this.child, required this.backgroundColor});
 
-  final TabBar _tabBar;
+  final Widget child;
   final Color backgroundColor;
 
   @override
-  double get minExtent => _tabBar.preferredSize.height;
+  double get minExtent => 48.0;
   @override
-  double get maxExtent => _tabBar.preferredSize.height;
+  double get maxExtent => 48.0;
 
   @override
   Widget build(
@@ -858,12 +974,14 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   ) {
     return Container(
       color: backgroundColor,
-      child: _tabBar,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
+      alignment: Alignment.center,
+      child: child,
     );
   }
 
   @override
-  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
+  bool shouldRebuild(_SliverSubTabBarDelegate oldDelegate) {
+    return true;
   }
 }

@@ -14,6 +14,7 @@ import '../providers/notification_provider.dart';
 
 import 'package:go_router/go_router.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 
 class NotificationPage extends ConsumerWidget {
@@ -160,29 +161,19 @@ class NotificationPage extends ConsumerWidget {
     return t.longTimeAgo;
   }
 
-  void _showClearAllDialog(BuildContext context, WidgetRef ref) {
+  Future<void> _showClearAllDialog(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final errorColor = Theme.of(context).colorScheme.error;
-    showDialog(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.clearAllNotificationsTitle),
-        content: Text(t.clearAllNotificationsBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              ref.read(notificationControllerProvider).clearAll();
-              Navigator.pop(context);
-            },
-            child: Text(t.clearAll, style: TextStyle(color: errorColor)),
-          ),
-        ],
-      ),
+      title: t.clearAllNotificationsTitle,
+      message: t.clearAllNotificationsBody,
+      confirmText: t.clearAll,
+      isDestructive: true,
     );
+
+    if (confirmed == true) {
+      ref.read(notificationControllerProvider).clearAll();
+    }
   }
 }
 

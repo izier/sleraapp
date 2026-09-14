@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/chat_message.dart';
@@ -30,8 +32,8 @@ class ShoppingListBubble extends ConsumerWidget {
     return Container(
       constraints: const BoxConstraints(maxWidth: 290),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: theme.colorScheme.primary.withValues(alpha: 0.25),
           width: 1.5,
@@ -56,20 +58,20 @@ class ShoppingListBubble extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.teal.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.success.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(CupertinoIcons.cart_fill, size: 12, color: Colors.teal),
+                      const Icon(CupertinoIcons.cart_fill, size: 12, color: AppColors.success),
                       const SizedBox(width: 4),
                       Text(
                         t.chatSharedShoppingList.toUpperCase(),
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: Colors.teal,
+                          color: AppColors.success,
                         ),
                       ),
                     ],
@@ -102,7 +104,7 @@ class ShoppingListBubble extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.green,
+                  color: AppColors.success,
                 ),
               ),
             ],
@@ -116,7 +118,7 @@ class ShoppingListBubble extends ConsumerWidget {
                       const Icon(
                         CupertinoIcons.checkmark_circle,
                         size: 14,
-                        color: Colors.teal,
+                        color: AppColors.success,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -153,8 +155,8 @@ class ShoppingListBubble extends ConsumerWidget {
                 label: Text(t.chatAddToShopping),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.buttonRadius,
                   ),
                 ),
                 onPressed: () async {

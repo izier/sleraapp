@@ -124,6 +124,30 @@ class ShareableHistoryContent extends ShareableChatContent {
       type == 'cooking' ? CupertinoIcons.flame_fill : CupertinoIcons.bag_fill;
 }
 
+class ShareableMessageContent extends ShareableChatContent {
+  const ShareableMessageContent({
+    required this.text,
+    this.type = 'text',
+    this.imageUrl,
+    this.mediaUrls,
+  });
+
+  final String text;
+  final String type;
+  final String? imageUrl;
+  final List<String>? mediaUrls;
+
+  @override
+  String get previewTitle =>
+      text.isNotEmpty ? text : (type == 'image' ? 'Photo' : 'Media');
+
+  @override
+  String? get previewSubtitle => 'Forwarded message';
+
+  @override
+  IconData get icon => CupertinoIcons.arrowshape_turn_up_right_fill;
+}
+
 class ShareToChatSheet extends ConsumerStatefulWidget {
   const ShareToChatSheet({
     super.key,
@@ -203,6 +227,14 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
           authorAvatarUrl: content.authorAvatarUrl,
           durationSeconds: content.durationSeconds,
           note: note.isNotEmpty ? note : null,
+        );
+      } else if (content is ShareableMessageContent) {
+        await controller.sendMessage(
+          roomId: roomId,
+          text: content.text,
+          type: content.type,
+          imageUrl: content.imageUrl,
+          mediaUrls: content.mediaUrls,
         );
       } else if (content is ShareableHistoryContent) {
         await controller.shareHistoryItem(

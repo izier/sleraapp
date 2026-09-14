@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../providers/cooking_provider.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -156,52 +157,51 @@ class _IndividualTimer extends ConsumerWidget {
     int m = (remaining % 3600 / 60).floor();
     int s = remaining % 60;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.customTimer),
-        content: SizedBox(
-          height: 150,
-          child: Row(
-            children: [
-              _TimerColumn(
-                initialItem: h,
-                itemCount: 24,
-                label: 'h',
-                onSelectedItemChanged: (v) => h = v,
-              ),
-              _TimerColumn(
-                initialItem: m,
-                itemCount: 60,
-                label: 'm',
-                onSelectedItemChanged: (v) => m = v,
-              ),
-              _TimerColumn(
-                initialItem: s,
-                itemCount: 60,
-                label: 's',
-                onSelectedItemChanged: (v) => s = v,
-              ),
-            ],
-          ),
+    AdaptiveDialog.show(
+      context,
+      title: t.customTimer,
+      contentWidget: SizedBox(
+        height: 150,
+        child: Row(
+          children: [
+            _TimerColumn(
+              initialItem: h,
+              itemCount: 24,
+              label: 'h',
+              onSelectedItemChanged: (v) => h = v,
+            ),
+            _TimerColumn(
+              initialItem: m,
+              itemCount: 60,
+              label: 'm',
+              onSelectedItemChanged: (v) => m = v,
+            ),
+            _TimerColumn(
+              initialItem: s,
+              itemCount: 60,
+              label: 's',
+              onSelectedItemChanged: (v) => s = v,
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              final totalSeconds = (h * 3600) + (m * 60) + s;
-              ref
-                  .read(cookingProvider.notifier)
-                  .setTimer(recipeId, timer.id, totalSeconds);
-              Navigator.pop(context);
-            },
-            child: Text(t.save),
-          ),
-        ],
       ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () {
+            final totalSeconds = (h * 3600) + (m * 60) + s;
+            ref
+                .read(cookingProvider.notifier)
+                .setTimer(recipeId, timer.id, totalSeconds);
+            Navigator.pop(context);
+          },
+          child: Text(t.save),
+        ),
+      ],
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:slera/app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 import 'package:image_picker/image_picker.dart';
@@ -94,55 +96,56 @@ class _StepSheetState extends State<StepSheet> {
   }
 
   Future<void> _pickImage() async {
-    final image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      setState(() => _imageUrls = [..._imageUrls, image.path]);
+    final source = await AppBottomSheet.showImageSourcePicker(context);
+    if (source != null) {
+      final image = await _picker.pickImage(source: source);
+      if (image != null) {
+        setState(() => _imageUrls = [..._imageUrls, image.path]);
+      }
     }
   }
 
   void _showVideoLinkDialog() {
     final t = widget.t;
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.addVideoLink, style: AppTypography.title3Emphasized),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            hintText: t.videoUrlHint,
-            hintStyle: AppTypography.subheadline.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+    AdaptiveDialog.show(
+      context,
+      title: t.addVideoLink,
+      contentWidget: TextField(
+        controller: controller,
+        autofocus: true,
+        style: AppTypography.subheadline,
+        decoration: InputDecoration(
+          hintText: t.videoUrlHint,
+          hintStyle: AppTypography.subheadline.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          onSubmitted: (val) {
-            if (val.trim().isNotEmpty) {
-              setState(() => _videoUrls = [..._videoUrls, val.trim()]);
+        ),
+        onSubmitted: (val) {
+          if (val.trim().isNotEmpty) {
+            setState(() => _videoUrls = [..._videoUrls, val.trim()]);
+          }
+          Navigator.pop(context);
+        },
+      ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () {
+            if (controller.text.trim().isNotEmpty) {
+              setState(
+                () => _videoUrls = [..._videoUrls, controller.text.trim()],
+              );
             }
             Navigator.pop(context);
           },
+          child: Text(t.save),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                setState(
-                  () => _videoUrls = [..._videoUrls, controller.text.trim()],
-                );
-              }
-              Navigator.pop(context);
-            },
-            child: Text(t.save),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class ChatLocationResult {
   const ChatLocationResult({
@@ -41,15 +42,23 @@ class _PlaceSearchResult {
 }
 
 class ChatLocationPickerSheet extends StatefulWidget {
-  const ChatLocationPickerSheet({super.key});
+  const ChatLocationPickerSheet({
+    super.key,
+    this.embedded = false,
+    this.onLocationSelected,
+  });
+
+  final bool embedded;
+  final ValueChanged<ChatLocationResult>? onLocationSelected;
 
   static Future<ChatLocationResult?> show(BuildContext context) {
-    return showModalBottomSheet<ChatLocationResult>(
+    return AppBottomSheet.show<ChatLocationResult>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      scrollable: false,
+      maxHeightFactor: 0.9,
       showDragHandle: false,
-      builder: (_) => const ChatLocationPickerSheet(),
+      contentPadding: EdgeInsets.zero,
+      child: const ChatLocationPickerSheet(),
     );
   }
 
@@ -355,14 +364,18 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
         ? _addressController.text.trim()
         : '${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}';
 
-    Navigator.of(context).pop(
-      ChatLocationResult(
-        latitude: _latitude,
-        longitude: _longitude,
-        name: name,
-        address: address,
-      ),
+    final result = ChatLocationResult(
+      latitude: _latitude,
+      longitude: _longitude,
+      name: name,
+      address: address,
     );
+
+    if (widget.onLocationSelected != null) {
+      widget.onLocationSelected!(result);
+    } else {
+      Navigator.of(context).pop(result);
+    }
   }
 
   @override
@@ -372,15 +385,10 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
     final t = AppLocalizations.of(context)!;
     final centerTile = _latLngToTile(_latitude, _longitude, _zoom);
 
-    return Container(
-      height: MediaQuery.sizeOf(context).height * 0.90,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: Column(
-        children: [
-          // Header Bar
+    final content = Column(
+      children: [
+        // Header Bar (only if not embedded)
+        if (!widget.embedded)
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -488,8 +496,8 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                   },
                                   errorBuilder: (_, _, _) => Container(
                                     color: isDark
-                                        ? const Color(0xFF2C2C2E)
-                                        : const Color(0xFFE5E5EA),
+                                        ? AppColors.surfaceAltDark
+                                        : AppColors.surfaceAlt,
                                     child: const Center(
                                       child: Icon(
                                         CupertinoIcons.map_pin_ellipse,
@@ -712,8 +720,8 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                   decoration: InputDecoration(
                     labelText: t.chatLocationPinName,
                     prefixIcon: const Icon(CupertinoIcons.bookmark, size: 18),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: const OutlineInputBorder(
+                      borderRadius: AppRadius.inputRadius,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
@@ -727,8 +735,8 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                   decoration: InputDecoration(
                     labelText: t.chatLocationAddress,
                     prefixIcon: const Icon(CupertinoIcons.placemark, size: 18),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: const OutlineInputBorder(
+                      borderRadius: AppRadius.inputRadius,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
@@ -741,8 +749,8 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.buttonRadius,
                     ),
                   ),
                   onPressed: _sendLocation,
@@ -756,7 +764,15 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.88,
+      child: content,
     );
   }
 }

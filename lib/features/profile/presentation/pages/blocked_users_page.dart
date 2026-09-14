@@ -12,6 +12,7 @@ import '../../presentation/providers/social_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'settings_detail_pages.dart';
 
 class BlockedUsersPage extends ConsumerWidget {
@@ -147,18 +148,10 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
       }
     } catch (e) {
       if (mounted) {
-        showDialog(
+        AdaptiveDialog.showAlert(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Error'),
-            content: Text('Failed to unblock user: $e'),
-            actions: [
-              TextButton(
-                child: const Text('OK'),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
+          title: 'Error',
+          message: 'Failed to unblock user: $e',
         );
       }
     } finally {

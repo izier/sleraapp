@@ -2,9 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class EphemeralMediaPickerSheet extends StatelessWidget {
   const EphemeralMediaPickerSheet({
@@ -24,12 +24,11 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
     int? ephemeralSeconds,
     required void Function(bool viewOnce, int? seconds) onSelected,
   }) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (ctx) => EphemeralMediaPickerSheet(
+      title: 'Disappearing Media',
+      scrollable: true,
+      child: EphemeralMediaPickerSheet(
         isViewOnce: isViewOnce,
         ephemeralSeconds: ephemeralSeconds,
         onSelected: onSelected,
@@ -40,52 +39,21 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E20) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Single drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 4, bottom: AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-
-              Text(
-                'Disappearing / Ephemeral Media',
-                style: AppTypography.title3Emphasized.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose how long the recipient can view or listen to this media.',
-                style: AppTypography.caption1.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Choose how long the recipient can view or listen to this media.',
+          style: AppTypography.caption1.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
 
               ListTile(
-                leading: const Icon(CupertinoIcons.circle, color: Colors.grey),
+                leading: Icon(CupertinoIcons.circle, color: theme.colorScheme.onSurfaceVariant),
                 title: const Text('Off (Keep Permanent)'),
                 subtitle: const Text('Recipient can view and replay anytime'),
                 trailing: (!isViewOnce && ephemeralSeconds == null)
@@ -141,7 +109,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
               ),
 
               ListTile(
-                leading: const Icon(CupertinoIcons.timer, color: Colors.orange),
+                leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
                 title: const Text('10 Seconds Timer'),
                 subtitle: const Text('Disappears 10s after opening'),
                 trailing: ephemeralSeconds == 10
@@ -154,7 +122,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
               ),
 
               ListTile(
-                leading: const Icon(CupertinoIcons.timer, color: Colors.orange),
+                leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
                 title: const Text('30 Seconds Timer'),
                 subtitle: const Text('Disappears 30s after opening'),
                 trailing: ephemeralSeconds == 30
@@ -167,10 +135,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
-          ),
-        ),
-      ),
-    );
+          );
   }
 }
 

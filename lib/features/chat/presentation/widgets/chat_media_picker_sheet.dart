@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -11,8 +13,17 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../../../../shared/widgets/media/recipe_image.dart';
+import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/pending_chat_media.dart';
+import '../pages/chat_image_editor_page.dart';
+import '../providers/chat_provider.dart';
 import 'chat_location_picker_sheet.dart';
+import 'create_checklist_sheet.dart';
+import 'create_poll_sheet.dart';
 
 enum ChatAttachmentAction {
   poll,
@@ -36,24 +47,28 @@ class ChatMediaPickerResult {
   final ChatLocationResult? locationResult;
 }
 
-class ChatMediaPickerSheet extends StatefulWidget {
-  const ChatMediaPickerSheet({super.key});
+class ChatMediaPickerSheet extends ConsumerStatefulWidget {
+  const ChatMediaPickerSheet({
+    super.key,
+    this.roomId,
+  });
 
-  static Future<ChatMediaPickerResult?> show(BuildContext context) {
-    return showModalBottomSheet<ChatMediaPickerResult>(
+  final String? roomId;
+
+  static Future<ChatMediaPickerResult?> show(BuildContext context, {String? roomId}) {
+    return AppBottomSheet.show<ChatMediaPickerResult>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (_) => const ChatMediaPickerSheet(),
+      scrollable: false,
+      maxHeightFactor: 0.88,
+      child: ChatMediaPickerSheet(roomId: roomId),
     );
   }
 
   @override
-  State<ChatMediaPickerSheet> createState() => _ChatMediaPickerSheetState();
+  ConsumerState<ChatMediaPickerSheet> createState() => _ChatMediaPickerSheetState();
 }
 
-class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
+class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
   final ImagePicker _systemPicker = ImagePicker();
 
   List<AssetPathEntity> _albums = [];
@@ -75,6 +90,15 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
   }
 
   Future<void> _loadDeviceMedia() async {
+    if (kIsWeb) {
+      if (mounted) {
+        setState(() {
+          _hasPermission = true;
+          _isLoading = false;
+        });
+      }
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       final PermissionState ps = await PhotoManager.requestPermissionExtend();
@@ -157,6 +181,57 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
     });
   }
 
+  Future<void> _handleMediaTap(AssetEntity asset) async {
+    if (_selectedAssets.isNotEmpty) {
+      _toggleAssetSelection(asset);
+      return;
+    }
+
+    final file = await asset.file;
+    if (file == null || !mounted) return;
+
+    if (asset.type == AssetType.video) {
+      Navigator.of(context).pop(
+        ChatMediaPickerResult(
+          mediaList: [
+            PendingChatMedia(
+              file: file,
+              isVideo: true,
+              durationSeconds: asset.duration > 0 ? asset.duration.toDouble() : null,
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // Photo -> 1 tap to open editor then attach
+    final result = await Navigator.of(context).push<EditedImageResult>(
+      MaterialPageRoute(
+        builder: (_) => ChatImageEditorPage(imageFile: file),
+      ),
+    );
+
+    if (result != null && mounted) {
+      Navigator.of(context).pop(
+        ChatMediaPickerResult(
+          mediaList: [
+            PendingChatMedia(
+              file: File(result.filePath),
+              isVideo: false,
+              isViewOnce: result.isViewOnce,
+              ephemeralSeconds: result.ephemeralSeconds,
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _handleMediaLongPress(AssetEntity asset) {
+    _toggleAssetSelection(asset);
+  }
+
   Future<void> _pickFromCamera() async {
     try {
       final XFile? photo = await _systemPicker.pickImage(
@@ -220,127 +295,201 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
   }
 
   void _showAlbumPickerSheet() {
-    showModalBottomSheet(
+    AppBottomSheet.show<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        final isDark = theme.brightness == Brightness.dark;
+      title: 'Select Album',
+      scrollable: false,
+      maxHeightFactor: 0.65,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.5,
+        child: ListView.builder(
+          physics: const BouncingScrollPhysics(),
+          itemCount: _albums.length,
+          itemBuilder: (context, index) {
+            final album = _albums[index];
+            final isSelected = album.id == _selectedAlbum?.id;
 
-        return Container(
-          height: MediaQuery.sizeOf(ctx).height * 0.6,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E20) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-          ),
-          child: Column(
-            children: [
-              // Single drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
+            return FutureBuilder<int>(
+              future: album.assetCountAsync,
+              builder: (context, snapshot) {
+                final count = snapshot.data ?? 0;
+                return ListTile(
+                  leading: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: const Icon(CupertinoIcons.folder_fill, color: AppColors.primary),
                   ),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
-                child: Text('Select Album', style: AppTypography.title3Emphasized),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _albums.length,
-                  itemBuilder: (context, index) {
-                    final album = _albums[index];
-                    final isSelected = album.id == _selectedAlbum?.id;
-
-                    return FutureBuilder<int>(
-                      future: album.assetCountAsync,
-                      builder: (context, snapshot) {
-                        final count = snapshot.data ?? 0;
-                        return ListTile(
-                          leading: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(CupertinoIcons.photo_on_rectangle, size: 24),
-                          ),
-                          title: Text(
-                            album.name == 'Recent' ? 'All media' : album.name,
-                            style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              color: isSelected ? AppColors.primary : null,
-                            ),
-                          ),
-                          subtitle: Text('$count items'),
-                          trailing: isSelected
-                              ? const Icon(CupertinoIcons.checkmark, color: AppColors.primary)
-                              : null,
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _selectAlbum(album);
-                          },
-                        );
-                      },
-                    );
+                  title: Text(album.name, style: AppTypography.labelMedium),
+                  subtitle: Text('$count items'),
+                  trailing: isSelected
+                      ? const Icon(CupertinoIcons.checkmark, color: AppColors.primary)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(context);
+                    _selectAlbum(album);
                   },
-                ),
-              ),
-            ],
-          ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _onCategoryTapped(int index) {
+    setState(() => _selectedCategoryIndex = index);
+  }
+
+  Widget _buildRecipePickerView(AppLocalizations t, ThemeData theme) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final user = ref.watch(authStateProvider).value;
+        if (user == null) return const Center(child: CupertinoActivityIndicator());
+        final recipesAsync = ref.watch(userRecipesProvider(user.id));
+        return recipesAsync.when(
+          data: (recipes) {
+            if (recipes.isEmpty) {
+              return Center(child: Text(t.noRecipesFound));
+            }
+            return ListView.builder(
+              physics: const BouncingScrollPhysics(),
+              itemCount: recipes.length,
+              itemBuilder: (context, index) {
+                final recipe = recipes[index];
+                return ListTile(
+                  leading: RecipeImage(
+                    url: recipe.mainImageUrl,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    width: 44,
+                    height: 44,
+                  ),
+                  title: Text(recipe.title, style: AppTypography.labelMedium),
+                  subtitle: Text(
+                    '${recipe.servings} servings • ${recipe.ingredients.length} ingredients',
+                    style: AppTypography.caption1,
+                  ),
+                  onTap: () {
+                    if (widget.roomId != null) {
+                      ref.read(chatControllerProvider).sendRecipe(
+                            roomId: widget.roomId!,
+                            recipe: recipe,
+                          );
+                      Navigator.of(context).pop();
+                    } else {
+                      Navigator.of(context).pop(
+                        const ChatMediaPickerResult(action: ChatAttachmentAction.recipe),
+                      );
+                    }
+                  },
+                );
+              },
+            );
+          },
+          loading: () => const Center(child: CupertinoActivityIndicator()),
+          error: (e, _) => Center(child: Text(e.toString())),
         );
       },
     );
   }
 
-  void _onCategoryTapped(int index) async {
-    setState(() => _selectedCategoryIndex = index);
-    if (index == 0) {
-      // Gallery (tab 0)
-    } else if (index == 1) {
-      // File (tab 1 - now shows in-app list of files with app chooser option)
-    } else if (index == 2) {
-      // Location
-      final locResult = await ChatLocationPickerSheet.show(context);
-      if (locResult != null && mounted) {
-        Navigator.of(context).pop(
-          ChatMediaPickerResult(
-            action: ChatAttachmentAction.location,
-            locationResult: locResult,
-          ),
+  Widget _buildShoppingListView(AppLocalizations t, ThemeData theme) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final itemsAsync = ref.watch(shoppingListProvider);
+        return itemsAsync.when(
+          data: (items) {
+            if (items.isEmpty) {
+              return Center(child: Text(t.chatEmptyShoppingList));
+            }
+            return Column(
+              children: [
+                if (items.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.teal,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                        ),
+                        icon: const Icon(CupertinoIcons.cart_badge_plus, size: 16),
+                        label: Text(t.chatShoppingShareAll(items.length)),
+                        onPressed: () {
+                          if (widget.roomId != null) {
+                            final allFormatted = items.map((i) {
+                              final qty = i.quantityUnit.isNotEmpty
+                                  ? '${i.quantity} ${i.quantityUnit}'
+                                  : i.quantity;
+                              return '$qty - ${i.name}';
+                            }).toList();
+                            ref.read(chatControllerProvider).shareShoppingList(
+                                  roomId: widget.roomId!,
+                                  title: 'Shopping List',
+                                  items: allFormatted,
+                                );
+                            Navigator.of(context).pop();
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: ListView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final qtyStr = item.quantityUnit.isNotEmpty
+                          ? '${item.quantity} ${item.quantityUnit}'
+                          : item.quantity;
+                      return ListTile(
+                        leading: Icon(
+                          item.isChecked
+                              ? CupertinoIcons.check_mark_circled_solid
+                              : CupertinoIcons.circle,
+                          color: item.isChecked ? Colors.green : Colors.grey,
+                        ),
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            decoration: item.isChecked ? TextDecoration.lineThrough : null,
+                          ),
+                        ),
+                        subtitle: Text(qtyStr),
+                        onTap: () {
+                          if (widget.roomId != null) {
+                            ref.read(chatControllerProvider).shareShoppingList(
+                                  roomId: widget.roomId!,
+                                  title: item.name,
+                                  items: ['$qtyStr - ${item.name}'],
+                                );
+                            Navigator.of(context).pop();
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+          loading: () => const Center(child: CupertinoActivityIndicator()),
+          error: (e, _) => Center(child: Text(e.toString())),
         );
-      }
-    } else if (index == 3) {
-      // Recipe
-      Navigator.of(context).pop(
-        const ChatMediaPickerResult(action: ChatAttachmentAction.recipe),
-      );
-    } else if (index == 4) {
-      // Shopping List
-      Navigator.of(context).pop(
-        const ChatMediaPickerResult(action: ChatAttachmentAction.shoppingList),
-      );
-    } else if (index == 5) {
-      // Checklist
-      Navigator.of(context).pop(
-        const ChatMediaPickerResult(action: ChatAttachmentAction.checklist),
-      );
-    } else if (index == 6) {
-      // Poll
-      Navigator.of(context).pop(
-        const ChatMediaPickerResult(action: ChatAttachmentAction.poll),
-      );
-    }
+      },
+    );
   }
 
   String _formatDuration(int seconds) {
@@ -373,30 +522,14 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final t = AppLocalizations.of(context)!;
 
-    return Container(
-      height: MediaQuery.sizeOf(context).height * 0.85,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E20) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.82,
       child: SafeArea(
         top: false,
         child: Column(
           children: [
-            // Single Top Drag Handle Line
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(top: 8, bottom: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
             // Top Header: Close, Album Dropdown ("Gallery ▾"), More Options ("⋮")
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
@@ -421,13 +554,23 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _selectedCategoryIndex == 1
-                                ? 'Files & Documents'
-                                : (_selectedAlbum != null
+                            _selectedCategoryIndex == 0
+                                ? (_selectedAlbum != null
                                     ? (_selectedAlbum!.name == 'Recent'
-                                        ? 'Gallery'
+                                        ? 'Medias'
                                         : _selectedAlbum!.name)
-                                    : 'Gallery'),
+                                    : 'Medias')
+                                : (_selectedCategoryIndex == 1
+                                    ? 'Files'
+                                    : (_selectedCategoryIndex == 2
+                                        ? t.chatLocation
+                                        : (_selectedCategoryIndex == 3
+                                            ? t.recipes
+                                            : (_selectedCategoryIndex == 4
+                                                ? t.shopping
+                                                : (_selectedCategoryIndex == 5
+                                                    ? t.chatChecklist
+                                                    : t.chatPoll))))),
                             style: AppTypography.title3Emphasized.copyWith(
                               fontSize: 16,
                               color: theme.colorScheme.onSurface,
@@ -504,23 +647,50 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
               ),
             ),
 
-            // In-App Device Media Area: GridView for Gallery, ListView for Files
+            // In-App Device Media Area: GridView for Gallery, ListView for Files, or other in-sheet tools
             Expanded(
               child: _isLoading
                   ? const Center(child: AppleLoadingIndicator(size: 32))
-                  : (!_hasPermission
-                      ? const Center(
+                  : (!_hasPermission || kIsWeb
+                      ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(CupertinoIcons.photo_fill_on_rectangle_fill, size: 48, color: Colors.grey),
-                              SizedBox(height: 12),
-                              Text('Permission is required to browse media and files'),
-                              SizedBox(height: 8),
-                              FilledButton(
-                                onPressed: PhotoManager.openSetting,
-                                child: Text('Open Settings'),
+                              Icon(
+                                CupertinoIcons.photo_fill_on_rectangle_fill,
+                                size: 52,
+                                color: theme.colorScheme.primary.withValues(alpha: 0.8),
                               ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                kIsWeb
+                                    ? 'Select media from your device'
+                                    : 'Browse media or use system picker',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                kIsWeb
+                                    ? 'Choose photos or videos to send to chat'
+                                    : 'Permission needed for gallery grid, or use file chooser',
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: _pickWithSystemAppChooser,
+                                icon: const Icon(CupertinoIcons.folder_badge_plus, size: 18),
+                                label: const Text('Choose Photos / Videos'),
+                              ),
+                              if (!kIsWeb) ...[
+                                const SizedBox(height: 8),
+                                const TextButton(
+                                  onPressed: PhotoManager.openSetting,
+                                  child: Text('Open App Settings'),
+                                ),
+                              ],
                             ],
                           ),
                         )
@@ -581,8 +751,8 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                                       width: 44,
                                       height: 44,
                                       decoration: BoxDecoration(
-                                        color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
-                                        borderRadius: BorderRadius.circular(10),
+                                        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                                        borderRadius: AppRadius.buttonRadius,
                                       ),
                                       child: Icon(
                                         icon,
@@ -637,8 +807,51 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                                   );
                                 },
                               )
+                            else if (_selectedCategoryIndex == 2)
+                              // LOCATION TAB: Embedded into the same sheet
+                              ChatLocationPickerSheet(
+                                embedded: true,
+                                onLocationSelected: (loc) {
+                                  if (widget.roomId != null) {
+                                    ref.read(chatControllerProvider).shareLocation(
+                                          roomId: widget.roomId!,
+                                          latitude: loc.latitude,
+                                          longitude: loc.longitude,
+                                          name: loc.name,
+                                          address: loc.address,
+                                        );
+                                    Navigator.of(context).pop();
+                                  } else {
+                                    Navigator.of(context).pop(
+                                      ChatMediaPickerResult(
+                                        action: ChatAttachmentAction.location,
+                                        locationResult: loc,
+                                      ),
+                                    );
+                                  }
+                                },
+                              )
+                            else if (_selectedCategoryIndex == 3)
+                              // RECIPES TAB: Embedded into the same sheet
+                              _buildRecipePickerView(t, theme)
+                            else if (_selectedCategoryIndex == 4)
+                              // SHOPPING TAB: Embedded into the same sheet
+                              _buildShoppingListView(t, theme)
+                            else if (_selectedCategoryIndex == 5)
+                              // CHECKLIST TAB: Embedded into the same sheet
+                              (widget.roomId != null
+                                  ? CreateChecklistSheet(roomId: widget.roomId!, embedded: true)
+                                  : Center(child: Text(t.chatChecklist)))
+                            else if (_selectedCategoryIndex == 6)
+                              // POLL TAB: Embedded into the same sheet
+                              (widget.roomId != null
+                                  ? SingleChildScrollView(
+                                      padding: const EdgeInsets.all(AppSpacing.md),
+                                      child: CreatePollSheet(roomId: widget.roomId!),
+                                    )
+                                  : Center(child: Text(t.chatPoll)))
                             else
-                              // GALLERY TAB: GridView of latest media
+                              // GALLERY TAB (Medias): GridView of latest media
                               GridView.builder(
                                 physics: const BouncingScrollPhysics(),
                                 padding: const EdgeInsets.fromLTRB(2, 2, 2, 80),
@@ -654,8 +867,8 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                                       onTap: _pickFromCamera,
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
-                                          borderRadius: BorderRadius.circular(2),
+                                          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                                          borderRadius: BorderRadius.circular(AppRadius.xs),
                                         ),
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
@@ -686,7 +899,8 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                                   final isVideo = asset.type == AssetType.video;
 
                                   return GestureDetector(
-                                    onTap: () => _toggleAssetSelection(asset),
+                                    onTap: () => _handleMediaTap(asset),
+                                    onLongPress: () => _handleMediaLongPress(asset),
                                     child: Stack(
                                       fit: StackFit.expand,
                                       children: [
@@ -733,32 +947,36 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                                         Positioned(
                                           top: 6,
                                           right: 6,
-                                          child: AnimatedContainer(
-                                            duration: const Duration(milliseconds: 180),
-                                            width: 24,
-                                            height: 24,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: isSelected
-                                                  ? AppColors.primary
-                                                  : Colors.black.withValues(alpha: 0.3),
-                                              border: Border.all(
-                                                color: Colors.white,
-                                                width: 1.5,
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () => _toggleAssetSelection(asset),
+                                            child: AnimatedContainer(
+                                              duration: const Duration(milliseconds: 180),
+                                              width: 24,
+                                              height: 24,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: isSelected
+                                                    ? AppColors.primary
+                                                    : Colors.black.withValues(alpha: 0.3),
+                                                border: Border.all(
+                                                  color: Colors.white,
+                                                  width: 1.5,
+                                                ),
                                               ),
-                                            ),
-                                            child: isSelected
-                                                ? Center(
-                                                    child: Text(
-                                                      '${selectIndex + 1}',
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.bold,
+                                              child: isSelected
+                                                  ? Center(
+                                                      child: Text(
+                                                        '${selectIndex + 1}',
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
                                                       ),
-                                                    ),
-                                                  )
-                                                : null,
+                                                    )
+                                                  : null,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -797,10 +1015,10 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                         )),
             ),
 
-            // Bottom Category Navigation Tabs (Screenshot 1: Gallery, File, Location, Recipe, Checklist, Poll)
+            // Bottom Category Navigation Tabs (Medias, Files, Location, Recipe, Shopping, Checklist, Poll)
             Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161618) : const Color(0xFFF9F9F9),
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
                 border: Border(
                   top: BorderSide(
                     color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
@@ -810,7 +1028,6 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Builder(
                 builder: (context) {
-                  final t = AppLocalizations.of(context)!;
                   return SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
@@ -821,14 +1038,14 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                       children: [
                         _BottomActionTab(
                           icon: CupertinoIcons.photo,
-                          label: t.chatPhotosAndVideos,
+                          label: 'Medias',
                           isActive: _selectedCategoryIndex == 0,
                           onTap: () => _onCategoryTapped(0),
                         ),
                         const SizedBox(width: 14),
                         _BottomActionTab(
                           icon: CupertinoIcons.doc_fill,
-                          label: t.chatAttach,
+                          label: 'Files',
                           isActive: _selectedCategoryIndex == 1,
                           onTap: () => _onCategoryTapped(1),
                         ),
@@ -842,7 +1059,7 @@ class _ChatMediaPickerSheetState extends State<ChatMediaPickerSheet> {
                         const SizedBox(width: 14),
                         _BottomActionTab(
                           icon: CupertinoIcons.book_fill,
-                          label: t.recipe,
+                          label: t.recipes,
                           isActive: _selectedCategoryIndex == 3,
                           onTap: () => _onCategoryTapped(3),
                         ),

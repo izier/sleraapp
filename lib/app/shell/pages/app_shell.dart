@@ -122,9 +122,14 @@ class AppShell extends ConsumerWidget {
             'callId': call.id,
             'roomId': call.roomId,
             'isCaller': false,
-            'receiverName': call.callerName,
-            'receiverAvatarUrl': call.callerAvatarUrl,
+            'receiverName': call.isGroupCall
+                ? (call.groupName ?? 'Group Call')
+                : call.callerName,
+            'receiverAvatarUrl': call.isGroupCall
+                ? call.groupAvatarUrl
+                : call.callerAvatarUrl,
             'isVideo': call.type == CallType.video,
+            'isGroupCall': call.isGroupCall,
           },
         );
       }

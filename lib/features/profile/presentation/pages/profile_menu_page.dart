@@ -13,6 +13,7 @@ import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/text/markdown_content_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
@@ -356,25 +357,12 @@ List<Widget> _settingsMenuChildren(
 }
 
 Future<void> _confirmSignOut(BuildContext context, AppLocalizations t) async {
-  final confirmed = await showDialog<bool>(
+  final confirmed = await AdaptiveDialog.showConfirmation(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.logOut, style: AppTypography.title3Emphasized),
-      content: Text(t.logOutConfirmation),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.error,
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(t.logOut),
-        ),
-      ],
-    ),
+    title: t.logOut,
+    message: t.logOutConfirmation,
+    confirmText: t.logOut,
+    isDestructive: true,
   );
 
   if (confirmed == true && context.mounted) {

@@ -14,6 +14,7 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../collections/domain/entities/slera_collection.dart';
 import '../../../collections/presentation/providers/collections_provider.dart';
 import '../../../collections/presentation/widgets/create_collection_dialog.dart';
@@ -68,64 +69,32 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
           ),
           child: Column(
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<int>(
-                  groupValue: _selectedSubTab,
-                  children: {
-                    0: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(CupertinoIcons.book, size: 16),
-                          const SizedBox(width: 6),
-                          Text(t.recipes),
-                        ],
-                      ),
-                    ),
-                    1: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(CupertinoIcons.play_rectangle, size: 16),
-                          const SizedBox(width: 6),
-                          Text(t.bites),
-                        ],
-                      ),
-                    ),
-                    2: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(CupertinoIcons.folder, size: 16),
-                          const SizedBox(width: 6),
-                          Text(t.collections),
-                        ],
-                      ),
-                    ),
-                  },
-                  onValueChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedSubTab = val;
-                        _query = '';
-                        _searchController.clear();
-                      });
-                    }
-                  },
-                ),
+              SleraSubTabBar<int>(
+                selectedValue: _selectedSubTab,
+                onChanged: (val) {
+                  setState(() {
+                    _selectedSubTab = val;
+                    _query = '';
+                    _searchController.clear();
+                  });
+                },
+                items: [
+                  SleraSubTabItem(
+                    value: 0,
+                    label: t.recipes,
+                    icon: CupertinoIcons.book,
+                  ),
+                  SleraSubTabItem(
+                    value: 1,
+                    label: t.bites,
+                    icon: CupertinoIcons.play_rectangle,
+                  ),
+                  SleraSubTabItem(
+                    value: 2,
+                    label: t.collections,
+                    icon: CupertinoIcons.folder,
+                  ),
+                ],
               ),
 
               // Search bar for all subtabs (recipes, bites, collections)

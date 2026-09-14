@@ -11,7 +11,9 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../profile/domain/entities/user_profile.dart';
@@ -147,40 +149,21 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
         ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
-          child: CupertinoSegmentedControl<int>(
-            groupValue: _activeTab,
-            selectedColor: theme.colorScheme.primary,
-            borderColor: theme.colorScheme.primary,
-            unselectedColor: theme.scaffoldBackgroundColor,
-            onValueChanged: (val) {
-              setState(() {
-                _activeTab = val;
-              });
-            },
-            children: {
-              0: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  t.inStock,
-                  style: AppTypography.subheadlineEmphasized.copyWith(
-                    color: _activeTab == 0
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.primary,
-                  ),
-                ),
+          child: SleraSubTabBar<int>(
+            selectedValue: _activeTab,
+            onChanged: (val) => setState(() => _activeTab = val),
+            items: [
+              SleraSubTabItem(
+                value: 0,
+                label: t.inStock,
+                icon: CupertinoIcons.archivebox,
               ),
-              1: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  t.toBuy,
-                  style: AppTypography.subheadlineEmphasized.copyWith(
-                    color: _activeTab == 1
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.primary,
-                  ),
-                ),
+              SleraSubTabItem(
+                value: 1,
+                label: t.toBuy,
+                icon: CupertinoIcons.cart,
               ),
-            },
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -900,27 +883,25 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
               recipe: sponsoredRecipe,
               authorProfile: sponsoredAuthor,
               onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Sponsored Recipe'),
-                    content: const Text(
+                AdaptiveDialog.show(
+                  context,
+                  title: 'Sponsored Recipe',
+                  content:
                       'This recipe is sponsored by our culinary partner, Kecap Bango.\n\nWant to cook ad-free and unlock premium features? Upgrade to Slera Plus or Pro today!',
+                  actions: [
+                    AdaptiveDialogAction(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
                     ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          context.push(RouteNames.billingPlansSettings);
-                        },
-                        child: const Text('Upgrade Now'),
-                      ),
-                    ],
-                  ),
+                    AdaptiveDialogAction(
+                      isDefault: true,
+                      onPressed: () {
+                        Navigator.pop(context);
+                        context.push(RouteNames.billingPlansSettings);
+                      },
+                      child: const Text('Upgrade Now'),
+                    ),
+                  ],
                 );
               },
               trailing: Container(

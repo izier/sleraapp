@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../core/firestore/users_public_sync.dart';
 import '../../domain/entities/chat_message.dart';
 
 const _chatBatchWriteLimit = 450;
+const _safeRulesBatchLimit = 10;
 const _chatReadPageLimit = 400;
 const _chatSearchRoomLimit = 20;
 const _chatSearchMessageLimit = 50;
@@ -37,7 +39,24 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
             .map((doc) {
               final data = doc.data();
               final deletedFor = List<String>.from(data['deletedForUsers'] ?? []);
-              if (deletedFor.contains(user.id)) return null;
+
+              final clearedAtRaw = data['clearedAt'] as Map? ?? {};
+              final clearedAt = clearedAtRaw.map(
+                (key, value) => MapEntry(
+                  key.toString(),
+                  (value as Timestamp?)?.toDate() ??
+                      DateTime.fromMillisecondsSinceEpoch(0),
+                ),
+              );
+
+              final mutedUntilRaw = data['mutedUntil'] as Map? ?? {};
+              final mutedUntil = mutedUntilRaw.map(
+                (key, value) => MapEntry(
+                  key.toString(),
+                  (value as Timestamp?)?.toDate() ??
+                      DateTime.fromMillisecondsSinceEpoch(0),
+                ),
+              );
 
               return ChatRoom(
                 id: doc.id,
@@ -55,6 +74,9 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
                 isGroup: data['isGroup'] == true,
                 groupName: data['groupName'],
                 groupAvatarUrl: data['groupAvatarUrl'],
+                groupDescription: data['groupDescription'],
+                createdBy: data['createdBy'],
+                activeCallId: data['activeCallId'],
                 adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
                 pinnedMessageId: data['pinnedMessageId'],
                 pinnedMessageIds: List<String>.from(
@@ -68,10 +90,14 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
                 typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
                 pinnedByUsers: List<String>.from(data['pinnedByUsers'] ?? []),
                 mutedByUsers: List<String>.from(data['mutedByUsers'] ?? []),
+                mutedUntil: mutedUntil,
                 deletedForUsers: deletedFor,
+                clearedAt: clearedAt,
+                isSharingRestricted: data['isSharingRestricted'] == true,
               );
             })
             .whereType<ChatRoom>()
+            .where((room) => !room.deletedForUsers.contains(user.id))
             .toList();
 
         // Sort in memory: Pinned rooms first, then by lastMessageTime descending
@@ -81,25 +107,109 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
           if (aPinned && !bPinned) return -1;
           if (!aPinned && bPinned) return 1;
 
-          if (a.lastMessageTime == null && b.lastMessageTime == null) return 0;
-          if (a.lastMessageTime == null) return 1;
-          if (b.lastMessageTime == null) return -1;
-          return b.lastMessageTime!.compareTo(a.lastMessageTime!);
+          final aTime = a.lastMessageTimeFor(user.id);
+          final bTime = b.lastMessageTimeFor(user.id);
+
+          if (aTime == null && bTime == null) return 0;
+          if (aTime == null) return 1;
+          if (bTime == null) return -1;
+          return bTime.compareTo(aTime);
         });
 
         return rooms;
       });
 });
 
+final singleChatRoomStreamProvider = StreamProvider.autoDispose
+    .family<ChatRoom?, String>((ref, roomId) {
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return Stream.value(null);
+
+      return FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(roomId)
+          .snapshots()
+          .map((doc) {
+            if (!doc.exists) return null;
+            final data = doc.data();
+            if (data == null) return null;
+
+            final clearedAtRaw = data['clearedAt'] as Map? ?? {};
+            final clearedAt = clearedAtRaw.map(
+              (key, value) => MapEntry(
+                key.toString(),
+                (value as Timestamp?)?.toDate() ??
+                    DateTime.fromMillisecondsSinceEpoch(0),
+              ),
+            );
+
+            final mutedUntilRaw = data['mutedUntil'] as Map? ?? {};
+            final mutedUntil = mutedUntilRaw.map(
+              (key, value) => MapEntry(
+                key.toString(),
+                (value as Timestamp?)?.toDate() ??
+                    DateTime.fromMillisecondsSinceEpoch(0),
+              ),
+            );
+
+            return ChatRoom(
+              id: doc.id,
+              participantIds: List<String>.from(data['participantIds'] ?? []),
+              participantNames: Map<String, String>.from(
+                data['participantNames'] ?? {},
+              ),
+              lastMessage: data['lastMessage'],
+              lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+              isHouseholdRoom: data['isHouseholdRoom'] == true,
+              unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
+                (key, value) =>
+                    MapEntry(key.toString(), value is num ? value.toInt() : 0),
+              ),
+              isGroup: data['isGroup'] == true,
+              groupName: data['groupName'],
+              groupAvatarUrl: data['groupAvatarUrl'],
+              groupDescription: data['groupDescription'],
+              createdBy: data['createdBy'],
+              activeCallId: data['activeCallId'],
+              adminUserIds: List<String>.from(data['adminUserIds'] ?? []),
+              pinnedMessageId: data['pinnedMessageId'],
+              pinnedMessageIds: List<String>.from(
+                data['pinnedMessageIds'] ??
+                    (data['pinnedMessageId'] != null
+                        ? [data['pinnedMessageId']]
+                        : []),
+              ),
+              pinnedMessageText: data['pinnedMessageText'],
+              pinnedMessageSenderName: data['pinnedMessageSenderName'],
+              typingUserIds: List<String>.from(data['typingUserIds'] ?? []),
+              pinnedByUsers: List<String>.from(data['pinnedByUsers'] ?? []),
+              mutedByUsers: List<String>.from(data['mutedByUsers'] ?? []),
+              mutedUntil: mutedUntil,
+              deletedForUsers: List<String>.from(data['deletedForUsers'] ?? []),
+              clearedAt: clearedAt,
+              isSharingRestricted: data['isSharingRestricted'] == true,
+            );
+          });
+    });
+
 final optimisticMessagesProvider =
     StateProvider.family<List<ChatMessage>, String>((ref, roomId) => []);
 
-final chatMessagesProvider = StreamProvider.autoDispose
+final rawChatMessagesStreamProvider = StreamProvider.autoDispose
     .family<List<ChatMessage>, String>((ref, roomId) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value([]);
-
-      final optimisticList = ref.watch(optimisticMessagesProvider(roomId));
+      final link = ref.keepAlive();
+      Timer? timer;
+      ref.onDispose(() {
+        timer?.cancel();
+      });
+      ref.onCancel(() {
+        timer = Timer(const Duration(seconds: 30), () {
+          link.close();
+        });
+      });
+      ref.onResume(() {
+        timer?.cancel();
+      });
 
       final messagesStream = FirebaseFirestore.instance
           .collection('chat_rooms')
@@ -109,11 +219,10 @@ final chatMessagesProvider = StreamProvider.autoDispose
           .limit(100)
           .snapshots()
           .map((snapshot) {
-            final remoteMessages = snapshot.docs
+            return snapshot.docs
                 .map((doc) {
                   final data = doc.data();
                   final deletedFor = List<String>.from(data['deletedForUserIds'] ?? []);
-                  if (deletedFor.contains(user.id)) return null;
 
                   final reactionsRaw = data['reactions'] as Map? ?? {};
                   final reactions = reactionsRaw.map(
@@ -230,17 +339,6 @@ final chatMessagesProvider = StreamProvider.autoDispose
                 })
                 .whereType<ChatMessage>()
                 .toList();
-
-            // Filter out optimistic messages that have completed arrival
-            final activeOptimistic = optimisticList.where((opt) {
-              return !remoteMessages.any((rem) =>
-                  rem.senderId == opt.senderId &&
-                  rem.text == opt.text &&
-                  rem.type == opt.type &&
-                  (rem.timestamp.difference(opt.timestamp).inSeconds.abs() < 15));
-            }).toList();
-
-            return [...activeOptimistic, ...remoteMessages];
           });
 
       return messagesStream.handleError((e) {
@@ -248,6 +346,41 @@ final chatMessagesProvider = StreamProvider.autoDispose
           return const Stream.empty();
         }
         throw e;
+      });
+    });
+
+final chatMessagesProvider = Provider.autoDispose
+    .family<AsyncValue<List<ChatMessage>>, String>((ref, roomId) {
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return const AsyncValue.data([]);
+
+      final rawAsync = ref.watch(rawChatMessagesStreamProvider(roomId));
+      final optimisticList = ref.watch(optimisticMessagesProvider(roomId));
+      final roomAsync = ref.watch(singleChatRoomStreamProvider(roomId));
+      final userClearedAt = roomAsync.value?.clearedAt[user.id];
+
+      return rawAsync.whenData((allRemoteMessages) {
+        final remoteMessages = allRemoteMessages.where((msg) {
+          if (msg.deletedForUserIds.contains(user.id)) return false;
+          if (userClearedAt != null && !msg.timestamp.isAfter(userClearedAt)) {
+            return false;
+          }
+          return true;
+        }).toList();
+
+        // Filter out optimistic messages that have completed arrival or were cleared
+        final activeOptimistic = optimisticList.where((opt) {
+          if (userClearedAt != null && !opt.timestamp.isAfter(userClearedAt)) {
+            return false;
+          }
+          return !remoteMessages.any((rem) =>
+              rem.senderId == opt.senderId &&
+              rem.text == opt.text &&
+              rem.type == opt.type &&
+              (rem.timestamp.difference(opt.timestamp).inSeconds.abs() < 15));
+        }).toList();
+
+        return [...activeOptimistic, ...remoteMessages];
       });
     });
 
@@ -356,6 +489,11 @@ final callSessionDocStreamProvider = StreamProvider.autoDispose
           connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
           endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
           durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
+          isGroupCall: data['isGroupCall'] == true,
+          participantIds: List<String>.from(data['participantIds'] ?? []),
+          activeParticipantIds: List<String>.from(data['activeParticipantIds'] ?? []),
+          groupName: data['groupName'],
+          groupAvatarUrl: data['groupAvatarUrl'],
         );
       });
 });
@@ -364,33 +502,59 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value(null);
 
-  return FirebaseFirestore.instance
+  final controller = StreamController<QuerySnapshot<Map<String, dynamic>>>();
+
+  final directSub = FirebaseFirestore.instance
       .collection('call_sessions')
       .where('receiverId', isEqualTo: user.id)
       .where('status', isEqualTo: 'calling')
       .limit(1)
       .snapshots()
-      .map((snap) {
-        if (snap.docs.isEmpty) return null;
-        final doc = snap.docs.first;
-        final data = doc.data();
-        return CallSession(
-          id: doc.id,
-          roomId: data['roomId'] ?? '',
-          callerId: data['callerId'] ?? '',
-          callerName: data['callerName'] ?? 'Unknown',
-          callerAvatarUrl: data['callerAvatarUrl'],
-          receiverId: data['receiverId'] ?? '',
-          receiverName: data['receiverName'] ?? 'Unknown',
-          receiverAvatarUrl: data['receiverAvatarUrl'],
-          type: data['type'] == 'video' ? CallType.video : CallType.audio,
-          status: _parseCallStatus(data['status']),
-          createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-          connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
-          endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
-          durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
-        );
-      });
+      .listen(controller.add);
+
+  final groupSub = FirebaseFirestore.instance
+      .collection('call_sessions')
+      .where('participantIds', arrayContains: user.id)
+      .where('status', isEqualTo: 'calling')
+      .snapshots()
+      .listen(controller.add);
+
+  ref.onDispose(() {
+    directSub.cancel();
+    groupSub.cancel();
+    controller.close();
+  });
+
+  return controller.stream.map((snap) {
+    if (snap.docs.isEmpty) return null;
+    final candidateDocs =
+        snap.docs.where((d) => d.data()['callerId'] != user.id).toList();
+    if (candidateDocs.isEmpty) return null;
+
+    final doc = candidateDocs.first;
+    final data = doc.data();
+    return CallSession(
+      id: doc.id,
+      roomId: data['roomId'] ?? '',
+      callerId: data['callerId'] ?? '',
+      callerName: data['callerName'] ?? 'Unknown',
+      callerAvatarUrl: data['callerAvatarUrl'],
+      receiverId: data['receiverId'] ?? '',
+      receiverName: data['receiverName'] ?? 'Unknown',
+      receiverAvatarUrl: data['receiverAvatarUrl'],
+      type: data['type'] == 'video' ? CallType.video : CallType.audio,
+      status: _parseCallStatus(data['status']),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
+      endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
+      durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
+      isGroupCall: data['isGroupCall'] == true,
+      participantIds: List<String>.from(data['participantIds'] ?? []),
+      activeParticipantIds: List<String>.from(data['activeParticipantIds'] ?? []),
+      groupName: data['groupName'],
+      groupAvatarUrl: data['groupAvatarUrl'],
+    );
+  });
 });
 
 final chatSearchResultsProvider = FutureProvider.autoDispose
@@ -422,6 +586,9 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
         final otherParticipantName =
             participantNames[otherParticipantId] ?? 'Unknown';
 
+        final clearedAtRaw = roomData['clearedAt'] as Map? ?? {};
+        final userClearedAt = (clearedAtRaw[user.id] as Timestamp?)?.toDate();
+
         final messages = await roomDoc.reference
             .collection('messages')
             .orderBy('timestamp', descending: true)
@@ -430,6 +597,14 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
 
         for (final messageDoc in messages.docs) {
           final data = messageDoc.data();
+          final deletedFor = List<String>.from(data['deletedForUserIds'] ?? []);
+          if (deletedFor.contains(user.id)) continue;
+
+          final msgTime = (data['timestamp'] as Timestamp?)?.toDate();
+          if (userClearedAt != null && msgTime != null && !msgTime.isAfter(userClearedAt)) {
+            continue;
+          }
+
           final text = data['text']?.toString() ?? '';
           final recipeTitle = data['recipeTitle']?.toString() ?? '';
           final haystack = '$text $recipeTitle'.toLowerCase();
@@ -462,6 +637,12 @@ final sendingMessageIdsProvider = StateProvider<Set<String>>((ref) => {});
 
 /// State provider for in-chat selection
 final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>((ref) => {});
+
+/// In-app clipboard image file path (used when user copies an image to paste into chat)
+final copiedChatImageProvider = StateProvider<String?>((ref) => null);
+
+/// In-app replying message trigger (e.g. from gallery viewer targeting a specific photo)
+final chatReplyingMessageProvider = StateProvider<ChatMessage?>((ref) => null);
 
 class ChatController {
   const ChatController(this._ref);
@@ -620,11 +801,53 @@ class ChatController {
           .collection('chat_rooms')
           .doc(roomId);
       final roomSnapshot = await roomRef.get();
+      final roomData = roomSnapshot.data();
       final participantIds = List<String>.from(
-        roomSnapshot.data()?['participantIds'] ?? [],
+        roomData?['participantIds'] ?? [],
       );
       if (!participantIds.contains(user.id)) {
         throw StateError('not-room-participant');
+      }
+
+      if (roomData?['isGroup'] != true && participantIds.length == 2) {
+        final otherId = participantIds.firstWhere((id) => id != user.id, orElse: () => '');
+        if (otherId.isNotEmpty) {
+          try {
+            final blockedDoc = await FirebaseFirestore.instance
+                .collection('users')
+                .doc(otherId)
+                .collection('blocked_users')
+                .doc(user.id)
+                .get();
+            if (blockedDoc.exists) {
+              throw StateError('You cannot message this user.');
+            }
+          } catch (e) {
+            if (e is StateError) rethrow;
+            // Ignore permission error if subcollection is protected
+          }
+
+          try {
+            final otherUserPublicDoc = await FirebaseFirestore.instance
+                .collection(UsersPublicSync.collection)
+                .doc(otherId)
+                .get();
+            if (otherUserPublicDoc.exists) {
+              final allowChatFrom = otherUserPublicDoc.data()?['allowChatFrom'];
+              if (allowChatFrom == 'followed') {
+                final followDoc = await FirebaseFirestore.instance
+                    .collection('follows')
+                    .doc('${otherId}_${user.id}')
+                    .get();
+                if (!followDoc.exists) {
+                  throw StateError('This user only accepts messages from accounts they follow.');
+                }
+              }
+            }
+          } catch (e) {
+            if (e is StateError) rethrow;
+          }
+        }
       }
       final unreadCountUpdates = <String, Object>{'unreadCounts.${user.id}': 0};
       for (final participantId in participantIds) {
@@ -701,26 +924,33 @@ class ChatController {
             ? '🔒 View Once'
             : (ephemeralSeconds != null
                 ? '⏱️ Timed message'
-                : (text.isEmpty && type == 'image'
-                    ? 'Photo'
-                    : (type == 'video'
-                        ? 'Video'
-                        : (type == 'voice'
-                            ? 'Voice message'
-                            : (type == 'poll'
-                                ? '📊 Poll'
-                                : (type == 'checklist'
-                                    ? '📝 Checklist: $checklistTitle'
-                                    : (type == 'pantry_item'
-                                        ? '🥕 Pantry: $pantryItemName'
-                                        : (type == 'shopping_list'
-                                            ? '🛒 List: $shoppingListTitle'
-                                            : (type == 'video_post'
-                                                ? '🎬 Bite: $videoPostTitle'
-                                                : (type == 'history_item'
-                                                    ? '📜 $historyTitle'
-                                                    : text)))))))))),
+                : (type == 'image'
+                    ? (text.trim().isNotEmpty ? '📷 ${text.trim()}' : '📷 Photo')
+                    : (type == 'media_group'
+                        ? (text.trim().isNotEmpty ? '🖼️ ${text.trim()}' : '🖼️ Medias')
+                        : (type == 'video'
+                            ? (text.trim().isNotEmpty ? '🎥 ${text.trim()}' : '🎥 Video')
+                            : (type == 'voice'
+                                ? '🎤 Voice note'
+                                : (type == 'recipe'
+                                    ? '🍳 Recipe: ${recipeTitle?.isNotEmpty == true ? recipeTitle : (text.trim().isNotEmpty ? text.trim() : 'Recipe')}'
+                                    : (type == 'location'
+                                        ? '📍 Location: ${locationName?.isNotEmpty == true ? locationName : 'Shared Location'}'
+                                        : (type == 'poll'
+                                            ? '📊 Poll: ${pollQuestion?.isNotEmpty == true ? pollQuestion : 'Poll'}'
+                                            : (type == 'checklist'
+                                                ? '📝 Checklist: ${checklistTitle?.isNotEmpty == true ? checklistTitle : 'Checklist'}'
+                                                : (type == 'pantry_item'
+                                                    ? '🥕 Pantry: $pantryItemName'
+                                                    : (type == 'shopping_list'
+                                                        ? '🛒 List: $shoppingListTitle'
+                                                        : (type == 'video_post'
+                                                            ? '🎬 Bite: $videoPostTitle'
+                                                            : (type == 'history_item'
+                                                                ? '📜 $historyTitle'
+                                                                : text))))))))))))),
         'lastMessageTime': FieldValue.serverTimestamp(),
+        'deletedForUsers': [],
         ...unreadCountUpdates,
       });
       await batch.commit();
@@ -1142,6 +1372,9 @@ class ChatController {
   Future<String> createGroup({
     required String name,
     required List<String> participantIds,
+    Map<String, String>? participantNames,
+    String? description,
+    String? avatarFilePath,
     String? avatarUrl,
   }) async {
     final user = _ref.read(authStateProvider).value;
@@ -1150,28 +1383,48 @@ class ChatController {
     final allParticipants = {...participantIds, user.id}.toList();
     final docRef = FirebaseFirestore.instance.collection('chat_rooms').doc();
 
-    final participantNames = <String, String>{
+    String? finalAvatarUrl = avatarUrl;
+    if (avatarFilePath != null && avatarFilePath.isNotEmpty) {
+      try {
+        finalAvatarUrl = await _ref.read(storageServiceProvider).uploadGroupAvatar(
+              roomId: docRef.id,
+              filePath: avatarFilePath,
+            );
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to upload group avatar: $e');
+        }
+      }
+    }
+
+    final names = <String, String>{
       user.id: user.displayName.isNotEmpty ? user.displayName : user.username,
+      ...?participantNames,
     };
 
     final unreadCounts = {for (final id in allParticipants) id: 0};
+    final creatorName =
+        user.displayName.isNotEmpty ? user.displayName : 'Admin';
 
     await docRef.set({
       'isGroup': true,
       'groupName': name,
-      'groupAvatarUrl': avatarUrl,
+      'groupAvatarUrl': finalAvatarUrl,
+      'groupDescription': description,
+      'createdBy': user.id,
       'adminUserIds': [user.id],
       'participantIds': allParticipants,
-      'participantNames': participantNames,
+      'participantNames': names,
       'unreadCounts': unreadCounts,
-      'lastMessage': '${user.displayName.isNotEmpty ? user.displayName : 'Admin'} created group "$name"',
+      'lastMessage': '$creatorName created group "$name"',
       'lastMessageTime': FieldValue.serverTimestamp(),
+      'activeCallId': null,
     });
 
     // Add initial system message
     await docRef.collection('messages').add({
       'senderId': user.id,
-      'text': '${user.displayName.isNotEmpty ? user.displayName : 'Admin'} created group "$name"',
+      'text': '$creatorName created group "$name"',
       'type': 'system',
       'isSystemMessage': true,
       'timestamp': FieldValue.serverTimestamp(),
@@ -1179,6 +1432,235 @@ class ChatController {
     });
 
     return docRef.id;
+  }
+
+  /// Update group name, description, or avatar
+  Future<void> updateGroupInfo({
+    required String roomId,
+    String? name,
+    String? description,
+    String? avatarFilePath,
+    bool removeAvatar = false,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomSnap = await roomRef.get();
+    if (!roomSnap.exists) return;
+
+    final data = roomSnap.data()!;
+    final updates = <String, dynamic>{};
+    final userName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
+
+    if (removeAvatar) {
+      updates['groupAvatarUrl'] = null;
+    } else if (avatarFilePath != null && avatarFilePath.isNotEmpty) {
+      final newUrl = await _ref.read(storageServiceProvider).uploadGroupAvatar(
+            roomId: roomId,
+            filePath: avatarFilePath,
+          );
+      updates['groupAvatarUrl'] = newUrl;
+    }
+
+    if (name != null &&
+        name.trim().isNotEmpty &&
+        name.trim() != data['groupName']) {
+      final newName = name.trim();
+      updates['groupName'] = newName;
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': '$userName changed the group name to "$newName"',
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
+      updates['lastMessage'] = '$userName changed the group name to "$newName"';
+      updates['lastMessageTime'] = FieldValue.serverTimestamp();
+    }
+
+    if (description != null) {
+      updates['groupDescription'] =
+          description.trim().isEmpty ? null : description.trim();
+    }
+
+    if (updates.isNotEmpty) {
+      await roomRef.update(updates);
+    }
+  }
+
+  /// Add participants to an existing group chat room
+  Future<void> addGroupParticipants({
+    required String roomId,
+    required List<String> newParticipantIds,
+    required Map<String, String> newParticipantNames,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null || newParticipantIds.isEmpty) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomSnap = await roomRef.get();
+    if (!roomSnap.exists) return;
+
+    final data = roomSnap.data()!;
+    final currentParticipants = List<String>.from(data['participantIds'] ?? []);
+    final currentNames =
+        Map<String, String>.from(data['participantNames'] ?? {});
+
+    final addedIds = <String>[];
+    for (final id in newParticipantIds) {
+      if (!currentParticipants.contains(id)) {
+        addedIds.add(id);
+        currentParticipants.add(id);
+        if (newParticipantNames.containsKey(id)) {
+          currentNames[id] = newParticipantNames[id]!;
+        }
+      }
+    }
+
+    if (addedIds.isEmpty) return;
+
+    final unreadUpdates = <String, dynamic>{};
+    for (final id in addedIds) {
+      unreadUpdates['unreadCounts.$id'] = 0;
+    }
+
+    await roomRef.update({
+      'participantIds': currentParticipants,
+      'participantNames': currentNames,
+      ...unreadUpdates,
+    });
+
+    final adminName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final addedNames =
+        addedIds.map((id) => currentNames[id] ?? 'someone').join(', ');
+    final systemText = '$adminName added $addedNames to the group';
+
+    await roomRef.collection('messages').add({
+      'senderId': user.id,
+      'text': systemText,
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+
+    await roomRef.update({
+      'lastMessage': systemText,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Remove a participant from a group chat room
+  Future<void> removeGroupParticipant({
+    required String roomId,
+    required String userId,
+    required String userName,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomSnap = await roomRef.get();
+    if (!roomSnap.exists) return;
+
+    final data = roomSnap.data()!;
+    final participantIds = List<String>.from(data['participantIds'] ?? []);
+    final participantNames =
+        Map<String, String>.from(data['participantNames'] ?? {});
+    final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
+
+    participantIds.remove(userId);
+    participantNames.remove(userId);
+    adminUserIds.remove(userId);
+
+    await roomRef.update({
+      'participantIds': participantIds,
+      'participantNames': participantNames,
+      'adminUserIds': adminUserIds,
+      'unreadCounts.$userId': FieldValue.delete(),
+    });
+
+    final adminName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final systemText = '$adminName removed $userName from the group';
+
+    await roomRef.collection('messages').add({
+      'senderId': user.id,
+      'text': systemText,
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+
+    await roomRef.update({
+      'lastMessage': systemText,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Promote or dismiss an admin in a group chat room
+  Future<void> toggleGroupAdmin({
+    required String roomId,
+    required String userId,
+    required String userName,
+    required bool makeAdmin,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    if (makeAdmin) {
+      await roomRef.update({
+        'adminUserIds': FieldValue.arrayUnion([userId]),
+      });
+    } else {
+      await roomRef.update({
+        'adminUserIds': FieldValue.arrayRemove([userId]),
+      });
+    }
+
+    final adminName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final systemText = makeAdmin
+        ? '$adminName made $userName a group admin'
+        : '$adminName dismissed $userName as group admin';
+
+    await roomRef.collection('messages').add({
+      'senderId': user.id,
+      'text': systemText,
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+
+    await roomRef.update({
+      'lastMessage': systemText,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Disband and permanently delete a group chat room (admin only)
+  Future<void> deleteGroup({required String roomId}) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomSnap = await roomRef.get();
+    if (!roomSnap.exists) return;
+
+    final data = roomSnap.data()!;
+    final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
+    if (!adminUserIds.contains(user.id)) {
+      throw Exception('Only group admins can delete the group');
+    }
+
+    await deleteRoomCompletely(roomId: roomId);
   }
 
   /// Leave a group chat room
@@ -1192,15 +1674,25 @@ class ChatController {
 
     final data = snapshot.data()!;
     final participantIds = List<String>.from(data['participantIds'] ?? []);
-    final participantNames = Map<String, String>.from(data['participantNames'] ?? {});
-    final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
+    final participantNames =
+        Map<String, String>.from(data['participantNames'] ?? {});
+    final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
+    final userName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
 
     participantIds.remove(user.id);
     participantNames.remove(user.id);
+    adminUserIds.remove(user.id);
+
+    // If the departing user was the last admin and there are still members, auto-promote first remaining member
+    if (adminUserIds.isEmpty && participantIds.isNotEmpty) {
+      adminUserIds.add(participantIds.first);
+    }
 
     await roomRef.update({
       'participantIds': participantIds,
       'participantNames': participantNames,
+      'adminUserIds': adminUserIds,
       'unreadCounts.${user.id}': FieldValue.delete(),
     });
 
@@ -1234,80 +1726,176 @@ class ChatController {
     }
   }
 
-  /// Mute or unmute notifications for a chat room
+  /// Mute or unmute notifications for a chat room with optional duration
   Future<void> toggleMuteChat({
     required String roomId,
     required bool isMuted,
+    Duration? duration,
   }) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
     final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
     if (isMuted) {
-      await roomRef.update({
+      final updates = <String, dynamic>{
         'mutedByUsers': FieldValue.arrayUnion([user.id]),
-      });
+      };
+      if (duration != null) {
+        final until = DateTime.now().add(duration);
+        updates['mutedUntil.${user.id}'] = Timestamp.fromDate(until);
+      } else {
+        updates['mutedUntil.${user.id}'] = null;
+      }
+      await roomRef.update(updates);
     } else {
       await roomRef.update({
         'mutedByUsers': FieldValue.arrayRemove([user.id]),
+        'mutedUntil.${user.id}': FieldValue.delete(),
       });
     }
   }
 
-  /// Delete a chat room for the current user (hide from list)
-  Future<void> deleteChatForUser({required String roomId}) async {
+  /// Delete a chat for the current user only (hidden from the deleter's chat list).
+  /// If a new message is sent or received later, the room will reappear.
+  Future<void> deleteChatForMe({required String roomId}) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
     final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+
+    // 1. Record cleared timestamp, reset unread count, and hide from deleter's chat list
     await roomRef.update({
+      'clearedAt.${user.id}': FieldValue.serverTimestamp(),
+      'unreadCounts.${user.id}': 0,
       'deletedForUsers': FieldValue.arrayUnion([user.id]),
     });
+
+    // 2. Mark deletedForUserIds on existing messages
+    try {
+      final messages = await roomRef.collection('messages').get();
+      for (var i = 0; i < messages.docs.length; i += _chatBatchWriteLimit) {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final doc in messages.docs.skip(i).take(_chatBatchWriteLimit)) {
+          batch.update(doc.reference, {
+            'deletedForUserIds': FieldValue.arrayUnion([user.id]),
+          });
+        }
+        await batch.commit();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error marking deletedForUserIds on messages: $e');
+      }
+    }
   }
 
-  /// Clear all messages in a chat room and purge their server media
+  /// Backward-compatible alias for deleteChatForMe
+  Future<void> deleteChatForUser({required String roomId}) =>
+      deleteChatForMe(roomId: roomId);
+
+  /// Delete a chat for both sides (all messages and media cleared, and room deleted from both users' chat lists).
+  Future<void> deleteChatForBoth({required String roomId}) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    // First clear messages and media
+    await clearChatHistory(roomId: roomId);
+
+    // Then mark room deleted for all participants so it disappears from their chat lists
+    try {
+      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      final roomSnap = await roomRef.get();
+      final participantIds = List<String>.from(
+        roomSnap.data()?['participantIds'] ?? [user.id],
+      );
+      await roomRef.update({
+        'deletedForUsers': FieldValue.arrayUnion(participantIds),
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error updating deletedForUsers in deleteChatForBoth: $e');
+      }
+    }
+  }
+
+  /// Clear all messages in a chat room for both sides and purge server media.
+  /// All message documents are permanently deleted from Firestore in batches.
+  /// The chat room document is preserved and remains visible on the chat list.
   Future<void> clearChatHistory({required String roomId}) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
     final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
-    final messages = await roomRef.collection('messages').get();
 
-    // 1. Collect all storage URLs for server cleanup
-    final storageUrls = <String>{};
-    for (final doc in messages.docs) {
-      final data = doc.data();
-      final img = data['imageUrl'] as String?;
-      final vid = data['videoUrl'] as String?;
-      final thumb = data['videoThumbnailUrl'] as String?;
-      final aud = data['audioUrl'] as String?;
-      final mediaList = (data['mediaUrls'] as List<dynamic>?)?.map((e) => e.toString()) ?? [];
+    // 1. Purge current user's media files in the room's storage folder safely
+    try {
+      unawaited(
+        _ref.read(storageServiceProvider).deleteFolder('chat_rooms/$roomId/${user.id}'),
+      );
+    } catch (_) {}
 
-      if (img != null && img.isNotEmpty) storageUrls.add(img);
-      if (vid != null && vid.isNotEmpty) storageUrls.add(vid);
-      if (thumb != null && thumb.isNotEmpty) storageUrls.add(thumb);
-      if (aud != null && aud.isNotEmpty) storageUrls.add(aud);
-      for (final m in mediaList) {
-        if (m.isNotEmpty) storageUrls.add(m);
+    // 2. Query and permanently delete all message documents from Firestore
+    // Using a rule-safe batch limit of 10 to prevent Firestore security rule evaluation overflows
+    try {
+      while (true) {
+        final snapshot = await roomRef
+            .collection('messages')
+            .limit(_safeRulesBatchLimit)
+            .get();
+
+        if (snapshot.docs.isEmpty) break;
+
+        final batch = FirebaseFirestore.instance.batch();
+        for (final doc in snapshot.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+
+        if (snapshot.docs.length < _safeRulesBatchLimit) break;
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Batch delete in clearChatHistory fallback to single deletes: $e');
+      }
+      try {
+        final remaining = await roomRef.collection('messages').limit(50).get();
+        for (final doc in remaining.docs) {
+          try {
+            await doc.reference.delete();
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    // 3. Reset room metadata in Firestore while preserving room document in chat list
+    // Stamp clearedAt for all participants so UI and queries immediately show clean state
+    try {
+      final roomSnap = await roomRef.get();
+      final participantIds = List<String>.from(
+        roomSnap.data()?['participantIds'] ?? [user.id],
+      );
+      final clearedUpdates = <String, dynamic>{};
+      final nowTimestamp = FieldValue.serverTimestamp();
+      for (final pid in participantIds) {
+        clearedUpdates['clearedAt.$pid'] = nowTimestamp;
+      }
+
+      await roomRef.update({
+        'lastMessage': null,
+        'lastMessageTime': null,
+        'pinnedMessageId': null,
+        'pinnedMessageIds': [],
+        'pinnedMessageText': null,
+        'pinnedMessageSenderName': null,
+        'unreadCounts': {},
+        'deletedForUsers': [],
+        ...clearedUpdates,
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error resetting room metadata in clearChatHistory: $e');
       }
     }
-
-    if (storageUrls.isNotEmpty) {
-      unawaited(_ref.read(storageServiceProvider).deleteFiles(storageUrls.toList()));
-    }
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (final doc in messages.docs) {
-      batch.delete(doc.reference);
-    }
-    batch.update(roomRef, {
-      'lastMessage': null,
-      'lastMessageTime': FieldValue.serverTimestamp(),
-      'pinnedMessageId': null,
-      'pinnedMessageText': null,
-      'pinnedMessageSenderName': null,
-    });
-    await batch.commit();
   }
 
   /// Completely delete a chat room, messages, and storage folder
@@ -1571,12 +2159,63 @@ class ChatController {
     }
 
     final data = latest.docs.first.data();
+    final dType = data['type'] as String?;
+    final dText = (data['text'] as String?)?.trim();
+    String formattedLast = '';
+    if (dText != null && dText.isNotEmpty) {
+      if (dType == 'image') {
+        formattedLast = '📷 $dText';
+      } else if (dType == 'video') {
+        formattedLast = '🎥 $dText';
+      } else if (dType == 'media_group') {
+        formattedLast = '🖼️ $dText';
+      } else {
+        formattedLast = dText;
+      }
+    } else {
+      switch (dType) {
+        case 'image':
+          formattedLast = '📷 Photo';
+          break;
+        case 'media_group':
+          formattedLast = '🖼️ Medias';
+          break;
+        case 'video':
+          formattedLast = '🎥 Video';
+          break;
+        case 'voice':
+          formattedLast = '🎤 Voice note';
+          break;
+        case 'recipe':
+          formattedLast = '🍳 Recipe: ${data['recipeTitle'] ?? 'Recipe'}';
+          break;
+        case 'location':
+          formattedLast = '📍 Location: ${data['locationName'] ?? 'Shared Location'}';
+          break;
+        case 'poll':
+          formattedLast = '📊 Poll: ${data['pollQuestion'] ?? 'Poll'}';
+          break;
+        case 'checklist':
+          formattedLast = '📝 Checklist: ${data['checklistTitle'] ?? 'Checklist'}';
+          break;
+        case 'shopping_list':
+          formattedLast = '🛒 List: ${data['shoppingListTitle'] ?? 'Shopping List'}';
+          break;
+        case 'pantry_item':
+          formattedLast = '🥕 Pantry: ${data['pantryItemName'] ?? 'Pantry Item'}';
+          break;
+        case 'video_post':
+          formattedLast = '🎬 Bite: ${data['videoPostTitle'] ?? 'Bite'}';
+          break;
+        case 'history_item':
+          formattedLast = '📜 ${data['historyTitle'] ?? 'History'}';
+          break;
+        default:
+          formattedLast = dText ?? '';
+      }
+    }
     await roomRef.update({
-      'lastMessage': (data['text'] as String?)?.isNotEmpty == true
-          ? data['text']
-          : data['type'] == 'image'
-          ? 'Photo'
-          : '',
+      'lastMessage': formattedLast,
       'lastMessageTime': data['timestamp'] ?? FieldValue.serverTimestamp(),
     });
   }
@@ -1596,7 +2235,8 @@ class ChatController {
     await docRef.set({
       'roomId': roomId,
       'callerId': user.id,
-      'callerName': user.displayName.isNotEmpty ? user.displayName : user.username,
+      'callerName':
+          user.displayName.isNotEmpty ? user.displayName : user.username,
       'callerAvatarUrl': user.avatarUrl,
       'receiverId': receiverId,
       'receiverName': receiverName,
@@ -1605,13 +2245,158 @@ class ChatController {
       'status': 'calling',
       'createdAt': FieldValue.serverTimestamp(),
       'durationSeconds': 0,
+      'isGroupCall': false,
+      'participantIds': [user.id, receiverId],
+      'activeParticipantIds': [user.id],
     });
 
     return docRef.id;
   }
 
+  /// Initiate a group audio or video call
+  Future<String> initiateGroupCall({
+    required String roomId,
+    required CallType type,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) throw Exception('Not authenticated');
+
+    final roomRef =
+        FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomSnap = await roomRef.get();
+    if (!roomSnap.exists) throw Exception('Chat room not found');
+
+    final roomData = roomSnap.data()!;
+    final participantIds =
+        List<String>.from(roomData['participantIds'] ?? [user.id]);
+    final groupName = roomData['groupName'] as String? ?? 'Group Call';
+    final groupAvatarUrl = roomData['groupAvatarUrl'] as String?;
+
+    final callDoc =
+        FirebaseFirestore.instance.collection('call_sessions').doc();
+    final callerName =
+        user.displayName.isNotEmpty ? user.displayName : user.username;
+
+    await callDoc.set({
+      'roomId': roomId,
+      'callerId': user.id,
+      'callerName': callerName,
+      'callerAvatarUrl': user.avatarUrl,
+      'receiverId': '',
+      'receiverName': groupName,
+      'receiverAvatarUrl': groupAvatarUrl,
+      'isGroupCall': true,
+      'groupName': groupName,
+      'groupAvatarUrl': groupAvatarUrl,
+      'participantIds': participantIds,
+      'activeParticipantIds': [user.id],
+      'type': type == CallType.video ? 'video' : 'audio',
+      'status': 'calling',
+      'createdAt': FieldValue.serverTimestamp(),
+      'durationSeconds': 0,
+    });
+
+    await roomRef.update({
+      'activeCallId': callDoc.id,
+    });
+
+    final callTypeStr = type == CallType.video ? 'video' : 'audio';
+    final systemText = '$callerName started a group $callTypeStr call';
+    await roomRef.collection('messages').add({
+      'senderId': user.id,
+      'text': systemText,
+      'type': 'system',
+      'isSystemMessage': true,
+      'timestamp': FieldValue.serverTimestamp(),
+      'isRead': true,
+    });
+
+    await roomRef.update({
+      'lastMessage': systemText,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+    });
+
+    return callDoc.id;
+  }
+
+  /// Join an existing active group call
+  Future<void> joinGroupCall({
+    required String callId,
+    required String roomId,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final callRef =
+        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    await callRef.update({
+      'activeParticipantIds': FieldValue.arrayUnion([user.id]),
+      'status': 'connected',
+      'connectedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Leave an active group call. If no active participants remain, end call and clear activeCallId.
+  Future<void> leaveGroupCall({
+    required String callId,
+    required String roomId,
+    int durationSeconds = 0,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null) return;
+
+    final callRef =
+        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callSnap = await callRef.get();
+    if (!callSnap.exists) return;
+
+    final data = callSnap.data()!;
+    final activeParticipants =
+        List<String>.from(data['activeParticipantIds'] ?? []);
+    activeParticipants.remove(user.id);
+
+    final roomRef =
+        FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+
+    if (activeParticipants.isEmpty) {
+      await callRef.update({
+        'activeParticipantIds': [],
+        'status': 'ended',
+        'endedAt': FieldValue.serverTimestamp(),
+        'durationSeconds': durationSeconds,
+      });
+
+      await roomRef.update({
+        'activeCallId': null,
+      });
+
+      final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
+      final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
+      final formattedDuration = '$minutes:$seconds';
+
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': 'Group call ended · Duration: $formattedDuration',
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
+
+      await roomRef.update({
+        'lastMessage': 'Group call ended · Duration: $formattedDuration',
+        'lastMessageTime': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await callRef.update({
+        'activeParticipantIds': FieldValue.arrayRemove([user.id]),
+      });
+    }
+  }
+
   Future<void> answerCall(String callId) async {
-    final callRef = FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef =
+        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
     await callRef.update({
       'status': 'connected',
       'connectedAt': FieldValue.serverTimestamp(),
@@ -1619,7 +2404,8 @@ class ChatController {
   }
 
   Future<void> endCall(String callId, {int durationSeconds = 0}) async {
-    final callRef = FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef =
+        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
     await callRef.update({
       'status': 'ended',
       'endedAt': FieldValue.serverTimestamp(),
@@ -1628,7 +2414,8 @@ class ChatController {
   }
 
   Future<void> declineCall(String callId) async {
-    final callRef = FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef =
+        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
     await callRef.update({
       'status': 'declined',
       'endedAt': FieldValue.serverTimestamp(),
@@ -1727,6 +2514,23 @@ class ChatController {
     }
   }
 
+  /// Mark a chat room as unread for the current user
+  Future<void> markAsUnread(String roomId) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null || roomId.trim().isEmpty) return;
+
+    try {
+      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      await roomRef.update({
+        'unreadCounts.${user.id}': 1,
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error in markAsUnread: $e');
+      }
+    }
+  }
+
   Future<void> deleteMessage({
     required String roomId,
     required ChatMessage message,
@@ -1738,6 +2542,144 @@ class ChatController {
       await unsendMessage(roomId: roomId, messageId: message.id);
     } else {
       await hideMessageForUser(roomId: roomId, messageId: message.id);
+    }
+  }
+
+  /// Delete a single message for everyone (permanently deleted from Firestore for both sides)
+  Future<void> deleteMessageForEveryone({
+    required String roomId,
+    required String messageId,
+  }) async {
+    await unsendMessage(roomId: roomId, messageId: messageId);
+  }
+
+  /// Delete multiple messages for everyone (permanently deleted from Firestore in batches)
+  Future<void> deleteMessagesForEveryone({
+    required String roomId,
+    required List<String> messageIds,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null || messageIds.isEmpty) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+
+    for (var i = 0; i < messageIds.length; i += _safeRulesBatchLimit) {
+      final batch = FirebaseFirestore.instance.batch();
+      final chunk = messageIds.skip(i).take(_safeRulesBatchLimit);
+
+      for (final id in chunk) {
+        final docRef = roomRef.collection('messages').doc(id);
+        batch.delete(docRef);
+      }
+      try {
+        await batch.commit();
+      } catch (e) {
+        if (kDebugMode) {
+          print('Error committing batch delete in deleteMessagesForEveryone: $e');
+        }
+        for (final id in chunk) {
+          try {
+            await roomRef.collection('messages').doc(id).delete();
+          } catch (_) {}
+        }
+      }
+    }
+
+    // Refresh lastMessage if needed
+    final latest = await roomRef
+        .collection('messages')
+        .orderBy('timestamp', descending: true)
+        .limit(1)
+        .get();
+
+    if (latest.docs.isEmpty) {
+      await roomRef.update({
+        'lastMessage': null,
+        'lastMessageTime': null,
+      });
+    } else {
+      final data = latest.docs.first.data();
+      final dType = data['type'] as String?;
+      final dText = (data['text'] as String?)?.trim();
+      String formattedLast = '';
+      if (dText != null && dText.isNotEmpty) {
+        if (dType == 'image') {
+          formattedLast = '📷 $dText';
+        } else if (dType == 'video') {
+          formattedLast = '🎥 $dText';
+        } else if (dType == 'media_group') {
+          formattedLast = '🖼️ $dText';
+        } else {
+          formattedLast = dText;
+        }
+      } else {
+        switch (dType) {
+          case 'image':
+            formattedLast = '📷 Photo';
+            break;
+          case 'media_group':
+            formattedLast = '🖼️ Medias';
+            break;
+          case 'video':
+            formattedLast = '🎥 Video';
+            break;
+          case 'voice':
+            formattedLast = '🎤 Voice note';
+            break;
+          case 'recipe':
+            formattedLast = '🍳 Recipe';
+            break;
+          case 'location':
+            formattedLast = '📍 Location';
+            break;
+          case 'poll':
+            formattedLast = '📊 Poll';
+            break;
+          case 'checklist':
+            formattedLast = '📝 Checklist';
+            break;
+          case 'shopping_list':
+            formattedLast = '🛒 Shopping List';
+            break;
+          case 'pantry_item':
+            formattedLast = '🥕 Pantry Item';
+            break;
+          case 'video_post':
+            formattedLast = '🎬 Bite';
+            break;
+          default:
+            formattedLast = 'Message';
+        }
+      }
+
+      await roomRef.update({
+        'lastMessage': formattedLast,
+        'lastMessageTime': data['timestamp'],
+      });
+    }
+  }
+
+  /// Delete multiple messages for current user only
+  Future<void> deleteMessagesForMe({
+    required String roomId,
+    required List<String> messageIds,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    if (user == null || messageIds.isEmpty) return;
+
+    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+
+    for (var i = 0; i < messageIds.length; i += _chatBatchWriteLimit) {
+      final batch = FirebaseFirestore.instance.batch();
+      final chunk = messageIds.skip(i).take(_chatBatchWriteLimit);
+
+      for (final id in chunk) {
+        final docRef = roomRef.collection('messages').doc(id);
+        batch.update(docRef, {
+          'deletedForUserIds': FieldValue.arrayUnion([user.id]),
+        });
+      }
+      await batch.commit();
     }
   }
 
@@ -1755,6 +2697,18 @@ class ChatController {
           recipe.mainImageUrl ??
           (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null),
     );
+  }
+
+  Future<void> toggleSharingRestriction({
+    required String roomId,
+    required bool isSharingRestricted,
+  }) async {
+    await FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId)
+        .update({
+      'isSharingRestricted': isSharingRestricted,
+    });
   }
 }
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
+import 'package:slera/core/constants/app_constants.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 import 'package:slera/l10n/app_localizations.dart';
 
@@ -9,19 +11,40 @@ class SplashPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AppleLoadingIndicator(),
-            const SizedBox(height: AppSpacing.base),
-            Text(
-              t.loadingApp,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final splashBg = theme.scaffoldBackgroundColor;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: splashBg,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: splashBg,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: splashBg,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                AppConstants.logo,
+                width: 80,
+                height: 80,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              const AppleLoadingIndicator(),
+              const SizedBox(height: AppSpacing.base),
+              Text(
+                t.loadingApp,
+                style: theme.textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );

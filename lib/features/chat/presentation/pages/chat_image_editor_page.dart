@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../widgets/ephemeral_media_picker_sheet.dart';
 
 enum EditorTool { none, crop, rotate, draw, text, adjust }
@@ -85,6 +87,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   ui.Image? _decodedImage;
   final List<ui.Image> _imageHistory = [];
   bool _isLoading = true;
+  bool _isExporting = false;
 
   EditorTool _activeTool = EditorTool.none;
 
@@ -96,7 +99,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
   // Cropping
   CropAspectRatio _cropRatio = CropAspectRatio.free;
-  Rect _cropRect = const Rect.fromLTWH(0.05, 0.05, 0.9, 0.9);
+  Rect _cropRect = const Rect.fromLTWH(0.0, 0.0, 1.0, 1.0);
 
   // Drawing
   final List<List<DrawingPoint>> _drawingPaths = [];
@@ -180,7 +183,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
     setState(() {
       _imageHistory.add(_decodedImage!);
       _decodedImage = newImg;
-      _cropRect = const Rect.fromLTWH(0.05, 0.05, 0.9, 0.9);
+      _cropRect = const Rect.fromLTWH(0.0, 0.0, 1.0, 1.0);
       _activeTool = EditorTool.none;
     });
   }
@@ -216,7 +219,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
       _flipHorizontal = false;
       _flipVertical = false;
       _cropRatio = CropAspectRatio.free;
-      _cropRect = const Rect.fromLTWH(0.05, 0.05, 0.9, 0.9);
+      _cropRect = const Rect.fromLTWH(0.0, 0.0, 1.0, 1.0);
       _drawingPaths.clear();
       _redoDrawingPaths.clear();
       _textAnnotations.clear();
@@ -234,28 +237,27 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
   Future<void> _addTextAnnotation() async {
     final textController = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Text'),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Enter annotation text...',
-          ),
+    final text = await AdaptiveDialog.show<String>(
+      context,
+      title: 'Add Text',
+      contentWidget: TextField(
+        controller: textController,
+        autofocus: true,
+        decoration: const InputDecoration(
+          hintText: 'Enter annotation text...',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, textController.text.trim()),
-            child: const Text('Add'),
-          ),
-        ],
       ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () => Navigator.pop(context, textController.text.trim()),
+          child: const Text('Add'),
+        ),
+      ],
     );
 
     if (text != null && text.isNotEmpty && mounted) {
@@ -309,110 +311,147 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
     ];
   }
 
+  bool get _hasModifications {
+    final hasCrop = _cropRect.left > 0.001 ||
+        _cropRect.top > 0.001 ||
+        (_cropRect.width - 1.0).abs() > 0.001 ||
+        (_cropRect.height - 1.0).abs() > 0.001;
+    final hasRotation = _rotationQuarterTurns != 0 || _fineAngle.abs() > 0.001;
+    final hasFlip = _flipHorizontal || _flipVertical;
+    final hasDrawings = _drawingPaths.isNotEmpty;
+    final hasText = _textAnnotations.isNotEmpty;
+    final hasAdjustments = _exposure.abs() > 0.1 ||
+        _contrast.abs() > 0.1 ||
+        _saturation.abs() > 0.1 ||
+        _warmth.abs() > 0.1;
+
+    return hasCrop || hasRotation || hasFlip || hasDrawings || hasText || hasAdjustments;
+  }
+
   Future<void> _exportAndSave() async {
     if (_decodedImage == null) return;
 
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-
-    final imgW = _decodedImage!.width.toDouble();
-    final imgH = _decodedImage!.height.toDouble();
-
-    // Source rect after cropping
-    final srcRect = Rect.fromLTWH(
-      _cropRect.left * imgW,
-      _cropRect.top * imgH,
-      _cropRect.width * imgW,
-      _cropRect.height * imgH,
-    );
-
-    final dstRect = Rect.fromLTWH(0, 0, srcRect.width, srcRect.height);
-
-    canvas.save();
-
-    // Orientation transformations
-    canvas.translate(dstRect.width / 2, dstRect.height / 2);
-    canvas.rotate((_rotationQuarterTurns * math.pi / 2) + _fineAngle);
-    canvas.scale(
-      _flipHorizontal ? -1.0 : 1.0,
-      _flipVertical ? -1.0 : 1.0,
-    );
-    canvas.translate(-dstRect.width / 2, -dstRect.height / 2);
-
-    // Apply color filter matrix
-    final paint = Paint()
-      ..colorFilter = ColorFilter.matrix(_buildColorMatrix());
-
-    canvas.drawImageRect(_decodedImage!, srcRect, dstRect, paint);
-    canvas.restore();
-
-    // Draw user annotations
-    final scaleX = dstRect.width / (_previewKey.currentContext?.size?.width ?? dstRect.width);
-    final scaleY = dstRect.height / (_previewKey.currentContext?.size?.height ?? dstRect.height);
-
-    for (final path in _drawingPaths) {
-      if (path.isEmpty) continue;
-      final pathPaint = Paint()
-        ..color = path.first.color.withValues(
-          alpha: path.first.style == PenStyle.highlighter ? 0.35 : 1.0,
-        )
-        ..strokeWidth = path.first.strokeWidth * scaleX
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke;
-
-      final p = Path()..moveTo(path.first.offset.dx * scaleX, path.first.offset.dy * scaleY);
-      for (var i = 1; i < path.length; i++) {
-        p.lineTo(path[i].offset.dx * scaleX, path[i].offset.dy * scaleY);
+    // Instant Fast-Path: If user didn't make any edits, attach original file directly (0ms)!
+    if (!_hasModifications) {
+      if (mounted) {
+        Navigator.of(context).pop(
+          EditedImageResult(
+            filePath: widget.imageFile.path,
+            originalFilePath: widget.imageFile.path,
+            isViewOnce: _isViewOnce,
+            ephemeralSeconds: _ephemeralSeconds,
+          ),
+        );
       }
-      canvas.drawPath(p, pathPaint);
+      return;
     }
 
-    // Draw text stickers
-    for (final textItem in _textAnnotations) {
-      final textSpan = TextSpan(
-        text: textItem.text,
-        style: TextStyle(
-          color: textItem.color,
-          fontSize: textItem.fontSize * scaleX,
-          fontWeight: FontWeight.bold,
-          backgroundColor: textItem.backgroundColor,
-        ),
+    setState(() => _isExporting = true);
+
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+
+      final imgW = _decodedImage!.width.toDouble();
+      final imgH = _decodedImage!.height.toDouble();
+
+      // Source rect after cropping
+      final srcRect = Rect.fromLTWH(
+        _cropRect.left * imgW,
+        _cropRect.top * imgH,
+        _cropRect.width * imgW,
+        _cropRect.height * imgH,
       );
-      final textPainter = TextPainter(
-        text: textSpan,
-        textDirection: TextDirection.ltr,
-      )..layout();
 
-      textPainter.paint(
-        canvas,
-        Offset(textItem.position.dx * scaleX, textItem.position.dy * scaleY),
+      final dstRect = Rect.fromLTWH(0, 0, srcRect.width, srcRect.height);
+
+      canvas.save();
+
+      // Orientation transformations
+      canvas.translate(dstRect.width / 2, dstRect.height / 2);
+      canvas.rotate((_rotationQuarterTurns * math.pi / 2) + _fineAngle);
+      canvas.scale(
+        _flipHorizontal ? -1.0 : 1.0,
+        _flipVertical ? -1.0 : 1.0,
       );
-    }
+      canvas.translate(-dstRect.width / 2, -dstRect.height / 2);
 
-    final picture = recorder.endRecording();
-    final renderedImage = await picture.toImage(
-      srcRect.width.toInt().clamp(100, 3000),
-      srcRect.height.toInt().clamp(100, 3000),
-    );
+      // Apply color filter matrix
+      final paint = Paint()
+        ..colorFilter = ColorFilter.matrix(_buildColorMatrix());
 
-    final byteData = await renderedImage.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return;
+      canvas.drawImageRect(_decodedImage!, srcRect, dstRect, paint);
+      canvas.restore();
 
-    final tempDir = await getTemporaryDirectory();
-    final outPath = '${tempDir.path}/edited_${DateTime.now().millisecondsSinceEpoch}.png';
-    final outFile = File(outPath);
-    await outFile.writeAsBytes(byteData.buffer.asUint8List());
+      // Draw user annotations
+      final scaleX = dstRect.width / (_previewKey.currentContext?.size?.width ?? dstRect.width);
+      final scaleY = dstRect.height / (_previewKey.currentContext?.size?.height ?? dstRect.height);
 
-    if (mounted) {
-      Navigator.of(context).pop(
-        EditedImageResult(
-          filePath: outPath,
-          originalFilePath: widget.imageFile.path,
-          isViewOnce: _isViewOnce,
-          ephemeralSeconds: _ephemeralSeconds,
-        ),
-      );
+      for (final path in _drawingPaths) {
+        if (path.isEmpty) continue;
+        final pathPaint = Paint()
+          ..color = path.first.color.withValues(
+            alpha: path.first.style == PenStyle.highlighter ? 0.35 : 1.0,
+          )
+          ..strokeWidth = path.first.strokeWidth * scaleX
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke;
+
+        final p = Path()..moveTo(path.first.offset.dx * scaleX, path.first.offset.dy * scaleY);
+        for (var i = 1; i < path.length; i++) {
+          p.lineTo(path[i].offset.dx * scaleX, path[i].offset.dy * scaleY);
+        }
+        canvas.drawPath(p, pathPaint);
+      }
+
+      // Draw text stickers
+      for (final textItem in _textAnnotations) {
+        final textSpan = TextSpan(
+          text: textItem.text,
+          style: TextStyle(
+            color: textItem.color,
+            fontSize: textItem.fontSize * scaleX,
+            fontWeight: FontWeight.bold,
+            backgroundColor: textItem.backgroundColor,
+          ),
+        );
+        final textPainter = TextPainter(
+          text: textSpan,
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        textPainter.paint(
+          canvas,
+          Offset(textItem.position.dx * scaleX, textItem.position.dy * scaleY),
+        );
+      }
+
+      final picture = recorder.endRecording();
+      final targetWidth = srcRect.width.toInt().clamp(100, 2048);
+      final targetHeight = srcRect.height.toInt().clamp(100, 2048);
+      final renderedImage = await picture.toImage(targetWidth, targetHeight);
+
+      final byteData = await renderedImage.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final outPath = '${tempDir.path}/edited_${DateTime.now().millisecondsSinceEpoch}.png';
+      final outFile = File(outPath);
+      await outFile.writeAsBytes(byteData.buffer.asUint8List());
+
+      if (mounted) {
+        Navigator.of(context).pop(
+          EditedImageResult(
+            filePath: outPath,
+            originalFilePath: widget.imageFile.path,
+            isViewOnce: _isViewOnce,
+            ephemeralSeconds: _ephemeralSeconds,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 
@@ -430,14 +469,16 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // TOP BAR
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
-              child: Row(
-                children: [
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                // TOP BAR
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+                  child: Row(
+                    children: [
                   IconButton(
                     icon: const Icon(CupertinoIcons.xmark, color: Colors.white),
                     tooltip: 'Cancel',
@@ -508,116 +549,123 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     aspectRatio: _getAspectRatioValue(),
                     child: RepaintBoundary(
                       key: _previewKey,
-                      child: ClipRect(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            // Base Rotated & Flipped Image
-                            Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..rotateZ((_rotationQuarterTurns * math.pi / 2) + _fineAngle)
-                                ..multiply(
-                                  Matrix4.diagonal3Values(
-                                    _flipHorizontal ? -1.0 : 1.0,
-                                    _flipVertical ? -1.0 : 1.0,
-                                    1.0,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRect(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                // Base Rotated & Flipped Image
+                                Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.identity()
+                                    ..rotateZ((_rotationQuarterTurns * math.pi / 2) + _fineAngle)
+                                    ..multiply(
+                                      Matrix4.diagonal3Values(
+                                        _flipHorizontal ? -1.0 : 1.0,
+                                        _flipVertical ? -1.0 : 1.0,
+                                        1.0,
+                                      ),
+                                    ),
+                                  child: RawImage(
+                                    image: _decodedImage,
+                                    fit: BoxFit.contain,
                                   ),
                                 ),
-                              child: RawImage(
-                                image: _decodedImage,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
 
-                            // Interactive Drawing Layer
-                            GestureDetector(
-                              onPanStart: (details) {
-                                if (_activeTool == EditorTool.draw) {
-                                  setState(() {
-                                    _currentPath = [
-                                      DrawingPoint(
-                                        offset: details.localPosition,
-                                        color: _selectedColor,
-                                        strokeWidth: _strokeWidth,
-                                        style: _selectedPenStyle,
-                                      ),
-                                    ];
-                                    _drawingPaths.add(_currentPath);
-                                    _redoDrawingPaths.clear();
-                                  });
-                                }
-                              },
-                              onPanUpdate: (details) {
-                                if (_activeTool == EditorTool.draw) {
-                                  setState(() {
-                                    _currentPath.add(
-                                      DrawingPoint(
-                                        offset: details.localPosition,
-                                        color: _selectedColor,
-                                        strokeWidth: _strokeWidth,
-                                        style: _selectedPenStyle,
-                                      ),
-                                    );
-                                  });
-                                }
-                              },
-                              child: CustomPaint(
-                                painter: _DrawingPainter(paths: _drawingPaths),
-                                size: Size.infinite,
-                              ),
-                            ),
-
-                            // Text Annotations Layer
-                            ...List.generate(_textAnnotations.length, (index) {
-                              final item = _textAnnotations[index];
-                              return Positioned(
-                                left: item.position.dx,
-                                top: item.position.dy,
-                                child: GestureDetector(
+                                // Interactive Drawing Layer
+                                GestureDetector(
+                                  onPanStart: (details) {
+                                    if (_activeTool == EditorTool.draw) {
+                                      setState(() {
+                                        _currentPath = [
+                                          DrawingPoint(
+                                            offset: details.localPosition,
+                                            color: _selectedColor,
+                                            strokeWidth: _strokeWidth,
+                                            style: _selectedPenStyle,
+                                          ),
+                                        ];
+                                        _drawingPaths.add(_currentPath);
+                                        _redoDrawingPaths.clear();
+                                      });
+                                    }
+                                  },
                                   onPanUpdate: (details) {
-                                    setState(() {
-                                      item.position += details.delta;
-                                    });
+                                    if (_activeTool == EditorTool.draw) {
+                                      setState(() {
+                                        _currentPath.add(
+                                          DrawingPoint(
+                                            offset: details.localPosition,
+                                            color: _selectedColor,
+                                            strokeWidth: _strokeWidth,
+                                            style: _selectedPenStyle,
+                                          ),
+                                        );
+                                      });
+                                    }
                                   },
-                                  onTap: () {
-                                    setState(() => _selectedTextIndex = index);
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: item.backgroundColor,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: _selectedTextIndex == index
-                                            ? AppColors.primary
-                                            : Colors.transparent,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      item.text,
-                                      style: TextStyle(
-                                        color: item.color,
-                                        fontSize: item.fontSize,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                                  child: CustomPaint(
+                                    painter: _DrawingPainter(paths: _drawingPaths),
+                                    size: Size.infinite,
                                   ),
                                 ),
-                              );
-                            }),
 
-                            // Interactive Crop Overlay Layer
-                            if (_activeTool == EditorTool.crop)
-                              _InteractiveCropOverlay(
-                                cropRect: _cropRect,
-                                onCropChanged: (newRect) {
-                                  setState(() => _cropRect = newRect);
-                                },
-                              ),
-                          ],
-                        ),
+                                // Text Annotations Layer
+                                ...List.generate(_textAnnotations.length, (index) {
+                                  final item = _textAnnotations[index];
+                                  return Positioned(
+                                    left: item.position.dx,
+                                    top: item.position.dy,
+                                    child: GestureDetector(
+                                      onPanUpdate: (details) {
+                                        setState(() {
+                                          item.position += details.delta;
+                                        });
+                                      },
+                                      onTap: () {
+                                        setState(() => _selectedTextIndex = index);
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: item.backgroundColor,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: _selectedTextIndex == index
+                                                ? AppColors.primary
+                                                : Colors.transparent,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          item.text,
+                                          style: TextStyle(
+                                            color: item.color,
+                                            fontSize: item.fontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+
+                          // Interactive Crop Overlay Layer (rendered outside ClipRect so corner brackets are not clipped)
+                          if (_activeTool == EditorTool.crop)
+                            _InteractiveCropOverlay(
+                              cropRect: _cropRect,
+                              cropRatio: _cropRatio,
+                              onCropChanged: (newRect) {
+                                setState(() => _cropRect = newRect);
+                              },
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -674,8 +722,17 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
           ],
         ),
       ),
-    );
-  }
+      if (_isExporting)
+        Container(
+          color: Colors.black54,
+          child: const Center(
+            child: AppleLoadingIndicator(size: 32, color: Colors.white),
+          ),
+        ),
+    ],
+  ),
+);
+}
 
   void _setCropRatio(CropAspectRatio ratio) {
     setState(() {
@@ -1082,14 +1139,40 @@ class _DrawingPainter extends CustomPainter {
   bool shouldRepaint(covariant _DrawingPainter oldDelegate) => true;
 }
 
-class _InteractiveCropOverlay extends StatelessWidget {
+class _InteractiveCropOverlay extends StatefulWidget {
   const _InteractiveCropOverlay({
     required this.cropRect,
+    required this.cropRatio,
     required this.onCropChanged,
   });
 
   final Rect cropRect;
+  final CropAspectRatio cropRatio;
   final ValueChanged<Rect> onCropChanged;
+
+  @override
+  State<_InteractiveCropOverlay> createState() => _InteractiveCropOverlayState();
+}
+
+class _InteractiveCropOverlayState extends State<_InteractiveCropOverlay> {
+  Offset? _dragStartGlobal;
+  Rect? _initialCropRect;
+  Offset? _scaleStartFocal;
+
+  double? _getTargetAspectRatio() {
+    switch (widget.cropRatio) {
+      case CropAspectRatio.square:
+        return 1.0;
+      case CropAspectRatio.fourThree:
+        return 4.0 / 3.0;
+      case CropAspectRatio.sixteenNine:
+        return 16.0 / 9.0;
+      case CropAspectRatio.nineSixteen:
+        return 9.0 / 16.0;
+      case CropAspectRatio.free:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1098,16 +1181,20 @@ class _InteractiveCropOverlay extends StatelessWidget {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
 
-        final leftPx = cropRect.left * w;
-        final topPx = cropRect.top * h;
-        final widthPx = cropRect.width * w;
-        final heightPx = cropRect.height * h;
+        final leftPx = widget.cropRect.left * w;
+        final topPx = widget.cropRect.top * h;
+        final widthPx = widget.cropRect.width * w;
+        final heightPx = widget.cropRect.height * h;
         final rightPx = leftPx + widthPx;
         final bottomPx = topPx + heightPx;
 
-        const handleHitSize = 40.0;
-        const cornerSize = 22.0;
+        const handleHitSize = 44.0;
+        const cornerSize = 24.0;
         const cornerStroke = 3.5;
+
+        final targetAspect = _getTargetAspectRatio();
+        // In normalized [0..1] coordinates, normRatio = targetAspect * (h / w)
+        final double? normRatio = targetAspect != null ? targetAspect * (h / w) : null;
 
         return Stack(
           fit: StackFit.expand,
@@ -1120,35 +1207,66 @@ class _InteractiveCropOverlay extends StatelessWidget {
               size: Size(w, h),
             ),
 
-            // Center Drag Box (Pan the entire crop window)
+            // Center Drag & Pinch-to-Zoom Box (Pan 1:1 and pinch to zoom in/out)
             Positioned(
-              left: leftPx + 16,
-              top: topPx + 16,
-              width: (widthPx - 32).clamp(10.0, w),
-              height: (heightPx - 32).clamp(10.0, h),
+              left: leftPx,
+              top: topPx,
+              width: widthPx.clamp(10.0, w),
+              height: heightPx.clamp(10.0, h),
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onPanUpdate: (details) {
-                  final dx = details.delta.dx / w;
-                  final dy = details.delta.dy / h;
-                  var newLeft = cropRect.left + dx;
-                  var newTop = cropRect.top + dy;
-                  if (newLeft < 0) newLeft = 0;
-                  if (newTop < 0) newTop = 0;
-                  if (newLeft + cropRect.width > 1.0) {
-                    newLeft = 1.0 - cropRect.width;
+                onScaleStart: (details) {
+                  _scaleStartFocal = details.localFocalPoint;
+                  _initialCropRect = widget.cropRect;
+                },
+                onScaleUpdate: (details) {
+                  if (_initialCropRect == null || _scaleStartFocal == null) return;
+                  if (details.pointerCount > 1 || details.scale != 1.0) {
+                    // Two-finger pinch gesture to zoom in and out
+                    final scale = details.scale;
+                    var newWidth = (_initialCropRect!.width * scale).clamp(0.15, 1.0);
+                    var newHeight = (_initialCropRect!.height * scale).clamp(0.15, 1.0);
+
+                    if (normRatio != null) {
+                      if (newWidth / normRatio > 1.0) {
+                        newWidth = normRatio;
+                      }
+                      newHeight = newWidth / normRatio;
+                    }
+
+                    final cx = _initialCropRect!.center.dx;
+                    final cy = _initialCropRect!.center.dy;
+                    final newLeft = (cx - newWidth / 2).clamp(0.0, 1.0 - newWidth);
+                    final newTop = (cy - newHeight / 2).clamp(0.0, 1.0 - newHeight);
+
+                    widget.onCropChanged(
+                      Rect.fromLTWH(newLeft, newTop, newWidth, newHeight),
+                    );
+                  } else {
+                    // Single-finger pan
+                    final totalDx = (details.localFocalPoint.dx - _scaleStartFocal!.dx) / w;
+                    final totalDy = (details.localFocalPoint.dy - _scaleStartFocal!.dy) / h;
+                    final newLeft = (_initialCropRect!.left + totalDx).clamp(
+                      0.0,
+                      1.0 - _initialCropRect!.width,
+                    );
+                    final newTop = (_initialCropRect!.top + totalDy).clamp(
+                      0.0,
+                      1.0 - _initialCropRect!.height,
+                    );
+                    widget.onCropChanged(
+                      Rect.fromLTWH(
+                        newLeft,
+                        newTop,
+                        _initialCropRect!.width,
+                        _initialCropRect!.height,
+                      ),
+                    );
                   }
-                  if (newTop + cropRect.height > 1.0) {
-                    newTop = 1.0 - cropRect.height;
-                  }
-                  onCropChanged(
-                    Rect.fromLTWH(
-                      newLeft,
-                      newTop,
-                      cropRect.width,
-                      cropRect.height,
-                    ),
-                  );
+                },
+                onScaleEnd: (_) {
+                  _scaleStartFocal = null;
+                  _initialCropRect = null;
                 },
               ),
             ),
@@ -1161,25 +1279,48 @@ class _InteractiveCropOverlay extends StatelessWidget {
               height: handleHitSize,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                onPanStart: (details) {
+                  _dragStartGlobal = details.globalPosition;
+                  _initialCropRect = widget.cropRect;
+                },
                 onPanUpdate: (details) {
-                  final dx = details.delta.dx / w;
-                  final dy = details.delta.dy / h;
-                  final newLeft = (cropRect.left + dx).clamp(
-                    0.0,
-                    cropRect.right - 0.15,
-                  );
-                  final newTop = (cropRect.top + dy).clamp(
-                    0.0,
-                    cropRect.bottom - 0.15,
-                  );
-                  onCropChanged(
-                    Rect.fromLTRB(
-                      newLeft,
-                      newTop,
-                      cropRect.right,
-                      cropRect.bottom,
-                    ),
-                  );
+                  if (_dragStartGlobal == null || _initialCropRect == null) return;
+                  final totalDx = (details.globalPosition.dx - _dragStartGlobal!.dx) / w;
+                  final totalDy = (details.globalPosition.dy - _dragStartGlobal!.dy) / h;
+                  final anchorRight = _initialCropRect!.right;
+                  final anchorBottom = _initialCropRect!.bottom;
+
+                  if (normRatio != null) {
+                    final deltaWidth = (-totalDx + (-totalDy * normRatio)) / 2.0;
+                    var newWidth = _initialCropRect!.width + deltaWidth;
+                    final maxAllowedWidth = math.min(anchorRight, anchorBottom * normRatio);
+                    newWidth = newWidth.clamp(
+                      math.min(0.15, maxAllowedWidth),
+                      maxAllowedWidth,
+                    );
+                    final newHeight = newWidth / normRatio;
+                    final newLeft = anchorRight - newWidth;
+                    final newTop = anchorBottom - newHeight;
+                    widget.onCropChanged(Rect.fromLTRB(newLeft, newTop, anchorRight, anchorBottom));
+                  } else {
+                    final newLeft = (_initialCropRect!.left + totalDx).clamp(
+                      0.0,
+                      anchorRight - 0.15,
+                    );
+                    final newTop = (_initialCropRect!.top + totalDy).clamp(
+                      0.0,
+                      anchorBottom - 0.15,
+                    );
+                    widget.onCropChanged(Rect.fromLTRB(newLeft, newTop, anchorRight, anchorBottom));
+                  }
+                },
+                onPanEnd: (_) {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
+                },
+                onPanCancel: () {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
                 },
                 child: Center(
                   child: Container(
@@ -1210,25 +1351,48 @@ class _InteractiveCropOverlay extends StatelessWidget {
               height: handleHitSize,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                onPanStart: (details) {
+                  _dragStartGlobal = details.globalPosition;
+                  _initialCropRect = widget.cropRect;
+                },
                 onPanUpdate: (details) {
-                  final dx = details.delta.dx / w;
-                  final dy = details.delta.dy / h;
-                  final newRight = (cropRect.right + dx).clamp(
-                    cropRect.left + 0.15,
-                    1.0,
-                  );
-                  final newTop = (cropRect.top + dy).clamp(
-                    0.0,
-                    cropRect.bottom - 0.15,
-                  );
-                  onCropChanged(
-                    Rect.fromLTRB(
-                      cropRect.left,
-                      newTop,
-                      newRight,
-                      cropRect.bottom,
-                    ),
-                  );
+                  if (_dragStartGlobal == null || _initialCropRect == null) return;
+                  final totalDx = (details.globalPosition.dx - _dragStartGlobal!.dx) / w;
+                  final totalDy = (details.globalPosition.dy - _dragStartGlobal!.dy) / h;
+                  final anchorLeft = _initialCropRect!.left;
+                  final anchorBottom = _initialCropRect!.bottom;
+
+                  if (normRatio != null) {
+                    final deltaWidth = (totalDx + (-totalDy * normRatio)) / 2.0;
+                    var newWidth = _initialCropRect!.width + deltaWidth;
+                    final maxAllowedWidth = math.min(1.0 - anchorLeft, anchorBottom * normRatio);
+                    newWidth = newWidth.clamp(
+                      math.min(0.15, maxAllowedWidth),
+                      maxAllowedWidth,
+                    );
+                    final newHeight = newWidth / normRatio;
+                    final newRight = anchorLeft + newWidth;
+                    final newTop = anchorBottom - newHeight;
+                    widget.onCropChanged(Rect.fromLTRB(anchorLeft, newTop, newRight, anchorBottom));
+                  } else {
+                    final newRight = (_initialCropRect!.right + totalDx).clamp(
+                      anchorLeft + 0.15,
+                      1.0,
+                    );
+                    final newTop = (_initialCropRect!.top + totalDy).clamp(
+                      0.0,
+                      anchorBottom - 0.15,
+                    );
+                    widget.onCropChanged(Rect.fromLTRB(anchorLeft, newTop, newRight, anchorBottom));
+                  }
+                },
+                onPanEnd: (_) {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
+                },
+                onPanCancel: () {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
                 },
                 child: Center(
                   child: Container(
@@ -1259,25 +1423,48 @@ class _InteractiveCropOverlay extends StatelessWidget {
               height: handleHitSize,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                onPanStart: (details) {
+                  _dragStartGlobal = details.globalPosition;
+                  _initialCropRect = widget.cropRect;
+                },
                 onPanUpdate: (details) {
-                  final dx = details.delta.dx / w;
-                  final dy = details.delta.dy / h;
-                  final newLeft = (cropRect.left + dx).clamp(
-                    0.0,
-                    cropRect.right - 0.15,
-                  );
-                  final newBottom = (cropRect.bottom + dy).clamp(
-                    cropRect.top + 0.15,
-                    1.0,
-                  );
-                  onCropChanged(
-                    Rect.fromLTRB(
-                      newLeft,
-                      cropRect.top,
-                      cropRect.right,
-                      newBottom,
-                    ),
-                  );
+                  if (_dragStartGlobal == null || _initialCropRect == null) return;
+                  final totalDx = (details.globalPosition.dx - _dragStartGlobal!.dx) / w;
+                  final totalDy = (details.globalPosition.dy - _dragStartGlobal!.dy) / h;
+                  final anchorRight = _initialCropRect!.right;
+                  final anchorTop = _initialCropRect!.top;
+
+                  if (normRatio != null) {
+                    final deltaWidth = (-totalDx + (totalDy * normRatio)) / 2.0;
+                    var newWidth = _initialCropRect!.width + deltaWidth;
+                    final maxAllowedWidth = math.min(anchorRight, (1.0 - anchorTop) * normRatio);
+                    newWidth = newWidth.clamp(
+                      math.min(0.15, maxAllowedWidth),
+                      maxAllowedWidth,
+                    );
+                    final newHeight = newWidth / normRatio;
+                    final newLeft = anchorRight - newWidth;
+                    final newBottom = anchorTop + newHeight;
+                    widget.onCropChanged(Rect.fromLTRB(newLeft, anchorTop, anchorRight, newBottom));
+                  } else {
+                    final newLeft = (_initialCropRect!.left + totalDx).clamp(
+                      0.0,
+                      anchorRight - 0.15,
+                    );
+                    final newBottom = (_initialCropRect!.bottom + totalDy).clamp(
+                      anchorTop + 0.15,
+                      1.0,
+                    );
+                    widget.onCropChanged(Rect.fromLTRB(newLeft, anchorTop, anchorRight, newBottom));
+                  }
+                },
+                onPanEnd: (_) {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
+                },
+                onPanCancel: () {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
                 },
                 child: Center(
                   child: Container(
@@ -1308,25 +1495,48 @@ class _InteractiveCropOverlay extends StatelessWidget {
               height: handleHitSize,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                onPanStart: (details) {
+                  _dragStartGlobal = details.globalPosition;
+                  _initialCropRect = widget.cropRect;
+                },
                 onPanUpdate: (details) {
-                  final dx = details.delta.dx / w;
-                  final dy = details.delta.dy / h;
-                  final newRight = (cropRect.right + dx).clamp(
-                    cropRect.left + 0.15,
-                    1.0,
-                  );
-                  final newBottom = (cropRect.bottom + dy).clamp(
-                    cropRect.top + 0.15,
-                    1.0,
-                  );
-                  onCropChanged(
-                    Rect.fromLTRB(
-                      cropRect.left,
-                      cropRect.top,
-                      newRight,
-                      newBottom,
-                    ),
-                  );
+                  if (_dragStartGlobal == null || _initialCropRect == null) return;
+                  final totalDx = (details.globalPosition.dx - _dragStartGlobal!.dx) / w;
+                  final totalDy = (details.globalPosition.dy - _dragStartGlobal!.dy) / h;
+                  final anchorLeft = _initialCropRect!.left;
+                  final anchorTop = _initialCropRect!.top;
+
+                  if (normRatio != null) {
+                    final deltaWidth = (totalDx + (totalDy * normRatio)) / 2.0;
+                    var newWidth = _initialCropRect!.width + deltaWidth;
+                    final maxAllowedWidth = math.min(1.0 - anchorLeft, (1.0 - anchorTop) * normRatio);
+                    newWidth = newWidth.clamp(
+                      math.min(0.15, maxAllowedWidth),
+                      maxAllowedWidth,
+                    );
+                    final newHeight = newWidth / normRatio;
+                    final newRight = anchorLeft + newWidth;
+                    final newBottom = anchorTop + newHeight;
+                    widget.onCropChanged(Rect.fromLTRB(anchorLeft, anchorTop, newRight, newBottom));
+                  } else {
+                    final newRight = (_initialCropRect!.right + totalDx).clamp(
+                      anchorLeft + 0.15,
+                      1.0,
+                    );
+                    final newBottom = (_initialCropRect!.bottom + totalDy).clamp(
+                      anchorTop + 0.15,
+                      1.0,
+                    );
+                    widget.onCropChanged(Rect.fromLTRB(anchorLeft, anchorTop, newRight, newBottom));
+                  }
+                },
+                onPanEnd: (_) {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
+                },
+                onPanCancel: () {
+                  _dragStartGlobal = null;
+                  _initialCropRect = null;
                 },
                 child: Center(
                   child: Container(

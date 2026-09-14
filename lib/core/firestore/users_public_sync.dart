@@ -50,6 +50,10 @@ class UsersPublicSync {
         }
       }
 
+      if (private['allowChatFrom'] != null) {
+        data['allowChatFrom'] = private['allowChatFrom'].toString();
+      }
+
       await FirebaseFirestore.instance
           .collection(collection)
           .doc(uid)
@@ -68,6 +72,7 @@ class UsersPublicSync {
     String? location,
     String? website,
     Map<String, dynamic>? socialLinks,
+    String? allowChatFrom,
   }) async {
     if (uid.isEmpty) return;
     try {
@@ -82,6 +87,7 @@ class UsersPublicSync {
       if (bio != null) data['bio'] = bio;
       if (location != null) data['location'] = location;
       if (website != null) data['website'] = website;
+      if (allowChatFrom != null) data['allowChatFrom'] = allowChatFrom;
       if (socialLinks != null && socialLinks.isNotEmpty) {
         data['socialLinks'] = Map<String, dynamic>.from(socialLinks);
       }

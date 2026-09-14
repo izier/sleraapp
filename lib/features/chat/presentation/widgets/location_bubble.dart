@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../domain/entities/chat_message.dart';
 
 class LocationBubble extends StatelessWidget {
@@ -48,10 +49,10 @@ class LocationBubble extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: isDark ? Colors.white12 : Colors.black12,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
         boxShadow: [
           BoxShadow(
@@ -69,7 +70,7 @@ class LocationBubble extends StatelessWidget {
           GestureDetector(
             onTap: _openMap,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: AppRadius.sheetRadius,
               child: SizedBox(
                 height: 120,
                 width: double.infinity,
@@ -157,7 +158,7 @@ class LocationBubble extends StatelessWidget {
                     icon: const Icon(CupertinoIcons.map, size: 16),
                     label: const Text('Open in Maps'),
                     style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
                     onPressed: _openMap,

@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/inputs/amount_adjuster.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/cooking_voice_help_service.dart';
@@ -750,34 +751,21 @@ class _CookingPageState extends ConsumerState<CookingPage>
     }
   }
 
-  void _showCancelDialog(BuildContext context, WidgetRef ref) {
+  Future<void> _showCancelDialog(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    showDialog(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.cancelCooking),
-        content: Text(t.cancelCookingProgressLost),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.back),
-          ),
-          TextButton(
-            onPressed: () {
-              ref
-                  .read(cookingProvider.notifier)
-                  .cancelCooking(widget.recipe.id);
-              Navigator.pop(context);
-              context.pop();
-            },
-            child: Text(
-              t.confirm,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+      title: t.cancelCooking,
+      message: t.cancelCookingProgressLost,
+      confirmText: t.confirm,
+      cancelText: t.back,
+      isDestructive: true,
     );
+
+    if (confirmed == true && context.mounted) {
+      ref.read(cookingProvider.notifier).cancelCooking(widget.recipe.id);
+      context.pop();
+    }
   }
 
   @override
@@ -1507,7 +1495,7 @@ class _CookingIngredientsList extends ConsumerWidget {
 
 String _voiceGuideLanguageCode(AppSettingsState settings) {
   final code = settings.voiceLanguageCode;
-  if (code == 'en' || code == 'id') return code;
+  if (code.isNotEmpty && code != 'app') return code;
   return settings.locale.languageCode;
 }
 
@@ -1655,9 +1643,9 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return AlertDialog(
-      title: Text(t.leftoversSaveTitle),
-      content: Column(
+    return AdaptiveDialog(
+      title: t.leftoversSaveTitle,
+      contentWidget: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1689,15 +1677,16 @@ class _LeftoverServingsDialogState extends State<_LeftoverServingsDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(0),
           child: Text(t.leftoversNone),
         ),
-        TextButton(
+        AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(null),
           child: Text(t.cancel),
         ),
-        FilledButton(
+        AdaptiveDialogAction(
+          isDefault: true,
           onPressed: () => Navigator.of(context).pop(_servings),
           child: Text(t.save),
         ),

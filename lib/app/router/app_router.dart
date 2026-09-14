@@ -33,7 +33,9 @@ import 'package:slera/features/chat/presentation/pages/chat_page.dart';
 import 'package:slera/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:slera/features/chat/presentation/pages/chat_detail_page.dart';
+import 'package:slera/features/chat/presentation/pages/group_info_page.dart';
 import 'package:slera/features/chat/presentation/pages/call_screen_page.dart';
+import 'package:slera/features/chat/presentation/widgets/forward_chat_picker_sheet.dart';
 import 'package:slera/features/cooking/presentation/providers/cooking_provider.dart';
 import 'package:slera/features/personalization/presentation/pages/onboarding_flow_page.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
@@ -452,6 +454,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 extra['otherParticipantName']?.toString() ?? '',
             otherParticipantId: extra['otherParticipantId']?.toString(),
             targetMessageId: extra['targetMessageId']?.toString(),
+            initialForwardingPayload:
+                extra['forwardingPayload'] as ForwardingPayload?,
           );
         },
       ),
@@ -469,6 +473,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: RouteNames.groupInfo,
+        builder: (context, state) {
+          final extra = mapRouteExtra(state.extra);
+          final roomId = extra['roomId']?.toString() ?? '';
+          final groupName = extra['groupName']?.toString() ?? 'Group';
+          return GroupInfoPage(
+            roomId: roomId,
+            groupName: groupName,
+          );
+        },
+      ),
+      GoRoute(
         path: RouteNames.callScreen,
         builder: (context, state) {
           final extra = mapRouteExtra(state.extra);
@@ -479,6 +495,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             receiverName: extra['receiverName']?.toString() ?? 'Unknown',
             receiverAvatarUrl: extra['receiverAvatarUrl']?.toString(),
             isVideo: extra['isVideo'] == true,
+            isGroupCall: extra['isGroupCall'] == true,
           );
         },
       ),

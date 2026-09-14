@@ -7,23 +7,27 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/chat_provider.dart';
 
 class CreateChecklistSheet extends ConsumerStatefulWidget {
   const CreateChecklistSheet({
     super.key,
     required this.roomId,
+    this.embedded = false,
   });
 
   final String roomId;
+  final bool embedded;
 
   static Future<void> show(BuildContext context, {required String roomId}) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+      scrollable: false,
+      maxHeightFactor: 0.88,
       showDragHandle: false,
-      builder: (_) => CreateChecklistSheet(roomId: roomId),
+      contentPadding: EdgeInsets.zero,
+      child: CreateChecklistSheet(roomId: roomId),
     );
   }
 
@@ -86,17 +90,10 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
     final t = AppLocalizations.of(context)!;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Container(
-      height: MediaQuery.sizeOf(context).height * 0.85,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadius.lg),
-        ),
-      ),
-      child: Column(
-        children: [
-          // Header Bar
+    final content = Column(
+      children: [
+        // Header Bar (only if not embedded)
+        if (!widget.embedded) ...[
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -121,6 +118,7 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
             ),
           ),
           const Divider(height: 1),
+        ],
 
           // Scrollable Form Content
           Expanded(
@@ -142,8 +140,8 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                       color: AppColors.primary,
                       size: 20,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: const OutlineInputBorder(
+                      borderRadius: AppRadius.inputRadius,
                     ),
                     filled: true,
                     fillColor: theme.colorScheme.surfaceContainerHighest
@@ -240,8 +238,8 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.buttonRadius,
                     ),
                   ),
                   onPressed: _addItem,
@@ -256,8 +254,8 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.buttonRadius,
                     ),
                   ),
                   onPressed: _submit,
@@ -274,7 +272,15 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.85,
+      child: content,
     );
   }
 }

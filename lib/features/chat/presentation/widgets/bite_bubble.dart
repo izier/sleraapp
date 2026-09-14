@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -38,10 +40,10 @@ class BiteBubble extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(maxWidth: 260),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+          borderRadius: AppRadius.cardRadius,
           border: Border.all(
-            color: Colors.redAccent.withValues(alpha: 0.3),
+            color: theme.colorScheme.primary.withValues(alpha: 0.3),
             width: 1.5,
           ),
           boxShadow: [
@@ -61,7 +63,7 @@ class BiteBubble extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                   child: thumbnailUrl != null && thumbnailUrl.isNotEmpty
                       ? CachedNetworkImage(
                           imageUrl: thumbnailUrl,
@@ -75,7 +77,7 @@ class BiteBubble extends StatelessWidget {
                           ),
                           errorWidget: (context, url, error) => Container(
                             height: 150,
-                            color: const Color(0xFF1E1E2C),
+                            color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
                             child: const Center(
                               child: Icon(CupertinoIcons.play_rectangle, size: 40, color: Colors.white54),
                             ),
@@ -83,7 +85,7 @@ class BiteBubble extends StatelessWidget {
                         )
                       : Container(
                           height: 150,
-                          color: const Color(0xFF1E1E2C),
+                          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
                           child: const Center(
                             child: Icon(CupertinoIcons.play_rectangle, size: 40, color: Colors.white54),
                           ),

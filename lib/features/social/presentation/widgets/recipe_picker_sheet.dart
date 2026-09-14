@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 
@@ -19,12 +20,12 @@ class RecipePickerSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     String? selectedRecipeId,
   }) {
-    return showModalBottomSheet<Recipe?>(
+    return AppBottomSheet.show<Recipe?>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) =>
-          RecipePickerSheet(selectedRecipeId: selectedRecipeId),
+      title: 'Select Recipe',
+      scrollable: false,
+      maxHeightFactor: 0.8,
+      child: RecipePickerSheet(selectedRecipeId: selectedRecipeId),
     );
   }
 
@@ -49,55 +50,13 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
     final isDark = theme.brightness == Brightness.dark;
     final recipesAsync = ref.watch(allSearchableRecipesProvider);
 
-    return Container(
-      height: MediaQuery.sizeOf(context).height * 0.75,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: AppRadius.sheetRadius,
-      ),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.7,
       child: Column(
         children: [
-          // Drag handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Select Recipe',
-                  style: AppTypography.title3Emphasized.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.xmark_circle_fill),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-
           // Search Bar
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding,
-              vertical: AppSpacing.sm,
-            ),
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: AppSearchBar(
               controller: _searchController,
               hintText: t.searchForRecipe,

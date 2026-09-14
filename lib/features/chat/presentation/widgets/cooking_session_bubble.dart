@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 
@@ -25,8 +27,8 @@ class CookingSessionBubble extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: theme.colorScheme.primary.withValues(alpha: 0.3),
           width: 1.5,
@@ -46,7 +48,7 @@ class CookingSessionBubble extends StatelessWidget {
           // Banner Image or Header
           if (message.cookingRecipeImageUrl != null)
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
               child: Image.network(
                 message.cookingRecipeImageUrl!,
                 height: 120,

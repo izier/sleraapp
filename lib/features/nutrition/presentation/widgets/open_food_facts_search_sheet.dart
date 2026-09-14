@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/nutrition_providers.dart';
 import 'nutriscore_badge.dart';
 import 'scanned_product_modal.dart';
@@ -19,11 +20,11 @@ class OpenFoodFactsSearchSheet extends ConsumerStatefulWidget {
   const OpenFoodFactsSearchSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const OpenFoodFactsSearchSheet(),
+      scrollable: false,
+      maxHeightFactor: 0.88,
+      child: const OpenFoodFactsSearchSheet(),
     );
   }
 
@@ -58,7 +59,7 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
             final service = ref.read(nutritionOpenFoodFactsServiceProvider);
             final product = await service.lookupBarcode(barcode);
             if (product != null && mounted) {
-              ScannedProductModal.show(this.context, product);
+              await ScannedProductModal.show(this.context, product);
             }
           },
         ),
@@ -73,32 +74,10 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
     final searchResultsAsync = ref.watch(openFoodFactsSearchResultsProvider);
     final query = ref.watch(openFoodFactsSearchQueryProvider);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.md,
-      ),
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
       child: Column(
         children: [
-          // Drag handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
           // Search Bar + Barcode Scanner Shortcut
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

@@ -15,6 +15,7 @@ import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/open_food_facts_product.dart';
 import 'nutriscore_badge.dart';
 import 'product_nutrition_sheet.dart';
@@ -25,11 +26,10 @@ class ScannedProductModal extends ConsumerWidget {
   final OpenFoodFactsProduct product;
 
   static Future<void> show(BuildContext context, OpenFoodFactsProduct product) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ScannedProductModal(product: product),
+      scrollable: true,
+      child: ScannedProductModal(product: product),
     );
   }
 
@@ -109,36 +109,11 @@ class ScannedProductModal extends ConsumerWidget {
     final matchedAllergens = product.findMatchedAllergens(userProhibitions);
     final hasAllergenWarning = matchedAllergens.isNotEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Allergen Warning Alert Banner
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Allergen Warning Alert Banner
                 if (hasAllergenWarning) ...[
                   Container(
                     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -281,10 +256,6 @@ class ScannedProductModal extends ConsumerWidget {
                   ),
                 ],
               ],
-            ),
-          ),
-        ],
-      ),
-    );
+            );
   }
 }

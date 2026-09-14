@@ -112,8 +112,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onPanUpdate: (details) {
-          final sensitivity = isAlarmActive ? 1.8 : 1.5;
-          final next = clampedOffset + (details.delta * sensitivity);
+          final next = clampedOffset + details.delta;
 
           setState(() {
             _offset = Offset(

@@ -17,6 +17,7 @@ class UserAvatar extends StatelessWidget {
     this.borderWidth = 0,
     this.borderColor,
     this.onTap,
+    this.isGroup = false,
   });
 
   final String? url;
@@ -24,6 +25,7 @@ class UserAvatar extends StatelessWidget {
   final double borderWidth;
   final Color? borderColor;
   final VoidCallback? onTap;
+  final bool isGroup;
 
   bool get _isLocal =>
       url != null && !url!.startsWith('http') && !url!.startsWith('blob:');
@@ -34,11 +36,11 @@ class UserAvatar extends StatelessWidget {
 
     Widget placeholder = CircleAvatar(
       radius: radius,
-      backgroundColor: theme.colorScheme.primaryContainer,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
       child: Icon(
-        CupertinoIcons.person_fill,
+        isGroup ? CupertinoIcons.group_solid : CupertinoIcons.person_fill,
         size: radius * 1.1,
-        color: theme.colorScheme.onPrimaryContainer,
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
 

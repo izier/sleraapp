@@ -12,6 +12,9 @@ class AppRadius {
   static const double lg = 18.0;
   static const double xl = 24.0;
   static const double xxl = 32.0;
+  static const double chip = 8.0;
+  static const double button = 10.0;
+  static const double card = 12.0;
   static const double full = 999.0; // pill/circle
 
   static const BorderRadius cardRadius = BorderRadius.all(Radius.circular(12));

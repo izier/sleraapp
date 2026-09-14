@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/open_food_facts_product.dart';
 import 'nutriscore_badge.dart';
 import 'nutrition_facts_card.dart';
@@ -16,11 +17,11 @@ class ProductNutritionSheet extends StatelessWidget {
   final OpenFoodFactsProduct product;
 
   static Future<void> show(BuildContext context, OpenFoodFactsProduct product) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ProductNutritionSheet(product: product),
+      scrollable: false,
+      maxHeightFactor: 0.88,
+      child: ProductNutritionSheet(product: product),
     );
   }
 
@@ -29,35 +30,10 @@ class ProductNutritionSheet extends StatelessWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.md,
-      ),
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
-      child: Column(
-        children: [
-          // Header with Drag Handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               children: [
                 // Product Header Row
                 Row(
@@ -215,9 +191,6 @@ class ProductNutritionSheet extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
+          );
   }
 }

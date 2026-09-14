@@ -11,6 +11,7 @@ class UserProfile {
     this.website,
     this.socialLinks = const {},
     this.subscriptionTier = SubscriptionTier.free,
+    this.allowChatFrom = 'anyone',
   });
 
   factory UserProfile.fromMap(String id, Map<String, dynamic> map) {
@@ -32,6 +33,9 @@ class UserProfile {
       subscriptionTier: SubscriptionTier.fromId(
         map['subscriptionTier']?.toString() ?? map['tier']?.toString(),
       ),
+      allowChatFrom: map['allowChatFrom']?.toString() == 'followed'
+          ? 'followed'
+          : 'anyone',
     );
   }
   final String id;
@@ -43,4 +47,30 @@ class UserProfile {
   final String? website;
   final Map<String, String> socialLinks;
   final SubscriptionTier subscriptionTier;
+  final String allowChatFrom;
+
+  UserProfile copyWith({
+    String? username,
+    String? displayName,
+    String? avatarUrl,
+    String? bio,
+    String? location,
+    String? website,
+    Map<String, String>? socialLinks,
+    SubscriptionTier? subscriptionTier,
+    String? allowChatFrom,
+  }) {
+    return UserProfile(
+      id: id,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      bio: bio ?? this.bio,
+      location: location ?? this.location,
+      website: website ?? this.website,
+      socialLinks: socialLinks ?? this.socialLinks,
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      allowChatFrom: allowChatFrom ?? this.allowChatFrom,
+    );
+  }
 }

@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/collection_item.dart';
 import '../providers/collections_provider.dart';
 import 'create_collection_dialog.dart';
@@ -35,11 +35,9 @@ class SaveToCollectionSheet extends ConsumerWidget {
     String? thumbnailUrl,
     String? authorName,
   }) {
-    return showModalBottomSheet(
+    return AppBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SaveToCollectionSheet(
+      child: SaveToCollectionSheet(
         itemType: itemType,
         refId: refId,
         title: title,
@@ -54,28 +52,19 @@ class SaveToCollectionSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final collectionsAsync = ref.watch(userCollectionsProvider);
 
-    return GlassContainer(
-      borderRadius: AppRadius.sheetRadius,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: SafeArea(
-        top: false,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
             // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -56,6 +56,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
   bool _isLogin = true;
   bool _isObscured = true;
   bool _agreeToTerms = false;
+  bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
 
   @override
   void didChangeDependencies() {
@@ -96,6 +98,28 @@ class _AuthPageState extends ConsumerState<AuthPage>
         serverError = t.errorUnknown;
       }
     }
+
+    ref.listen(signInStateProvider, (prev, next) {
+      if (next.hasError && !next.isLoading) {
+        final error = next.error;
+        if (error is AuthException &&
+            (error.type == AuthErrorType.cancelled ||
+             error.type == AuthErrorType.popupClosed)) {
+          return;
+        }
+        final message = error is AuthException
+            ? localizeAuthError(error, t)
+            : t.errorUnknown;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
 
     final systemOverlay = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -442,6 +466,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
                                   // SUBMIT CTA BUTTON
                                   AdaptiveButton(
+                                    width: double.infinity,
                                     color: AppColors.primary,
                                     onPressed: isLoading
                                         ? null
@@ -449,17 +474,13 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                             HapticFeedback.mediumImpact();
                                             _submit();
                                           },
-                                    child: Container(
-                                      alignment: Alignment.center,
-                                      width: double.infinity,
-                                      child: Text(
-                                        _isLogin ? t.login : t.createAccount,
-                                        style: AppTypography.buttonLarge
-                                            .copyWith(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                      ),
+                                    child: Text(
+                                      _isLogin ? t.login : t.createAccount,
+                                      style: AppTypography.buttonLarge
+                                          .copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -486,9 +507,22 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                   child: _buildSocialButton(
                                     iconPath: AppConstants.google,
                                     label: t.brandGoogle,
+                                    isLoading: _isGoogleLoading,
                                     onPressed: isLoading
                                         ? null
-                                        : notifier.signInGoogle,
+                                        : () async {
+                                            HapticFeedback.lightImpact();
+                                            setState(() => _isGoogleLoading = true);
+                                            try {
+                                              await notifier.signInGoogle();
+                                            } finally {
+                                              if (mounted) {
+                                                setState(
+                                                  () => _isGoogleLoading = false,
+                                                );
+                                              }
+                                            }
+                                          },
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.md),
@@ -498,9 +532,22 @@ class _AuthPageState extends ConsumerState<AuthPage>
                                         ? AppConstants.appleDark
                                         : AppConstants.appleLight,
                                     label: t.brandApple,
+                                    isLoading: _isAppleLoading,
                                     onPressed: isLoading
                                         ? null
-                                        : notifier.signInApple,
+                                        : () async {
+                                            HapticFeedback.lightImpact();
+                                            setState(() => _isAppleLoading = true);
+                                            try {
+                                              await notifier.signInApple();
+                                            } finally {
+                                              if (mounted) {
+                                                setState(
+                                                  () => _isAppleLoading = false,
+                                                );
+                                              }
+                                            }
+                                          },
                                   ),
                                 ),
                               ],
@@ -654,36 +701,48 @@ class _AuthPageState extends ConsumerState<AuthPage>
     required String iconPath,
     required String label,
     required VoidCallback? onPressed,
+    bool isLoading = false,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: (isDark ? Colors.white : Colors.black).withValues(
-            alpha: 0.04,
-          ),
-          borderRadius: AppRadius.inputRadius,
-          border: Border.all(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.08,
-            ),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(iconPath, width: 20, height: 20),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: AppTypography.buttonMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
+    return Material(
+      color: (isDark ? Colors.white : Colors.black).withValues(
+        alpha: 0.04,
+      ),
+      borderRadius: AppRadius.inputRadius,
+      child: InkWell(
+        onTap: isLoading ? null : onPressed,
+        borderRadius: AppRadius.inputRadius,
+        splashColor: AppColors.primary.withValues(alpha: 0.12),
+        highlightColor: AppColors.primary.withValues(alpha: 0.08),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.inputRadius,
+            border: Border.all(
+              color: (isDark ? Colors.white : Colors.black).withValues(
+                alpha: 0.08,
               ),
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isLoading) ...[
+                const AppleLoadingIndicator(size: 18),
+                const SizedBox(width: 8),
+              ] else ...[
+                Image.asset(iconPath, width: 20, height: 20),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                label,
+                style: AppTypography.buttonMedium.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

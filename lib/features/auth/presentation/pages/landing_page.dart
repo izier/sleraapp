@@ -541,21 +541,18 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               ),
                               const SizedBox(height: AppSpacing.lg),
                               AdaptiveButton(
+                                width: double.infinity,
                                 color: AppColors.primary,
                                 textColor: Colors.white,
                                 onPressed: () {
                                   HapticFeedback.mediumImpact();
                                   context.push(RouteNames.auth);
                                 },
-                                child: Container(
-                                  alignment: Alignment.center,
-                                  width: double.infinity,
-                                  child: Text(
-                                    t.getStarted,
-                                    style: AppTypography.buttonLarge.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                child: Text(
+                                  t.getStarted,
+                                  style: AppTypography.buttonLarge.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ),
@@ -717,6 +714,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     ),
                   ),
                   child: GlassContainer(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(AppSpacing.cardPadding),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -826,21 +824,18 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         AdaptiveButton(
+                          width: double.infinity,
                           color: AppColors.primary,
                           textColor: Colors.white,
                           onPressed: () {
                             HapticFeedback.mediumImpact();
                             context.push(RouteNames.auth);
                           },
-                          child: Container(
-                            alignment: Alignment.center,
-                            width: double.infinity,
-                            child: Text(
-                              t.getStarted,
-                              style: AppTypography.buttonLarge.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          child: Text(
+                            t.getStarted,
+                            style: AppTypography.buttonLarge.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),

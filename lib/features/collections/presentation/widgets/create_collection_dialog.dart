@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/collection_item.dart';
 import '../providers/collections_provider.dart';
@@ -24,11 +24,9 @@ class CreateCollectionDialog extends ConsumerStatefulWidget {
     BuildContext context, {
     CollectionItem? initialItem,
   }) {
-    return showModalBottomSheet<String>(
+    return AppBottomSheet.show<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => CreateCollectionDialog(initialItem: initialItem),
+      child: CreateCollectionDialog(initialItem: initialItem),
     );
   }
 
@@ -122,11 +120,15 @@ class _CreateCollectionDialogState
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      child: GlassContainer(
-        borderRadius: AppRadius.sheetRadius,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: SafeArea(
-          top: false,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

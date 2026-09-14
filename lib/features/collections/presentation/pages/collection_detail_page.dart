@@ -14,6 +14,8 @@ import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/collection_item.dart';
 import '../../domain/entities/slera_collection.dart';
@@ -43,15 +45,17 @@ class _CollectionDetailPageState extends ConsumerState<CollectionDetailPage> {
     final theme = Theme.of(context);
     final user = ref.read(authStateProvider).value;
 
-    showModalBottomSheet(
+    AppBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => GlassContainer(
-        borderRadius: AppRadius.sheetRadius,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: SafeArea(
-          top: false,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,7 +71,7 @@ class _CollectionDetailPageState extends ConsumerState<CollectionDetailPage> {
                   ),
                   IconButton(
                     icon: const Icon(CupertinoIcons.xmark_circle_fill),
-                    onPressed: () => Navigator.of(ctx).pop(),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
@@ -226,75 +230,70 @@ class _CollectionDetailPageState extends ConsumerState<CollectionDetailPage> {
   }
 
   void _showEditSheet(BuildContext context, SleraCollection collection) {
+    final theme = Theme.of(context);
     final titleCtrl = TextEditingController(text: collection.title);
     final descCtrl = TextEditingController(text: collection.description ?? '');
 
-    showModalBottomSheet(
+    AppBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-
-        return Padding(
-          padding: EdgeInsets.only(bottom: bottomInset),
-          child: GlassContainer(
-            borderRadius: AppRadius.sheetRadius,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Edit Collection',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.xmark_circle_fill),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
+                  Text(
+                    'Edit Collection',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: titleCtrl,
-                    labelText: 'Collection Name',
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: descCtrl,
-                    labelText: 'Description',
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  FilledButton(
-                    onPressed: () async {
-                      if (titleCtrl.text.trim().isEmpty) return;
-                      await ref
-                          .read(collectionsControllerProvider)
-                          .updateCollectionDetails(
-                            collectionId: collection.id,
-                            title: titleCtrl.text,
-                            description: descCtrl.text,
-                          );
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    child: const Text('Save Changes'),
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.xmark_circle_fill),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: titleCtrl,
+                labelText: 'Collection Name',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                controller: descCtrl,
+                labelText: 'Description',
+                maxLines: 2,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () async {
+                  if (titleCtrl.text.trim().isEmpty) return;
+                  await ref
+                      .read(collectionsControllerProvider)
+                      .updateCollectionDetails(
+                        collectionId: collection.id,
+                        title: titleCtrl.text,
+                        description: descCtrl.text,
+                      );
+                  if (context.mounted) Navigator.of(context).pop();
+                },
+                child: const Text('Save Changes'),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -360,27 +359,13 @@ class _CollectionDetailPageState extends ConsumerState<CollectionDetailPage> {
                           currentUserId,
                         );
                       } else if (val == 'delete') {
-                        final confirmed = await showDialog<bool>(
+                        final confirmed = await AdaptiveDialog.showConfirmation(
                           context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Delete Collection?'),
-                            content: Text(
+                          title: 'Delete Collection?',
+                          message:
                               'Are you sure you want to delete "${collection.title}"? This cannot be undone.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.error,
-                                ),
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
+                          confirmText: 'Delete',
+                          isDestructive: true,
                         );
 
                         if (confirmed == true && context.mounted) {

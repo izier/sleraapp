@@ -1,4 +1,5 @@
 import 'package:slera/app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
@@ -255,33 +256,32 @@ class RecipeEditorBody extends StatelessWidget {
   ) {
     final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: current.toString());
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.customServings),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: t.enterServings),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              final val = int.tryParse(controller.text);
-              if (val != null && val > 0) {
-                onChanged(val);
-              }
-              Navigator.pop(context);
-            },
-            child: Text(t.save),
-          ),
-        ],
+    AdaptiveDialog.show(
+      context,
+      title: t.customServings,
+      contentWidget: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(hintText: t.enterServings),
+        autofocus: true,
       ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () {
+            final val = int.tryParse(controller.text);
+            if (val != null && val > 0) {
+              onChanged(val);
+            }
+            Navigator.pop(context);
+          },
+          child: Text(t.save),
+        ),
+      ],
     );
   }
 }

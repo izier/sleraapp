@@ -5,6 +5,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import 'profile_user_bites_tab.dart';
 import 'profile_user_recipes_tab.dart';
 
@@ -44,46 +45,21 @@ class _ProfilePostsTabState extends ConsumerState<ProfilePostsTab> {
             ),
             AppSpacing.xs,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: CupertinoSlidingSegmentedControl<int>(
-              groupValue: _selectedSubTab,
-              children: {
-                0: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(CupertinoIcons.book, size: 16),
-                      const SizedBox(width: 6),
-                      Text(t.recipes),
-                    ],
-                  ),
-                ),
-                1: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(CupertinoIcons.play_rectangle, size: 16),
-                      const SizedBox(width: 6),
-                      Text(t.bites),
-                    ],
-                  ),
-                ),
-              },
-              onValueChanged: (val) {
-                if (val != null) {
-                  setState(() => _selectedSubTab = val);
-                }
-              },
-            ),
+          child: SleraSubTabBar<int>(
+            selectedValue: _selectedSubTab,
+            onChanged: (val) => setState(() => _selectedSubTab = val),
+            items: [
+              SleraSubTabItem(
+                value: 0,
+                label: t.recipes,
+                icon: CupertinoIcons.book,
+              ),
+              SleraSubTabItem(
+                value: 1,
+                label: t.bites,
+                icon: CupertinoIcons.play_rectangle,
+              ),
+            ],
           ),
         ),
 

@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
@@ -43,10 +45,10 @@ class PollBubble extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: 320),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: isDark ? Colors.white12 : Colors.black12,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
         boxShadow: [
           BoxShadow(
@@ -110,12 +112,12 @@ class PollBubble extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: Colors.redAccent.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(4),
+                              color: AppColors.error.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                             child: const Text(
                               'Closed',
-                              style: TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -137,7 +139,7 @@ class PollBubble extends ConsumerWidget {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: InkWell(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadius.buttonRadius,
                 onTap: isClosed
                     ? null
                     : () {
@@ -150,11 +152,11 @@ class PollBubble extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadius.buttonRadius,
                     border: Border.all(
                       color: isSelected
                           ? theme.colorScheme.primary
-                          : (isDark ? Colors.white12 : Colors.black12),
+                          : (isDark ? AppColors.dividerDark : AppColors.dividerLight),
                       width: isSelected ? 1.5 : 1.0,
                     ),
                   ),
@@ -249,7 +251,7 @@ class PollBubble extends ConsumerWidget {
                           messageId: message.id,
                         );
                   },
-                  child: const Text('Close Poll', style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+                  child: const Text('Close Poll', style: TextStyle(fontSize: 11, color: AppColors.error)),
                 ),
             ],
           ),

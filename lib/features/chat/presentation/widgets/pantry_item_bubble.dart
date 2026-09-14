@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
@@ -34,8 +36,8 @@ class PantryItemBubble extends ConsumerWidget {
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: theme.colorScheme.primary.withValues(alpha: 0.25),
           width: 1.5,
@@ -88,8 +90,8 @@ class PantryItemBubble extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white10 : Colors.grey[200],
-                      borderRadius: BorderRadius.circular(6),
+                      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(
                       location,
@@ -130,7 +132,7 @@ class PantryItemBubble extends ConsumerWidget {
                         ? CupertinoIcons.exclamationmark_triangle_fill
                         : CupertinoIcons.time,
                     size: 12,
-                    color: expiryDays <= 2 ? Colors.redAccent : Colors.orangeAccent,
+                    color: expiryDays <= 2 ? AppColors.error : AppColors.secondary,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -139,7 +141,7 @@ class PantryItemBubble extends ConsumerWidget {
                         : 'Expires in $expiryDays ${expiryDays == 1 ? 'day' : 'days'}',
                     style: TextStyle(
                       fontSize: 11,
-                      color: expiryDays <= 2 ? Colors.redAccent : Colors.orangeAccent,
+                      color: expiryDays <= 2 ? AppColors.error : AppColors.secondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -156,8 +158,8 @@ class PantryItemBubble extends ConsumerWidget {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.buttonRadius,
                       ),
                     ),
                     onPressed: () async {
@@ -189,8 +191,8 @@ class PantryItemBubble extends ConsumerWidget {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.buttonRadius,
                       ),
                     ),
                     onPressed: () async {

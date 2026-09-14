@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -382,6 +384,35 @@ class _PublicProfileHeader extends ConsumerWidget {
                   foregroundColor: theme.colorScheme.onPrimaryContainer,
                 ),
                 onPressed: () async {
+                  final currentUser = ref.read(authStateProvider).value;
+                  if (currentUser == null) return;
+
+                  final blockedIds = ref.read(blockedUsersProvider).value ?? {};
+                  if (blockedIds.contains(profile.id)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('You have blocked this user.')),
+                    );
+                    return;
+                  }
+
+                  if (profile.allowChatFrom == 'followed') {
+                    final followDoc = await FirebaseFirestore.instance
+                        .collection('follows')
+                        .doc(followDocId(followerId: profile.id, followingId: currentUser.id))
+                        .get();
+                    if (!followDoc.exists) {
+                      if (context.mounted) {
+                        AdaptiveDialog.showAlert(
+                          context: context,
+                          title: 'Messages Restricted',
+                          message:
+                              '${profile.displayName.isNotEmpty ? profile.displayName : profile.username} only accepts messages from accounts they follow.',
+                        );
+                      }
+                      return;
+                    }
+                  }
+
                   final roomId = await ref
                       .read(chatControllerProvider)
                       .getOrCreateRoom(profile.id, profile.displayName);
@@ -391,6 +422,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                       extra: {
                         'roomId': roomId,
                         'otherParticipantName': profile.displayName,
+                        'otherParticipantId': profile.id,
                       },
                     );
                   }

@@ -15,6 +15,7 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../providers/video_post_provider.dart';
@@ -79,48 +80,15 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
     }
   }
 
-  void _showVideoSourceDialog() {
-    showCupertinoModalPopup<void>(
-      context: context,
-      builder: (context) => CupertinoActionSheet(
-        title: const Text('Add Video to Bite'),
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () {
-              Navigator.pop(context);
-              _pickVideo(ImageSource.camera);
-            },
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(CupertinoIcons.video_camera),
-                SizedBox(width: 8),
-                Text('Record Video'),
-              ],
-            ),
-          ),
-          CupertinoActionSheetAction(
-            onPressed: () {
-              Navigator.pop(context);
-              _pickVideo(ImageSource.gallery);
-            },
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(CupertinoIcons.photo_on_rectangle),
-                SizedBox(width: 8),
-                Text('Choose from Gallery'),
-              ],
-            ),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ),
+  Future<void> _showVideoSourceDialog() async {
+    final source = await AppBottomSheet.showImageSourcePicker(
+      context,
+      title: 'Add Video to Bite',
+      includeVideo: true,
     );
+    if (source != null && mounted) {
+      _pickVideo(source);
+    }
   }
 
   Future<void> _selectRecipe() async {

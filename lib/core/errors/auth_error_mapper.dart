@@ -1,8 +1,19 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'auth_exceptions.dart';
 
 AuthException mapFirebaseAuthException(Object e) {
   if (e is AuthException) return e;
+
+  if (e is GoogleSignInException) {
+    if (e.code == GoogleSignInExceptionCode.canceled) {
+      return const AuthException(AuthErrorType.cancelled);
+    }
+    return AuthException(
+      AuthErrorType.invalidCredential,
+      message: e.description,
+    );
+  }
 
   // Firebase Auth errors
   if (e is FirebaseAuthException) {
@@ -28,6 +39,8 @@ AuthException mapFirebaseAuthException(Object e) {
       case 'unavailable':
         return AuthException(AuthErrorType.network, message: e.message);
       case 'popup-closed-by-user':
+      case 'popup-blocked':
+      case 'cancelled-popup-request':
         return AuthException(AuthErrorType.popupClosed, message: e.message);
       case 'user-disabled':
         return AuthException(AuthErrorType.invalidCredential, message: e.message ?? 'User account is disabled');

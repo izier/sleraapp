@@ -157,7 +157,33 @@ ThemeData get appLightTheme {
         overlayColor: WidgetStateProperty.all(const Color(0x1AFFFFFF)),
         elevation: WidgetStateProperty.all(0),
         shadowColor: WidgetStateProperty.all(Colors.transparent),
-        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        ),
+        shape: WidgetStateProperty.all(
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        ),
+        textStyle: WidgetStateProperty.all(AppTypography.buttonLarge),
+        animationDuration: AppAnimations.fast,
+      ),
+    ),
+
+    // ── Filled Buttons ────────────────────────────────────────────────────
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return const Color(0xFFCCCCCC);
+          }
+          return AppColors.primary;
+        }),
+        foregroundColor: WidgetStateProperty.all(AppColors.textOnPrimary),
+        overlayColor: WidgetStateProperty.all(const Color(0x1AFFFFFF)),
+        elevation: WidgetStateProperty.all(0),
+        shadowColor: WidgetStateProperty.all(Colors.transparent),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -184,7 +210,7 @@ ThemeData get appLightTheme {
             width: states.contains(WidgetState.focused) ? 1.5 : 1.0,
           );
         }),
-        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -813,7 +839,33 @@ ThemeData get appDarkTheme {
         overlayColor: WidgetStateProperty.all(const Color(0x1AFFFFFF)),
         elevation: WidgetStateProperty.all(0),
         shadowColor: WidgetStateProperty.all(Colors.transparent),
-        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        ),
+        shape: WidgetStateProperty.all(
+          const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        ),
+        textStyle: WidgetStateProperty.all(AppTypography.buttonLarge),
+        animationDuration: AppAnimations.fast,
+      ),
+    ),
+
+    // ── Filled Buttons ────────────────────────────────────────────────────
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return const Color(0xFF444444);
+          }
+          return AppColors.primary;
+        }),
+        foregroundColor: WidgetStateProperty.all(AppColors.textOnPrimary),
+        overlayColor: WidgetStateProperty.all(const Color(0x1AFFFFFF)),
+        elevation: WidgetStateProperty.all(0),
+        shadowColor: WidgetStateProperty.all(Colors.transparent),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -839,7 +891,7 @@ ThemeData get appDarkTheme {
             width: states.contains(WidgetState.focused) ? 1.5 : 1.0,
           );
         }),
-        minimumSize: WidgetStateProperty.all(const Size(double.infinity, 50)),
+        minimumSize: WidgetStateProperty.all(const Size(64, 50)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 24, vertical: 14),

@@ -1,8 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flag/flag.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/firestore/users_public_sync.dart';
+import '../providers/social_provider.dart';
+
+import '../../../../shared/utils/language_utils.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
@@ -14,6 +20,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -117,26 +124,12 @@ class AccountSettingsPage extends ConsumerWidget {
     AuthNotifier notifier,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.deleteAccount),
-        content: Text(t.deleteAccountConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
-            child: Text(t.delete),
-          ),
-        ],
-      ),
+      title: t.deleteAccount,
+      message: t.deleteAccountConfirmation,
+      confirmText: t.delete,
+      isDestructive: true,
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -236,32 +229,141 @@ class PreferencesSettingsPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               Text(t.voiceGuideLanguage, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
-              CupertinoSlidingSegmentedControl<String>(
-                groupValue: settings.voiceLanguageCode,
-                children: {
-                  'app': Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: settings.voiceGuideEnabled ? 1.0 : 0.5,
                     ),
-                    child: Text(t.voiceGuideLanguageApp),
                   ),
-                  'en': Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Text(t.english),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: (settings.voiceLanguageCode == 'app' ||
+                            AppLocalizations.supportedLocales.any(
+                              (loc) =>
+                                  loc.languageCode ==
+                                  settings.voiceLanguageCode,
+                            ))
+                        ? settings.voiceLanguageCode
+                        : 'app',
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    dropdownColor: theme.colorScheme.surface,
+                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
+                    onChanged: settings.voiceGuideEnabled
+                        ? (value) {
+                            if (value == null) return;
+                            settingsNotifier.setVoiceLanguageCode(value);
+                          }
+                        : null,
+                    selectedItemBuilder: (context) {
+                      return [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: Flag.fromCode(
+                                flagForLocale(locale),
+                                height: 14,
+                                width: 20,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              t.voiceGuideLanguageApp,
+                              style: AppTypography.subheadline.copyWith(
+                                color: settings.voiceGuideEnabled
+                                    ? null
+                                    : theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                        ...AppLocalizations.supportedLocales.map((loc) {
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: Flag.fromCode(
+                                  flagForLocale(loc),
+                                  height: 14,
+                                  width: 20,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                nameForLocale(loc, t),
+                                style: AppTypography.subheadline.copyWith(
+                                  color: settings.voiceGuideEnabled
+                                      ? null
+                                      : theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.4),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ];
+                    },
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: 'app',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: Flag.fromCode(
+                                flagForLocale(locale),
+                                height: 14,
+                                width: 20,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              t.voiceGuideLanguageApp,
+                              style: AppTypography.subheadline,
+                            ),
+                          ],
+                        ),
+                      ),
+                      ...AppLocalizations.supportedLocales.map((loc) {
+                        return DropdownMenuItem<String>(
+                          value: loc.languageCode,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: Flag.fromCode(
+                                  flagForLocale(loc),
+                                  height: 14,
+                                  width: 20,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                nameForLocale(loc, t),
+                                style: AppTypography.subheadline,
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
                   ),
-                  'id': Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Text(t.indonesian),
-                  ),
-                },
-                onValueChanged: (value) {
-                  if (!settings.voiceGuideEnabled || value == null) return;
-                  settingsNotifier.setVoiceLanguageCode(value);
-                },
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -324,7 +426,9 @@ class PreferencesSettingsPage extends ConsumerWidget {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<Locale>(
-                    value: locale,
+                    value: AppLocalizations.supportedLocales.contains(locale)
+                        ? locale
+                        : AppLocalizations.supportedLocales.first,
                     isExpanded: true,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     dropdownColor: theme.colorScheme.surface,
@@ -333,22 +437,53 @@ class PreferencesSettingsPage extends ConsumerWidget {
                       if (value == null) return;
                       ref.read(appSettingsProvider.notifier).setLocale(value);
                     },
-                    items: [
-                      DropdownMenuItem(
-                        value: const Locale('en'),
-                        child: Text(
-                          t.english,
-                          style: AppTypography.subheadline,
+                    selectedItemBuilder: (context) {
+                      return AppLocalizations.supportedLocales.map((loc) {
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: Flag.fromCode(
+                                flagForLocale(loc),
+                                height: 14,
+                                width: 20,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              nameForLocale(loc, t),
+                              style: AppTypography.subheadline,
+                            ),
+                          ],
+                        );
+                      }).toList();
+                    },
+                    items: AppLocalizations.supportedLocales.map((loc) {
+                      return DropdownMenuItem<Locale>(
+                        value: loc,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: Flag.fromCode(
+                                flagForLocale(loc),
+                                height: 14,
+                                width: 20,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              nameForLocale(loc, t),
+                              style: AppTypography.subheadline,
+                            ),
+                          ],
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: const Locale('id'),
-                        child: Text(
-                          t.indonesian,
-                          style: AppTypography.subheadline,
-                        ),
-                      ),
-                    ],
+                      );
+                    }).toList(),
                   ),
                 ),
               ),
@@ -429,12 +564,71 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
+    final profileAsync = user != null ? ref.watch(userProfileProvider(user.id)) : null;
+    final allowChatFrom = profileAsync?.value?.allowChatFrom ?? 'anyone';
 
     return SettingsDetailScaffold(
       title: t.privacySafetySettingsTitle,
       children: [
+        SettingsSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Who can message you',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Choose who is allowed to send you direct chat messages',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: CupertinoSlidingSegmentedControl<String>(
+                  groupValue: allowChatFrom,
+                  children: const {
+                    'anyone': Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Text('Everyone'),
+                    ),
+                    'followed': Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Text('People you follow'),
+                    ),
+                  },
+                  onValueChanged: (val) async {
+                    if (val != null && user != null) {
+                      await FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(user.id)
+                          .set({'allowChatFrom': val}, SetOptions(merge: true));
+                      await UsersPublicSync.mergeFields(
+                        uid: user.id,
+                        username: user.username,
+                        displayName: user.displayName,
+                        allowChatFrom: val,
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
         SettingsSurface(
           padding: EdgeInsets.zero,
           child: Column(
@@ -628,22 +822,12 @@ class NotificationSettingsPage extends ConsumerWidget {
     NotificationController controller,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.clearAllNotificationsTitle),
-        content: Text(t.clearAllNotificationsBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(t.clearAll),
-          ),
-        ],
-      ),
+      title: t.clearAllNotificationsTitle,
+      message: t.clearAllNotificationsBody,
+      confirmText: t.clearAll,
+      isDestructive: true,
     );
     if (confirmed == true) {
       await controller.clearAll();

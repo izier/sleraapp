@@ -101,7 +101,7 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
                         const Spacer(),
                         Center(
                           child: Image.asset(
-                            AppConstants.logobgprimary,
+                            AppConstants.logo,
                             width: 72,
                             height: 72,
                           ),

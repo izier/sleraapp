@@ -1,6 +1,7 @@
 import 'package:slera/features/chat/presentation/providers/chat_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/shared/utils/allergen_dictionary.dart';
 import 'package:slera/shared/widgets/ads/banner_ad_widget.dart';
@@ -2379,50 +2380,38 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.customServings, style: AppTypography.title3Emphasized),
-        backgroundColor: theme.colorScheme.surface,
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            hintText: t.enterServings,
-            hintStyle: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+    AdaptiveDialog.show(
+      context,
+      title: t.customServings,
+      contentWidget: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        style: AppTypography.subheadline,
+        decoration: InputDecoration(
+          hintText: t.enterServings,
+          hintStyle: AppTypography.subheadline.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          autofocus: true,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              t.cancel,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              final val = double.tryParse(controller.text);
-              if (val != null && val > 0) {
-                setState(() => _servingScale = val / originalServings);
-              }
-              Navigator.pop(context);
-            },
-            child: Text(
-              t.save,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-        ],
+        autofocus: true,
       ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () {
+            final val = double.tryParse(controller.text);
+            if (val != null && val > 0) {
+              setState(() => _servingScale = val / originalServings);
+            }
+            Navigator.pop(context);
+          },
+          child: Text(t.save),
+        ),
+      ],
     );
   }
 
@@ -2479,39 +2468,12 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage> {
                 ),
               ),
               onTap: () async {
-                final confirmed = await showDialog<bool>(
+                final confirmed = await AdaptiveDialog.showConfirmation(
                   context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(
-                      t.deleteRecipe,
-                      style: AppTypography.title3Emphasized,
-                    ),
-                    backgroundColor: theme.colorScheme.surface,
-                    content: Text(
-                      t.deleteRecipeConfirmation,
-                      style: AppTypography.subheadline,
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(
-                          t.cancel,
-                          style: AppTypography.buttonMedium.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text(
-                          t.delete,
-                          style: AppTypography.buttonMedium.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  title: t.deleteRecipe,
+                  message: t.deleteRecipeConfirmation,
+                  confirmText: t.delete,
+                  isDestructive: true,
                 );
                 if (confirmed == true) {
                   if (!mounted || !menuContext.mounted) return;
@@ -4187,25 +4149,12 @@ class _CommentMenuButton extends ConsumerWidget {
         if (value == 'edit') {
           onEdit();
         } else if (value == 'delete') {
-          final confirmed = await showDialog<bool>(
+          final confirmed = await AdaptiveDialog.showConfirmation(
             context: context,
-            builder: (context) => AlertDialog(
-              title: Text(t.deleteComment),
-              content: Text(t.deleteCommentConfirmation),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(t.cancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(
-                    t.delete,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
-                ),
-              ],
-            ),
+            title: t.deleteComment,
+            message: t.deleteCommentConfirmation,
+            confirmText: t.delete,
+            isDestructive: true,
           );
           if (confirmed == true) {
             await social.deleteComment(

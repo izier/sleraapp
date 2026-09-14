@@ -13,6 +13,8 @@ class AdaptiveButton extends StatelessWidget {
     this.borderRadius = 12.0,
     this.padding,
     this.isSecondary = false,
+    this.width,
+    this.height,
   });
   final Widget child;
   final VoidCallback? onPressed;
@@ -21,14 +23,18 @@ class AdaptiveButton extends StatelessWidget {
   final double borderRadius;
   final EdgeInsetsGeometry? padding;
   final bool isSecondary;
+  final double? width;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isIOS = !kIsWeb && Platform.isIOS;
 
+    Widget button;
+
     if (isIOS) {
-      return CupertinoButton(
+      button = CupertinoButton(
         padding:
             padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         color: isSecondary ? null : (color ?? theme.colorScheme.primary),
@@ -44,10 +50,8 @@ class AdaptiveButton extends StatelessWidget {
           child: child,
         ),
       );
-    }
-
-    if (isSecondary) {
-      return OutlinedButton(
+    } else if (isSecondary) {
+      button = OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: color ?? theme.colorScheme.primary,
@@ -56,22 +60,48 @@ class AdaptiveButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(borderRadius),
           ),
           padding: padding,
+          minimumSize: Size(0, height ?? 44),
+        ),
+        child: child,
+      );
+    } else {
+      button = FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: color ?? theme.colorScheme.primary,
+          foregroundColor: textColor ?? theme.colorScheme.onPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+          padding: padding,
+          minimumSize: Size(0, height ?? 44),
         ),
         child: child,
       );
     }
 
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: color ?? theme.colorScheme.primary,
-        foregroundColor: textColor ?? theme.colorScheme.onPrimary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        padding: padding,
-      ),
-      child: child,
-    );
+    if (width != null || height != null) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final effectiveWidth = (width == double.infinity)
+              ? (constraints.hasBoundedWidth ? constraints.maxWidth : null)
+              : width;
+          final effectiveHeight = (height == double.infinity)
+              ? (constraints.hasBoundedHeight ? constraints.maxHeight : null)
+              : height;
+
+          if (effectiveWidth != null || effectiveHeight != null) {
+            return SizedBox(
+              width: effectiveWidth,
+              height: effectiveHeight,
+              child: button,
+            );
+          }
+          return button;
+        },
+      );
+    }
+
+    return button;
   }
 }

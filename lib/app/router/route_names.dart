@@ -55,6 +55,7 @@ class RouteNames {
   // Chat
   static const chatRoom = '/chat/room';
   static const chatDetail = '/chat/detail';
+  static const groupInfo = '/chat/group-info';
   static const callScreen = '/chat/call';
 
   // Cooking

@@ -58,6 +58,27 @@ class StorageService {
     return await ref.getDownloadURL();
   }
 
+  Future<String> uploadGroupAvatar({
+    required String roomId,
+    required String filePath,
+  }) async {
+    if (filePath.isEmpty) {
+      throw Exception('Cannot upload group avatar: filePath is empty');
+    }
+
+    final xFile = XFile(filePath);
+    final bytes = await xFile.readAsBytes();
+
+    final info = _resolveFileInfo(filePath);
+    final fileName = 'avatar_${DateTime.now().millisecondsSinceEpoch}.${info.extension}';
+    final ref = _storage.ref().child('chat_rooms/$roomId/$fileName');
+
+    final metadata = SettableMetadata(contentType: info.mimeType);
+    await ref.putData(bytes, metadata);
+
+    return await ref.getDownloadURL();
+  }
+
   Future<String> uploadChatImage({
     required String userId,
     required String roomId,

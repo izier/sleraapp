@@ -84,6 +84,29 @@ void main() {
       expect(room.pinnedMessageSenderName, 'Alice');
     });
 
+    test('ChatRoom isMutedFor respects duration and expiration', () {
+      final now = DateTime.now();
+      final room = ChatRoom(
+        id: 'room-1',
+        participantIds: ['user-1', 'user-2', 'user-3', 'user-4'],
+        participantNames: {'user-1': 'Alice', 'user-2': 'Bob', 'user-3': 'Charlie', 'user-4': 'Dave'},
+        mutedByUsers: ['user-2', 'user-3', 'user-4'],
+        mutedUntil: {
+          'user-3': now.add(const Duration(hours: 8)),
+          'user-4': now.subtract(const Duration(minutes: 5)), // already expired
+        },
+      );
+
+      // user-1: not in mutedByUsers -> false
+      expect(room.isMutedFor('user-1'), isFalse);
+      // user-2: in mutedByUsers with no expiration (Always) -> true
+      expect(room.isMutedFor('user-2'), isTrue);
+      // user-3: muted until +8 hours -> true
+      expect(room.isMutedFor('user-3'), isTrue);
+      // user-4: muted until 5 mins ago -> expired -> false
+      expect(room.isMutedFor('user-4'), isFalse);
+    });
+
     test('CallSession entity supports audio/video and status transitions', () {
       final session = CallSession(
         id: 'call-1',
@@ -253,6 +276,141 @@ void main() {
       expect(checklistMsg.checklistItems.first.completedByUserName, 'Bob');
       expect(checklistMsg.checklistItems.last.isCompleted, isFalse);
     });
+
+    test('ChatRoom clearedAt properly filters lastMessage, lastMessageTime, and unreadCount per user', () {
+      final messageTime = DateTime(2026, 9, 8, 10, 0);
+      final user1ClearTime = DateTime(2026, 9, 8, 10, 30); // Cleared AFTER message
+      final user2ClearTime = DateTime(2026, 9, 8, 9, 30);  // Cleared BEFORE message
+
+      final room = ChatRoom(
+        id: 'room-1',
+        participantIds: const ['user-1', 'user-2', 'user-3'],
+        participantNames: const {
+          'user-1': 'Alice',
+          'user-2': 'Bob',
+          'user-3': 'Charlie',
+        },
+        lastMessage: 'Hello everyone!',
+        lastMessageTime: messageTime,
+        unreadCounts: const {
+          'user-1': 2,
+          'user-2': 1,
+          'user-3': 3,
+        },
+        clearedAt: {
+          'user-1': user1ClearTime,
+          'user-2': user2ClearTime,
+        },
+      );
+
+      // User 1 cleared after the message: should see no last message, no time, 0 unread
+      expect(room.lastMessageFor('user-1'), isNull);
+      expect(room.lastMessageTimeFor('user-1'), isNull);
+      expect(room.unreadCountFor('user-1'), equals(0));
+
+      // User 2 cleared before the message (new message arrived after deletion): should see message, time, and unread count
+      expect(room.lastMessageFor('user-2'), equals('Hello everyone!'));
+      expect(room.lastMessageTimeFor('user-2'), equals(messageTime));
+      expect(room.unreadCountFor('user-2'), equals(1));
+
+      // User 3 never cleared: sees everything intact
+      expect(room.lastMessageFor('user-3'), equals('Hello everyone!'));
+      expect(room.lastMessageTimeFor('user-3'), equals(messageTime));
+      expect(room.unreadCountFor('user-3'), equals(3));
+    });
+
+    test('ChatRoom supports groupDescription, createdBy, and activeCallId with copyWith', () {
+      const room = ChatRoom(
+        id: 'group-2',
+        participantIds: ['admin-1', 'member-1', 'member-2'],
+        participantNames: {
+          'admin-1': 'Chef Alex',
+          'member-1': 'Sous Sam',
+          'member-2': 'Baker Ben',
+        },
+        isGroup: true,
+        groupName: 'Kitchen Team',
+        groupAvatarUrl: 'https://example.com/avatar.jpg',
+        groupDescription: 'Official group for weekend menu planning',
+        createdBy: 'admin-1',
+        adminUserIds: ['admin-1'],
+        activeCallId: 'call-101',
+      );
+
+      expect(room.isGroup, isTrue);
+      expect(room.groupName, 'Kitchen Team');
+      expect(room.groupAvatarUrl, 'https://example.com/avatar.jpg');
+      expect(room.groupDescription, 'Official group for weekend menu planning');
+      expect(room.createdBy, 'admin-1');
+      expect(room.adminUserIds, ['admin-1']);
+      expect(room.activeCallId, 'call-101');
+
+      // Test copyWith
+      final updated = room.copyWith(
+        groupName: 'Master Chefs',
+        clearActiveCallId: true,
+        adminUserIds: ['admin-1', 'member-1'],
+      );
+
+      expect(updated.groupName, 'Master Chefs');
+      expect(updated.activeCallId, isNull);
+      expect(updated.adminUserIds.contains('member-1'), isTrue);
+      expect(updated.groupDescription, 'Official group for weekend menu planning');
+      expect(updated.createdBy, 'admin-1');
+    });
+
+    test('CallSession supports group call fields and active participant tracking', () {
+      final now = DateTime(2026, 9, 10, 14, 0);
+      final session = CallSession(
+        id: 'call-group-1',
+        roomId: 'group-2',
+        callerId: 'admin-1',
+        callerName: 'Chef Alex',
+        callerAvatarUrl: 'https://example.com/alex.jpg',
+        receiverId: '',
+        receiverName: 'Kitchen Team',
+        type: CallType.video,
+        status: CallStatus.calling,
+        createdAt: now,
+        isGroupCall: true,
+        groupName: 'Kitchen Team',
+        groupAvatarUrl: 'https://example.com/avatar.jpg',
+        participantIds: const ['admin-1', 'member-1', 'member-2'],
+        activeParticipantIds: const ['admin-1'],
+      );
+
+      expect(session.isGroupCall, isTrue);
+      expect(session.groupName, 'Kitchen Team');
+      expect(session.groupAvatarUrl, 'https://example.com/avatar.jpg');
+      expect(session.participantIds.length, 3);
+      expect(session.activeParticipantIds, ['admin-1']);
+      expect(session.status, CallStatus.calling);
+
+      // Connected with additional participant
+      final connected = session.copyWith(
+        status: CallStatus.connected,
+        activeParticipantIds: ['admin-1', 'member-1'],
+        connectedAt: now.add(const Duration(seconds: 5)),
+      );
+
+      expect(connected.status, CallStatus.connected);
+      expect(connected.activeParticipantIds.length, 2);
+      expect(connected.connectedAt, isNotNull);
+
+      // Call ended
+      final ended = connected.copyWith(
+        status: CallStatus.ended,
+        activeParticipantIds: [],
+        endedAt: now.add(const Duration(minutes: 5)),
+        durationSeconds: 295,
+      );
+
+      expect(ended.status, CallStatus.ended);
+      expect(ended.activeParticipantIds, isEmpty);
+      expect(ended.durationSeconds, 295);
+    });
   });
 }
+
+
 

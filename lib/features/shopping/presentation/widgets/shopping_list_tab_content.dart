@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -159,26 +160,12 @@ class _ShoppingListTabContentState
     if (selected.isEmpty || _isDeletingSelected) return;
 
     final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.delete),
-        content: Text(t.deleteSelectedItemsConfirmation(selected.length)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
-            child: Text(t.delete),
-          ),
-        ],
-      ),
+      title: t.delete,
+      message: t.deleteSelectedItemsConfirmation(selected.length),
+      confirmText: t.delete,
+      isDestructive: true,
     );
 
     if (confirmed == true) {

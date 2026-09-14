@@ -1,6 +1,7 @@
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/shared/widgets/media/recipe_image.dart';
 import 'package:slera/shared/widgets/layout/app_empty_state.dart';
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -357,25 +358,12 @@ class _RatingMenuButton extends ConsumerWidget {
             initialRating: rating,
           );
         } else if (value == 'delete') {
-          final confirmed = await showDialog<bool>(
+          final confirmed = await AdaptiveDialog.showConfirmation(
             context: context,
-            builder: (context) => AlertDialog(
-              title: Text(t.deleteRating),
-              content: Text(t.deleteRatingConfirmation),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(t.cancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(
-                    t.delete,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
-                ),
-              ],
-            ),
+            title: t.deleteRating,
+            message: t.deleteRatingConfirmation,
+            confirmText: t.delete,
+            isDestructive: true,
           );
           if (confirmed == true) {
             await ref

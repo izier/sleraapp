@@ -17,6 +17,7 @@ import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/ads/banner_ad_widget.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -483,190 +484,158 @@ class _SearchPageState extends ConsumerState<SearchPage>
     ThemeData theme,
     AppLocalizations t,
   ) {
-    showModalBottomSheet(
+    AppBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
+      title: 'Filter Recipes',
+      child: StatefulBuilder(
+        builder: (context, setModalState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Difficulty Filter
+              const Text(
+                'Difficulty',
+                style: AppTypography.subheadlineEmphasized,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Filter Recipes',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.xmark),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                  const Divider(),
-                  const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: ['All', 'Easy', 'Medium', 'Hard'].map((diff) {
+                  final selected = _filterDifficulty == diff;
+                  return ChoiceChip(
+                    label: Text(diff),
+                    selected: selected,
+                    onSelected: (v) {
+                      if (v) {
+                        setModalState(() => _filterDifficulty = diff);
+                        setState(() => _filterDifficulty = diff);
+                      }
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.md),
 
-                  // Difficulty Filter
-                  const Text(
-                    'Difficulty',
-                    style: AppTypography.subheadlineEmphasized,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children: ['All', 'Easy', 'Medium', 'Hard'].map((diff) {
-                      final selected = _filterDifficulty == diff;
+              // Cooking Time Filter
+              const Text(
+                'Max Cooking Time',
+                style: AppTypography.subheadlineEmphasized,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children:
+                    [
+                      ('Any', 'Any'),
+                      ('15', '< 15m'),
+                      ('30', '< 30m'),
+                      ('60', '< 60m'),
+                    ].map((timeOpt) {
+                      final selected = _filterTime == timeOpt.$1;
                       return ChoiceChip(
-                        label: Text(diff),
+                        label: Text(timeOpt.$2),
                         selected: selected,
                         onSelected: (v) {
                           if (v) {
-                            setModalState(() => _filterDifficulty = diff);
-                            setState(() => _filterDifficulty = diff);
+                            setModalState(() => _filterTime = timeOpt.$1);
+                            setState(() => _filterTime = timeOpt.$1);
                           }
                         },
                       );
                     }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+              ),
+              const SizedBox(height: AppSpacing.md),
 
-                  // Cooking Time Filter
-                  const Text(
-                    'Max Cooking Time',
-                    style: AppTypography.subheadlineEmphasized,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children:
-                        [
-                          ('Any', 'Any'),
-                          ('15', '< 15m'),
-                          ('30', '< 30m'),
-                          ('60', '< 60m'),
-                        ].map((timeOpt) {
-                          final selected = _filterTime == timeOpt.$1;
-                          return ChoiceChip(
-                            label: Text(timeOpt.$2),
-                            selected: selected,
-                            onSelected: (v) {
-                              if (v) {
-                                setModalState(() => _filterTime = timeOpt.$1);
-                                setState(() => _filterTime = timeOpt.$1);
-                              }
-                            },
-                          );
-                        }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+              // Pantry Match Filter
+              const Text(
+                'Pantry Inventory Match',
+                style: AppTypography.subheadlineEmphasized,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children:
+                    [
+                      ('All', 'All Recipes'),
+                      ('Ready', 'Ready to Cook'),
+                      ('Max2', 'Max 2 Missing'),
+                    ].map((pantryOpt) {
+                      final selected = _filterPantryMatch == pantryOpt.$1;
+                      return ChoiceChip(
+                        label: Text(pantryOpt.$2),
+                        selected: selected,
+                        onSelected: (v) {
+                          if (v) {
+                            setModalState(
+                              () => _filterPantryMatch = pantryOpt.$1,
+                            );
+                            setState(
+                              () => _filterPantryMatch = pantryOpt.$1,
+                            );
+                          }
+                        },
+                      );
+                    }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.md),
 
-                  // Pantry Match Filter
-                  const Text(
-                    'Pantry Inventory Match',
-                    style: AppTypography.subheadlineEmphasized,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children:
-                        [
-                          ('All', 'All Recipes'),
-                          ('Ready', 'Ready to Cook'),
-                          ('Max2', 'Max 2 Missing'),
-                        ].map((pantryOpt) {
-                          final selected = _filterPantryMatch == pantryOpt.$1;
-                          return ChoiceChip(
-                            label: Text(pantryOpt.$2),
-                            selected: selected,
-                            onSelected: (v) {
-                              if (v) {
-                                setModalState(
-                                  () => _filterPantryMatch = pantryOpt.$1,
-                                );
-                                setState(
-                                  () => _filterPantryMatch = pantryOpt.$1,
-                                );
-                              }
-                            },
-                          );
-                        }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+              // Allergen Warning Filter
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Hide recipes containing my allergens',
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                value: _filterAllergens,
+                onChanged: (v) {
+                  setModalState(() => _filterAllergens = v);
+                  setState(() => _filterAllergens = v);
+                },
+              ),
+              const SizedBox(height: AppSpacing.lg),
 
-                  // Allergen Warning Filter
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Hide recipes containing my allergens',
-                      style: AppTypography.subheadlineEmphasized,
+              // Apply & Reset Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setModalState(() {
+                          _filterDifficulty = 'All';
+                          _filterTime = 'Any';
+                          _filterPantryMatch = 'All';
+                          _filterAllergens = false;
+                        });
+                        setState(() {
+                          _filterDifficulty = 'All';
+                          _filterTime = 'Any';
+                          _filterPantryMatch = 'All';
+                          _filterAllergens = false;
+                        });
+                      },
+                      child: const Text('Reset All'),
                     ),
-                    value: _filterAllergens,
-                    onChanged: (v) {
-                      setModalState(() => _filterAllergens = v);
-                      setState(() => _filterAllergens = v);
-                    },
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // Apply & Reset Buttons
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            setModalState(() {
-                              _filterDifficulty = 'All';
-                              _filterTime = 'Any';
-                              _filterPantryMatch = 'All';
-                              _filterAllergens = false;
-                            });
-                            setState(() {
-                              _filterDifficulty = 'All';
-                              _filterTime = 'Any';
-                              _filterPantryMatch = 'All';
-                              _filterAllergens = false;
-                            });
-                          },
-                          child: const Text('Reset All'),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            _loadMoreRecipes(clear: true);
-                          },
-                          child: const Text('Apply Filters'),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _loadMoreRecipes(clear: true);
+                      },
+                      child: const Text('Apply Filters'),
+                    ),
                   ),
                 ],
               ),
-            );
-          },
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 

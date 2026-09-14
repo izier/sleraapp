@@ -5,8 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
 
@@ -19,6 +26,7 @@ class CallScreenPage extends ConsumerStatefulWidget {
     required this.receiverName,
     this.receiverAvatarUrl,
     this.isVideo = false,
+    this.isGroupCall = false,
   });
 
   final String callId;
@@ -27,6 +35,7 @@ class CallScreenPage extends ConsumerStatefulWidget {
   final String receiverName;
   final String? receiverAvatarUrl;
   final bool isVideo;
+  final bool isGroupCall;
 
   @override
   ConsumerState<CallScreenPage> createState() => _CallScreenPageState();
@@ -147,15 +156,30 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   Future<void> _answerCall() async {
     _onCallConnected();
-    await ref.read(chatControllerProvider).answerCall(widget.callId);
+    if (widget.isGroupCall) {
+      await ref.read(chatControllerProvider).joinGroupCall(
+            callId: widget.callId,
+            roomId: widget.roomId,
+          );
+    } else {
+      await ref.read(chatControllerProvider).answerCall(widget.callId);
+    }
   }
 
   Future<void> _endCall() async {
     _durationTimer?.cancel();
-    await ref.read(chatControllerProvider).endCall(
-          widget.callId,
-          durationSeconds: _callSeconds,
-        );
+    if (widget.isGroupCall) {
+      await ref.read(chatControllerProvider).leaveGroupCall(
+            callId: widget.callId,
+            roomId: widget.roomId,
+            durationSeconds: _callSeconds,
+          );
+    } else {
+      await ref.read(chatControllerProvider).endCall(
+            widget.callId,
+            durationSeconds: _callSeconds,
+          );
+    }
     if (mounted) {
       context.pop();
     }
@@ -163,9 +187,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   Future<void> _declineCall() async {
     _durationTimer?.cancel();
-    await ref.read(chatControllerProvider).declineCall(widget.callId);
-    if (mounted) {
-      context.pop();
+    if (widget.isGroupCall) {
+      if (mounted) context.pop();
+    } else {
+      await ref.read(chatControllerProvider).declineCall(widget.callId);
+      if (mounted) context.pop();
     }
   }
 
@@ -179,28 +205,37 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
+    final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = currentUser?.id ?? '';
 
-    // Watch live call session doc stream from Firestore
+    final sessionAsync = ref.watch(callSessionDocStreamProvider(widget.callId));
+    final session = sessionAsync.value;
+
+    // Listen to session status changes
     ref.listen<AsyncValue<CallSession?>>(
       callSessionDocStreamProvider(widget.callId),
       (_, next) {
-        final session = next.value;
-        if (session != null) {
-          if (session.status == CallStatus.connected && _status != CallStatus.connected) {
+        final current = next.value;
+        if (current != null) {
+          if (current.status == CallStatus.connected && _status != CallStatus.connected) {
             _onCallConnected();
-          } else if (session.status == CallStatus.ended || session.status == CallStatus.declined) {
+          } else if (current.status == CallStatus.ended || current.status == CallStatus.declined) {
             if (mounted) context.pop();
           }
         }
       },
     );
 
+    final activeParticipantIds = session?.activeParticipantIds ??
+        (widget.isCaller ? [currentUserId] : <String>[]);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppColors.bgDark,
       body: Stack(
         children: [
-          // Background Camera Preview or Gradient
-          if (_isVideoEnabled &&
+          // Background (for 1-on-1 video or gradient)
+          if (!widget.isGroupCall &&
+              _isVideoEnabled &&
               _cameraController != null &&
               _cameraController!.value.isInitialized)
             Positioned.fill(
@@ -219,15 +254,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 1.2,
-                  colors: [Color(0xFF1E293B), Color(0xFF090D16)],
+                  colors: [AppColors.surfaceDark, AppColors.bgDark],
                 ),
               ),
             ),
 
-          // Calling State UI Overlay
+          // Main Call Overlay
           SafeArea(
             child: Column(
               children: [
+                // Top App Bar / Header
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
@@ -237,249 +273,469 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                         onPressed: () => context.pop(),
                       ),
                       const Spacer(),
+                      if (_status == CallStatus.connected)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black45,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Text(
+                            _formatDuration(_callSeconds),
+                            style: const TextStyle(
+                              color: Colors.greenAccent,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Courier',
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
 
-                // Top Room / Call Label
+                // Call Mode & Title
                 Text(
-                  _isVideoEnabled ? t.chatVideoCall : t.chatAudioCall,
+                  widget.isGroupCall
+                      ? (_isVideoEnabled ? 'GROUP VIDEO CALL' : 'GROUP AUDIO CALL')
+                      : (_isVideoEnabled ? t.chatVideoCall : t.chatAudioCall),
                   style: const TextStyle(
                     color: Colors.white70,
-                    fontSize: 14,
+                    fontSize: 13,
                     letterSpacing: 1.1,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
 
-                // Receiver / Remote Party Name
+                // Party or Group Name
                 Text(
                   widget.receiverName,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
 
-                // Status or Active Duration Timer
-                if (_status == CallStatus.connected)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black45,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _formatDuration(_callSeconds),
-                      style: const TextStyle(
-                        color: Colors.greenAccent,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'Courier',
-                      ),
-                    ),
-                  )
-                else
+                // Subtitle: Status / Active Count
+                if (_status != CallStatus.connected)
                   Text(
                     widget.isCaller ? t.chatCalling : t.chatCalling,
-                    style: const TextStyle(
-                      color: Colors.white60,
-                      fontSize: 15,
-                    ),
-                  ),
-
-                const Spacer(),
-
-                // Center Avatar with Pulsating Radar Waves (for audio or ringing state)
-                if (!_isVideoEnabled || _status != CallStatus.connected)
-                  Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        if (_status != CallStatus.connected)
-                          AnimatedBuilder(
-                            animation: _rippleController,
-                            builder: (context, child) {
-                              return Container(
-                                width: 140 + 60 * _rippleController.value,
-                                height: 140 + 60 * _rippleController.value,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: theme.colorScheme.primary.withValues(
-                                      alpha: 1.0 - _rippleController.value,
-                                    ),
-                                    width: 2,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                                blurRadius: 30,
-                                spreadRadius: 10,
-                              ),
-                            ],
-                          ),
-                          child: UserAvatar(
-                            radius: 64,
-                            url: widget.receiverAvatarUrl,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                const Spacer(),
-
-                // Receiver Incoming Action Bar (Answer / Decline)
-                if (_status == CallStatus.ringing && !widget.isCaller)
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        // Decline Call
-                        GestureDetector(
-                          onTap: _declineCall,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  CupertinoIcons.phone_down_fill,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                t.chatEndCall,
-                                style: const TextStyle(color: Colors.white, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Answer Call
-                        GestureDetector(
-                          onTap: _answerCall,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: const BoxDecoration(
-                                  color: Colors.green,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  CupertinoIcons.phone_fill,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                t.chatCallConnected,
-                                style: const TextStyle(color: Colors.white, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                    style: const TextStyle(color: Colors.white60, fontSize: 14),
                   )
+                else if (widget.isGroupCall)
+                  Text(
+                    '${activeParticipantIds.length} participant${activeParticipantIds.length == 1 ? '' : 's'} connected',
+                    style: const TextStyle(color: Colors.white60, fontSize: 13),
+                  ),
+
+                // Body Content: 1-on-1 vs Multi-Participant Group View
+                Expanded(
+                  child: widget.isGroupCall && _status == CallStatus.connected
+                      ? _buildGroupCallContent(
+                          activeIds: activeParticipantIds,
+                          currentUserId: currentUserId,
+                        )
+                      : _buildDirectCallCenterView(theme),
+                ),
+
+                // Bottom Action Controls
+                if (_status == CallStatus.ringing && !widget.isCaller)
+                  _buildIncomingAnswerBar(t)
                 else
-                  // Connected or Caller Controls
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        // Mute Mic Button
-                        _buildCallButton(
-                          icon: _isMuted
-                              ? CupertinoIcons.mic_off
-                              : CupertinoIcons.mic_fill,
-                          isActive: _isMuted,
-                          label: _isMuted ? t.chatUnmuteNotifications : t.chatMute,
-                          onTap: () => setState(() => _isMuted = !_isMuted),
-                        ),
+                  _buildConnectedControlsBar(theme, t),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                        // Video Toggle Button
-                        _buildCallButton(
-                          icon: _isVideoEnabled
-                              ? CupertinoIcons.videocam_fill
-                              : CupertinoIcons.videocam,
-                          isActive: _isVideoEnabled,
-                          label: t.chatVideo,
-                          onTap: _toggleCamera,
-                        ),
+  /// 1-on-1 Center Avatar / Pulsating Waves View
+  Widget _buildDirectCallCenterView(ThemeData theme) {
+    if (_isVideoEnabled && _status == CallStatus.connected) {
+      return const SizedBox.shrink();
+    }
 
-                        if (_isVideoEnabled)
-                          _buildCallButton(
-                            icon: CupertinoIcons.switch_camera,
-                            isActive: false,
-                            label: t.chatCamera,
-                            onTap: _flipCamera,
-                          )
-                        else
-                          // Speakerphone Button
-                          _buildCallButton(
-                            icon: _isSpeakerOn
-                                ? CupertinoIcons.volume_up
-                                : CupertinoIcons.volume_down,
-                            isActive: _isSpeakerOn,
-                            label: t.chatSpeaker,
-                            onTap: () =>
-                                setState(() => _isSpeakerOn = !_isSpeakerOn),
-                          ),
-
-                        // End Call Button
-                        GestureDetector(
-                          onTap: _endCall,
-                          child: Container(
-                            width: 56,
-                            height: 56,
-                            decoration: const BoxDecoration(
-                              color: Colors.redAccent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              CupertinoIcons.phone_down_fill,
-                              color: Colors.white,
-                              size: 26,
-                            ),
-                          ),
-                        ),
-                      ],
+    return Center(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (_status != CallStatus.connected)
+            AnimatedBuilder(
+              animation: _rippleController,
+              builder: (context, child) {
+                return Container(
+                  width: 140 + 60 * _rippleController.value,
+                  height: 140 + 60 * _rippleController.value,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(
+                        alpha: 1.0 - _rippleController.value,
+                      ),
+                      width: 2,
                     ),
                   ),
+                );
+              },
+            ),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                  blurRadius: 30,
+                  spreadRadius: 10,
+                ),
               ],
+            ),
+            child: UserAvatar(
+              radius: 64,
+              url: widget.receiverAvatarUrl,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Multi-Participant Group Call Grid / Audio Visualizer
+  Widget _buildGroupCallContent({
+    required List<String> activeIds,
+    required String currentUserId,
+  }) {
+    if (_isVideoEnabled) {
+      // Multi-participant Video Grid
+      final allParticipants = activeIds.isNotEmpty ? activeIds : [currentUserId];
+      final crossAxisCount = allParticipants.length > 2 ? 2 : 1;
+
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: GridView.builder(
+          itemCount: allParticipants.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: AppSpacing.sm,
+            mainAxisSpacing: AppSpacing.sm,
+            childAspectRatio: crossAxisCount == 1 ? 1.3 : 0.9,
+          ),
+          itemBuilder: (context, index) {
+            final userId = allParticipants[index];
+            final isLocal = userId == currentUserId;
+
+            return _buildParticipantVideoTile(
+              userId: userId,
+              isLocal: isLocal,
+            );
+          },
+        ),
+      );
+    } else {
+      // Multi-participant Audio View
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.lg,
+            children: activeIds.map((userId) {
+              final isLocal = userId == currentUserId;
+              return _buildAudioParticipantBubble(userId: userId, isLocal: isLocal);
+            }).toList(),
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _buildParticipantVideoTile({
+    required String userId,
+    required bool isLocal,
+  }) {
+    final profileAsync = ref.watch(userProfileProvider(userId));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDark,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.dividerDark),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          if (isLocal &&
+              _cameraController != null &&
+              _cameraController!.value.isInitialized)
+            Positioned.fill(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: _cameraController!.value.previewSize?.height ?? 1,
+                  height: _cameraController!.value.previewSize?.width ?? 1,
+                  child: CameraPreview(_cameraController!),
+                ),
+              ),
+            )
+          else
+            Center(
+              child: profileAsync.when(
+                data: (profile) => UserAvatar(url: profile?.avatarUrl, radius: 36),
+                loading: () => const AppleLoadingIndicator(size: 24),
+                error: (_, _) => const Icon(CupertinoIcons.person_fill, size: 40, color: Colors.white54),
+              ),
+            ),
+
+          // Name Tag & Mic Indicator at Bottom
+          Positioned(
+            bottom: 8,
+            left: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isLocal && _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
+                    color: isLocal && _isMuted ? Colors.redAccent : Colors.greenAccent,
+                    size: 12,
+                  ),
+                  const SizedBox(width: 4),
+                  profileAsync.when(
+                    data: (profile) => Text(
+                      isLocal
+                          ? 'You'
+                          : (profile?.displayName.isNotEmpty == true
+                              ? profile!.displayName
+                              : (profile?.username ?? 'Member')),
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                    loading: () => const Text('...', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAudioParticipantBubble({
+    required String userId,
+    required bool isLocal,
+  }) {
+    final profileAsync = ref.watch(userProfileProvider(userId));
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedBuilder(
+              animation: _rippleController,
+              builder: (context, child) {
+                return Container(
+                  width: 80 + 20 * _rippleController.value,
+                  height: 80 + 20 * _rippleController.value,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.greenAccent.withValues(
+                        alpha: 0.8 - _rippleController.value * 0.8,
+                      ),
+                      width: 2,
+                    ),
+                  ),
+                );
+              },
+            ),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.surfaceDark,
+              ),
+              child: profileAsync.when(
+                data: (profile) => UserAvatar(url: profile?.avatarUrl, radius: 34),
+                loading: () => const CircleAvatar(radius: 34, backgroundColor: AppColors.dividerDark),
+                error: (_, _) => const CircleAvatar(radius: 34, backgroundColor: AppColors.dividerDark),
+              ),
+            ),
+            if (isLocal && _isMuted)
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(CupertinoIcons.mic_off, size: 12, color: Colors.white),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        profileAsync.when(
+          data: (profile) => Text(
+            isLocal
+                ? 'You'
+                : (profile?.displayName.isNotEmpty == true
+                    ? profile!.displayName
+                    : (profile?.username ?? 'Member')),
+            style: AppTypography.subheadline.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          loading: () => const SizedBox(width: 40, height: 12),
+          error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    );
+  }
+
+  /// Receiver Incoming Action Bar (Answer / Decline)
+  Widget _buildIncomingAnswerBar(AppLocalizations t) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          // Decline Call
+          GestureDetector(
+            onTap: _declineCall,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.phone_down_fill,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t.chatEndCall,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+
+          // Answer Call
+          GestureDetector(
+            onTap: _answerCall,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: Colors.green,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.phone_fill,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t.chatCallConnected,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Connected or Caller Controls Bar
+  Widget _buildConnectedControlsBar(ThemeData theme, AppLocalizations t) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          // Mute Mic Button
+          _buildCallButton(
+            icon: _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
+            isActive: _isMuted,
+            label: _isMuted ? t.chatUnmuteNotifications : t.chatMute,
+            onTap: () => setState(() => _isMuted = !_isMuted),
+          ),
+
+          // Video Toggle Button
+          _buildCallButton(
+            icon: _isVideoEnabled ? CupertinoIcons.videocam_fill : CupertinoIcons.videocam,
+            isActive: _isVideoEnabled,
+            label: t.chatVideo,
+            onTap: _toggleCamera,
+          ),
+
+          if (_isVideoEnabled)
+            _buildCallButton(
+              icon: CupertinoIcons.switch_camera,
+              isActive: false,
+              label: t.chatCamera,
+              onTap: _flipCamera,
+            )
+          else
+            _buildCallButton(
+              icon: _isSpeakerOn ? CupertinoIcons.volume_up : CupertinoIcons.volume_down,
+              isActive: _isSpeakerOn,
+              label: t.chatSpeaker,
+              onTap: () => setState(() => _isSpeakerOn = !_isSpeakerOn),
+            ),
+
+          // End / Leave Call Button
+          GestureDetector(
+            onTap: _endCall,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                color: Colors.redAccent,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                CupertinoIcons.phone_down_fill,
+                color: Colors.white,
+                size: 26,
+              ),
             ),
           ),
         ],

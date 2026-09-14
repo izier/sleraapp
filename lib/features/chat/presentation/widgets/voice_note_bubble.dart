@@ -157,7 +157,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      constraints: const BoxConstraints(maxWidth: 270),
+      constraints: const BoxConstraints(minWidth: 220),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -229,7 +229,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final rawAmps = widget.message?.voiceAmplitudes ?? const <double>[];
-                    const barCount = 26;
+                    final barCount = (constraints.maxWidth / 5.5).floor().clamp(18, 50);
                     final List<double> amplitudes;
                     if (rawAmps.isNotEmpty) {
                       if (rawAmps.length == barCount) {

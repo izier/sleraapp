@@ -314,13 +314,18 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
     final user = authState.value;
     if (user == null) return UserPersonalization.empty();
 
-    final doc = await FirebaseFirestore.instance
-        .collection('preferences')
-        .doc(user.id)
-        .get();
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('preferences')
+          .doc(user.id)
+          .get(const GetOptions(source: Source.serverAndCache))
+          .timeout(const Duration(milliseconds: 2500));
 
-    if (!doc.exists) return UserPersonalization.empty(userId: user.id);
-    return UserPersonalization.fromMap(doc.data(), userId: user.id);
+      if (!doc.exists) return UserPersonalization.empty(userId: user.id);
+      return UserPersonalization.fromMap(doc.data(), userId: user.id);
+    } catch (_) {
+      return UserPersonalization.empty(userId: user.id);
+    }
   }
 
   Future<void> reload() async {

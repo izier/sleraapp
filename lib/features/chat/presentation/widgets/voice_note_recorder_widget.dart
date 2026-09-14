@@ -374,7 +374,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(26),
         ),
         child: const Row(

@@ -9,10 +9,12 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -22,23 +24,199 @@ import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../providers/chat_provider.dart';
 import '../widgets/create_group_sheet.dart';
+import '../widgets/chat_delete_modal.dart';
+import '../widgets/chat_mute_modal.dart';
 import '../../domain/entities/chat_message.dart';
 
 bool chatUsesBoundedListForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
 }
 
-class ChatPage extends ConsumerWidget {
+class ChatPage extends ConsumerStatefulWidget {
   const ChatPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends ConsumerState<ChatPage> {
+  bool _isSelectionMode = false;
+  final Set<String> _selectedRoomIds = <String>{};
+
+  void _enterSelectionMode(String initialRoomId) {
+    setState(() {
+      _isSelectionMode = true;
+      _selectedRoomIds.clear();
+      _selectedRoomIds.add(initialRoomId);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedRoomIds.clear();
+    });
+  }
+
+  void _toggleRoomSelection(String roomId) {
+    setState(() {
+      if (_selectedRoomIds.contains(roomId)) {
+        _selectedRoomIds.remove(roomId);
+        if (_selectedRoomIds.isEmpty) {
+          _isSelectionMode = false;
+        }
+      } else {
+        _selectedRoomIds.add(roomId);
+      }
+    });
+  }
+
+  Future<void> _batchPin(List<ChatRoom> allRooms) async {
+    final controller = ref.read(chatControllerProvider);
+    final currentUser = ref.read(authStateProvider).value;
+    final currentUserId = currentUser?.id ?? '';
+    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final anyUnpinned = selectedRooms.any((r) => !r.pinnedByUsers.contains(currentUserId));
+
+    for (final room in selectedRooms) {
+      await controller.togglePinChat(roomId: room.id, isPinned: anyUnpinned);
+    }
+    _exitSelectionMode();
+  }
+
+  Future<void> _batchMute(List<ChatRoom> allRooms) async {
+    final controller = ref.read(chatControllerProvider);
+    final currentUser = ref.read(authStateProvider).value;
+    final currentUserId = currentUser?.id ?? '';
+    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final anyUnmuted = selectedRooms.any((r) => !r.isMutedFor(currentUserId));
+
+    if (!anyUnmuted) {
+      for (final room in selectedRooms) {
+        await controller.toggleMuteChat(roomId: room.id, isMuted: false);
+      }
+      _exitSelectionMode();
+    } else {
+      if (!mounted) return;
+      ChatMuteModal.show(
+        context,
+        onMute: (duration) async {
+          for (final room in selectedRooms) {
+            await controller.toggleMuteChat(
+              roomId: room.id,
+              isMuted: true,
+              duration: duration,
+            );
+          }
+          _exitSelectionMode();
+        },
+      );
+    }
+  }
+
+  Future<void> _batchToggleRead(List<ChatRoom> allRooms, String currentUserId) async {
+    final controller = ref.read(chatControllerProvider);
+    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final anyUnread = selectedRooms.any((r) => r.unreadCountFor(currentUserId) > 0);
+
+    for (final room in selectedRooms) {
+      if (anyUnread) {
+        await controller.markAsRead(room.id);
+      } else {
+        await controller.markAsUnread(room.id);
+      }
+    }
+    _exitSelectionMode();
+  }
+
+  Future<void> _batchClear(List<ChatRoom> allRooms) async {
+    final t = AppLocalizations.of(context)!;
+    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+
+    final confirm = await AdaptiveDialog.showConfirmation(
+      context: context,
+      title: t.chatClearHistory,
+      message: selectedRooms.length > 1
+          ? 'Are you sure you want to clear chat history for ${selectedRooms.length} chats?'
+          : t.chatClearHistoryConfirm,
+      confirmText: t.chatClearHistory,
+      isDestructive: true,
+    );
+
+    if (confirm == true && mounted) {
+      final controller = ref.read(chatControllerProvider);
+      for (final room in selectedRooms) {
+        await controller.clearChatHistory(roomId: room.id);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Cleared history for ${selectedRooms.length} chats')),
+        );
+        _exitSelectionMode();
+      }
+    }
+  }
+
+  Future<void> _batchDelete(List<ChatRoom> allRooms) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+
+    ChatDeleteModal.show(
+      context,
+      onDeleteForEveryone: () async {
+        try {
+          final controller = ref.read(chatControllerProvider);
+          for (final room in selectedRooms) {
+            await controller.deleteChatForBoth(roomId: room.id);
+          }
+          if (mounted) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(t.chatDeleteForEveryone)),
+            );
+          }
+          _exitSelectionMode();
+        } catch (e) {
+          if (mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
+      onDeleteForMe: () async {
+        try {
+          final controller = ref.read(chatControllerProvider);
+          for (final room in selectedRooms) {
+            await controller.deleteChatForMe(roomId: room.id);
+          }
+          if (mounted) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(t.chatDeleteForMe)),
+            );
+          }
+          _exitSelectionMode();
+        } catch (e) {
+          if (mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final roomsAsync = ref.watch(chatRoomsProvider);
     final currentUser = ref.watch(authStateProvider).value;
+    final currentUserId = currentUser?.id ?? '';
     final width = MediaQuery.sizeOf(context).width;
     final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(width);
+    final allRooms = roomsAsync.value ?? const <ChatRoom>[];
 
     return Scaffold(
       body: CustomScrollView(
@@ -46,29 +224,142 @@ class ChatPage extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar.large(
-            title: Text(t.chat),
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            actions: [
-              IconButton(
-                icon: const Icon(CupertinoIcons.person_3),
-                tooltip: t.chatNewGroup,
-                onPressed: () => CreateGroupSheet.show(context),
+          if (_isSelectionMode)
+            SliverAppBar(
+              pinned: true,
+              leading: IconButton(
+                icon: const Icon(CupertinoIcons.xmark),
+                onPressed: _exitSelectionMode,
               ),
-              IconButton(
-                icon: const Icon(CupertinoIcons.search),
-                tooltip: t.chatSearchMessages,
-                onPressed: () => _showChatSearch(context),
+              title: Text(
+                '${_selectedRoomIds.length} selected',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              IconButton(
-                icon: const Icon(CupertinoIcons.square_pencil),
-                tooltip: t.newMessage,
-                onPressed: () => _showUserSearch(context, ref),
-              ),
-            ],
-          ),
+              actions: [
+                IconButton(
+                  icon: const Icon(CupertinoIcons.pin),
+                  tooltip: 'Pin / Unpin',
+                  onPressed: () => _batchPin(allRooms),
+                ),
+                IconButton(
+                  icon: const Icon(CupertinoIcons.bell_slash),
+                  tooltip: 'Mute',
+                  onPressed: () => _batchMute(allRooms),
+                ),
+                IconButton(
+                  icon: const Icon(CupertinoIcons.checkmark_circle),
+                  tooltip: 'Mark read/unread',
+                  onPressed: () => _batchToggleRead(allRooms, currentUserId),
+                ),
+                PopupMenuButton<String>(
+                  icon: const Icon(CupertinoIcons.ellipsis_vertical),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'pin':
+                        _batchPin(allRooms);
+                        break;
+                      case 'mute':
+                        _batchMute(allRooms);
+                        break;
+                      case 'read':
+                        _batchToggleRead(allRooms, currentUserId);
+                        break;
+                      case 'clear':
+                        _batchClear(allRooms);
+                        break;
+                      case 'delete':
+                        _batchDelete(allRooms);
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'pin',
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.pin, color: theme.colorScheme.onSurface, size: 20),
+                          const SizedBox(width: 12),
+                          Text('Pin / Unpin', style: TextStyle(color: theme.colorScheme.onSurface)),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'mute',
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.bell_slash, color: theme.colorScheme.onSurface, size: 20),
+                          const SizedBox(width: 12),
+                          Text('Mute', style: TextStyle(color: theme.colorScheme.onSurface)),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'read',
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.checkmark_circle, color: theme.colorScheme.onSurface, size: 20),
+                          const SizedBox(width: 12),
+                          Text('Mark read / unread', style: TextStyle(color: theme.colorScheme.onSurface)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'clear',
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.clear_thick, color: AppColors.warning, size: 20),
+                          const SizedBox(width: 12),
+                          Text(
+                            t.chatClearHistory,
+                            style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.delete, color: AppColors.error, size: 20),
+                          const SizedBox(width: 12),
+                          Text(
+                            t.delete,
+                            style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          else
+            SliverAppBar.large(
+              title: Text(t.chat),
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: theme.colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              actions: [
+                IconButton(
+                  icon: const Icon(CupertinoIcons.person_3),
+                  tooltip: t.chatNewGroup,
+                  onPressed: () => CreateGroupSheet.show(context),
+                ),
+                IconButton(
+                  icon: const Icon(CupertinoIcons.search),
+                  tooltip: t.chatSearchMessages,
+                  onPressed: () => _showChatSearch(context),
+                ),
+                IconButton(
+                  icon: const Icon(CupertinoIcons.square_pencil),
+                  tooltip: t.newMessage,
+                  onPressed: () => _showUserSearch(context, ref),
+                ),
+              ],
+            ),
           roomsAsync.when(
             data: (rooms) => SliverPadding(
               padding: EdgeInsets.fromLTRB(
@@ -103,34 +394,45 @@ class ChatPage extends ConsumerWidget {
                           userProfileProvider(otherParticipantId),
                         );
 
-                        final unreadCount =
-                            room.unreadCounts[currentUser?.id] ?? 0;
+                        final unreadCount = room.unreadCountFor(currentUserId);
+                        final effectiveLastMessage = room.lastMessageFor(currentUserId);
+                        final effectiveLastMessageTime = room.lastMessageTimeFor(currentUserId);
 
                         final isPinned = room.pinnedByUsers.contains(currentUser?.id);
-                        final isMuted = room.mutedByUsers.contains(currentUser?.id);
+                        final isMuted = room.isMutedFor(currentUser?.id ?? '');
+                        final isSelected = _selectedRoomIds.contains(room.id);
 
                         return _ChatListContentWidth(
                           child: InkWell(
                             onTap: () {
-                              context.push(
-                                RouteNames.chatRoom,
-                                extra: {
-                                  'roomId': room.id,
-                                  'otherParticipantName': displayTitle,
-                                  'otherParticipantId':
-                                      isGroup ? null : otherParticipantId,
-                                },
-                              );
+                              if (_isSelectionMode) {
+                                _toggleRoomSelection(room.id);
+                              } else {
+                                context.push(
+                                  RouteNames.chatRoom,
+                                  extra: {
+                                    'roomId': room.id,
+                                    'otherParticipantName': displayTitle,
+                                    'otherParticipantId':
+                                        isGroup ? null : otherParticipantId,
+                                  },
+                                );
+                              }
                             },
                             onLongPress: () {
-                              _showRoomContextMenu(
-                                context,
-                                ref,
-                                room: room,
-                                displayTitle: displayTitle,
-                                isPinned: isPinned,
-                                isMuted: isMuted,
-                              );
+                              if (_isSelectionMode) {
+                                _toggleRoomSelection(room.id);
+                              } else {
+                                _showRoomContextMenu(
+                                  context,
+                                  ref,
+                                  room: room,
+                                  displayTitle: displayTitle,
+                                  isPinned: isPinned,
+                                  isMuted: isMuted,
+                                  unreadCount: unreadCount,
+                                );
+                              }
                             },
                             child: Column(
                               children: [
@@ -141,14 +443,23 @@ class ChatPage extends ConsumerWidget {
                                   child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
+                                      if (_isSelectionMode) ...[
+                                        Checkbox(
+                                          value: isSelected,
+                                          onChanged: (_) => _toggleRoomSelection(room.id),
+                                          shape: const CircleBorder(),
+                                          activeColor: theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                      ],
                                       if (isGroup)
                                         CircleAvatar(
                                           radius: 28,
-                                          backgroundColor: theme.colorScheme.primaryContainer,
+                                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
                                           child: Icon(
                                             CupertinoIcons.group_solid,
                                             size: 24,
-                                            color: theme.colorScheme.onPrimaryContainer,
+                                            color: theme.colorScheme.onSurfaceVariant,
                                           ),
                                         )
                                       else
@@ -175,6 +486,11 @@ class ChatPage extends ConsumerWidget {
                                               displayTitle.isNotEmpty
                                                   ? displayTitle[0]
                                                   : '?',
+                                              style: TextStyle(
+                                                color: theme.colorScheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 18,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -209,8 +525,10 @@ class ChatPage extends ConsumerWidget {
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
-                                              room.lastMessage ??
-                                                  t.chatNoMessagesYet,
+                                              _formatRoomLastMessage(
+                                                effectiveLastMessage,
+                                                t,
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: theme.textTheme.bodyMedium
@@ -228,9 +546,9 @@ class ChatPage extends ConsumerWidget {
                                       ),
                                       const SizedBox(width: AppSpacing.md),
                                       _RoomMeta(
-                                        time: room.lastMessageTime == null
+                                        time: effectiveLastMessageTime == null
                                             ? null
-                                            : _formatTime(room.lastMessageTime!),
+                                            : _formatTime(effectiveLastMessageTime),
                                         unreadCount: unreadCount,
                                         isPinned: isPinned,
                                       ),
@@ -258,6 +576,29 @@ class ChatPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  String _formatRoomLastMessage(String? raw, AppLocalizations t) {
+    if (raw == null || raw.trim().isEmpty) return t.chatNoMessagesYet;
+    final trimmed = raw.trim();
+    switch (trimmed.toLowerCase()) {
+      case 'photo':
+        return '📷 Photo';
+      case 'photos':
+      case 'medias':
+        return '🖼️ Medias';
+      case 'video':
+        return '🎥 Video';
+      case 'voice message':
+      case 'voice note':
+        return '🎤 Voice note';
+      case 'view once':
+        return '🔒 View Once';
+      case 'timed message':
+        return '⏱️ Timed message';
+      default:
+        return trimmed;
+    }
   }
 
   String _formatTime(DateTime dt) {
@@ -290,9 +631,15 @@ class ChatPage extends ConsumerWidget {
     required String displayTitle,
     required bool isPinned,
     required bool isMuted,
+    required int unreadCount,
   }) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final controller = ref.read(chatControllerProvider);
+
+    final currentUser = ref.read(authStateProvider).value;
+    final isOwner = room.createdBy == currentUser?.id;
+    final isAdmin = isOwner || room.adminUserIds.contains(currentUser?.id ?? '');
 
     AppBottomSheet.show<void>(
       context: context,
@@ -305,9 +652,43 @@ class ChatPage extends ConsumerWidget {
             ListTile(
               leading: Icon(
                 isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
-                color: Theme.of(sheetContext).colorScheme.primary,
+                color: theme.colorScheme.onSurface,
               ),
-              title: Text(isPinned ? t.chatUnpinChat : t.chatPinToTop),
+              title: Text(
+                isPinned ? t.chatUnpinChat : t.chatPinToTop,
+                style: TextStyle(color: theme.colorScheme.onSurface),
+              ),
+              trailing: isPinned
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            CupertinoIcons.pin_fill,
+                            size: 12,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Pinned',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : null,
               onTap: () {
                 Navigator.pop(sheetContext);
                 controller.togglePinChat(roomId: room.id, isPinned: !isPinned);
@@ -316,54 +697,288 @@ class ChatPage extends ConsumerWidget {
             ListTile(
               leading: Icon(
                 isMuted ? CupertinoIcons.bell : CupertinoIcons.bell_slash,
-                color: Theme.of(sheetContext).colorScheme.primary,
+                color: theme.colorScheme.onSurface,
               ),
-              title: Text(isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications),
+              title: Text(
+                isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications,
+                style: TextStyle(color: theme.colorScheme.onSurface),
+              ),
+              trailing: isMuted
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme
+                            .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            CupertinoIcons.bell_slash_fill,
+                            size: 12,
+                            color: theme.colorScheme
+                                .onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Muted',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : null,
               onTap: () {
                 Navigator.pop(sheetContext);
-                controller.toggleMuteChat(roomId: room.id, isMuted: !isMuted);
+                if (isMuted) {
+                  controller.toggleMuteChat(roomId: room.id, isMuted: false);
+                } else {
+                  ChatMuteModal.show(
+                    context,
+                    onMute: (duration) {
+                      controller.toggleMuteChat(
+                        roomId: room.id,
+                        isMuted: true,
+                        duration: duration,
+                      );
+                    },
+                  );
+                }
+              },
+            ),
+            if (unreadCount > 0)
+              ListTile(
+                leading: Icon(
+                  CupertinoIcons.check_mark_circled,
+                  color: theme.colorScheme.onSurface,
+                ),
+                title: Text(
+                  t.chatMarkAsRead,
+                  style: TextStyle(color: theme.colorScheme.onSurface),
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$unreadCount',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  controller.markAsRead(room.id);
+                },
+              )
+            else
+              ListTile(
+                leading: Icon(
+                  CupertinoIcons.chat_bubble_2,
+                  color: theme.colorScheme.onSurface,
+                ),
+                title: Text(
+                  'Mark as unread',
+                  style: TextStyle(color: theme.colorScheme.onSurface),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  controller.markAsUnread(room.id);
+                },
+              ),
+            ListTile(
+              leading: Icon(
+                CupertinoIcons.checkmark_circle,
+                color: theme.colorScheme.onSurface,
+              ),
+              title: Text(
+                'Select',
+                style: TextStyle(color: theme.colorScheme.onSurface),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _enterSelectionMode(room.id);
               },
             ),
             ListTile(
-              leading: Icon(
-                CupertinoIcons.check_mark_circled,
-                color: Theme.of(sheetContext).colorScheme.primary,
+              leading: const Icon(
+                CupertinoIcons.clear_thick,
+                color: AppColors.warning,
               ),
-              title: Text(t.chatMarkAsRead),
+              title: Text(
+                t.chatClearHistory,
+                style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
+              ),
               onTap: () {
                 Navigator.pop(sheetContext);
-                controller.markAsRead(room.id);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.trash,
-                color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-              ),
-              title: Text(t.chatClearHistory),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                controller.clearChatHistory(roomId: room.id);
+                _confirmClearHistory(context, ref, room);
               },
             ),
             const Divider(height: 1),
-            ListTile(
-              leading: const Icon(
-                CupertinoIcons.delete,
-                color: Colors.redAccent,
+            if (room.isGroup) ...[
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.square_arrow_right,
+                  color: AppColors.error,
+                ),
+                title: const Text(
+                  'Leave group',
+                  style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _confirmLeaveGroup(context, ref, room);
+                },
               ),
-              title: Text(
-                t.delete,
-                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+              if (isAdmin)
+                ListTile(
+                  leading: const Icon(
+                    CupertinoIcons.trash,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Delete group',
+                    style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _confirmDeleteGroup(context, ref, room);
+                  },
+                ),
+            ] else
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.delete,
+                  color: AppColors.error,
+                ),
+                title: Text(
+                  t.delete,
+                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _confirmDeleteChat(context, ref, room);
+                },
               ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                controller.deleteChatForUser(roomId: room.id);
-              },
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmLeaveGroup(BuildContext context, WidgetRef ref, ChatRoom room) async {
+    final confirm = await AdaptiveDialog.showConfirmation(
+      context: context,
+      title: 'Leave Group',
+      message: 'Are you sure you want to leave this group? You will no longer receive new messages.',
+      confirmText: 'Leave',
+      isDestructive: true,
+    );
+    if (confirm == true && context.mounted) {
+      await ref.read(chatControllerProvider).leaveGroup(roomId: room.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Left group')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteGroup(BuildContext context, WidgetRef ref, ChatRoom room) async {
+    final confirm = await AdaptiveDialog.showConfirmation(
+      context: context,
+      title: 'Delete Group',
+      message: 'Are you sure you want to delete this group? All messages and media will be removed for everyone.',
+      confirmText: 'Delete',
+      isDestructive: true,
+    );
+    if (confirm == true && context.mounted) {
+      await ref.read(chatControllerProvider).deleteGroup(roomId: room.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Group deleted')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmClearHistory(BuildContext context, WidgetRef ref, ChatRoom room) async {
+    final t = AppLocalizations.of(context)!;
+    final confirm = await AdaptiveDialog.showConfirmation(
+      context: context,
+      title: t.chatClearHistory,
+      message: t.chatClearHistoryConfirm,
+      confirmText: t.chatClearHistory,
+      isDestructive: true,
+    );
+    if (confirm == true && context.mounted) {
+      await ref
+          .read(chatControllerProvider)
+          .clearChatHistory(roomId: room.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.chatClearHistory)),
+        );
+      }
+    }
+  }
+
+  void _confirmDeleteChat(BuildContext context, WidgetRef ref, ChatRoom room) {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    ChatDeleteModal.show(
+      context,
+      onDeleteForEveryone: () async {
+        try {
+          await ref
+              .read(chatControllerProvider)
+              .deleteChatForBoth(roomId: room.id);
+          if (context.mounted) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(t.chatDeleteForEveryone)),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
+      onDeleteForMe: () async {
+        try {
+          await ref
+              .read(chatControllerProvider)
+              .deleteChatForMe(roomId: room.id);
+          if (context.mounted) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(t.chatDeleteForMe)),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to delete chat')),
+            );
+          }
+        }
+      },
     );
   }
 

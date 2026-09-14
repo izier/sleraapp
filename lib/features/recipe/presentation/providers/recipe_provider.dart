@@ -119,7 +119,7 @@ class RecipeController extends AsyncNotifier<Recipe?> {
                 currentUserId: user?.id,
               )
             : recipe;
-        return RecipeSocialStateHydrator.hydrate(
+        return await RecipeSocialStateHydrator.hydrate(
           recipe: parsed,
           userId: user?.id,
         );

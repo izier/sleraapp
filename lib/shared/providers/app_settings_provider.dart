@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../../l10n/app_localizations.dart';
+
 class AppSettingsState {
   const AppSettingsState({
     required this.themeMode,
@@ -151,11 +153,12 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   }
 
   Future<void> setVoiceLanguageCode(String languageCode) async {
-    final normalized = switch (languageCode) {
-      'en' => 'en',
-      'id' => 'id',
-      _ => 'app',
-    };
+    final isSupported = AppLocalizations.supportedLocales.any(
+      (loc) => loc.languageCode.toLowerCase() == languageCode.toLowerCase(),
+    );
+    final normalized = (languageCode == 'app' || isSupported)
+        ? languageCode.toLowerCase()
+        : 'app';
     state = state.copyWith(voiceLanguageCode: normalized);
     final box = Hive.box(_boxName);
     await box.put(_voiceLanguageCodeKey, normalized);

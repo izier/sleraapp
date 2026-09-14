@@ -64,12 +64,12 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
     return Container(
       constraints: const BoxConstraints(maxWidth: 300),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2430) : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: isAllCompleted
-              ? Colors.green.withValues(alpha: 0.4)
-              : Colors.indigo.withValues(alpha: 0.3),
+              ? AppColors.success.withValues(alpha: 0.4)
+              : AppColors.aiMagic.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
@@ -92,7 +92,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: (isAllCompleted ? Colors.green : Colors.indigo)
+                    color: (isAllCompleted ? AppColors.success : AppColors.aiMagic)
                         .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
@@ -104,7 +104,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                             ? CupertinoIcons.checkmark_seal_fill
                             : CupertinoIcons.checkmark_square_fill,
                         size: 13,
-                        color: isAllCompleted ? Colors.green : Colors.indigo,
+                        color: isAllCompleted ? AppColors.success : AppColors.aiMagic,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -112,7 +112,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: isAllCompleted ? Colors.green : Colors.indigo,
+                          color: isAllCompleted ? AppColors.success : AppColors.aiMagic,
                           letterSpacing: 0.4,
                         ),
                       ),
@@ -163,7 +163,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                     minHeight: 5,
                     backgroundColor: theme.colorScheme.surfaceContainerHighest,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      isAllCompleted ? Colors.green : AppColors.primary,
+                      isAllCompleted ? AppColors.success : AppColors.primary,
                     ),
                   );
                 },
@@ -207,12 +207,12 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                           height: 22,
                           decoration: BoxDecoration(
                             color: item.isCompleted
-                                ? Colors.green
+                                ? AppColors.success
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: item.isCompleted
-                                  ? Colors.green
+                                  ? AppColors.success
                                   : theme.colorScheme.outlineVariant,
                               width: 1.8,
                             ),
@@ -250,9 +250,9 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                                   item.completedByUserName != null)
                                 Text(
                                   'Completed by ${item.completedByUserName}',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 10,
-                                    color: Colors.green[600],
+                                    color: AppColors.success,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -271,18 +271,18 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.15),
+                  color: AppColors.success.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.sparkles, size: 14, color: Colors.green),
+                    const Icon(CupertinoIcons.sparkles, size: 14, color: AppColors.success),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         t.chatChecklistAllCompleted,
                         style: const TextStyle(
-                          color: Colors.green,
+                          color: AppColors.success,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),

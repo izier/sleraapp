@@ -19,6 +19,7 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../auth/domain/services/username_policy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -270,9 +271,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   }
 
   Future<void> _pickAvatar() async {
-    final image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      setState(() => _localAvatarPath = image.path);
+    final source = await AppBottomSheet.showImageSourcePicker(
+      context,
+      title: 'Profile Photo',
+      onRemove: _localAvatarPath != null
+          ? () {
+              setState(() => _localAvatarPath = null);
+              Navigator.of(context).pop();
+            }
+          : null,
+    );
+    if (source != null) {
+      final image = await _picker.pickImage(source: source);
+      if (image != null) {
+        setState(() => _localAvatarPath = image.path);
+      }
     }
   }
 

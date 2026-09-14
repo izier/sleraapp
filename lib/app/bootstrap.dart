@@ -119,16 +119,6 @@ Future<ProviderContainer> _initializeServices() async {
     ),
   ]);
 
-  if (kDebugMode) {
-    unawaited(
-      FirebaseAppCheck.instance.getToken().then((token) {
-        debugPrint('🔥 [AppCheck] Active Debug Token: $token');
-      }).catchError((e, st) {
-        Logger.error('🔥 [AppCheck] Could not retrieve App Check token', e, st as StackTrace?);
-      }),
-    );
-  }
-
   // 3. Offload MobileAds to background initialization so it does not block first frame
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||

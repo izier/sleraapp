@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../services/media/media_cache_service.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 
 final storageBreakdownProvider =
     FutureProvider.autoDispose<CacheSizeBreakdown>((ref) async {
@@ -23,29 +24,30 @@ class StorageManagementPage extends ConsumerStatefulWidget {
       _StorageManagementPageState();
 }
 
-class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
+class _StorageManagementPageState
+    extends ConsumerState<StorageManagementPage> {
   bool _isClearing = false;
 
-  Future<void> _handleClear(
-    String label,
-    Future<void> Function() clearAction,
-  ) async {
+  Future<void> _handleClear(String label, Future<void> Function() clearFn) async {
     setState(() => _isClearing = true);
     try {
-      await clearAction();
+      await clearFn();
       ref.invalidate(storageBreakdownProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('$label cleared successfully'),
-            duration: const Duration(seconds: 2),
+            content: Text('$label cleared'),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to clear $label: $e')),
+          SnackBar(
+            content: Text('Failed to clear $label: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
     } finally {
@@ -53,37 +55,20 @@ class _StorageManagementPageState extends ConsumerState<StorageManagementPage> {
     }
   }
 
-  void _confirmClearAll(BuildContext context) {
-    showDialog<void>(
+  Future<void> _confirmClearAll(BuildContext context) async {
+    final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(CupertinoIcons.trash, color: Colors.redAccent, size: 22),
-            SizedBox(width: 8),
-            Text('Clear All Caches?'),
-          ],
-        ),
-        content: const Text(
+      title: 'Clear All Caches?',
+      message:
           'This will remove all downloaded media, cached recipe images, voice notes, and temporary preview files from your device. Data stored on the server will not be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
-              Navigator.pop(ctx);
-              final cacheService = ref.read(mediaCacheServiceProvider);
-              _handleClear('All caches', cacheService.clearAllCache);
-            },
-            child: const Text('Clear All'),
-          ),
-        ],
-      ),
+      confirmText: 'Clear All',
+      isDestructive: true,
     );
+
+    if (confirm == true && mounted) {
+      final cacheService = ref.read(mediaCacheServiceProvider);
+      _handleClear('All caches', cacheService.clearAllCache);
+    }
   }
 
   @override

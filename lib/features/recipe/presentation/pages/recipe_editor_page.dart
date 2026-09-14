@@ -1,4 +1,5 @@
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
@@ -435,10 +436,13 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
   }
 
   Future<void> _pickImage() async {
-    final image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      setState(() => imageUrls = [...imageUrls, image.path]);
-      _updateDraft();
+    final source = await AppBottomSheet.showImageSourcePicker(context);
+    if (source != null) {
+      final image = await _picker.pickImage(source: source);
+      if (image != null) {
+        setState(() => imageUrls = [...imageUrls, image.path]);
+        _updateDraft();
+      }
     }
   }
 
@@ -446,58 +450,46 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.addTag, style: AppTypography.title3Emphasized),
-        backgroundColor: theme.colorScheme.surface,
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: AppTypography.subheadline,
-          decoration: InputDecoration(
-            hintText: t.tagHint,
-            hintStyle: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+    AdaptiveDialog.show(
+      context,
+      title: t.addTag,
+      contentWidget: TextField(
+        controller: controller,
+        autofocus: true,
+        style: AppTypography.subheadline,
+        decoration: InputDecoration(
+          hintText: t.tagHint,
+          hintStyle: AppTypography.subheadline.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          onSubmitted: (val) {
-            if (val.trim().isNotEmpty) {
-              setState(() => tags = [...tags, val.trim().toLowerCase()]);
+        ),
+        onSubmitted: (val) {
+          if (val.trim().isNotEmpty) {
+            setState(() => tags = [...tags, val.trim().toLowerCase()]);
+            _updateDraft();
+          }
+          Navigator.pop(context);
+        },
+      ),
+      actions: [
+        AdaptiveDialogAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        AdaptiveDialogAction(
+          isDefault: true,
+          onPressed: () {
+            if (controller.text.trim().isNotEmpty) {
+              setState(
+                () => tags = [...tags, controller.text.trim().toLowerCase()],
+              );
               _updateDraft();
             }
             Navigator.pop(context);
           },
+          child: Text(t.save),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              t.cancel,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                setState(
-                  () => tags = [...tags, controller.text.trim().toLowerCase()],
-                );
-                _updateDraft();
-              }
-              Navigator.pop(context);
-            },
-            child: Text(
-              t.save,
-              style: AppTypography.buttonMedium.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

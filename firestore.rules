@@ -70,8 +70,12 @@ service cloud.firestore {
       return signedIn() &&
         roomId != null &&
         roomId != "" &&
-        exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
-        request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('participantIds', []);
+        (
+          !exists(/databases/$(database)/documents/chat_rooms/$(roomId)) ||
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('participantIds', []) ||
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('memberIds', []) ||
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
+        );
     }
 
     function validString(field, maxSize) {
@@ -2275,7 +2279,7 @@ service cloud.firestore {
       }
 
       match /blocked_users/{targetUserId} {
-        allow read, delete: if isSelf(userId);
+        allow read, delete: if isSelf(userId) || (signedIn() && request.auth.uid == targetUserId);
         allow create, update: if isSelf(userId)
           && validBlockedUser(targetUserId);
       }
@@ -2381,21 +2385,30 @@ service cloud.firestore {
                   && (
                     !exists(/databases/$(database)/documents/chat_rooms/$(roomId)) ||
                     request.auth.uid in resource.data.get('participantIds', []) ||
+                    request.auth.uid in resource.data.get('memberIds', []) ||
+                    request.auth.uid in resource.data.get('adminUserIds', []) ||
                     isAdmin()
                   );
 
       allow create: if signedIn()
-                    && request.auth.uid in request.resource.data.get('participantIds', []);
+                    && (
+                      request.auth.uid in request.resource.data.get('participantIds', []) ||
+                      request.auth.uid in request.resource.data.get('memberIds', []) ||
+                      request.auth.uid in request.resource.data.get('adminUserIds', [])
+                    );
 
       allow update: if signedIn()
                     && (
                       request.auth.uid in resource.data.get('participantIds', []) ||
+                      request.auth.uid in resource.data.get('memberIds', []) ||
+                      request.auth.uid in request.resource.data.get('participantIds', []) ||
                       isAdmin()
                     );
 
       allow delete: if signedIn()
                     && (
                       request.auth.uid in resource.data.get('participantIds', []) ||
+                      request.auth.uid in resource.data.get('memberIds', []) ||
                       isAdmin()
                     );
 

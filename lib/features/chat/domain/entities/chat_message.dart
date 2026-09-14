@@ -251,6 +251,73 @@ class ChatMessage {
   final String? historySubtitle;
   final double? historyTotalCost;
   final List<String> historyItems;
+
+  String get previewSnippet {
+    if (isViewOnce) return '🔒 View Once';
+    if (ephemeralSeconds != null) return '⏱️ Timed message';
+
+    switch (type) {
+      case 'image':
+        return text.trim().isNotEmpty ? '📷 ${text.trim()}' : '📷 Photo';
+      case 'media_group':
+        return text.trim().isNotEmpty ? '🖼️ ${text.trim()}' : '🖼️ Medias';
+      case 'video':
+        return text.trim().isNotEmpty ? '🎥 ${text.trim()}' : '🎥 Video';
+      case 'voice':
+        return '🎤 Voice note';
+      case 'recipe':
+        final title = recipeTitle?.isNotEmpty == true
+            ? recipeTitle!
+            : (text.trim().isNotEmpty ? text.trim() : 'Recipe');
+        return '🍳 Recipe: $title';
+      case 'location':
+        final loc = locationName?.isNotEmpty == true
+            ? locationName!
+            : 'Shared Location';
+        return '📍 Location: $loc';
+      case 'poll':
+        final q = pollQuestion?.isNotEmpty == true ? pollQuestion! : 'Poll';
+        return '📊 Poll: $q';
+      case 'checklist':
+        final c = checklistTitle?.isNotEmpty == true
+            ? checklistTitle!
+            : 'Checklist';
+        return '📝 Checklist: $c';
+      case 'shopping_list':
+        final s = shoppingListTitle?.isNotEmpty == true
+            ? shoppingListTitle!
+            : 'Shopping List';
+        return '🛒 List: $s';
+      case 'pantry_item':
+        final p = pantryItemName?.isNotEmpty == true
+            ? pantryItemName!
+            : 'Pantry Item';
+        return '🥕 Pantry: $p';
+      case 'video_post':
+        final v = videoPostTitle?.isNotEmpty == true ? videoPostTitle! : 'Bite';
+        return '🎬 Bite: $v';
+      case 'history_item':
+        final h = historyTitle?.isNotEmpty == true ? historyTitle! : 'History';
+        return '📜 $h';
+      default:
+        return text.isNotEmpty ? text : 'Message';
+    }
+  }
+
+  String? get previewImageUrl {
+    if (imageUrl != null && imageUrl!.isNotEmpty) return imageUrl;
+    if (mediaUrls.isNotEmpty) return mediaUrls.first;
+    if (videoThumbnailUrl != null && videoThumbnailUrl!.isNotEmpty) {
+      return videoThumbnailUrl;
+    }
+    if (cookingRecipeImageUrl != null && cookingRecipeImageUrl!.isNotEmpty) {
+      return cookingRecipeImageUrl;
+    }
+    if (videoPostThumbnailUrl != null && videoPostThumbnailUrl!.isNotEmpty) {
+      return videoPostThumbnailUrl;
+    }
+    return null;
+  }
 }
 
 class ChatRoom {
@@ -265,6 +332,9 @@ class ChatRoom {
     this.isGroup = false,
     this.groupName,
     this.groupAvatarUrl,
+    this.groupDescription,
+    this.createdBy,
+    this.activeCallId,
     this.adminUserIds = const [],
     this.pinnedMessageId,
     this.pinnedMessageIds = const [],
@@ -273,7 +343,10 @@ class ChatRoom {
     this.typingUserIds = const [],
     this.pinnedByUsers = const [],
     this.mutedByUsers = const [],
+    this.mutedUntil = const {},
     this.deletedForUsers = const [],
+    this.clearedAt = const {},
+    this.isSharingRestricted = false,
   });
 
   final String id;
@@ -288,6 +361,9 @@ class ChatRoom {
   final bool isGroup;
   final String? groupName;
   final String? groupAvatarUrl;
+  final String? groupDescription;
+  final String? createdBy;
+  final String? activeCallId;
   final List<String> adminUserIds;
   final String? pinnedMessageId;
   final List<String> pinnedMessageIds;
@@ -298,7 +374,114 @@ class ChatRoom {
   /// Personalization & settings
   final List<String> pinnedByUsers;
   final List<String> mutedByUsers;
+  final Map<String, DateTime> mutedUntil;
   final List<String> deletedForUsers;
+  final bool isSharingRestricted;
+
+  /// Check whether notifications are muted for [userId] (considering duration).
+  bool isMutedFor(String userId) {
+    if (!mutedByUsers.contains(userId)) return false;
+    final until = mutedUntil[userId];
+    if (until != null && DateTime.now().isAfter(until)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Per-user timestamps when chat history was cleared or deleted
+  final Map<String, DateTime> clearedAt;
+
+  /// Returns the effective last message for [userId], taking into account
+  /// whether the user has cleared/deleted their chat history.
+  String? lastMessageFor(String userId) {
+    final userCleared = clearedAt[userId];
+    if (userCleared != null && lastMessageTime != null) {
+      if (!lastMessageTime!.isAfter(userCleared)) {
+        return null;
+      }
+    }
+    return lastMessage;
+  }
+
+  /// Returns the effective last message timestamp for [userId],
+  /// or null if the chat was cleared after the last message.
+  DateTime? lastMessageTimeFor(String userId) {
+    final userCleared = clearedAt[userId];
+    if (userCleared != null && lastMessageTime != null) {
+      if (!lastMessageTime!.isAfter(userCleared)) {
+        return null;
+      }
+    }
+    return lastMessageTime;
+  }
+
+  /// Returns the effective unread count for [userId].
+  int unreadCountFor(String userId) {
+    final userCleared = clearedAt[userId];
+    if (userCleared != null && lastMessageTime != null) {
+      if (!lastMessageTime!.isAfter(userCleared)) {
+        return 0;
+      }
+    }
+    return unreadCounts[userId] ?? 0;
+  }
+
+  ChatRoom copyWith({
+    String? id,
+    List<String>? participantIds,
+    Map<String, String>? participantNames,
+    String? lastMessage,
+    DateTime? lastMessageTime,
+    Map<String, int>? unreadCounts,
+    bool? isGroup,
+    String? groupName,
+    String? groupAvatarUrl,
+    String? groupDescription,
+    String? createdBy,
+    String? activeCallId,
+    bool clearActiveCallId = false,
+    List<String>? adminUserIds,
+    String? pinnedMessageId,
+    List<String>? pinnedMessageIds,
+    String? pinnedMessageText,
+    String? pinnedMessageSenderName,
+    List<String>? typingUserIds,
+    List<String>? pinnedByUsers,
+    List<String>? mutedByUsers,
+    Map<String, DateTime>? mutedUntil,
+    List<String>? deletedForUsers,
+    bool? isSharingRestricted,
+    Map<String, DateTime>? clearedAt,
+  }) {
+    return ChatRoom(
+      id: id ?? this.id,
+      participantIds: participantIds ?? this.participantIds,
+      participantNames: participantNames ?? this.participantNames,
+      lastMessage: lastMessage ?? this.lastMessage,
+      lastMessageTime: lastMessageTime ?? this.lastMessageTime,
+      unreadCounts: unreadCounts ?? this.unreadCounts,
+      isGroup: isGroup ?? this.isGroup,
+      groupName: groupName ?? this.groupName,
+      groupAvatarUrl: groupAvatarUrl ?? this.groupAvatarUrl,
+      groupDescription: groupDescription ?? this.groupDescription,
+      createdBy: createdBy ?? this.createdBy,
+      activeCallId:
+          clearActiveCallId ? null : (activeCallId ?? this.activeCallId),
+      adminUserIds: adminUserIds ?? this.adminUserIds,
+      pinnedMessageId: pinnedMessageId ?? this.pinnedMessageId,
+      pinnedMessageIds: pinnedMessageIds ?? this.pinnedMessageIds,
+      pinnedMessageText: pinnedMessageText ?? this.pinnedMessageText,
+      pinnedMessageSenderName:
+          pinnedMessageSenderName ?? this.pinnedMessageSenderName,
+      typingUserIds: typingUserIds ?? this.typingUserIds,
+      pinnedByUsers: pinnedByUsers ?? this.pinnedByUsers,
+      mutedByUsers: mutedByUsers ?? this.mutedByUsers,
+      mutedUntil: mutedUntil ?? this.mutedUntil,
+      deletedForUsers: deletedForUsers ?? this.deletedForUsers,
+      isSharingRestricted: isSharingRestricted ?? this.isSharingRestricted,
+      clearedAt: clearedAt ?? this.clearedAt,
+    );
+  }
 }
 
 enum CallType { audio, video }
@@ -321,6 +504,11 @@ class CallSession {
     this.connectedAt,
     this.endedAt,
     this.durationSeconds = 0,
+    this.isGroupCall = false,
+    this.participantIds = const [],
+    this.activeParticipantIds = const [],
+    this.groupName,
+    this.groupAvatarUrl,
   });
 
   final String id;
@@ -337,6 +525,11 @@ class CallSession {
   final DateTime? connectedAt;
   final DateTime? endedAt;
   final int durationSeconds;
+  final bool isGroupCall;
+  final List<String> participantIds;
+  final List<String> activeParticipantIds;
+  final String? groupName;
+  final String? groupAvatarUrl;
 
   CallSession copyWith({
     String? id,
@@ -353,6 +546,11 @@ class CallSession {
     DateTime? connectedAt,
     DateTime? endedAt,
     int? durationSeconds,
+    bool? isGroupCall,
+    List<String>? participantIds,
+    List<String>? activeParticipantIds,
+    String? groupName,
+    String? groupAvatarUrl,
   }) {
     return CallSession(
       id: id ?? this.id,
@@ -369,6 +567,11 @@ class CallSession {
       connectedAt: connectedAt ?? this.connectedAt,
       endedAt: endedAt ?? this.endedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
+      isGroupCall: isGroupCall ?? this.isGroupCall,
+      participantIds: participantIds ?? this.participantIds,
+      activeParticipantIds: activeParticipantIds ?? this.activeParticipantIds,
+      groupName: groupName ?? this.groupName,
+      groupAvatarUrl: groupAvatarUrl ?? this.groupAvatarUrl,
     );
   }
 }

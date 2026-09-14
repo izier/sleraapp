@@ -1,6 +1,6 @@
 import 'dart:async';
 
-// Triggering re-analysis
+import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
@@ -356,22 +356,12 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     if (selected.isEmpty || _isDeletingSelected) return;
 
     final t = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.delete),
-        content: Text('Delete ${selected.length} items?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(t.delete),
-          ),
-        ],
-      ),
+      title: t.delete,
+      message: 'Delete ${selected.length} items?',
+      confirmText: t.delete,
+      isDestructive: true,
     );
 
     if (confirmed == true) {
