@@ -38,8 +38,8 @@ class TextAnnotation {
   TextAnnotation({
     required this.text,
     required this.position,
-    this.color = Colors.white,
-    this.backgroundColor = Colors.black54,
+    this.color = AppColors.textOnDark,
+    this.backgroundColor = AppColors.overlayMid,
     this.fontSize = 20.0,
   });
 
@@ -126,16 +126,16 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   final GlobalKey _previewKey = GlobalKey();
 
   final List<Color> _palette = const [
-    Color(0xFFE05A47), // Terracotta
-    Colors.white,
-    Colors.black,
-    Color(0xFFFF3B30), // Red
-    Color(0xFFFF9500), // Orange
-    Color(0xFFFFCC00), // Yellow
-    Color(0xFF34C759), // Green
-    Color(0xFF007AFF), // Blue
-    Color(0xFF5856D6), // Purple
-    Color(0xFFFF2D55), // Pink
+    AppColors.drawingTerracotta,
+    AppColors.textOnDark,
+    AppColors.bgDark,
+    AppColors.drawingRed,
+    AppColors.drawingOrange,
+    AppColors.drawingYellow,
+    AppColors.drawingGreen,
+    AppColors.drawingBlue,
+    AppColors.drawingPurple,
+    AppColors.drawingPink,
   ];
 
   @override
@@ -237,25 +237,26 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
   Future<void> _addTextAnnotation() async {
     final textController = TextEditingController();
+    final t = AppLocalizations.of(context)!;
     final text = await AdaptiveDialog.show<String>(
       context,
-      title: 'Add Text',
+      title: t.addAnnotationText,
       contentWidget: TextField(
         controller: textController,
         autofocus: true,
-        decoration: const InputDecoration(
-          hintText: 'Enter annotation text...',
+        decoration: InputDecoration(
+          hintText: t.enterAnnotationHint,
         ),
       ),
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t.cancel),
         ),
         AdaptiveDialogAction(
           isDefault: true,
           onPressed: () => Navigator.pop(context, textController.text.trim()),
-          child: const Text('Add'),
+          child: Text(t.addMembersButton),
         ),
       ],
     );
@@ -462,13 +463,13 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
     if (_isLoading || _decodedImage == null) {
       return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(child: CupertinoActivityIndicator(color: Colors.white)),
+        backgroundColor: AppColors.bgDark,
+        body: Center(child: CupertinoActivityIndicator(color: AppColors.textOnDark)),
       );
     }
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.bgDark,
       body: Stack(
         children: [
           SafeArea(
@@ -480,7 +481,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                   child: Row(
                     children: [
                   IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, color: Colors.white),
+                    icon: const Icon(CupertinoIcons.xmark, color: AppColors.textOnDark),
                     tooltip: 'Cancel',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -508,19 +509,19 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
                   // Undo & Redo
                   IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_uturn_left, color: Colors.white, size: 20),
+                    icon: const Icon(CupertinoIcons.arrow_uturn_left, color: AppColors.textOnDark, size: 20),
                     tooltip: t.undo,
                     onPressed: (_drawingPaths.isNotEmpty || _textAnnotations.isNotEmpty)
                         ? _undo
                         : null,
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_uturn_right, color: Colors.white, size: 20),
+                    icon: const Icon(CupertinoIcons.arrow_uturn_right, color: AppColors.textOnDark, size: 20),
                     tooltip: t.redo,
                     onPressed: _redoDrawingPaths.isNotEmpty ? _redo : null,
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.arrow_counterclockwise, color: Colors.white, size: 20),
+                    icon: const Icon(CupertinoIcons.arrow_counterclockwise, color: AppColors.textOnDark, size: 20),
                     tooltip: t.reset,
                     onPressed: _resetAll,
                   ),
@@ -636,7 +637,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                                           border: Border.all(
                                             color: _selectedTextIndex == index
                                                 ? AppColors.primary
-                                                : Colors.transparent,
+                                                : AppColors.transparent,
                                             width: 1.5,
                                           ),
                                         ),
@@ -678,7 +679,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
             // BOTTOM TOOLBAR TABS
             Container(
-              color: const Color(0xFF141414),
+              color: AppColors.editorBarBg,
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -724,9 +725,9 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
       ),
       if (_isExporting)
         Container(
-          color: Colors.black54,
+          color: AppColors.overlayMid,
           child: const Center(
-            child: AppleLoadingIndicator(size: 32, color: Colors.white),
+            child: AppleLoadingIndicator(size: 32, color: AppColors.textOnDark),
           ),
         ),
     ],
@@ -790,7 +791,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
   Widget _buildToolControlsPanel(AppLocalizations t, ThemeData theme) {
     if (_activeTool == EditorTool.crop) {
       return Container(
-        color: Colors.black87,
+        color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
@@ -822,7 +823,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
               ),
               onPressed: _applyCrop,
               icon: const Icon(CupertinoIcons.checkmark, size: 14),
-              label: const Text('Apply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              label: Text(AppLocalizations.of(context)!.applyAction, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -831,7 +832,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
     if (_activeTool == EditorTool.rotate) {
       return Container(
-        color: Colors.black87,
+        color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -840,22 +841,22 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 IconButton(
-                  icon: const Icon(CupertinoIcons.rotate_left, color: Colors.white),
+                  icon: const Icon(CupertinoIcons.rotate_left, color: AppColors.textOnDark),
                   tooltip: '90° Left',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns - 1) % 4),
                 ),
                 IconButton(
-                  icon: const Icon(CupertinoIcons.rotate_right, color: Colors.white),
+                  icon: const Icon(CupertinoIcons.rotate_right, color: AppColors.textOnDark),
                   tooltip: '90° Right',
                   onPressed: () => setState(() => _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.flip, color: Colors.white),
+                  icon: const Icon(CupertinoIcons.arrow_right_arrow_left, color: AppColors.textOnDark),
                   tooltip: t.flipHorizontal,
                   onPressed: () => setState(() => _flipHorizontal = !_flipHorizontal),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.flip, color: Colors.white),
+                  icon: const Icon(CupertinoIcons.arrow_up_arrow_down, color: AppColors.textOnDark),
                   tooltip: t.flipVertical,
                   onPressed: () => setState(() => _flipVertical = !_flipVertical),
                 ),
@@ -863,7 +864,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
             ),
             Row(
               children: [
-                const Icon(CupertinoIcons.compass, color: Colors.white70, size: 16),
+                const Icon(CupertinoIcons.compass, color: AppColors.textSecondaryDark, size: 16),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Slider(
@@ -883,7 +884,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
     if (_activeTool == EditorTool.draw) {
       return Container(
-        color: Colors.black87,
+        color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -919,7 +920,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _selectedColor == c ? Colors.white : Colors.white24,
+                          color: _selectedColor == c ? AppColors.textOnDark : AppColors.textOnDark.withValues(alpha: 0.24),
                           width: _selectedColor == c ? 2.5 : 1,
                         ),
                       ),
@@ -931,7 +932,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(CupertinoIcons.circle_fill, size: 10, color: Colors.white70),
+                const Icon(CupertinoIcons.circle_fill, size: 10, color: AppColors.textSecondaryDark),
                 Expanded(
                   child: Slider(
                     value: _strokeWidth,
@@ -941,7 +942,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     onChanged: (v) => setState(() => _strokeWidth = v),
                   ),
                 ),
-                const Icon(CupertinoIcons.circle_fill, size: 18, color: Colors.white70),
+                const Icon(CupertinoIcons.circle_fill, size: 18, color: AppColors.textSecondaryDark),
               ],
             ),
           ],
@@ -951,7 +952,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
 
     if (_activeTool == EditorTool.adjust) {
       return Container(
-        color: Colors.black87,
+        color: AppColors.overlayDark,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -991,7 +992,7 @@ class _ToolButton extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: isActive ? AppColors.primary : Colors.white70,
+            color: isActive ? AppColors.primary : AppColors.textSecondaryDark,
             size: 22,
           ),
           const SizedBox(height: 2),
@@ -999,7 +1000,7 @@ class _ToolButton extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 11,
-              color: isActive ? AppColors.primary : Colors.white70,
+              color: isActive ? AppColors.primary : AppColors.textSecondaryDark,
               fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -1023,13 +1024,13 @@ class _AspectChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.white12,
+          color: isSelected ? AppColors.primary : AppColors.textOnDark.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: Colors.white,
+            color: AppColors.textOnDark,
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
@@ -1053,13 +1054,13 @@ class _StyleChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.white12,
+          color: isSelected ? AppColors.primary : AppColors.textOnDark.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: Colors.white,
+            color: AppColors.textOnDark,
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
@@ -1084,7 +1085,7 @@ class _AdjustmentSlider extends StatelessWidget {
           width: 80,
           child: Text(
             label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
+            style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
           ),
         ),
         Expanded(
@@ -1100,7 +1101,7 @@ class _AdjustmentSlider extends StatelessWidget {
           width: 32,
           child: Text(
             '${value.toInt()}',
-            style: const TextStyle(color: Colors.white, fontSize: 11),
+            style: const TextStyle(color: AppColors.textOnDark, fontSize: 11),
             textAlign: TextAlign.right,
           ),
         ),
@@ -1329,11 +1330,11 @@ class _InteractiveCropOverlayState extends State<_InteractiveCropOverlay> {
                     decoration: const BoxDecoration(
                       border: Border(
                         top: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                         left: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                       ),
@@ -1401,11 +1402,11 @@ class _InteractiveCropOverlayState extends State<_InteractiveCropOverlay> {
                     decoration: const BoxDecoration(
                       border: Border(
                         top: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                         right: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                       ),
@@ -1473,11 +1474,11 @@ class _InteractiveCropOverlayState extends State<_InteractiveCropOverlay> {
                     decoration: const BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                         left: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                       ),
@@ -1545,11 +1546,11 @@ class _InteractiveCropOverlayState extends State<_InteractiveCropOverlay> {
                     decoration: const BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                         right: BorderSide(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           width: cornerStroke,
                         ),
                       ),
@@ -1571,13 +1572,13 @@ class _CropScrimPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bgPaint = Paint()..color = Colors.black.withValues(alpha: 0.55);
+    final bgPaint = Paint()..color = AppColors.overlayMid;
     final borderPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
+      ..color = AppColors.textOnDark.withValues(alpha: 0.85)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
+      ..color = AppColors.textOnDark.withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 

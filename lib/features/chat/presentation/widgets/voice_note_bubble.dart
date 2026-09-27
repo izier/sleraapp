@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../domain/entities/chat_message.dart';
 
 class VoiceNoteBubble extends StatefulWidget {
@@ -137,7 +138,6 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final totalSec = _duration.inSeconds > 0 ? _duration.inSeconds : fallbackDuration;
     final currentRatio = totalSec > 0
@@ -212,12 +212,12 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                   ),
                   child: _isLoading
                       ? const CupertinoActivityIndicator(
-                          color: Colors.white,
+                          color: AppColors.textOnPrimary,
                           radius: 10,
                         )
                       : Icon(
                           _isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                          color: Colors.white,
+                          color: AppColors.textOnPrimary,
                           size: 18,
                         ),
                 ),
@@ -320,7 +320,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                   decoration: BoxDecoration(
                     color: widget.isCurrentUser
                         ? theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.12)
-                        : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(

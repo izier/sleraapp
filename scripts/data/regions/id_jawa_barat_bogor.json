@@ -1,0 +1,1358 @@
+{
+  "region": "id_jawa_barat",
+  "regionName": "Jawa Barat",
+  "city": "bogor",
+  "cityName": "Bogor",
+  "currency": "IDR",
+  "groundingDate": "2026-09-22",
+  "groundingSources": [
+    "Bank Indonesia PIHPS / hargapangan.id",
+    "Badan Pangan Nasional (Bapanas)",
+    "Dinas Perindustrian dan Perdagangan Bogor",
+    "Local Retail & Supermarket Catalogs"
+  ],
+  "storeTypeMultipliers": {
+    "traditional_market": {
+      "produce": 0.86,
+      "meat": 0.9,
+      "packaged": 0.98
+    },
+    "supermarket": {
+      "produce": 1.06,
+      "meat": 1.02,
+      "packaged": 1
+    },
+    "minimarket": {
+      "produce": 1.22,
+      "meat": 1.16,
+      "packaged": 1.02
+    },
+    "online": {
+      "produce": 1.12,
+      "meat": 1.08,
+      "packaged": 1.05
+    }
+  },
+  "benchmarks": {
+    "shallot": {
+      "averagePrice": 37200,
+      "minPrice": 31400,
+      "maxPrice": 44100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "garlic": {
+      "averagePrice": 41200,
+      "minPrice": 35300,
+      "maxPrice": 47000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "ginger": {
+      "averagePrice": 27400,
+      "minPrice": 21600,
+      "maxPrice": 34300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "galangal": {
+      "averagePrice": 17600,
+      "minPrice": 13700,
+      "maxPrice": 24500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "turmeric": {
+      "averagePrice": 19600,
+      "minPrice": 14700,
+      "maxPrice": 27400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "lemongrass": {
+      "averagePrice": 15700,
+      "minPrice": 9800,
+      "maxPrice": 21600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "kaffir_lime_leaf": {
+      "averagePrice": 44100,
+      "minPrice": 34300,
+      "maxPrice": 58800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bay_leaf": {
+      "averagePrice": 24500,
+      "minPrice": 17600,
+      "maxPrice": 34300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "candlenut": {
+      "averagePrice": 51000,
+      "minPrice": 43100,
+      "maxPrice": 60800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "coriander_seed": {
+      "averagePrice": 35300,
+      "minPrice": 27400,
+      "maxPrice": 44100,
+      "recommendedStoreType": "supermarket"
+    },
+    "white_pepper": {
+      "averagePrice": 137200,
+      "minPrice": 112700,
+      "maxPrice": 171500,
+      "recommendedStoreType": "supermarket"
+    },
+    "black_pepper": {
+      "averagePrice": 107800,
+      "minPrice": 88200,
+      "maxPrice": 137200,
+      "recommendedStoreType": "supermarket"
+    },
+    "nutmeg": {
+      "averagePrice": 117600,
+      "minPrice": 93100,
+      "maxPrice": 147000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "clove": {
+      "averagePrice": 127400,
+      "minPrice": 102900,
+      "maxPrice": 161700,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cinnamon": {
+      "averagePrice": 83300,
+      "minPrice": 63700,
+      "maxPrice": 107800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bird_eye_chili": {
+      "averagePrice": 63700,
+      "minPrice": 47000,
+      "maxPrice": 83300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "green_bird_eye_chili": {
+      "averagePrice": 41200,
+      "minPrice": 31400,
+      "maxPrice": 53900,
+      "recommendedStoreType": "traditional_market"
+    },
+    "curly_red_chili": {
+      "averagePrice": 51000,
+      "minPrice": 37200,
+      "maxPrice": 66600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "large_red_chili": {
+      "averagePrice": 47000,
+      "minPrice": 34300,
+      "maxPrice": 60800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "green_chili": {
+      "averagePrice": 31400,
+      "minPrice": 23500,
+      "maxPrice": 41200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "dried_chili": {
+      "averagePrice": 73500,
+      "minPrice": 58800,
+      "maxPrice": 93100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bell_pepper": {
+      "averagePrice": 53900,
+      "minPrice": 39200,
+      "maxPrice": 73500,
+      "recommendedStoreType": "supermarket"
+    },
+    "chili_powder": {
+      "averagePrice": 63700,
+      "minPrice": 49000,
+      "maxPrice": 83300,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_egg": {
+      "averagePrice": 27900,
+      "minPrice": 26000,
+      "maxPrice": 31400,
+      "recommendedStoreType": "supermarket"
+    },
+    "duck_egg": {
+      "averagePrice": 3400,
+      "minPrice": 2700,
+      "maxPrice": 4400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "quail_egg": {
+      "averagePrice": 41200,
+      "minPrice": 35300,
+      "maxPrice": 49000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chicken": {
+      "averagePrice": 40700,
+      "minPrice": 34300,
+      "maxPrice": 45100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chicken_breast": {
+      "averagePrice": 52900,
+      "minPrice": 45100,
+      "maxPrice": 63700,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_thigh": {
+      "averagePrice": 48000,
+      "minPrice": 41200,
+      "maxPrice": 57800,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_drumstick": {
+      "averagePrice": 45100,
+      "minPrice": 38200,
+      "maxPrice": 53900,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_wings": {
+      "averagePrice": 38200,
+      "minPrice": 32300,
+      "maxPrice": 46100,
+      "recommendedStoreType": "supermarket"
+    },
+    "whole_chicken": {
+      "averagePrice": 66600,
+      "minPrice": 53900,
+      "maxPrice": 83300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "beef": {
+      "averagePrice": 135200,
+      "minPrice": 119600,
+      "maxPrice": 154800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "ground_beef": {
+      "averagePrice": 142100,
+      "minPrice": 122500,
+      "maxPrice": 166600,
+      "recommendedStoreType": "supermarket"
+    },
+    "oxtail": {
+      "averagePrice": 171500,
+      "minPrice": 142100,
+      "maxPrice": 205800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "lamb": {
+      "averagePrice": 137200,
+      "minPrice": 117600,
+      "maxPrice": 161700,
+      "recommendedStoreType": "traditional_market"
+    },
+    "catfish": {
+      "averagePrice": 28000,
+      "minPrice": 24000,
+      "maxPrice": 35000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tilapia": {
+      "averagePrice": 38000,
+      "minPrice": 32000,
+      "maxPrice": 46000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "yellow_tofu": {
+      "averagePrice": 1200,
+      "minPrice": 800,
+      "maxPrice": 1800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "white_tofu": {
+      "averagePrice": 1000,
+      "minPrice": 600,
+      "maxPrice": 1500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tempeh": {
+      "averagePrice": 6400,
+      "minPrice": 4400,
+      "maxPrice": 8800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "peanut": {
+      "averagePrice": 31400,
+      "minPrice": 25500,
+      "maxPrice": 39200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "soybean": {
+      "averagePrice": 13700,
+      "minPrice": 10800,
+      "maxPrice": 17600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "mung_bean": {
+      "averagePrice": 25500,
+      "minPrice": 20600,
+      "maxPrice": 31400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "kidney_bean": {
+      "averagePrice": 37200,
+      "minPrice": 29400,
+      "maxPrice": 47000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "petai": {
+      "averagePrice": 11800,
+      "minPrice": 6900,
+      "maxPrice": 17600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "water_spinach": {
+      "averagePrice": 11000,
+      "minPrice": 6400,
+      "maxPrice": 16600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "spinach": {
+      "averagePrice": 12900,
+      "minPrice": 7400,
+      "maxPrice": 18400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cabbage": {
+      "averagePrice": 11000,
+      "minPrice": 7400,
+      "maxPrice": 14700,
+      "recommendedStoreType": "traditional_market"
+    },
+    "carrot": {
+      "averagePrice": 14700,
+      "minPrice": 10100,
+      "maxPrice": 20200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tomato": {
+      "averagePrice": 16600,
+      "minPrice": 11000,
+      "maxPrice": 23000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chayote": {
+      "averagePrice": 9200,
+      "minPrice": 5500,
+      "maxPrice": 13800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "long_bean": {
+      "averagePrice": 14700,
+      "minPrice": 9200,
+      "maxPrice": 20200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bean_sprouts": {
+      "averagePrice": 9200,
+      "minPrice": 5500,
+      "maxPrice": 13800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cucumber": {
+      "averagePrice": 11000,
+      "minPrice": 7400,
+      "maxPrice": 14700,
+      "recommendedStoreType": "traditional_market"
+    },
+    "eggplant": {
+      "averagePrice": 12900,
+      "minPrice": 8300,
+      "maxPrice": 17500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bitter_melon": {
+      "averagePrice": 13800,
+      "minPrice": 9200,
+      "maxPrice": 18400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "scallion": {
+      "averagePrice": 20200,
+      "minPrice": 14700,
+      "maxPrice": 27600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "celery": {
+      "averagePrice": 25800,
+      "minPrice": 18400,
+      "maxPrice": 35000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cassava_leaves": {
+      "averagePrice": 9200,
+      "minPrice": 4600,
+      "maxPrice": 13800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "melinjo_leaves": {
+      "averagePrice": 14700,
+      "minPrice": 9200,
+      "maxPrice": 20200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "sweet_corn": {
+      "averagePrice": 11000,
+      "minPrice": 7400,
+      "maxPrice": 14700,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cauliflower": {
+      "averagePrice": 23000,
+      "minPrice": 16600,
+      "maxPrice": 31300,
+      "recommendedStoreType": "supermarket"
+    },
+    "broccoli": {
+      "averagePrice": 25800,
+      "minPrice": 18400,
+      "maxPrice": 35000,
+      "recommendedStoreType": "supermarket"
+    },
+    "oyster_mushroom": {
+      "averagePrice": 18400,
+      "minPrice": 12900,
+      "maxPrice": 25800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "lime": {
+      "averagePrice": 22100,
+      "minPrice": 14700,
+      "maxPrice": 29400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "white_rice": {
+      "averagePrice": 16200,
+      "minPrice": 14500,
+      "maxPrice": 18500,
+      "recommendedStoreType": "supermarket"
+    },
+    "cooking_oil": {
+      "averagePrice": 21500,
+      "minPrice": 18000,
+      "maxPrice": 24500,
+      "recommendedStoreType": "supermarket"
+    },
+    "coconut_oil": {
+      "averagePrice": 38000,
+      "minPrice": 28000,
+      "maxPrice": 55000,
+      "recommendedStoreType": "supermarket"
+    },
+    "wheat_flour": {
+      "averagePrice": 13000,
+      "minPrice": 11000,
+      "maxPrice": 16000,
+      "recommendedStoreType": "supermarket"
+    },
+    "rice_flour": {
+      "averagePrice": 14500,
+      "minPrice": 12000,
+      "maxPrice": 18000,
+      "recommendedStoreType": "supermarket"
+    },
+    "tapioca_starch": {
+      "averagePrice": 15000,
+      "minPrice": 12000,
+      "maxPrice": 18500,
+      "recommendedStoreType": "supermarket"
+    },
+    "cornstarch": {
+      "averagePrice": 24000,
+      "minPrice": 18000,
+      "maxPrice": 32000,
+      "recommendedStoreType": "supermarket"
+    },
+    "sugar": {
+      "averagePrice": 17500,
+      "minPrice": 16000,
+      "maxPrice": 19500,
+      "recommendedStoreType": "supermarket"
+    },
+    "palm_sugar": {
+      "averagePrice": 26000,
+      "minPrice": 20000,
+      "maxPrice": 35000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "salt": {
+      "averagePrice": 9000,
+      "minPrice": 6000,
+      "maxPrice": 14000,
+      "recommendedStoreType": "supermarket"
+    },
+    "coarse_salt": {
+      "averagePrice": 6000,
+      "minPrice": 4000,
+      "maxPrice": 9000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "yeast": {
+      "averagePrice": 5500,
+      "minPrice": 4000,
+      "maxPrice": 7500,
+      "recommendedStoreType": "supermarket"
+    },
+    "sweet_soy_sauce": {
+      "averagePrice": 34000,
+      "minPrice": 28000,
+      "maxPrice": 42000,
+      "recommendedStoreType": "supermarket"
+    },
+    "soy_sauce": {
+      "averagePrice": 26000,
+      "minPrice": 18000,
+      "maxPrice": 36000,
+      "recommendedStoreType": "supermarket"
+    },
+    "shrimp_paste": {
+      "averagePrice": 65000,
+      "minPrice": 45000,
+      "maxPrice": 90000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "fish_sauce": {
+      "averagePrice": 38000,
+      "minPrice": 26000,
+      "maxPrice": 52000,
+      "recommendedStoreType": "supermarket"
+    },
+    "oyster_sauce": {
+      "averagePrice": 46000,
+      "minPrice": 36000,
+      "maxPrice": 60000,
+      "recommendedStoreType": "supermarket"
+    },
+    "coconut_milk": {
+      "averagePrice": 28000,
+      "minPrice": 18000,
+      "maxPrice": 38000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tamarind": {
+      "averagePrice": 28000,
+      "minPrice": 20000,
+      "maxPrice": 38000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chicken_bouillon": {
+      "averagePrice": 42000,
+      "minPrice": 34000,
+      "maxPrice": 52000,
+      "recommendedStoreType": "supermarket"
+    },
+    "beef_bouillon": {
+      "averagePrice": 44000,
+      "minPrice": 35000,
+      "maxPrice": 54000,
+      "recommendedStoreType": "supermarket"
+    },
+    "msg": {
+      "averagePrice": 38000,
+      "minPrice": 30000,
+      "maxPrice": 48000,
+      "recommendedStoreType": "supermarket"
+    },
+    "tauco": {
+      "averagePrice": 28000,
+      "minPrice": 18000,
+      "maxPrice": 38000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "petis": {
+      "averagePrice": 48000,
+      "minPrice": 35000,
+      "maxPrice": 65000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "vinegar": {
+      "averagePrice": 18000,
+      "minPrice": 12000,
+      "maxPrice": 26000,
+      "recommendedStoreType": "supermarket"
+    },
+    "sesame_oil": {
+      "averagePrice": 85000,
+      "minPrice": 60000,
+      "maxPrice": 120000,
+      "recommendedStoreType": "supermarket"
+    },
+    "instant_noodles": {
+      "averagePrice": 3100,
+      "minPrice": 2800,
+      "maxPrice": 3800,
+      "recommendedStoreType": "supermarket"
+    },
+    "vermicelli": {
+      "averagePrice": 22000,
+      "minPrice": 16000,
+      "maxPrice": 28000,
+      "recommendedStoreType": "supermarket"
+    },
+    "glass_noodles": {
+      "averagePrice": 26000,
+      "minPrice": 18000,
+      "maxPrice": 34000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "fried_shallots": {
+      "averagePrice": 120000,
+      "minPrice": 90000,
+      "maxPrice": 160000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "crackers": {
+      "averagePrice": 28000,
+      "minPrice": 20000,
+      "maxPrice": 38000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "condensed_milk": {
+      "averagePrice": 13500,
+      "minPrice": 11500,
+      "maxPrice": 16000,
+      "recommendedStoreType": "supermarket"
+    },
+    "cheddar_cheese": {
+      "averagePrice": 22000,
+      "minPrice": 17000,
+      "maxPrice": 28000,
+      "recommendedStoreType": "supermarket"
+    },
+    "margarine": {
+      "averagePrice": 36000,
+      "minPrice": 28000,
+      "maxPrice": 45000,
+      "recommendedStoreType": "supermarket"
+    },
+    "milkfish": {
+      "averagePrice": 38000,
+      "minPrice": 32000,
+      "maxPrice": 45000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "snapper": {
+      "averagePrice": 75000,
+      "minPrice": 60000,
+      "maxPrice": 95000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "mackerel_tuna": {
+      "averagePrice": 38000,
+      "minPrice": 30000,
+      "maxPrice": 46000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "spanish_mackerel": {
+      "averagePrice": 85000,
+      "minPrice": 70000,
+      "maxPrice": 110000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "squid": {
+      "averagePrice": 82000,
+      "minPrice": 68000,
+      "maxPrice": 105000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "dried_squid": {
+      "averagePrice": 122500,
+      "minPrice": 93100,
+      "maxPrice": 156800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "shrimp": {
+      "averagePrice": 92000,
+      "minPrice": 75000,
+      "maxPrice": 120000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "dried_anchovy": {
+      "averagePrice": 107800,
+      "minPrice": 83300,
+      "maxPrice": 142100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "salted_fish": {
+      "averagePrice": 53900,
+      "minPrice": 39200,
+      "maxPrice": 73500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "gourami": {
+      "averagePrice": 52000,
+      "minPrice": 42000,
+      "maxPrice": 65000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "crab": {
+      "averagePrice": 120000,
+      "minPrice": 90000,
+      "maxPrice": 160000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "dori_fillet": {
+      "averagePrice": 48000,
+      "minPrice": 38000,
+      "maxPrice": 62000,
+      "recommendedStoreType": "supermarket"
+    },
+    "beef_shank": {
+      "averagePrice": 137200,
+      "minPrice": 122500,
+      "maxPrice": 156800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "beef_ribs": {
+      "averagePrice": 122500,
+      "minPrice": 102900,
+      "maxPrice": 147000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "beef_tendon": {
+      "averagePrice": 73500,
+      "minPrice": 58800,
+      "maxPrice": 93100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "beef_liver": {
+      "averagePrice": 83300,
+      "minPrice": 68600,
+      "maxPrice": 102900,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chicken_liver_gizzard": {
+      "averagePrice": 3400,
+      "minPrice": 2500,
+      "maxPrice": 4400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "chicken_feet": {
+      "averagePrice": 25500,
+      "minPrice": 19600,
+      "maxPrice": 33300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "salted_duck_egg": {
+      "averagePrice": 4400,
+      "minPrice": 3700,
+      "maxPrice": 5400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "omega_egg": {
+      "averagePrice": 31400,
+      "minPrice": 27400,
+      "maxPrice": 37200,
+      "recommendedStoreType": "supermarket"
+    },
+    "bok_choy": {
+      "averagePrice": 12900,
+      "minPrice": 8300,
+      "maxPrice": 18400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "mustard_greens": {
+      "averagePrice": 11000,
+      "minPrice": 7400,
+      "maxPrice": 16600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "napa_cabbage": {
+      "averagePrice": 12900,
+      "minPrice": 8300,
+      "maxPrice": 18400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "jengkol": {
+      "averagePrice": 41400,
+      "minPrice": 29400,
+      "maxPrice": 59800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "winged_bean": {
+      "averagePrice": 14700,
+      "minPrice": 9200,
+      "maxPrice": 22100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "bamboo_shoot": {
+      "averagePrice": 20200,
+      "minPrice": 13800,
+      "maxPrice": 27600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "banana_blossom": {
+      "averagePrice": 7400,
+      "minPrice": 4600,
+      "maxPrice": 11000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "papaya_leaves": {
+      "averagePrice": 9200,
+      "minPrice": 5500,
+      "maxPrice": 13800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "young_jackfruit": {
+      "averagePrice": 12900,
+      "minPrice": 8300,
+      "maxPrice": 18400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "radish": {
+      "averagePrice": 13800,
+      "minPrice": 9200,
+      "maxPrice": 20200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "button_mushroom": {
+      "averagePrice": 41400,
+      "minPrice": 32200,
+      "maxPrice": 55200,
+      "recommendedStoreType": "supermarket"
+    },
+    "ear_mushroom": {
+      "averagePrice": 59800,
+      "minPrice": 44200,
+      "maxPrice": 78200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "enoki_mushroom": {
+      "averagePrice": 6900,
+      "minPrice": 5100,
+      "maxPrice": 10100,
+      "recommendedStoreType": "supermarket"
+    },
+    "lettuce": {
+      "averagePrice": 20200,
+      "minPrice": 13800,
+      "maxPrice": 29400,
+      "recommendedStoreType": "supermarket"
+    },
+    "green_beans": {
+      "averagePrice": 16600,
+      "minPrice": 11000,
+      "maxPrice": 23900,
+      "recommendedStoreType": "traditional_market"
+    },
+    "okra": {
+      "averagePrice": 22100,
+      "minPrice": 14700,
+      "maxPrice": 32200,
+      "recommendedStoreType": "supermarket"
+    },
+    "edamame": {
+      "averagePrice": 23900,
+      "minPrice": 16600,
+      "maxPrice": 33100,
+      "recommendedStoreType": "supermarket"
+    },
+    "pumpkin": {
+      "averagePrice": 11000,
+      "minPrice": 7400,
+      "maxPrice": 16600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "taro": {
+      "averagePrice": 11600,
+      "minPrice": 7700,
+      "maxPrice": 16100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cassava": {
+      "averagePrice": 7400,
+      "minPrice": 4600,
+      "maxPrice": 11000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "shallot_onion": {
+      "averagePrice": 35300,
+      "minPrice": 27400,
+      "maxPrice": 45100,
+      "recommendedStoreType": "supermarket"
+    },
+    "red_onion": {
+      "averagePrice": 47000,
+      "minPrice": 35300,
+      "maxPrice": 60800,
+      "recommendedStoreType": "supermarket"
+    },
+    "torch_ginger": {
+      "averagePrice": 5900,
+      "minPrice": 3900,
+      "maxPrice": 8800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "fingerroot": {
+      "averagePrice": 21600,
+      "minPrice": 15700,
+      "maxPrice": 29400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "aromatic_ginger": {
+      "averagePrice": 31400,
+      "minPrice": 23500,
+      "maxPrice": 41200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "curry_leaves": {
+      "averagePrice": 34300,
+      "minPrice": 24500,
+      "maxPrice": 49000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "pandan_leaf": {
+      "averagePrice": 1500,
+      "minPrice": 800,
+      "maxPrice": 2500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "cardamom": {
+      "averagePrice": 156800,
+      "minPrice": 122500,
+      "maxPrice": 205800,
+      "recommendedStoreType": "supermarket"
+    },
+    "star_anise": {
+      "averagePrice": 127400,
+      "minPrice": 98000,
+      "maxPrice": 166600,
+      "recommendedStoreType": "supermarket"
+    },
+    "fennel_seed": {
+      "averagePrice": 73500,
+      "minPrice": 53900,
+      "maxPrice": 98000,
+      "recommendedStoreType": "supermarket"
+    },
+    "caraway_seed": {
+      "averagePrice": 83300,
+      "minPrice": 63700,
+      "maxPrice": 112700,
+      "recommendedStoreType": "supermarket"
+    },
+    "black_nut": {
+      "averagePrice": 34300,
+      "minPrice": 24500,
+      "maxPrice": 47000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "sweet_basil": {
+      "averagePrice": 14700,
+      "minPrice": 9800,
+      "maxPrice": 21600,
+      "recommendedStoreType": "traditional_market"
+    },
+    "coriander_leaves": {
+      "averagePrice": 39200,
+      "minPrice": 27400,
+      "maxPrice": 53900,
+      "recommendedStoreType": "supermarket"
+    },
+    "calamansi": {
+      "averagePrice": 30400,
+      "minPrice": 20900,
+      "maxPrice": 42800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "kaffir_lime": {
+      "averagePrice": 28500,
+      "minPrice": 19000,
+      "maxPrice": 39900,
+      "recommendedStoreType": "traditional_market"
+    },
+    "young_coconut": {
+      "averagePrice": 14300,
+      "minPrice": 11400,
+      "maxPrice": 19000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "old_coconut": {
+      "averagePrice": 10000,
+      "minPrice": 7000,
+      "maxPrice": 14000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "avocado": {
+      "averagePrice": 26600,
+      "minPrice": 19000,
+      "maxPrice": 36100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "banana": {
+      "averagePrice": 20900,
+      "minPrice": 15200,
+      "maxPrice": 28500,
+      "recommendedStoreType": "supermarket"
+    },
+    "pineapple": {
+      "averagePrice": 13300,
+      "minPrice": 9500,
+      "maxPrice": 19000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "mango": {
+      "averagePrice": 24700,
+      "minPrice": 17100,
+      "maxPrice": 36100,
+      "recommendedStoreType": "supermarket"
+    },
+    "butter": {
+      "averagePrice": 42000,
+      "minPrice": 34000,
+      "maxPrice": 52000,
+      "recommendedStoreType": "supermarket"
+    },
+    "fresh_milk": {
+      "averagePrice": 19500,
+      "minPrice": 17500,
+      "maxPrice": 23000,
+      "recommendedStoreType": "supermarket"
+    },
+    "mozzarella_cheese": {
+      "averagePrice": 38000,
+      "minPrice": 30000,
+      "maxPrice": 48000,
+      "recommendedStoreType": "supermarket"
+    },
+    "mayonnaise": {
+      "averagePrice": 24000,
+      "minPrice": 19000,
+      "maxPrice": 30000,
+      "recommendedStoreType": "supermarket"
+    },
+    "chili_sauce": {
+      "averagePrice": 14500,
+      "minPrice": 12000,
+      "maxPrice": 17500,
+      "recommendedStoreType": "supermarket"
+    },
+    "baking_powder": {
+      "averagePrice": 9500,
+      "minPrice": 7500,
+      "maxPrice": 13000,
+      "recommendedStoreType": "supermarket"
+    },
+    "baking_soda": {
+      "averagePrice": 8000,
+      "minPrice": 6000,
+      "maxPrice": 11000,
+      "recommendedStoreType": "supermarket"
+    },
+    "bread": {
+      "averagePrice": 16500,
+      "minPrice": 14000,
+      "maxPrice": 20000,
+      "recommendedStoreType": "supermarket"
+    },
+    "meatball": {
+      "averagePrice": 41200,
+      "minPrice": 33300,
+      "maxPrice": 51000,
+      "recommendedStoreType": "supermarket"
+    },
+    "beef_sausage": {
+      "averagePrice": 37200,
+      "minPrice": 29400,
+      "maxPrice": 47000,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_sausage": {
+      "averagePrice": 25500,
+      "minPrice": 19600,
+      "maxPrice": 33300,
+      "recommendedStoreType": "supermarket"
+    },
+    "chicken_nugget": {
+      "averagePrice": 44100,
+      "minPrice": 35300,
+      "maxPrice": 54900,
+      "recommendedStoreType": "supermarket"
+    },
+    "smoked_beef": {
+      "averagePrice": 35300,
+      "minPrice": 27400,
+      "maxPrice": 45100,
+      "recommendedStoreType": "supermarket"
+    },
+    "tofu_skin": {
+      "averagePrice": 17600,
+      "minPrice": 11800,
+      "maxPrice": 24500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "wonton_skin": {
+      "averagePrice": 12000,
+      "minPrice": 8000,
+      "maxPrice": 16000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "spring_roll_skin": {
+      "averagePrice": 14000,
+      "minPrice": 9000,
+      "maxPrice": 19000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "red_rice": {
+      "averagePrice": 24000,
+      "minPrice": 19000,
+      "maxPrice": 30000,
+      "recommendedStoreType": "supermarket"
+    },
+    "sticky_rice": {
+      "averagePrice": 19000,
+      "minPrice": 15000,
+      "maxPrice": 24000,
+      "recommendedStoreType": "supermarket"
+    },
+    "black_sticky_rice": {
+      "averagePrice": 26000,
+      "minPrice": 20000,
+      "maxPrice": 33000,
+      "recommendedStoreType": "supermarket"
+    },
+    "oatmeal": {
+      "averagePrice": 45000,
+      "minPrice": 38000,
+      "maxPrice": 55000,
+      "recommendedStoreType": "supermarket"
+    },
+    "tea": {
+      "averagePrice": 8500,
+      "minPrice": 6500,
+      "maxPrice": 12000,
+      "recommendedStoreType": "supermarket"
+    },
+    "ground_coffee": {
+      "averagePrice": 15500,
+      "minPrice": 12500,
+      "maxPrice": 19000,
+      "recommendedStoreType": "supermarket"
+    },
+    "cocoa_powder": {
+      "averagePrice": 22000,
+      "minPrice": 16000,
+      "maxPrice": 29000,
+      "recommendedStoreType": "supermarket"
+    },
+    "andaliman": {
+      "averagePrice": 176400,
+      "minPrice": 127400,
+      "maxPrice": 245000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "asam_kandis": {
+      "averagePrice": 44100,
+      "minPrice": 31400,
+      "maxPrice": 58800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "asam_gelugur": {
+      "averagePrice": 53900,
+      "minPrice": 39200,
+      "maxPrice": 73500,
+      "recommendedStoreType": "traditional_market"
+    },
+    "daun_ruku_ruku": {
+      "averagePrice": 24500,
+      "minPrice": 17600,
+      "maxPrice": 34300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tempoyak": {
+      "averagePrice": 65000,
+      "minPrice": 48000,
+      "maxPrice": 85000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "snakehead_fish": {
+      "averagePrice": 65000,
+      "minPrice": 50000,
+      "maxPrice": 85000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tauco_medan": {
+      "averagePrice": 16000,
+      "minPrice": 12000,
+      "maxPrice": 22000,
+      "recommendedStoreType": "supermarket"
+    },
+    "palu_shallot": {
+      "averagePrice": 45000,
+      "minPrice": 35000,
+      "maxPrice": 60000,
+      "recommendedStoreType": "supermarket"
+    },
+    "skipjack_tuna": {
+      "averagePrice": 42000,
+      "minPrice": 32000,
+      "maxPrice": 52000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "smoked_skipjack": {
+      "averagePrice": 63700,
+      "minPrice": 49000,
+      "maxPrice": 83300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "gedi_leaf": {
+      "averagePrice": 16600,
+      "minPrice": 11000,
+      "maxPrice": 23900,
+      "recommendedStoreType": "traditional_market"
+    },
+    "lemon_cui": {
+      "averagePrice": 26600,
+      "minPrice": 19000,
+      "maxPrice": 36100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "gorontalo_chili": {
+      "averagePrice": 73500,
+      "minPrice": 53900,
+      "maxPrice": 93100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "oncom_red": {
+      "averagePrice": 4900,
+      "minPrice": 3400,
+      "maxPrice": 7400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "oncom_black": {
+      "averagePrice": 2900,
+      "minPrice": 1900,
+      "maxPrice": 4100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "leunca": {
+      "averagePrice": 16600,
+      "minPrice": 11000,
+      "maxPrice": 23000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "pohpohan_leaf": {
+      "averagePrice": 6100,
+      "minPrice": 4000,
+      "maxPrice": 9100,
+      "recommendedStoreType": "traditional_market"
+    },
+    "fermented_cassava": {
+      "averagePrice": 16000,
+      "minPrice": 12000,
+      "maxPrice": 22000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "krecek": {
+      "averagePrice": 122500,
+      "minPrice": 93100,
+      "maxPrice": 156800,
+      "recommendedStoreType": "traditional_market"
+    },
+    "coconut_palm_sugar": {
+      "averagePrice": 28000,
+      "minPrice": 22000,
+      "maxPrice": 36000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "tahu_pong": {
+      "averagePrice": 800,
+      "minPrice": 500,
+      "maxPrice": 1200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "black_soybean": {
+      "averagePrice": 21600,
+      "minPrice": 15700,
+      "maxPrice": 27400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "madura_petis": {
+      "averagePrice": 38000,
+      "minPrice": 28000,
+      "maxPrice": 50000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "malang_apple": {
+      "averagePrice": 23800,
+      "minPrice": 17100,
+      "maxPrice": 32300,
+      "recommendedStoreType": "traditional_market"
+    },
+    "kediri_tofu": {
+      "averagePrice": 1500,
+      "minPrice": 1000,
+      "maxPrice": 2200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "beras_kencur_herb": {
+      "averagePrice": 21600,
+      "minPrice": 15700,
+      "maxPrice": 29400,
+      "recommendedStoreType": "traditional_market"
+    },
+    "kusamba_sea_salt": {
+      "averagePrice": 25000,
+      "minPrice": 18000,
+      "maxPrice": 35000,
+      "recommendedStoreType": "supermarket"
+    },
+    "kusamba_shrimp_paste": {
+      "averagePrice": 28000,
+      "minPrice": 20000,
+      "maxPrice": 38000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "jatiluwih_red_rice": {
+      "averagePrice": 32000,
+      "minPrice": 25000,
+      "maxPrice": 42000,
+      "recommendedStoreType": "supermarket"
+    },
+    "tabanan_palm_sugar": {
+      "averagePrice": 35000,
+      "minPrice": 26000,
+      "maxPrice": 46000,
+      "recommendedStoreType": "supermarket"
+    },
+    "dayak_onion": {
+      "averagePrice": 63700,
+      "minPrice": 44100,
+      "maxPrice": 88200,
+      "recommendedStoreType": "traditional_market"
+    },
+    "haruan_fish": {
+      "averagePrice": 65000,
+      "minPrice": 50000,
+      "maxPrice": 85000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "patin_fish": {
+      "averagePrice": 32000,
+      "minPrice": 24000,
+      "maxPrice": 42000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "gonggong_sea_snail": {
+      "averagePrice": 75000,
+      "minPrice": 55000,
+      "maxPrice": 100000,
+      "recommendedStoreType": "traditional_market"
+    },
+    "karimun_anchovy": {
+      "averagePrice": 117600,
+      "minPrice": 88200,
+      "maxPrice": 156800,
+      "recommendedStoreType": "traditional_market"
+    }
+  }
+}

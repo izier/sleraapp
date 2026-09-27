@@ -2,7 +2,7 @@ class CloudFunctionsConfig {
   const CloudFunctionsConfig._();
 
   static const _defaultBaseUrl =
-      'https://asia-southeast2-slera-351fc.cloudfunctions.net';
+      'https://us-central1-slera-351fc.cloudfunctions.net';
 
   static const baseUrl = String.fromEnvironment(
     'SLERA_FUNCTIONS_BASE_URL',

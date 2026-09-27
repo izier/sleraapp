@@ -1,0 +1,65 @@
+{
+  "region": "id_jawa_barat",
+  "city": "bogor",
+  "venues": [
+    {
+      "venueId": "pasar_anyar_bogor",
+      "venueName": "Pasar Anyar Bogor",
+      "district": "bogor_tengah",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional pusat Kota Bogor untuk sayur-mayur segar pegunungan, daging, dan bumbu",
+      "coordinates": { "latitude": -6.5891, "longitude": 106.7932 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_bogor_sukasari",
+      "venueName": "Pasar Bogor Sukasari",
+      "district": "bogor_timur",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional bersejarah dekat Suryakencana untuk aneka bahan kuliner dan sayur segar",
+      "coordinates": { "latitude": -6.6041, "longitude": 106.8045 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_jambu_dua",
+      "venueName": "Pasar Jambu Dua",
+      "district": "bogor_utara",
+      "venueType": "traditional_market",
+      "description": "Pasar basah modern kawasan Bogor Utara untuk belanja daging ayam, ikan air tawar, dan sayuran",
+      "coordinates": { "latitude": -6.5684, "longitude": 106.8081 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "yogya",
+      "venueName": "Yogya / Griya Junction",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Toserba dan supermarket keluarga terpercaya Jawa Barat untuk produk segar dan sembako lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja mingguan sayuran dan daging segar",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, dan kebutuhan mendesak",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan dapur",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

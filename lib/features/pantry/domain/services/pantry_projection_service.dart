@@ -66,7 +66,10 @@ class PantryProjectionService {
     final nameLower = draft.name.toLowerCase().trim();
     final ingredientId = PantryIngredientIds.localFromDisplayName(nameLower);
     final unitFamily = inferUnitFamily(draft.unit);
-    final analysis = IngredientAnalyzer.analyze(draft.name);
+    final analysis = IngredientAnalyzer.analyze(
+      draft.name,
+      storageType: existing?.storageType,
+    );
 
     if (existing == null) {
       final norm = UnitConverter.normalize(draft.amount, draft.unit);
@@ -105,9 +108,15 @@ class PantryProjectionService {
           0.95, // Always "Ready" for updated items via this path
       identityConfidence:
           0.95, // Always "Ready" for updated items via this path
-      category: analysis.category,
-      storageType: analysis.storageType,
-      shelfLifeDays: analysis.shelfLifeDays,
+      category: existing.category.isNotEmpty
+          ? existing.category
+          : analysis.category,
+      storageType: existing.storageType.isNotEmpty
+          ? existing.storageType
+          : analysis.storageType,
+      shelfLifeDays: existing.shelfLifeDays > 0
+          ? existing.shelfLifeDays
+          : analysis.shelfLifeDays,
       lastEventAt: now,
       lastUpdatedAt: now,
     );
@@ -129,4 +138,77 @@ class PantryProjectionService {
     if (prior >= floor) return prior;
     return floor.clamp(0.0, 1.0);
   }
+
+  /// Selects the single highest-priority pantry item requiring inventory checkup.
+  /// Prioritizes:
+  /// 1. Items with decayed effective confidence (< 0.70)
+  /// 2. Highly perishable categories (Protein, Produce, Dairy)
+  /// 3. Items with high age-to-shelf-life ratio
+  /// Excludes:
+  /// - Leftovers (handled separately in Leftovers Shelf)
+  /// - Items dismissed in the current session
+  /// - Depleted / out of stock items
+  /// Selects top ranked pantry items requiring inventory calibration.
+  List<PantryLine> findPulseCandidates(
+    List<PantryLine> lines, {
+    int limit = 3,
+    Set<String> dismissedLineIds = const {},
+  }) {
+    final candidates = <({PantryLine line, double confidence, int weight})>[];
+
+    for (final line in lines) {
+      if (dismissedLineIds.contains(line.id)) continue;
+      if (line.category == 'Leftovers' ||
+          line.ingredientId.startsWith('leftover_')) {
+        continue;
+      }
+      if (line.status == 'depleted' || line.quantityValue <= 0) continue;
+
+      final effectiveConfidence =
+          IngredientAnalyzer.calculateEffectiveConfidence(
+        initialConfidence: line.quantityConfidence,
+        lastUpdatedAt: line.lastUpdatedAt,
+        shelfLifeDays: line.shelfLifeDays,
+      );
+
+      final ageDays =
+          DateTime.now().difference(line.lastUpdatedAt).inHours / 24.0;
+      final ageRatio =
+          line.shelfLifeDays > 0 ? (ageDays / line.shelfLifeDays) : 0.0;
+      final isDecayed = effectiveConfidence < 0.70 || ageRatio > 0.6;
+
+      if (!isDecayed) continue;
+
+      final categoryWeight = switch (line.category) {
+        'Protein' => 3,
+        'Produce' => 2,
+        'Dairy' => 2,
+        _ => 1,
+      };
+
+      candidates.add((line: line, confidence: effectiveConfidence, weight: categoryWeight));
+    }
+
+    candidates.sort((a, b) {
+      final weightComp = b.weight.compareTo(a.weight);
+      if (weightComp != 0) return weightComp;
+      return a.confidence.compareTo(b.confidence);
+    });
+
+    return candidates.take(limit).map((c) => c.line).toList();
+  }
+
+  /// Selects the single highest-priority pantry item requiring inventory checkup.
+  PantryLine? findHighestPriorityPulseCandidate(
+    List<PantryLine> lines, {
+    Set<String> dismissedLineIds = const {},
+  }) {
+    final list = findPulseCandidates(
+      lines,
+      limit: 1,
+      dismissedLineIds: dismissedLineIds,
+    );
+    return list.isNotEmpty ? list.first : null;
+  }
 }
+

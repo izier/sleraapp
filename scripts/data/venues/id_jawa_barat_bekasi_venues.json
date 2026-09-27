@@ -1,0 +1,65 @@
+{
+  "region": "id_jawa_barat",
+  "city": "bekasi",
+  "venues": [
+    {
+      "venueId": "pasar_baru_bekasi",
+      "venueName": "Pasar Baru Bekasi",
+      "district": "bekasi_timur",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional induk terbesar di Kota Bekasi untuk sayuran, daging sapi, dan sembako",
+      "coordinates": { "latitude": -6.2415, "longitude": 107.0051 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_kranji",
+      "venueName": "Pasar Kranji",
+      "district": "bekasi_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai di perbatasan Jakarta-Bekasi untuk belanja dapur harian",
+      "coordinates": { "latitude": -6.2238, "longitude": 106.9745 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_bintara",
+      "venueName": "Pasar Bintara",
+      "district": "bekasi_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional permukiman Bintara untuk sayur segar, ayam potong, dan bumbu basah",
+      "coordinates": { "latitude": -6.2291, "longitude": 106.9532 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "naga_swalayan",
+      "venueName": "Naga Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris favorit warga Bekasi untuk belanja bulanan murah meriah",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja sayur segar dan ayam broiler higienis",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja kebutuhan pokok harian",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

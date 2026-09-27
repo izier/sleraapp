@@ -11,6 +11,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -54,7 +55,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         appBar: AppBar(
           title: Text(t.activity),
           backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
+          surfaceTintColor: AppColors.transparent,
+          actions: [
+            IconButton(
+              icon: const Icon(CupertinoIcons.chart_bar_alt_fill),
+              tooltip: t.activityStatsTitle,
+              onPressed: () => context.push(RouteNames.activityStats),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
         ),
         body: SafeArea(
           top: false,
@@ -106,7 +115,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           SliverAppBar.large(
             title: Text(t.activity),
             backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
+            surfaceTintColor: AppColors.transparent,
+            actions: [
+              IconButton(
+                icon: const Icon(CupertinoIcons.chart_bar_alt_fill),
+                tooltip: t.activityStatsTitle,
+                onPressed: () => context.push(RouteNames.activityStats),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
           ),
         ],
         body: const _ActivityCalendar(primary: true),
@@ -208,16 +225,15 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
                 _activityBottomPadding(context),
               ),
               children: [
-                _MonthlyActivityStats(
-                  month: _visibleMonth,
-                  shopping: shopping,
-                  cooking: cooking,
-                ),
-                const SizedBox(height: AppSpacing.md),
                 _CalendarMonthHeader(
                   month: _visibleMonth,
                   minYear: yearRange.$1,
                   maxYear: yearRange.$2,
+                  onToday: () => setState(() {
+                    final now = DateTime.now();
+                    _visibleMonth = DateTime(now.year, now.month);
+                    _selectedDay = ActivityCalendarBuilder.dayKey(now);
+                  }),
                   onPrevious: () => setState(() {
                     _visibleMonth = DateTime(
                       _visibleMonth.year,
@@ -255,6 +271,12 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
                   selectedDay: _selectedDay,
                   onDaySelected: (day) => setState(() => _selectedDay = day),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                _DayTimelineHeader(
+                  day: _selectedDay,
+                  itemCount: selectedItems.length,
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 if (selectedItems.isEmpty)
                   _CalendarEmptyDay(t: t)
                 else
@@ -372,6 +394,7 @@ class _CalendarMonthHeader extends StatelessWidget {
     required this.onNext,
     required this.onMonthChanged,
     required this.onYearChanged,
+    this.onToday,
   });
 
   final DateTime month;
@@ -381,79 +404,103 @@ class _CalendarMonthHeader extends StatelessWidget {
   final VoidCallback onNext;
   final ValueChanged<int> onMonthChanged;
   final ValueChanged<int> onYearChanged;
+  final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
     final theme = Theme.of(context);
+    final now = DateTime.now();
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
 
     final resolvedMinYear = minYear < month.year ? minYear : month.year;
     final resolvedMaxYear = maxYear > month.year ? maxYear : month.year;
+    final t = AppLocalizations.of(context)!;
 
     return GlassContainer(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      opacity: 0.2,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        child: Row(
-          children: [
-            IconButton(
-              onPressed: onPrevious,
-              icon: const Icon(CupertinoIcons.chevron_left),
-              color: theme.colorScheme.onSurface,
-            ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _DropdownPill<int>(
-                    value: month.month,
-                    items: [
-                      for (int m = 1; m <= 12; m++)
-                        DropdownMenuItem(
-                          value: m,
-                          child: Text(
-                            DateFormat.MMMM(
-                              locale,
-                            ).format(DateTime(month.year, m, 1)),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+      opacity: 0.25,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _DropdownPill<int>(
+                value: month.month,
+                items: [
+                  for (int m = 1; m <= 12; m++)
+                    DropdownMenuItem(
+                      value: m,
+                      child: Text(
+                        DateFormat.MMMM(
+                          locale,
+                        ).format(DateTime(month.year, m, 1)),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                    ],
-                    onChanged: onMonthChanged,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  _DropdownPill<int>(
-                    value: month.year,
-                    items: [
-                      for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
-                        DropdownMenuItem(
-                          value: y,
-                          child: Text(
-                            '$y',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                    ],
-                    onChanged: onYearChanged,
-                  ),
+                      ),
+                    ),
                 ],
+                onChanged: onMonthChanged,
               ),
-            ),
-            IconButton(
-              onPressed: onNext,
-              icon: const Icon(CupertinoIcons.chevron_right),
-              color: theme.colorScheme.onSurface,
-            ),
-          ],
-        ),
+              const SizedBox(width: AppSpacing.xs),
+              _DropdownPill<int>(
+                value: month.year,
+                items: [
+                  for (int y = resolvedMinYear; y <= resolvedMaxYear; y++)
+                    DropdownMenuItem(
+                      value: y,
+                      child: Text(
+                        '$y',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                ],
+                onChanged: onYearChanged,
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isCurrentMonth && onToday != null) ...[
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: onToday,
+                  child: Text(
+                    t.todayAction,
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              SleraIconButton.ghost(
+                onPressed: onPrevious,
+                icon: CupertinoIcons.chevron_left,
+                tooltip: t.prevMonthTooltip,
+                size: SleraIconButtonSize.small,
+              ),
+              SleraIconButton.ghost(
+                onPressed: onNext,
+                icon: CupertinoIcons.chevron_right,
+                tooltip: t.nextMonthTooltip,
+                size: SleraIconButtonSize.small,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -473,34 +520,77 @@ class _DropdownPill<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.8),
-        borderRadius: AppRadius.pillRadius,
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+    return DropdownButtonHideUnderline(
+      child: DropdownButton<T>(
+        value: value,
+        items: items,
+        onChanged: (val) {
+          if (val != null) onChanged(val);
+        },
+        isDense: true,
+        icon: Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Icon(
+            CupertinoIcons.chevron_down,
+            size: 11,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        dropdownColor: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.onSurface,
         ),
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          items: items,
-          onChanged: (val) {
-            if (val != null) onChanged(val);
-          },
-          icon: Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.xs),
-            child: Icon(
-              CupertinoIcons.chevron_down,
-              size: 12,
-              color: theme.colorScheme.primary,
+    );
+  }
+}
+
+class _DayTimelineHeader extends StatelessWidget {
+  const _DayTimelineHeader({
+    required this.day,
+    required this.itemCount,
+  });
+
+  final DateTime day;
+  final int itemCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final formattedDay = DateFormat.EEEE(locale).format(day);
+    final formattedDate = DateFormat.MMMd(locale).format(day);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '$formattedDay, $formattedDate',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
             ),
           ),
-          dropdownColor: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          style: theme.textTheme.bodyMedium,
-        ),
+          if (itemCount > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Text(
+                '$itemCount',
+                style: AppTypography.caption2.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -632,20 +722,44 @@ class _CalendarDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final now = DateTime.now();
+    final isToday = day.day.year == now.year &&
+        day.day.month == now.month &&
+        day.day.day == now.day;
     final hasItems = day.totalCount > 0;
+
+    final Border border;
+    if (isSelected) {
+      border = Border.all(color: theme.colorScheme.primary, width: 1.5);
+    } else if (isToday) {
+      border = Border.all(
+        color: theme.colorScheme.primary.withValues(alpha: 0.8),
+        width: 1.2,
+      );
+    } else {
+      border = Border.all(
+        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+        width: 0.8,
+      );
+    }
+
+    final Color bgColor;
+    if (isSelected) {
+      bgColor = theme.colorScheme.primary;
+    } else if (isToday) {
+      bgColor = theme.colorScheme.primary.withValues(alpha: 0.08);
+    } else {
+      bgColor = AppColors.transparent;
+    }
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+          color: bgColor,
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(
-            color: isSelected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
+          border: border,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -655,8 +769,10 @@ class _CalendarDayCell extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(
                 color: isSelected
                     ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onSurface,
-                fontWeight: isSelected || hasItems
+                    : (isToday
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface),
+                fontWeight: isSelected || isToday || hasItems
                     ? FontWeight.w700
                     : FontWeight.w500,
               ),
@@ -666,7 +782,11 @@ class _CalendarDayCell extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (day.plannedCount > 0)
-                  _CalendarDot(color: theme.colorScheme.primary),
+                  _CalendarDot(
+                    color: isSelected
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.primary,
+                  ),
                 if (day.cookingCount > 0)
                   const _CalendarDot(color: AppColors.warning),
                 if (day.shoppingCount > 0)
@@ -730,7 +850,7 @@ class _CalendarEntryTile extends StatelessWidget {
       child: GlassContainer(
         borderRadius: AppRadius.cardRadius,
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: ListTile(
             leading: Icon(
               _iconFor(item.type),
@@ -778,202 +898,6 @@ class _CalendarEntryTile extends StatelessWidget {
       ActivityCalendarItemType.shopping => AppColors.success,
       ActivityCalendarItemType.leftover => theme.colorScheme.secondary,
     };
-  }
-}
-
-class _MonthlyActivityStats extends ConsumerWidget {
-  const _MonthlyActivityStats({
-    required this.month,
-    required this.shopping,
-    required this.cooking,
-  });
-
-  final DateTime month;
-  final List<Map<String, dynamic>> shopping;
-  final List<Map<String, dynamic>> cooking;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final personalization =
-        ref.watch(personalizationProvider).value ?? UserPersonalization.empty();
-    final stats = ActivityMonthlyStatsData.fromHistory(
-      month: month,
-      shopping: shopping,
-      cooking: cooking,
-      fallbackCurrency: personalization.currency,
-    );
-
-    return GlassContainer(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.chart_bar,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        DateFormat.yMMMM(locale).format(month),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Column(
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _ActivityStatPill(
-                        icon: CupertinoIcons.cart,
-                        label: t.activityStatsShoppingSpend,
-                        value: _formatHistoryCost(
-                          stats.shoppingSpend,
-                          stats.currency,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: _ActivityStatPill(
-                        icon: CupertinoIcons.flame,
-                        label: t.activityStatsCookingCost,
-                        value: _formatHistoryCost(
-                          stats.cookingCost,
-                          stats.currency,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _ActivityStatPill(
-                        icon: CupertinoIcons.check_mark_circled,
-                        label: t.activityStatsCooked,
-                        value: t.activityStatsCookedCount(stats.cookingCount),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: _ActivityStatPill(
-                        icon: CupertinoIcons.person_2,
-                        label: t.activityStatsAverageServing,
-                        value: stats.averageCostPerServing > 0
-                            ? _formatHistoryCost(
-                                stats.averageCostPerServing,
-                                stats.currency,
-                              )
-                            : t.activityStatsNoPriceData,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (stats.missingPriceCount > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              t.activityStatsMissingPrices(stats.missingPriceCount),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ActivityStatPill extends StatelessWidget {
-  const _ActivityStatPill({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return GlassContainer(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      opacity: theme.brightness == Brightness.dark ? 0.35 : 0.65,
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 20, color: theme.colorScheme.primary),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1128,7 +1052,7 @@ class _ShoppingHistoryCard extends ConsumerWidget {
       child: GlassContainer(
         borderRadius: AppRadius.cardRadius,
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: ExpansionTile(
             shape: const RoundedRectangleBorder(
               borderRadius: AppRadius.cardRadius,
@@ -1281,7 +1205,7 @@ class _CookingHistoryCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Material(
-              color: Colors.transparent,
+              color: AppColors.transparent,
               child: ListTile(
                 leading: const Icon(CupertinoIcons.flame),
                 title: Text('${t.cookingHistory}: $title'),
@@ -1574,15 +1498,72 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: Text(
-                  t.unscheduledShelf,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  children: [
+                    Icon(
+                      CupertinoIcons.sparkles,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Flexible Plans (Cook Anytime)',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (unscheduled.isNotEmpty) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: Text(
+                          '${unscheduled.length}',
+                          style: AppTypography.caption2.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              if (scrollable) Expanded(child: buildList()) else buildList(),
+              if (unscheduled.isEmpty)
+                GlassContainer(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  opacity: 0.25,
+                  child: Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.square_list,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'No flexible meals queued. Save recipes as flexible plans to cook anytime without setting a specific date.',
+                          style: AppTypography.caption1.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (scrollable)
+                Expanded(child: buildList())
+              else
+                buildList(),
             ],
           );
         }
@@ -1659,13 +1640,13 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
           ),
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: Colors.blue.withValues(alpha: 0.1),
-              child: const Icon(
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+              child: Icon(
                 CupertinoIcons.paperplane_fill,
-                color: Colors.blue,
+                color: theme.colorScheme.primary,
               ),
             ),
-            title: const Text('Send to Slera Chat', style: AppTypography.labelMedium),
+            title: Text(t.sendToSleraChat, style: AppTypography.labelMedium),
             onTap: () {
               Navigator.pop(context);
               ShareToChatSheet.show(
@@ -1674,7 +1655,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                   historyId: p.recipe.id,
                   type: 'cooking',
                   title: p.recipe.title,
-                  subtitle: 'Planned for ${p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : 'Today'} (${p.servings} servings)',
+                  subtitle: '${t.plannedForDate(p.plannedFor != null ? DateFormat.MMMd().format(p.plannedFor!) : t.todayAction)} (${p.servings} servings)',
                   items: p.recipe.ingredients.map((i) => i.name).toList(),
                 ),
               );

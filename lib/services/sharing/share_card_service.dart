@@ -83,4 +83,27 @@ class ShareCardService {
       ),
     );
   }
+
+  static Future<void> shareHouseholdInvite(
+    BuildContext context, {
+    required String householdId,
+    required String householdName,
+  }) async {
+    final message =
+        'Join my kitchen household "$householdName" on Slera!\n'
+        'Household Code: $householdId\n'
+        'https://slera.app/household/join?id=$householdId';
+    final box = context.findRenderObject() as RenderBox?;
+    final sharePositionOrigin = box != null
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+
+    await SharePlus.instance.share(
+      ShareParams(
+        text: message,
+        subject: 'Join $householdName on Slera',
+        sharePositionOrigin: sharePositionOrigin,
+      ),
+    );
+  }
 }

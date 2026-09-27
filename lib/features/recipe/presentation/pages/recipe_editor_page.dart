@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -369,7 +370,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   child: isSaving
                       ? const AppleLoadingIndicator(
                           size: AppSpacing.lg,
-                          color: Colors.white,
+                          color: AppColors.textOnPrimary,
                         )
                       : Text(t.saveRecipe),
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -46,7 +47,7 @@ class CoChefHeaderBanner extends StatelessWidget {
         children: [
           const Icon(
             CupertinoIcons.person_2_fill,
-            color: Colors.orangeAccent,
+            color: AppColors.secondary,
             size: 18,
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -104,7 +105,7 @@ class CoChefHeaderBanner extends StatelessWidget {
                 child: const Text(
                   'Assign Step',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textOnPrimary,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),

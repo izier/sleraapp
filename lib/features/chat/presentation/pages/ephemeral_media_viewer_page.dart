@@ -92,7 +92,7 @@ class _EphemeralMediaViewerPageState
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: AppColors.bgDark,
         body: SafeArea(
           child: Stack(
             fit: StackFit.expand,
@@ -104,12 +104,12 @@ class _EphemeralMediaViewerPageState
                         imageUrl: mediaUrl,
                         fit: BoxFit.contain,
                         placeholder: (ctx, _) => const Center(
-                          child: CupertinoActivityIndicator(color: Colors.white),
+                          child: CupertinoActivityIndicator(color: AppColors.textOnDark),
                         ),
                         errorWidget: (ctx, _, error) => const Center(
                           child: Icon(
                             CupertinoIcons.exclamationmark_circle,
-                            color: Colors.white54,
+                            color: AppColors.textSecondaryDark,
                             size: 48,
                           ),
                         ),
@@ -117,7 +117,7 @@ class _EphemeralMediaViewerPageState
                     : const Center(
                         child: Icon(
                           CupertinoIcons.photo,
-                          color: Colors.white38,
+                          color: AppColors.textTertiaryDark,
                           size: 64,
                         ),
                       ),
@@ -133,7 +133,7 @@ class _EphemeralMediaViewerPageState
                     if (_totalMs > 0)
                       LinearProgressIndicator(
                         value: progress,
-                        backgroundColor: Colors.white24,
+                        backgroundColor: AppColors.textOnDark.withValues(alpha: 0.24),
                         valueColor: AlwaysStoppedAnimation<Color>(
                           progress < 0.25 ? AppColors.error : AppColors.primary,
                         ),
@@ -149,7 +149,7 @@ class _EphemeralMediaViewerPageState
                           IconButton(
                             icon: const Icon(
                               CupertinoIcons.xmark_circle_fill,
-                              color: Colors.white70,
+                              color: AppColors.textSecondaryDark,
                               size: 28,
                             ),
                             onPressed: () => Navigator.of(context).pop(),
@@ -161,9 +161,9 @@ class _EphemeralMediaViewerPageState
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black54,
+                              color: AppColors.overlayMid,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white24),
+                              border: Border.all(color: AppColors.textOnDark.withValues(alpha: 0.24)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -185,7 +185,7 @@ class _EphemeralMediaViewerPageState
                                           ? t.viewOnce
                                           : '${(_remainingMs / 1000).ceil()}s'),
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.textOnDark,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -212,7 +212,7 @@ class _EphemeralMediaViewerPageState
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black54,
+                      color: AppColors.overlayMid,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -220,7 +220,7 @@ class _EphemeralMediaViewerPageState
                       children: [
                         const Icon(
                           CupertinoIcons.lock_shield_fill,
-                          color: Colors.white70,
+                          color: AppColors.textSecondaryDark,
                           size: 14,
                         ),
                         const SizedBox(width: 6),
@@ -229,7 +229,7 @@ class _EphemeralMediaViewerPageState
                               ? 'View once photo • Disappears on close'
                               : 'Ephemeral photo • Disappears in ${widget.message.ephemeralSeconds}s',
                           style: const TextStyle(
-                            color: Colors.white70,
+                            color: AppColors.textSecondaryDark,
                             fontSize: 11,
                           ),
                         ),

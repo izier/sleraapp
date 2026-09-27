@@ -7,6 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
+import 'package:slera/features/nutrition/domain/entities/sku_match_result.dart';
+import 'package:slera/features/nutrition/domain/services/sku_intelligence_service.dart';
+import 'package:slera/features/nutrition/presentation/widgets/sku_pos_verification_card.dart';
 import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
 import 'package:slera/features/shopping/domain/services/ingredient_lookup_service.dart';
 import 'package:slera/features/shopping/presentation/providers/shopping_list_provider.dart';
@@ -26,6 +30,7 @@ class ProductMappingSheet extends ConsumerStatefulWidget {
 class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
   late final TextEditingController _searchController;
   late Future<List<IngredientLookupResult>> _lookupFuture;
+  Future<SkuMatchResult>? _skuMatchFuture;
   Timer? _searchDebounce;
   bool _isSubmitting = false;
 
@@ -34,6 +39,18 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
     super.initState();
     _searchController = TextEditingController(text: widget.item.name);
     _lookupFuture = _searchIngredients(widget.item.name);
+
+    final store = widget.item.storeName;
+    if (store != null && store.isNotEmpty) {
+      _skuMatchFuture = ref
+          .read(skuIntelligenceServiceProvider)
+          .matchReceiptLineItem(
+            rawLine: widget.item.name,
+            storeNameOrChain: store,
+            price: widget.item.price,
+            city: widget.item.city,
+          );
+    }
   }
 
   @override
@@ -64,24 +81,39 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Text(
-                t.resolveMappingMessage(widget.item.name.capitalizeAll()),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            Text(
+              t.resolveMappingMessage(widget.item.name.capitalizeAll()),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: SearchBar(
-                controller: _searchController,
-                leading: const Icon(CupertinoIcons.search, size: 18),
-                hintText: t.searchTitle,
-                onChanged: _onSearchChanged,
+            if (_skuMatchFuture != null)
+              FutureBuilder<SkuMatchResult>(
+                future: _skuMatchFuture,
+                builder: (context, matchSnap) {
+                  final match = matchSnap.data;
+                  if (match == null || match.matchedSku == null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return SkuPosVerificationCard(
+                    rawLine: match.rawLine,
+                    storeName: match.storeChain,
+                    suggestedSku: match.matchedSku!,
+                    observedPrice: match.observedPrice ?? widget.item.price,
+                    currency: widget.item.currency,
+                    confidence: match.confidenceScore,
+                    isSubmitting: _isSubmitting,
+                    onConfirm: () => _confirmStorePosAlias(match),
+                  );
+                },
               ),
+            const SizedBox(height: AppSpacing.md),
+            SearchBar(
+              controller: _searchController,
+              leading: const Icon(CupertinoIcons.search, size: 18),
+              hintText: t.searchTitle,
+              onChanged: _onSearchChanged,
             ),
             const SizedBox(height: AppSpacing.sm),
             const Divider(),
@@ -106,6 +138,7 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                     final category = ingredient.category;
 
                     return ListTile(
+                      contentPadding: EdgeInsets.zero,
                       leading: Container(
                         padding: const EdgeInsets.all(AppSpacing.xs),
                         decoration: BoxDecoration(
@@ -134,7 +167,6 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
                   },
                 ),
               ),
-            const SizedBox(height: AppSpacing.huge),
           ],
         );
       },
@@ -155,6 +187,58 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
         _lookupFuture = _searchIngredients(value);
       });
     });
+  }
+
+  Future<void> _confirmStorePosAlias(SkuMatchResult match) async {
+    final sku = match.matchedSku;
+    if (sku == null) return;
+
+    setState(() => _isSubmitting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final t = AppLocalizations.of(context)!;
+    final user = ref.read(authStateProvider).value;
+
+    try {
+      if (user != null) {
+        await ref
+            .read(skuIntelligenceServiceProvider)
+            .confirmStorePosAlias(
+              skuId: sku.id,
+              storeChain: match.storeChain,
+              rawLine: match.rawLine,
+              price: match.observedPrice ?? widget.item.price ?? 0.0,
+              userId: user.id,
+              city: widget.item.city,
+              venueName: widget.item.storeName,
+              storeType: widget.item.storeType,
+            );
+      }
+
+      await ref
+          .read(shoppingListControllerProvider)
+          .resolveMapping(item: widget.item, ingredientId: sku.ingredientId);
+
+      if (mounted) {
+        Navigator.pop(context);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(t.storeFormatSavedSuccess),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(t.resolveMappingError(e.toString())),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _mapItem(String ingredientId) async {

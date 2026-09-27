@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
@@ -19,6 +18,7 @@ import 'app.dart';
 import 'config/app_config.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
+import 'theme/tokens/app_colors.dart';
 import 'theme/tokens/app_spacing.dart';
 import 'theme/tokens/app_typography.dart';
 
@@ -69,12 +69,12 @@ void _registerGlobalErrorHandlers() {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline_rounded, size: 28, color: Colors.grey),
+              Icon(CupertinoIcons.exclamationmark_circle, size: 28, color: AppColors.aiProcessing),
               SizedBox(height: AppSpacing.xs),
               Text(
                 'Something went wrong displaying this section.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: AppColors.aiProcessing),
               ),
             ],
           ),
@@ -119,18 +119,6 @@ Future<ProviderContainer> _initializeServices() async {
     ),
   ]);
 
-  // 3. Offload MobileAds to background initialization so it does not block first frame
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS)) {
-    unawaited(
-      MobileAds.instance.initialize().catchError((e, stack) {
-        _logError('MobileAds background initialization failed', e, stack as StackTrace?);
-        return InitializationStatus(const {});
-      }),
-    );
-  }
-
   final container = ProviderContainer();
   await container.read(remoteConfigServiceProvider).initialize();
 
@@ -172,7 +160,7 @@ class _BootstrapErrorApp extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.error_outline,
+                        CupertinoIcons.exclamationmark_circle,
                         color: theme.colorScheme.error,
                         size: AppSpacing.xxxl,
                       ),

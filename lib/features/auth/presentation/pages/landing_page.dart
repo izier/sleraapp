@@ -16,6 +16,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
@@ -351,7 +352,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final locale = ref.watch(localeProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final mockPricing = _LandingMockPricing.forLocale(locale);
 
@@ -359,27 +361,27 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       _WalkthroughStep(
         title: t.landingStepCaptureTitle,
         description: t.landingStepCaptureDesc,
-        icon: Icons.auto_awesome_rounded,
+        icon: CupertinoIcons.sparkles,
         previewBuilder: (context) =>
             _buildCapturePreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepPantryTitle,
         description: t.landingStepPantryDesc,
-        icon: Icons.kitchen_rounded,
+        icon: CupertinoIcons.archivebox,
         previewBuilder: (context) => _buildPantryPreview(context, t),
       ),
       _WalkthroughStep(
         title: t.landingStepShoppingTitle,
         description: t.landingStepShoppingDesc,
-        icon: Icons.shopping_basket_rounded,
+        icon: CupertinoIcons.cart,
         previewBuilder: (context) =>
             _buildShoppingPreview(context, t, mockPricing),
       ),
       _WalkthroughStep(
         title: t.landingStepCookingTitle,
         description: t.landingStepCookingDesc,
-        icon: Icons.record_voice_over_rounded,
+        icon: CupertinoIcons.mic_fill,
         previewBuilder: (context) => _buildCookingPreview(context, t),
       ),
     ];
@@ -447,42 +449,45 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: Text(
-                                  steps[_currentPage].description,
-                                  key: ValueKey('desc_$_currentPage'),
-                                  style: AppTypography.callout.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.7),
-                                    height: 1.4,
+                              SizedBox(
+                                height: 52,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 300),
+                                  child: Text(
+                                    steps[_currentPage].description,
+                                    key: ValueKey('desc_$_currentPage'),
+                                    style: AppTypography.callout.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                      height: 1.4,
+                                    ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.lg),
+                              const SizedBox(height: AppSpacing.md),
                               Row(
                                 children: [
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _currentPage > 0
-                                        ? () {
-                                            _pageController.previousPage(
-                                              duration: const Duration(
-                                                milliseconds: 350,
-                                              ),
-                                              curve: Curves.easeInOutCubic,
-                                            );
-                                          }
-                                        : null,
-                                    icon: const Icon(
-                                      CupertinoIcons.chevron_left,
-                                      size: 16,
+                                  Visibility(
+                                    visible: _currentPage > 0,
+                                    maintainSize: true,
+                                    maintainAnimation: true,
+                                    maintainState: true,
+                                    child: SleraIconButton.ghost(
+                                      icon: CupertinoIcons.chevron_left,
+                                      size: SleraIconButtonSize.small,
+                                      onPressed: () {
+                                        _pageController.previousPage(
+                                          duration: const Duration(
+                                            milliseconds: 350,
+                                          ),
+                                          curve: Curves.easeInOutCubic,
+                                        );
+                                      },
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: AppSpacing.xs),
                                   ...List.generate(
                                     steps.length,
                                     (index) => GestureDetector(
@@ -497,16 +502,17 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                       },
                                       child: AnimatedContainer(
                                         duration: const Duration(
-                                          milliseconds: 200,
+                                          milliseconds: 250,
                                         ),
+                                        curve: Curves.easeOutCubic,
                                         margin: const EdgeInsets.symmetric(
-                                          horizontal: 4,
+                                          horizontal: 3,
                                         ),
-                                        width: _currentPage == index ? 20 : 8,
-                                        height: 8,
+                                        width: _currentPage == index ? 22 : 7,
+                                        height: 7,
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
-                                            4,
+                                            3.5,
                                           ),
                                           color: _currentPage == index
                                               ? AppColors.primary
@@ -518,32 +524,32 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _currentPage < steps.length - 1
-                                        ? () {
-                                            _pageController.nextPage(
-                                              duration: const Duration(
-                                                milliseconds: 350,
-                                              ),
-                                              curve: Curves.easeInOutCubic,
-                                            );
-                                          }
-                                        : null,
-                                    icon: const Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 16,
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Visibility(
+                                    visible: _currentPage < steps.length - 1,
+                                    maintainSize: true,
+                                    maintainAnimation: true,
+                                    maintainState: true,
+                                    child: SleraIconButton.ghost(
+                                      icon: CupertinoIcons.chevron_right,
+                                      size: SleraIconButtonSize.small,
+                                      onPressed: () {
+                                        _pageController.nextPage(
+                                          duration: const Duration(
+                                            milliseconds: 350,
+                                          ),
+                                          curve: Curves.easeInOutCubic,
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: AppSpacing.lg),
+                              const SizedBox(height: AppSpacing.md),
                               AdaptiveButton(
                                 width: double.infinity,
                                 color: AppColors.primary,
-                                textColor: Colors.white,
+                                textColor: AppColors.textOnPrimary,
                                 onPressed: () {
                                   HapticFeedback.mediumImpact();
                                   context.push(RouteNames.auth);
@@ -551,7 +557,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 child: Text(
                                   t.getStarted,
                                   style: AppTypography.buttonLarge.copyWith(
-                                    color: Colors.white,
+                                    color: AppColors.textOnPrimary,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -571,7 +577,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               AppColors.primary.withValues(
                                 alpha: isDark ? 0.15 : 0.08,
                               ),
-                              Colors.transparent,
+                              AppColors.transparent,
                             ],
                           ),
                         ),
@@ -583,7 +589,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               borderRadius: AppRadius.cardRadius,
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(
+                                  color: theme.shadowColor.withValues(
                                     alpha: isDark ? 0.4 : 0.1,
                                   ),
                                   blurRadius: 30,
@@ -719,59 +725,82 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              steps[_currentPage].icon,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Flexible(
-                              child: Text(
-                                steps[_currentPage].title,
-                                style: AppTypography.title3Emphasized.copyWith(
-                                  fontWeight: FontWeight.bold,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            );
+                          },
+                          child: Row(
+                            key: ValueKey('compact_title_$_currentPage'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                steps[_currentPage].icon,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Flexible(
+                                child: Text(
+                                  steps[_currentPage].title,
+                                  style: AppTypography.title3Emphasized.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          steps[_currentPage].description,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.callout.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.7),
-                            height: 1.4,
+                            ],
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.lg),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                          height: 52,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            transitionBuilder: (child, animation) {
+                              return FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              );
+                            },
+                            child: Text(
+                              steps[_currentPage].description,
+                              key: ValueKey('compact_desc_$_currentPage'),
+                              textAlign: TextAlign.center,
+                              style: AppTypography.callout.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              onPressed: _currentPage > 0
-                                  ? () {
-                                      _pageController.previousPage(
-                                        duration: const Duration(
-                                          milliseconds: 350,
-                                        ),
-                                        curve: Curves.easeInOutCubic,
-                                      );
-                                    }
-                                  : null,
-                              icon: const Icon(
-                                CupertinoIcons.chevron_left,
-                                size: 16,
+                            Visibility(
+                              visible: _currentPage > 0,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: SleraIconButton.ghost(
+                                icon: CupertinoIcons.chevron_left,
+                                size: SleraIconButtonSize.small,
+                                onPressed: () {
+                                  _pageController.previousPage(
+                                    duration: const Duration(
+                                      milliseconds: 350,
+                                    ),
+                                    curve: Curves.easeInOutCubic,
+                                  );
+                                },
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xs),
                             ...List.generate(
                               steps.length,
                               (index) => GestureDetector(
@@ -783,14 +812,15 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                   );
                                 },
                                 child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
+                                  duration: const Duration(milliseconds: 250),
+                                  curve: Curves.easeOutCubic,
                                   margin: const EdgeInsets.symmetric(
-                                    horizontal: 4,
+                                    horizontal: 3,
                                   ),
-                                  width: _currentPage == index ? 20 : 8,
-                                  height: 8,
+                                  width: _currentPage == index ? 22 : 7,
+                                  height: 7,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(3.5),
                                     color: _currentPage == index
                                         ? AppColors.primary
                                         : Theme.of(context)
@@ -801,32 +831,32 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              onPressed: _currentPage < steps.length - 1
-                                  ? () {
-                                      _pageController.nextPage(
-                                        duration: const Duration(
-                                          milliseconds: 350,
-                                        ),
-                                        curve: Curves.easeInOutCubic,
-                                      );
-                                    }
-                                  : null,
-                              icon: const Icon(
-                                CupertinoIcons.chevron_right,
-                                size: 16,
+                            const SizedBox(width: AppSpacing.xs),
+                            Visibility(
+                              visible: _currentPage < steps.length - 1,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: SleraIconButton.ghost(
+                                icon: CupertinoIcons.chevron_right,
+                                size: SleraIconButtonSize.small,
+                                onPressed: () {
+                                  _pageController.nextPage(
+                                    duration: const Duration(
+                                      milliseconds: 350,
+                                    ),
+                                    curve: Curves.easeInOutCubic,
+                                  );
+                                },
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.lg),
+                        const SizedBox(height: AppSpacing.md),
                         AdaptiveButton(
                           width: double.infinity,
                           color: AppColors.primary,
-                          textColor: Colors.white,
+                          textColor: AppColors.textOnPrimary,
                           onPressed: () {
                             HapticFeedback.mediumImpact();
                             context.push(RouteNames.auth);
@@ -834,7 +864,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           child: Text(
                             t.getStarted,
                             style: AppTypography.buttonLarge.copyWith(
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -857,7 +887,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     AppLocalizations t,
     _LandingMockPricing mockPricing,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
 
     return Column(
@@ -879,7 +908,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         vertical: AppSpacing.xs + 2,
                       ),
                       decoration: BoxDecoration(
-                        color: (isDark ? Colors.white : Colors.black)
+                        color: theme.colorScheme.onSurface
                             .withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(AppRadius.xs),
                         border: Border.all(
@@ -923,7 +952,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                     child: Text(
                       _isImported ? '✓' : t.landingTryImportBtn,
                       style: AppTypography.buttonSmall.copyWith(
-                        color: Colors.white,
+                        color: AppColors.textOnPrimary,
                       ),
                     ),
                   ),
@@ -947,7 +976,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
                     value: _importProgress,
-                    backgroundColor: (isDark ? Colors.white : Colors.black)
+                    backgroundColor: theme.colorScheme.onSurface
                         .withValues(alpha: 0.08),
                     color: AppColors.primary,
                     minHeight: 4,
@@ -1101,7 +1130,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                   height: 90,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.black).withValues(
+                    color: theme.colorScheme.onSurface.withValues(
                       alpha: 0.02,
                     ),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -1192,7 +1221,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 shape: BoxShape.circle,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              child: const Icon(Icons.remove, size: 14),
+              child: const Icon(CupertinoIcons.minus, size: 14),
             ),
           ),
           const SizedBox(width: 8),
@@ -1214,7 +1243,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 shape: BoxShape.circle,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
               ),
-              child: const Icon(Icons.add, size: 14),
+              child: const Icon(CupertinoIcons.plus, size: 14),
             ),
           ),
         ],
@@ -1487,7 +1516,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                 HapticFeedback.lightImpact();
                               }
                             : null,
-                        icon: const Icon(Icons.arrow_forward, size: 14),
+                        icon: const Icon(CupertinoIcons.arrow_right, size: 14),
                         label: Text(
                           t.landingCookNextCommand,
                           style: AppTypography.buttonSmall,

@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/ingredient_substitution_provider.dart';
@@ -27,7 +28,7 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
   }) {
     return AppBottomSheet.show(
       context: context,
-      title: 'Swap $ingredientName',
+      title: AppLocalizations.of(context)!.swapIngredientTitle(ingredientName),
       child: IngredientSubstitutionSheet(
         ingredientName: ingredientName,
         onApplySubstitution: onApplySubstitution,
@@ -45,19 +46,12 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Dynamic Ingredient Swap',
-          style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
           'Chef-approved substitutions for "$ingredientName"',
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          textAlign: TextAlign.center,
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         subsAsync.when(
           data: (substitutions) {
             if (substitutions.isEmpty) {
@@ -134,6 +128,42 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                 ],
                               ),
                             ),
+                          if (sub.estimatedSavingsPercent != null &&
+                              sub.estimatedSavingsPercent! > 0) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.success.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.success.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.arrow_down_right_circle_fill,
+                                    color: AppColors.success,
+                                    size: 12,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Hemat ~${sub.estimatedSavingsPercent!.round()}%',
+                                    style: const TextStyle(
+                                      color: AppColors.success,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xs),

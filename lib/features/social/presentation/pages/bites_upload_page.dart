@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -83,7 +84,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   Future<void> _showVideoSourceDialog() async {
     final source = await AppBottomSheet.showImageSourcePicker(
       context,
-      title: 'Add Video to Bite',
+      title: AppLocalizations.of(context)!.addVideoToBite,
       includeVideo: true,
     );
     if (source != null && mounted) {
@@ -159,7 +160,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               children: [
                 Icon(
                   CupertinoIcons.check_mark_circled_solid,
-                  color: Colors.white,
+                  color: AppColors.textOnPrimary,
                 ),
                 SizedBox(width: 8),
                 Expanded(
@@ -185,6 +186,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final width = MediaQuery.sizeOf(context).width;
@@ -192,7 +194,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Bite'),
+        title: Text(t.createBiteTitle),
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
@@ -262,7 +264,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                 AppTextField(
                   controller: _titleController,
                   maxLength: 100,
-                  hintText: 'e.g. 5-Minute Crispy Garlic Fried Rice',
+                  hintText: t.biteTitleHint,
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -295,7 +297,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                   initialValue: _selectedCategory,
                   dropdownColor: isDark
                       ? theme.colorScheme.surfaceContainerHighest
-                      : Colors.white,
+                      : theme.colorScheme.surface,
                   items: _categories.map((cat) {
                     return DropdownMenuItem<String>(
                       value: cat['value'],
@@ -318,15 +320,15 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                 AdaptiveButton(
                   onPressed: _isUploading ? null : _handleSubmit,
                   child: _isUploading
-                      ? const Row(
+                      ? Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            AppleLoadingIndicator(size: 16, color: Colors.white),
-                            SizedBox(width: 8),
-                            Text('Publishing Bite...'),
+                            const AppleLoadingIndicator(size: 16, color: AppColors.textOnPrimary),
+                            const SizedBox(width: 8),
+                            Text(t.publishingBite),
                           ],
                         )
-                      : const Text('Publish Bite'),
+                      : Text(t.publishBite),
                 ),
                 const SizedBox(height: AppSpacing.huge),
               ],
@@ -443,12 +445,12 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
             ),
           ),
           IconButton(
-            tooltip: 'Change Video',
+            tooltip: AppLocalizations.of(context)!.changeVideo,
             icon: const Icon(CupertinoIcons.arrow_2_circlepath),
             onPressed: _showVideoSourceDialog,
           ),
           IconButton(
-            tooltip: 'Remove',
+            tooltip: AppLocalizations.of(context)!.removeAction,
             icon: const Icon(
               CupertinoIcons.trash,
               color: AppColors.error,
@@ -476,7 +478,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
             if (_selectedRecipe != null)
               TextButton(
                 onPressed: _selectRecipe,
-                child: const Text('Change'),
+                child: Text(AppLocalizations.of(context)!.changeAction),
               ),
           ],
         ),

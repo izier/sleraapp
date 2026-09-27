@@ -7,7 +7,9 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 
 class ProfilePictureViewerPage extends StatefulWidget {
@@ -31,7 +33,7 @@ class ProfilePictureViewerPage extends StatefulWidget {
     Navigator.of(context).push<void>(
       PageRouteBuilder(
         opaque: false,
-        barrierColor: Colors.black,
+        barrierColor: AppColors.bgDark,
         pageBuilder: (routeContext, animation, secondaryAnimation) =>
             ProfilePictureViewerPage(
               imageUrl: imageUrl,
@@ -58,6 +60,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final t = AppLocalizations.of(context)!;
 
     try {
       File? file;
@@ -76,26 +79,26 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
           );
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(
+              SnackBar(
                 content: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       CupertinoIcons.checkmark_alt,
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                       size: 18,
                     ),
-                    SizedBox(width: 8),
-                    Text('Saved to Photos'),
+                    const SizedBox(width: 8),
+                    Text(t.savedToPhotos),
                   ],
                 ),
-                duration: Duration(seconds: 2),
+                duration: const Duration(seconds: 2),
               ),
             );
           }
         } else {
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Storage permission denied')),
+              SnackBar(content: Text(t.storagePermissionDenied)),
             );
           }
         }
@@ -103,7 +106,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Failed to save image: $e')),
+          SnackBar(content: Text(t.failedToSaveMedia(e.toString()))),
         );
       }
     } finally {
@@ -136,36 +139,37 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final isNetwork = widget.imageUrl.startsWith('http');
     final tag = widget.heroTag ?? widget.imageUrl;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.black.withValues(alpha: 0.7),
+        backgroundColor: AppColors.overlayDark,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back, color: AppColors.textOnDark),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           widget.title,
-          style: AppTypography.headline.copyWith(color: Colors.white),
+          style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
         ),
         actions: [
           IconButton(
             icon: _isSaving
-                ? const AppleLoadingIndicator(size: 18, color: Colors.white)
+                ? const AppleLoadingIndicator(size: 18, color: AppColors.textOnDark)
                 : const Icon(
                     CupertinoIcons.arrow_down_to_line,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                   ),
-            tooltip: 'Save to Photos',
+            tooltip: t.savedToPhotos,
             onPressed: _saveToPhotos,
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.share, color: Colors.white),
-            tooltip: 'Share',
+            icon: const Icon(CupertinoIcons.share, color: AppColors.textOnDark),
+            tooltip: t.shareAction,
             onPressed: _shareImage,
           ),
         ],
@@ -187,7 +191,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                       child: Icon(
                         CupertinoIcons.photo,
                         size: 64,
-                        color: Colors.white38,
+                        color: AppColors.textTertiaryDark,
                       ),
                     ),
                   )
@@ -198,7 +202,7 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
                       child: Icon(
                         CupertinoIcons.photo,
                         size: 64,
-                        color: Colors.white38,
+                        color: AppColors.textTertiaryDark,
                       ),
                     ),
                   ),

@@ -1,6 +1,7 @@
 import '../../../shopping/domain/entities/shopping_item.dart';
 import '../entities/auto_replenish_rule.dart';
 import '../entities/pantry_line.dart';
+import 'pantry_ingredient.dart';
 
 enum AutoReplenishTriggerReason {
   lowStockThreshold,
@@ -46,18 +47,26 @@ class AutoReplenishEvaluator {
     for (final item in currentShoppingItems) {
       if (!item.isChecked) {
         if (item.ingredientId != null && item.ingredientId!.trim().isNotEmpty) {
-          openShoppingSlugs.add(item.ingredientId!.trim().toLowerCase());
+          final idLower = item.ingredientId!.trim().toLowerCase();
+          openShoppingSlugs.add(idLower);
+          openShoppingSlugs.add(PantryIngredientIds.localFromDisplayName(idLower));
         }
-        openShoppingSlugs.add(item.name.trim().toLowerCase());
+        final nameLower = item.name.trim().toLowerCase();
+        openShoppingSlugs.add(nameLower);
+        openShoppingSlugs.add(PantryIngredientIds.localFromDisplayName(nameLower));
       }
     }
 
-    // Map pantry items by ingredientId and normalized name
+    // Map pantry items by ingredientId, canonical ontology ID, and normalized name
     final pantryMap = <String, PantryLine>{};
     for (final line in pantryLines) {
       if (line.effectiveConfidence >= 0.4) {
-        pantryMap[line.ingredientId.toLowerCase()] = line;
-        pantryMap[line.displayName.trim().toLowerCase()] = line;
+        final lineIdLower = line.ingredientId.toLowerCase();
+        final lineNameLower = line.displayName.trim().toLowerCase();
+        pantryMap[lineIdLower] = line;
+        pantryMap[lineNameLower] = line;
+        pantryMap[PantryIngredientIds.localFromDisplayName(lineNameLower)] = line;
+        pantryMap[PantryIngredientIds.localFromDisplayName(lineIdLower)] = line;
       }
     }
 
@@ -66,14 +75,22 @@ class AutoReplenishEvaluator {
 
       final ruleSlug = rule.ingredientId.toLowerCase();
       final ruleName = rule.displayName.trim().toLowerCase();
+      final canonicalRuleId = PantryIngredientIds.localFromDisplayName(rule.displayName);
+      final canonicalRuleSlugId = PantryIngredientIds.localFromDisplayName(rule.ingredientId);
 
       // 1. Deduplication guard: if already in shopping list, skip
-      if (openShoppingSlugs.contains(ruleSlug) || openShoppingSlugs.contains(ruleName)) {
+      if (openShoppingSlugs.contains(ruleSlug) ||
+          openShoppingSlugs.contains(ruleName) ||
+          openShoppingSlugs.contains(canonicalRuleId) ||
+          openShoppingSlugs.contains(canonicalRuleSlugId)) {
         continue;
       }
 
       // 2. Find current stock in pantry
-      final matchingPantryLine = pantryMap[ruleSlug] ?? pantryMap[ruleName];
+      final matchingPantryLine = pantryMap[ruleSlug] ??
+          pantryMap[ruleName] ??
+          pantryMap[canonicalRuleId] ??
+          pantryMap[canonicalRuleSlugId];
       final currentStock = matchingPantryLine?.quantityValue ?? 0.0;
 
       // 3. Evaluate threshold trigger

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -17,8 +18,8 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final expiringItemsAsync = ref.watch(expiringPantryItemsProvider);
-
 
     return expiringItemsAsync.when(
       data: (items) {
@@ -37,14 +38,14 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                Colors.amber.shade900.withValues(alpha: 0.85),
-                Colors.orange.shade800.withValues(alpha: 0.85),
+                AppColors.secondaryDark.withValues(alpha: 0.95),
+                AppColors.secondary.withValues(alpha: 0.9),
               ],
             ),
             borderRadius: BorderRadius.circular(AppRadius.lg),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
+                color: theme.shadowColor.withValues(alpha: 0.15),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -54,7 +55,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
             children: [
               const Icon(
                 CupertinoIcons.leaf_arrow_circlepath,
-                color: Colors.lightGreenAccent,
+                color: AppColors.textOnDark,
                 size: 28,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -66,14 +67,14 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                     Text(
                       'Zero-Waste Alert: $count Expiring Items',
                       style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Prevent waste & earn +$potentialPoints Slera Points!',
                       style: AppTypography.footnote.copyWith(
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: AppColors.textOnDark.withValues(alpha: 0.9),
                       ),
                     ),
                   ],
@@ -89,13 +90,13 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surfaceLight,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Text(
                     'Cook Now',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: AppColors.textPrimary,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),

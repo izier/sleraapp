@@ -1,9 +1,11 @@
-import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../buttons/slera_icon_button.dart';
 import '../loading/loading_widgets.dart';
 
 class KitchenQuickAddCard extends StatelessWidget {
@@ -53,10 +55,10 @@ class KitchenQuickAddCard extends StatelessWidget {
               children: [
                 Expanded(child: Text(title, style: AppTypography.headline)),
                 if (onVoiceInput != null)
-                  IconButton.filledTonal(
+                  SleraIconButton.tonal(
                     tooltip: voiceTooltip,
                     onPressed: isAdding ? null : onVoiceInput,
-                    icon: const Icon(Icons.mic_none),
+                    icon: CupertinoIcons.mic,
                   ),
               ],
             ),

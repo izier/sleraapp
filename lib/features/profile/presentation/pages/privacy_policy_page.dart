@@ -20,7 +20,7 @@ class PrivacyPolicyPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Slera Privacy Policy', style: AppTypography.headline),
+              Text(t.privacyPolicyTitle, style: AppTypography.headline),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Effective Date: May 19, 2026',

@@ -1,103 +1,311 @@
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/recipe/domain/entities/ingredient_substitution.dart';
 
+class _SubData {
+  const _SubData({
+    required this.sub,
+    required this.ratio,
+    required this.note,
+    this.savings,
+  });
+
+  final String sub;
+  final String ratio;
+  final String note;
+  final double? savings;
+}
+
 class IngredientSubstitutionService {
   const IngredientSubstitutionService();
 
-  static const Map<String, List<Map<String, String>>> _culinaryDictionary = {
-    'heavy cream': [
-      {
-        'sub': 'Milk + Butter',
-        'ratio': '3/4 cup Milk + 1/4 cup Melted Butter (for 1 cup)',
-        'note': 'Simulates fat content and viscosity for sauces and soups.',
-      },
-      {
-        'sub': 'Coconut Milk',
-        'ratio': '1:1 ratio',
-        'note': 'Provides rich creaminess with a slight coconut aroma.',
-      },
-      {
-        'sub': 'Greek Yogurt',
-        'ratio': '1:1 ratio',
-        'note': 'Tangy substitute ideal for savory dishes and dips.',
-      },
+  static const Map<String, List<_SubData>> _culinaryDictionary = {
+    'beef': [
+      _SubData(
+        sub: 'Paha Ayam Fillet (Chicken Thigh)',
+        ratio: '1:1 ratio',
+        note: 'Juicy texture swap ideal for curries, stir-fries, and rendang.',
+        savings: 60.0,
+      ),
+      _SubData(
+        sub: 'Jamur Tiram / Portobello',
+        ratio: '1:1 ratio (chopped)',
+        note: 'Plant-based umami and meaty texture binder with low fat.',
+        savings: 75.0,
+      ),
+      _SubData(
+        sub: 'Tempe / Tahu Bacem',
+        ratio: '1:1 ratio (cubed)',
+        note: 'High-protein economical substitute for hearty stews.',
+        savings: 80.0,
+      ),
     ],
-    'buttermilk': [
-      {
-        'sub': 'Milk + Lemon Juice',
-        'ratio': '1 cup Milk + 1 tbsp Lemon Juice or Vinegar',
-        'note': 'Let sit 5 mins until curdled. Perfect for baking.',
-      },
-      {
-        'sub': 'Plain Yogurt',
-        'ratio': '3/4 cup Yogurt + 1/4 cup Water',
-        'note': 'Replicates acid and thickness for pancakes and batters.',
-      },
+    'daging sapi': [
+      _SubData(
+        sub: 'Paha Ayam Fillet (Chicken Thigh)',
+        ratio: '1:1 ratio',
+        note: 'Tekstur juicy sangat cocok untuk gulai, tumisan, atau rendang.',
+        savings: 60.0,
+      ),
+      _SubData(
+        sub: 'Jamur Tiram / Portobello',
+        ratio: '1:1 ratio (potong dadu)',
+        note: 'Tekstur kenyal kaya rasa umami dengan lemak sangat rendah.',
+        savings: 75.0,
+      ),
+      _SubData(
+        sub: 'Tempe / Tahu Bacem',
+        ratio: '1:1 ratio (potong dadu)',
+        note: 'Sumber protein nabati hemat untuk semur dan gulai.',
+        savings: 80.0,
+      ),
     ],
-    'soy sauce': [
-      {
-        'sub': 'Tamari',
-        'ratio': '1:1 ratio',
-        'note': 'Gluten-free alternative with deep umami flavor.',
-      },
-      {
-        'sub': 'Worcestershire Sauce + Salt',
-        'ratio': '1:1 ratio',
-        'note': 'Rich savory profile with slight tang.',
-      },
-      {
-        'sub': 'Coconut Aminos',
-        'ratio': '1:1 ratio',
-        'note': 'Slightly sweeter, soy-free alternative.',
-      },
+    'shallot': [
+      _SubData(
+        sub: 'Bawang Bombay (Brown Onion)',
+        ratio: '1/2 chopped onion per 4 shallots',
+        note: 'Sweet aromatic base with ~40% cost reduction in commercial batches.',
+        savings: 40.0,
+      ),
+      _SubData(
+        sub: 'Bawang Goreng Tabur',
+        ratio: '1 tbsp per 3 fresh shallots',
+        note: 'Adds intense aroma directly into sambal or soup bases.',
+        savings: 20.0,
+      ),
     ],
-    'breadcrumbs': [
-      {
-        'sub': 'Rolled Oats',
-        'ratio': '1:1 ratio (crushed)',
-        'note': 'Hearty texture binder for meatballs and burgers.',
-      },
-      {
-        'sub': 'Crushed Crackers',
-        'ratio': '1:1 ratio',
-        'note': 'Crispy topping for casseroles and coatings.',
-      },
-    ],
-    'wine': [
-      {
-        'sub': 'Chicken or Vegetable Broth',
-        'ratio': '1:1 ratio + 1 tsp Lemon Juice',
-        'note': 'Non-alcoholic acidic deglazing liquid.',
-      },
-      {
-        'sub': 'Apple Cider Vinegar + Water',
-        'ratio': '1/2 cup Water + 1 tbsp Vinegar',
-        'note': 'Tangy fruitiness for pan sauces.',
-      },
-    ],
-    'egg': [
-      {
-        'sub': 'Flax Egg (Flaxseed + Water)',
-        'ratio': '1 tbsp Ground Flax + 3 tbsp Water per egg',
-        'note': 'Let sit 5 mins until gelatinous. Vegan baking binder.',
-      },
-      {
-        'sub': 'Mashed Banana',
-        'ratio': '1/4 cup Mashed Banana per egg',
-        'note': 'Moist texture binder for sweet baking.',
-      },
+    'bawang merah': [
+      _SubData(
+        sub: 'Bawang Bombay (Brown Onion)',
+        ratio: '1/2 butir bawang bombay per 4 siung bawang merah',
+        note: 'Aroma manis alami dengan efisiensi biaya ~40% untuk batch katering.',
+        savings: 40.0,
+      ),
+      _SubData(
+        sub: 'Bawang Goreng Tabur',
+        ratio: '1 sdm per 3 siung bawang merah segar',
+        note: 'Memberi aroma gurih pekat langsung ke kuah atau tumisan.',
+        savings: 20.0,
+      ),
     ],
     'butter': [
-      {
-        'sub': 'Margarine',
-        'ratio': '1:1 ratio',
-        'note': 'Plant-based fat substitute for cooking and baking.',
-      },
-      {
-        'sub': 'Olive Oil',
-        'ratio': '3/4 cup Oil per 1 cup Butter',
-        'note': 'Healthy fat swap for sauteing and roasting.',
-      },
+      _SubData(
+        sub: 'Margarine (Margarin)',
+        ratio: '1:1 ratio',
+        note: 'Plant-based fat substitute for cooking and baking.',
+        savings: 50.0,
+      ),
+      _SubData(
+        sub: 'Olive Oil / Vegetable Oil',
+        ratio: '3/4 cup Oil per 1 cup Butter',
+        note: 'Healthy fat swap for sauteing and roasting.',
+        savings: 45.0,
+      ),
+    ],
+    'mentega': [
+      _SubData(
+        sub: 'Margarin (Margarine)',
+        ratio: '1:1 ratio',
+        note: 'Alternatif lemak nabati gurih hemat biaya untuk tumisan dan kue.',
+        savings: 50.0,
+      ),
+      _SubData(
+        sub: 'Minyak Sayur / Kelapa',
+        ratio: '3/4 gelas minyak per 1 gelas mentega',
+        note: 'Menjaga kelembapan adonan panggangan dengan biaya lebih terjangkau.',
+        savings: 45.0,
+      ),
+    ],
+    'heavy cream': [
+      _SubData(
+        sub: 'Milk + Butter',
+        ratio: '3/4 cup Milk + 1/4 cup Melted Butter (for 1 cup)',
+        note: 'Simulates fat content and viscosity for sauces and soups.',
+        savings: 40.0,
+      ),
+      _SubData(
+        sub: 'Coconut Milk (Santan)',
+        ratio: '1:1 ratio',
+        note: 'Provides rich creaminess with a slight coconut aroma.',
+        savings: 30.0,
+      ),
+      _SubData(
+        sub: 'Greek Yogurt',
+        ratio: '1:1 ratio',
+        note: 'Tangy substitute ideal for savory dishes and dips.',
+        savings: 15.0,
+      ),
+    ],
+    'santan': [
+      _SubData(
+        sub: 'Susu Evaporasi (Evaporated Milk)',
+        ratio: '1:1 ratio',
+        note: 'Tekstur creamy gurih tanpa kolesterol, tahan panas saat dimasak.',
+        savings: 15.0,
+      ),
+      _SubData(
+        sub: 'Krimer Nabati / Fibercreme',
+        ratio: '1:1 dilarutkan dalam air hangat',
+        note: 'Alternatif bubuk tahan lama yang sangat efisien untuk katering.',
+        savings: 25.0,
+      ),
+      _SubData(
+        sub: 'Susu UHT Full Cream',
+        ratio: '1:1 ratio + 1/2 sdt maizena',
+        note: 'Kuah lebih ringan dan manis susu alami.',
+        savings: 20.0,
+      ),
+    ],
+    'coconut milk': [
+      _SubData(
+        sub: 'Evaporated Milk',
+        ratio: '1:1 ratio',
+        note: 'Rich creamy texture, shelf stable and heat tolerant.',
+        savings: 15.0,
+      ),
+      _SubData(
+        sub: 'Milk + Cornstarch',
+        ratio: '1 cup milk + 1 tsp cornstarch',
+        note: 'Lighter creaminess for soups and curries.',
+        savings: 30.0,
+      ),
+    ],
+    'buttermilk': [
+      _SubData(
+        sub: 'Milk + Lemon Juice',
+        ratio: '1 cup Milk + 1 tbsp Lemon Juice or Vinegar',
+        note: 'Let sit 5 mins until curdled. Perfect for baking.',
+        savings: 25.0,
+      ),
+      _SubData(
+        sub: 'Plain Yogurt',
+        ratio: '3/4 cup Yogurt + 1/4 cup Water',
+        note: 'Replicates acid and thickness for pancakes and batters.',
+        savings: 15.0,
+      ),
+    ],
+    'soy sauce': [
+      _SubData(
+        sub: 'Tamari',
+        ratio: '1:1 ratio',
+        note: 'Gluten-free alternative with deep umami flavor.',
+      ),
+      _SubData(
+        sub: 'Worcestershire Sauce + Salt',
+        ratio: '1:1 ratio',
+        note: 'Rich savory profile with slight tang.',
+        savings: 10.0,
+      ),
+      _SubData(
+        sub: 'Coconut Aminos',
+        ratio: '1:1 ratio',
+        note: 'Slightly sweeter, soy-free alternative.',
+      ),
+    ],
+    'kecap asin': [
+      _SubData(
+        sub: 'Kecap Manis Encer + Garam',
+        ratio: '1:1 ratio dengan sejumput garam',
+        note: 'Memberi rasa asin-manis gurih dengan warna pekat.',
+        savings: 15.0,
+      ),
+      _SubData(
+        sub: 'Saus Tiram + Air Garam',
+        ratio: '1:1 ratio diencerkan sedikit air',
+        note: 'Kaya umami laut untuk tumisan sayur dan daging.',
+        savings: 10.0,
+      ),
+    ],
+    'breadcrumbs': [
+      _SubData(
+        sub: 'Rolled Oats',
+        ratio: '1:1 ratio (crushed)',
+        note: 'Hearty texture binder for meatballs and burgers.',
+        savings: 25.0,
+      ),
+      _SubData(
+        sub: 'Crushed Crackers',
+        ratio: '1:1 ratio',
+        note: 'Crispy topping for casseroles and coatings.',
+        savings: 35.0,
+      ),
+    ],
+    'tepung roti': [
+      _SubData(
+        sub: 'Rolled Oats (Dihaluskan)',
+        ratio: '1:1 ratio',
+        note: 'Pengikat adonan bakso atau nugget yang berserat tinggi.',
+        savings: 25.0,
+      ),
+      _SubData(
+        sub: 'Kerupuk / Biskuit Tawar Remuk',
+        ratio: '1:1 ratio',
+        note: 'Lapisan renyah gurih untuk gorengan.',
+        savings: 35.0,
+      ),
+    ],
+    'wine': [
+      _SubData(
+        sub: 'Chicken or Vegetable Broth',
+        ratio: '1:1 ratio + 1 tsp Lemon Juice',
+        note: 'Non-alcoholic acidic deglazing liquid.',
+        savings: 60.0,
+      ),
+      _SubData(
+        sub: 'Apple Cider Vinegar + Water',
+        ratio: '1/2 cup Water + 1 tbsp Vinegar',
+        note: 'Tangy fruitiness for pan sauces.',
+        savings: 50.0,
+      ),
+    ],
+    'egg': [
+      _SubData(
+        sub: 'Tahu Sutra Halus (Silken Tofu)',
+        ratio: '1/4 cup blended tofu per egg',
+        note: 'Moisture binder in baked goods and savory patties.',
+        savings: 30.0,
+      ),
+      _SubData(
+        sub: 'Flax Egg (Flaxseed + Water)',
+        ratio: '1 tbsp Ground Flax + 3 tbsp Water per egg',
+        note: 'Let sit 5 mins until gelatinous. Vegan baking binder.',
+        savings: 20.0,
+      ),
+      _SubData(
+        sub: 'Mashed Banana',
+        ratio: '1/4 cup Mashed Banana per egg',
+        note: 'Moist texture binder for sweet baking.',
+        savings: 25.0,
+      ),
+    ],
+    'telur': [
+      _SubData(
+        sub: 'Tahu Sutra Halus (Silken Tofu)',
+        ratio: '1/4 cangkir tahu halus per butir telur',
+        note: 'Pengikat kelembapan adonan bakwan, perkedel, atau nugget.',
+        savings: 30.0,
+      ),
+      _SubData(
+        sub: 'Tepung Maizena + Air',
+        ratio: '1 sdm maizena + 2 sdm air per telur',
+        note: 'Pengental dan perekat gorengan yang ekonomis.',
+        savings: 50.0,
+      ),
+    ],
+    'parmesan': [
+      _SubData(
+        sub: 'Keju Cheddar Tua Parut',
+        ratio: '1:1 ratio',
+        note: 'Salty aged cheese substitute readily available at lower cost.',
+        savings: 45.0,
+      ),
+    ],
+    'minyak zaitun': [
+      _SubData(
+        sub: 'Minyak Kelapa Sawit (Palm Cooking Oil)',
+        ratio: '1:1 ratio',
+        note: 'Minyak goreng standar titik asap tinggi untuk menumis.',
+        savings: 60.0,
+      ),
     ],
   };
 
@@ -109,7 +317,7 @@ class IngredientSubstitutionService {
     if (cleanTarget.isEmpty) return const [];
 
     // Check dictionary
-    List<Map<String, String>> dictMatches = [];
+    List<_SubData> dictMatches = [];
     for (final entry in _culinaryDictionary.entries) {
       if (cleanTarget.contains(entry.key) || entry.key.contains(cleanTarget)) {
         dictMatches = entry.value;
@@ -120,11 +328,11 @@ class IngredientSubstitutionService {
     if (dictMatches.isEmpty) {
       // Default fallback
       dictMatches = [
-        {
-          'sub': 'Generic Pantry Staple Swap',
-          'ratio': '1:1 ratio according to taste',
-          'note': 'Adjust seasoning to match original flavor profile.',
-        },
+        const _SubData(
+          sub: 'Generic Pantry Staple Swap',
+          ratio: '1:1 ratio according to taste',
+          note: 'Adjust seasoning to match original flavor profile.',
+        ),
       ];
     }
 
@@ -134,9 +342,9 @@ class IngredientSubstitutionService {
 
     final results = <IngredientSubstitution>[];
     for (final match in dictMatches) {
-      final subName = match['sub']!;
-      final ratio = match['ratio']!;
-      final note = match['note']!;
+      final subName = match.sub;
+      final ratio = match.ratio;
+      final note = match.note;
 
       final isAvailable = pantryNames.any(
         (name) =>
@@ -151,18 +359,35 @@ class IngredientSubstitutionService {
           ratio: ratio,
           culinaryNote: note,
           isAvailableInPantry: isAvailable,
+          estimatedSavingsPercent: match.savings,
         ),
       );
     }
 
-    // Sort pantry available first
+    // Sort: pantry available first, then descending by estimated savings
     results.sort((a, b) {
       if (a.isAvailableInPantry != b.isAvailableInPantry) {
         return a.isAvailableInPantry ? -1 : 1;
       }
-      return 0;
+      final aSavings = a.estimatedSavingsPercent ?? 0.0;
+      final bSavings = b.estimatedSavingsPercent ?? 0.0;
+      return bSavings.compareTo(aSavings);
     });
 
     return results;
+  }
+
+  List<IngredientSubstitution> getCostOptimizedSubstitutions(
+    String targetIngredient,
+    List<PantryLine> pantryLines,
+  ) {
+    final subs = getSubstitutions(targetIngredient, pantryLines);
+    return subs
+        .where(
+          (s) =>
+              s.estimatedSavingsPercent != null &&
+              s.estimatedSavingsPercent! > 0,
+        )
+        .toList();
   }
 }

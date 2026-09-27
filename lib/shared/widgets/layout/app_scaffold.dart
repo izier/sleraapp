@@ -45,7 +45,7 @@ class AppScaffold extends StatelessWidget {
 
     // Ensure status bar is transparent and navigation bar matches app background
     final systemOverlayStyle = SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
+      statusBarColor: AppColors.transparent,
       statusBarIconBrightness: statusBarBrightness == Brightness.dark
           ? Brightness.light
           : (statusBarBrightness == Brightness.light
@@ -53,7 +53,7 @@ class AppScaffold extends StatelessWidget {
               : (isDark ? Brightness.light : Brightness.dark)),
       statusBarBrightness: statusBarBrightness ?? (isDark ? Brightness.dark : Brightness.light),
       systemNavigationBarColor: isDark ? AppColors.bgDark : AppColors.bgLight,
-      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarDividerColor: AppColors.transparent,
       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     );
 

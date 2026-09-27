@@ -12,6 +12,7 @@ import '../../../../../core/utils/logger.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/services/cooking_voice_command_parser.dart';
 import 'cooking_voice_commands_help_sheet.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
 
 export '../../domain/services/cooking_voice_command_parser.dart';
 
@@ -332,7 +333,7 @@ class _VoiceControlState extends State<VoiceControl> {
         child: Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: Semantics(
               button: true,
               label: statusText,
@@ -347,11 +348,11 @@ class _VoiceControlState extends State<VoiceControl> {
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: AppRadius.pillRadius,
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                        color: Colors.black12,
+                        color: theme.shadowColor.withValues(alpha: 0.12),
                         blurRadius: 4,
-                        offset: Offset(0, 2),
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -10,13 +11,13 @@ import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
 import 'package:slera/features/profile/presentation/providers/social_provider.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_header.dart';
-import 'package:slera/features/profile/presentation/widgets/profile_posts_tab.dart';
-import 'package:slera/features/profile/presentation/widgets/profile_saved_recipes_tab.dart';
+import 'package:slera/features/profile/presentation/widgets/profile_reposts_tab.dart';
 import 'package:slera/features/profile/presentation/widgets/profile_user_recipes_tab.dart';
 import 'package:slera/features/collections/presentation/providers/collections_provider.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
 import 'package:slera/features/recipe/presentation/providers/recipe_provider.dart';
 import 'package:slera/features/social/presentation/providers/cooking_plans_provider.dart';
+import 'package:slera/features/social/presentation/providers/repost_provider.dart';
 import 'package:slera/features/social/presentation/providers/video_post_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
@@ -94,20 +95,22 @@ void main() {
       overrides: [
         appSettingsProvider.overrideWith(() => MockAppSettingsNotifier()),
         authStateProvider.overrideWith((ref) => MockAuthNotifier(authState)),
-        userRecipesProvider('user-1').overrideWith(
-          (ref) => Stream.value(sampleRecipes),
-        ),
-        userBitesProvider('user-1').overrideWith(
-          (ref) => Stream.value([]),
-        ),
+        userRecipesProvider(
+          'user-1',
+        ).overrideWith((ref) => Stream.value(sampleRecipes)),
+        userBitesProvider('user-1').overrideWith((ref) => Stream.value([])),
         savedRecipesProvider.overrideWith(
           (ref) => Stream.value([sampleRecipes.first]),
         ),
-        savedBitesProvider.overrideWith(
-          (ref) => Stream.value([]),
-        ),
-        followersCountProvider('user-1').overrideWith((ref) => Stream.value(128)),
-        followingCountProvider('user-1').overrideWith((ref) => Stream.value(42)),
+        savedBitesProvider.overrideWith((ref) => Stream.value([])),
+        userCollectionsProvider.overrideWith((ref) => Stream.value([])),
+        userRepostsProvider('user-1').overrideWith((ref) => Stream.value([])),
+        followersCountProvider(
+          'user-1',
+        ).overrideWith((ref) => Stream.value(128)),
+        followingCountProvider(
+          'user-1',
+        ).overrideWith((ref) => Stream.value(42)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -139,7 +142,7 @@ void main() {
     });
 
     testWidgets(
-      'renders ProfileHeader, stats, and Posts tab for authenticated user',
+      'renders ProfileHeader, stats, and Recipes tab for authenticated user',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1400);
         tester.view.devicePixelRatio = 1.0;
@@ -160,16 +163,18 @@ void main() {
         expect(find.text('128'), findsOneWidget);
         expect(find.text('42'), findsOneWidget);
 
-        expect(find.byType(ProfilePostsTab), findsOneWidget);
+        expect(find.text('Recipes'), findsAtLeast(1));
+        expect(find.text('Bites'), findsAtLeast(1));
+        expect(find.text('Reposts'), findsAtLeast(1));
+        expect(find.byIcon(CupertinoIcons.bookmark), findsOneWidget);
+
         expect(find.byType(UserRecipeListTab), findsOneWidget);
         expect(find.text('Spaghetti Carbonara'), findsOneWidget);
         expect(find.text('Nasi Goreng Spesial'), findsOneWidget);
       },
     );
 
-    testWidgets('switches between Posts and Saved tabs', (
-      tester,
-    ) async {
+    testWidgets('switches between Recipes and Reposts tabs', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -182,14 +187,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Posts'), findsOneWidget);
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.text('Recipes'), findsAtLeast(1));
+      expect(find.text('Reposts'), findsAtLeast(1));
 
-      await tester.tap(find.text('Saved'));
+      await tester.tap(find.text('Reposts'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(SavedRecipeListTab), findsOneWidget);
-      expect(find.text('Spaghetti Carbonara'), findsOneWidget);
+      expect(find.byType(ProfileRepostsTab), findsOneWidget);
     });
   });
 }

@@ -10,7 +10,9 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../providers/cooking_provider.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
 
 class CookingPipOverlay extends ConsumerStatefulWidget {
   const CookingPipOverlay({super.key});
@@ -45,6 +47,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final state = ref.watch(cookingProvider);
     final theme = Theme.of(context);
     final isVisible = ref.watch(cookingPipVisibleProvider);
@@ -157,7 +160,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                   ? theme.colorScheme.error.withValues(
                       alpha: _alarmController.value * 0.5,
                     )
-                  : Colors.transparent;
+                  : AppColors.transparent;
 
               final containerColor = isAlarmActive
                   ? theme.colorScheme.errorContainer.withValues(alpha: 0.94)
@@ -218,7 +221,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                             ),
                           ),
                         Material(
-                          color: Colors.transparent,
+                          color: AppColors.transparent,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,7 +277,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
-                                    tooltip: 'Open Cooking Mode',
+                                    tooltip: t.openCookingModeTooltip,
                                     onPressed: () => _openCookingPage(recipe),
                                     icon: Icon(
                                       CupertinoIcons.fullscreen,
@@ -524,6 +527,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     required Color primaryTextColor,
     required Color secondaryTextColor,
   }) {
+    final t = AppLocalizations.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,7 +689,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                     }
                   : null,
               icon: const Icon(CupertinoIcons.chevron_left, size: 12),
-              label: const Text('Prev', style: TextStyle(fontSize: 11)),
+              label: Text(t.prevStepAction, style: const TextStyle(fontSize: 11)),
             ),
 
             // Open Full Mode
@@ -697,7 +701,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: () => _openCookingPage(recipe),
-              child: const Text('Full View', style: TextStyle(fontSize: 11)),
+              child: Text(t.fullViewAction, style: const TextStyle(fontSize: 11)),
             ),
 
             // Next Step Button

@@ -6,6 +6,29 @@ import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../domain/entities/collection_item.dart';
 import '../../domain/entities/slera_collection.dart';
 
+export '../../../lists/presentation/providers/lists_provider.dart'
+    show savedBitesProvider;
+
+/// Stream of all public collections for discovery and search.
+final allPublicCollectionsProvider =
+    StreamProvider<List<SleraCollection>>((ref) {
+  return FirebaseFirestore.instance
+      .collection('collections')
+      .where('visibility', isEqualTo: 'public')
+      .snapshots()
+      .map((snap) {
+    final list = snap.docs
+        .map((doc) => SleraCollection.fromMap(doc.id, doc.data()))
+        .toList();
+    list.sort((a, b) {
+      final aDate = a.updatedAt ?? a.createdAt ?? DateTime(2000);
+      final bDate = b.updatedAt ?? b.createdAt ?? DateTime(2000);
+      return bDate.compareTo(aDate);
+    });
+    return list;
+  });
+});
+
 /// Stream of all collections the current user owns or collaborates on.
 final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
   final user = ref.watch(authStateProvider).value;
@@ -15,7 +38,6 @@ final userCollectionsProvider = StreamProvider<List<SleraCollection>>((ref) {
 
   final firestore = FirebaseFirestore.instance;
 
-  // Stream collections where user is the creator or a collaborator
   return firestore
       .collection('collections')
       .where('collaboratorIds', arrayContains: user.id)
@@ -62,39 +84,6 @@ final collectionDetailProvider =
       });
 });
 
-/// Stream of saved video bites for the current user.
-final savedBitesProvider = StreamProvider<List<VideoPost>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
-
-  final firestore = FirebaseFirestore.instance;
-
-  return firestore
-      .collection('users')
-      .doc(user.id)
-      .collection('saved_bites')
-      .orderBy('savedAt', descending: true)
-      .snapshots()
-      .asyncMap((snapshot) async {
-        if (snapshot.docs.isEmpty) return <VideoPost>[];
-
-        final biteIds = snapshot.docs.map((d) => d.id).toList();
-        final posts = <VideoPost>[];
-
-        for (final biteId in biteIds) {
-          try {
-            final postDoc =
-                await firestore.collection('video_posts').doc(biteId).get();
-            if (postDoc.exists && postDoc.data() != null) {
-              posts.add(VideoPost.fromMap(postDoc.id, postDoc.data()!));
-            }
-          } catch (_) {}
-        }
-
-        return posts;
-      });
-});
-
 /// Controller for creating, updating, and managing collaborative collections.
 final collectionsControllerProvider =
     Provider<CollectionsController>((ref) => CollectionsController(ref));
@@ -105,7 +94,6 @@ class CollectionsController {
 
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
 
-  /// Creates a new named collection.
   Future<String?> createCollection({
     required String title,
     String? description,
@@ -164,7 +152,6 @@ class CollectionsController {
     return docRef.id;
   }
 
-  /// Adds a recipe or video bite item to a collection with actor attribution.
   Future<void> addItemToCollection({
     required String collectionId,
     required CollectionItemType type,
@@ -184,7 +171,6 @@ class CollectionsController {
 
     final collection = SleraCollection.fromMap(snapshot.id, snapshot.data()!);
 
-    // Check if item is already in collection
     final existingIndex = collection.items.indexWhere(
       (i) => i.refId == refId && i.type == type,
     );
@@ -219,7 +205,6 @@ class CollectionsController {
     });
   }
 
-  /// Removes an item from a collection.
   Future<void> removeItemFromCollection({
     required String collectionId,
     required String itemId,
@@ -249,7 +234,6 @@ class CollectionsController {
     });
   }
 
-  /// Adds a collaborator to the collection.
   Future<void> addCollaborator({
     required String collectionId,
     required String userId,
@@ -279,7 +263,6 @@ class CollectionsController {
     });
   }
 
-  /// Removes a collaborator from the collection.
   Future<void> removeCollaborator({
     required String collectionId,
     required String userId,
@@ -303,7 +286,6 @@ class CollectionsController {
     });
   }
 
-  /// Updates collection details (title, description, cover).
   Future<void> updateCollectionDetails({
     required String collectionId,
     required String title,
@@ -320,12 +302,10 @@ class CollectionsController {
     await docRef.update(updates);
   }
 
-  /// Deletes a collection (owner only).
   Future<void> deleteCollection(String collectionId) async {
     await _firestore.collection('collections').doc(collectionId).delete();
   }
 
-  /// Toggles saving an individual video bite to the user's saved_bites.
   Future<bool> toggleSaveBite(VideoPost bite) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return false;

@@ -1,0 +1,82 @@
+{
+  "region": "id_bali",
+  "city": "denpasar",
+  "venues": [
+    {
+      "venueId": "pasar_badung",
+      "venueName": "Pasar Badung",
+      "district": "denpasar_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional terbesar di Bali beroperasi 24 jam tepi Sungai Tukad Badung pusat rempah dan bumbu",
+      "coordinates": { "latitude": -8.6582, "longitude": 115.2144 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_kumbasari",
+      "venueName": "Pasar Kumbasari",
+      "district": "denpasar_barat",
+      "venueType": "traditional_market",
+      "description": "Pusat rempah, bumbu masak khas Bali (base genep), dan hasil bumi segar",
+      "coordinates": { "latitude": -8.6578, "longitude": 115.2132 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_kreneng",
+      "venueName": "Pasar Kreneng",
+      "district": "denpasar_timur",
+      "venueType": "traditional_market",
+      "description": "Pasar pagi dan malam tersibuk di Denpasar Timur untuk kebutuhan dapur harian dan kuliner",
+      "coordinates": { "latitude": -8.6541, "longitude": 115.2285 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_sindu",
+      "venueName": "Pasar Sindu Sanur",
+      "district": "denpasar_selatan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional bersih di Sanur dengan hasil laut segar langsung dari nelayan dan sayuran organik",
+      "coordinates": { "latitude": -8.6854, "longitude": 115.2602 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "tiara_dewata",
+      "venueName": "Tiara Dewata Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris andalan keluarga Denpasar dengan pilihan bahan pangan lengkap dan terjangkau",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "grandlucky",
+      "venueName": "GrandLucky Superstore",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket premium dengan bahan impor dan lokal berkualitas tinggi untuk masakan internasional",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging ayam",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

@@ -342,22 +342,25 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.redAccent.withValues(alpha: 0.1),
+          color: isDark ? AppColors.errorSurfaceDark : AppColors.errorSurface,
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
             const Icon(
               CupertinoIcons.exclamationmark_circle,
-              color: Colors.redAccent,
+              color: AppColors.error,
               size: 20,
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                style: TextStyle(
+                  color: isDark ? AppColors.primaryLight : AppColors.error,
+                  fontSize: 13,
+                ),
               ),
             ),
             IconButton(
@@ -374,14 +377,14 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           borderRadius: BorderRadius.circular(26),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            CupertinoActivityIndicator(radius: 10),
-            SizedBox(width: 12),
-            Text('Starting recording...', style: TextStyle(fontSize: 13)),
+            const CupertinoActivityIndicator(radius: 10),
+            const SizedBox(width: 12),
+            Text(t.startingRecording, style: const TextStyle(fontSize: 13)),
           ],
         ),
       );
@@ -467,7 +470,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                 color: theme.colorScheme.primary,
                 size: 20,
               ),
-              tooltip: 'Continue recording',
+              tooltip: t.continueRecordingTooltip,
               onPressed: _handleContinueRecording,
             ),
 
@@ -477,7 +480,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white12 : Colors.black12,
+                  color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -514,7 +517,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
             IconButton(
               icon: const Icon(
                 CupertinoIcons.trash,
-                color: Colors.redAccent,
+                color: AppColors.error,
                 size: 20,
               ),
               tooltip: t.discardRecording,
@@ -531,7 +534,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                 ),
                 child: const Icon(
                   CupertinoIcons.arrow_up,
-                  color: Colors.white,
+                  color: AppColors.textOnPrimary,
                   size: 16,
                 ),
               ),
@@ -559,7 +562,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(
+                  color: AppColors.error.withValues(
                     alpha: 0.3 + 0.7 * _pulseAnimController.value,
                   ),
                   shape: BoxShape.circle,
@@ -608,7 +611,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               color: AppColors.primary,
               size: 20,
             ),
-            tooltip: 'Pause & Preview',
+            tooltip: t.pauseAndPreviewTooltip,
             onPressed: _handlePauseAndPreview,
           ),
 
@@ -616,7 +619,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
           IconButton(
             icon: const Icon(
               CupertinoIcons.trash,
-              color: Colors.redAccent,
+              color: AppColors.error,
               size: 20,
             ),
             tooltip: t.discardRecording,
@@ -633,7 +636,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               ),
               child: const Icon(
                 CupertinoIcons.arrow_up,
-                color: Colors.white,
+                color: AppColors.textOnPrimary,
                 size: 16,
               ),
             ),

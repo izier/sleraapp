@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -64,10 +65,11 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
   }
 
   Future<void> _submitPoll() async {
+    final t = AppLocalizations.of(context)!;
     final question = _questionController.text.trim();
     if (question.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a poll question')),
+        SnackBar(content: Text(t.pleaseEnterPollQuestion)),
       );
       return;
     }
@@ -79,7 +81,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
 
     if (validOptions.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please provide at least 2 options')),
+        SnackBar(content: Text(t.pleaseProvideAtLeastTwoOptions)),
       );
       return;
     }
@@ -102,7 +104,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
       if (mounted) {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to create poll: $e')),
+          SnackBar(content: Text(t.failedToCreatePoll(e.toString()))),
         );
       }
     }
@@ -148,7 +150,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
                 ),
                 if (_optionControllers.length > 2)
                   IconButton(
-                    icon: const Icon(CupertinoIcons.minus_circle, color: Colors.redAccent),
+                    icon: const Icon(CupertinoIcons.minus_circle, color: AppColors.error),
                     onPressed: () => _removeOption(index),
                   ),
               ],
@@ -186,7 +188,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: _isSubmitting
-              ? const CupertinoActivityIndicator(color: Colors.white)
+              ? const CupertinoActivityIndicator(color: AppColors.textOnPrimary)
               : Text(t.chatCreatePoll, style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
         const SizedBox(height: 16),

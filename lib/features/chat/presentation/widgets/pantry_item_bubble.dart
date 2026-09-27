@@ -44,7 +44,7 @@ class PantryItemBubble extends ConsumerWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.shadowColor.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -179,7 +179,7 @@ class PantryItemBubble extends ConsumerWidget {
                           );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Added $name to your pantry!')),
+                          SnackBar(content: Text(t.addedItemToPantryToast(name))),
                         );
                       }
                     },
@@ -202,7 +202,7 @@ class PantryItemBubble extends ConsumerWidget {
                           );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Added $name to shopping list!')),
+                          SnackBar(content: Text(t.addedItemToShoppingToast(name))),
                         );
                       }
                     },

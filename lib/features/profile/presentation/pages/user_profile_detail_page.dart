@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -12,10 +14,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../home/presentation/widgets/recipe_card.dart';
-import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -24,10 +23,17 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/social_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../social/presentation/widgets/report_sheet.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
+import '../widgets/profile_collection_highlights.dart';
+import '../widgets/profile_reposts_tab.dart';
+import '../widgets/profile_user_bites_tab.dart';
+import '../widgets/profile_user_recipes_tab.dart';
 
 bool userProfileDetailUsesBoundedContentForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -122,123 +128,91 @@ class _ProfileDetailContent extends ConsumerWidget {
     final isBounded = userProfileDetailUsesBoundedContentForWidth(width);
     final recipesAsync = ref.watch(userRecipesProvider(profile.id));
     final theme = Theme.of(context);
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverAppBar.medium(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              surfaceTintColor: theme.colorScheme.surface,
+              scrolledUnderElevation: 3.0,
+              title: Text(profile.displayName),
+              leading: const SleraBackButton(),
+              actions: [
+                if (isMe)
+                  IconButton(
+                    tooltip: t.saved,
+                    icon: const Icon(CupertinoIcons.bookmark),
+                    onPressed: () => context.push(RouteNames.saved),
+                  ),
+                if (!isMe) _ProfileMenuButton(userId: profile.id),
+              ],
+            ),
+            SliverToBoxAdapter(
+              child: AdaptiveContentWidth(
+                maxWidth: isBounded ? null : double.infinity,
+                padding: EdgeInsets.symmetric(
+                  horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                    MediaQuery.sizeOf(context).width,
+                    compactPadding: AppSpacing.screenPadding,
+                  ),
+                ),
+                child: _PublicProfileHeader(
+                  profile: profile,
+                  recipeCount: recipesAsync.value?.length ?? 0,
+                  isMe: isMe,
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
 
-    return Scaffold(
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
+            // Collection Highlights
+            SliverToBoxAdapter(
+              child: ProfileCollectionHighlights(
+                userId: profile.id,
+                isSelf: isMe,
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xs)),
+
+            // Pinned Tab Bar
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: SliverSleraTabBarDelegate(
+                tabController: null,
+                isScrollable: false,
+                items: [
+                  SleraTabItem(
+                    value: 0,
+                    label: t.recipes,
+                    icon: CupertinoIcons.book,
+                  ),
+                  SleraTabItem(
+                    value: 1,
+                    label: t.bites,
+                    icon: CupertinoIcons.play_rectangle,
+                  ),
+                  SleraTabItem(
+                    value: 2,
+                    label: t.reposts,
+                    icon: CupertinoIcons.arrow_2_squarepath,
+                  ),
+                ],
+              ),
+            ),
+          ],
+          body: TabBarView(
+            children: [
+              UserRecipeListTab(userId: profile.id),
+              UserBitesListTab(userId: profile.id),
+              ProfileRepostsTab(
+                userId: profile.id,
+                userDisplayName: profile.displayName,
+              ),
+            ],
+          ),
         ),
-        slivers: [
-          SliverAppBar.medium(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: theme.colorScheme.surface,
-            scrolledUnderElevation: 3.0,
-            title: Text(profile.displayName),
-            leading: const SleraBackButton(),
-            actions: [if (!isMe) _ProfileMenuButton(userId: profile.id)],
-          ),
-          recipesAsync.when(
-            data: (recipes) => SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                AppSpacing.base,
-                0,
-                AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
-              ),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  if (index == 0) {
-                    return AdaptiveContentWidth(
-                      maxWidth: isBounded ? null : double.infinity,
-                      padding: EdgeInsets.fromLTRB(
-                        SleraBreakpoints.contentSidePaddingForWidth(
-                          MediaQuery.sizeOf(context).width,
-                          compactPadding: AppSpacing.screenPadding,
-                        ),
-                        0,
-                        SleraBreakpoints.contentSidePaddingForWidth(
-                          MediaQuery.sizeOf(context).width,
-                          compactPadding: AppSpacing.screenPadding,
-                        ),
-                        AppSpacing.md,
-                      ),
-                      child: _PublicProfileHeader(
-                        profile: profile,
-                        recipeCount: recipes.length,
-                        isMe: isMe,
-                      ),
-                    );
-                  }
-
-                  if (index == 1) {
-                    if (recipes.isEmpty) {
-                      return AdaptiveContentWidth(
-                        maxWidth: isBounded ? null : double.infinity,
-                        padding: EdgeInsets.symmetric(
-                          horizontal:
-                              SleraBreakpoints.contentSidePaddingForWidth(
-                                MediaQuery.sizeOf(context).width,
-                                compactPadding: AppSpacing.screenPadding,
-                              ),
-                        ),
-                        child: AppEmptyState(
-                          icon: CupertinoIcons.doc_text,
-                          title: isMe
-                              ? t.profileNoRecipesYetTitle
-                              : t.publicProfileNoRecipes,
-                          message: isMe
-                              ? t.profileNoRecipesYetBody
-                              : t.publicProfileNoRecipesDetail,
-                          action: isMe
-                              ? OutlinedButton.icon(
-                                  onPressed: () =>
-                                      context.push(RouteNames.recipeEditor),
-                                  icon: const Icon(CupertinoIcons.add),
-                                  label: Text(t.createRecipe),
-                                )
-                              : null,
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }
-
-                  final recipe = recipes[index - 2];
-                  return AdaptiveContentWidth(
-                    maxWidth: isBounded ? null : double.infinity,
-                    padding: EdgeInsets.fromLTRB(
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
-                      ),
-                      0,
-                      SleraBreakpoints.contentSidePaddingForWidth(
-                        MediaQuery.sizeOf(context).width,
-                        compactPadding: AppSpacing.screenPadding,
-                      ),
-                      AppSpacing.md,
-                    ),
-                    child: RecipeCard(
-                      recipe: recipe,
-                      onTap: () =>
-                          context.push(RouteNames.recipeDetailPath(recipe.id)),
-                      trailing: _RecipeQuickMenu(recipe: recipe),
-                    ),
-                  );
-                }, childCount: recipes.length + 2),
-              ),
-            ),
-            loading: () => const SliverFillRemaining(
-              child: Center(child: AppleLoadingIndicator()),
-            ),
-            error: (err, stack) => SliverFillRemaining(
-              child: AppEmptyState.error(
-                title: t.errorSomethingWentWrong,
-                message: err.toString(),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -273,53 +247,15 @@ class _PublicProfileHeader extends ConsumerWidget {
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GlassContainer(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  UserAvatar(url: profile.avatarUrl, radius: 36),
-                  const SizedBox(width: AppSpacing.base),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                profile.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            UserTierBadge(
-                              tier: profile.subscriptionTier,
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                        Text(
-                          '@${profile.username}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              _PublicProfileDetails(profile: profile),
-              const Divider(height: AppSpacing.lg),
-              statsAsync.when(
+        // ── TOP ROW: Avatar on left, Stats on right ──────────────────────────
+        Row(
+          children: [
+            UserAvatar(url: profile.avatarUrl, radius: 40),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(
+              child: statsAsync.when(
                 data: (stats) => Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
@@ -347,9 +283,46 @@ class _PublicProfileHeader extends ConsumerWidget {
                 loading: () => const AppleLinearProgressIndicator(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+        const SizedBox(height: AppSpacing.md),
+
+        // ── PROFILE DETAILS: Name, Tier Badge, @username, Bio, Links ─────────
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                profile.displayName.isNotEmpty
+                    ? profile.displayName
+                    : profile.username,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            UserTierBadge(
+              tier: profile.subscriptionTier,
+              size: 18,
+            ),
+          ],
+        ),
+        if (profile.username.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            '@${profile.username}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xs),
+        _PublicProfileDetails(profile: profile),
+
+        // ── ACTIONS ROW: Follow / Following + Chat + Share ───────────────────
         if (!isMe && currentUser != null && isFollowingAsync != null) ...[
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -362,8 +335,15 @@ class _PublicProfileHeader extends ConsumerWidget {
                             backgroundColor:
                                 theme.colorScheme.surfaceContainerHighest,
                             foregroundColor: theme.colorScheme.onSurfaceVariant,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: AppRadius.buttonRadius,
+                            ),
                           )
-                        : null,
+                        : FilledButton.styleFrom(
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: AppRadius.buttonRadius,
+                            ),
+                          ),
                     onPressed: () => ref
                         .read(socialServiceProvider)
                         .toggleFollow(
@@ -378,11 +358,9 @@ class _PublicProfileHeader extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  foregroundColor: theme.colorScheme.onPrimaryContainer,
-                ),
+              SleraIconButton.tonal(
+                icon: CupertinoIcons.chat_bubble_fill,
+                tooltip: t.chat,
                 onPressed: () async {
                   final currentUser = ref.read(authStateProvider).value;
                   if (currentUser == null) return;
@@ -390,7 +368,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                   final blockedIds = ref.read(blockedUsersProvider).value ?? {};
                   if (blockedIds.contains(profile.id)) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('You have blocked this user.')),
+                      SnackBar(content: Text(t.youHaveBlockedUser)),
                     );
                     return;
                   }
@@ -404,7 +382,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                       if (context.mounted) {
                         AdaptiveDialog.showAlert(
                           context: context,
-                          title: 'Messages Restricted',
+                          title: t.messagesRestricted,
                           message:
                               '${profile.displayName.isNotEmpty ? profile.displayName : profile.username} only accepts messages from accounts they follow.',
                         );
@@ -427,7 +405,24 @@ class _PublicProfileHeader extends ConsumerWidget {
                     );
                   }
                 },
-                icon: const Icon(CupertinoIcons.chat_bubble_fill),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              SleraIconButton.tonal(
+                icon: CupertinoIcons.share,
+                tooltip: t.shareProfile,
+                onPressed: () {
+                  final handle =
+                      profile.username.isNotEmpty ? profile.username : profile.id;
+                  Clipboard.setData(
+                    ClipboardData(text: 'https://slera.app/@$handle'),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(t.profileLinkCopied),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -530,7 +525,7 @@ class _PublicSocialChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = _getColor();
+    final color = _getColor(context);
     final maxHandleWidth = (MediaQuery.sizeOf(context).width - 112)
         .clamp(96.0, 280.0)
         .toDouble();
@@ -610,21 +605,21 @@ class _PublicSocialChip extends StatelessWidget {
     }
   }
 
-  Color _getColor() {
+  Color _getColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (type.toLowerCase()) {
       case 'instagram':
-        return Colors.purple;
+        return AppColors.aiMagic;
       case 'tiktok':
-        return Colors.black;
+      case 'threads':
+        return isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
       case 'youtube':
-        return Colors.red;
+        return AppColors.error;
       case 'x':
       case 'twitter':
-        return Colors.black87;
-      case 'threads':
-        return Colors.black;
+        return AppColors.brandTwitter;
       default:
-        return Colors.blue;
+        return AppColors.info;
     }
   }
 }
@@ -659,44 +654,6 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-class _RecipeQuickMenu extends ConsumerWidget {
-  const _RecipeQuickMenu({required this.recipe});
-  final Recipe recipe;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final social = ref.read(socialActionsProvider.notifier);
-
-    return PopupMenuButton<String>(
-      icon: Icon(
-        CupertinoIcons.ellipsis_vertical,
-        color: theme.colorScheme.onSurfaceVariant,
-        size: 20,
-      ),
-      onSelected: (value) {
-        if (value == 'save') {
-          social.toggleSave(recipe.id, recipe.isSavedByMe);
-        } else {
-          social.togglePlan(recipe.id, false, type: value);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'save',
-          child: Text(
-            recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
-        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.planned)),
-      ],
-    );
-  }
-}
 
 class _ProfileMenuButton extends ConsumerWidget {
   const _ProfileMenuButton({required this.userId});
@@ -712,7 +669,7 @@ class _ProfileMenuButton extends ConsumerWidget {
 
     return PopupMenuButton<String>(
       icon: Icon(
-        CupertinoIcons.ellipsis,
+        CupertinoIcons.ellipsis_vertical,
         color: theme.colorScheme.onSurfaceVariant,
       ),
       onSelected: (value) async {

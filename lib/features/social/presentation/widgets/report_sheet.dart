@@ -49,6 +49,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
     final List<({String label, String value})> reasons = [
@@ -111,10 +112,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                   ).showSnackBar(SnackBar(content: Text(t.reportThankYou)));
                 },
           child: _isSubmitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 20,
                   width: 20,
-                  child: AppleLoadingIndicator(size: 20, color: Colors.white),
+                  child: AppleLoadingIndicator(size: 20, color: theme.colorScheme.onPrimary),
                 )
               : Text(t.reportSubmit),
         ),

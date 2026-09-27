@@ -378,5 +378,42 @@ void main() {
       expect(KitchenQuantityStepper.decrement(1, 'pcs'), 0);
       expect(KitchenQuantityStepper.decrement(0.5, 'pcs'), 0);
     });
+
+    test('parseSmart extracts spoken prices in Indonesian and English', () {
+      final p1 = UnitConverter.parseSmart('1 ekor ayam 35 ribu');
+      expect(p1.name, 'ayam');
+      expect(p1.quantity, 1);
+      expect(p1.unit, 'ekor');
+      expect(p1.price, 35000);
+
+      final p2 = UnitConverter.parseSmart('telur 10 butir seharga 25.000');
+      expect(p2.name, 'telur');
+      expect(p2.quantity, 10);
+      expect(p2.unit, 'butir');
+      expect(p2.price, 25000);
+
+      final p3 = UnitConverter.parseSmart('2 kg beras 28k');
+      expect(p3.name, 'beras');
+      expect(p3.quantity, 2);
+      expect(p3.unit, 'kg');
+      expect(p3.price, 28000);
+
+      final p4 = UnitConverter.parseSmart('salmon 500g for \$15');
+      expect(p4.name, 'salmon');
+      expect(p4.quantity, 500);
+      expect(p4.unit, 'g');
+      expect(p4.price, 15);
+    });
+
+    test('parseSmartBatch extracts multiple items with prices correctly', () {
+      final batch = UnitConverter.parseSmartBatch(
+        '1 ekor ayam 35 ribu, 1 kg beras 15 ribu',
+      );
+      expect(batch, hasLength(2));
+      expect(batch[0].name, 'ayam');
+      expect(batch[0].price, 35000);
+      expect(batch[1].name, 'beras');
+      expect(batch[1].price, 15000);
+    });
   });
 }

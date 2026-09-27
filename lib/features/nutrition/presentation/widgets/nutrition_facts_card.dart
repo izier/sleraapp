@@ -46,7 +46,7 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
         border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: theme.shadowColor.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -63,7 +63,7 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
                 children: [
                   const Icon(
                     CupertinoIcons.flame_fill,
-                    color: Colors.deepOrangeAccent,
+                    color: AppColors.primary,
                     size: 20,
                   ),
                   const SizedBox(width: 6),
@@ -155,12 +155,12 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
                   const SizedBox(width: 2),
                   Expanded(
                     flex: (macroRatios['carbs']! * 100).round().clamp(1, 100),
-                    child: Container(color: Colors.amber.shade700),
+                    child: Container(color: AppColors.secondary),
                   ),
                   const SizedBox(width: 2),
                   Expanded(
                     flex: (macroRatios['fat']! * 100).round().clamp(1, 100),
-                    child: Container(color: Colors.deepOrangeAccent),
+                    child: Container(color: AppColors.secondaryDark),
                   ),
                 ],
               ),
@@ -182,13 +182,13 @@ class _NutritionFactsCardState extends State<NutritionFactsCard> {
               _MacroMetricTile(
                 label: t.carbs,
                 amount: '${data.carbohydrates.toStringAsFixed(1)}g',
-                color: Colors.amber.shade700,
+                color: AppColors.secondary,
                 percentage: '${(macroRatios['carbs']! * 100).round()}%',
               ),
               _MacroMetricTile(
                 label: t.fat,
                 amount: '${data.fat.toStringAsFixed(1)}g',
-                color: Colors.deepOrangeAccent,
+                color: AppColors.secondaryDark,
                 percentage: '${(macroRatios['fat']! * 100).round()}%',
               ),
             ],

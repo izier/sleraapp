@@ -42,12 +42,12 @@ class PantryPage extends ConsumerWidget {
           ),
           IconButton(
             icon: const Icon(CupertinoIcons.sparkles),
-            tooltip: 'Cook with AI Chef',
+            tooltip: t.cookWithAiChefTooltip,
             onPressed: () => PantryChefSheet.show(context),
           ),
           IconButton(
             icon: const Icon(CupertinoIcons.repeat),
-            tooltip: 'Auto Replenish Staples',
+            tooltip: t.autoReplenishStaplesTooltip,
             onPressed: () => AutoReplenishStaplesSheet.show(context),
           ),
           IconButton(
@@ -67,7 +67,9 @@ class PantryPage extends ConsumerWidget {
           SliverToBoxAdapter(
             child: AdaptiveContentWidth(
               maxWidth: isBounded ? null : double.infinity,
-              child: const PantryListContent(),
+              child: PantryListContent(
+                onScanBarcode: () => openScannerStatic(context, ref),
+              ),
             ),
           ),
         ],
@@ -118,7 +120,20 @@ class PantryPage extends ConsumerWidget {
     } else {
       if (!context.mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(t.productNotFoundTryManual)),
+        SnackBar(
+          content: Text(t.productNotFoundTryManual),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: t.shoppingAddItem,
+            onPressed: () {
+              PantryListContent.showAddSheet(
+                context,
+                ref,
+                initialBarcode: barcode,
+              );
+            },
+          ),
+        ),
       );
     }
   }

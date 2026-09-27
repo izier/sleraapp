@@ -32,6 +32,9 @@ class ShoppingListItem {
     this.addedByName,
     this.boughtByUserId,
     this.boughtByName,
+    this.storeName,
+    this.storeType,
+    this.receiptId,
   });
 
   factory ShoppingListItem.fromMap(Map<String, dynamic> data) {
@@ -78,6 +81,9 @@ class ShoppingListItem {
       addedByName: data['addedByName']?.toString(),
       boughtByUserId: data['boughtByUserId']?.toString(),
       boughtByName: data['boughtByName']?.toString(),
+      storeName: data['storeName']?.toString(),
+      storeType: data['storeType']?.toString(),
+      receiptId: data['receiptId']?.toString(),
     );
   }
 
@@ -109,6 +115,9 @@ class ShoppingListItem {
   final String? addedByName;
   final String? boughtByUserId;
   final String? boughtByName;
+  final String? storeName;
+  final String? storeType;
+  final String? receiptId;
 
   Map<String, dynamic> toMap() {
     return {
@@ -136,10 +145,13 @@ class ShoppingListItem {
       'city': city,
       'district': district,
       'subdistrict': subdistrict,
-      if (addedByUserId != null) 'addedByUserId': addedByUserId,
-      if (addedByName != null) 'addedByName': addedByName,
-      if (boughtByUserId != null) 'boughtByUserId': boughtByUserId,
-      if (boughtByName != null) 'boughtByName': boughtByName,
+      'addedByUserId': ?addedByUserId,
+      'addedByName': ?addedByName,
+      'boughtByUserId': ?boughtByUserId,
+      'boughtByName': ?boughtByName,
+      'storeName': ?storeName,
+      'storeType': ?storeType,
+      'receiptId': ?receiptId,
     };
   }
 
@@ -172,6 +184,9 @@ class ShoppingListItem {
     String? addedByName,
     String? boughtByUserId,
     String? boughtByName,
+    String? storeName,
+    String? storeType,
+    String? receiptId,
   }) {
     return ShoppingListItem(
       id: id ?? this.id,
@@ -205,6 +220,9 @@ class ShoppingListItem {
       addedByName: addedByName ?? this.addedByName,
       boughtByUserId: boughtByUserId ?? this.boughtByUserId,
       boughtByName: boughtByName ?? this.boughtByName,
+      storeName: storeName ?? this.storeName,
+      storeType: storeType ?? this.storeType,
+      receiptId: receiptId ?? this.receiptId,
     );
   }
 }

@@ -6,6 +6,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 
 class HistoryItemBubble extends StatelessWidget {
@@ -20,6 +21,7 @@ class HistoryItemBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -40,7 +42,7 @@ class HistoryItemBubble extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.shadowColor.withValues(alpha: 0.07),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -120,12 +122,12 @@ class HistoryItemBubble extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 1),
                     child: Row(
                       children: [
-                        const Icon(CupertinoIcons.smallcircle_fill_circle, size: 10, color: Colors.grey),
+                        Icon(CupertinoIcons.smallcircle_fill_circle, size: 10, color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             item,
-                            style: const TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -142,7 +144,7 @@ class HistoryItemBubble extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton.icon(
                 icon: const Icon(CupertinoIcons.arrow_up_right_square, size: 16),
-                label: const Text('View Activity'),
+                label: Text(t.viewActivityAction),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   shape: const RoundedRectangleBorder(

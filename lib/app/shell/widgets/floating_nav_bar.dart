@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../theme/tokens/app_radius.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
 
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
@@ -79,7 +80,7 @@ class FloatingNavBar extends StatelessWidget {
                 onTap: onTap,
                 items: items,
                 elevation: 0,
-                backgroundColor: Colors.transparent,
+                backgroundColor: AppColors.transparent,
                 type: BottomNavigationBarType.fixed,
                 showSelectedLabels: true,
                 showUnselectedLabels: false,

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -183,6 +184,8 @@ class _ForwardChatPickerSheetState
         ? ref.watch(followingProvider(currentUserId))
         : const AsyncValue.data(<UserProfile>[]);
 
+    final t = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
@@ -192,7 +195,7 @@ class _ForwardChatPickerSheetState
           icon: const Icon(CupertinoIcons.xmark),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Forward to...'),
+        title: Text(t.forwardToTitle),
       ),
       body: Column(
         children: [
@@ -203,7 +206,7 @@ class _ForwardChatPickerSheetState
             ),
             child: AppSearchBar(
               controller: _searchController,
-              hintText: 'Search chats or people...',
+              hintText: t.searchChatsPeople,
               onChanged: (val) =>
                   setState(() => _query = val.trim().toLowerCase()),
             ),

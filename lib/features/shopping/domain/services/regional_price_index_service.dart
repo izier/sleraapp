@@ -56,6 +56,7 @@ class RegionalPriceIndexService {
     required String ingredientId,
     required String region,
     String? city,
+    String? venueId,
     String? storeType,
   }) {
     final normalizedIngredientId = normalizeIdPart(ingredientId);
@@ -65,12 +66,29 @@ class RegionalPriceIndexService {
     if (normalizedRegion.isEmpty) return const [];
 
     final normalizedCity = normalizeIdPart(city ?? '');
+    final normalizedVenueId = normalizeIdPart(venueId ?? '');
     final normalizedStoreType = storeTypeFromPreference(storeType ?? '');
     final storePart = normalizedStoreType == 'unknown'
         ? ''
         : normalizedStoreType;
 
     final ids = <String>[
+      // 1. Region-First: Venue-specific (e.g. id_dki_jakarta_south_jakarta_pasar_minggu_shallot)
+      if (normalizedCity.isNotEmpty && normalizedVenueId.isNotEmpty)
+        '${normalizedRegion}_${normalizedCity}_${normalizedVenueId}_$normalizedIngredientId',
+
+      // 2. Region-First: City + StoreType (e.g. id_dki_jakarta_south_jakarta_traditional_market_shallot)
+      if (normalizedCity.isNotEmpty && storePart.isNotEmpty)
+        '${normalizedRegion}_${normalizedCity}_${storePart}_$normalizedIngredientId',
+
+      // 3. Region-First: City Benchmark (e.g. id_dki_jakarta_south_jakarta_shallot)
+      if (normalizedCity.isNotEmpty)
+        '${normalizedRegion}_${normalizedCity}_$normalizedIngredientId',
+
+      // 4. Region-First: Provincial/Regional Baseline (e.g. id_dki_jakarta_shallot)
+      '${normalizedRegion}_$normalizedIngredientId',
+
+      // 5. Legacy Item-First: Fallback compatibility
       if (normalizedCity.isNotEmpty && storePart.isNotEmpty)
         '${normalizedIngredientId}_${normalizedRegion}_${normalizedCity}_$storePart',
       if (normalizedCity.isNotEmpty)
@@ -143,5 +161,38 @@ class RegionalPriceIndexService {
         joined.contains('cheap') ||
         joined.contains('money') ||
         joined.contains('cost');
+  }
+
+  /// Evaluates commodity price trend and delta percentage.
+  static ({String trend, double deltaPercent}) evaluatePriceTrend(
+    RegionalPriceIndex index,
+  ) {
+    return (
+      trend: index.priceTrend,
+      deltaPercent: index.priceTrendDeltaPercent,
+    );
+  }
+
+  /// Calculates the total cost of a basket from a set of regional price indices.
+  static double calculateMarketBasketCost({
+    required Iterable<RegionalPriceIndex> indices,
+    Map<String, double> baselineQuantities = const {},
+  }) {
+    var total = 0.0;
+    for (final index in indices) {
+      final qty = baselineQuantities[index.ingredientId] ?? 1.0;
+      total += index.averagePrice * qty;
+    }
+    return double.parse(total.toStringAsFixed(2));
+  }
+
+  /// Calculates percentage savings between a baseline store cost and a comparison store cost.
+  static double compareStoreSavings({
+    required double referenceCost,
+    required double comparisonCost,
+  }) {
+    if (referenceCost <= 0) return 0.0;
+    final diff = referenceCost - comparisonCost;
+    return double.parse(((diff / referenceCost) * 100).toStringAsFixed(1));
   }
 }

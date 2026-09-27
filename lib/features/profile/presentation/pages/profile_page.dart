@@ -13,12 +13,14 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
+import '../widgets/profile_collection_highlights.dart';
 import '../widgets/profile_header.dart';
-import '../widgets/profile_posts_tab.dart';
-import '../widgets/profile_saved_recipes_tab.dart';
+import '../widgets/profile_reposts_tab.dart';
+import '../widgets/profile_user_bites_tab.dart';
 import '../widgets/profile_user_recipes_tab.dart';
 
-export '../widgets/profile_user_recipes_tab.dart' show profileUsesBoundedContentForWidth;
+export '../widgets/profile_user_recipes_tab.dart'
+    show profileUsesBoundedContentForWidth;
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -58,7 +60,7 @@ class ProfilePage extends ConsumerWidget {
     final recipesAsync = ref.watch(userRecipesProvider(user.id));
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -68,6 +70,11 @@ class ProfilePage extends ConsumerWidget {
               scrolledUnderElevation: 3.0,
               title: Text(t.profile),
               actions: [
+                IconButton(
+                  tooltip: t.saved,
+                  icon: const Icon(CupertinoIcons.bookmark),
+                  onPressed: () => context.push(RouteNames.saved),
+                ),
                 PopupMenuButton<String>(
                   tooltip: t.create,
                   icon: const Icon(CupertinoIcons.plus_circle),
@@ -110,10 +117,9 @@ class ProfilePage extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: AdaptiveContentWidth(
-                maxWidth:
-                    profileUsesBoundedContentForWidth(
-                      MediaQuery.sizeOf(context).width,
-                    )
+                maxWidth: profileUsesBoundedContentForWidth(
+                  MediaQuery.sizeOf(context).width,
+                )
                     ? null
                     : double.infinity,
                 padding: EdgeInsets.symmetric(
@@ -129,21 +135,50 @@ class ProfilePage extends ConsumerWidget {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+
+            // Instagram-style Collection Highlights shelf
+            SliverToBoxAdapter(
+              child: ProfileCollectionHighlights(
+                userId: user.id,
+                isSelf: true,
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+
+            // Canonical pinned tab bar
             SliverPersistentHeader(
               pinned: true,
-              delegate: SliverTabBarDelegate(
+              delegate: SliverSleraTabBarDelegate(
                 tabController: null,
-                tabs: [
-                  Tab(text: t.posts),
-                  Tab(text: t.saved),
+                isScrollable: false,
+                items: [
+                  SleraTabItem(
+                    value: 0,
+                    label: t.recipes,
+                    icon: CupertinoIcons.book,
+                  ),
+                  SleraTabItem(
+                    value: 1,
+                    label: t.bites,
+                    icon: CupertinoIcons.play_rectangle,
+                  ),
+                  SleraTabItem(
+                    value: 2,
+                    label: t.reposts,
+                    icon: CupertinoIcons.arrow_2_squarepath,
+                  ),
                 ],
               ),
             ),
           ],
           body: TabBarView(
             children: [
-              ProfilePostsTab(userId: user.id),
-              const SavedRecipeListTab(),
+              UserRecipeListTab(userId: user.id),
+              UserBitesListTab(userId: user.id),
+              ProfileRepostsTab(
+                userId: user.id,
+                userDisplayName: user.displayName,
+              ),
             ],
           ),
         ),

@@ -22,11 +22,11 @@ const NOTIFICATION_TYPE = {
   CHAT: "chat",
 };
 
-const USERNAME_LOOKUP_REGION = "asia-southeast2";
-const AI_CREDIT_REGION = "asia-southeast2";
-const HOUSEHOLD_REGION = "asia-southeast2";
-const RECIPE_IMPORT_REGION = "asia-southeast2";
-const VARIATION_REGION = "asia-southeast2";
+const USERNAME_LOOKUP_REGION = "us-central1";
+const AI_CREDIT_REGION = "us-central1";
+const HOUSEHOLD_REGION = "us-central1";
+const RECIPE_IMPORT_REGION = "us-central1";
+const VARIATION_REGION = "us-central1";
 const SOURCE_IMPORT_AUTHOR_ID = "external_source";
 const SLERA_VARIATION_AUTHOR_ID = "slera_ai";
 

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -351,7 +352,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black,
+        color: AppColors.bgDark,
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       clipBehavior: Clip.antiAlias,
@@ -377,7 +378,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
             child: IgnorePointer(
               ignoring: !_showControls,
               child: Container(
-                color: Colors.black38,
+                color: AppColors.overlayLight,
                 alignment: Alignment.center,
                 child: IconButton(
                   iconSize: 48,
@@ -385,7 +386,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                     controller.value.isPlaying
                         ? CupertinoIcons.pause_circle_fill
                         : CupertinoIcons.play_circle_fill,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                   ),
                   onPressed: _togglePlay,
                 ),
@@ -401,8 +402,8 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
               allowScrubbing: true,
               colors: VideoProgressColors(
                 playedColor: theme.colorScheme.primary,
-                bufferedColor: Colors.white24,
-                backgroundColor: Colors.white12,
+                bufferedColor: AppColors.dividerDark,
+                backgroundColor: AppColors.dividerDark.withValues(alpha: 0.5),
               ),
             ),
           ),
@@ -428,23 +429,23 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black54,
+                        color: AppColors.overlayMid,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white24, width: 0.5),
+                        border: Border.all(color: AppColors.dividerDark, width: 0.5),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
                             CupertinoIcons.timer,
-                            color: Colors.orangeAccent,
+                            color: AppColors.warning,
                             size: 12,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             _formatTimestamp(widget.videoTimestamp!),
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -466,7 +467,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                 ignoring: !_showControls,
                 child: Container(
                   decoration: const BoxDecoration(
-                    color: Colors.black54,
+                    color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
@@ -475,7 +476,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                       controller.value.volume > 0
                           ? CupertinoIcons.volume_up
                           : CupertinoIcons.volume_mute,
-                      color: Colors.white,
+                      color: AppColors.textOnDark,
                     ),
                     onPressed: () {
                       setState(() {

@@ -2,6 +2,7 @@ import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -18,6 +19,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../services/sharing/share_card_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import 'settings_detail_pages.dart';
 
@@ -222,6 +224,48 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                       ),
                                 label: Text(t.invite),
                               ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () =>
+                                        ShareCardService.shareHouseholdInvite(
+                                      context,
+                                      householdId: user.currentHouseholdId!,
+                                      householdName: householdName,
+                                    ),
+                                    icon: const Icon(
+                                      CupertinoIcons.share,
+                                      size: 16,
+                                    ),
+                                    label: Text(t.shareInviteLink),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                IconButton.outlined(
+                                  tooltip: t.copyInviteCode,
+                                  icon: const Icon(
+                                    CupertinoIcons.doc_on_doc,
+                                    size: 16,
+                                  ),
+                                  onPressed: () {
+                                    Clipboard.setData(
+                                      ClipboardData(
+                                        text: user.currentHouseholdId!,
+                                      ),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Household code copied to clipboard',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ],
                         ),

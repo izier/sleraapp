@@ -5,6 +5,10 @@
  * accelerate Cloud Functions cold start performance across all endpoints and triggers.
  */
 
+const {setGlobalOptions} = require("firebase-functions/v2");
+
+setGlobalOptions({region: "us-central1"});
+
 module.exports = {
   // Video Parsing (Heavy AI & Scraper dependencies isolated)
   get scrapevideometadata() {
@@ -60,12 +64,20 @@ module.exports = {
     return require("./src/social").onChatMessageCreated;
   },
 
-  // Crowdsourced Price Intelligence
+  // Crowdsourced Price Intelligence & Market Trends
   get onProductMappingContributionCreated() {
     return require("./src/price_contributions").onProductMappingContributionCreated;
   },
   get onIngredientPriceContributionCreated() {
     return require("./src/price_contributions").onIngredientPriceContributionCreated;
+  },
+  get getregionalmarketbasket() {
+    return require("./src/market_trends").getRegionalMarketBasket;
+  },
+
+  // Frictionless Receipt Ingestion Webhook (WhatsApp, Telegram, Direct)
+  get receiptwebhook() {
+    return require("./src/receipt_webhook").receiptwebhook;
   },
 
   // Real-Time Social Aggregate Triggers

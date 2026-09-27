@@ -1,0 +1,82 @@
+{
+  "region": "id_jawa_barat",
+  "city": "bandung",
+  "venues": [
+    {
+      "venueId": "pasar_baru_bandung",
+      "venueName": "Pasar Baru Bandung",
+      "district": "andir",
+      "venueType": "traditional_market",
+      "description": "Pusat perdagangan dan pasar tradisional legendaris Kota Bandung untuk aneka bumbu dan kebutuhan pokok",
+      "coordinates": { "latitude": -6.9172, "longitude": 107.6036 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_ciroyom",
+      "venueName": "Pasar Ciroyom",
+      "district": "andir",
+      "venueType": "traditional_market",
+      "description": "Pasar induk sayur-mayur, daging, dan ikan 24 jam Kota Bandung",
+      "coordinates": { "latitude": -6.9145, "longitude": 107.5878 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_gedebage",
+      "venueName": "Pasar Induk Gedebage",
+      "district": "gedebage",
+      "venueType": "traditional_market",
+      "description": "Pusat grosir komoditas pangan, cabai, bawang, dan sayur segar dari Priangan Timur",
+      "coordinates": { "latitude": -6.9535, "longitude": 107.6948 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_kosambi",
+      "venueName": "Pasar Kosambi",
+      "district": "sumur_bandung",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional strategis pusat kota untuk belanja harian bahan masakan khas Sunda",
+      "coordinates": { "latitude": -6.9192, "longitude": 107.6251 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "borma",
+      "venueName": "Borma Toserba",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Toserba dan supermarket kebanggaan warga Bandung dengan harga sembako dan sayur paling hemat",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "yomart",
+      "venueName": "Yomart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Jaringan minimarket lokal terpercaya Jawa Barat untuk belanja praktis kebutuhan dapur",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging ayam",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket 24 jam terdekat untuk beras, minyak goreng, dan bumbu dapur",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

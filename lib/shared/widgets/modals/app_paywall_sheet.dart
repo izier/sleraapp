@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -8,6 +9,7 @@ import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../services/billing/in_app_billing_service.dart';
 import '../../../../services/monetization/regional_pricing_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'app_bottom_sheet.dart';
 
 class AppPaywallSheet extends ConsumerStatefulWidget {
@@ -16,9 +18,10 @@ class AppPaywallSheet extends ConsumerStatefulWidget {
   final String? reason;
 
   static Future<bool?> show(BuildContext context, {String? reason}) {
+    final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<bool>(
       context: context,
-      title: 'Slera Premium',
+      title: t.sleraPremiumTitle,
       child: AppPaywallSheet(reason: reason),
     );
   }
@@ -34,6 +37,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final user = ref.watch(authStateProvider).value;
     final regionalPricing = ref.read(regionalPricingServiceProvider);
@@ -113,12 +117,12 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                     decoration: BoxDecoration(
                       color: !_isAnnual
                           ? theme.colorScheme.surface
-                          : Colors.transparent,
+                          : AppColors.transparent,
                       borderRadius: AppRadius.pillRadius,
                       boxShadow: !_isAnnual
                           ? [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
+                                color: theme.shadowColor.withValues(alpha: 0.06),
                                 blurRadius: 4,
                               ),
                             ]
@@ -144,7 +148,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                     decoration: BoxDecoration(
                       color: _isAnnual
                           ? theme.colorScheme.primary
-                          : Colors.transparent,
+                          : AppColors.transparent,
                       borderRadius: AppRadius.pillRadius,
                       boxShadow: _isAnnual
                           ? [
@@ -175,7 +179,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: _isAnnual
-                                ? Colors.amber
+                                ? AppColors.tierPro
                                 : theme.colorScheme.primary.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -184,7 +188,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
-                              color: _isAnnual ? Colors.black : theme.colorScheme.primary,
+                              color: _isAnnual ? AppColors.textPrimary : theme.colorScheme.primary,
                             ),
                           ),
                         ),
@@ -205,21 +209,21 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             // Plus Tier Card
             Expanded(
               child: _PlanOptionCard(
-                title: 'Slera Plus',
-                subtitle: 'Regular Home Cook',
+                title: t.sleraPlusTitle,
+                subtitle: t.sleraPlusSubtitle,
                 price: plusPrice,
                 billingPeriod: _isAnnual
-                    ? 'Billed ${plusPlan.annualPriceFormatted}/yr'
-                    : 'Billed monthly',
+                    ? t.billedYearly(plusPlan.annualPriceFormatted)
+                    : t.billedMonthly,
                 isPopular: true,
                 isSelected: _selectedTier == SubscriptionTier.plus,
                 isCurrent: currentTier == SubscriptionTier.plus,
                 onTap: () => setState(() => _selectedTier = SubscriptionTier.plus),
-                highlights: const [
-                  '180 Pooled AI Credits / mo',
-                  '2 Household Member Accounts',
-                  '100% Ad-Free Companion',
-                  'Recipe Adaptation & OCR',
+                highlights: [
+                  t.planHighlightPlusCredits,
+                  t.planHighlightPlusAccounts,
+                  t.planHighlightAdFree,
+                  t.planHighlightRecipeAdapt,
                 ],
               ),
             ),
@@ -227,21 +231,21 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             // Pro Tier Card
             Expanded(
               child: _PlanOptionCard(
-                title: 'Slera Pro',
-                subtitle: 'Family & Multi-Cook',
+                title: t.sleraProTitle,
+                subtitle: t.sleraProSubtitle,
                 price: proPrice,
                 billingPeriod: _isAnnual
-                    ? 'Billed ${proPlan.annualPriceFormatted}/yr'
-                    : 'Billed monthly',
+                    ? t.billedYearly(proPlan.annualPriceFormatted)
+                    : t.billedMonthly,
                 isPopular: false,
                 isSelected: _selectedTier == SubscriptionTier.pro,
                 isCurrent: currentTier == SubscriptionTier.pro,
                 onTap: () => setState(() => _selectedTier = SubscriptionTier.pro),
-                highlights: const [
-                  '600 Pooled AI Credits / mo',
-                  '6 Member Accounts & 2 Kitchens',
-                  '100% Ad-Free Companion',
-                  'Priority Support & History',
+                highlights: [
+                  t.planHighlightProCredits,
+                  t.planHighlightProAccounts,
+                  t.planHighlightAdFree,
+                  t.planHighlightPrioritySupport,
                 ],
               ),
             ),
@@ -289,12 +293,12 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             ),
           ),
           child: _isSubscribing
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: theme.colorScheme.onPrimary,
                   ),
                 )
               : Text(
@@ -335,12 +339,13 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 }
 
   Future<void> _handleRestorePurchases() async {
+    final t = AppLocalizations.of(context)!;
     final billing = ref.read(inAppBillingServiceProvider);
     if (!billing.isAvailable) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Store billing is not available on this device.'),
+          SnackBar(
+            content: Text(t.storeBillingNotAvailable),
           ),
         );
       }
@@ -351,8 +356,8 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
       await billing.restorePurchases();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Restoring purchases... Please wait.'),
+          SnackBar(
+            content: Text(t.restoringPurchasesWait),
           ),
         );
       }

@@ -137,8 +137,8 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
     }
   }
 
-  void _commitCurrentSession() {
-    final cur = _processTranscript(_currentSessionTranscript.trim());
+  void _commitWords(String text) {
+    final cur = _processTranscript(text.trim());
     if (cur.isNotEmpty) {
       final parts = cur
           .replaceAll(RegExp(r'\s+(?:and|dan)\s+', caseSensitive: false), ',')
@@ -146,6 +146,12 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty);
       _recordedSegments.addAll(parts);
+    }
+  }
+
+  void _commitCurrentSession() {
+    if (_currentSessionTranscript.isNotEmpty) {
+      _commitWords(_currentSessionTranscript);
       _currentSessionTranscript = '';
     }
   }
@@ -187,9 +193,25 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
-          setState(
-            () => _currentSessionTranscript = result.recognizedWords.trim(),
-          );
+          final words = result.recognizedWords.trim();
+          if (words.isEmpty) return;
+
+          setState(() {
+            if (result.finalResult) {
+              // Utterance finalized by recognizer - commit it immediately so next utterance doesn't overwrite it
+              _commitWords(words);
+              _currentSessionTranscript = '';
+            } else {
+              // If new phrase does not extend previous session transcript (e.g. mobile STT resets on pause),
+              // commit previous session transcript first.
+              if (_currentSessionTranscript.isNotEmpty &&
+                  !words.toLowerCase().startsWith(_currentSessionTranscript.toLowerCase()) &&
+                  !_currentSessionTranscript.toLowerCase().startsWith(words.toLowerCase())) {
+                _commitWords(_currentSessionTranscript);
+              }
+              _currentSessionTranscript = words;
+            }
+          });
         },
         listenOptions: SpeechListenOptions(
           localeId: _voiceLocaleId(widget.languageCode),
@@ -337,14 +359,63 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Text(
-                  transcript.isEmpty ? t.voiceItemEmptyTranscript : transcript,
-                  style: AppTypography.headline.copyWith(
-                    color: transcript.isEmpty
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.onSurface,
-                  ),
-                ),
+                if (_recordedSegments.isEmpty && _currentSessionTranscript.isEmpty)
+                  Text(
+                    t.voiceItemEmptyTranscript,
+                    style: AppTypography.headline.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else ...[
+                  if (_recordedSegments.isNotEmpty) ...[
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: _recordedSegments.map((segment) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                            borderRadius: AppRadius.chipRadius,
+                            border: Border.all(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.checkmark_alt,
+                                size: 13,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                segment,
+                                style: AppTypography.caption1Emphasized.copyWith(
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+                  if (_currentSessionTranscript.isNotEmpty)
+                    Text(
+                      '$_currentSessionTranscript...',
+                      style: AppTypography.headline.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   t.voiceItemExample(

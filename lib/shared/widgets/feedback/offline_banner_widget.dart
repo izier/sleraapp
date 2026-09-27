@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../services/network/connectivity_service.dart';
 
 class OfflineBannerWidget extends ConsumerWidget {
@@ -17,7 +18,7 @@ class OfflineBannerWidget extends ConsumerWidget {
       duration: const Duration(milliseconds: 300),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: Colors.orange.shade800,
+      color: AppColors.secondaryDark,
       child: SafeArea(
         top: false,
         bottom: false,
@@ -26,7 +27,7 @@ class OfflineBannerWidget extends ConsumerWidget {
           children: [
             const Icon(
               CupertinoIcons.wifi_slash,
-              color: Colors.white,
+              color: AppColors.textOnDark,
               size: 14,
             ),
             const SizedBox(width: 6),
@@ -34,7 +35,7 @@ class OfflineBannerWidget extends ConsumerWidget {
               child: Text(
                 customMessage ?? 'Offline mode — viewing cached data',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.textOnDark,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

@@ -163,12 +163,17 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           ),
         )
         .toString();
-    final cachedDoc = await FirebaseFirestore.instance
-        .collection('parsed_cache')
-        .doc(inputHash)
-        .get();
+    DocumentSnapshot<Map<String, dynamic>>? cachedDoc;
+    try {
+      cachedDoc = await FirebaseFirestore.instance
+          .collection('parsed_cache')
+          .doc(inputHash)
+          .get();
+    } catch (e) {
+      Logger.warn('Parser cache read skipped: $e');
+    }
 
-    if (cachedDoc.exists) {
+    if (cachedDoc != null && cachedDoc.exists && cachedDoc.data() != null) {
       final data = cachedDoc.data()!;
       final jobId = await ref
           .read(recipeImportServiceProvider)
@@ -524,6 +529,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             'needsMoreContent': true,
             'reason': _localizationsFor(locale).errorLinkUnavailable,
           };
+        } catch (e, st) {
+          Logger.warn('Parser client grounding fallback failed: $e\n$st');
+          result = {
+            'needsMoreContent': true,
+            'reason': _localizationsFor(locale).errorLinkUnavailable,
+          };
         }
       }
 
@@ -612,7 +623,8 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               });
             }),
       );
-    } catch (e) {
+    } catch (e, st) {
+      Logger.error('Recipe parser job failed', e, st);
       await _refundCredit(creditSpend);
       var errorMessage = e.toString();
       final isAppCheckError =

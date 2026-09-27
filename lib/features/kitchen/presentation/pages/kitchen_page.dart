@@ -10,13 +10,20 @@ import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
+import '../../../../shared/utils/unit_converter.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dart';
+import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/pages/pantry_page.dart';
+import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
+import '../widgets/kitchen_action_hub_sheet.dart';
 
 bool kitchenUsesSplitWorkspaceForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -124,8 +131,11 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       if (receiptBatch == null || receiptBatch.drafts.isEmpty) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text(t.receiptNoItemsFound),
-            backgroundColor: Colors.deepOrange,
+            content: Text(
+              t.receiptNoItemsFound,
+              style: const TextStyle(color: AppColors.textOnPrimary),
+            ),
+            backgroundColor: AppColors.error,
           ),
         );
         return;
@@ -135,6 +145,8 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         context: context,
         title: t.scanReceipt,
         items: receiptBatch.toReviewItems(),
+        storeName: receiptBatch.storeName,
+        source: 'receipt',
       );
       if (!mounted) {
         await shoppingController.refundReceiptBatch(receiptBatch);
@@ -157,8 +169,11 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       } else {
         messenger.showSnackBar(
           SnackBar(
-            content: Text(t.receiptNoItemsFound),
-            backgroundColor: Colors.deepOrange,
+            content: Text(
+              t.receiptNoItemsFound,
+              style: const TextStyle(color: AppColors.textOnPrimary),
+            ),
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -190,7 +205,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         appBar: AppBar(
           title: Text(t.kitchen),
           backgroundColor: theme.scaffoldBackgroundColor,
-          surfaceTintColor: Colors.transparent,
+          surfaceTintColor: AppColors.transparent,
           actions: _kitchenActions(context, t, showAllActions: true),
         ),
         body: SafeArea(
@@ -209,16 +224,24 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           SliverAppBar.large(
             title: Text(t.kitchen),
             backgroundColor: theme.scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
+            surfaceTintColor: AppColors.transparent,
             actions: _kitchenActions(context, t),
           ),
           SliverPersistentHeader(
             pinned: true,
-            delegate: SliverTabBarDelegate(
+            delegate: SliverSleraTabBarDelegate(
               tabController: _tabController,
-              tabs: [
-                Tab(text: t.pantry),
-                Tab(text: t.shopping),
+              items: [
+                SleraTabItem(
+                  value: 0,
+                  label: t.pantry,
+                  icon: CupertinoIcons.archivebox,
+                ),
+                SleraTabItem(
+                  value: 1,
+                  label: t.shopping,
+                  icon: CupertinoIcons.cart,
+                ),
               ],
             ),
           ),
@@ -234,52 +257,156 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     );
   }
 
+  void _showActionHub(BuildContext context) {
+    KitchenActionHubSheet.show(
+      context: context,
+      onActionSelected: (action) {
+        switch (action) {
+          case KitchenActionType.scanReceipt:
+            _scanReceipt(context, ref);
+            break;
+          case KitchenActionType.scanBarcode:
+            const PantryPage().openScanner(context, ref);
+            break;
+          case KitchenActionType.voiceAdd:
+            _startVoiceAdd(context);
+            break;
+          case KitchenActionType.manualAdd:
+            if (!context.mounted) return;
+            if (_tabController.index == 1) {
+              ShoppingListTabContent.showAddSheet(context, ref);
+            } else {
+              PantryListContent.showAddSheet(context, ref);
+            }
+            break;
+        }
+      },
+    );
+  }
+
+  Future<void> _startVoiceAdd(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final locale = Localizations.localeOf(context);
+
+    final transcript = await VoiceItemCaptureSheet.show(
+      context: context,
+      languageCode: locale.languageCode,
+    );
+    if (!mounted || transcript == null || transcript.trim().isEmpty) return;
+
+    final parsedBatch = UnitConverter.parseSmartBatch(transcript);
+    final itemsToReview = parsedBatch.isNotEmpty
+        ? parsedBatch
+        : [UnitConverter.parseSmart(transcript)];
+
+    final isShopping = _tabController.index == 1;
+
+    if (!context.mounted) return;
+    final reviewedItems = await VoiceItemBatchReviewSheet.show(
+      context: context,
+      title: isShopping ? t.shoppingAddItem : t.pantryAddSheetTitle,
+      items: [
+        for (final parsed in itemsToReview)
+          UnifiedItemData(
+            name: parsed.name,
+            quantity: parsed.quantity,
+            unit: parsed.unit,
+            status: parsed.unit.isNotEmpty ? 1.0 : 0.5,
+            price: parsed.price,
+            isRemove: parsed.isRemove,
+          ),
+      ],
+      source: 'voice',
+    );
+    if (!mounted || reviewedItems == null || reviewedItems.isEmpty) return;
+
+    if (isShopping) {
+      final shoppingCtrl = ref.read(shoppingListControllerProvider);
+      int added = 0;
+      for (final item in reviewedItems) {
+        if (item.name.trim().isEmpty) continue;
+        await shoppingCtrl.addItem(
+          name: item.name.toLowerCase(),
+          quantity: item.unit.isNotEmpty
+              ? '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity} ${item.unit}'
+              : '${item.quantity == item.quantity.toInt() ? item.quantity.toInt() : item.quantity}',
+        );
+        added++;
+      }
+      if (mounted && added > 0) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(added))),
+        );
+      }
+    } else {
+      final user = ref.read(authStateProvider).value;
+      if (user == null) {
+        messenger.showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+        return;
+      }
+      try {
+        final householdId = await resolvePantryHouseholdId(user);
+        final pantryRepo = ref.read(pantryRepositoryProvider);
+        int added = 0;
+        for (final item in reviewedItems) {
+          if (item.name.trim().isEmpty) continue;
+          await pantryRepo.appendSmartParseAdd(
+            userId: user.id,
+            householdId: householdId,
+            actorUserId: user.id,
+            draft: (
+              name: item.name.toLowerCase(),
+              amount: item.quantity,
+              unit: item.unit,
+              confidence: ConfidenceLevel.high,
+            ),
+          );
+          added++;
+        }
+        if (mounted && added > 0) {
+          messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+        }
+      } catch (_) {
+        if (mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+        }
+      }
+    }
+  }
+
   List<Widget> _kitchenActions(
     BuildContext context,
     AppLocalizations t, {
     bool showAllActions = false,
   }) {
-    final showPantryActions = showAllActions || _tabController.index == 0;
-    final showShoppingActions = showAllActions || _tabController.index == 1;
-
     return [
       IconButton(
         tooltip: t.openFoodFactsSearch,
         icon: const Icon(CupertinoIcons.search),
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
       ),
-      if (showPantryActions) ...[
+      if (_isProcessingReceipt)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Tooltip(
+            message: _receiptStageMessage ?? t.receiptStageOptimizing,
+            child: const SizedBox(
+              width: 24,
+              height: 24,
+              child: CupertinoActivityIndicator(),
+            ),
+          ),
+        )
+      else
         IconButton(
-          tooltip: t.scanBarcode,
-          icon: const Icon(CupertinoIcons.barcode_viewfinder),
-          onPressed: () => (const PantryPage()).openScanner(context, ref),
+          tooltip: t.kitchenActionHubTitle,
+          icon: const Icon(
+            CupertinoIcons.plus_circle,
+            size: 24,
+          ),
+          onPressed: () => _showActionHub(context),
         ),
-        IconButton(
-          tooltip: t.pantryAddSheetTitle,
-          icon: const Icon(CupertinoIcons.add_circled),
-          onPressed: () => PantryListContent.showAddSheet(context, ref),
-        ),
-      ],
-      if (showAllActions && showShoppingActions)
-        const SizedBox(width: AppSpacing.sm),
-      if (showShoppingActions) ...[
-        IconButton(
-          tooltip: _receiptStageMessage ?? t.scanReceipt,
-          icon: _isProcessingReceipt
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CupertinoActivityIndicator(),
-                )
-              : const Icon(CupertinoIcons.doc_text_viewfinder),
-          onPressed: () => _scanReceipt(context, ref),
-        ),
-        IconButton(
-          tooltip: t.shoppingAddItem,
-          icon: const Icon(CupertinoIcons.cart_badge_plus),
-          onPressed: () => ShoppingListTabContent.showAddSheet(context, ref),
-        ),
-      ],
     ];
   }
 }

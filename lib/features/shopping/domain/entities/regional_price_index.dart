@@ -12,28 +12,64 @@ class RegionalPriceIndex {
     required this.minPrice,
     required this.maxPrice,
     required this.unit,
-    required this.currency,
-    required this.sampleCount,
+    this.currency = 'IDR',
+    this.sampleCount = 0,
+    this.category = '',
+    this.venueId,
+    this.venueName,
+    this.district,
+    this.volatilityTier = 'medium',
+    this.referenceGrams,
     this.confidence = 'low',
     this.provenanceSource = '',
     this.provenanceKind = '',
     this.trustLevel = '',
     this.generated = false,
+    this.lastPrice,
     this.updatedAt,
+    this.placeRecommendations = const [],
+    this.synonyms = const {},
   });
 
   factory RegionalPriceIndex.fromMap(String id, Map<String, dynamic> data) {
+    final rawPlaces = data['placeRecommendations'];
+    final placeRecs = (rawPlaces is List)
+        ? rawPlaces
+            .whereType<Map<String, dynamic>>()
+            .map(PlaceRecommendation.fromMap)
+            .toList()
+        : const <PlaceRecommendation>[];
+
+    final rawSynonyms = data['synonyms'];
+    final parsedSynonyms = <String, List<String>>{};
+    if (rawSynonyms is Map) {
+      for (final entry in rawSynonyms.entries) {
+        if (entry.value is List) {
+          parsedSynonyms[entry.key.toString()] = (entry.value as List)
+              .map((e) => e.toString())
+              .toList();
+        }
+      }
+    }
+
     return RegionalPriceIndex(
       id: id,
       ingredientId: data['ingredientId']?.toString() ?? '',
       ingredient: data['ingredient']?.toString() ?? '',
+      category: data['category']?.toString() ?? '',
       region: data['region']?.toString() ?? '',
       city: data['city']?.toString(),
+      venueId: data['venueId']?.toString(),
+      venueName: data['venueName']?.toString(),
+      district: data['district']?.toString(),
       storeType: data['storeType']?.toString() ?? 'unknown',
+      volatilityTier: data['volatilityTier']?.toString() ?? 'medium',
       averagePrice: _double(data['averagePrice'] ?? data['price']),
       minPrice: _double(data['minPrice'] ?? data['price']),
       maxPrice: _double(data['maxPrice'] ?? data['price']),
       unit: data['unit']?.toString() ?? 'pcs',
+      referenceGrams:
+          data['referenceGrams'] != null ? _int(data['referenceGrams']) : null,
       currency: data['currency']?.toString() ?? 'IDR',
       sampleCount: _int(data['sampleCount']),
       confidence: data['confidence']?.toString() ?? 'low',
@@ -41,20 +77,29 @@ class RegionalPriceIndex {
       provenanceKind: data['provenanceKind']?.toString() ?? '',
       trustLevel: data['trustLevel']?.toString() ?? '',
       generated: data['generated'] == true,
+      lastPrice: data['lastPrice'] != null ? _double(data['lastPrice']) : null,
       updatedAt: _dateTime(data['updatedAt']),
+      placeRecommendations: placeRecs,
+      synonyms: parsedSynonyms,
     );
   }
 
   final String id;
   final String ingredientId;
   final String ingredient;
+  final String category;
   final String region;
   final String? city;
+  final String? venueId;
+  final String? venueName;
+  final String? district;
   final String storeType;
+  final String volatilityTier;
   final double averagePrice;
   final double minPrice;
   final double maxPrice;
   final String unit;
+  final int? referenceGrams;
   final String currency;
   final int sampleCount;
   final String confidence;
@@ -62,11 +107,34 @@ class RegionalPriceIndex {
   final String provenanceKind;
   final String trustLevel;
   final bool generated;
+  final double? lastPrice;
   final DateTime? updatedAt;
+  final List<PlaceRecommendation> placeRecommendations;
+  final Map<String, List<String>> synonyms;
+
+  List<String> synonymsFor(String lang) => synonyms[lang] ?? const [];
+  List<String> get allSynonyms => synonyms.values.expand((e) => e).toList();
 
   bool get fromCommunityContribution =>
       provenanceSource == 'community_price_contribution' ||
       provenanceKind == 'user_confirmed';
+
+  bool get isKAnonymityMet => sampleCount >= 3;
+
+  String get priceTrend {
+    if (lastPrice == null || averagePrice <= 0) return 'stable';
+    final delta = lastPrice! - averagePrice;
+    final deltaPercent = (delta / averagePrice) * 100;
+    if (deltaPercent > 5.0) return 'rising';
+    if (deltaPercent < -5.0) return 'falling';
+    return 'stable';
+  }
+
+  double get priceTrendDeltaPercent {
+    if (lastPrice == null || averagePrice <= 0) return 0.0;
+    final delta = lastPrice! - averagePrice;
+    return double.parse(((delta / averagePrice) * 100).toStringAsFixed(1));
+  }
 
   static double _double(dynamic value) {
     if (value is num) return value.toDouble();
@@ -196,4 +264,41 @@ class ShoppingTripPriceEstimate {
     if (!budgetFocused) return false;
     return missingItemCount > 0 || totalMax > totalEstimated * 1.2;
   }
+}
+
+class PlaceRecommendation {
+  const PlaceRecommendation({
+    required this.storeType,
+    required this.typicalPrice,
+    this.tagCode = '',
+    this.tag = '',
+    this.examples = const [],
+  });
+
+  factory PlaceRecommendation.fromMap(Map<String, dynamic> data) {
+    return PlaceRecommendation(
+      storeType: data['storeType']?.toString() ?? 'unknown',
+      typicalPrice: RegionalPriceIndex._double(data['typicalPrice']),
+      tagCode: data['tagCode']?.toString() ?? '',
+      tag: data['tag']?.toString() ?? '',
+      examples: (data['examples'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'storeType': storeType,
+    'typicalPrice': typicalPrice,
+    'tagCode': tagCode,
+    'tag': tag,
+    'examples': examples,
+  };
+
+  final String storeType;
+  final double typicalPrice;
+  final String tagCode;
+  final String tag;
+  final List<String> examples;
 }

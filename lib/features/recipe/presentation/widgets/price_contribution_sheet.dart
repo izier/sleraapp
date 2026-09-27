@@ -13,6 +13,7 @@ import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
+import '../../../../shared/utils/unit_converter.dart';
 
 class PriceContributionSheet extends ConsumerStatefulWidget {
   const PriceContributionSheet({
@@ -64,117 +65,101 @@ class _PriceContributionSheetState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            t.priceContributionHelp(widget.ingredientName),
-            style: AppTypography.subheadline.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+        Text(
+          t.priceContributionHelp(widget.ingredientName),
+          style: AppTypography.subheadline.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: AppTextField(
-                  controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  autofocus: true,
-                  labelText: t.priceContributionPriceLabel(currency),
-                  hintText: t.priceContributionPriceHint,
-                  prefixText: currency == 'IDR'
-                      ? 'Rp '
-                      : (currency == 'USD' ? '\$ ' : '$currency '),
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: AppTextField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                autofocus: true,
+                labelText: t.priceContributionPriceLabel(currency),
+                hintText: t.priceContributionPriceHint,
+                prefixText: currency == 'IDR'
+                    ? 'Rp '
+                    : (currency == 'USD' ? '\$ ' : '$currency '),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Center(
-                    child: Text(
-                      t.priceContributionUnitLabel(widget.defaultUnit),
-                      style: AppTypography.labelMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Center(
+                  child: Text(
+                    t.priceContributionUnitLabel(widget.defaultUnit),
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: AppTextField(
-            controller: _storeController,
-            labelText: t.priceContributionStoreLabel,
-            hintText: t.priceContributionStoreHint,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: DropdownButtonFormField<String>(
-            initialValue: _storeType,
-            decoration: InputDecoration(
-              labelText: t.priceContributionStoreTypeLabel,
             ),
-            items: [
-              DropdownMenuItem(
-                value: 'unknown',
-                child: Text(t.priceContributionStoreTypeUnknown),
-              ),
-              DropdownMenuItem(
-                value: 'traditional_market',
-                child: Text(t.priceContributionStoreTypeTraditionalMarket),
-              ),
-              DropdownMenuItem(
-                value: 'supermarket',
-                child: Text(t.priceContributionStoreTypeSupermarket),
-              ),
-              DropdownMenuItem(
-                value: 'specialty',
-                child: Text(t.priceContributionStoreTypeSpecialty),
-              ),
-              DropdownMenuItem(
-                value: 'online',
-                child: Text(t.priceContributionStoreTypeOnline),
-              ),
-              DropdownMenuItem(
-                value: 'wholesale',
-                child: Text(t.priceContributionStoreTypeWholesale),
-              ),
-            ],
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() => _storeType = value);
-            },
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _storeController,
+          labelText: t.priceContributionStoreLabel,
+          hintText: t.priceContributionStoreHint,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DropdownButtonFormField<String>(
+          initialValue: _storeType,
+          decoration: InputDecoration(
+            labelText: t.priceContributionStoreTypeLabel,
           ),
+          items: [
+            DropdownMenuItem(
+              value: 'unknown',
+              child: Text(t.priceContributionStoreTypeUnknown),
+            ),
+            DropdownMenuItem(
+              value: 'traditional_market',
+              child: Text(t.priceContributionStoreTypeTraditionalMarket),
+            ),
+            DropdownMenuItem(
+              value: 'supermarket',
+              child: Text(t.priceContributionStoreTypeSupermarket),
+            ),
+            DropdownMenuItem(
+              value: 'specialty',
+              child: Text(t.priceContributionStoreTypeSpecialty),
+            ),
+            DropdownMenuItem(
+              value: 'online',
+              child: Text(t.priceContributionStoreTypeOnline),
+            ),
+            DropdownMenuItem(
+              value: 'wholesale',
+              child: Text(t.priceContributionStoreTypeWholesale),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() => _storeType = value);
+          },
         ),
         const SizedBox(height: AppSpacing.xl),
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: FilledButton.icon(
-            onPressed: _isSubmitting ? null : _submit,
-            icon: _isSubmitting
-                ? const AppleSmallLoadingIndicator()
-                : const Icon(CupertinoIcons.sparkles),
-            label: Text(t.priceContributionSubmit),
-          ),
+        FilledButton.icon(
+          onPressed: _isSubmitting ? null : _submit,
+          icon: _isSubmitting
+              ? const AppleSmallLoadingIndicator()
+              : const Icon(CupertinoIcons.sparkles),
+          label: Text(t.priceContributionSubmit),
         ),
-        const SizedBox(height: AppSpacing.huge),
       ],
     );
   }
@@ -194,6 +179,13 @@ class _PriceContributionSheetState
       final ingredientId = PantryIngredientIds.localFromDisplayName(
         widget.ingredientName,
       );
+      const qty = 1.0;
+      final rawUnit = widget.defaultUnit.isNotEmpty ? widget.defaultUnit : 'pcs';
+      final normalized = UnitConverter.normalize(qty, rawUnit);
+      final baseUnitPrice = normalized.quantity > 0
+          ? price / normalized.quantity
+          : price;
+      final unitFam = UnitConverter.unitFamily(rawUnit) ?? 'count';
 
       await FirebaseFirestore.instance
           .collection('ingredient_price_contributions')
@@ -205,7 +197,13 @@ class _PriceContributionSheetState
                 : personalization.region,
             'city': personalization.city,
             'price': price,
-            'unit': widget.defaultUnit,
+            'quantity': qty,
+            'unit': rawUnit,
+            'unitPrice': price,
+            'baseUnit': normalized.unit,
+            'baseQuantity': normalized.quantity,
+            'baseUnitPrice': baseUnitPrice,
+            'unitFamily': unitFam,
             'currency': personalization.currency.isEmpty
                 ? 'IDR'
                 : personalization.currency,

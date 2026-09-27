@@ -38,6 +38,9 @@ class PantryRepositoryImpl implements PantryRepository {
     String? city,
     String? district,
     String? subdistrict,
+    String? barcode,
+    String? storeName,
+    String? storeType,
   }) {
     return _remote.appendSmartParseAdd(
       userId: userId,
@@ -49,6 +52,9 @@ class PantryRepositoryImpl implements PantryRepository {
       city: city,
       district: district,
       subdistrict: subdistrict,
+      barcode: barcode,
+      storeName: storeName,
+      storeType: storeType,
     );
   }
 

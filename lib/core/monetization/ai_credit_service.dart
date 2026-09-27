@@ -213,8 +213,8 @@ class AiCreditService {
         remainingDaily: remainingDaily,
       );
     } catch (e, st) {
-      Logger.error('AiCreditService.spend failed', e, st);
       if (kDebugMode) {
+        Logger.warn('AiCreditService.spend using debug fallback: $e');
         return AiCreditSpendResult.allowed(
           action: action,
           cost: AiCreditPolicy.costFor(action),
@@ -229,6 +229,7 @@ class AiCreditService {
           remainingDaily: 999,
         );
       }
+      Logger.error('AiCreditService.spend failed', e, st);
       return AiCreditSpendResult.denied(
         action: action,
         reason: AiCreditDenialReason.unavailable,
@@ -238,6 +239,7 @@ class AiCreditService {
 
   Future<void> refund(AiCreditSpend? spend) async {
     if (spend == null || !spend.canRefund) return;
+    if (spend.accountId.startsWith('debug_')) return;
 
     final idToken = await _auth.currentUser?.getIdToken();
     if (idToken == null || idToken.isEmpty) return;

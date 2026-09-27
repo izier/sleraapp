@@ -3,6 +3,7 @@ import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' hide Step;
 
+import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -333,13 +334,13 @@ class _ImagePickerSection extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(
-                              color: Colors.black54,
+                              color: AppColors.overlayMid,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               CupertinoIcons.xmark,
                               size: 12,
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                             ),
                           ),
                         ),

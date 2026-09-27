@@ -1,35 +1,37 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
-
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
-
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/ads/banner_ad_widget.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../recipe/data/models/recipe_model.dart';
-import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
-import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
-import '../../../recipe/domain/entities/recipe.dart';
-import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
-import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
-
-import '../widgets/home_dashboard_widgets.dart';
-import '../../../social/presentation/providers/social_actions_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
-import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
+import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/data/services/public_recipe_discovery_helpers.dart';
+import '../../../recipe/data/services/recipe_social_state_hydrator.dart';
+import '../../../recipe/domain/entities/recipe.dart';
+import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../recipe_parser/presentation/providers/recipe_parser_provider.dart';
+import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../providers/home_filter_provider.dart';
+import '../widgets/home_daily_focus_card.dart';
+import '../widgets/home_dashboard_widgets.dart';
+import '../widgets/home_kitchen_pulse_strip.dart';
+import '../widgets/home_quick_action_bar.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -59,6 +61,16 @@ class _HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToFeed() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        280,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _loadMoreNearBottom() {
@@ -138,7 +150,6 @@ class _HomePageState extends ConsumerState<HomePage> {
         _hasMore = !usedFallback && snapshot.docs.length == 10;
       });
     } catch (error) {
-      // Error is caught, but we don't display a retry bar so we can safely swallow or log it
       debugPrint('Error loading recipes: $error');
     } finally {
       if (mounted) {
@@ -173,11 +184,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     const matcher = RecipePantryMatcher();
     final pantryIndex = PantryMatchIndex.fromPantry(pantry);
 
+    final readyCount = _recipes
+        .where((r) => matcher.isReadyToCookWithIndex(r, pantryIndex))
+        .length;
+    final matchCount = _recipes
+        .where((r) => matcher.countMissingWithIndex(r, pantryIndex) <= 2)
+        .length;
+
     final filteredRecipes = _recipes.where((r) {
       // Hardware Filter: Hide recipes requiring missing major appliances
       final missingAppliances = r.steps.any((s) {
         final lower = s.instruction.toLowerCase();
-        // Very basic heuristic for missing hardware
         if (!personalization.appliances.contains('Oven') &&
             lower.contains('oven')) {
           return true;
@@ -204,6 +221,21 @@ class _HomePageState extends ConsumerState<HomePage> {
       compactPadding: AppSpacing.screenPadding,
     );
 
+    final now = DateTime.now();
+    final user = ref.watch(authStateProvider).value;
+    final rawName = user?.displayName.trim();
+    final name = (rawName != null && rawName.isNotEmpty)
+        ? rawName.split(' ').first
+        : t.homeGreetingChef;
+    final String greetingTitle;
+    if (now.hour < 12) {
+      greetingTitle = t.homeGreetingMorning(name);
+    } else if (now.hour < 18) {
+      greetingTitle = t.homeGreetingAfternoon(name);
+    } else {
+      greetingTitle = t.homeGreetingEvening(name);
+    }
+
     return Scaffold(
       body: RefreshIndicator.adaptive(
         onRefresh: _refreshRecipes,
@@ -218,7 +250,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               backgroundColor: theme.scaffoldBackgroundColor,
               surfaceTintColor: theme.colorScheme.surface,
               scrolledUnderElevation: 3.0,
-              title: Text(t.home),
+              title: Text(greetingTitle),
               actions: [
                 parserState.when(
                   data: (job) => job != null && job.isBusy
@@ -269,47 +301,182 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
             ),
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: KitchenGlanceWidget(sidePadding: sidePadding),
+              child: AdaptiveContentWidth(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.sm),
+                      HomeDailyFocusCard(onExploreRecipes: _scrollToFeed),
+                      const SizedBox(height: AppSpacing.md),
+                      HomeQuickActionBar(onReadyToCookTap: _scrollToFeed),
+                      const SizedBox(height: AppSpacing.md),
+                      const HomeKitchenPulseStrip(),
+                      const SizedBox(height: AppSpacing.lg),
+                      _buildFilterRow(
+                        context: context,
+                        ref: ref,
+                        currentFilter: filter,
+                        readyCount: readyCount,
+                        matchCount: matchCount,
+                        t: t,
+                        theme: theme,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                  ),
+                ),
               ),
             ),
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: CookingPlanWidget(sidePadding: sidePadding),
+              child: AdaptiveContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.md,
+                  ),
+                  child: FoodReelsCarouselWidget(sidePadding: sidePadding),
+                ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: FoodReelsCarouselWidget(sidePadding: sidePadding),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                AppSpacing.md,
-                sidePadding,
-                0,
-              ),
-              sliver: const SliverToBoxAdapter(child: BannerAdWidget()),
             ),
             if (filteredRecipes.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
-                  sidePadding,
-                  AppSpacing.md,
-                  sidePadding,
+                  0,
+                  0,
+                  0,
                   FloatingNavBar.totalHeight(context),
                 ),
                 sliver: SliverToBoxAdapter(
-                  child: ShortRecipeRecommendationWidget(
-                    recipes: filteredRecipes.take(4).toList(),
-                    authorProfiles: _authorProfiles,
+                  child: AdaptiveContentWidth(
+                    child: ShortRecipeRecommendationWidget(
+                      recipes: filteredRecipes,
+                      authorProfiles: _authorProfiles,
+                      sidePadding: sidePadding,
+                    ),
+                  ),
+                ),
+              )
+            else if (_isLoading)
+              const SliverToBoxAdapter(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    child: AppleLoadingIndicator(),
+                  ),
+                ),
+              )
+            else
+              SliverToBoxAdapter(
+                child: AdaptiveContentWidth(
+                  child: _buildEmptyState(
+                    context: context,
+                    ref: ref,
+                    currentFilter: filter,
+                    t: t,
+                    theme: theme,
                   ),
                 ),
               ),
+            if (_isLoading && _recipes.isNotEmpty)
+              const SliverToBoxAdapter(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.md),
+                    child: AppleLoadingIndicator(size: 24),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterRow({
+    required BuildContext context,
+    required WidgetRef ref,
+    required HomeFilter currentFilter,
+    required int readyCount,
+    required int matchCount,
+    required AppLocalizations t,
+    required ThemeData theme,
+  }) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          SleraFilterChip(
+            label: t.homeFilterAll,
+            selected: currentFilter == HomeFilter.all,
+            onSelected: () {
+              ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
+            },
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          SleraFilterChip(
+            label: t.homeFilterReadyToCook(readyCount),
+            selected: currentFilter == HomeFilter.zeroSpend,
+            onSelected: () {
+              ref.read(homeFilterProvider.notifier).state =
+                  currentFilter == HomeFilter.zeroSpend
+                      ? HomeFilter.all
+                      : HomeFilter.zeroSpend;
+            },
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          SleraFilterChip(
+            label: t.homeFilterPantryMatch(matchCount),
+            selected: currentFilter == HomeFilter.pantryOnly,
+            onSelected: () {
+              ref.read(homeFilterProvider.notifier).state =
+                  currentFilter == HomeFilter.pantryOnly
+                      ? HomeFilter.all
+                      : HomeFilter.pantryOnly;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({
+    required BuildContext context,
+    required WidgetRef ref,
+    required HomeFilter currentFilter,
+    required AppLocalizations t,
+    required ThemeData theme,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              CupertinoIcons.search,
+              size: 40,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              t.noRecipesFound,
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyEmphasized.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (currentFilter != HomeFilter.all) ...[
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                onPressed: () {
+                  ref.read(homeFilterProvider.notifier).state = HomeFilter.all;
+                },
+                child: Text(t.filterReset),
+              ),
+            ],
           ],
         ),
       ),

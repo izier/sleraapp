@@ -11,14 +11,14 @@ import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class MealPlanScheduleResult {
   MealPlanScheduleResult({
-    required this.plannedFor,
+    this.plannedFor,
     required this.type,
     required this.servings,
     required this.leftoversPlanned,
     required this.leftoverServings,
   });
 
-  final DateTime plannedFor;
+  final DateTime? plannedFor;
   final String type;
   final int servings;
   final bool leftoversPlanned;
@@ -82,6 +82,7 @@ class MealPlanSchedulingSheet extends StatefulWidget {
 }
 
 class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
+  late bool _isSpecificDate;
   late DateTime _selectedDate;
   late String _mealType;
   late int _servings;
@@ -91,6 +92,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
   @override
   void initState() {
     super.initState();
+    _isSpecificDate = true;
     _selectedDate = widget.initialDate ?? DateTime.now();
     _mealType = widget.initialMealType ?? 'dinner';
     _servings = widget.initialServings ?? widget.defaultServings;
@@ -140,89 +142,150 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
 
-        // Date selection field
-        InkWell(
-          onTap: _selectDate,
-          borderRadius: AppRadius.inputRadius,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm + 2,
+        // Plan mode selector: Specific Date vs Flexible
+        CupertinoSlidingSegmentedControl<bool>(
+          groupValue: _isSpecificDate,
+          children: {
+            true: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+              child: Text(
+                'Specific Date',
+                style: AppTypography.footnote.copyWith(
+                  fontWeight: _isSpecificDate ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
             ),
+            false: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+              child: Text(
+                'Flexible (Anytime)',
+                style: AppTypography.footnote.copyWith(
+                  fontWeight: !_isSpecificDate ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ),
+          },
+          onValueChanged: (val) {
+            if (val != null) setState(() => _isSpecificDate = val);
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        if (_isSpecificDate) ...[
+          // Date selection field
+          InkWell(
+            onTap: _selectDate,
+            borderRadius: AppRadius.inputRadius,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+                borderRadius: AppRadius.inputRadius,
+              ),
+              child: Row(
+                children: [
+                  const Icon(CupertinoIcons.calendar, size: 20),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      DateFormat.yMMMMd(
+                        Localizations.localeOf(context).toString(),
+                      ).format(_selectedDate),
+                      style: AppTypography.body,
+                    ),
+                  ),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          // Meal type selector
+          Text(t.mealTime, style: AppTypography.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: mealTypes.map((type) {
+              final isSelected = _mealType == type['value'];
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                  child: ChoiceChip(
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        type['label']!,
+                        style: AppTypography.footnote.copyWith(
+                          color: isSelected
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurface,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                    selected: isSelected,
+                    selectedColor: theme.colorScheme.primary,
+                    backgroundColor: appTheme.surfaceAltColor,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.chipRadius,
+                    ),
+                    showCheckmark: false,
+                    onSelected: (val) {
+                      if (val) {
+                        setState(() {
+                          _mealType = type['value']!;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-              borderRadius: AppRadius.inputRadius,
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(CupertinoIcons.calendar, size: 20),
+                Icon(
+                  CupertinoIcons.sparkles,
+                  color: theme.colorScheme.primary,
+                  size: 20,
+                ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    DateFormat.yMMMMd(
-                      Localizations.localeOf(context).toString(),
-                    ).format(_selectedDate),
-                    style: AppTypography.body,
+                    'Added to flexible cook-anytime queue. You can schedule a specific date whenever you are ready.',
+                    style: AppTypography.footnote.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                Icon(
-                  CupertinoIcons.chevron_right,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Meal type selector
-        Text(t.mealTime, style: AppTypography.labelMedium),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: mealTypes.map((type) {
-            final isSelected = _mealType == type['value'];
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                child: ChoiceChip(
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      type['label']!,
-                      style: AppTypography.footnote.copyWith(
-                        color: isSelected
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurface,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                  ),
-                  selected: isSelected,
-                  selectedColor: theme.colorScheme.primary,
-                  backgroundColor: appTheme.surfaceAltColor,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.chipRadius,
-                  ),
-                  showCheckmark: false,
-                  onSelected: (val) {
-                    if (val) {
-                      setState(() {
-                        _mealType = type['value']!;
-                      });
-                    }
-                  },
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
+        ],
 
         // Servings Adjuster
         Row(
@@ -268,7 +331,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
 
         // Plan leftovers toggle
         Row(
@@ -306,7 +369,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
 
         // Leftover servings adjuster (only if leftovers toggle is on)
         if (_leftoversPlanned) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -360,7 +423,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
           ),
         ],
 
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
 
         // Action buttons
         Row(
@@ -374,7 +437,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                   side: BorderSide(color: theme.colorScheme.outlineVariant),
                   foregroundColor: theme.colorScheme.onSurface,
                   textStyle: AppTypography.buttonMedium,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
                 ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(t.cancel),
@@ -391,12 +454,12 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: theme.colorScheme.onPrimary,
                   textStyle: AppTypography.buttonMedium,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
                 ),
                 onPressed: () {
                   Navigator.of(context).pop(
                     MealPlanScheduleResult(
-                      plannedFor: _selectedDate,
+                      plannedFor: _isSpecificDate ? _selectedDate : null,
                       type: _mealType,
                       servings: _servings,
                       leftoversPlanned: _leftoversPlanned,

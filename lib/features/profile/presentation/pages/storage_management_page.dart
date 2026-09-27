@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/media_cache_service.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -45,7 +46,7 @@ class _StorageManagementPageState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to clear $label: $e'),
+            content: Text(AppLocalizations.of(context)!.failedToClearCache(label, e.toString())),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -58,7 +59,7 @@ class _StorageManagementPageState
   Future<void> _confirmClearAll(BuildContext context) async {
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      title: 'Clear All Caches?',
+      title: AppLocalizations.of(context)!.clearAllCachesConfirm,
       message:
           'This will remove all downloaded media, cached recipe images, voice notes, and temporary preview files from your device. Data stored on the server will not be deleted.',
       confirmText: 'Clear All',
@@ -73,6 +74,7 @@ class _StorageManagementPageState
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final breakdownAsync = ref.watch(storageBreakdownProvider);
@@ -84,11 +86,11 @@ class _StorageManagementPageState
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Storage & Data'),
+        title: Text(t.storageAndDataTitle),
         actions: [
           IconButton(
             icon: const Icon(CupertinoIcons.arrow_clockwise),
-            tooltip: 'Refresh',
+            tooltip: t.refreshAction,
             onPressed: () => ref.invalidate(storageBreakdownProvider),
           ),
         ],
@@ -102,13 +104,13 @@ class _StorageManagementPageState
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(CupertinoIcons.exclamationmark_circle,
-                  color: Colors.redAccent, size: 40),
+                  color: AppColors.error, size: 40),
               const SizedBox(height: 12),
-              Text('Failed to calculate storage usage: $e'),
+              Text(t.failedToCalcStorage(e.toString())),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.invalidate(storageBreakdownProvider),
-                child: const Text('Retry'),
+                child: Text(t.retryAction),
               ),
             ],
           ),
@@ -138,7 +140,7 @@ class _StorageManagementPageState
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black
+                        color: theme.shadowColor
                             .withValues(alpha: isDark ? 0.3 : 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
@@ -192,7 +194,7 @@ class _StorageManagementPageState
                         child: SizedBox(
                           height: 10,
                           child: totalBytes == 0
-                              ? Container(color: Colors.grey.withValues(alpha: 0.3))
+                              ? Container(color: theme.colorScheme.outlineVariant)
                               : Row(
                                   children: [
                                     if (breakdown.imageBytes > 0)
@@ -203,17 +205,17 @@ class _StorageManagementPageState
                                     if (breakdown.audioVideoBytes > 0)
                                       Expanded(
                                         flex: breakdown.audioVideoBytes,
-                                        child: Container(color: Colors.deepPurpleAccent),
+                                        child: Container(color: AppColors.aiMagic),
                                       ),
                                     if (breakdown.chatMediaBytes > 0)
                                       Expanded(
                                         flex: breakdown.chatMediaBytes,
-                                        child: Container(color: Colors.teal),
+                                        child: Container(color: AppColors.info),
                                       ),
                                     if (breakdown.tempBytes > 0)
                                       Expanded(
                                         flex: breakdown.tempBytes,
-                                        child: Container(color: Colors.orangeAccent),
+                                        child: Container(color: AppColors.secondary),
                                       ),
                                   ],
                                 ),
@@ -227,9 +229,9 @@ class _StorageManagementPageState
                         runSpacing: 6,
                         children: [
                           _buildLegendDot('Images', AppColors.primary),
-                          _buildLegendDot('Audio / Video', Colors.deepPurpleAccent),
-                          _buildLegendDot('Chat Media', Colors.teal),
-                          _buildLegendDot('Temporary Files', Colors.orangeAccent),
+                          _buildLegendDot('Audio / Video', AppColors.aiMagic),
+                          _buildLegendDot('Chat Media', AppColors.info),
+                          _buildLegendDot('Temporary Files', AppColors.secondary),
                         ],
                       ),
                     ],
@@ -256,8 +258,8 @@ class _StorageManagementPageState
                         context,
                         icon: CupertinoIcons.photo,
                         iconColor: AppColors.primary,
-                        title: 'Cached Images & Recipes',
-                        subtitle: 'Recipe photos, avatars, ingredient pictures',
+                        title: t.cachedImagesAndRecipes,
+                        subtitle: t.cachedImagesDesc,
                         sizeStr: breakdown.formatBytes(breakdown.imageBytes),
                         onClear: () => _handleClear(
                           'Image cache',
@@ -268,9 +270,9 @@ class _StorageManagementPageState
                       _buildStorageRow(
                         context,
                         icon: CupertinoIcons.music_note_2,
-                        iconColor: Colors.deepPurpleAccent,
-                        title: 'Audio & Video Clips',
-                        subtitle: 'Voice notes, recipe step audio, bites videos',
+                        iconColor: AppColors.aiMagic,
+                        title: t.audioAndVideoClips,
+                        subtitle: t.audioAndVideoDesc,
                         sizeStr: breakdown.formatBytes(breakdown.audioVideoBytes),
                         onClear: () => _handleClear(
                           'Audio & video cache',
@@ -281,9 +283,9 @@ class _StorageManagementPageState
                       _buildStorageRow(
                         context,
                         icon: CupertinoIcons.chat_bubble_2,
-                        iconColor: Colors.teal,
-                        title: 'Chat Media & Previews',
-                        subtitle: 'Edited chat photos, voice note recordings',
+                        iconColor: AppColors.info,
+                        title: t.chatMediaAndPreviews,
+                        subtitle: t.chatMediaDesc,
                         sizeStr: breakdown.formatBytes(breakdown.chatMediaBytes),
                         onClear: () => _handleClear(
                           'Chat media cache',
@@ -294,9 +296,9 @@ class _StorageManagementPageState
                       _buildStorageRow(
                         context,
                         icon: CupertinoIcons.archivebox,
-                        iconColor: Colors.orangeAccent,
-                        title: 'Temporary Files & Cache',
-                        subtitle: 'App scratch files, offline cache records',
+                        iconColor: AppColors.secondary,
+                        title: t.tempFilesAndCache,
+                        subtitle: t.tempFilesDesc,
                         sizeStr: breakdown.formatBytes(breakdown.tempBytes),
                         onClear: () => _handleClear(
                           'Temporary files',
@@ -312,8 +314,8 @@ class _StorageManagementPageState
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.12),
-                    foregroundColor: Colors.redAccent,
+                    backgroundColor: AppColors.error.withValues(alpha: 0.12),
+                    foregroundColor: AppColors.error,
                   ),
                   icon: _isClearing
                       ? const AppleLoadingIndicator(size: 16)
@@ -340,9 +342,9 @@ class _StorageManagementPageState
                   ),
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         CupertinoIcons.checkmark_shield_fill,
-                        color: Colors.green.shade600,
+                        color: AppColors.success,
                         size: 24,
                       ),
                       const SizedBox(width: 12),
@@ -379,20 +381,27 @@ class _StorageManagementPageState
   }
 
   Widget _buildLegendDot(String label, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: Colors.grey),
-        ),
-      ],
+    return Builder(
+      builder: (context) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -440,8 +449,8 @@ class _StorageManagementPageState
           const SizedBox(width: 6),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(CupertinoIcons.trash, size: 16, color: Colors.redAccent),
-            tooltip: 'Clear',
+            icon: const Icon(CupertinoIcons.trash, size: 16, color: AppColors.error),
+            tooltip: AppLocalizations.of(context)!.clearAction,
             onPressed: onClear,
           ),
         ],

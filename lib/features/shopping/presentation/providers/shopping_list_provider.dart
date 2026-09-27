@@ -22,7 +22,8 @@ import 'package:slera/shared/utils/culinary_quantity_terms.dart';
 import 'package:slera/shared/utils/culinary_quantity_formatter.dart';
 import 'package:slera/features/pantry/domain/services/pantry_ingredient_service.dart';
 import 'package:slera/features/pantry/domain/services/pantry_ingredient.dart';
-import 'package:slera/features/shopping/domain/services/purchase_unit_resolver.dart';
+import 'package:slera/features/nutrition/domain/entities/sku_match_result.dart';
+import 'package:slera/features/nutrition/domain/services/sku_intelligence_service.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/gemini_receipt_parser.dart';
 import '../../../../services/media/image_optimization_service.dart';
@@ -640,11 +641,14 @@ Set<String> _availablePantryIngredientIds(Iterable<PantryLine> pantryLines) {
     final status = line.status?.toLowerCase().trim() ?? '';
     if (status.contains('out') || status.contains('empty')) continue;
     if (line.quantityValue <= 0 && line.quantityConfidence > 0.3) continue;
+    if (status != 'in_stock' && line.effectiveConfidence < 0.4) continue;
     final id = line.ingredientId.trim().isNotEmpty
         ? line.ingredientId
         : PantryIngredientIds.localFromDisplayName(line.displayName);
     if (id.trim().isNotEmpty) {
       ids.add(PantryIngredientIds.localFromDisplayName(id));
+      ids.add(id.toLowerCase().trim());
+      ids.add(line.displayName.toLowerCase().trim());
     }
   }
   return ids;
@@ -752,10 +756,14 @@ class PendingReceiptShoppingBatch {
   const PendingReceiptShoppingBatch({
     required this.drafts,
     required this.spend,
+    this.receiptData,
   });
 
   final List<ReceiptShoppingDraft> drafts;
   final AiCreditSpend? spend;
+  final ReceiptData? receiptData;
+
+  String? get storeName => receiptData?.storeName;
 
   List<UnifiedItemData> toReviewItems() {
     return [
@@ -771,6 +779,11 @@ class PendingReceiptShoppingBatch {
           storageType: draft.item.storageType,
           price: draft.item.price,
           currency: draft.item.currency,
+          city: draft.item.city,
+          district: draft.item.district,
+          subdistrict: draft.item.subdistrict,
+          storeName: draft.item.storeName ?? receiptData?.storeName,
+          storeType: draft.item.storeType,
         ),
     ];
   }
@@ -822,11 +835,14 @@ List<ShoppingListItem> buildReviewedReceiptShoppingItems({
         createdAt: createdAtForRow,
         category: reviewed.category,
         storageType: reviewed.storageType,
-        price: reviewed.price,
-        currency: reviewed.currency,
-        city: reviewed.city,
-        district: reviewed.district,
-        subdistrict: reviewed.subdistrict,
+        price: reviewed.price ?? draft.item.price,
+        currency: reviewed.currency ?? draft.item.currency,
+        city: reviewed.city ?? draft.item.city,
+        district: reviewed.district ?? draft.item.district,
+        subdistrict: reviewed.subdistrict ?? draft.item.subdistrict,
+        storeName: reviewed.storeName ?? draft.item.storeName,
+        storeType: reviewed.storeType ?? draft.item.storeType,
+        receiptId: draft.item.receiptId,
       ),
     );
   }
@@ -868,6 +884,9 @@ class ShoppingListController {
     bool isChecked = false,
     String? ingredientId,
     bool? needsMapping,
+    String? storeName,
+    String? storeType,
+    String? receiptId,
   }) async {
     final input = quantity.isEmpty ? name : '$quantity $name';
     final parsed = UnitConverter.parseSmart(input);
@@ -919,6 +938,9 @@ class ShoppingListController {
       needsMapping: resolvedNeedsMapping,
       addedByUserId: user?.id,
       addedByName: userName,
+      storeName: storeName,
+      storeType: storeType,
+      receiptId: receiptId,
     );
 
     await _mergeShoppingItems([item]);
@@ -992,6 +1014,8 @@ class ShoppingListController {
           city: data.city,
           district: data.district,
           subdistrict: data.subdistrict,
+          storeName: data.storeName,
+          storeType: data.storeType,
         ),
       );
     }
@@ -1038,6 +1062,7 @@ class ShoppingListController {
 
     final parser = _ref.read(receiptParserServiceProvider);
     final pantryIngredientService = _ref.read(pantryIngredientServiceProvider);
+    final skuIntelligenceService = _ref.read(skuIntelligenceServiceProvider);
     try {
       onStage?.call(ReceiptProcessingStage.reading);
       final data = await parser.parse(optimizedImage.bytes);
@@ -1065,8 +1090,25 @@ class ShoppingListController {
         if (parsed.name.isEmpty) continue;
 
         final analysis = IngredientAnalyzer.analyze(parsed.name);
-        final resolvedIngredientId = await pantryIngredientService
+        String? resolvedIngredientId = await pantryIngredientService
             .resolveBrandToIngredient(parsed.name);
+
+        bool matchedExactPosAlias = false;
+        if (data.storeName != null && data.storeName!.isNotEmpty) {
+          final skuMatch = await skuIntelligenceService.matchReceiptLineItem(
+            rawLine: receiptItem.rawLine.isNotEmpty
+                ? receiptItem.rawLine
+                : parsed.name,
+            storeNameOrChain: data.storeName!,
+            price: receiptItem.price > 0 ? receiptItem.price : null,
+          );
+          if (skuMatch.confidenceType == SkuMatchConfidence.exactAlias &&
+              skuMatch.matchedSku != null) {
+            resolvedIngredientId = skuMatch.matchedSku!.ingredientId;
+            matchedExactPosAlias = true;
+          }
+        }
+
         final ingredientId =
             resolvedIngredientId ??
             PantryIngredientIds.localFromDisplayName(parsed.name);
@@ -1080,7 +1122,7 @@ class ShoppingListController {
         drafts.add(
           ReceiptShoppingDraft(
             reviewId: reviewId,
-            reviewStatus: receiptItem.needsReview
+            reviewStatus: receiptItem.needsReview && !matchedExactPosAlias
                 ? receiptItem.confidence.clamp(0, 0.5).toDouble()
                 : receiptItem.confidence.clamp(0.75, 1).toDouble(),
             item: ShoppingListItem(
@@ -1094,7 +1136,7 @@ class ShoppingListController {
                   ? receiptItem.category
                   : analysis.category,
               storageType: analysis.storageType,
-              isChecked: !receiptItem.needsReview,
+              isChecked: !receiptItem.needsReview || matchedExactPosAlias,
               pantrySynced: false,
               createdAt: now + drafts.length,
               price: receiptItem.price > 0 ? receiptItem.price : null,
@@ -1105,7 +1147,11 @@ class ShoppingListController {
               ]),
               ingredientId: ingredientId,
               needsMapping:
-                  resolvedIngredientId == null || receiptItem.needsReview,
+                  !matchedExactPosAlias &&
+                  (resolvedIngredientId == null || receiptItem.needsReview),
+              storeName: data.storeName,
+              storeType: 'supermarket',
+              receiptId: 'receipt_$receiptHash',
             ),
           ),
         );
@@ -1124,6 +1170,7 @@ class ShoppingListController {
       return PendingReceiptShoppingBatch(
         drafts: drafts,
         spend: creditResult.spend,
+        receiptData: data,
       );
     } catch (_) {
       await refundReceiptBatch(
@@ -1367,17 +1414,38 @@ class ShoppingListController {
 
   Future<bool> toggleItem(String id, bool isChecked) async {
     final user = _ref.read(authStateProvider).value;
-    final userName = user != null
-        ? (user.displayName.isNotEmpty ? user.displayName : user.username)
-        : null;
-    await _mutateExistingItemById(
-      id,
-      (item) => item.copyWith(
-        isChecked: isChecked,
-        boughtByUserId: isChecked ? user?.id : null,
-        boughtByName: isChecked ? userName : null,
-      ),
-    );
+    if (user == null) return false;
+    final userName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
+
+    try {
+      final householdId = await _resolveHouseholdId(user);
+      final db = FirebaseFirestore.instance;
+      final listRef = db.collection('shopping_lists').doc(householdId);
+      final itemRef = listRef.collection('items').doc(id);
+
+      await itemRef.update({
+        'isChecked': isChecked,
+        'boughtByUserId': isChecked ? user.id : null,
+        'boughtByName': isChecked ? userName : null,
+      });
+
+      final delta = isChecked ? 1 : -1;
+      unawaited(
+        listRef.set({
+          'householdId': householdId,
+          'checkedCount': FieldValue.increment(delta),
+          'lastActorId': user.id,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true)),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('[ShoppingListController] Error toggling item $id: $e');
+      }
+      rethrow;
+    }
     return false;
   }
 
@@ -1424,13 +1492,25 @@ class ShoppingListController {
           .where((item) => completedIds.contains(item.id))
           .toList();
       final costSnapshot = _shoppingHistoryCostSnapshot(completedItems);
+      final primaryStoreName = completedItems
+          .map((item) => item.storeName)
+          .where((name) => name != null && name.trim().isNotEmpty)
+          .firstOrNull;
+      final primaryStoreType = completedItems
+          .map((item) => item.storeType)
+          .where((type) => type != null && type.trim().isNotEmpty)
+          .firstOrNull;
       try {
-        final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
+        final userName = user.displayName.isNotEmpty
+            ? user.displayName
+            : user.username;
         await FirebaseFirestore.instance.collection('shopping_history').add({
           'userId': user.id,
           'shopperName': userName,
           'householdId': householdId,
           'completedAt': FieldValue.serverTimestamp(),
+          'storeName': ?primaryStoreName,
+          'storeType': ?primaryStoreType,
           'items': completedItems.map((item) => item.toMap()).toList(),
           ...costSnapshot,
         });
@@ -2108,6 +2188,8 @@ class ShoppingListController {
           city: item.city ?? personalization.city,
           district: item.district ?? personalization.district,
           subdistrict: item.subdistrict ?? personalization.subdistrict,
+          storeName: item.storeName,
+          storeType: item.storeType,
         );
     return true;
   }

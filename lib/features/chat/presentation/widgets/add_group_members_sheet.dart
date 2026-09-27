@@ -2,9 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -24,9 +26,10 @@ class AddGroupMembersSheet extends ConsumerStatefulWidget {
   final ChatRoom room;
 
   static Future<void> show(BuildContext context, ChatRoom room) async {
+    final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
-      title: 'Add Members',
+      title: t.addGroupMembersTitle,
       child: AddGroupMembersSheet(room: room),
     );
   }
@@ -68,21 +71,23 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           );
 
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Added ${_selectedUsers.length} member(s) to the group'),
+            content: Text(t.addedMembersCount(_selectedUsers.length)),
             backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         setState(() => _isAdding = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to add members: $e'),
-            backgroundColor: Colors.red,
+            content: Text(t.failedToAddMembers(e.toString())),
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -91,17 +96,14 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final currentUser = ref.watch(authStateProvider).value;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           // Selected Participants Carousel
           if (_selectedUsers.isNotEmpty) ...[
             Padding(
@@ -145,13 +147,13 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                               child: Container(
                                 padding: const EdgeInsets.all(2),
                                 decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
+                                  color: AppColors.error,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   CupertinoIcons.xmark,
                                   size: 10,
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                 ),
                               ),
                             ),
@@ -182,7 +184,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
           // Search Contacts Field
           AppTextField(
             controller: _searchController,
-            hintText: 'Search friends to add...',
+            hintText: t.searchFriendsToAdd,
             prefixIcon: CupertinoIcons.search,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
@@ -255,7 +257,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                               shape: BoxShape.circle,
                               color: isSelected
                                   ? theme.colorScheme.primary
-                                  : Colors.transparent,
+                                  : AppColors.transparent,
                               border: Border.all(
                                 color: isSelected
                                     ? theme.colorScheme.primary
@@ -267,7 +269,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                                 ? const Icon(
                                     CupertinoIcons.checkmark,
                                     size: 14,
-                                    color: Colors.white,
+                                    color: AppColors.textOnPrimary,
                                   )
                                 : null,
                           ),
@@ -313,19 +315,18 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                     ),
                   )
                 : Text(
-                    'Add (${_selectedUsers.length}) Member${_selectedUsers.length == 1 ? '' : 's'}',
+                    '${t.addMembersButton} (${_selectedUsers.length})',
                     style: AppTypography.headline.copyWith(
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
           ),
         ],
-      ),
-    );
+      );
   }
 }

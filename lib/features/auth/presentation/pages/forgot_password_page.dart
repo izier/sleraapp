@@ -71,7 +71,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               slivers: [
                 SliverAppBar(
                   pinned: true,
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: AppColors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
                   leading: IconButton(
@@ -130,7 +130,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
           // Loading overlay
           if (isLoading) ...[
-            const ModalBarrier(dismissible: false, color: Colors.black38),
+            const ModalBarrier(dismissible: false, color: AppColors.overlayLight),
             Center(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -139,8 +139,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   child: Container(
                     padding: const EdgeInsets.all(24),
                     color: isDarkMode
-                        ? Colors.black87
-                        : Colors.white.withValues(alpha: 0.9),
+                        ? AppColors.surfaceDark
+                        : AppColors.surfaceLight.withValues(alpha: 0.9),
                     child: const AppleLoadingIndicator(),
                   ),
                 ),
@@ -239,7 +239,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             child: Text(
               t.sendResetLink,
               style: AppTypography.buttonLarge.copyWith(
-                color: Colors.white,
+                color: AppColors.textOnPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),

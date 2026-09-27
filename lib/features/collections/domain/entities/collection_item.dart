@@ -1,4 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../lists/domain/entities/slera_list_item.dart';
+
+export '../../../lists/domain/entities/slera_list_item.dart';
 
 enum CollectionItemType {
   recipe,
@@ -45,6 +48,22 @@ class CollectionItem {
     );
   }
 
+  factory CollectionItem.fromListItem(SleraListItem item) {
+    return CollectionItem(
+      id: item.id,
+      type: item.type == SleraListItemType.bite
+          ? CollectionItemType.bite
+          : CollectionItemType.recipe,
+      refId: item.refId,
+      title: item.title,
+      thumbnailUrl: item.thumbnailUrl,
+      authorName: item.authorName,
+      addedByUserId: item.addedByUserId,
+      addedByName: item.addedByName,
+      addedAt: item.addedAt,
+    );
+  }
+
   final String id;
   final CollectionItemType type;
   final String refId;
@@ -54,6 +73,22 @@ class CollectionItem {
   final String? addedByUserId;
   final String? addedByName;
   final DateTime? addedAt;
+
+  SleraListItem toListItem() {
+    return SleraListItem(
+      id: id,
+      type: type == CollectionItemType.bite
+          ? SleraListItemType.bite
+          : SleraListItemType.recipe,
+      refId: refId,
+      title: title,
+      thumbnailUrl: thumbnailUrl,
+      authorName: authorName,
+      addedByUserId: addedByUserId,
+      addedByName: addedByName,
+      addedAt: addedAt,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {

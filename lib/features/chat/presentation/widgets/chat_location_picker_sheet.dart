@@ -498,11 +498,11 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                     color: isDark
                                         ? AppColors.surfaceAltDark
                                         : AppColors.surfaceAlt,
-                                    child: const Center(
+                                    child: Center(
                                       child: Icon(
                                         CupertinoIcons.map_pin_ellipse,
                                         size: 18,
-                                        color: Colors.grey,
+                                        color: theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -530,7 +530,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                 ),
                                 child: const Icon(
                                   CupertinoIcons.location_solid,
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                   size: 22,
                                 ),
                               ),
@@ -543,7 +543,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                 width: 8,
                                 height: 4,
                                 decoration: BoxDecoration(
-                                  color: Colors.black38,
+                                  color: isDark ? AppColors.overlayDark : AppColors.overlayMid,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
@@ -608,7 +608,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: Colors.black54,
+                                  color: AppColors.overlayMid,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Row(
@@ -618,7 +618,7 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                     SizedBox(width: 6),
                                     Text(
                                       'Locating...',
-                                      style: TextStyle(color: Colors.white, fontSize: 11),
+                                      style: TextStyle(color: AppColors.textOnDark, fontSize: 11),
                                     ),
                                   ],
                                 ),
@@ -686,19 +686,19 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
+                  color: isDark ? AppColors.warningSurfaceDark : AppColors.warningSurface,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.info_circle, size: 14, color: Colors.amber),
+                    const Icon(CupertinoIcons.info_circle, size: 14, color: AppColors.warning),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         _infoBanner!,
                         style: TextStyle(
-                          color: isDark ? Colors.amber[200] : Colors.amber[900],
+                          color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
                           fontSize: 11,
                         ),
                       ),

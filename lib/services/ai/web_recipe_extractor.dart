@@ -157,34 +157,57 @@ class WebRecipeExtractor {
         );
       }
 
-      final requestUrl = kIsWeb
-          ? 'https://corsproxy.io/?${Uri.encodeComponent(url)}'
-          : url;
-      final response = await _dio.get<String>(
-        requestUrl,
-        options: Options(
-          followRedirects: true,
-          responseType: ResponseType.plain,
-          validateStatus: (status) => status != null && status < 500,
-          headers: kIsWeb
-              ? null
-              : {
-                  'User-Agent':
-                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                  'Accept':
-                      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                  'Accept-Language': 'en-US,en;q=0.8,id;q=0.7',
-                  'Cache-Control': 'no-cache',
-                },
-        ),
-      );
-
-      if (response.statusCode != 200) {
-        Logger.log('PARSER: HTTP ${response.statusCode} for $url');
-        return null;
+      final List<String> candidateUrls;
+      if (kIsWeb) {
+        final encoded = Uri.encodeComponent(url);
+        candidateUrls = [
+          'https://corsproxy.io/?$encoded',
+          'https://api.allorigins.win/raw?url=$encoded',
+        ];
+      } else {
+        candidateUrls = [url];
       }
 
-      final html = response.data;
+      String? html;
+      for (final requestUrl in candidateUrls) {
+        try {
+          final response = await _dio.get<String>(
+            requestUrl,
+            options: Options(
+              followRedirects: true,
+              responseType: ResponseType.plain,
+              receiveTimeout: kIsWeb ? const Duration(seconds: 10) : null,
+              validateStatus: (status) => status != null && status < 500,
+              headers: kIsWeb
+                  ? null
+                  : {
+                      'User-Agent':
+                          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                      'Accept':
+                          'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                      'Accept-Language': 'en-US,en;q=0.8,id;q=0.7',
+                      'Cache-Control': 'no-cache',
+                    },
+            ),
+          );
+
+          if (response.statusCode == 200 &&
+              response.data != null &&
+              response.data!.trim().isNotEmpty) {
+            html = response.data;
+            break;
+          } else {
+            Logger.log(
+              'PARSER: HTTP ${response.statusCode} from $requestUrl for $url',
+            );
+          }
+        } catch (candidateError) {
+          Logger.log(
+            'PARSER: Proxy attempt failed for $requestUrl: $candidateError',
+          );
+        }
+      }
+
       if (html == null || html.trim().isEmpty) return null;
       return extractFromHtml(url, html);
     } catch (e, st) {

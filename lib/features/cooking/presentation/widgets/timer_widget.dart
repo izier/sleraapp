@@ -95,7 +95,7 @@ class _IndividualTimer extends ConsumerWidget {
           children: [
             Icon(
               isTriggered ? CupertinoIcons.bell_fill : CupertinoIcons.timer,
-              color: isTriggered ? Colors.white : theme.colorScheme.primary,
+              color: isTriggered ? theme.colorScheme.onError : theme.colorScheme.primary,
               size: 20,
             ),
             const SizedBox(width: AppSpacing.md),
@@ -106,7 +106,7 @@ class _IndividualTimer extends ConsumerWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.bold,
-                  color: isTriggered ? Colors.white : theme.colorScheme.primary,
+                  color: isTriggered ? theme.colorScheme.onError : theme.colorScheme.primary,
                 ),
               ),
             ),
@@ -114,7 +114,7 @@ class _IndividualTimer extends ConsumerWidget {
             if (isTriggered)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
+                  backgroundColor: theme.colorScheme.onError,
                   foregroundColor: theme.colorScheme.error,
                 ),
                 onPressed: () =>

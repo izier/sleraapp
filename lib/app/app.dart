@@ -15,6 +15,7 @@ import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
 
+import '../services/ads/ad_service.dart';
 import '../services/home_widget/kitchen_home_widget_service.dart';
 import '../services/home_widget/kitchen_home_widget_sync_listener.dart';
 import 'package:home_widget/home_widget.dart';
@@ -40,6 +41,15 @@ class _SleraAppState extends ConsumerState<SleraApp> {
     );
     unawaited(_initNotifications());
     unawaited(_initHomeWidgetDeepLinks());
+
+    // Defer AdService initialization until after the initial UI has rendered and settled
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) {
+          ref.read(adServiceProvider).initialize();
+        }
+      });
+    });
   }
 
   Future<void> _initNotifications() async {

@@ -74,7 +74,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: theme.shadowColor.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -208,7 +208,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                           decoration: BoxDecoration(
                             color: item.isCompleted
                                 ? AppColors.success
-                                : Colors.transparent,
+                                : AppColors.transparent,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: item.isCompleted
@@ -221,7 +221,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                               ? const Icon(
                                   CupertinoIcons.checkmark,
                                   size: 14,
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                 )
                               : null,
                         ),
@@ -323,7 +323,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                     onPressed: _submitNewItem,
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.clear_circled, color: Colors.grey),
+                    icon: Icon(CupertinoIcons.clear_circled, color: theme.colorScheme.onSurfaceVariant),
                     onPressed: () => setState(() => _isAddingItem = false),
                   ),
                 ],

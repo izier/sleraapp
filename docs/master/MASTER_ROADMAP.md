@@ -66,6 +66,17 @@
 - [ ] Shared household meal prep scheduling & calendar sync. `[Status: Planned]`
 - [ ] Creator monetization & tips distribution based on cook completions. `[Status: Planned]`
 
+### Phase 5: Food Intelligence & Multi-Scale Analytics
+
+`[Status: Implemented / Expanding]`
+
+- [x] On-device edge OCR pre-filtering (`google_mlkit_text_recognition`) & deterministic retail regex (`OnDeviceOcrService`). `[Status: Implemented]`
+- [x] Zero-friction messaging receipt ingestion (WhatsApp & Telegram webhooks + FCM alerts). `[Status: Implemented]`
+- [x] Commercial kitchen costing & catering quotation suite (`CateringQuotationSheet`). `[Status: Implemented]`
+- [x] Google BigQuery lakehouse Change Data Capture (CDC) streaming triggers with K-anonymity ($k \ge 50$) and Uber H3 spatial indexing (`bigquery_export.js`). `[Status: Implemented]`
+- [ ] Self-serve B2B restaurant subscription tier & supplier benchmarking. `[Status: Planned]`
+- [ ] Monthly public Volatile Food CPI bulletin export. `[Status: Planned]`
+
 ---
 
 ## 3. Defensible Execution Metrics

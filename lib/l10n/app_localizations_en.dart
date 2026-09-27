@@ -1209,7 +1209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get share => 'Share';
 
   @override
-  String get saveToCollection => 'Save to collection';
+  String get saveToCollection => 'Save to list';
 
   @override
   String get addToPlan => 'Add to plan';
@@ -1417,7 +1417,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removedFromSaved => 'Removed from saved';
 
   @override
-  String get savedToCollection => 'Saved to collection';
+  String get savedToCollection => 'Saved to list';
 
   @override
   String get finishCooking => 'Finish cooking';
@@ -3265,6 +3265,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get storeWritingFormatDetected => 'Store Writing Format Detected';
+
+  @override
+  String get confirmStoreFormat => 'Confirm Store Format';
+
+  @override
+  String get confirmStoreFormatSubtitle => 'Saving this receipt format helps Slera instantly recognize it for everyone.';
+
+  @override
+  String get storeChainLabel => 'Store Chain';
+
+  @override
+  String get suggestedSkuMatch => 'Suggested Match';
+
+  @override
+  String get confirmAndSavePrice => 'Confirm & Save Price';
+
+  @override
+  String get storeFormatSavedSuccess => 'Store writing format and price saved to Slera intelligence!';
+
+  @override
+  String get newStoreFormatBadge => 'New Store Format';
+
+  @override
   String get totalEstimatedCost => 'Total Estimated Cost:';
 
   @override
@@ -3424,13 +3448,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get blockUser => 'Block User';
 
   @override
-  String get userBlocked => 'User blocked.';
+  String get userBlocked => 'User blocked';
 
   @override
   String get unblockUser => 'Unblock User';
 
   @override
-  String get userUnblocked => 'User unblocked.';
+  String get userUnblocked => 'User unblocked';
 
   @override
   String get reportRecipe => 'Report Recipe';
@@ -3612,19 +3636,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingStepPantryTitle => '2. Track Pantry';
 
   @override
-  String get landingStepPantryDesc => 'Keep stock of what you have at home. Reduce kitchen waste and cook with what\'s available.';
+  String get landingStepPantryDesc => 'Track pantry stock at home easily. Reduce kitchen waste and cook with what is available.';
 
   @override
   String get landingStepShoppingTitle => '3. Auto-Generate List';
 
   @override
-  String get landingStepShoppingDesc => 'Automatically compile a smart shopping list based on the gaps between your recipes and pantry.';
+  String get landingStepShoppingDesc => 'Generate smart shopping lists quickly based on missing items between recipes and pantry.';
 
   @override
   String get landingStepCookingTitle => '4. Hands-Free Cooking';
 
   @override
-  String get landingStepCookingDesc => 'Follow step-by-step guides using voice commands. Change steps and timers without touching the screen.';
+  String get landingStepCookingDesc => 'Follow step-by-step guided instructions using voice commands for seamless cooking time.';
 
   @override
   String get landingTryImportBtn => 'Import with AI';
@@ -3747,13 +3771,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uploadBite => 'Upload Bite';
 
   @override
-  String get searchBites => 'Search Bites...';
+  String get searchBites => 'Search for bites by creator, caption, or category';
 
   @override
   String get searchSavedBites => 'Search saved bites...';
 
   @override
-  String get searchCollections => 'Search collections...';
+  String get searchCollections => 'Search lists...';
 
   @override
   String get noBitesFound => 'No Bites Found';
@@ -3787,7 +3811,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSavedBitesDesc => 'Video bites you bookmark while watching will appear here.';
 
   @override
-  String get newCollection => 'New Collection';
+  String get newCollection => 'New List';
 
   @override
   String get curateRecipesBites => 'Curate recipes & bites';
@@ -3910,7 +3934,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saved => 'Saved';
 
   @override
-  String get collections => 'Collections';
+  String get collections => 'Lists';
 
   @override
   String get editPhoto => 'Edit / Annotate Photo';
@@ -4030,4 +4054,1465 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ecoScore => 'Eco-Score';
+
+  @override
+  String get reposts => 'Reposts';
+
+  @override
+  String get repost => 'Repost';
+
+  @override
+  String get reposted => 'Reposted';
+
+  @override
+  String get removeRepost => 'Remove Repost';
+
+  @override
+  String repostedBy(String name) {
+    return 'Reposted by $name';
+  }
+
+  @override
+  String get repostRecipeSuccess => 'Recipe reposted to your profile';
+
+  @override
+  String get repostBiteSuccess => 'Bite reposted to your profile';
+
+  @override
+  String get repostRemoved => 'Repost removed';
+
+  @override
+  String get noRepostsTitle => 'No Reposts Yet';
+
+  @override
+  String get noRepostsSelfSubtitle => 'Recipes and bites you repost will appear here.';
+
+  @override
+  String noRepostsOtherSubtitle(String name) {
+    return '$name hasn\'t reposted anything yet.';
+  }
+
+  @override
+  String get searchRecipes => 'Search recipes...';
+
+  @override
+  String get searchReposts => 'Search reposts...';
+
+  @override
+  String get searchSaved => 'Search saved items...';
+
+  @override
+  String get tabMedia => 'Media';
+
+  @override
+  String get tabDocs => 'Docs';
+
+  @override
+  String get tabLinks => 'Links';
+
+  @override
+  String get tabAudio => 'Audio';
+
+  @override
+  String get tabMisc => 'Misc';
+
+  @override
+  String chatTabDocs(int count) {
+    return 'Docs ($count)';
+  }
+
+  @override
+  String chatTabMisc(int count) {
+    return 'Misc ($count)';
+  }
+
+  @override
+  String get chatNoSharedDocs => 'No documents shared yet';
+
+  @override
+  String get chatNoSharedMisc => 'No shared activities yet';
+
+  @override
+  String get publicCollections => 'Public Lists';
+
+  @override
+  String get noPublicCollectionsFound => 'No public lists found';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get filterRecipes => 'Filter Recipes';
+
+  @override
+  String get filterDifficulty => 'Difficulty';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterEasy => 'Easy';
+
+  @override
+  String get filterMedium => 'Medium';
+
+  @override
+  String get filterHard => 'Hard';
+
+  @override
+  String get filterMaxCookingTime => 'Max Cooking Time';
+
+  @override
+  String get filterAnyTime => 'Any';
+
+  @override
+  String get filterUnder15m => '< 15m';
+
+  @override
+  String get filterUnder30m => '< 30m';
+
+  @override
+  String get filterUnder60m => '< 60m';
+
+  @override
+  String get filterPantryMatch => 'Pantry Inventory Match';
+
+  @override
+  String get filterAllRecipes => 'All Recipes';
+
+  @override
+  String get filterMax2Missing => 'Max 2 Missing';
+
+  @override
+  String get filterHideAllergens => 'Hide recipes containing my allergens';
+
+  @override
+  String get filterReset => 'Reset All';
+
+  @override
+  String get filterApply => 'Apply Filters';
+
+  @override
+  String get activityStatsTitle => 'Activity Statistics';
+
+  @override
+  String get activityStatsMonthSummary => 'Monthly Summary';
+
+  @override
+  String get activityStatsSpendingBreakdown => 'Spending Breakdown';
+
+  @override
+  String get activityStatsCookingHistory => 'Cooking History';
+
+  @override
+  String get activityStatsShoppingHistory => 'Shopping History';
+
+  @override
+  String get activityStatsNoData => 'No activity data recorded for this month.';
+
+  @override
+  String get pantryPulseTitle => 'Pantry Pulse';
+
+  @override
+  String pantryPulsePrompt(String item) {
+    return 'Still have $item in stock?';
+  }
+
+  @override
+  String get pantryPulseStillHave => 'In Stock';
+
+  @override
+  String get pantryPulseLow => 'Running Low';
+
+  @override
+  String get pantryPulseDepleted => 'All Gone';
+
+  @override
+  String get pantryPulseLater => 'Later';
+
+  @override
+  String get pantryPulseConfirmedToast => 'Pantry inventory updated!';
+
+  @override
+  String get pantryLeftoversShelfTitle => 'Ready to Eat (Leftovers)';
+
+  @override
+  String pantryLeftoversExpiresIn(int hours) {
+    return 'Expires in ${hours}h';
+  }
+
+  @override
+  String get pantryLeftoversExpiresSoon => 'Expires today!';
+
+  @override
+  String get pantryLeftoversEatOne => 'Eat 1 Serving';
+
+  @override
+  String get pantryLeftoversEatAll => 'Finished All';
+
+  @override
+  String get pantryLeftoversDiscard => 'Discard';
+
+  @override
+  String pantryLeftoversRescuedToast(String servings) {
+    return 'Great! You enjoyed $servings serving(s) and prevented food waste.';
+  }
+
+  @override
+  String get cogsSimulatorTab => 'Margin & Profit';
+
+  @override
+  String get cogsIngredientsTab => 'Ingredient Costs';
+
+  @override
+  String get cogsSimulatorTitle => 'COGS & Profit Margin Simulator';
+
+  @override
+  String get sellingPricePerServing => 'Selling Price / Portion';
+
+  @override
+  String get foodCostPercentage => 'Food Cost';
+
+  @override
+  String get grossMargin => 'Gross Margin';
+
+  @override
+  String get grossProfitPerServing => 'Profit / Portion';
+
+  @override
+  String get batchGrossProfit => 'Batch Profit';
+
+  @override
+  String get healthyFoodCost => 'Healthy (< 30%)';
+
+  @override
+  String get standardFoodCost => 'Standard (30-35%)';
+
+  @override
+  String get thinFoodCost => 'Thin Margin (> 35%)';
+
+  @override
+  String get recommendedMenuPrice => 'Recommended Menu Price (30% target)';
+
+  @override
+  String get costDriversTitle => 'Top Cost Drivers (80/20)';
+
+  @override
+  String get marketRadarTitle => 'Slera Market Radar';
+
+  @override
+  String get marketRadarSubtitle => 'Regional commodity prices & inflation index';
+
+  @override
+  String get trendRising => 'Rising';
+
+  @override
+  String get trendFalling => 'Falling';
+
+  @override
+  String get trendStable => 'Stable';
+
+  @override
+  String get scalingPresetFamily => 'Family (4)';
+
+  @override
+  String get scalingPresetGathering => 'Party (10)';
+
+  @override
+  String get scalingPresetEvent => 'Event (25)';
+
+  @override
+  String get scalingPresetCatering => 'Catering (50)';
+
+  @override
+  String get scalingPresetBulk => 'Commercial (100)';
+
+  @override
+  String marketRadarCoverage(int covered, int total) {
+    return '$covered of $total staples tracked';
+  }
+
+  @override
+  String marketRadarTradVsSupermarket(String percent) {
+    return 'Traditional markets are ~$percent% cheaper than supermarkets in your region.';
+  }
+
+  @override
+  String get exportQuotationTitle => 'Catering Quotation Summary';
+
+  @override
+  String get exportQuotationButton => 'Share Quotation';
+
+  @override
+  String get costOptimizationTitle => 'Cost Optimization';
+
+  @override
+  String get costOptimizationSubtitle => 'Lower your COGS with smart culinary substitutes';
+
+  @override
+  String get copyQuotationText => 'Copy Summary';
+
+  @override
+  String get quotationCopiedToast => 'Quotation summary copied to clipboard!';
+
+  @override
+  String get foodIntelligenceActionLabel => 'Food Intelligence';
+
+  @override
+  String foodIntelligenceCommercialServings(int count) {
+    return '$count Servings';
+  }
+
+  @override
+  String get cateringSellingPriceLabel => 'Selling Price / Serving';
+
+  @override
+  String get cateringTotalQuotationLabel => 'Total Quotation';
+
+  @override
+  String get cateringInternalFinancialSummary => 'Financial Margin & COGS';
+
+  @override
+  String get cateringFoodCostPctLabel => 'Food Cost %';
+
+  @override
+  String get cateringTotalCogsLabel => 'Total COGS';
+
+  @override
+  String get cateringGrossProfitLabel => 'Gross Profit';
+
+  @override
+  String cateringShareQuotationSubject(String title) {
+    return 'Catering Quotation - $title';
+  }
+
+  @override
+  String get tierActiveBadge => 'ACTIVE';
+
+  @override
+  String get foodIntelligenceOpenHub => 'Open Intelligence Hub';
+
+  @override
+  String get readyToCookTitle => 'Ready to Cook Today';
+
+  @override
+  String get readyToCookSubtitle => 'Cook immediately with what is in your kitchen';
+
+  @override
+  String get perfectPantryMatch => '100% Ready';
+
+  @override
+  String missingItemsCount(int count) {
+    return 'Missing $count';
+  }
+
+  @override
+  String zeroWasteRescueBadge(String ingredient) {
+    return 'Rescues $ingredient';
+  }
+
+  @override
+  String get addMissingToShopping => '+ Add to List';
+
+  @override
+  String get cookNowAction => 'Cook Now';
+
+  @override
+  String get emptyReadyToCook => 'Add more pantry items to unlock instant recipe matches';
+
+  @override
+  String readyToCookShelfBadge(int count) {
+    return '$count Recipes';
+  }
+
+  @override
+  String get pantryEconomyTitle => 'Kitchen Food Economy';
+
+  @override
+  String get pantryAssetValuation => 'Estimated Stock Value';
+
+  @override
+  String pantryAssetItemsCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get foodWasteRescuedValue => 'Waste Rescued';
+
+  @override
+  String rescuedMealsCount(int count) {
+    return '$count meals saved';
+  }
+
+  @override
+  String get staplesHealthTitle => 'Essential Staples';
+
+  @override
+  String get stapleRice => 'Rice';
+
+  @override
+  String get stapleEggs => 'Eggs';
+
+  @override
+  String get stapleCookingBase => 'Oil & Alliums';
+
+  @override
+  String get stapleStatusSecure => 'Secure';
+
+  @override
+  String get stapleStatusLow => 'Low';
+
+  @override
+  String get stapleStatusEmpty => 'Empty';
+
+  @override
+  String get stapleAddToShopping => '+ Buy';
+
+  @override
+  String stapleAddedToast(String name) {
+    return '$name added to shopping list';
+  }
+
+  @override
+  String get receiptInboxTitle => 'Incoming Receipts';
+
+  @override
+  String receiptInboxBannerText(String channel, String storeName, int count) {
+    return 'New receipt from $channel: $storeName ($count items)';
+  }
+
+  @override
+  String get receiptInboxReviewAction => 'Review & Put Away';
+
+  @override
+  String get receiptInboxDismiss => 'Dismiss';
+
+  @override
+  String get receiptForwarderTitle => 'WhatsApp & Telegram Forwarder';
+
+  @override
+  String get receiptForwarderSubtitle => 'Forward receipts directly without opening the app';
+
+  @override
+  String receiptForwarderLinkCode(String code) {
+    return 'Your Link Code: $code';
+  }
+
+  @override
+  String get receiptForwarderCopyCode => 'Copy Code';
+
+  @override
+  String get receiptForwarderOpenWhatsApp => 'Open WhatsApp';
+
+  @override
+  String get receiptForwarderOpenTelegram => 'Open Telegram';
+
+  @override
+  String get receiptForwarderCodeCopied => 'Link code copied to clipboard';
+
+  @override
+  String get receiptForwarderInstructions => 'Send photos or PDFs of receipts to the bot. Send \'PAIR <code>\' first to connect your household.';
+
+  @override
+  String get cookingDepletionStatus => 'Remaining Stock';
+
+  @override
+  String get depletionStatusPlenty => 'Still Have';
+
+  @override
+  String get depletionStatusLow => 'Running Low';
+
+  @override
+  String get depletionStatusEmpty => 'All Gone';
+
+  @override
+  String depletionCalibratedToast(String name, String status) {
+    return '$name updated: $status';
+  }
+
+  @override
+  String pulseProgressIndicator(int current, int total) {
+    return '$current of $total to check';
+  }
+
+  @override
+  String get sleraPremiumTitle => 'Slera Premium';
+
+  @override
+  String get sleraPlusTitle => 'Slera Plus';
+
+  @override
+  String get sleraPlusSubtitle => 'Regular Home Cook';
+
+  @override
+  String get sleraProTitle => 'Slera Pro';
+
+  @override
+  String get sleraProSubtitle => 'Family & Multi-Cook';
+
+  @override
+  String billedYearly(String price) {
+    return 'Billed $price/yr';
+  }
+
+  @override
+  String get billedMonthly => 'Billed monthly';
+
+  @override
+  String get planHighlightPlusCredits => '180 Pooled AI Credits / mo';
+
+  @override
+  String get planHighlightPlusAccounts => '2 Household Member Accounts';
+
+  @override
+  String get planHighlightAdFree => '100% Ad-Free Companion';
+
+  @override
+  String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
+
+  @override
+  String get planHighlightProCredits => '600 Pooled AI Credits / mo';
+
+  @override
+  String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
+
+  @override
+  String get planHighlightPrioritySupport => 'Priority Support & History';
+
+  @override
+  String get storeBillingNotAvailable => 'Store billing is not available on this device.';
+
+  @override
+  String get restoringPurchasesWait => 'Restoring purchases... Please wait.';
+
+  @override
+  String get restorePurchasesAction => 'Restore Purchases';
+
+  @override
+  String get recordVideo => 'Record Video';
+
+  @override
+  String get takePhoto => 'Take Photo';
+
+  @override
+  String get removePhoto => 'Remove Photo';
+
+  @override
+  String get clearAction => 'Clear';
+
+  @override
+  String get barcodeSimulationEmulatorHint => 'You can still simulate barcode scanning by typing a barcode number below (perfect for emulators):';
+
+  @override
+  String get barcodeNumberFieldLabel => 'Barcode Number (e.g. 3017620422003)';
+
+  @override
+  String get desktopWebBarcodeSimulation => 'Desktop / Web Simulation';
+
+  @override
+  String get cameraSupportedPhysicalDevicesOnly => 'Camera scanning is supported only on physical Android & iOS devices. Enter a barcode manually to simulate scanning:';
+
+  @override
+  String earnedBonusCredits(int amount) {
+    return 'Earned +$amount Bonus AI Credits!';
+  }
+
+  @override
+  String get watchAdForBonusCredits => 'Watch Ad to Earn +5 Bonus Credits';
+
+  @override
+  String get timerFinishedTitle => 'Timer Finished!';
+
+  @override
+  String timerFinishedBody(String recipeTitle) {
+    return '$recipeTitle: A step is ready.';
+  }
+
+  @override
+  String get pantryAlertTitle => 'Pantry Alert';
+
+  @override
+  String pantryAlertExpiringSoonBody(int count) {
+    return 'You have $count items expiring soon!';
+  }
+
+  @override
+  String get exportGroceryCartTitle => 'Export Grocery Cart';
+
+  @override
+  String get storeSayurboxDesc => 'Fresh produce & organic groceries';
+
+  @override
+  String get storeAstroDesc => '15-minute instant delivery';
+
+  @override
+  String get storeTokopediaDesc => 'Supermarket & official stores';
+
+  @override
+  String get storeShopeeDesc => 'Daily deals & grocery cashback';
+
+  @override
+  String get storeAmazonFreshDesc => 'Same-day grocery delivery (US)';
+
+  @override
+  String get storeInstacartDesc => 'Local store grocery handoff';
+
+  @override
+  String get storeClipboardDesc => 'Formatted cart text for ordering';
+
+  @override
+  String get sendToChatAction => 'Send to Chat';
+
+  @override
+  String get shareListToChat => 'Share List to Chat';
+
+  @override
+  String get householdShoppingListTitle => 'Household Shopping List';
+
+  @override
+  String get cookWithAiChefTooltip => 'Cook with AI Chef';
+
+  @override
+  String get autoReplenishStaplesTooltip => 'Auto Replenish Staples';
+
+  @override
+  String get autoReplenishingStaplesTitle => 'Auto-Replenishing Staples';
+
+  @override
+  String get pantryChefCreatorTitle => 'Chef Slera — Pantry Recipe Creator';
+
+  @override
+  String get pantryFilterStrict => 'Strict (Pantry Only)';
+
+  @override
+  String get pantryFilterFlexible => 'Flexible (+Extras)';
+
+  @override
+  String get pantryChefCrafting => 'Chef Slera is crafting recipes...';
+
+  @override
+  String get cookAction => 'Cook';
+
+  @override
+  String get prevMonthTooltip => 'Previous month';
+
+  @override
+  String get nextMonthTooltip => 'Next month';
+
+  @override
+  String get sendToSleraChat => 'Send to Slera Chat';
+
+  @override
+  String plannedForDate(String date) {
+    return 'Planned for $date';
+  }
+
+  @override
+  String get todayAction => 'Today';
+
+  @override
+  String get totalMonthlyOutlay => 'Total Monthly Outlay';
+
+  @override
+  String shoppingPercentageLabel(String pct) {
+    return 'Shopping ($pct%)';
+  }
+
+  @override
+  String cookingPercentageLabel(String pct) {
+    return 'Cooking ($pct%)';
+  }
+
+  @override
+  String get collectionNameLabel => 'List Name';
+
+  @override
+  String get collectionDescriptionLabel => 'Description';
+
+  @override
+  String get collectionSaveLabel => 'Save Changes';
+
+  @override
+  String get collectionNotFoundTitle => 'List Not Found';
+
+  @override
+  String get collaboratorsTitle => 'Collaborators';
+
+  @override
+  String get deleteCollectionPrompt => 'Delete List?';
+
+  @override
+  String get editDetailsAction => 'Edit Details';
+
+  @override
+  String get manageCollaboratorsAction => 'Manage Collaborators';
+
+  @override
+  String get noItemsInFilter => 'No items in this filter';
+
+  @override
+  String get collectionNameHint => 'e.g. Sunday Meal Prep, Quick Bites';
+
+  @override
+  String get collectionDescriptionHint => 'What is this list for?';
+
+  @override
+  String get collaborativeCollectionTitle => 'Collaborative List';
+
+  @override
+  String get shareWithHouseholdTitle => 'Share with Household Kitchen';
+
+  @override
+  String errorCreatingCollection(String error) {
+    return 'Error creating list: $error';
+  }
+
+  @override
+  String get createdCollectionAndSaved => 'Created list and saved item!';
+
+  @override
+  String get newCollectionAction => 'New List';
+
+  @override
+  String get tasteRescueTooltip => 'Taste Rescue';
+
+  @override
+  String get openCookingModeTooltip => 'Open Cooking Mode';
+
+  @override
+  String get prevStepAction => 'Prev';
+
+  @override
+  String get fullViewAction => 'Full View';
+
+  @override
+  String get voiceStepNav => 'Step Navigation';
+
+  @override
+  String get voiceIngredientsView => 'Ingredients View';
+
+  @override
+  String get voiceKitchenTimers => 'Kitchen Timers';
+
+  @override
+  String get tasteRescueSheetTitle => 'Taste Rescue & Kitchen First Aid';
+
+  @override
+  String get saveToCollectionEllipsis => 'Save to List...';
+
+  @override
+  String get scheduleMealPrepEllipsis => 'Schedule Meal Prep...';
+
+  @override
+  String get claimAsCreator => 'Claim as Creator';
+
+  @override
+  String get claimRecipeAuthorship => 'Claim Recipe Authorship';
+
+  @override
+  String get verifiedSocialHandle => 'Your Verified Social Handle';
+
+  @override
+  String get verifyAndClaimRecipe => 'Verify & Claim Recipe';
+
+  @override
+  String swapIngredientTitle(String ingredient) {
+    return 'Swap $ingredient';
+  }
+
+  @override
+  String get noReviewsYet => 'No reviews yet';
+
+  @override
+  String get costPerServing => 'HPP / Porsi';
+
+  @override
+  String totalCostEstimate(String amount) {
+    return 'Total HPP: $amount';
+  }
+
+  @override
+  String grossMarginPercent(String margin) {
+    return 'Margin: $margin%';
+  }
+
+  @override
+  String yieldServingsCount(int servings) {
+    return 'Yield $servings Porsi';
+  }
+
+  @override
+  String get addVideoToBite => 'Add Video to Bite';
+
+  @override
+  String get createBiteTitle => 'Create Bite';
+
+  @override
+  String get biteTitleHint => 'e.g. 5-Minute Crispy Garlic Fried Rice';
+
+  @override
+  String get publishingBite => 'Publishing Bite...';
+
+  @override
+  String get publishBite => 'Publish Bite';
+
+  @override
+  String get changeVideo => 'Change Video';
+
+  @override
+  String get removeAction => 'Remove';
+
+  @override
+  String get changeAction => 'Change';
+
+  @override
+  String get shareBiteTooltip => 'Share Bite';
+
+  @override
+  String get biteSubmittedForReview => 'Bite submitted for review! It will appear once approved.';
+
+  @override
+  String get enterCaptionHint => 'Enter caption...';
+
+  @override
+  String get categoryLabel => 'Category';
+
+  @override
+  String get linkToRecipeOptional => 'Link to Recipe (Optional)';
+
+  @override
+  String get noneOption => 'None';
+
+  @override
+  String get uploadingEllipsis => 'Uploading...';
+
+  @override
+  String get selectRecipeTitle => 'Select Recipe';
+
+  @override
+  String errorLoadingRecipes(String error) {
+    return 'Error loading recipes: $error';
+  }
+
+  @override
+  String get filtersTooltip => 'Filters';
+
+  @override
+  String get noSleraBitesFound => 'No Slera Bites Found';
+
+  @override
+  String get couldNotLoadBites => 'Could not load Slera Bites';
+
+  @override
+  String get loadingProfile => 'Loading profile...';
+
+  @override
+  String get errorLoadingUser => 'Error loading user';
+
+  @override
+  String get errorTitle => 'Error';
+
+  @override
+  String get instagramLabel => 'Instagram';
+
+  @override
+  String get tiktokLabel => 'TikTok';
+
+  @override
+  String get youtubeLabel => 'YouTube';
+
+  @override
+  String get profilePhotoTooltip => 'Profile Photo';
+
+  @override
+  String get shareInviteLink => 'Share Invite Link';
+
+  @override
+  String get copyInviteCode => 'Copy Invite Code';
+
+  @override
+  String get privacyPolicyTitle => 'Slera Privacy Policy';
+
+  @override
+  String get privacyAudienceEveryone => 'Everyone';
+
+  @override
+  String get privacyAudienceFollowers => 'People you follow';
+
+  @override
+  String failedToClearCache(String label, String error) {
+    return 'Failed to clear $label: $error';
+  }
+
+  @override
+  String get clearAllCachesConfirm => 'Clear All Caches?';
+
+  @override
+  String get storageAndDataTitle => 'Storage & Data';
+
+  @override
+  String get refreshAction => 'Refresh';
+
+  @override
+  String failedToCalcStorage(String error) {
+    return 'Failed to calculate storage usage: $error';
+  }
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get cachedImagesAndRecipes => 'Cached Images & Recipes';
+
+  @override
+  String get cachedImagesDesc => 'Recipe photos, avatars, ingredient pictures';
+
+  @override
+  String get audioAndVideoClips => 'Audio & Video Clips';
+
+  @override
+  String get audioAndVideoDesc => 'Voice notes, recipe step audio, bites videos';
+
+  @override
+  String get chatMediaAndPreviews => 'Chat Media & Previews';
+
+  @override
+  String get chatMediaDesc => 'Edited chat photos, voice note recordings';
+
+  @override
+  String get tempFilesAndCache => 'Temporary Files & Cache';
+
+  @override
+  String get tempFilesDesc => 'App scratch files, offline cache records';
+
+  @override
+  String get youHaveBlockedUser => 'You have blocked this user.';
+
+  @override
+  String get messagesRestricted => 'Messages Restricted';
+
+  @override
+  String get shareProfile => 'Share Profile';
+
+  @override
+  String get profileLinkCopied => 'Profile link copied to clipboard';
+
+  @override
+  String get notificationsUnmuted => 'Notifications unmuted';
+
+  @override
+  String get notificationsMuted => 'Notifications muted';
+
+  @override
+  String get failedToDeleteChat => 'Failed to delete chat';
+
+  @override
+  String failedToStartCall(String error) {
+    return 'Failed to start call: $error';
+  }
+
+  @override
+  String failedToStartGroupCall(String error) {
+    return 'Failed to start group call: $error';
+  }
+
+  @override
+  String get noSharedDocuments => 'No shared documents';
+
+  @override
+  String get noInteractiveItems => 'No interactive items';
+
+  @override
+  String get goToMessage => 'Go to message';
+
+  @override
+  String clearedHistoryForCount(int count) {
+    return 'Cleared history for $count chats';
+  }
+
+  @override
+  String get pinUnpinAction => 'Pin / Unpin';
+
+  @override
+  String get muteAction => 'Mute';
+
+  @override
+  String get markReadUnread => 'Mark read / unread';
+
+  @override
+  String get pinnedLabel => 'Pinned';
+
+  @override
+  String get mutedLabel => 'Muted';
+
+  @override
+  String get markAsUnreadAction => 'Mark as unread';
+
+  @override
+  String get selectAction => 'Select';
+
+  @override
+  String get leaveGroupAction => 'Leave group';
+
+  @override
+  String get deleteGroupAction => 'Delete group';
+
+  @override
+  String get leftGroupSuccess => 'Left group';
+
+  @override
+  String get groupDeletedSuccess => 'Group deleted';
+
+  @override
+  String get imageAttachedFromClipboard => 'Image attached from clipboard';
+
+  @override
+  String failedToEditMessage(String error) {
+    return 'Failed to edit message: $error';
+  }
+
+  @override
+  String failedToUploadMedia(String error) {
+    return 'Failed to upload media: $error';
+  }
+
+  @override
+  String failedToForwardMessage(String error) {
+    return 'Failed to forward message: $error';
+  }
+
+  @override
+  String get activeGroupCall => 'Active Group Call';
+
+  @override
+  String get callInProgressTapToJoin => 'Call in progress · Tap to join';
+
+  @override
+  String get joinCallAction => 'Join';
+
+  @override
+  String get restrictedMessagesFollowersOnly => 'You cannot message this user because they only accept messages from accounts they follow.';
+
+  @override
+  String get failedToSendVoiceNote => 'Failed to send voice note';
+
+  @override
+  String failedToLoadImageForEditing(String error) {
+    return 'Failed to load image for editing: $error';
+  }
+
+  @override
+  String get savingToGalleryWait => 'Saving to gallery...';
+
+  @override
+  String get storagePermissionDenied => 'Storage permission denied';
+
+  @override
+  String get savedToPhotos => 'Saved to Photos';
+
+  @override
+  String failedToSaveMedia(String error) {
+    return 'Failed to save: $error';
+  }
+
+  @override
+  String get imageCopied => 'Image copied';
+
+  @override
+  String get imageLinkCopied => 'Image link copied';
+
+  @override
+  String get messageCopied => 'Message copied';
+
+  @override
+  String get editingMessage => 'Editing Message';
+
+  @override
+  String get chatOptions => 'Chat options';
+
+  @override
+  String get forwardAction => 'Forward';
+
+  @override
+  String get shareAction => 'Share';
+
+  @override
+  String failedToUpdateGroupImage(String error) {
+    return 'Failed to update group image: $error';
+  }
+
+  @override
+  String failedToRemoveGroupImage(String error) {
+    return 'Failed to remove group image: $error';
+  }
+
+  @override
+  String get editGroupName => 'Edit Group Name';
+
+  @override
+  String get groupNameLabel => 'Group Name';
+
+  @override
+  String get editGroupDescription => 'Edit Group Description';
+
+  @override
+  String get addGroupDescriptionHint => 'Add group topic or description...';
+
+  @override
+  String get removeMemberAction => 'Remove Member';
+
+  @override
+  String get groupInfoTitle => 'Group Info';
+
+  @override
+  String get filterParticipantsHint => 'Filter participants...';
+
+  @override
+  String get addGroupMembersTitle => 'Add Members';
+
+  @override
+  String addedMembersCount(int count) {
+    return 'Added $count member(s) to the group';
+  }
+
+  @override
+  String failedToAddMembers(String error) {
+    return 'Failed to add members: $error';
+  }
+
+  @override
+  String get searchFriendsToAdd => 'Search friends to add...';
+
+  @override
+  String get createGroupTitle => 'Create Group';
+
+  @override
+  String get groupPhotoLabel => 'Group Photo';
+
+  @override
+  String get groupDescriptionOptional => 'Group topic or description (optional)';
+
+  @override
+  String get searchFriendsHint => 'Search friends by name or @username...';
+
+  @override
+  String get viewProfileAction => 'View Profile';
+
+  @override
+  String messageUserAction(String username) {
+    return 'Message $username';
+  }
+
+  @override
+  String get removeFromGroupAction => 'Remove from Group';
+
+  @override
+  String get addMembersButton => 'Add';
+
+  @override
+  String get addAnnotationText => 'Add Text';
+
+  @override
+  String get enterAnnotationHint => 'Enter annotation text...';
+
+  @override
+  String get applyAction => 'Apply';
+
+  @override
+  String get chooseAppToOpen => 'Choose App to Open...';
+
+  @override
+  String get choosePhotosVideos => 'Choose Photos / Videos';
+
+  @override
+  String get openAppSettings => 'Open App Settings';
+
+  @override
+  String get disappearingMediaTitle => 'Disappearing Media';
+
+  @override
+  String get disappearingOff => 'Off (Keep Permanent)';
+
+  @override
+  String get disappearingOffDesc => 'Recipient can view and replay anytime';
+
+  @override
+  String get disappearsImmediately => 'Disappears immediately after opening';
+
+  @override
+  String disappearsAfterSeconds(int seconds) {
+    return 'Disappears ${seconds}s after opening';
+  }
+
+  @override
+  String get forwardToTitle => 'Forward to...';
+
+  @override
+  String get searchChatsPeople => 'Search chats or people...';
+
+  @override
+  String get viewActivityAction => 'View Activity';
+
+  @override
+  String get openInMapsAction => 'Open in Maps';
+
+  @override
+  String get reactTooltip => 'React';
+
+  @override
+  String get moreOptionsTooltip => 'More options';
+
+  @override
+  String get failedToLoadVideo => 'Failed to load video';
+
+  @override
+  String addedItemToPantryToast(String name) {
+    return 'Added $name to your pantry!';
+  }
+
+  @override
+  String addedItemToShoppingToast(String name) {
+    return 'Added $name to shopping list!';
+  }
+
+  @override
+  String get closePollAction => 'Close Poll';
+
+  @override
+  String sentToRoomToast(String roomName) {
+    return 'Sent to $roomName!';
+  }
+
+  @override
+  String get startingRecording => 'Starting recording...';
+
+  @override
+  String get continueRecordingTooltip => 'Continue recording';
+
+  @override
+  String get pauseAndPreviewTooltip => 'Pause & Preview';
+
+  @override
+  String get pleaseEnterPollQuestion => 'Please enter a poll question';
+
+  @override
+  String get pleaseProvideAtLeastTwoOptions => 'Please provide at least 2 options';
+
+  @override
+  String failedToCreatePoll(String error) {
+    return 'Failed to create poll: $error';
+  }
+
+  @override
+  String get tabLists => 'Lists';
+
+  @override
+  String get searchCollectionsPrompt => 'Explore curated recipe lists and cookbooks';
+
+  @override
+  String get sortQuickest => 'Quickest';
+
+  @override
+  String get sortRating => 'Highest Rated';
+
+  @override
+  String get sortPantryMatch => 'Pantry Match';
+
+  @override
+  String get sortExpiringSoon => 'Expiring Soonest';
+
+  @override
+  String get sortNameAz => 'Name (A-Z)';
+
+  @override
+  String get sortQuantity => 'Quantity';
+
+  @override
+  String get sortCost => 'Budget';
+
+  @override
+  String get sortDefault => 'Default';
+
+  @override
+  String get sortBy => 'Sort By';
+
+  @override
+  String get sortToBuyFirst => 'To Buy First';
+
+  @override
+  String get filterDietary => 'Dietary';
+
+  @override
+  String get filterMealType => 'Meal Type';
+
+  @override
+  String get filterHalal => 'Halal';
+
+  @override
+  String get filterVegetarian => 'Vegetarian';
+
+  @override
+  String get filterVegan => 'Vegan';
+
+  @override
+  String get filterGlutenFree => 'Gluten-Free';
+
+  @override
+  String get filterExpiringSoon => 'Expiring Soon';
+
+  @override
+  String get filterLowStock => 'Low Stock';
+
+  @override
+  String get filterUnchecked => 'To Buy';
+
+  @override
+  String get filterChecked => 'Completed';
+
+  @override
+  String get kitchenActionHubTitle => 'Kitchen Actions';
+
+  @override
+  String get kitchenActionHubSubtitle => 'Scan, capture, or add items';
+
+  @override
+  String get kitchenInsightsTitle => 'Kitchen Insights';
+
+  @override
+  String get kitchenInsightsExpand => 'Show insights';
+
+  @override
+  String get kitchenInsightsCollapse => 'Hide insights';
+
+  @override
+  String kitchenInsightsCount(int count) {
+    return '$count insights available';
+  }
+
+  @override
+  String get recipeTabCook => 'Cook';
+
+  @override
+  String get recipeTabCost => 'Cost & Nutrition';
+
+  @override
+  String get recipeTabVariations => 'Variations';
+
+  @override
+  String get recipeTabReviews => 'Reviews';
+
+  @override
+  String recipeAddMissingToShopping(int count) {
+    return 'Add Missing ($count) to Shopping';
+  }
+
+  @override
+  String get startCookingCta => 'Start Cooking';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String homeGreetingMorning(String name) {
+    return 'Good morning, $name';
+  }
+
+  @override
+  String homeGreetingAfternoon(String name) {
+    return 'Good afternoon, $name';
+  }
+
+  @override
+  String homeGreetingEvening(String name) {
+    return 'Good evening, $name';
+  }
+
+  @override
+  String get homeGreetingChef => 'Chef';
+
+  @override
+  String get homeTodayPlanTitle => 'Today\'s Cooking Plan';
+
+  @override
+  String get homeReadyToCookHeroTitle => 'Ready to Cook Tonight';
+
+  @override
+  String get homeReadyToCookHeroSubtitle => 'You have all ingredients in your pantry!';
+
+  @override
+  String get homeEmptyHeroTitle => 'What\'s cooking today?';
+
+  @override
+  String get homeEmptyHeroSubtitle => 'Explore recipes matched to your pantry ingredients or generate a new dish with AI.';
+
+  @override
+  String get homeStartCooking => 'Start Cooking';
+
+  @override
+  String get homeExploreRecipes => 'Explore Recipes';
+
+  @override
+  String get homeQuickActionReadyToCook => 'Ready to Cook';
+
+  @override
+  String get homeQuickActionAiRecipe => 'AI Recipe';
+
+  @override
+  String get homeQuickActionMealPlan => 'Meal Plan';
+
+  @override
+  String get homeQuickActionFoodReels => 'Slera Bites';
+
+  @override
+  String get homeFilterAll => 'All Recipes';
+
+  @override
+  String homeFilterReadyToCook(int count) {
+    return 'Ready to Cook ($count)';
+  }
+
+  @override
+  String homeFilterPantryMatch(int count) {
+    return 'Pantry Match ($count)';
+  }
+
+  @override
+  String homeKitchenPulseInStock(int count) {
+    return '$count in pantry';
+  }
+
+  @override
+  String homeKitchenPulseToBuy(int count) {
+    return '$count to buy';
+  }
+
+  @override
+  String homeKitchenPulseExpiring(int count) {
+    return '$count expiring soon';
+  }
+
+  @override
+  String get homeSponsoredBadge => 'SPONSORED';
+
+  @override
+  String get homeSponsoredTitle => 'Sponsored Recipe';
+
+  @override
+  String homeSponsoredMessage(String partner) {
+    return 'This recipe is sponsored by our culinary partner, $partner.\n\nUpgrade to Slera Plus or Pro to cook ad-free and unlock premium kitchen intelligence!';
+  }
+
+  @override
+  String get homeUpgradeNow => 'Upgrade Now';
+
+  @override
+  String get homeNoReelsFound => 'No video bites yet';
+
+  @override
+  String homeDaysLeft(int days) {
+    return '${days}d left';
+  }
+
+  @override
+  String get homeExpiredBadge => 'Expired';
 }

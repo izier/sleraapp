@@ -44,5 +44,29 @@ void main() {
       expect(subs, isNotEmpty);
       expect(subs.first.isAvailableInPantry, isTrue);
     });
+
+    test('returns cost-optimized substitutions for beef with estimated savings', () {
+      final subs = service.getSubstitutions('daging sapi', const []);
+      expect(subs, isNotEmpty);
+      expect(subs.first.estimatedSavingsPercent, isNotNull);
+      expect(subs.any((s) => s.substitutedName.contains('Ayam')), isTrue);
+      expect(subs.any((s) => s.estimatedSavingsPercent == 60.0), isTrue);
+    });
+
+    test('returns cost-optimized substitutions for shallots / bawang merah', () {
+      final subs = service.getSubstitutions('Bawang Merah', const []);
+      expect(subs, isNotEmpty);
+      expect(subs.any((s) => s.substitutedName.contains('Bombay')), isTrue);
+      expect(subs.first.estimatedSavingsPercent, 40.0);
+    });
+
+    test('filters only cost-saving substitutions in getCostOptimizedSubstitutions', () {
+      final costSubs = service.getCostOptimizedSubstitutions('mentega', const []);
+      expect(costSubs, isNotEmpty);
+      for (final sub in costSubs) {
+        expect(sub.estimatedSavingsPercent, isNotNull);
+        expect(sub.estimatedSavingsPercent!, greaterThan(0));
+      }
+    });
   });
 }

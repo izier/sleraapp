@@ -13,6 +13,8 @@ import '../../domain/services/notification_navigation_target.dart';
 import '../providers/notification_provider.dart';
 
 import 'package:go_router/go_router.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -35,22 +37,24 @@ class NotificationPage extends ConsumerWidget {
         ),
         slivers: [
           SliverAppBar.medium(
+            leading: const SleraBackButton(),
             title: Text(t.notifications),
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
             actions: [
-              IconButton(
+              SleraIconButton.ghost(
                 onPressed: () =>
                     ref.read(notificationControllerProvider).markAllAsRead(),
-                icon: const Icon(CupertinoIcons.checkmark_circle, size: 22),
+                icon: CupertinoIcons.checkmark_circle,
                 tooltip: t.markAllNotificationsRead,
               ),
-              IconButton(
+              SleraIconButton.ghost(
                 onPressed: () => _showClearAllDialog(context, ref),
-                icon: const Icon(CupertinoIcons.trash, size: 22),
+                icon: CupertinoIcons.trash,
                 tooltip: t.clearAll,
               ),
+              const SizedBox(width: AppSpacing.xs),
             ],
           ),
           notificationsAsync.when(
@@ -196,7 +200,7 @@ class _NotificationTile extends ConsumerWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppSpacing.lg),
         color: theme.colorScheme.error,
-        child: const Icon(CupertinoIcons.trash, color: Colors.white),
+        child: Icon(CupertinoIcons.trash, color: theme.colorScheme.onError),
       ),
       onDismissed: (_) => ref
           .read(notificationControllerProvider)

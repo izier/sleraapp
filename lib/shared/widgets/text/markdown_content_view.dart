@@ -20,7 +20,6 @@ class MarkdownContentView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final baseTextColor = theme.colorScheme.onSurface;
 
     final defaultBodyStyle = AppTypography.body.copyWith(
@@ -50,7 +49,7 @@ class MarkdownContentView extends StatelessWidget {
             child: Divider(
               height: 1,
               thickness: 0.5,
-              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
+              color: theme.dividerColor,
             ),
           ),
         );

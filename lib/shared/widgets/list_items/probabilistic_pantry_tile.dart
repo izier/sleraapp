@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import '../../utils/string_utils.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../l10n/app_localizations.dart';
 import 'ingredient_status_card.dart';
 
 class ProbabilisticPantryTile extends StatelessWidget {
   const ProbabilisticPantryTile({
     super.key,
+    this.id,
     required this.name,
     required this.amount,
     this.confidence = 1.0,
@@ -17,6 +21,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onConfirm,
+    this.onQuickConsume,
+    this.onQuickAddToShopping,
     this.badge,
     this.isSelected = false,
     this.selectionMode = false,
@@ -24,6 +30,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
     this.isStaple = false,
   });
 
+  final String? id;
   final String name;
   final String amount;
   final double confidence;
@@ -32,6 +39,8 @@ class ProbabilisticPantryTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onConfirm;
+  final VoidCallback? onQuickConsume;
+  final VoidCallback? onQuickAddToShopping;
   final Widget? badge;
   final bool isSelected;
   final bool selectionMode;
@@ -50,7 +59,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
     if (confidence < 0.1) {
       statusColor = AppColors.error;
       statusLabel = t.pantryStatusOut;
-      subtitle = '0 $amount'; // Needs better quantity handling
+      subtitle = '0 $amount';
       icon = CupertinoIcons.xmark_circle;
     } else if (confidence < 0.9) {
       statusColor = AppColors.warning;
@@ -64,7 +73,7 @@ class ProbabilisticPantryTile extends StatelessWidget {
       icon = CupertinoIcons.archivebox;
     }
 
-    return IngredientStatusCard(
+    final card = IngredientStatusCard(
       title: name.capitalizeAll(),
       subtitle: subtitle,
       icon: icon,
@@ -89,6 +98,62 @@ class ProbabilisticPantryTile extends StatelessWidget {
             ),
         ],
       ),
+    );
+
+    if (selectionMode || (onQuickConsume == null && onQuickAddToShopping == null)) {
+      return card;
+    }
+
+    return Dismissible(
+      key: ValueKey('dismiss_${id ?? name}_$amount'),
+      direction: DismissDirection.horizontal,
+      confirmDismiss: (direction) async {
+        HapticFeedback.mediumImpact();
+        if (direction == DismissDirection.startToEnd) {
+          onQuickConsume?.call();
+        } else if (direction == DismissDirection.endToStart) {
+          onQuickAddToShopping?.call();
+        }
+        return false;
+      },
+      background: Container(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.85),
+          borderRadius: AppRadius.cardRadius,
+        ),
+        child: const Row(
+          children: [
+            Icon(CupertinoIcons.check_mark_circled_solid, color: AppColors.textOnPrimary, size: 24),
+            SizedBox(width: AppSpacing.sm),
+            Text(
+              'Consume',
+              style: TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
+          borderRadius: AppRadius.cardRadius,
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              'Add to Cart',
+              style: TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(width: AppSpacing.sm),
+            Icon(CupertinoIcons.cart_badge_plus, color: AppColors.textOnPrimary, size: 24),
+          ],
+        ),
+      ),
+      child: card,
     );
   }
 }

@@ -16,6 +16,7 @@ class RouteNames {
   static String userProfilePath(String id) =>
       '$profile/${Uri.encodeComponent(id)}';
   static const profileMenu = '/profile/menu';
+  static const saved = '/profile/saved';
   static const editProfile = '/profile/edit';
   static const householdSettings = '/profile/household';
   static const accountSettings = '/profile/account';
@@ -40,9 +41,11 @@ class RouteNames {
   static const recipeEditor = '/recipe-editor';
   static String recipeDetailPath(String id) =>
       '$recipeDetail/${Uri.encodeComponent(id)}';
-  static const collectionDetail = '/collection';
-  static String collectionDetailPath(String id) =>
-      '$collectionDetail/${Uri.encodeComponent(id)}';
+  static const listDetail = '/list';
+  static String listDetailPath(String id) =>
+      '$listDetail/${Uri.encodeComponent(id)}';
+  static const collectionDetail = listDetail;
+  static String collectionDetailPath(String id) => listDetailPath(id);
 
   // Kitchen
   static const pantry = '/kitchen/pantry';
@@ -51,6 +54,7 @@ class RouteNames {
   // Activity
   static const activityCurrent = '/activity/current';
   static const activityHistory = '/activity/history';
+  static const activityStats = '/activity/stats';
 
   // Chat
   static const chatRoom = '/chat/room';

@@ -221,6 +221,9 @@ void main() {
             quantityUnit: 'l',
             ingredientId: 'milk',
             warning: 'Review receipt item: low_confidence',
+            storeName: 'Super Indo',
+            storeType: 'supermarket',
+            price: 25000,
           ),
         ),
       ];
@@ -236,6 +239,7 @@ void main() {
             unit: 'carton',
             category: 'Dairy',
             storageType: 'Fridge',
+            price: 28000,
           ),
         ],
       );
@@ -250,6 +254,9 @@ void main() {
       expect(items.single.storageType, 'Fridge');
       expect(items.single.ingredientId, 'milk');
       expect(items.single.warning, 'Review receipt item: low_confidence');
+      expect(items.single.storeName, 'Super Indo');
+      expect(items.single.storeType, 'supermarket');
+      expect(items.single.price, 28000);
     });
   });
 
@@ -370,6 +377,39 @@ void main() {
       expect(names, isNot(contains('eggs')));
       expect(names, isNot(contains('milk')));
     });
+
+    test('recommends restocking when pantry line is decayed or status is unsure with low confidence', () {
+      final recommendations = buildPersonalizedShoppingRecommendations(
+        personalization: UserPersonalization.empty().copyWith(
+          region: 'Indonesia',
+          unitSystem: 'Metric',
+        ),
+        pantryLines: [
+          PantryLine(
+            id: 'rice',
+            householdId: 'household',
+            ingredientId: 'rice',
+            displayName: 'Beras',
+            quantityValue: 1,
+            quantityUnit: 'kg',
+            unitFamily: UnitFamily.mass,
+            quantityConfidence: 0.2, // Low confidence
+            identityConfidence: 0.9,
+            lastEventAt: DateTime.now().subtract(const Duration(days: 60)),
+            lastUpdatedAt: DateTime.now().subtract(const Duration(days: 60)),
+            shelfLifeDays: 30, // Expired
+            status: 'unsure',
+          ),
+        ],
+        currentShoppingItems: const [],
+        languageCode: 'id',
+      );
+
+      expect(
+        recommendations.map((item) => item.ingredientId),
+        contains('rice'),
+      );
+    });
   });
 }
 
@@ -386,6 +426,9 @@ ShoppingListItem _item({
   double recipeNeededQuantityValue = 0,
   String recipeNeededQuantityUnit = '',
   String recipeNeededQuantityLabel = '',
+  String? storeName,
+  String? storeType,
+  String? receiptId,
 }) {
   return ShoppingListItem(
     id: id,
@@ -404,6 +447,9 @@ ShoppingListItem _item({
     price: price,
     warning: warning,
     ingredientId: ingredientId,
+    storeName: storeName,
+    storeType: storeType,
+    receiptId: receiptId,
   );
 }
 

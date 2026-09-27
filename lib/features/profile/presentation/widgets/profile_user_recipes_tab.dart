@@ -72,12 +72,12 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
-                      AppSpacing.md,
+                      AppSpacing.sm,
                       SleraBreakpoints.contentSidePaddingForWidth(
                         MediaQuery.sizeOf(context).width,
                         compactPadding: AppSpacing.screenPadding,
                       ),
-                      0,
+                      AppSpacing.sm,
                     ),
                     child: AppSearchBar(
                       controller: _searchController,

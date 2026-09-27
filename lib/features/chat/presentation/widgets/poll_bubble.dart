@@ -52,7 +52,7 @@ class PollBubble extends ConsumerWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.shadowColor.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -251,7 +251,7 @@ class PollBubble extends ConsumerWidget {
                           messageId: message.id,
                         );
                   },
-                  child: const Text('Close Poll', style: TextStyle(fontSize: 11, color: AppColors.error)),
+                  child: Text(t.closePollAction, style: const TextStyle(fontSize: 11, color: AppColors.error)),
                 ),
             ],
           ),

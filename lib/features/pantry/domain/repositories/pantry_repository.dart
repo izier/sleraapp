@@ -14,6 +14,9 @@ abstract class PantryRepository {
     String? city,
     String? district,
     String? subdistrict,
+    String? barcode,
+    String? storeName,
+    String? storeType,
   });
 
   Future<void> appendLeftoverDish({

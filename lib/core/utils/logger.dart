@@ -10,6 +10,23 @@ class Logger {
     debugPrint(_format('LOG', message, data: data));
   }
 
+  static void warn(
+    String message, [
+    Object? error,
+    StackTrace? stackTrace,
+    Map<String, Object?> data = const {},
+  ]) {
+    if (!enabled) return;
+    final sanitizedError = kIsWeb && error != null ? error.toString() : error;
+    debugPrint(_format('WARN', message, data: data));
+    if (sanitizedError != null) {
+      debugPrint(redact(sanitizedError));
+    }
+    if (stackTrace != null) {
+      debugPrint(redact(stackTrace));
+    }
+  }
+
   static void error(
     String message, [
     Object? error,

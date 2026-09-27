@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:slera/features/activity/presentation/pages/notification_page.dart';
+import 'package:slera/features/activity/presentation/pages/activity_stats_page.dart';
 import 'package:slera/features/auth/presentation/pages/auth_page.dart';
 import 'package:slera/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:slera/features/auth/presentation/pages/username_setup_page.dart';
@@ -18,6 +19,7 @@ import 'package:slera/features/recipe/presentation/pages/recipe_editor_page.dart
 import 'package:slera/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:slera/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:slera/features/profile/presentation/pages/profile_menu_page.dart';
+import 'package:slera/features/profile/presentation/pages/saved_recipes_page.dart';
 import 'package:slera/features/profile/presentation/pages/profile_page.dart';
 import 'package:slera/features/profile/presentation/pages/user_profile_detail_page.dart';
 import 'package:slera/features/profile/presentation/pages/social_user_list_page.dart';
@@ -42,6 +44,7 @@ import 'package:slera/features/personalization/presentation/providers/personaliz
 import 'package:slera/features/social/presentation/pages/video_feed_page.dart';
 import 'package:slera/features/social/presentation/pages/bites_upload_page.dart';
 import 'package:slera/features/collections/presentation/pages/collection_detail_page.dart';
+import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';
 import 'package:slera/app/router/route_names.dart';
@@ -238,6 +241,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ProfileMenuPage(),
       ),
       GoRoute(
+        path: RouteNames.saved,
+        builder: (context, state) => const SavedRecipesPage(),
+      ),
+      GoRoute(
         path: RouteNames.editProfile,
         builder: (context, state) => const EditProfilePage(),
       ),
@@ -420,6 +427,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // ───────── DEEP SCREENS ─────────
       GoRoute(
+        path: RouteNames.activityStats,
+        builder: (context, state) => const ActivityStatsPage(),
+      ),
+      GoRoute(
         path: '${RouteNames.recipeDetail}/:id',
         builder: (context, state) {
           final id = state.pathParameters['id']!;
@@ -427,10 +438,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '${RouteNames.collectionDetail}/:id',
+        path: '${RouteNames.listDetail}/:id',
         builder: (context, state) {
           final id = state.pathParameters['id']!;
-          return CollectionDetailPage(collectionId: id);
+          return ListDetailPage(listId: id);
+        },
+      ),
+      GoRoute(
+        path: '/collection/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return ListDetailPage(listId: id);
         },
       ),
       GoRoute(

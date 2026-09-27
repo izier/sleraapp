@@ -1,0 +1,440 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/utils/logger.dart';
+import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/pantry/open_food_facts_service.dart';
+import '../../../pantry/domain/services/pantry_ingredient_service.dart';
+import '../entities/open_food_facts_product.dart';
+import '../entities/product_sku.dart';
+import '../entities/sku_match_result.dart';
+
+/// Service responsible for managing Slera's proprietary SKU catalog,
+/// dual-intake ingestion (Barcode + OpenFoodFacts vs Receipt OCR + Store POS aliases),
+/// and geographic price telemetry.
+class SkuIntelligenceService {
+  SkuIntelligenceService({
+    required FirebaseFirestore firestore,
+    required OpenFoodFactsService openFoodFactsService,
+    required PantryIngredientService pantryIngredientService,
+  }) : _firestore = firestore,
+       _openFoodFactsService = openFoodFactsService,
+       _pantryIngredientService = pantryIngredientService;
+
+  final FirebaseFirestore _firestore;
+  final OpenFoodFactsService _openFoodFactsService;
+  final PantryIngredientService _pantryIngredientService;
+
+  // In-memory cache for fast lookups during active sessions
+  final Map<String, ProductSku> _barcodeCache = {};
+  final Map<String, ProductSku> _skuIdCache = {};
+  // Chain -> normalized alias -> ProductSku
+  final Map<String, Map<String, ProductSku>> _chainAliasCache = {};
+  bool _catalogPreloaded = false;
+
+  /// Looks up a product SKU by barcode.
+  /// First checks Slera's own database. If missing, falls back to OpenFoodFacts,
+  /// parses into a canonical SKU, and registers it.
+  Future<ProductSku?> getSkuByBarcode(
+    String rawBarcode, {
+    String? userId,
+  }) async {
+    final barcode = rawBarcode.trim();
+    if (barcode.isEmpty) return null;
+
+    if (_barcodeCache.containsKey(barcode)) {
+      return _barcodeCache[barcode];
+    }
+
+    try {
+      // 1. Query Slera's proprietary `products` collection
+      final querySnapshot = await _firestore
+          .collection('products')
+          .where('barcode', isEqualTo: barcode)
+          .limit(1)
+          .get();
+
+      if (querySnapshot.docs.isNotEmpty) {
+        final doc = querySnapshot.docs.first;
+        final sku = ProductSku.fromJson({'id': doc.id, ...doc.data()});
+        _cacheSku(sku);
+        return sku;
+      }
+
+      // 2. Fallback to OpenFoodFacts API
+      final offProduct = await _openFoodFactsService.lookupBarcode(barcode);
+      if (offProduct == null) return null;
+
+      // 3. Convert OpenFoodFacts data to Slera ProductSku
+      final derivedSku = await _convertOffProductToSku(offProduct);
+      _cacheSku(derivedSku);
+
+      // 4. Auto-register to Slera catalog via contribution pipeline if user is signed in
+      if (userId != null && userId.isNotEmpty) {
+        await _registerNewSkuContribution(derivedSku, userId);
+      }
+
+      return derivedSku;
+    } catch (e) {
+      AppLogger.error('Failed to lookup SKU by barcode $barcode: $e');
+      return null;
+    }
+  }
+
+  /// Matches a receipt line item against store POS writing formats.
+  /// Checks known corporate chain aliases first (100% confidence), then falls back
+  /// to heuristic/brand search for assisted verification.
+  Future<SkuMatchResult> matchReceiptLineItem({
+    required String rawLine,
+    required String storeNameOrChain,
+    double? price,
+    String? region,
+    String? city,
+  }) async {
+    final cleanChain = ProductSku.normalizeStoreChain(storeNameOrChain);
+    final cleanLine = ProductSku.normalizePosText(rawLine);
+
+    if (cleanLine.isEmpty) {
+      return SkuMatchResult.unrecognized(
+        rawLine: rawLine,
+        storeChain: cleanChain,
+        observedPrice: price,
+      );
+    }
+
+    // 1. Check in-memory chain alias cache
+    final cachedHit = _chainAliasCache[cleanChain]?[cleanLine];
+    if (cachedHit != null) {
+      return SkuMatchResult.exactHit(
+        rawLine: rawLine,
+        storeChain: cleanChain,
+        sku: cachedHit,
+        observedPrice: price,
+      );
+    }
+
+    // 2. Query Firestore for an exact match in `storePosAliases.<chain>`
+    try {
+      final aliasQuery = await _firestore
+          .collection('products')
+          .where('storePosAliases.$cleanChain', arrayContains: cleanLine)
+          .limit(1)
+          .get();
+
+      if (aliasQuery.docs.isNotEmpty) {
+        final doc = aliasQuery.docs.first;
+        final sku = ProductSku.fromJson({'id': doc.id, ...doc.data()});
+        _cacheSku(sku);
+        return SkuMatchResult.exactHit(
+          rawLine: rawLine,
+          storeChain: cleanChain,
+          sku: sku,
+          observedPrice: price,
+        );
+      }
+    } catch (_) {
+      // In case arrayContains on nested map field requires specific index, fall through gracefully
+    }
+
+    // 3. Preload recent accepted catalog if not loaded
+    await _ensureCatalogLoaded();
+
+    // 4. Heuristic / Brand matching against loaded catalog
+    final candidate = _findBestCandidate(cleanLine);
+    if (candidate != null) {
+      return SkuMatchResult.proposal(
+        rawLine: rawLine,
+        storeChain: cleanChain,
+        candidateSku: candidate.sku,
+        confidenceScore: candidate.confidence,
+        observedPrice: price,
+      );
+    }
+
+    // 5. Fallback: resolve canonical ingredient ID from generic text
+    final fallbackIngredientId = await _pantryIngredientService
+        .resolveIngredientId(rawLine);
+
+    return SkuMatchResult.unrecognized(
+      rawLine: rawLine,
+      storeChain: cleanChain,
+      fallbackIngredientId: fallbackIngredientId,
+      observedPrice: price,
+    );
+  }
+
+  /// Option B: User confirms that [rawLine] at [storeChain] corresponds to [skuId].
+  /// This registers the store writing alias and records multi-tier regional price telemetry.
+  Future<void> confirmStorePosAlias({
+    required String skuId,
+    required String storeChain,
+    required String rawLine,
+    required double price,
+    required String userId,
+    String? region,
+    String? city,
+    String? venueName,
+    String? storeType,
+  }) async {
+    final cleanChain = ProductSku.normalizeStoreChain(storeChain);
+    final cleanLine = ProductSku.normalizePosText(rawLine);
+    final effectiveRegion = region ?? 'id_dki_jakarta';
+    final effectiveCity = city ?? 'jakarta_selatan';
+    final now = DateTime.now();
+
+    // Find the SKU in cache or Firestore
+    ProductSku? sku = _skuIdCache[skuId];
+    if (sku == null) {
+      final doc = await _firestore.collection('products').doc(skuId).get();
+      if (doc.exists) {
+        sku = ProductSku.fromJson({'id': doc.id, ...doc.data()!});
+      }
+    }
+
+    final ingredientId =
+        sku?.ingredientId ??
+        await _pantryIngredientService.resolveIngredientId(cleanLine);
+    final displayName = sku?.displayName ?? cleanLine;
+
+    // 1. Submit Product Mapping Contribution (registers alias)
+    try {
+      await _firestore.collection('product_mapping_contributions').add({
+        'productId': skuId,
+        'name': cleanLine.toLowerCase(),
+        'ingredientId': ingredientId,
+        'userId': userId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      AppLogger.warn('Contribution register warning: $e');
+    }
+
+    // 2. Submit Price Observation Telemetry if price is valid
+    if (price > 0) {
+      try {
+        final packageGrams = sku?.packageGrams ?? 1000.0;
+        final baseUnitPrice = (price / packageGrams) * 1000.0;
+
+        await _firestore.collection('ingredient_price_contributions').add({
+          'ingredientId': ingredientId,
+          'ingredient': displayName,
+          'region': effectiveRegion,
+          'city': effectiveCity,
+          'price': price,
+          'quantity': packageGrams / 1000.0,
+          'unit': sku?.netWeightUnit ?? 'kg',
+          'unitPrice': price,
+          'baseUnit': sku?.netWeightUnit ?? 'kg',
+          'baseQuantity': 1.0,
+          'baseUnitPrice': baseUnitPrice,
+          'unitFamily': 'mass',
+          'currency': 'IDR',
+          'storeName': venueName ?? storeChain,
+          'storeType': storeType ?? 'supermarket',
+          'barcode': sku?.barcode ?? '',
+          'userId': userId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        AppLogger.warn('Price telemetry submission warning: $e');
+      }
+    }
+
+    // 3. Update local cache immediately so subsequent lines during this session match with 100% confidence
+    if (sku != null) {
+      final existingAliases = List<String>.from(
+        sku.storePosAliases[cleanChain] ?? [],
+      );
+      if (!existingAliases.contains(cleanLine)) {
+        existingAliases.add(cleanLine);
+      }
+
+      final updatedAliases = Map<String, List<String>>.from(
+        sku.storePosAliases,
+      );
+      updatedAliases[cleanChain] = existingAliases;
+
+      // Update pricing observation in local cache
+      final updatedPricing = Map<String, Map<String, SkuPriceObservation>>.from(
+        sku.pricingMatrix,
+      );
+      final regionalMap = Map<String, SkuPriceObservation>.from(
+        updatedPricing[effectiveRegion] ?? {},
+      );
+      regionalMap[cleanChain] = SkuPriceObservation(
+        lastPrice: price,
+        lastObservedAt: now,
+        sampleCount: (regionalMap[cleanChain]?.sampleCount ?? 0) + 1,
+      );
+      updatedPricing[effectiveRegion] = regionalMap;
+
+      final updatedSku = sku.copyWith(
+        storePosAliases: updatedAliases,
+        pricingMatrix: updatedPricing,
+        lastObservedPrice: price > 0 ? price : sku.lastObservedPrice,
+        lastObservedAt: now,
+        lastObservedChain: cleanChain,
+      );
+
+      _cacheSku(updatedSku);
+    }
+  }
+
+  // --- Private Helpers ---
+
+  Future<ProductSku> _convertOffProductToSku(OpenFoodFactsProduct off) async {
+    final brand = off.brand?.trim() ?? 'Generic';
+    final displayName = off.displayName;
+    final normalizedName = displayName.toLowerCase().trim();
+    final slug = normalizedName
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+
+    final ingredientId =
+        await _pantryIngredientService.resolveBrandToIngredient(displayName) ??
+        await _pantryIngredientService.resolveIngredientId(off.name);
+
+    final grams = _parseGramsFromQuantity(off.quantity);
+
+    return ProductSku(
+      id: slug.isNotEmpty ? slug : 'sku_${off.barcode}',
+      productId: slug.isNotEmpty ? slug : 'sku_${off.barcode}',
+      barcode: off.barcode,
+      displayName: displayName,
+      name: normalizedName,
+      brand: brand,
+      ingredientId: ingredientId,
+      category: off.category ?? 'Other',
+      packageSize: off.quantity,
+      packageGrams: grams,
+      netWeightUnit: grams != null ? 'g' : null,
+      dataSource: 'openfoodfacts',
+      moderationStatus: 'accepted',
+    );
+  }
+
+  double? _parseGramsFromQuantity(String? quantity) {
+    if (quantity == null || quantity.isEmpty) return null;
+    final q = quantity.toLowerCase().trim();
+
+    final kgMatch = RegExp(r'([\d\.,]+)\s*kg').firstMatch(q);
+    if (kgMatch != null) {
+      final val = double.tryParse(kgMatch.group(1)!.replaceAll(',', '.'));
+      if (val != null) return val * 1000.0;
+    }
+
+    final gMatch = RegExp(r'([\d\.,]+)\s*g').firstMatch(q);
+    if (gMatch != null) {
+      return double.tryParse(gMatch.group(1)!.replaceAll(',', '.'));
+    }
+
+    final lMatch = RegExp(r'([\d\.,]+)\s*l').firstMatch(q);
+    if (lMatch != null) {
+      final val = double.tryParse(lMatch.group(1)!.replaceAll(',', '.'));
+      if (val != null) return val * 1000.0; // Approximation 1L = 1000g
+    }
+
+    final mlMatch = RegExp(r'([\d\.,]+)\s*ml').firstMatch(q);
+    if (mlMatch != null) {
+      return double.tryParse(mlMatch.group(1)!.replaceAll(',', '.'));
+    }
+
+    return null;
+  }
+
+  Future<void> _registerNewSkuContribution(
+    ProductSku sku,
+    String userId,
+  ) async {
+    try {
+      await _firestore.collection('product_mapping_contributions').add({
+        'productId': sku.productId,
+        'name': sku.name,
+        'ingredientId': sku.ingredientId,
+        'userId': userId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Contribution failure shouldn't crash the scanner flow
+    }
+  }
+
+  void _cacheSku(ProductSku sku) {
+    _skuIdCache[sku.id] = sku;
+    if (sku.barcode != null && sku.barcode!.isNotEmpty) {
+      _barcodeCache[sku.barcode!] = sku;
+    }
+
+    for (final entry in sku.storePosAliases.entries) {
+      final chain = entry.key;
+      _chainAliasCache.putIfAbsent(chain, () => {});
+      for (final alias in entry.value) {
+        _chainAliasCache[chain]![ProductSku.normalizePosText(alias)] = sku;
+      }
+    }
+  }
+
+  Future<void> _ensureCatalogLoaded() async {
+    if (_catalogPreloaded) return;
+    try {
+      final snapshot = await _firestore.collection('products').limit(100).get();
+
+      for (final doc in snapshot.docs) {
+        final sku = ProductSku.fromJson({'id': doc.id, ...doc.data()});
+        _cacheSku(sku);
+      }
+      _catalogPreloaded = true;
+    } catch (_) {
+      // Offline fallback
+    }
+  }
+
+  _CandidateMatch? _findBestCandidate(String cleanPosLine) {
+    final tokens = cleanPosLine
+        .split(' ')
+        .map((t) => t.trim())
+        .where((t) => t.length >= 2)
+        .toList();
+
+    _CandidateMatch? best;
+
+    for (final sku in _skuIdCache.values) {
+      final brandUpper = sku.brand.toUpperCase();
+      final nameUpper = sku.displayName.toUpperCase();
+
+      int score = 0;
+      for (final token in tokens) {
+        if (brandUpper.contains(token)) score += 3;
+        if (nameUpper.contains(token)) score += 2;
+      }
+
+      if (score >= 4) {
+        final confidence = (score / (tokens.length * 3)).clamp(0.5, 0.95);
+        if (best == null || confidence > best.confidence) {
+          best = _CandidateMatch(sku: sku, confidence: confidence);
+        }
+      }
+    }
+
+    return best;
+  }
+}
+
+class _CandidateMatch {
+  _CandidateMatch({required this.sku, required this.confidence});
+  final ProductSku sku;
+  final double confidence;
+}
+
+final skuIntelligenceServiceProvider = Provider<SkuIntelligenceService>((ref) {
+  final firestore = FirebaseFirestore.instance;
+  final offService = ref.watch(openFoodFactsServiceProvider);
+  final pantryIngredientService = ref.watch(pantryIngredientServiceProvider);
+
+  return SkuIntelligenceService(
+    firestore: firestore,
+    openFoodFactsService: offService,
+    pantryIngredientService: pantryIngredientService,
+  );
+});

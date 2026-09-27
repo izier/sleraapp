@@ -668,6 +668,7 @@ class _StandardRecipeMenu extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
               child: Icon(
@@ -682,6 +683,7 @@ class _StandardRecipeMenu extends ConsumerWidget {
             },
           ),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.secondary.withValues(
                 alpha: 0.1,
@@ -703,7 +705,6 @@ class _StandardRecipeMenu extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );

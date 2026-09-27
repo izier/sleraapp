@@ -150,7 +150,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Cleared history for ${selectedRooms.length} chats')),
+          SnackBar(content: Text(t.clearedHistoryForCount(selectedRooms.length))),
         );
         _exitSelectionMode();
       }
@@ -179,7 +179,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         } catch (e) {
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -199,7 +199,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         } catch (e) {
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -240,17 +240,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               actions: [
                 IconButton(
                   icon: const Icon(CupertinoIcons.pin),
-                  tooltip: 'Pin / Unpin',
+                  tooltip: t.pinUnpinAction,
                   onPressed: () => _batchPin(allRooms),
                 ),
                 IconButton(
                   icon: const Icon(CupertinoIcons.bell_slash),
-                  tooltip: 'Mute',
+                  tooltip: t.muteAction,
                   onPressed: () => _batchMute(allRooms),
                 ),
                 IconButton(
                   icon: const Icon(CupertinoIcons.checkmark_circle),
-                  tooltip: 'Mark read/unread',
+                  tooltip: t.markReadUnread,
                   onPressed: () => _batchToggleRead(allRooms, currentUserId),
                 ),
                 PopupMenuButton<String>(
@@ -281,7 +281,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.pin, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text('Pin / Unpin', style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.pinUnpinAction, style: TextStyle(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -291,7 +291,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.bell_slash, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text('Mute', style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.muteAction, style: TextStyle(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -301,7 +301,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.checkmark_circle, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text('Mark read / unread', style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.markReadUnread, style: TextStyle(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -678,7 +678,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Pinned',
+                            t.pinnedLabel,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -725,7 +725,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Muted',
+                            t.mutedLabel,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -776,7 +776,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                     ),
                   ),
                 ),
@@ -792,7 +792,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
-                  'Mark as unread',
+                  t.markAsUnreadAction,
                   style: TextStyle(color: theme.colorScheme.onSurface),
                 ),
                 onTap: () {
@@ -806,7 +806,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 color: theme.colorScheme.onSurface,
               ),
               title: Text(
-                'Select',
+                t.selectAction,
                 style: TextStyle(color: theme.colorScheme.onSurface),
               ),
               onTap: () {
@@ -835,9 +835,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   CupertinoIcons.square_arrow_right,
                   color: AppColors.error,
                 ),
-                title: const Text(
-                  'Leave group',
-                  style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                title: Text(
+                  t.leaveGroupAction,
+                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -850,9 +850,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     CupertinoIcons.trash,
                     color: AppColors.error,
                   ),
-                  title: const Text(
-                    'Delete group',
-                    style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                  title: Text(
+                    t.deleteGroupAction,
+                    style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -892,7 +892,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       await ref.read(chatControllerProvider).leaveGroup(roomId: room.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Left group')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.leftGroupSuccess)),
         );
       }
     }
@@ -910,7 +910,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       await ref.read(chatControllerProvider).deleteGroup(roomId: room.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Group deleted')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.groupDeletedSuccess)),
         );
       }
     }

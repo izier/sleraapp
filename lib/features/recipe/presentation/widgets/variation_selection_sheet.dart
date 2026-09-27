@@ -11,6 +11,7 @@ import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/services/variation_goal_catalog.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
 
 typedef VariationGenerationCallback =
     void Function(String goal, {String? goalKey});
@@ -372,7 +373,7 @@ class _VariationTile extends StatelessWidget {
       ),
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

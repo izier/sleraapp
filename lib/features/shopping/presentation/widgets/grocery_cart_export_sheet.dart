@@ -2,11 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../services/grocery/grocery_ecommerce_service.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../providers/grocery_ecommerce_provider.dart';
 
@@ -19,9 +21,11 @@ class GroceryCartExportSheet extends ConsumerWidget {
   final List<ShoppingListItem> items;
 
   static Future<void> show(BuildContext context, List<ShoppingListItem> items) {
+    final t = AppLocalizations.of(context);
     return AppBottomSheet.show(
       context: context,
-      title: 'Export Grocery Cart',
+      title: t?.exportGroceryCartTitle ?? 'Export Grocery Cart',
+      useNavbarPadding: true,
       child: GroceryCartExportSheet(items: items),
     );
   }
@@ -29,57 +33,58 @@ class GroceryCartExportSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final service = ref.read(groceryEcommerceServiceProvider);
 
     final platforms = [
       (
         platform: GroceryEcommercePlatform.sayurbox,
         title: 'Sayurbox',
-        subtitle: 'Fresh produce & organic groceries',
+        subtitle: t.storeSayurboxDesc,
         icon: CupertinoIcons.leaf_arrow_circlepath,
-        color: Colors.green,
+        color: AppColors.success,
       ),
       (
         platform: GroceryEcommercePlatform.astro,
         title: 'Astro',
-        subtitle: '15-minute instant delivery',
+        subtitle: t.storeAstroDesc,
         icon: CupertinoIcons.rocket_fill,
-        color: Colors.purple,
+        color: AppColors.aiMagic,
       ),
       (
         platform: GroceryEcommercePlatform.tokopedia,
         title: 'Tokopedia NOW!',
-        subtitle: 'Supermarket & official stores',
+        subtitle: t.storeTokopediaDesc,
         icon: CupertinoIcons.bag_fill,
-        color: Colors.green.shade700,
+        color: AppColors.nutriScoreA,
       ),
       (
         platform: GroceryEcommercePlatform.shopee,
         title: 'ShopeeSupermarket',
-        subtitle: 'Daily deals & grocery cashback',
+        subtitle: t.storeShopeeDesc,
         icon: CupertinoIcons.cart_fill,
-        color: Colors.orange.shade800,
+        color: AppColors.secondary,
       ),
       (
         platform: GroceryEcommercePlatform.amazonFresh,
         title: 'Amazon Fresh',
-        subtitle: 'Same-day grocery delivery (US)',
+        subtitle: t.storeAmazonFreshDesc,
         icon: CupertinoIcons.cart,
-        color: Colors.amber.shade900,
+        color: AppColors.secondaryDark,
       ),
       (
         platform: GroceryEcommercePlatform.instacart,
         title: 'Instacart',
-        subtitle: 'Local store grocery handoff',
+        subtitle: t.storeInstacartDesc,
         icon: CupertinoIcons.arrow_right_arrow_left_circle,
-        color: Colors.green.shade900,
+        color: AppColors.nutriScoreB,
       ),
       (
         platform: GroceryEcommercePlatform.whatsapp,
         title: 'Clipboard / WhatsApp Text',
-        subtitle: 'Formatted cart text for ordering',
+        subtitle: t.storeClipboardDesc,
         icon: CupertinoIcons.chat_bubble_text_fill,
-        color: Colors.teal,
+        color: AppColors.brandWhatsApp,
       ),
     ];
 
@@ -88,19 +93,13 @@ class GroceryCartExportSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Export ${items.length} Items to E-Commerce Cart',
-          style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Select your preferred grocery delivery store',
+          'Select your preferred grocery delivery store (${items.length} items)',
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

@@ -53,7 +53,7 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
     return Scaffold(
       backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         actions: [
@@ -173,13 +173,13 @@ class _UsernameSetupPageState extends ConsumerState<UsernameSetupPage> {
                                       ? const AppleLoadingIndicator(
                                           size: 18,
                                           strokeWidth: 2,
-                                          color: Colors.white,
+                                          color: AppColors.textOnPrimary,
                                         )
                                       : Text(
                                           t.continueAction,
                                           style: AppTypography.buttonLarge
                                               .copyWith(
-                                                color: Colors.white,
+                                                color: AppColors.textOnPrimary,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                         ),

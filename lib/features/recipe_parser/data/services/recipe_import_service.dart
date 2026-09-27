@@ -10,6 +10,7 @@ import '../../../recipe/data/services/recipe_cost_sidecar_service.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/data/models/recipe_model.dart';
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
+import '../../../../core/utils/logger.dart';
 
 import '../../../../services/analytics/kitchen_metrics_tracker.dart';
 
@@ -51,6 +52,9 @@ class RecipeImportService {
         .orderBy('createdAt', descending: true)
         .limit(1)
         .snapshots()
+        .handleError((error, stackTrace) {
+          Logger.warn('watchLatestJob snapshot error: $error');
+        })
         .map((snapshot) {
           if (snapshot.docs.isEmpty) return null;
           return _mapFromFirestore(snapshot.docs.first);

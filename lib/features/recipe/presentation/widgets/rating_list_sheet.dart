@@ -39,6 +39,7 @@ class RatingListSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final parentRecipeId = recipeId.contains('_var_')
         ? recipeId.split('_var_').first
@@ -82,10 +83,10 @@ class RatingListSheet extends ConsumerWidget {
             [];
 
         if (ratings.isEmpty) {
-          return const Center(
+          return Center(
             child: AppEmptyState(
               icon: CupertinoIcons.star,
-              title: 'No reviews yet',
+              title: t.noReviewsYet,
               message:
                   'Be the first to share your experience cooking this recipe!',
               compact: true,
@@ -144,7 +145,6 @@ class _RatingItem extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       child: Row(
@@ -344,7 +344,7 @@ class _RatingMenuButton extends ConsumerWidget {
 
     return PopupMenuButton<String>(
       icon: Icon(
-        CupertinoIcons.ellipsis,
+        CupertinoIcons.ellipsis_vertical,
         size: 14,
         color: theme.colorScheme.onSurfaceVariant,
       ),

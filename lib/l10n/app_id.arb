@@ -36,7 +36,6 @@
   "errorPasswordEmpty": "Masukkan kata sandimu.",
   "errorInvalidCredential": "Email atau kata sandi yang kamu masukkan salah.",
   "errorRequiresRecentLogin": "Operasi ini sensitif dan memerlukan autentikasi terbaru. Silakan masuk kembali untuk menghapus akun Anda.",
-
   "recipeTitle": "Judul Resep",
   "recipeTitleHint": "cth. Pasta Rahasia Nenek",
   "recipe": "Resep",
@@ -148,7 +147,7 @@
   "blockedUsersCount": "{count} diblokir",
   "reports": "Laporan",
   "reportsSubtitle": "Laporan yang kamu kirim disimpan untuk tinjauan moderasi.",
-  "privacyPolicy": "Kebijakan privasi",
+  "privacyPolicy": "Kebijakan Privasi",
   "privacyPolicySubtitle": "Tautan kebijakan publik belum tersambung; batas data saat ini tercantum di bawah.",
   "privacyRulesSummary": "Profil publik, data dapur pribadi, dan data rumah tanggamu memakai aturan akses terpisah.",
   "notificationSettingsSubtitle": "Buka kotak masuk notifikasi dan tindakan notifikasi.",
@@ -206,7 +205,6 @@
   "hourCountOther": "{count} jam",
   "dayCountOne": "1 hari",
   "dayCountOther": "{count} hari",
-
   "edit": "Edit",
   "searchForRecipe": "Cari resep",
   "errorEmptyTitle": "Kasih judul yang menarik untuk resepmu!",
@@ -216,10 +214,8 @@
   "errorInvalidDuration": "Berapa lama langkah ini?",
   "errorEmptyIngredients": "Resepmu butuh minimal satu bahan.",
   "errorEmptySteps": "Resepmu butuh minimal satu langkah.",
-
   "loading": "Memuat...",
   "errorSomethingWentWrong": "Terjadi kesalahan",
-
   "emailOrUsernameLogin": "Email atau username",
   "username": "Username",
   "claimUsernameTitle": "Pilih username Slera kamu",
@@ -245,7 +241,6 @@
   "loadingApp": "Memuat",
   "brandGoogle": "Google",
   "brandApple": "Apple",
-
   "noSearchResults": "Kreator tidak ditemukan.",
   "publicProfileNoRecipes": "Kreator ini belum punya resep.",
   "publicProfileNoRecipesDetail": "Ikuti mereka agar kamu tahu saat mereka posting resep pertamanya!",
@@ -256,7 +251,6 @@
   "searchIndexPreparing": "Indeks pencarian sedang disiapkan. Coba lagi sebentar lagi.",
   "searchPartialFailureTitle": "Sebagian hasil gagal dimuat",
   "searchPartialFailureMessage": "Hasil yang sudah tampil tetap bisa dibuka. Coba lagi untuk lanjut memuat.",
-
   "addMissingToShoppingTooltip": "Tambah bahan yang kurang ke daftar belanja",
   "shoppingRecipeAlreadyCovered": "Mantap, stok dapur dan daftar belanjamu sudah cukup untuk resep ini.",
   "shoppingRecipeIngredientsAdded": "{count} bahan yang kurang ditambahkan ke daftar belanjamu.",
@@ -365,7 +359,6 @@
   "voiceItemExample": "Contoh: {example}",
   "voiceItemAddCount": "Tambah {count}",
   "confirm": "Konfirmasi",
-
   "portionSize": "Ukuran porsi",
   "notes": "Catatan",
   "recipeNotes": "Catatan resep",
@@ -378,7 +371,7 @@
   "pantryOnly": "Hanya Stok Dapur",
   "zeroSpend": "Tanpa Belanja",
   "pantryOnlyDescription": "Lihat resep yang bisa dimasak dengan stok yang ada",
-  "filterReadyToCook": "Siap Masak",
+  "filterReadyToCook": "Siap Dimasak",
   "filterMissingOneOrTwo": "Kurang 1-2 bahan",
   "readyToCook": "Siap dimasak",
   "recipeTrustCreator": "Resep kreator",
@@ -405,7 +398,7 @@
   "likes": "Suka",
   "comments": "Komentar",
   "share": "Bagikan",
-  "saveToCollection": "Simpan ke koleksi",
+  "saveToCollection": "Simpan ke daftar",
   "addToPlan": "Tambah ke rencana",
   "planToCook": "Rencana masak",
   "cookingPlans": "Rencana Masak",
@@ -469,7 +462,7 @@
   "markedAsCookAsap": "Ditandai sebagai Masak Segera",
   "removedFromPlan": "Dihapus dari rencana",
   "removedFromSaved": "Dihapus dari simpanan",
-  "savedToCollection": "Disimpan ke koleksi",
+  "savedToCollection": "Disimpan ke daftar",
   "finishCooking": "Selesai masak",
   "cookingFinished": "Masak selesai! Resep dipindah ke riwayat.",
   "leftoversSaveTitle": "Simpan sisa makanan?",
@@ -504,7 +497,6 @@
   "makeHalal": "Jadikan halal",
   "alternativeIngredient": "Bahan alternatif",
   "servingsScaled": "Disesuaikan untuk {count} porsi",
-
   "personalizationLoadError": "Profil dapur kamu tidak bisa dimuat.",
   "personalizationTitleSettings": "Personalisasi",
   "personalizationTitleOnboarding": "Sesuaikan SLERA untukmu",
@@ -742,7 +734,6 @@
   "followerCountOne": "1 pengikut",
   "followerCountOther": "{count} pengikut",
   "tagsAndCategories": "Tag & Kategori",
-
   "personalizationWarningTitle": "Peringatan Personalisasi",
   "containsAllergen": "Resep ini mungkin mengandung bahan yang kamu alergi: {allergens}",
   "containsProhibition": "Resep ini mungkin mengandung bahan yang kamu hindari: {prohibitions}",
@@ -1084,7 +1075,7 @@
   "receiptStageAdding": "Menambahkan item dari struk...",
   "receiptItemsAdded": "{count} item belanja ditambahkan dari struk.",
   "quickPlan": "Rencana Cepat",
-  "scheduleMeal": "Jadwalkan...",
+  "scheduleMeal": "Jadwalkan Makan",
   "mealTime": "Waktu Makan",
   "planLeftovers": "Rencana Sisa Makanan",
   "leftoverServingsLabel": "Porsi Sisa",
@@ -1137,6 +1128,14 @@
   "priceContributionSubmit": "Kirim untuk Ditinjau",
   "priceContributionThanksPending": "Terima kasih. Poin kontribusi sedang menunggu validasi.",
   "priceContributionError": "Kontribusi harga gagal: {error}",
+  "storeWritingFormatDetected": "Format Penulisan Toko Terdeteksi",
+  "confirmStoreFormat": "Konfirmasi Format Toko",
+  "confirmStoreFormatSubtitle": "Menyimpan format struk ini membantu Slera mengenali produk ini secara otomatis untuk semua pengguna.",
+  "storeChainLabel": "Jaringan Toko",
+  "suggestedSkuMatch": "Rekomendasi Produk",
+  "confirmAndSavePrice": "Konfirmasi & Simpan Harga",
+  "storeFormatSavedSuccess": "Format penulisan toko dan data harga berhasil disimpan ke kecerdasan Slera!",
+  "newStoreFormatBadge": "Format Baru",
   "totalEstimatedCost": "Total Perkiraan Biaya:",
   "recipeCostAiEstimated": "Perkiraan AI untuk wilayahmu",
   "recipeCostBasedOnHistory": "Berdasarkan riwayatmu ({count} bahan)",
@@ -1184,9 +1183,9 @@
   "reportSubmit": "Kirim Laporan",
   "reportThankYou": "Terima kasih telah melaporkan. Kami akan segera meninjaunya.",
   "blockUser": "Blokir Pengguna",
-  "userBlocked": "Pengguna diblokir.",
+  "userBlocked": "Pengguna diblokir",
   "unblockUser": "Buka Blokir Pengguna",
-  "userUnblocked": "Blokir dibuka.",
+  "userUnblocked": "Pengguna dibuka blokirnya",
   "reportRecipe": "Laporkan Resep",
   "reportUser": "Laporkan Pengguna",
   "deleteComment": "Hapus Komentar",
@@ -1238,13 +1237,13 @@
   "you": "Anda",
   "chatMessageNotFound": "Pesan tidak ditemukan",
   "landingStepCaptureTitle": "1. Tangkap & Impor",
-  "landingStepCaptureDesc": "Tempel tautan resep atau teks apa pun. AI mengurai bahan, langkah, dan perkiraan biaya secara instan.",
+  "landingStepCaptureDesc": "Tempel tautan resep atau teks apa pun. AI mengurai bahan, langkah, serta biaya belanja secara instan.",
   "landingStepPantryTitle": "2. Pantau Dapur",
-  "landingStepPantryDesc": "Pantau persediaan bahan di rumah. Kurangi limbah dapur dan masak dengan bahan yang tersedia.",
+  "landingStepPantryDesc": "Pantau persediaan bahan di rumah Anda. Kurangi limbah dapur dan masak dengan bahan yang tersedia.",
   "landingStepShoppingTitle": "3. Daftar Belanja Otomatis",
   "landingStepShoppingDesc": "Susun daftar belanja pintar secara otomatis berdasarkan kekurangan antara resep dan dapur Anda.",
   "landingStepCookingTitle": "4. Memasak Bebas Genggam",
-  "landingStepCookingDesc": "Ikuti panduan langkah demi langkah dengan perintah suara. Ubah langkah dan timer tanpa menyentuh layar.",
+  "landingStepCookingDesc": "Ikuti panduan langkah demi langkah praktis dengan perintah suara tanpa menyentuh layar gawai Anda.",
   "landingTryImportBtn": "Impor dengan AI",
   "landingMockUrlPlaceholder": "https://recipe-blog.com/resep-ramen",
   "landingParsedResultTitle": "Ramen Bawang Pedas",
@@ -1287,7 +1286,6 @@
   "landingCookStep3": "Langkah 3: Rebus kuah ramen dengan slera dan bawang putih.",
   "landingCookStep4": "Langkah 4: Sajikan ramen dengan topping telur dan daun bawang.",
   "kitchenGlance": "Kilasan Dapur",
-  "inStock": "Tersedia",
   "toBuy": "Harus Dibeli",
   "yourCookingPlan": "Rencana Memasak Anda",
   "foodReels": "Slera Bites",
@@ -1300,7 +1298,6 @@
   "noIngredientsInPantry": "Pantry Anda kosong.",
   "unscheduledShelf": "Segera Dimasak / Tanpa Tanggal",
   "todaySchedule": "Jadwal Hari Ini",
-  "scheduleMeal": "Jadwalkan Makan",
   "shoppingAddSheetTitle": "Tambah ke daftar belanja",
   "shoppingItemAdded": "Ditambahkan ke daftar belanja",
   "posts": "Postingan",
@@ -1308,7 +1305,7 @@
   "uploadBite": "Unggah Bite",
   "searchBites": "Cari Bites...",
   "searchSavedBites": "Cari bites tersimpan...",
-  "searchCollections": "Cari koleksi...",
+  "searchCollections": "Cari daftar...",
   "noBitesFound": "Bites Tidak Ditemukan",
   "noBitesFoundQuery": "Tidak ada video bites yang cocok dengan \"{query}\".",
   "@noBitesFoundQuery": {
@@ -1332,9 +1329,8 @@
   },
   "noSavedBites": "Belum Ada Bites Tersimpan",
   "noSavedBitesDesc": "Video bites yang Anda simpan saat menonton akan muncul di sini.",
-  "newCollection": "Koleksi Baru",
+  "newCollection": "Daftar Baru",
   "curateRecipesBites": "Kurasi resep & bites",
-  "privacyPolicy": "Kebijakan Privasi",
   "termsOfService": "Ketentuan Layanan",
   "logOut": "Keluar",
   "logOutConfirmation": "Apakah Anda yakin ingin keluar dari Slera?",
@@ -1355,7 +1351,6 @@
   "contrast": "Kontras",
   "saturation": "Saturasi",
   "warmth": "Suhu Warna",
-  "undo": "Urungkan",
   "redo": "Ulangi",
   "reset": "Atur Ulang",
   "viewOnce": "Sekali Lihat",
@@ -1394,7 +1389,7 @@
   },
   "create": "Buat",
   "saved": "Tersimpan",
-  "collections": "Koleksi",
+  "collections": "Daftar",
   "editPhoto": "Edit / Anotasi Foto",
   "nutrition": "Nutrisi",
   "nutritionFacts": "Informasi Nilai Gizi",
@@ -1440,6 +1435,904 @@
   "scanBarcodePrompt": "Pindai barcode makanan untuk melihat nutrisi dan alergen",
   "brand": "Merek",
   "ingredientsList": "Bahan-bahan",
-  "ecoScore": "Eco-Score"
+  "ecoScore": "Eco-Score",
+  "reposts": "Posting Ulang",
+  "repost": "Posting Ulang",
+  "reposted": "Diposting Ulang",
+  "removeRepost": "Hapus Posting Ulang",
+  "repostedBy": "Diposting ulang oleh {name}",
+  "@repostedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "repostRecipeSuccess": "Resep diposting ulang ke profil Anda",
+  "repostBiteSuccess": "Bite diposting ulang ke profil Anda",
+  "repostRemoved": "Posting ulang dihapus",
+  "noRepostsTitle": "Belum Ada Postingan Ulang",
+  "noRepostsSelfSubtitle": "Resep dan bite yang Anda posting ulang akan muncul di sini.",
+  "noRepostsOtherSubtitle": "{name} belum memposting ulang apa pun.",
+  "@noRepostsOtherSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "searchRecipes": "Cari resep...",
+  "searchReposts": "Cari postingan ulang...",
+  "searchSaved": "Cari item tersimpan...",
+  "tabMedia": "Media",
+  "tabDocs": "Dokumen",
+  "tabLinks": "Tautan",
+  "tabAudio": "Audio",
+  "tabMisc": "Lainnya",
+  "chatTabDocs": "Dokumen ({count})",
+  "@chatTabDocs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTabMisc": "Lainnya ({count})",
+  "@chatTabMisc": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatNoSharedDocs": "Belum ada dokumen yang dibagikan",
+  "chatNoSharedMisc": "Belum ada aktivitas yang dibagikan",
+  "publicCollections": "Daftar Publik",
+  "noPublicCollectionsFound": "Tidak ada koleksi publik yang ditemukan",
+  "all": "Semua",
+  "filterRecipes": "Filter Resep",
+  "filterDifficulty": "Tingkat Kesulitan",
+  "filterAll": "Semua",
+  "filterEasy": "Mudah",
+  "filterMedium": "Sedang",
+  "filterHard": "Sulit",
+  "filterMaxCookingTime": "Waktu Masak Maksimal",
+  "filterAnyTime": "Kapan Saja",
+  "filterUnder15m": "< 15 mnt",
+  "filterUnder30m": "< 30 mnt",
+  "filterUnder60m": "< 60 mnt",
+  "filterPantryMatch": "Kecocokan Bahan Dapur",
+  "filterAllRecipes": "Semua Resep",
+  "filterMax2Missing": "Maks. 2 Bahan Kurang",
+  "filterHideAllergens": "Sembunyikan resep mengandung alergen saya",
+  "filterReset": "Atur Ulang",
+  "filterApply": "Terapkan Filter",
+  "activityStatsTitle": "Statistik Aktivitas",
+  "activityStatsMonthSummary": "Ringkasan Bulanan",
+  "activityStatsSpendingBreakdown": "Rincian Pengeluaran",
+  "activityStatsCookingHistory": "Riwayat Masak",
+  "activityStatsShoppingHistory": "Riwayat Belanja",
+  "activityStatsNoData": "Belum ada data aktivitas tercatat untuk bulan ini.",
+  "pantryPulseTitle": "Cek Dapur Singkat",
+  "pantryPulsePrompt": "Masih ada {item} di dapur?",
+  "@pantryPulsePrompt": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryPulseStillHave": "Masih Ada",
+  "pantryPulseLow": "Tinggal Sedikit",
+  "pantryPulseDepleted": "Sudah Habis",
+  "pantryPulseLater": "Nanti",
+  "pantryPulseConfirmedToast": "Stok dapur berhasil diperbarui!",
+  "pantryLeftoversShelfTitle": "Siap Santap (Sisa Masakan)",
+  "pantryLeftoversExpiresIn": "Habiskan dlm {hours} jam",
+  "@pantryLeftoversExpiresIn": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryLeftoversExpiresSoon": "Habiskan hari ini!",
+  "pantryLeftoversEatOne": "Santap 1 Porsi",
+  "pantryLeftoversEatAll": "Habiskan Semua",
+  "pantryLeftoversDiscard": "Buang",
+  "pantryLeftoversRescuedToast": "Bagus! Kamu menikmati {servings} porsi masakan dan mencegah limbah makanan.",
+  "@pantryLeftoversRescuedToast": {
+    "placeholders": {
+      "servings": {
+        "type": "String"
+      }
+    }
+  },
+  "cogsSimulatorTab": "Margin & Laba",
+  "cogsIngredientsTab": "Detail Biaya",
+  "cogsSimulatorTitle": "Simulasi HPP & Margin Laba",
+  "sellingPricePerServing": "Harga Jual / Porsi",
+  "foodCostPercentage": "Food Cost",
+  "grossMargin": "Margin Kotor",
+  "grossProfitPerServing": "Laba / Porsi",
+  "batchGrossProfit": "Total Laba Batch",
+  "healthyFoodCost": "Margin Sehat (< 30%)",
+  "standardFoodCost": "Standar (30-35%)",
+  "thinFoodCost": "Margin Tipis (> 35%)",
+  "recommendedMenuPrice": "Saran Harga Jual (Target 30%)",
+  "costDriversTitle": "Bahan Penyumbang Biaya Terbesar (80/20)",
+  "marketRadarTitle": "Radar Pasar Slera",
+  "marketRadarSubtitle": "Indeks harga komoditas & inflasi pangan regional",
+  "trendRising": "Naik",
+  "trendFalling": "Turun",
+  "trendStable": "Stabil",
+  "scalingPresetFamily": "Keluarga (4)",
+  "scalingPresetGathering": "Acara (10)",
+  "scalingPresetEvent": "Arisan (25)",
+  "scalingPresetCatering": "Katering (50)",
+  "scalingPresetBulk": "Komersial (100)",
+  "marketRadarCoverage": "{covered} dari {total} bahan pokok terpantau",
+  "@marketRadarCoverage": {
+    "placeholders": {
+      "covered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "marketRadarTradVsSupermarket": "Pasar tradisional ~{percent}% lebih hemat dibanding supermarket di wilayahmu.",
+  "@marketRadarTradVsSupermarket": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "exportQuotationTitle": "Ringkasan Penawaran Katering",
+  "exportQuotationButton": "Bagikan Penawaran",
+  "costOptimizationTitle": "Optimasi Biaya",
+  "costOptimizationSubtitle": "Turunkan HPP dengan substitusi bahan cerdas",
+  "copyQuotationText": "Salin Ringkasan",
+  "quotationCopiedToast": "Ringkasan penawaran tersalin ke papan klip!",
+  "readyToCookTitle": "Siap Masak Hari Ini",
+  "readyToCookSubtitle": "Masak langsung dari bahan yang ada di dapurmu",
+  "perfectPantryMatch": "100% Siap Masak",
+  "missingItemsCount": "Kurang {count}",
+  "@missingItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zeroWasteRescueBadge": "Selamatkan {ingredient}",
+  "@zeroWasteRescueBadge": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "addMissingToShopping": "+ Tambah Belanja",
+  "cookNowAction": "Mulai Masak",
+  "emptyReadyToCook": "Tambahkan bahan ke dapur untuk melihat resep yang bisa dimasak",
+  "readyToCookShelfBadge": "{count} Resep",
+  "@readyToCookShelfBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryEconomyTitle": "Ekonomi Pangan Dapur",
+  "pantryAssetValuation": "Estimasi Nilai Stok",
+  "pantryAssetItemsCount": "{count} bahan",
+  "@pantryAssetItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "foodWasteRescuedValue": "Uang Terselamatkan",
+  "rescuedMealsCount": "{count} porsi terselamatkan",
+  "@rescuedMealsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staplesHealthTitle": "Bahan Pokok Vital",
+  "stapleRice": "Beras",
+  "stapleEggs": "Telur",
+  "stapleCookingBase": "Minyak & Bawang",
+  "stapleStatusSecure": "Aman",
+  "stapleStatusLow": "Menipis",
+  "stapleStatusEmpty": "Habis",
+  "stapleAddToShopping": "+ Belanja",
+  "stapleAddedToast": "{name} ditambahkan ke daftar belanja",
+  "@stapleAddedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInboxTitle": "Struk Masuk",
+  "receiptInboxBannerText": "Struk baru dari {channel}: {storeName} ({count} bahan)",
+  "@receiptInboxBannerText": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      },
+      "storeName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptInboxReviewAction": "Review & Simpan",
+  "receiptInboxDismiss": "Abaikan",
+  "receiptForwarderTitle": "Forwarder WhatsApp & Telegram",
+  "receiptForwarderSubtitle": "Teruskan struk belanja langsung tanpa membuka aplikasi",
+  "receiptForwarderLinkCode": "Kode Tautan: {code}",
+  "@receiptForwarderLinkCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptForwarderCopyCode": "Salin Kode",
+  "receiptForwarderOpenWhatsApp": "Buka WhatsApp",
+  "receiptForwarderOpenTelegram": "Buka Telegram",
+  "receiptForwarderCodeCopied": "Kode tautan disalin ke papan klip",
+  "receiptForwarderInstructions": "Kirim foto atau file PDF struk belanja ke bot. Kirim 'PAIR <kode>' terlebih dahulu untuk menghubungkan dapur.",
+  "cookingDepletionStatus": "Sisa Bahan di Dapur",
+  "depletionStatusPlenty": "Masih Ada",
+  "depletionStatusLow": "Tinggal Dikit",
+  "depletionStatusEmpty": "Habis",
+  "depletionCalibratedToast": "{name} diperbarui: {status}",
+  "@depletionCalibratedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "pulseProgressIndicator": "{current} dari {total} bahan perlu dicek",
+  "@pulseProgressIndicator": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sleraPremiumTitle": "Slera Premium",
+  "sleraPlusTitle": "Slera Plus",
+  "sleraPlusSubtitle": "Untuk Memasak Rumahan",
+  "sleraProTitle": "Slera Pro",
+  "sleraProSubtitle": "Keluarga & Multi-Dapur",
+  "billedYearly": "Ditagih {price}/thn",
+  "@billedYearly": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "billedMonthly": "Ditagih bulanan",
+  "planHighlightPlusCredits": "180 Kuota Kredit AI / bln",
+  "planHighlightPlusAccounts": "2 Akun Anggota Keluarga",
+  "planHighlightAdFree": "100% Bebas Iklan",
+  "planHighlightRecipeAdapt": "Adaptasi Resep & OCR Struk",
+  "planHighlightProCredits": "600 Kuota Kredit AI / bln",
+  "planHighlightProAccounts": "6 Akun Anggota & 2 Dapur",
+  "planHighlightPrioritySupport": "Dukungan Prioritas & Riwayat Lengkap",
+  "storeBillingNotAvailable": "Pembayaran toko aplikasi tidak tersedia di perangkat ini.",
+  "restoringPurchasesWait": "Memulihkan pembelian... Harap tunggu.",
+  "restorePurchasesAction": "Pulihkan Pembelian",
+  "recordVideo": "Rekam Video",
+  "takePhoto": "Ambil Foto",
+  "removePhoto": "Hapus Foto",
+  "clearAction": "Bersihkan",
+  "barcodeSimulationEmulatorHint": "Anda tetap bisa menyimulasikan pemindaian barcode dengan mengetikkan nomor barcode di bawah (cocok untuk emulator):",
+  "barcodeNumberFieldLabel": "Nomor Barcode (cth. 3017620422003)",
+  "desktopWebBarcodeSimulation": "Simulasi Desktop / Web",
+  "cameraSupportedPhysicalDevicesOnly": "Pemindaian kamera hanya didukung pada perangkat fisik Android & iOS. Masukkan barcode secara manual untuk simulasi:",
+  "earnedBonusCredits": "Mendapatkan +{amount} Bonus Kredit AI!",
+  "@earnedBonusCredits": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "watchAdForBonusCredits": "Tonton Iklan untuk +5 Bonus Kredit",
+  "timerFinishedTitle": "Timer Selesai!",
+  "timerFinishedBody": "{recipeTitle}: Langkah masakan telah siap.",
+  "@timerFinishedBody": {
+    "placeholders": {
+      "recipeTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryAlertTitle": "Peringatan Dapur",
+  "pantryAlertExpiringSoonBody": "Ada {count} bahan yang segera kedaluwarsa!",
+  "@pantryAlertExpiringSoonBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportGroceryCartTitle": "Ekspor Keranjang Belanja",
+  "storeSayurboxDesc": "Sayur segar & bahan organik",
+  "storeAstroDesc": "Pengantaran kilat 15 menit",
+  "storeTokopediaDesc": "Supermarket & toko resmi",
+  "storeShopeeDesc": "Promo harian & cashback belanja",
+  "storeAmazonFreshDesc": "Pengantaran belanja di hari yang sama (AS)",
+  "storeInstacartDesc": "Pengantaran toko lokal",
+  "storeClipboardDesc": "Format teks keranjang untuk pesanan",
+  "sendToChatAction": "Kirim ke Chat",
+  "shareListToChat": "Bagikan Daftar ke Chat",
+  "householdShoppingListTitle": "Daftar Belanja Dapur",
+  "cookWithAiChefTooltip": "Masak bersama Chef AI",
+  "autoReplenishStaplesTooltip": "Pengisian Otomatis Bahan Pokok",
+  "autoReplenishingStaplesTitle": "Pengisian Otomatis Bahan Pokok",
+  "pantryChefCreatorTitle": "Chef Slera — Pembuat Resep dari Dapur",
+  "pantryFilterStrict": "Ketat (Bahan Dapur Saja)",
+  "pantryFilterFlexible": "Fleksibel (+Bahan Tambahan)",
+  "pantryChefCrafting": "Chef Slera sedang meracik resep...",
+  "cookAction": "Masak",
+  "prevMonthTooltip": "Bulan sebelumnya",
+  "nextMonthTooltip": "Bulan berikutnya",
+  "sendToSleraChat": "Kirim ke Slera Chat",
+  "plannedForDate": "Direncanakan untuk {date}",
+  "@plannedForDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAction": "Hari Ini",
+  "totalMonthlyOutlay": "Total Pengeluaran Bulanan",
+  "shoppingPercentageLabel": "Belanja ({pct}%)",
+  "@shoppingPercentageLabel": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "cookingPercentageLabel": "Masak ({pct}%)",
+  "@cookingPercentageLabel": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionNameLabel": "Nama Daftar",
+  "collectionDescriptionLabel": "Deskripsi",
+  "collectionSaveLabel": "Simpan Perubahan",
+  "collectionNotFoundTitle": "Daftar Tidak Ditemukan",
+  "collaboratorsTitle": "Kolaborator",
+  "deleteCollectionPrompt": "Hapus Daftar?",
+  "editDetailsAction": "Ubah Rincian",
+  "manageCollaboratorsAction": "Kelola Kolaborator",
+  "noItemsInFilter": "Tidak ada item pada filter ini",
+  "collectionNameHint": "cth. Masak Hari Minggu, Camilan Cepat",
+  "collectionDescriptionHint": "Untuk apa daftar ini dibuat?",
+  "collaborativeCollectionTitle": "Daftar Kolaboratif",
+  "shareWithHouseholdTitle": "Bagikan dengan Dapur Keluarga",
+  "errorCreatingCollection": "Gagal membuat daftar: {error}",
+  "@errorCreatingCollection": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "createdCollectionAndSaved": "Daftar berhasil dibuat dan item disimpan!",
+  "newCollectionAction": "Daftar Baru",
+  "tasteRescueTooltip": "Pertolongan Rasa",
+  "openCookingModeTooltip": "Buka Mode Masak",
+  "prevStepAction": "Sebelumnya",
+  "fullViewAction": "Layar Penuh",
+  "voiceStepNav": "Navigasi Langkah",
+  "voiceIngredientsView": "Tampilan Bahan",
+  "voiceKitchenTimers": "Timer Dapur",
+  "tasteRescueSheetTitle": "Pertolongan Rasa & Solusi Dapur",
+  "saveToCollectionEllipsis": "Simpan ke Daftar...",
+  "scheduleMealPrepEllipsis": "Jadwalkan Masak...",
+  "claimAsCreator": "Klaim sebagai Pembuat",
+  "claimRecipeAuthorship": "Klaim Hak Cipta Resep",
+  "verifiedSocialHandle": "Username Media Sosial Terverifikasi",
+  "verifyAndClaimRecipe": "Verifikasi & Klaim Resep",
+  "swapIngredientTitle": "Ganti {ingredient}",
+  "@swapIngredientTitle": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "noReviewsYet": "Belum ada ulasan",
+  "costPerServing": "HPP / Porsi",
+  "totalCostEstimate": "Total HPP: {amount}",
+  "@totalCostEstimate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "grossMarginPercent": "Margin: {margin}%",
+  "@grossMarginPercent": {
+    "placeholders": {
+      "margin": {
+        "type": "String"
+      }
+    }
+  },
+  "yieldServingsCount": "Hasil {servings} Porsi",
+  "@yieldServingsCount": {
+    "placeholders": {
+      "servings": {
+        "type": "int"
+      }
+    }
+  },
+  "addVideoToBite": "Tambah Video ke Bite",
+  "createBiteTitle": "Buat Bite",
+  "biteTitleHint": "cth. Nasi Goreng Bawang Putih Renyah 5 Menit",
+  "publishingBite": "Menerbitkan Bite...",
+  "publishBite": "Terbitkan Bite",
+  "changeVideo": "Ganti Video",
+  "removeAction": "Hapus",
+  "changeAction": "Ganti",
+  "shareBiteTooltip": "Bagikan Bite",
+  "biteSubmittedForReview": "Bite berhasil dikirim untuk ditinjau! Akan tampil setelah disetujui.",
+  "enterCaptionHint": "Tulis caption...",
+  "categoryLabel": "Kategori",
+  "linkToRecipeOptional": "Tautkan ke Resep (Opsional)",
+  "noneOption": "Tidak ada",
+  "uploadingEllipsis": "Mengunggah...",
+  "selectRecipeTitle": "Pilih Resep",
+  "errorLoadingRecipes": "Gagal memuat resep: {error}",
+  "@errorLoadingRecipes": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filtersTooltip": "Filter",
+  "noSleraBitesFound": "Slera Bites Tidak Ditemukan",
+  "couldNotLoadBites": "Tidak dapat memuat Slera Bites",
+  "loadingProfile": "Memuat profil...",
+  "errorLoadingUser": "Gagal memuat pengguna",
+  "errorTitle": "Terjadi Kesalahan",
+  "instagramLabel": "Instagram",
+  "tiktokLabel": "TikTok",
+  "youtubeLabel": "YouTube",
+  "profilePhotoTooltip": "Foto Profil",
+  "shareInviteLink": "Bagikan Tautan Undangan",
+  "copyInviteCode": "Salin Kode Undangan",
+  "privacyPolicyTitle": "Kebijakan Privasi Slera",
+  "privacyAudienceEveryone": "Semua Orang",
+  "privacyAudienceFollowers": "Orang yang Anda ikuti",
+  "failedToClearCache": "Gagal membersihkan {label}: {error}",
+  "@failedToClearCache": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "clearAllCachesConfirm": "Bersihkan Semua Cache?",
+  "storageAndDataTitle": "Penyimpanan & Data",
+  "refreshAction": "Segarkan",
+  "failedToCalcStorage": "Gagal menghitung penggunaan penyimpanan: {error}",
+  "@failedToCalcStorage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "retryAction": "Coba Lagi",
+  "cachedImagesAndRecipes": "Cache Gambar & Resep",
+  "cachedImagesDesc": "Foto resep, avatar, gambar bahan",
+  "audioAndVideoClips": "Klip Audio & Video",
+  "audioAndVideoDesc": "Pesan suara, audio langkah resep, video bites",
+  "chatMediaAndPreviews": "Media Chat & Pratinjau",
+  "chatMediaDesc": "Foto chat yang diedit, rekaman pesan suara",
+  "tempFilesAndCache": "File Sementara & Cache",
+  "tempFilesDesc": "File kerja sementara, rekaman cache offline",
+  "youHaveBlockedUser": "Anda telah memblokir pengguna ini.",
+  "messagesRestricted": "Pesan Dibatasi",
+  "shareProfile": "Bagikan Profil",
+  "profileLinkCopied": "Tautan profil disalin ke papan klip",
+  "notificationsUnmuted": "Notifikasi dinyalakan",
+  "notificationsMuted": "Notifikasi dibisukan",
+  "failedToDeleteChat": "Gagal menghapus chat",
+  "failedToStartCall": "Gagal memulai panggilan: {error}",
+  "@failedToStartCall": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToStartGroupCall": "Gagal memulai panggilan grup: {error}",
+  "@failedToStartGroupCall": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noSharedDocuments": "Belum ada dokumen yang dibagikan",
+  "noInteractiveItems": "Belum ada item interaktif",
+  "goToMessage": "Buka pesan",
+  "clearedHistoryForCount": "Riwayat {count} chat dibersihkan",
+  "@clearedHistoryForCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinUnpinAction": "Sematkan / Lepas Sematan",
+  "muteAction": "Bisukan",
+  "markReadUnread": "Tandai dibaca / belum dibaca",
+  "pinnedLabel": "Disematkan",
+  "mutedLabel": "Dibisukan",
+  "markAsUnreadAction": "Tandai belum dibaca",
+  "selectAction": "Pilih",
+  "leaveGroupAction": "Keluar grup",
+  "deleteGroupAction": "Hapus grup",
+  "leftGroupSuccess": "Telah keluar dari grup",
+  "groupDeletedSuccess": "Grup telah dihapus",
+  "imageAttachedFromClipboard": "Gambar dilampirkan dari papan klip",
+  "failedToEditMessage": "Gagal mengedit pesan: {error}",
+  "@failedToEditMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUploadMedia": "Gagal mengunggah media: {error}",
+  "@failedToUploadMedia": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToForwardMessage": "Gagal meneruskan pesan: {error}",
+  "@failedToForwardMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "activeGroupCall": "Panggilan Grup Sedang Berlangsung",
+  "callInProgressTapToJoin": "Panggilan berlangsung · Ketuk untuk bergabung",
+  "joinCallAction": "Gabung",
+  "restrictedMessagesFollowersOnly": "Anda tidak dapat mengirim pesan kepada pengguna ini karena mereka hanya menerima pesan dari akun yang mereka ikuti.",
+  "failedToSendVoiceNote": "Gagal mengirim pesan suara",
+  "failedToLoadImageForEditing": "Gagal memuat gambar untuk diedit: {error}",
+  "@failedToLoadImageForEditing": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "savingToGalleryWait": "Menyimpan ke galeri...",
+  "storagePermissionDenied": "Izin akses penyimpanan ditolak",
+  "savedToPhotos": "Tersimpan di Galeri Foto",
+  "failedToSaveMedia": "Gagal menyimpan: {error}",
+  "@failedToSaveMedia": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "imageCopied": "Gambar disalin",
+  "imageLinkCopied": "Tautan gambar disalin",
+  "messageCopied": "Pesan disalin",
+  "editingMessage": "Mengedit Pesan",
+  "chatOptions": "Opsi chat",
+  "forwardAction": "Teruskan",
+  "shareAction": "Bagikan",
+  "failedToUpdateGroupImage": "Gagal memperbarui foto grup: {error}",
+  "@failedToUpdateGroupImage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToRemoveGroupImage": "Gagal menghapus foto grup: {error}",
+  "@failedToRemoveGroupImage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "editGroupName": "Ubah Nama Grup",
+  "groupNameLabel": "Nama Grup",
+  "editGroupDescription": "Ubah Deskripsi Grup",
+  "addGroupDescriptionHint": "Tambah topik atau deskripsi grup...",
+  "removeMemberAction": "Keluarkan Anggota",
+  "groupInfoTitle": "Info Grup",
+  "filterParticipantsHint": "Cari anggota...",
+  "addGroupMembersTitle": "Tambah Anggota",
+  "addedMembersCount": "Berhasil menambahkan {count} anggota ke grup",
+  "@addedMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToAddMembers": "Gagal menambahkan anggota: {error}",
+  "@failedToAddMembers": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchFriendsToAdd": "Cari teman untuk ditambahkan...",
+  "createGroupTitle": "Buat Grup",
+  "groupPhotoLabel": "Foto Grup",
+  "groupDescriptionOptional": "Topik atau deskripsi grup (opsional)",
+  "searchFriendsHint": "Cari teman berdasarkan nama atau @username...",
+  "viewProfileAction": "Lihat Profil",
+  "messageUserAction": "Kirim pesan ke {username}",
+  "@messageUserAction": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFromGroupAction": "Keluarkan dari Grup",
+  "addMembersButton": "Tambah",
+  "addAnnotationText": "Tambah Teks",
+  "enterAnnotationHint": "Masukkan teks anotasi...",
+  "applyAction": "Terapkan",
+  "chooseAppToOpen": "Pilih Aplikasi untuk Membuka...",
+  "choosePhotosVideos": "Pilih Foto / Video",
+  "openAppSettings": "Buka Pengaturan Aplikasi",
+  "disappearingMediaTitle": "Media Sekali Lihat",
+  "disappearingOff": "Mati (Simpan Permanen)",
+  "disappearingOffDesc": "Penerima dapat melihat dan memutar ulang kapan saja",
+  "disappearsImmediately": "Hilang segera setelah dibuka",
+  "disappearsAfterSeconds": "Hilang {seconds} detik setelah dibuka",
+  "@disappearsAfterSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "forwardToTitle": "Teruskan ke...",
+  "searchChatsPeople": "Cari chat atau orang...",
+  "viewActivityAction": "Lihat Aktivitas",
+  "openInMapsAction": "Buka di Peta",
+  "reactTooltip": "Reaksi",
+  "moreOptionsTooltip": "Opsi lainnya",
+  "failedToLoadVideo": "Gagal memuat video",
+  "addedItemToPantryToast": "Berhasil menambahkan {name} ke dapur!",
+  "@addedItemToPantryToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addedItemToShoppingToast": "Berhasil menambahkan {name} ke daftar belanja!",
+  "@addedItemToShoppingToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "closePollAction": "Tutup Polling",
+  "sentToRoomToast": "Terkirim ke {roomName}!",
+  "@sentToRoomToast": {
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "startingRecording": "Memulai rekaman...",
+  "continueRecordingTooltip": "Lanjutkan rekaman",
+  "pauseAndPreviewTooltip": "Jeda & Pratinjau",
+  "pleaseEnterPollQuestion": "Silakan masukkan pertanyaan polling",
+  "pleaseProvideAtLeastTwoOptions": "Harap berikan setidaknya 2 pilihan jawaban",
+  "failedToCreatePoll": "Gagal membuat polling: {error}",
+  "@failedToCreatePoll": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "tabLists": "Daftar",
+  "searchBites": "Cari bites berdasarkan kreator, takarir, atau kategori",
+  "searchCollectionsPrompt": "Jelajahi daftar resep dan koleksi masakan",
+  "sortQuickest": "Tercepat",
+  "sortRating": "Rating Tertinggi",
+  "sortPantryMatch": "Cocok Dapur",
+  "sortExpiringSoon": "Kadaluarsa Terdekat",
+  "sortNameAz": "Nama (A-Z)",
+  "sortQuantity": "Jumlah",
+  "sortCost": "Hemat",
+  "sortDefault": "Bawaan",
+  "sortBy": "Urutkan",
+  "sortToBuyFirst": "Perlu Dibeli Dulu",
+  "filterDietary": "Pola Makan",
+  "filterMealType": "Jenis Makanan",
+  "filterHalal": "Halal",
+  "filterVegetarian": "Vegetarian",
+  "filterVegan": "Vegan",
+  "filterGlutenFree": "Bebas Gluten",
+  "filterExpiringSoon": "Segera Kadaluarsa",
+  "filterLowStock": "Stok Menipis",
+  "filterUnchecked": "Perlu Dibeli",
+  "filterChecked": "Selesai",
+  "kitchenActionHubTitle": "Aksi Dapur",
+  "kitchenActionHubSubtitle": "Pindai, rekam, atau tambah bahan",
+  "kitchenInsightsTitle": "Wawasan Dapur",
+  "kitchenInsightsExpand": "Lihat wawasan",
+  "kitchenInsightsCollapse": "Sembunyikan wawasan",
+  "kitchenInsightsCount": "{count} wawasan tersedia",
+  "@kitchenInsightsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeTabCook": "Masak",
+  "recipeTabCost": "Biaya & Nutrisi",
+  "recipeTabVariations": "Variasi",
+  "recipeTabReviews": "Ulasan",
+  "recipeAddMissingToShopping": "Tambah Bahan Kurang ({count})",
+  "@recipeAddMissingToShopping": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "startCookingCta": "Mulai Masak",
+  "add": "Tambah",
+  "homeGreetingMorning": "Selamat pagi, {name}",
+  "@homeGreetingMorning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingAfternoon": "Selamat siang, {name}",
+  "@homeGreetingAfternoon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingEvening": "Selamat malam, {name}",
+  "@homeGreetingEvening": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingChef": "Chef",
+  "homeTodayPlanTitle": "Rencana Masak Hari Ini",
+  "homeReadyToCookHeroTitle": "Siap Masak Malam Ini",
+  "homeReadyToCookHeroSubtitle": "Semua bahan tersedia lengkap di dapurmu!",
+  "homeEmptyHeroTitle": "Mau masak apa hari ini?",
+  "homeEmptyHeroSubtitle": "Jelajahi resep sesuai bahan dapurmu atau buat kreasi baru dengan AI.",
+  "homeStartCooking": "Mulai Masak",
+  "homeExploreRecipes": "Jelajahi Resep",
+  "homeQuickActionReadyToCook": "Siap Masak",
+  "homeQuickActionAiRecipe": "Resep AI",
+  "homeQuickActionMealPlan": "Rencana Menu",
+  "homeQuickActionFoodReels": "Slera Bites",
+  "homeFilterAll": "Semua Resep",
+  "homeFilterReadyToCook": "Siap Masak ({count})",
+  "@homeFilterReadyToCook": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeFilterPantryMatch": "Sesuai Dapur ({count})",
+  "@homeFilterPantryMatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeKitchenPulseInStock": "{count} di dapur",
+  "@homeKitchenPulseInStock": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeKitchenPulseToBuy": "{count} belanja",
+  "@homeKitchenPulseToBuy": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeKitchenPulseExpiring": "{count} segera kedaluwarsa",
+  "@homeKitchenPulseExpiring": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSponsoredBadge": "SPONSOR",
+  "homeSponsoredTitle": "Resep Bersponsor",
+  "homeSponsoredMessage": "Resep ini disponsori oleh mitra kuliner kami, {partner}.\n\nUpgrade ke Slera Plus atau Pro untuk memasak bebas iklan dan buka fitur kecerdasan dapur!",
+  "@homeSponsoredMessage": {
+    "placeholders": {
+      "partner": {
+        "type": "String"
+      }
+    }
+  },
+  "homeUpgradeNow": "Upgrade Sekarang",
+  "homeNoReelsFound": "Belum ada video bites",
+  "homeDaysLeft": "sisa {days}h",
+  "@homeDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "homeExpiredBadge": "Kedaluwarsa"
 }
-

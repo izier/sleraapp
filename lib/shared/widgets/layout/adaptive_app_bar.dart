@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../app/theme/tokens/app_typography.dart';
 import '../navigation/slera_back_button.dart';
+import 'package:slera/app/theme/tokens/app_colors.dart';
 
 class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdaptiveAppBar({
@@ -65,7 +66,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: centerTitle,
       elevation: elevation,
       backgroundColor: backgroundColor,
-      surfaceTintColor: Colors.transparent,
+      surfaceTintColor: AppColors.transparent,
       scrolledUnderElevation: 0,
     );
   }

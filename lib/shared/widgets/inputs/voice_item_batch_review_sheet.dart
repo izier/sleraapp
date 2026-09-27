@@ -19,12 +19,20 @@ class _ReviewItemController {
             : item.quantity.toString(),
       ),
       unitController = TextEditingController(text: item.unit),
+      priceController = TextEditingController(
+        text: item.price != null && item.price! > 0
+            ? (item.price == item.price!.toInt()
+                ? item.price!.toInt().toString()
+                : item.price!.toString())
+            : '',
+      ),
       isRemove = item.isRemove,
       originalItem = item;
 
   final TextEditingController nameController;
   final TextEditingController qtyController;
   final TextEditingController unitController;
+  final TextEditingController priceController;
   final bool isRemove;
   final UnifiedItemData originalItem;
 
@@ -32,9 +40,16 @@ class _ReviewItemController {
     nameController.dispose();
     qtyController.dispose();
     unitController.dispose();
+    priceController.dispose();
   }
 
-  UnifiedItemData toUnifiedItemData() {
+  UnifiedItemData toUnifiedItemData({
+    String? overrideStoreName,
+    String? overrideStoreType,
+  }) {
+    final parsedPrice = double.tryParse(
+      priceController.text.trim().replaceAll(',', '.'),
+    );
     return UnifiedItemData(
       name: nameController.text.trim(),
       quantity:
@@ -48,32 +63,47 @@ class _ReviewItemController {
       shelfLifeDays: originalItem.shelfLifeDays,
       locationLabel: originalItem.locationLabel,
       status: originalItem.status,
-      price: originalItem.price,
-      currency: originalItem.currency,
+      price: parsedPrice ?? originalItem.price,
+      currency: originalItem.currency ?? 'IDR',
       city: originalItem.city,
       district: originalItem.district,
       subdistrict: originalItem.subdistrict,
       sourceId: originalItem.sourceId,
+      storeName: overrideStoreName ?? originalItem.storeName,
+      storeType: overrideStoreType ?? originalItem.storeType,
     );
   }
 }
 
 class VoiceItemBatchReviewSheet extends StatefulWidget {
-  const VoiceItemBatchReviewSheet({super.key, required this.initialItems});
+  const VoiceItemBatchReviewSheet({
+    super.key,
+    required this.initialItems,
+    this.storeName,
+    this.source = 'voice',
+  });
 
   final List<UnifiedItemData> initialItems;
+  final String? storeName;
+  final String source; // 'voice' or 'receipt'
 
   static Future<List<UnifiedItemData>?> show({
     required BuildContext context,
     required String title,
     required List<UnifiedItemData> items,
+    String? storeName,
+    String source = 'voice',
   }) {
     if (items.isEmpty) return Future.value(null);
     return AppBottomSheet.show<List<UnifiedItemData>>(
       context: context,
       title: title,
       useNavbarPadding: true,
-      child: VoiceItemBatchReviewSheet(initialItems: items),
+      child: VoiceItemBatchReviewSheet(
+        initialItems: items,
+        storeName: storeName,
+        source: source,
+      ),
     );
   }
 
@@ -88,6 +118,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
   static const _actionIconSize = 38.0;
 
   late final List<_ReviewItemController> _controllers;
+  late final TextEditingController? _storeNameController;
 
   @override
   void initState() {
@@ -95,6 +126,10 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
     _controllers = widget.initialItems
         .map((item) => _ReviewItemController(item: item))
         .toList();
+    _storeNameController =
+        widget.source == 'receipt' || (widget.storeName?.isNotEmpty ?? false)
+            ? TextEditingController(text: widget.storeName ?? '')
+            : null;
   }
 
   @override
@@ -102,6 +137,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
     for (final controller in _controllers) {
       controller.dispose();
     }
+    _storeNameController?.dispose();
     super.dispose();
   }
 
@@ -115,6 +151,61 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_storeNameController != null) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: appTheme.surfaceAltColor,
+              borderRadius: AppRadius.cardRadius,
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  CupertinoIcons.building_2_fill,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.priceContributionStoreLabel,
+                        style: AppTypography.caption2.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      TextFormField(
+                        key: const Key('batch-review-store-name'),
+                        controller: _storeNameController,
+                        style: AppTypography.bodyEmphasized.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: t.priceContributionStoreHint,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: Text(
@@ -128,6 +219,7 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
           _ReviewItemCard(
             key: ValueKey(_controllers[i]),
             controller: _controllers[i],
+            source: widget.source,
             index: i,
             onRemove: () {
               setState(() {
@@ -181,9 +273,22 @@ class _VoiceItemBatchReviewSheetState extends State<VoiceItemBatchReviewSheet> {
                 ),
                 onPressed: _controllers.isEmpty
                     ? null
-                    : () => Navigator.of(context).pop(
-                        _controllers.map((c) => c.toUnifiedItemData()).toList(),
-                      ),
+                    : () {
+                        final finalStore = _storeNameController?.text.trim();
+                        final storeToSave =
+                            finalStore != null && finalStore.isNotEmpty
+                                ? finalStore
+                                : null;
+                        Navigator.of(context).pop(
+                          _controllers
+                              .map(
+                                (c) => c.toUnifiedItemData(
+                                  overrideStoreName: storeToSave,
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
@@ -206,6 +311,7 @@ class _ReviewItemCard extends StatelessWidget {
   const _ReviewItemCard({
     super.key,
     required this.controller,
+    required this.source,
     required this.index,
     required this.onRemove,
   });
@@ -217,6 +323,7 @@ class _ReviewItemCard extends StatelessWidget {
       _VoiceItemBatchReviewSheetState._actionIconSize;
 
   final _ReviewItemController controller;
+  final String source;
   final int index;
   final VoidCallback onRemove;
 
@@ -335,62 +442,73 @@ class _ReviewItemCard extends StatelessWidget {
                       : AppColors.successSurface,
                 ),
                 _ReviewChip(
-                  label: t.batchReviewSourceVoice,
-                  icon: CupertinoIcons.mic_fill,
+                  label: source == 'receipt'
+                      ? t.scanReceipt
+                      : t.batchReviewSourceVoice,
+                  icon: source == 'receipt'
+                      ? CupertinoIcons.doc_text_viewfinder
+                      : CupertinoIcons.mic_fill,
                   color: theme.colorScheme.onSurfaceVariant,
                   backgroundColor: appTheme.surfaceAltColor,
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 340;
-                final fieldWidth = isNarrow
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - AppSpacing.sm) / 2;
-
-                return Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    SizedBox(
-                      width: fieldWidth,
-                      child: _LabeledReviewField(
-                        label: t.quantity,
-                        child: TextFormField(
-                          key: Key('batch-review-quantity-$index'),
-                          controller: controller.qtyController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          style: AppTypography.bodyEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          decoration: _fieldDecoration(context, hintText: '1'),
-                        ),
+            Row(
+              children: [
+                Expanded(
+                  child: _LabeledReviewField(
+                    label: t.quantity,
+                    child: TextFormField(
+                      key: Key('batch-review-quantity-$index'),
+                      controller: controller.qtyController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: AppTypography.bodyEmphasized.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      decoration: _fieldDecoration(context, hintText: '1'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _LabeledReviewField(
+                    label: t.unit,
+                    child: TextFormField(
+                      key: Key('batch-review-unit-$index'),
+                      controller: controller.unitController,
+                      style: AppTypography.bodyEmphasized.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      decoration: _fieldDecoration(
+                        context,
+                        hintText: t.unit,
                       ),
                     ),
-                    SizedBox(
-                      width: fieldWidth,
-                      child: _LabeledReviewField(
-                        label: t.unit,
-                        child: TextFormField(
-                          key: Key('batch-review-unit-$index'),
-                          controller: controller.unitController,
-                          style: AppTypography.bodyEmphasized.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          decoration: _fieldDecoration(
-                            context,
-                            hintText: t.unit,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _LabeledReviewField(
+              label: t.price,
+              child: TextFormField(
+                key: Key('batch-review-price-$index'),
+                controller: controller.priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: AppTypography.bodyEmphasized.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+                decoration: _fieldDecoration(
+                  context,
+                  hintText: '0',
+                  prefixText: '${controller.originalItem.currency ?? 'Rp'} ',
+                ),
+              ),
             ),
           ],
         ),
@@ -409,6 +527,7 @@ class _ReviewItemCard extends StatelessWidget {
   InputDecoration _fieldDecoration(
     BuildContext context, {
     required String hintText,
+    String? prefixText,
     bool borderless = false,
   }) {
     final theme = Theme.of(context);
@@ -431,6 +550,10 @@ class _ReviewItemCard extends StatelessWidget {
 
     return InputDecoration(
       hintText: hintText,
+      prefixText: prefixText,
+      prefixStyle: AppTypography.bodyEmphasized.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
       isDense: true,
       filled: true,
       fillColor: appTheme.surfaceAltColor.withValues(alpha: 0.58),

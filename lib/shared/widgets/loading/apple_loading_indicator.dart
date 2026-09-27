@@ -57,7 +57,7 @@ class AppleLinearProgressIndicator extends StatelessWidget {
         child: LinearProgressIndicator(
           minHeight: height,
           valueColor: AlwaysStoppedAnimation<Color>(color),
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.transparent,
         ),
       ),
     );

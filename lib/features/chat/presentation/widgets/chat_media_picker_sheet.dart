@@ -418,7 +418,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.teal,
+                          backgroundColor: theme.colorScheme.primary,
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -459,7 +459,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                           item.isChecked
                               ? CupertinoIcons.check_mark_circled_solid
                               : CupertinoIcons.circle,
-                          color: item.isChecked ? Colors.green : Colors.grey,
+                          color: item.isChecked ? AppColors.success : theme.colorScheme.onSurfaceVariant,
                         ),
                         title: Text(
                           item.name,
@@ -547,7 +547,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
+                        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
@@ -611,13 +611,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                       }
                     },
                     itemBuilder: (context) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'system',
                         child: Row(
                           children: [
-                            Icon(CupertinoIcons.folder, size: 18),
-                            SizedBox(width: 10),
-                            Text('Choose App to Open...'),
+                            const Icon(CupertinoIcons.folder, size: 18),
+                            const SizedBox(width: 10),
+                            Text(t.chooseAppToOpen),
                           ],
                         ),
                       ),
@@ -682,13 +682,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                               FilledButton.icon(
                                 onPressed: _pickWithSystemAppChooser,
                                 icon: const Icon(CupertinoIcons.folder_badge_plus, size: 18),
-                                label: const Text('Choose Photos / Videos'),
+                                label: Text(t.choosePhotosVideos),
                               ),
                               if (!kIsWeb) ...[
                                 const SizedBox(height: 8),
-                                const TextButton(
+                                TextButton(
                                   onPressed: PhotoManager.openSetting,
-                                  child: Text('Open App Settings'),
+                                  child: Text(t.openAppSettings),
                                 ),
                               ],
                             ],
@@ -784,9 +784,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                         shape: BoxShape.circle,
                                         color: isSelected
                                             ? AppColors.primary
-                                            : Colors.transparent,
+                                            : AppColors.transparent,
                                         border: Border.all(
-                                          color: isSelected ? AppColors.primary : Colors.grey,
+                                          color: isSelected ? AppColors.primary : theme.colorScheme.outline,
                                           width: 1.5,
                                         ),
                                       ),
@@ -795,7 +795,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                               child: Text(
                                                 '${selectIndex + 1}',
                                                 style: const TextStyle(
-                                                  color: Colors.white,
+                                                  color: AppColors.textOnPrimary,
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.bold,
                                                 ),
@@ -918,7 +918,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: Colors.black.withValues(alpha: 0.65),
+                                                color: AppColors.overlayMid,
                                                 borderRadius: BorderRadius.circular(4),
                                               ),
                                               child: Row(
@@ -927,13 +927,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                   const Icon(
                                                     CupertinoIcons.play_fill,
                                                     size: 9,
-                                                    color: Colors.white,
+                                                    color: AppColors.textOnDark,
                                                   ),
                                                   const SizedBox(width: 3),
                                                   Text(
                                                     _formatDuration(asset.duration),
                                                     style: const TextStyle(
-                                                      color: Colors.white,
+                                                      color: AppColors.textOnDark,
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.bold,
                                                     ),
@@ -958,9 +958,9 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                 shape: BoxShape.circle,
                                                 color: isSelected
                                                     ? AppColors.primary
-                                                    : Colors.black.withValues(alpha: 0.3),
+                                                    : AppColors.overlayMid,
                                                 border: Border.all(
-                                                  color: Colors.white,
+                                                  color: AppColors.textOnDark,
                                                   width: 1.5,
                                                 ),
                                               ),
@@ -969,7 +969,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                                       child: Text(
                                                         '${selectIndex + 1}',
                                                         style: const TextStyle(
-                                                          color: Colors.white,
+                                                          color: AppColors.textOnPrimary,
                                                           fontSize: 12,
                                                           fontWeight: FontWeight.bold,
                                                         ),
@@ -1128,7 +1128,7 @@ class _AssetThumbnailView extends StatelessWidget {
           );
         }
         return Container(
-          color: Colors.grey.withValues(alpha: 0.2),
+          color: AppColors.shimmerBase,
         );
       },
     );

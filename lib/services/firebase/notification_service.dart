@@ -13,6 +13,8 @@ import '../../app/router/route_names.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/activity/domain/entities/user_notification.dart';
 import '../../features/activity/domain/services/notification_navigation_target.dart';
+import 'dart:ui';
+import '../../l10n/app_localizations.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 
 const int _cookingTimerNotificationBase = 100000;
@@ -365,10 +367,11 @@ class NotificationService {
       tz.local,
     );
 
+    final t = lookupAppLocalizations(PlatformDispatcher.instance.locale);
     await _localNotifications.zonedSchedule(
       id: id,
-      title: 'Timer Finished!',
-      body: '$recipeTitle: A step is ready.',
+      title: t.timerFinishedTitle,
+      body: t.timerFinishedBody(recipeTitle),
       scheduledDate: scheduledDate,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -497,9 +500,10 @@ class NotificationService {
     if (expiringItems.isNotEmpty) {
       final expiringSoonCount = expiringItems.length;
       final dedupeKey = pantryExpiryDedupeKey(date: now, items: expiringItems);
+      final t = lookupAppLocalizations(PlatformDispatcher.instance.locale);
       await showLocalNotification(
-        title: 'Pantry Alert',
-        body: 'You have $expiringSoonCount items expiring soon!',
+        title: t.pantryAlertTitle,
+        body: t.pantryAlertExpiringSoonBody(expiringSoonCount),
         channelId: 'pantry_alerts',
         channelName: 'Pantry Alerts',
         saveToHistory: true,

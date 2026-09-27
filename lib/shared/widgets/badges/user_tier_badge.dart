@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/tokens/app_colors.dart';
 import '../../../core/monetization/ai_credit_policy.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -16,7 +18,11 @@ class UserTierBadge extends StatelessWidget {
 
     return Tooltip(
       message: style.tooltip(AppLocalizations.of(context)!),
-      child: Icon(Icons.verified_rounded, size: size, color: style.color),
+      child: Icon(
+        CupertinoIcons.checkmark_seal_fill,
+        size: size,
+        color: style.color,
+      ),
     );
   }
 }
@@ -28,12 +34,12 @@ class UserTierBadgeStyle {
   final String Function(AppLocalizations t) tooltip;
 
   static const plus = UserTierBadgeStyle._(
-    color: Color(0xFF1D9BF0),
+    color: AppColors.tierPlus,
     tooltip: _plusTooltip,
   );
 
   static const pro = UserTierBadgeStyle._(
-    color: Color(0xFFFFB300),
+    color: AppColors.tierPro,
     tooltip: _proTooltip,
   );
 

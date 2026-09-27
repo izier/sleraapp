@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../lists/domain/entities/slera_list.dart';
 import 'collection_item.dart';
+
+export '../../../lists/domain/entities/slera_list.dart';
 
 class SleraCollection {
   const SleraCollection({
@@ -89,6 +92,27 @@ class SleraCollection {
     );
   }
 
+  factory SleraCollection.fromList(SleraList list) {
+    return SleraCollection(
+      id: list.id,
+      userId: list.userId,
+      ownerName: list.ownerName,
+      title: list.title,
+      description: list.description,
+      coverImageUrl: list.coverImageUrl,
+      isCollaborative: list.isCollaborative,
+      householdId: list.householdId,
+      collaboratorIds: list.collaboratorIds,
+      collaborators: list.collaborators,
+      recipeIds: list.recipeIds,
+      biteIds: list.biteIds,
+      items: list.items.map(CollectionItem.fromListItem).toList(),
+      visibility: list.visibility,
+      createdAt: list.createdAt,
+      updatedAt: list.updatedAt,
+    );
+  }
+
   final String id;
   final String userId;
   final String ownerName;
@@ -113,6 +137,27 @@ class SleraCollection {
   bool isOwner(String currentUserId) => userId == currentUserId;
   bool isCollaborator(String currentUserId) =>
       userId == currentUserId || collaboratorIds.contains(currentUserId);
+
+  SleraList toList() {
+    return SleraList(
+      id: id,
+      userId: userId,
+      ownerName: ownerName,
+      title: title,
+      description: description,
+      coverImageUrl: coverImageUrl,
+      isCollaborative: isCollaborative,
+      householdId: householdId,
+      collaboratorIds: collaboratorIds,
+      collaborators: collaborators,
+      recipeIds: recipeIds,
+      biteIds: biteIds,
+      items: items.map((i) => i.toListItem()).toList(),
+      visibility: visibility,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {

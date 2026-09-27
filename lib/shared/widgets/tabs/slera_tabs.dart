@@ -1,85 +1,16 @@
-import 'package:flutter/cupertino.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 
-// ── 1. MAIN TAB BAR (Underline Indicator) ──────────────────────────────────
-
-/// Standard primary tab bar with an active underline indicator and subtle divider.
-/// Matches the main tab design seen on Profile (Posts | Saved), Kitchen, and Search.
-class SleraMainTabBar extends StatelessWidget implements PreferredSizeWidget {
-  const SleraMainTabBar({
-    super.key,
-    required this.tabs,
-    this.controller,
-    this.isScrollable = false,
-    this.padding,
-    this.onTap,
-  });
-
-  final List<Widget> tabs;
-  final TabController? controller;
-  final bool isScrollable;
-  final EdgeInsetsGeometry? padding;
-  final ValueChanged<int>? onTap;
-
-  static const double height = 48.0;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(height);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(
-              alpha: isDark ? 0.15 : 0.45,
-            ),
-            width: 0.8,
-          ),
-        ),
-      ),
-      padding: padding ??
-          const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
-      child: TabBar(
-        controller: controller,
-        isScrollable: isScrollable,
-        dividerColor: Colors.transparent,
-        indicatorColor: AppColors.primary,
-        indicatorWeight: 3.0,
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: theme.colorScheme.primary,
-        unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-        labelStyle: AppTypography.headline.copyWith(
-          letterSpacing: -0.02,
-          fontWeight: FontWeight.w700,
-        ),
-        unselectedLabelStyle: AppTypography.subheadline.copyWith(
-          letterSpacing: -0.02,
-          fontWeight: FontWeight.w500,
-        ),
-        onTap: onTap,
-        tabs: tabs,
-      ),
-    );
-  }
-}
-
-// ── 2. SUB TAB BAR (Sliding Capsule Pill) ──────────────────────────────────
-
-/// Item configuration for a [SleraSubTabBar].
-class SleraSubTabItem<T extends Object> {
-  const SleraSubTabItem({
+/// Item configuration for a [SleraTabBar].
+class SleraTabItem<T extends Object> {
+  const SleraTabItem({
     required this.value,
     required this.label,
     this.icon,
@@ -92,96 +23,342 @@ class SleraSubTabItem<T extends Object> {
   final String? badge;
 }
 
-/// Standard secondary sub-tab bar using an iOS 26 / Material 3 sliding pill design.
-/// Matches the sub-tab design seen in Profile (Recipes | Bites), Home Dashboard,
-/// and Chat Info. Fully styled for both light and dark mode.
-class SleraSubTabBar<T extends Object> extends StatelessWidget {
-  const SleraSubTabBar({
+/// The unified canonical Tab Bar for Slera.
+/// Uses a tactile, iOS 26 / Material 3 sliding capsule pill design.
+/// Built strictly with design tokens and supports both direct state callbacks
+/// and [TabController] synchronization with [TabBarView].
+///
+/// Features:
+/// - Stretches all tabs to fill the available width (with regular horizontal padding).
+/// - Automatically collapses inactive tabs to icons when tabs exceed screen width
+///   or when [collapseInactive] is true, eliminating horizontal scrolling.
+/// - Sliding animated pill thumb behind the active tab.
+class SleraTabBar<T extends Object> extends StatelessWidget
+    implements PreferredSizeWidget {
+  const SleraTabBar({
     super.key,
     required this.items,
     required this.selectedValue,
     required this.onChanged,
     this.padding,
+    this.isScrollable = false,
+    this.collapseInactive,
   }) : tabController = null;
 
   /// Alternative constructor to control a [TabController] (e.g. for [TabBarView]).
-  SleraSubTabBar.controller({
+  const SleraTabBar.controller({
     super.key,
     required this.items,
     required TabController this.tabController,
     this.padding,
-  })  : selectedValue = items[tabController.index].value,
-        onChanged = null;
+    this.isScrollable = false,
+    this.collapseInactive,
+  }) : selectedValue = null,
+       onChanged = null;
 
-  final List<SleraSubTabItem<T>> items;
-  final T selectedValue;
+  final List<SleraTabItem<T>> items;
+  final T? selectedValue;
   final ValueChanged<T>? onChanged;
   final TabController? tabController;
   final EdgeInsetsGeometry? padding;
+  final bool isScrollable;
+
+  /// When true, inactive tabs only show their icon, and only the active tab
+  /// shows its label. When null, auto-detected based on available width and tab count.
+  final bool? collapseInactive;
+
+  static const double height = 44.0;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(height);
 
   @override
   Widget build(BuildContext context) {
+    final effectiveController =
+        tabController ?? DefaultTabController.maybeOf(context);
+    if (effectiveController != null) {
+      final anim = effectiveController.animation ?? effectiveController;
+      return AnimatedBuilder(
+        animation: anim,
+        builder: (context, _) => _buildControl(context, effectiveController),
+      );
+    }
+    return _buildControl(context, null);
+  }
+
+  Widget _buildControl(BuildContext context, TabController? controller) {
+    if (items.isEmpty) return const SizedBox.shrink();
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final containerBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
-    final activeThumbColor = isDark ? const Color(0xFF38383A) : Colors.white;
+    final containerBg = isDark
+        ? AppColors.surfaceAltDark
+        : AppColors.surfaceAlt;
+    final activeThumbColor = isDark ? AppColors.dividerDark : AppColors.surfaceLight;
 
-    final resolvedSelectedValue = tabController != null
-        ? items[tabController!.index.clamp(0, items.length - 1)].value
-        : selectedValue;
+    final double animValue;
+    final int activeIndex;
+    if (controller != null) {
+      final rawAnim =
+          controller.animation?.value ?? controller.index.toDouble();
+      animValue = rawAnim.clamp(0.0, (items.length - 1).toDouble());
+      activeIndex = animValue.round().clamp(0, items.length - 1);
+    } else if (selectedValue != null) {
+      final idx = items.indexWhere((it) => it.value == selectedValue);
+      activeIndex = idx >= 0 ? idx : 0;
+      animValue = activeIndex.toDouble();
+    } else {
+      activeIndex = 0;
+      animValue = 0.0;
+    }
 
-    final children = <T, Widget>{};
-    for (final item in items) {
-      final isSelected = item.value == resolvedSelectedValue;
-      children[item.value] = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    Widget control = LayoutBuilder(
+      builder: (context, constraints) {
+        final totalWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+
+        const double innerPadding = 2.5;
+        const double borderWidth = 0.8;
+        final availableWidth = math.max(
+          0.0,
+          totalWidth - (innerPadding * 2) - (borderWidth * 2),
+        );
+
+        // Determine if inactive tabs should collapse to icons
+        final shouldCollapse =
+            collapseInactive ??
+            (items.length >= 5 || (items.length > 2 && availableWidth < 340.0));
+
+        final double compactWidth;
+        final double activeWidth;
+        if (shouldCollapse) {
+          compactWidth = 44.0;
+          final inactiveCount = items.length - 1;
+          activeWidth = math.max(
+            compactWidth,
+            availableWidth - (compactWidth * inactiveCount),
+          );
+        } else {
+          compactWidth = availableWidth / items.length;
+          activeWidth = compactWidth;
+        }
+
+        final int floorIndex = animValue.floor().clamp(0, items.length - 1);
+        final int ceilIndex = animValue.ceil().clamp(0, items.length - 1);
+        final double fraction = animValue - floorIndex;
+
+        double getItemWidth(int index) {
+          if (!shouldCollapse) return compactWidth;
+          if (floorIndex == ceilIndex) {
+            return index == floorIndex ? activeWidth : compactWidth;
+          }
+          if (index == floorIndex) {
+            return compactWidth + (activeWidth - compactWidth) * (1.0 - fraction);
+          }
+          if (index == ceilIndex) {
+            return compactWidth + (activeWidth - compactWidth) * fraction;
+          }
+          return compactWidth;
+        }
+
+        final double thumbLeft;
+        final double thumbWidth;
+        if (!shouldCollapse) {
+          thumbLeft = animValue * compactWidth;
+          thumbWidth = compactWidth;
+        } else {
+          thumbLeft = animValue * compactWidth;
+          thumbWidth = activeWidth;
+        }
+
+        final thumbWidget = Container(
+          decoration: BoxDecoration(
+            color: activeThumbColor,
+            borderRadius: BorderRadius.circular(AppRadius.button - 3),
+            boxShadow: [
+              BoxShadow(
+                color: (isDark ? AppColors.overlayDark : AppColors.overlayLight).withValues(
+                  alpha: isDark ? 0.28 : 0.08,
+                ),
+                blurRadius: 4,
+                offset: const Offset(0, 1.5),
+              ),
+            ],
+          ),
+        );
+
+        return Container(
+          width: double.infinity,
+          height: height,
+          decoration: BoxDecoration(
+            color: containerBg,
+            borderRadius: AppRadius.buttonRadius,
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(
+                alpha: isDark ? 0.15 : 0.35,
+              ),
+              width: borderWidth,
+            ),
+          ),
+          padding: const EdgeInsets.all(innerPadding),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Sliding active thumb (Positioned for real-time 1:1 gesture tracking if controller, AnimatedPositioned otherwise)
+              if (controller != null)
+                Positioned(
+                  left: thumbLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: thumbWidth,
+                  child: thumbWidget,
+                )
+              else
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
+                  left: thumbLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: thumbWidth,
+                  child: thumbWidget,
+                ),
+
+              // Interactive tabs row
+              Row(
+                children: List.generate(items.length, (i) {
+                  final double tabActivation = controller != null
+                      ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
+                      : (i == activeIndex ? 1.0 : 0.0);
+                  final canCollapse = shouldCollapse && items[i].icon != null;
+
+                  if (controller != null) {
+                    return SizedBox(
+                      width: getItemWidth(i),
+                      height: double.infinity,
+                      child: _buildTabItem(
+                        context,
+                        item: items[i],
+                        index: i,
+                        activation: tabActivation,
+                        canCollapse: canCollapse,
+                        isDark: isDark,
+                        theme: theme,
+                        controller: controller,
+                      ),
+                    );
+                  }
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeInOutCubic,
+                    width: getItemWidth(i),
+                    height: double.infinity,
+                    child: _buildTabItem(
+                      context,
+                      item: items[i],
+                      index: i,
+                      activation: tabActivation,
+                      canCollapse: canCollapse,
+                      isDark: isDark,
+                      theme: theme,
+                      controller: controller,
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (padding != null) {
+      control = Padding(padding: padding!, child: control);
+    }
+
+    return control;
+  }
+
+  Widget _buildTabItem(
+    BuildContext context, {
+    required SleraTabItem<T> item,
+    required int index,
+    required double activation,
+    required bool canCollapse,
+    required bool isDark,
+    required ThemeData theme,
+    required TabController? controller,
+  }) {
+    final isSelected = activation >= 0.5;
+
+    Widget buildItemContent(double animT) {
+      final inactiveColor = theme.colorScheme.onSurfaceVariant;
+      final activeColor = isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+      final curvedT = Curves.easeInOutCubic.transform(animT.clamp(0.0, 1.0));
+      final effectiveColor =
+          Color.lerp(inactiveColor, activeColor, curvedT) ?? activeColor;
+
+      // Stable FontWeight.w600 prevents width jumps/popping during swipe or selection
+      final effectiveStyle = AppTypography.subheadline.copyWith(
+        color: effectiveColor,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+      );
+
+      return Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (item.icon != null) ...[
-              Icon(
-                item.icon,
-                size: 15,
-                color: isSelected
-                    ? (isDark ? Colors.white : AppColors.textPrimary)
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
+              Icon(item.icon, size: 16, color: effectiveColor),
             ],
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: (isSelected
-                      ? AppTypography.subheadlineEmphasized
-                      : AppTypography.subheadline)
-                  .copyWith(
-                color: isSelected
-                    ? (isDark ? Colors.white : AppColors.textPrimary)
-                    : theme.colorScheme.onSurfaceVariant,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-            if (item.badge != null) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primary
-                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+            if (!canCollapse) ...[
+              if (item.icon != null) const SizedBox(width: AppSpacing.xs),
+              Flexible(
                 child: Text(
-                  item.badge!,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? Colors.white
-                        : theme.colorScheme.onSurfaceVariant,
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: effectiveStyle,
+                ),
+              ),
+              if (item.badge != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                _buildBadge(item.badge!, curvedT, theme),
+              ],
+            ] else if (animT > 0.01) ...[
+              Flexible(
+                child: Opacity(
+                  opacity: animT.clamp(0.0, 1.0),
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: animT.clamp(0.0, 1.0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (item.icon != null)
+                            const SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: effectiveStyle,
+                            ),
+                          ),
+                          if (item.badge != null) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            _buildBadge(item.badge!, curvedT, theme),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -191,43 +368,79 @@ class SleraSubTabBar<T extends Object> extends StatelessWidget {
       );
     }
 
-    Widget control = Container(
-      decoration: BoxDecoration(
-        color: containerBg,
-        borderRadius: AppRadius.buttonRadius,
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(
-            alpha: isDark ? 0.15 : 0.35,
-          ),
-          width: 0.8,
-        ),
-      ),
-      padding: const EdgeInsets.all(2),
-      child: CupertinoSlidingSegmentedControl<T>(
-        groupValue: resolvedSelectedValue,
-        backgroundColor: Colors.transparent,
-        thumbColor: activeThumbColor,
-        padding: EdgeInsets.zero,
-        children: children,
-        onValueChanged: (val) {
-          if (val != null) {
-            if (tabController != null) {
-              final idx = items.indexWhere((it) => it.value == val);
-              if (idx >= 0) {
-                tabController!.animateTo(idx);
-              }
-            } else {
-              onChanged?.call(val);
-            }
-          }
-        },
-      ),
-    );
-
-    if (padding != null) {
-      control = Padding(padding: padding!, child: control);
+    Widget content;
+    if (controller != null) {
+      content = buildItemContent(activation);
+    } else {
+      content = TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: activation),
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeInOutCubic,
+        builder: (context, val, _) => buildItemContent(val),
+      );
     }
 
-    return control;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: item.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (controller != null) {
+              controller.animateTo(index);
+            } else {
+              onChanged?.call(item.value);
+            }
+          },
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBadge(String badge, double t, ThemeData theme) {
+    final badgeBg = Color.lerp(
+      theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+      AppColors.primary,
+      t,
+    )!;
+    final badgeTextColor = Color.lerp(
+      theme.colorScheme.onSurfaceVariant,
+      AppColors.textOnPrimary,
+      t,
+    )!;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: 1,
+      ),
+      decoration: BoxDecoration(
+        color: badgeBg,
+        borderRadius: AppRadius.pillRadius,
+      ),
+      child: Text(
+        badge,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: badgeTextColor,
+        ),
+      ),
+    );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BACKWARD-COMPATIBLE ALIASES
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Alias for [SleraTabBar] to preserve existing call-sites while migrating.
+typedef SleraSubTabBar<T extends Object> = SleraTabBar<T>;
+
+/// Alias for [SleraTabItem] to preserve existing call-sites while migrating.
+typedef SleraSubTabItem<T extends Object> = SleraTabItem<T>;

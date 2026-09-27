@@ -1,0 +1,82 @@
+{
+  "region": "id_sumatera_utara",
+  "city": "medan",
+  "venues": [
+    {
+      "venueId": "pasar_petisah",
+      "venueName": "Pasar Petisah",
+      "district": "medan_petisah",
+      "venueType": "traditional_market",
+      "description": "Pasar sentral tradisional modern Kota Medan untuk bumbu masakan khas Batak/Melayu dan daging segar",
+      "coordinates": { "latitude": 3.5912, "longitude": 98.6675 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pusat_pasar_medan",
+      "venueName": "Pusat Pasar Medan",
+      "district": "medan_kota",
+      "venueType": "traditional_market",
+      "description": "Pusat grosir pangan, andaliman, cabai merah, dan bumbu rempah terbesar di Sumatera Utara",
+      "coordinates": { "latitude": 3.5878, "longitude": 98.6854 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_sambas",
+      "venueName": "Pasar Sambas",
+      "district": "medan_kota",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai untuk aneka ikan laut Belawan segar, sayur mayur, dan ayam potong",
+      "coordinates": { "latitude": 3.5821, "longitude": 98.6912 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_sei_sikambing",
+      "venueName": "Pasar Sei Sikambing",
+      "district": "medan_helvetia",
+      "venueType": "traditional_market",
+      "description": "Pasar pagi strategis kawasan Medan Barat untuk belanja harian bumbu dan sayur segar Berastagi",
+      "coordinates": { "latitude": 3.5954, "longitude": 98.6481 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "brastagi",
+      "venueName": "Brastagi Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket buah segar Berastagi dan bahan pangan impor/lokal premium kebanggaan Kota Medan",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "maju_bersama",
+      "venueName": "Maju Bersama Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan supermarket lokal favorit keluarga Medan untuk belanja sembako hemat dan lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "suzuya",
+      "venueName": "Suzuya Superstore",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Superstore retail Sumatera untuk kebutuhan rumah tangga dan bahan makanan keluarga",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan harian",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

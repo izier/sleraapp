@@ -211,6 +211,7 @@ IngredientCostSource _source(dynamic value) {
     'manual' => IngredientCostSource.manualShopping,
     'local_index' => IngredientCostSource.localIndex,
     'regional_index' => IngredientCostSource.regionalIndex,
+    'proxy_commodity_index' => IngredientCostSource.proxyCommodityIndex,
     'generated_national' => IngredientCostSource.generatedNational,
     _ => IngredientCostSource.generatedNational,
   };
@@ -222,6 +223,7 @@ String _sourceName(IngredientCostSource source) {
     IngredientCostSource.manualShopping => 'manual',
     IngredientCostSource.localIndex => 'local_index',
     IngredientCostSource.regionalIndex => 'regional_index',
+    IngredientCostSource.proxyCommodityIndex => 'proxy_commodity_index',
     IngredientCostSource.generatedNational => 'generated_national',
   };
 }

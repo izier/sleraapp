@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:slera/shared/widgets/ads/banner_ad_widget.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
@@ -25,80 +24,6 @@ void main() {
     HttpOverrides.global = _MockHttpOverrides();
   });
 
-  testWidgets('BannerAdWidget renders for Free tier users', (tester) async {
-    const mockFreeUser = AppUser(
-      id: 'user_1',
-      email: 'free@slera.app',
-      username: 'free_cook',
-      displayName: 'Free Cook',
-      subscriptionTier: SubscriptionTier.free,
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authStateProvider.overrideWith(
-            (ref) => MockAuthNotifier(mockFreeUser),
-          ),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [Locale('en')],
-          home: Scaffold(body: BannerAdWidget()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Verify it renders the ad layout (e.g. AD badge or upgrade action)
-    expect(find.text('SPONSORED'), findsOneWidget);
-    expect(find.byType(BannerAdWidget), findsOneWidget);
-  });
-
-  testWidgets('BannerAdWidget is hidden for Premium users', (tester) async {
-    const mockPremiumUser = AppUser(
-      id: 'user_2',
-      email: 'pro@slera.app',
-      username: 'pro_chef',
-      displayName: 'Pro Chef',
-      subscriptionTier: SubscriptionTier.pro,
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authStateProvider.overrideWith(
-            (ref) => MockAuthNotifier(mockPremiumUser),
-          ),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [Locale('en')],
-          home: Scaffold(body: BannerAdWidget()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Verify nothing is rendered (SizedBox.shrink)
-    expect(find.text('SPONSORED'), findsNothing);
-
-    final sizedBoxFinder = find.descendant(
-      of: find.byType(BannerAdWidget),
-      matching: find.byType(SizedBox),
-    );
-    expect(sizedBoxFinder, findsOneWidget);
-  });
 
   test('AdService grants reward on rewarded ad fallback', () {
     final adService = AdService();

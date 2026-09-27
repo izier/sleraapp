@@ -593,20 +593,20 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
                 width: double.infinity,
                 child: CupertinoSlidingSegmentedControl<String>(
                   groupValue: allowChatFrom,
-                  children: const {
+                  children: {
                     'anyone': Padding(
-                      padding: EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm,
                         vertical: AppSpacing.xs,
                       ),
-                      child: Text('Everyone'),
+                      child: Text(t.privacyAudienceEveryone),
                     ),
                     'followed': Padding(
-                      padding: EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm,
                         vertical: AppSpacing.xs,
                       ),
-                      child: Text('People you follow'),
+                      child: Text(t.privacyAudienceFollowers),
                     ),
                   },
                   onValueChanged: (val) async {
@@ -903,25 +903,23 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                       await billing.restorePurchases();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Restoring purchases... Please wait.'),
+                          SnackBar(
+                            content: Text(t.restoringPurchasesWait),
                           ),
                         );
                       }
                     } else {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Store billing is not available on this device.',
-                            ),
+                          SnackBar(
+                            content: Text(t.storeBillingNotAvailable),
                           ),
                         );
                       }
                     }
                   },
                   icon: const Icon(CupertinoIcons.refresh, size: 16),
-                  label: const Text('Restore Purchases'),
+                  label: Text(t.restorePurchasesAction),
                 ),
               ),
             ],

@@ -1,0 +1,74 @@
+{
+  "region": "id_jawa_tengah",
+  "city": "semarang",
+  "venues": [
+    {
+      "venueId": "pasar_johar",
+      "venueName": "Pasar Johar Cagar Budaya",
+      "district": "semarang_tengah",
+      "venueType": "traditional_market",
+      "description": "Pasar induk bersejarah karya Thomas Karsten pusat komoditas sembako dan bumbu Jawa Tengah",
+      "coordinates": { "latitude": -6.9723, "longitude": 110.4285 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_peterongan",
+      "venueName": "Pasar Peterongan",
+      "district": "semarang_selatan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai di Semarang Selatan untuk sayur segar harian, tahu-tempe, dan ayam",
+      "coordinates": { "latitude": -6.9972, "longitude": 110.4354 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_karangayu",
+      "venueName": "Pasar Karangayu",
+      "district": "semarang_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional strategis Semarang Barat untuk belanja daging sapi, ayam, dan hasil laut",
+      "coordinates": { "latitude": -6.9818, "longitude": 110.3991 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_gayamsari",
+      "venueName": "Pasar Gayamsari",
+      "district": "gayamsari",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional Semarang Timur untuk sayur mayur grosir dan kebutuhan dapur murah",
+      "coordinates": { "latitude": -6.9875, "longitude": 110.4562 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "ada_swalayan",
+      "venueName": "ADA Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris kebanggaan warga Semarang dengan pilihan sembako dan produk segar harga terjangkau",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

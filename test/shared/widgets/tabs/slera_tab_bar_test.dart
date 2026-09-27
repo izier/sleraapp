@@ -1,0 +1,242 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/app/theme/app_theme_data.dart';
+import 'package:slera/app/theme/app_theme_extension.dart';
+import 'package:slera/shared/widgets/tabs/slera_tabs.dart';
+
+void main() {
+  Widget buildTestApp(Widget child) {
+    return MaterialApp(
+      theme: appLightTheme.copyWith(extensions: [AppThemeExtension.light]),
+      home: Scaffold(body: Center(child: child)),
+    );
+  }
+
+  group('SleraTabBar Widget Tests', () {
+    testWidgets('renders tab items with labels and handles onChanged', (
+      tester,
+    ) async {
+      int selected = 0;
+
+      await tester.pumpWidget(
+        buildTestApp(
+          StatefulBuilder(
+            builder: (context, setState) {
+              return SleraTabBar<int>(
+                selectedValue: selected,
+                onChanged: (val) => setState(() => selected = val),
+                items: const [
+                  SleraTabItem(
+                    value: 0,
+                    label: 'Recipes',
+                    icon: CupertinoIcons.book,
+                  ),
+                  SleraTabItem(
+                    value: 1,
+                    label: 'Bites',
+                    icon: CupertinoIcons.play_rectangle,
+                    badge: 'NEW',
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Recipes'), findsOneWidget);
+      expect(find.text('Bites'), findsOneWidget);
+      expect(find.text('NEW'), findsOneWidget);
+      expect(selected, 0);
+
+      await tester.tap(find.text('Bites'));
+      await tester.pumpAndSettle();
+
+      expect(selected, 1);
+    });
+
+    testWidgets('synchronizes with TabController and TabBarView', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          DefaultTabController(
+            length: 2,
+            child: Builder(
+              builder: (context) {
+                return Column(
+                  children: [
+                    SleraTabBar<int>.controller(
+                      tabController: DefaultTabController.of(context),
+                      items: const [
+                        SleraTabItem(value: 0, label: 'First'),
+                        SleraTabItem(value: 1, label: 'Second'),
+                      ],
+                    ),
+                    const Expanded(
+                      child: TabBarView(
+                        children: [
+                          Center(child: Text('First View')),
+                          Center(child: Text('Second View')),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('First View'), findsOneWidget);
+      expect(find.text('Second View'), findsNothing);
+
+      await tester.tap(find.text('Second'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Second View'), findsOneWidget);
+    });
+
+    testWidgets('stretches to full available width with horizontal padding', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        buildTestApp(
+          SleraTabBar<int>(
+            selectedValue: 0,
+            onChanged: (_) {},
+            items: const [
+              SleraTabItem(value: 0, label: 'Pantry'),
+              SleraTabItem(value: 1, label: 'Shopping'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tabBarFinder = find.byType(SleraTabBar<int>);
+      expect(tabBarFinder, findsOneWidget);
+
+      final renderBox = tester.renderObject<RenderBox>(tabBarFinder);
+      expect(renderBox.size.width, 800.0);
+    });
+
+    testWidgets(
+      'only shows text for active tab and icons for inactive tabs in collapseInactive mode',
+      (tester) async {
+        int active = 0;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                return SleraTabBar<int>(
+                  selectedValue: active,
+                  collapseInactive: true,
+                  onChanged: (val) => setState(() => active = val),
+                  items: const [
+                    SleraTabItem(
+                      value: 0,
+                      label: 'Media',
+                      icon: CupertinoIcons.photo,
+                    ),
+                    SleraTabItem(
+                      value: 1,
+                      label: 'Docs',
+                      icon: CupertinoIcons.doc,
+                    ),
+                    SleraTabItem(
+                      value: 2,
+                      label: 'Links',
+                      icon: CupertinoIcons.link,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Only active tab (Media) should show its text label
+        expect(find.text('Media'), findsOneWidget);
+        expect(find.text('Docs'), findsNothing);
+        expect(find.text('Links'), findsNothing);
+
+        // All 3 icons should be rendered
+        expect(find.byIcon(CupertinoIcons.photo), findsOneWidget);
+        expect(find.byIcon(CupertinoIcons.doc), findsOneWidget);
+        expect(find.byIcon(CupertinoIcons.link), findsOneWidget);
+
+        // Tap second tab (Docs)
+        await tester.tap(find.byIcon(CupertinoIcons.doc));
+        await tester.pumpAndSettle();
+
+        expect(active, 1);
+        expect(find.text('Media'), findsNothing);
+        expect(find.text('Docs'), findsOneWidget);
+        expect(find.text('Links'), findsNothing);
+      },
+    );
+
+    testWidgets('tracks page swipe continuously via TabController.animation', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          DefaultTabController(
+            length: 2,
+            child: Builder(
+              builder: (context) {
+                return Column(
+                  children: [
+                    SleraTabBar<int>.controller(
+                      tabController: DefaultTabController.of(context),
+                      items: const [
+                        SleraTabItem(value: 0, label: 'Tab 1'),
+                        SleraTabItem(value: 1, label: 'Tab 2'),
+                      ],
+                    ),
+                    const Expanded(
+                      child: TabBarView(
+                        children: [
+                          Center(child: Text('Page 1')),
+                          Center(child: Text('Page 2')),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Page 1'), findsOneWidget);
+
+      // Fling page to trigger swipe to Page 2
+      await tester.fling(find.text('Page 1'), const Offset(-500, 0), 1000);
+      await tester.pump();
+
+      // Ensure thumb Positioned widget exists during continuous drag
+      expect(find.byType(Positioned), findsWidgets);
+
+      // Settle gesture to complete transition
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2'), findsOneWidget);
+    });
+  });
+}

@@ -774,7 +774,7 @@ const scrapevideometadata = onRequest(
       cors: true,
       timeoutSeconds: 540,
       memory: "2GiB",
-      region: "asia-southeast2",
+      region: "us-central1",
       secrets: [geminiApiKey],
       concurrency: 10,
       maxInstances: 10,

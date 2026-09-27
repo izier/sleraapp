@@ -318,6 +318,7 @@ class RecipeCostSidecarService {
       IngredientCostSource.manualShopping => 'manual',
       IngredientCostSource.localIndex => 'local_index',
       IngredientCostSource.regionalIndex => 'regional_index',
+      IngredientCostSource.proxyCommodityIndex => 'proxy_commodity_index',
       IngredientCostSource.generatedNational => 'generated_national',
     };
   }

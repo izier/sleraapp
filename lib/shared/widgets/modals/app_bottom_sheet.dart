@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../l10n/app_localizations.dart';
 
 class AppBottomSheet extends StatelessWidget {
   const AppBottomSheet({
@@ -76,6 +77,12 @@ class AppBottomSheet extends StatelessWidget {
     VoidCallback? onRemove,
   }) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context);
+    final recordVideoLabel = t?.recordVideo ?? 'Record Video';
+    final takePhotoLabel = t?.takePhoto ?? 'Take Photo';
+    final chooseGalleryLabel = t?.pickFromGallery ?? 'Choose from Gallery';
+    final removePhotoLabel = t?.removePhoto ?? 'Remove Photo';
+
     return show<ImageSource?>(
       context: context,
       title: title,
@@ -88,7 +95,7 @@ class AppBottomSheet extends StatelessWidget {
               includeVideo ? CupertinoIcons.video_camera : CupertinoIcons.camera,
               color: theme.colorScheme.primary,
             ),
-            title: Text(includeVideo ? 'Record Video' : 'Take Photo'),
+            title: Text(includeVideo ? recordVideoLabel : takePhotoLabel),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
@@ -100,7 +107,7 @@ class AppBottomSheet extends StatelessWidget {
               CupertinoIcons.photo_on_rectangle,
               color: theme.colorScheme.primary,
             ),
-            title: const Text('Choose from Gallery'),
+            title: Text(chooseGalleryLabel),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
@@ -114,7 +121,7 @@ class AppBottomSheet extends StatelessWidget {
                 color: theme.colorScheme.error,
               ),
               title: Text(
-                'Remove Photo',
+                removePhotoLabel,
                 style: TextStyle(color: theme.colorScheme.error),
               ),
               shape: RoundedRectangleBorder(

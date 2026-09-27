@@ -5,6 +5,7 @@ class IngredientSubstitution {
     required this.ratio,
     required this.culinaryNote,
     this.isAvailableInPantry = false,
+    this.estimatedSavingsPercent,
   });
 
   final String targetIngredient;
@@ -12,9 +13,11 @@ class IngredientSubstitution {
   final String ratio;
   final String culinaryNote;
   final bool isAvailableInPantry;
+  final double? estimatedSavingsPercent;
 
   IngredientSubstitution copyWith({
     bool? isAvailableInPantry,
+    double? estimatedSavingsPercent,
   }) {
     return IngredientSubstitution(
       targetIngredient: targetIngredient,
@@ -22,6 +25,8 @@ class IngredientSubstitution {
       ratio: ratio,
       culinaryNote: culinaryNote,
       isAvailableInPantry: isAvailableInPantry ?? this.isAvailableInPantry,
+      estimatedSavingsPercent:
+          estimatedSavingsPercent ?? this.estimatedSavingsPercent,
     );
   }
 }

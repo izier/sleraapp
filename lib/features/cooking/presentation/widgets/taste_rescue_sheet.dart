@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/ai/taste_rescue_ai_service.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
@@ -37,7 +38,7 @@ class TasteRescueSheet extends ConsumerStatefulWidget {
   }) {
     return AppBottomSheet.show<void>(
       context: context,
-      title: 'Taste Rescue & Kitchen First Aid',
+      title: AppLocalizations.of(context)!.tasteRescueSheetTitle,
       child: TasteRescueSheet(
         recipe: recipe,
         currentStepIndex: currentStepIndex,
@@ -226,7 +227,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? Colors.white : theme.colorScheme.onSurface,
+                        color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                       ),
                     ),
                     selected: isSelected,
@@ -441,7 +442,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           ? null
                           : () => _submitAiDiagnosis(pantryLines, isIndonesian),
                       icon: _isAiDiagnosing
-                          ? const AppleLoadingIndicator(size: 16, color: Colors.white)
+                          ? AppleLoadingIndicator(size: 16, color: theme.colorScheme.onPrimary)
                           : const Icon(CupertinoIcons.wand_stars, size: 16),
                       label: Text(
                         _isAiDiagnosing

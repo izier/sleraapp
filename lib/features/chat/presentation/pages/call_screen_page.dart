@@ -269,7 +269,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(CupertinoIcons.back, color: Colors.white70),
+                        icon: const Icon(CupertinoIcons.back, color: AppColors.textSecondaryDark),
                         onPressed: () => context.pop(),
                       ),
                       const Spacer(),
@@ -277,14 +277,14 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.black45,
+                            color: AppColors.overlayMid,
                             borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(color: Colors.white12),
+                            border: Border.all(color: AppColors.dividerDark),
                           ),
                           child: Text(
                             _formatDuration(_callSeconds),
                             style: const TextStyle(
-                              color: Colors.greenAccent,
+                              color: AppColors.success,
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               fontFamily: 'Courier',
@@ -301,7 +301,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                       ? (_isVideoEnabled ? 'GROUP VIDEO CALL' : 'GROUP AUDIO CALL')
                       : (_isVideoEnabled ? t.chatVideoCall : t.chatAudioCall),
                   style: const TextStyle(
-                    color: Colors.white70,
+                    color: AppColors.textSecondaryDark,
                     fontSize: 13,
                     letterSpacing: 1.1,
                     fontWeight: FontWeight.w500,
@@ -313,7 +313,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 Text(
                   widget.receiverName,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
@@ -324,12 +324,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 if (_status != CallStatus.connected)
                   Text(
                     widget.isCaller ? t.chatCalling : t.chatCalling,
-                    style: const TextStyle(color: Colors.white60, fontSize: 14),
+                    style: TextStyle(color: AppColors.textSecondaryDark.withValues(alpha: 0.7), fontSize: 14),
                   )
                 else if (widget.isGroupCall)
                   Text(
                     '${activeParticipantIds.length} participant${activeParticipantIds.length == 1 ? '' : 's'} connected',
-                    style: const TextStyle(color: Colors.white60, fontSize: 13),
+                    style: TextStyle(color: AppColors.textSecondaryDark.withValues(alpha: 0.7), fontSize: 13),
                   ),
 
                 // Body Content: 1-on-1 vs Multi-Participant Group View
@@ -489,7 +489,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               child: profileAsync.when(
                 data: (profile) => UserAvatar(url: profile?.avatarUrl, radius: 36),
                 loading: () => const AppleLoadingIndicator(size: 24),
-                error: (_, _) => const Icon(CupertinoIcons.person_fill, size: 40, color: Colors.white54),
+                error: (_, _) => const Icon(CupertinoIcons.person_fill, size: 40, color: AppColors.textTertiaryDark),
               ),
             ),
 
@@ -500,7 +500,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: const BoxDecoration(
-                color: Colors.black54,
+                color: AppColors.overlayMid,
                 borderRadius: AppRadius.pillRadius,
               ),
               child: Row(
@@ -508,7 +508,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 children: [
                   Icon(
                     isLocal && _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
-                    color: isLocal && _isMuted ? Colors.redAccent : Colors.greenAccent,
+                    color: isLocal && _isMuted ? AppColors.error : AppColors.success,
                     size: 12,
                   ),
                   const SizedBox(width: 4),
@@ -519,10 +519,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                           : (profile?.displayName.isNotEmpty == true
                               ? profile!.displayName
                               : (profile?.username ?? 'Member')),
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textOnDark, fontSize: 12),
                     ),
-                    loading: () => const Text('...', style: TextStyle(color: Colors.white, fontSize: 12)),
-                    error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    loading: () => const Text('...', style: TextStyle(color: AppColors.textOnDark, fontSize: 12)),
+                    error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: AppColors.textOnDark, fontSize: 12)),
                   ),
                 ],
               ),
@@ -554,7 +554,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.greenAccent.withValues(
+                      color: AppColors.success.withValues(
                         alpha: 0.8 - _rippleController.value * 0.8,
                       ),
                       width: 2,
@@ -582,10 +582,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: const BoxDecoration(
-                    color: Colors.redAccent,
+                    color: AppColors.error,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(CupertinoIcons.mic_off, size: 12, color: Colors.white),
+                  child: const Icon(CupertinoIcons.mic_off, size: 12, color: AppColors.textOnDark),
                 ),
               ),
           ],
@@ -599,12 +599,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     ? profile!.displayName
                     : (profile?.username ?? 'Member')),
             style: AppTypography.subheadline.copyWith(
-              color: Colors.white,
+              color: AppColors.textOnDark,
               fontWeight: FontWeight.bold,
             ),
           ),
           loading: () => const SizedBox(width: 40, height: 12),
-          error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: Colors.white)),
+          error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: AppColors.textOnDark)),
         ),
       ],
     );
@@ -627,19 +627,19 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   width: 64,
                   height: 64,
                   decoration: const BoxDecoration(
-                    color: Colors.redAccent,
+                    color: AppColors.error,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     CupertinoIcons.phone_down_fill,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     size: 28,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   t.chatEndCall,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 13),
                 ),
               ],
             ),
@@ -655,19 +655,19 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                   width: 64,
                   height: 64,
                   decoration: const BoxDecoration(
-                    color: Colors.green,
+                    color: AppColors.success,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     CupertinoIcons.phone_fill,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     size: 28,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   t.chatCallConnected,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 13),
                 ),
               ],
             ),
@@ -683,9 +683,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.black54,
+        color: AppColors.overlayMid,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.dividerDark),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -728,12 +728,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
               width: 56,
               height: 56,
               decoration: const BoxDecoration(
-                color: Colors.redAccent,
+                color: AppColors.error,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 CupertinoIcons.phone_down_fill,
-                color: Colors.white,
+                color: AppColors.textOnDark,
                 size: 26,
               ),
             ),
@@ -758,19 +758,19 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.15),
+              color: isActive ? AppColors.surfaceLight : AppColors.surfaceLight.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
-              color: isActive ? Colors.black87 : Colors.white,
+              color: isActive ? AppColors.textPrimary : AppColors.textOnDark,
               size: 24,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
+            style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
           ),
         ],
       ),

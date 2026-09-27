@@ -1,0 +1,65 @@
+{
+  "region": "id_banten",
+  "city": "tangerang",
+  "venues": [
+    {
+      "venueId": "pasar_anyar_tangerang",
+      "venueName": "Pasar Anyar Tangerang",
+      "district": "tangerang",
+      "venueType": "traditional_market",
+      "description": "Pasar induk tradisional legendaris Kota Tangerang untuk komoditas sayur, daging sapi, dan sembako",
+      "coordinates": { "latitude": -6.1742, "longitude": 106.6341 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_lama_tangerang",
+      "venueName": "Pasar Lama Tangerang",
+      "district": "tangerang",
+      "venueType": "traditional_market",
+      "description": "Kawasan pasar bersejarah Pecinan untuk aneka rempah, bumbu khas, dan hasil laut",
+      "coordinates": { "latitude": -6.1795, "longitude": 106.6318 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_modern_bsd",
+      "venueName": "Pasar Modern BSD",
+      "district": "serpong",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional percontohan nasional yang bersih dan tertata rapi untuk daging segar dan sayur organik",
+      "coordinates": { "latitude": -6.3021, "longitude": 106.6854 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "grandlucky",
+      "venueName": "GrandLucky Superstore",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket premium dengan pilihan lengkap bahan makanan segar lokal dan impor berkualitas",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan ayam broiler",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

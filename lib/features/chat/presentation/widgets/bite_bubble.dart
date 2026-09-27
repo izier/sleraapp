@@ -48,7 +48,7 @@ class BiteBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: theme.shadowColor.withValues(alpha: 0.08),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -72,35 +72,35 @@ class BiteBubble extends StatelessWidget {
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
                             height: 150,
-                            color: Colors.black26,
+                            color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
                             child: const Center(child: AppleLoadingIndicator(size: 20)),
                           ),
                           errorWidget: (context, url, error) => Container(
                             height: 150,
                             color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                            child: const Center(
-                              child: Icon(CupertinoIcons.play_rectangle, size: 40, color: Colors.white54),
+                            child: Center(
+                              child: Icon(CupertinoIcons.play_rectangle, size: 40, color: theme.colorScheme.onSurfaceVariant),
                             ),
                           ),
                         )
                       : Container(
                           height: 150,
                           color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                          child: const Center(
-                            child: Icon(CupertinoIcons.play_rectangle, size: 40, color: Colors.white54),
+                          child: Center(
+                            child: Icon(CupertinoIcons.play_rectangle, size: 40, color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ),
                 ),
                 // Play Icon Button overlay
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
+                  decoration: const BoxDecoration(
+                    color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     CupertinoIcons.play_fill,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     size: 24,
                   ),
                 ),
@@ -111,13 +111,13 @@ class BiteBubble extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.black87,
+                        color: AppColors.overlayDark,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '${durationSeconds ~/ 60}:${(durationSeconds % 60).toString().padLeft(2, '0')}',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),

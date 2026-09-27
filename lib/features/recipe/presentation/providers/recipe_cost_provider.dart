@@ -19,6 +19,7 @@ import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/domain/entities/generated_ingredient_price_estimate.dart';
 import '../../../shopping/domain/entities/regional_price_index.dart';
+import '../../../shopping/domain/services/commodity_proxy_registry.dart';
 import '../../../shopping/domain/services/generated_ingredient_price_cache_service.dart';
 import '../../../shopping/domain/services/ingredient_cost_resolver.dart';
 import '../../../shopping/domain/services/regional_price_index_service.dart';
@@ -332,6 +333,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         ref.read(personalizationProvider).value ?? UserPersonalization.empty();
     final user = ref.read(authStateProvider).value;
     final city = personalization.city?.trim();
+    final venueId = personalization.preferredVenueId?.trim();
     final preferredStore = personalization.preferredStores.isEmpty
         ? ''
         : personalization.preferredStores.first;
@@ -381,6 +383,7 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         ingredientId: ingredientId,
         region: location,
         city: city,
+        venueId: venueId,
         storeType: storeType,
       );
       checkedDocIds.addAll(indexDocIds);
@@ -472,6 +475,46 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         Logger.error('Recipe cost cache lookup failed', e, null, {
           'checkedDocIds': checkedDocIds.join(', '),
         });
+      }
+
+      // Check for parent commodity proxy fallback (e.g. beef_shank -> beef)
+      final proxy = CommodityProxyRegistry.findProxy(ingredientId);
+      if (proxy != null) {
+        final proxyDocIds = RegionalPriceIndexService.candidateDocIds(
+          ingredientId: proxy.targetIngredientId,
+          region: location,
+          city: city,
+          venueId: venueId,
+          storeType: storeType,
+        );
+
+        for (final docId in proxyDocIds) {
+          try {
+            final doc = await indexColl.doc(docId).get();
+            if (!doc.exists) continue;
+
+            final parentIndex = RegionalPriceIndex.fromMap(doc.id, doc.data()!);
+            if (parentIndex.averagePrice <= 0 ||
+                !_isFreshPrice(parentIndex.updatedAt)) {
+              continue;
+            }
+
+            final proxyResolution =
+                IngredientCostResolver.fromProxyCommodityIndex(
+                  itemId: ingredient.id,
+                  itemName: name,
+                  quantity: requestedQuantity,
+                  unit: requestedUnit,
+                  parentIndex: parentIndex,
+                  priceMultiplier: proxy.priceMultiplier,
+                  confidenceDiscount: proxy.confidenceDiscount,
+                );
+            if (proxyResolution != null) {
+              results.add(proxyResolution);
+              continue ingredientLoop;
+            }
+          } catch (_) {}
+        }
       }
 
       final sidecarResolution =

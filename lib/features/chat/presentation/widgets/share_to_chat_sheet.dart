@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -250,10 +252,11 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
       }
 
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Sent to $roomName!'),
+            content: Text(t.sentToRoomToast(roomName)),
             action: SnackBarAction(
               label: 'Open Chat',
               onPressed: () {
@@ -271,9 +274,10 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         setState(() => _isSending = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: $e')),
+          SnackBar(content: Text(t.failedToForwardMessage(e.toString()))),
         );
       }
     }
@@ -311,7 +315,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
             color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
+              color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
             ),
           ),
           child: Row(
@@ -432,7 +436,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
                           : null,
                       trailing: isSelected
                           ? Icon(CupertinoIcons.checkmark_circle_fill, color: theme.colorScheme.primary)
-                          : const Icon(CupertinoIcons.circle, color: Colors.grey),
+                          : Icon(CupertinoIcons.circle, color: theme.colorScheme.outlineVariant),
                       onTap: () {
                         setState(() {
                           _selectedRoomId = room.id;
@@ -453,7 +457,7 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: _isSending
-              ? const CupertinoActivityIndicator(color: Colors.white)
+              ? const CupertinoActivityIndicator(color: AppColors.textOnPrimary)
               : Text(
                   _selectedRoomId != null
                       ? 'Send to $_selectedRoomName'

@@ -117,6 +117,7 @@ final videoPostsProvider = StreamProvider<List<VideoPost>>((ref) {
   final currentUserId = FirebaseAuth.instance.currentUser?.uid;
 
   return collection
+      .where('status', isEqualTo: 'approved')
       .orderBy('createdAt', descending: true)
       .snapshots()
       .map((snapshot) {

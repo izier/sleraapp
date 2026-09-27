@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 
 class LocationBubble extends StatelessWidget {
@@ -40,6 +41,7 @@ class LocationBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final lat = message.locationLatitude;
@@ -56,7 +58,7 @@ class LocationBubble extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.shadowColor.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -110,7 +112,7 @@ class LocationBubble extends StatelessWidget {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
+                            color: theme.shadowColor.withValues(alpha: 0.3),
                             blurRadius: 6,
                             spreadRadius: 1,
                           ),
@@ -118,7 +120,7 @@ class LocationBubble extends StatelessWidget {
                       ),
                       child: const Icon(
                         CupertinoIcons.location_solid,
-                        color: Colors.white,
+                        color: AppColors.textOnPrimary,
                         size: 20,
                       ),
                     ),
@@ -156,7 +158,7 @@ class LocationBubble extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     icon: const Icon(CupertinoIcons.map, size: 16),
-                    label: const Text('Open in Maps'),
+                    label: Text(t.openInMapsAction),
                     style: OutlinedButton.styleFrom(
                       shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
                       padding: const EdgeInsets.symmetric(vertical: 8),

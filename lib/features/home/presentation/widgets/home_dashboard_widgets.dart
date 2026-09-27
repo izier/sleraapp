@@ -1,8 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../shared/utils/string_utils.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../shopping/presentation/widgets/subwidgets/shopping_summary_card.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -22,6 +26,7 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
+import '../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
 import '../../../social/presentation/providers/video_post_provider.dart';
@@ -119,10 +124,9 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final pantryAsync = ref.watch(pantryLinesProvider);
     final shoppingAsync = ref.watch(shoppingListProvider);
+    final readyMatches = ref.watch(pantryMatchedRecipesProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,11 +136,54 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                t.kitchenGlance,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  Text(
+                    t.kitchenGlance,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (_activeTab == 0 && readyMatches.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    InkWell(
+                      onTap: () => context.go(RouteNames.kitchen),
+                      borderRadius: AppRadius.pillRadius,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.15),
+                          borderRadius: AppRadius.pillRadius,
+                          border: Border.all(
+                            color: AppColors.success.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.flame_fill,
+                              size: 10,
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${readyMatches.length} ${t.readyToCookTitle}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.success,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               TextButton(
                 onPressed: () {
@@ -200,59 +247,46 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                             ?.difference(DateTime.now())
                             .inDays;
 
-                        return Container(
-                          width: 140,
-                          margin: const EdgeInsets.only(right: AppSpacing.sm),
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: appTheme.cardColor,
-                            borderRadius: AppRadius.cardRadius,
-                            border: Border.all(
-                              color: isLowConfidence
-                                  ? AppColors.warning.withValues(alpha: 0.3)
-                                  : Colors.transparent,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                item.displayName,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodyEmphasized,
-                              ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${item.quantityValue} ${item.quantityUnit}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.caption1.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  if (daysLeft != null)
-                                    Text(
-                                      daysLeft <= 0
-                                          ? 'Expired'
-                                          : '${daysLeft}d left',
-                                      style: AppTypography.caption1.copyWith(
-                                        color: daysLeft <= 2
-                                            ? AppColors.error
-                                            : AppColors.success,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
+                        final Color statusOutlineColor;
+                        final String? statusLabel;
+                        final Color statusLabelColor;
+
+                        if (daysLeft != null) {
+                          if (daysLeft <= 0) {
+                            statusOutlineColor = AppColors.error;
+                            statusLabel = t.homeExpiredBadge;
+                            statusLabelColor = AppColors.error;
+                          } else if (daysLeft <= 2) {
+                            statusOutlineColor = AppColors.warning;
+                            statusLabel = t.homeDaysLeft(daysLeft);
+                            statusLabelColor = AppColors.warning;
+                          } else {
+                            statusOutlineColor = AppColors.success;
+                            statusLabel = t.homeDaysLeft(daysLeft);
+                            statusLabelColor = AppColors.success;
+                          }
+                        } else {
+                          statusOutlineColor = isLowConfidence
+                              ? AppColors.warning
+                              : AppColors.success.withValues(alpha: 0.4);
+                          statusLabel = null;
+                          statusLabelColor = AppColors.success;
+                        }
+
+                        final quantityText = _formatItemQuantity(
+                          quantityValue: item.quantityValue,
+                          quantityUnit: item.quantityUnit,
+                        );
+
+                        return Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: _KitchenGlanceItemCard(
+                            title: item.displayName,
+                            quantity: quantityText,
+                            statusOutlineColor: statusOutlineColor,
+                            statusLabel: statusLabel,
+                            statusLabelColor: statusLabelColor,
+                            onTap: () => context.go(RouteNames.kitchen),
                           ),
                         );
                       },
@@ -263,52 +297,60 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
                 )
               : shoppingAsync.when(
                   data: (items) {
-                    final activeItems = items
-                        .where((i) => !i.isChecked)
-                        .toList();
+                    final personalization =
+                        ref.watch(personalizationProvider).value ??
+                        UserPersonalization.empty();
+                    final activeItems =
+                        items.where((i) => !i.isChecked).toList();
+                    final checkedItems =
+                        items.where((i) => i.isChecked).toList();
+                    final displayItems = [...activeItems, ...checkedItems];
+
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
                       padding: EdgeInsets.symmetric(
                         horizontal: widget.sidePadding,
                       ),
-                      itemCount: activeItems.length + 1,
+                      itemCount: displayItems.length + 1,
                       itemBuilder: (context, index) {
-                        if (index == activeItems.length) {
+                        if (index == displayItems.length) {
                           return _buildAddCard(
                             context,
                             onTap: () => _addShoppingItem(context, ref),
                           );
                         }
-                        final item = activeItems[index];
+                        final item = displayItems[index];
+                        final price = item.price;
+                        final priceLabel = (price != null && price > 0)
+                            ? formatShoppingCurrency(
+                                price,
+                                item.currency,
+                                personalization,
+                              )
+                            : null;
 
-                        return Container(
-                          width: 140,
-                          margin: const EdgeInsets.only(right: AppSpacing.sm),
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: appTheme.cardColor,
-                            borderRadius: AppRadius.cardRadius,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                item.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodyEmphasized,
-                              ),
-                              Text(
-                                item.quantity,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption1.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                        final quantityText = _formatItemQuantity(
+                          quantityValue:
+                              item.quantityValue > 0 ? item.quantityValue : null,
+                          quantityUnit: item.quantityUnit,
+                          rawQuantity: item.quantity,
+                        );
+
+                        return Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: _KitchenGlanceItemCard(
+                            title: item.name,
+                            quantity: quantityText,
+                            priceLabel: priceLabel,
+                            isChecked: item.isChecked,
+                            isShopping: true,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(shoppingListControllerProvider)
+                                  .toggleItem(item.id, !item.isChecked);
+                            },
                           ),
                         );
                       },
@@ -323,6 +365,7 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
   }
 
   Widget _buildAddCard(BuildContext context, {required VoidCallback onTap}) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final appTheme =
         theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
@@ -347,12 +390,176 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Add',
+              t.add,
               style: AppTypography.caption1Emphasized.copyWith(
                 color: theme.colorScheme.primary,
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatItemQuantity({
+  double? quantityValue,
+  String? quantityUnit,
+  String? rawQuantity,
+}) {
+  if (quantityValue != null && quantityValue > 0) {
+    final valStr = (quantityValue % 1 == 0)
+        ? quantityValue.toInt().toString()
+        : quantityValue
+            .toString()
+            .replaceAll(RegExp(r'0+$'), '')
+            .replaceAll(RegExp(r'\.$'), '');
+    final u = quantityUnit?.trim() ?? '';
+    return u.isNotEmpty ? '$valStr $u' : valStr;
+  }
+  if (rawQuantity != null && rawQuantity.isNotEmpty) {
+    final match =
+        RegExp(r'^(\d+(?:\.\d+)?)\s*(.*)$').firstMatch(rawQuantity.trim());
+    if (match != null) {
+      final numVal = double.tryParse(match.group(1)!);
+      if (numVal != null) {
+        final valStr = (numVal % 1 == 0)
+            ? numVal.toInt().toString()
+            : numVal
+                .toString()
+                .replaceAll(RegExp(r'0+$'), '')
+                .replaceAll(RegExp(r'\.$'), '');
+        final unit = match.group(2) ?? '';
+        return unit.isNotEmpty ? '$valStr $unit' : valStr;
+      }
+    }
+    return rawQuantity;
+  }
+  return '';
+}
+
+class _KitchenGlanceItemCard extends StatelessWidget {
+  const _KitchenGlanceItemCard({
+    required this.title,
+    required this.quantity,
+    this.statusOutlineColor,
+    this.statusLabel,
+    this.statusLabelColor,
+    this.priceLabel,
+    this.isChecked = false,
+    this.isShopping = false,
+    this.onTap,
+  });
+
+  final String title;
+  final String quantity;
+  final Color? statusOutlineColor;
+  final String? statusLabel;
+  final Color? statusLabelColor;
+  final String? priceLabel;
+  final bool isChecked;
+  final bool isShopping;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+
+    final borderColor = statusOutlineColor ??
+        (isChecked
+            ? AppColors.success.withValues(alpha: 0.5)
+            : theme.colorScheme.outlineVariant.withValues(alpha: 0.2));
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.cardRadius,
+        child: Ink(
+          width: 140,
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: appTheme.cardColor,
+            borderRadius: AppRadius.cardRadius,
+            border: Border.all(
+              color: borderColor,
+              width: statusOutlineColor != null ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title.capitalize(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyEmphasized.copyWith(
+                        decoration:
+                            isChecked ? TextDecoration.lineThrough : null,
+                        color: isChecked
+                            ? theme.colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.6)
+                            : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (isShopping) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      isChecked
+                          ? CupertinoIcons.checkmark_circle_fill
+                          : CupertinoIcons.circle,
+                      size: 16,
+                      color: isChecked
+                          ? AppColors.success
+                          : theme.colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.4),
+                    ),
+                  ],
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      quantity,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption1.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (statusLabel != null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      statusLabel!,
+                      style: AppTypography.caption1.copyWith(
+                        color: statusLabelColor ?? AppColors.success,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ] else if (priceLabel != null && priceLabel!.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      priceLabel!,
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -600,7 +807,7 @@ class CookingPlanWidget extends ConsumerWidget {
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: appTheme.surfaceAltColor,
               borderRadius: const BorderRadius.all(
                 Radius.circular(AppRadius.sm),
               ),
@@ -612,7 +819,7 @@ class CookingPlanWidget extends ConsumerWidget {
                   : null,
             ),
             child: p.recipe.mainImageUrl == null
-                ? const Icon(CupertinoIcons.doc_text, color: Colors.grey)
+                ? Icon(CupertinoIcons.doc_text, color: theme.colorScheme.onSurfaceVariant)
                 : null,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -704,7 +911,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
               if (reels.isEmpty) {
                 return Center(
                   child: Text(
-                    'No reels found',
+                    t.homeNoReelsFound,
                     style: AppTypography.caption1.copyWith(
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                     ),
@@ -739,12 +946,12 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                       child: Stack(
                         children: [
                           Container(
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               borderRadius: AppRadius.cardRadius,
                               gradient: LinearGradient(
                                 colors: [
-                                  Colors.transparent,
-                                  Colors.black.withValues(alpha: 0.8),
+                                  AppColors.transparent,
+                                  AppColors.overlayDark,
                                 ],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -754,7 +961,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                           const Center(
                             child: Icon(
                               CupertinoIcons.play_fill,
-                              color: Colors.white70,
+                              color: AppColors.textSecondaryDark,
                               size: 32,
                             ),
                           ),
@@ -772,7 +979,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption1Emphasized
                                       .copyWith(
-                                        color: Colors.white,
+                                        color: AppColors.textOnDark,
                                         fontSize: 9,
                                       ),
                                 ),
@@ -782,7 +989,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption1.copyWith(
-                                    color: Colors.white70,
+                                    color: AppColors.textSecondaryDark,
                                     fontSize: 8,
                                   ),
                                 ),
@@ -799,7 +1006,7 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
             loading: () => const Center(child: AppleLoadingIndicator(size: 24)),
             error: (error, _) => Center(
               child: Text(
-                'Error loading reels',
+                t.errorSomethingWentWrong,
                 style: AppTypography.caption2.copyWith(color: AppColors.error),
               ),
             ),
@@ -817,10 +1024,12 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
     super.key,
     required this.recipes,
     required this.authorProfiles,
+    this.sidePadding = AppSpacing.md,
   });
 
   final List<Recipe> recipes;
   final Map<String, dynamic> authorProfiles;
+  final double sidePadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -833,8 +1042,8 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
     for (int i = 0; i < recipes.length; i++) {
       cards.add(
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+          padding: EdgeInsets.symmetric(
+            horizontal: sidePadding,
             vertical: AppSpacing.xs,
           ),
           child: RecipeCard(
@@ -875,8 +1084,8 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
 
         cards.add(
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
+            padding: EdgeInsets.symmetric(
+              horizontal: sidePadding,
               vertical: AppSpacing.xs,
             ),
             child: RecipeCard(
@@ -885,13 +1094,12 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
               onTap: () {
                 AdaptiveDialog.show(
                   context,
-                  title: 'Sponsored Recipe',
-                  content:
-                      'This recipe is sponsored by our culinary partner, Kecap Bango.\n\nWant to cook ad-free and unlock premium features? Upgrade to Slera Plus or Pro today!',
+                  title: t.homeSponsoredTitle,
+                  content: t.homeSponsoredMessage(sponsoredAuthor.displayName),
                   actions: [
                     AdaptiveDialogAction(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
+                      child: Text(t.cancel),
                     ),
                     AdaptiveDialogAction(
                       isDefault: true,
@@ -899,7 +1107,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
                         Navigator.pop(context);
                         context.push(RouteNames.billingPlansSettings);
                       },
-                      child: const Text('Upgrade Now'),
+                      child: Text(t.homeUpgradeNow),
                     ),
                   ],
                 );
@@ -917,7 +1125,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
                   ),
                 ),
                 child: Text(
-                  'SPONSORED',
+                  t.homeSponsoredBadge,
                   style: TextStyle(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -935,7 +1143,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: EdgeInsets.symmetric(horizontal: sidePadding),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

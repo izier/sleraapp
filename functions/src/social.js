@@ -10,7 +10,7 @@ const {
 const rendersharecard = onRequest(
     {
       cors: true,
-      region: "asia-southeast2",
+      region: "us-central1",
       concurrency: 80,
       maxInstances: 20,
     },

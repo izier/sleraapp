@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -27,7 +28,7 @@ class CreateGroupSheet extends ConsumerStatefulWidget {
     final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
-      title: t.chatNewGroup,
+      title: t.createGroupTitle,
       child: const CreateGroupSheet(),
     );
   }
@@ -56,9 +57,10 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
   }
 
   Future<void> _pickAvatar() async {
+    final t = AppLocalizations.of(context)!;
     final source = await AppBottomSheet.showImageSourcePicker(
       context,
-      title: 'Group Photo',
+      title: t.groupPhotoLabel,
       onRemove: _selectedAvatarPath != null
           ? () => setState(() => _selectedAvatarPath = null)
           : null,
@@ -127,7 +129,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to create group: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -140,14 +142,10 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
     final currentUser = ref.watch(authStateProvider).value;
     final t = AppLocalizations.of(context)!;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           // Group Avatar & Basic Info Section
           Center(
             child: GestureDetector(
@@ -193,7 +191,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                       child: const Icon(
                         CupertinoIcons.camera_fill,
                         size: 14,
-                        color: Colors.white,
+                        color: AppColors.textOnPrimary,
                       ),
                     ),
                   ),
@@ -228,7 +226,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           AppTextField(
             controller: _descriptionController,
             textCapitalization: TextCapitalization.sentences,
-            hintText: 'Group topic or description (optional)',
+            hintText: t.groupDescriptionOptional,
             prefixIcon: CupertinoIcons.text_alignleft,
             onChanged: (_) => setState(() {}),
           ),
@@ -282,13 +280,13 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                               child: Container(
                                 padding: const EdgeInsets.all(2),
                                 decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
+                                  color: AppColors.error,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   CupertinoIcons.xmark,
                                   size: 10,
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                 ),
                               ),
                             ),
@@ -319,7 +317,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           // Search Contacts Field
           AppTextField(
             controller: _searchController,
-            hintText: 'Search friends by name or @username...',
+            hintText: t.searchFriendsHint,
             prefixIcon: CupertinoIcons.search,
             onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
           ),
@@ -389,7 +387,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                               shape: BoxShape.circle,
                               color: isSelected
                                   ? theme.colorScheme.primary
-                                  : Colors.transparent,
+                                  : AppColors.transparent,
                               border: Border.all(
                                 color: isSelected
                                     ? theme.colorScheme.primary
@@ -401,7 +399,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                                 ? const Icon(
                                     CupertinoIcons.checkmark,
                                     size: 14,
-                                    color: Colors.white,
+                                    color: AppColors.textOnPrimary,
                                   )
                                 : null,
                           ),
@@ -451,19 +449,18 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                     ),
                   )
                 : Text(
                     '${t.chatCreateGroup} (${_selectedUsers.length})',
                     style: AppTypography.headline.copyWith(
-                      color: Colors.white,
+                      color: AppColors.textOnPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
           ),
         ],
-      ),
-    );
+      );
   }
 }

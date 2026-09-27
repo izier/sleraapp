@@ -245,9 +245,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Image attached from clipboard'),
-              duration: Duration(seconds: 1),
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.imageAttachedFromClipboard),
+              duration: const Duration(seconds: 1),
             ),
           );
         }
@@ -348,7 +348,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed to start call: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToStartCall(e.toString()))));
       }
     }
   }
@@ -384,7 +384,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed to start group call: $e')));
+        ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToStartGroupCall(e.toString()))));
       }
     }
   }
@@ -415,6 +415,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _confirmDeleteChat(BuildContext context) {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final t = AppLocalizations.of(context)!;
 
     ChatDeleteModal.show(
       context,
@@ -429,7 +430,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         } catch (e) {
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -445,7 +446,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         } catch (e) {
           if (mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -596,7 +597,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Failed to edit message: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToEditMessage(e.toString()))));
         }
       }
       return;
@@ -690,7 +691,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Failed to upload media: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToUploadMedia(e.toString()))));
         }
       } finally {
         ref
@@ -718,7 +719,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Failed to forward message: $e')));
+          ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToForwardMessage(e.toString()))));
         }
       }
       return;
@@ -962,7 +963,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             ],
             PopupMenuButton<String>(
               icon: const Icon(CupertinoIcons.ellipsis_vertical),
-              tooltip: 'Chat options',
+              tooltip: t.chatOptions,
               elevation: 6,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -1384,10 +1385,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.15),
+                    color: AppColors.success.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: Border.all(
-                      color: Colors.green.withValues(alpha: 0.4),
+                      color: AppColors.success.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Row(
@@ -1396,12 +1397,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         width: 34,
                         height: 34,
                         decoration: const BoxDecoration(
-                          color: Colors.green,
+                          color: AppColors.success,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           CupertinoIcons.phone_fill,
-                          color: Colors.white,
+                          color: AppColors.textOnPrimary,
                           size: 16,
                         ),
                       ),
@@ -1411,14 +1412,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Active Group Call',
+                              t.activeGroupCall,
                               style: AppTypography.subheadline.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             Text(
-                              'Call in progress · Tap to join',
+                              t.callInProgressTapToJoin,
                               style: AppTypography.caption2.copyWith(
                                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
@@ -1428,7 +1429,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       ),
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.green,
+                          backgroundColor: AppColors.success,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 6,
@@ -1457,10 +1458,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                               },
                             );
                         },
-                        child: const Text(
-                          'Join',
-                          style: TextStyle(
-                            color: Colors.white,
+                        child: Text(
+                          t.joinCallAction,
+                          style: const TextStyle(
+                            color: AppColors.textOnPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
                           ),
@@ -1789,7 +1790,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                                        color: theme.shadowColor.withValues(alpha: isDark ? 0.3 : 0.08),
                                         blurRadius: 16,
                                         offset: const Offset(0, 4),
                                       ),
@@ -1800,7 +1801,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                       const Icon(
                                         CupertinoIcons.slash_circle,
                                         size: 20,
-                                        color: Colors.redAccent,
+                                        color: AppColors.error,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -1830,7 +1831,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                                        color: theme.shadowColor.withValues(alpha: isDark ? 0.3 : 0.08),
                                         blurRadius: 16,
                                         offset: const Offset(0, 4),
                                       ),
@@ -1846,7 +1847,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
-                                          'You cannot message this user because they only accept messages from accounts they follow.',
+                                          t.restrictedMessagesFollowersOnly,
                                           style: AppTypography.subheadline.copyWith(
                                             color: theme.colorScheme.onSurfaceVariant,
                                           ),
@@ -2197,7 +2198,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           width: double.infinity,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.teal,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               shape: RoundedRectangleBorder(
                                 borderRadius:
@@ -2338,7 +2340,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to send voice note')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.failedToSendVoiceNote)),
       );
     } finally {
       ref
@@ -2400,7 +2402,7 @@ Future<void> _openImageEditorForMessage(
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load image for editing: $e')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.failedToLoadImageForEditing(e.toString()))),
       );
     }
   }
@@ -2675,7 +2677,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                 : const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: isRecipe || isMediaOnly
-                                  ? Colors.transparent
+                                  ? AppColors.transparent
                                   : (widget.isMe
                                         ? (isDark
                                               ? theme
@@ -2712,7 +2714,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                               border: Border.all(
                                 color: widget.isSelected
                                     ? theme.colorScheme.primary
-                                    : Colors.transparent,
+                                    : AppColors.transparent,
                                 width: widget.isSelected ? 1.5 : 0,
                               ),
                             ),
@@ -2910,7 +2912,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                 border: Border.all(
                   color: hasReacted
                       ? theme.colorScheme.primary
-                      : Colors.transparent,
+                      : AppColors.transparent,
                   width: 1,
                 ),
               ),
@@ -2961,10 +2963,10 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
     showDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.25),
+      barrierColor: AppColors.scrim.withValues(alpha: 0.25),
       builder: (ctx) => Center(
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -2972,7 +2974,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
               borderRadius: BorderRadius.circular(32),
               boxShadow: const [
                 BoxShadow(
-                  color: Colors.black38,
+                  color: AppColors.cardShadowDark,
                   blurRadius: 16,
                   offset: Offset(0, 6),
                 ),
@@ -3042,19 +3044,19 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
     final messenger = ScaffoldMessenger.of(context);
     try {
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Row(
             children: [
-              SizedBox(
+              const SizedBox(
                 width: 16,
                 height: 16,
-                child: AppleLoadingIndicator(size: 16, color: Colors.white),
+                child: AppleLoadingIndicator(size: 16, color: AppColors.textOnDark),
               ),
-              SizedBox(width: 12),
-              Text('Saving to gallery...'),
+              const SizedBox(width: 12),
+              Text(AppLocalizations.of(context)!.savingToGalleryWait),
             ],
           ),
-          duration: Duration(seconds: 1),
+          duration: const Duration(seconds: 1),
         ),
       );
 
@@ -3075,7 +3077,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       if (!perm.isAuth && !perm.hasAccess) {
         if (mounted) {
           messenger.showSnackBar(
-            const SnackBar(content: Text('Storage permission denied')),
+            SnackBar(content: Text(AppLocalizations.of(context)!.storagePermissionDenied)),
           );
         }
         return;
@@ -3113,23 +3115,23 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
 
       if (mounted) {
         messenger.showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Row(
               children: [
-                Icon(CupertinoIcons.checkmark_alt,
-                    color: Colors.white, size: 18),
-                SizedBox(width: 8),
-                Text('Saved to Photos'),
+                const Icon(CupertinoIcons.checkmark_alt,
+                    color: AppColors.textOnDark, size: 18),
+                const SizedBox(width: 8),
+                Text(AppLocalizations.of(context)!.savedToPhotos),
               ],
             ),
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Failed to save: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.failedToSaveMedia(e.toString()))),
         );
       }
     }
@@ -3157,14 +3159,21 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
         await Clipboard.setData(ClipboardData(text: url));
       }
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(content: Text('Image copied')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.imageCopied),
+          ),
+        );
       }
     } catch (_) {
       ref.read(copiedChatImageProvider.notifier).state = url;
       await Clipboard.setData(ClipboardData(text: url));
       if (mounted) {
-        messenger
-            .showSnackBar(const SnackBar(content: Text('Image link copied')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.imageLinkCopied),
+          ),
+        );
       }
     }
   }
@@ -3254,6 +3263,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   void _showMessageActions(BuildContext context, WidgetRef ref) {
     HapticFeedback.mediumImpact();
     final messenger = ScaffoldMessenger.of(context);
+    final t = AppLocalizations.of(context)!;
     final isPinned = widget.message.isPinned;
     final isMedia = widget.message.type == 'image' ||
         widget.message.type == 'video' ||
@@ -3317,7 +3327,13 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             ? widget.message.text
             : widget.message.previewSnippet;
         await Clipboard.setData(ClipboardData(text: textToCopy));
-        messenger.showSnackBar(const SnackBar(content: Text('Message copied')));
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(t.messageCopied),
+            ),
+          );
+        }
       },
       onCopyImage: (isMedia && !isVideo) ? _copyMessageImage : null,
       onSave: isMedia ? _saveMessageMedia : null,
@@ -3402,7 +3418,7 @@ class _MessageMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = forceWhiteText
-        ? Colors.white.withValues(alpha: 0.85)
+        ? AppColors.textOnDark.withValues(alpha: 0.85)
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
 
     return Row(
@@ -3435,7 +3451,7 @@ class _MessageMeta extends StatelessWidget {
                       : CupertinoIcons.check_mark),
             size: 12,
             color: isRead
-                ? (forceWhiteText ? Colors.white : theme.colorScheme.primary)
+                ? (forceWhiteText ? AppColors.textOnDark : theme.colorScheme.primary)
                 : muted,
           ),
         ],
@@ -3799,7 +3815,7 @@ class _MessageBody extends ConsumerWidget {
                         ? CupertinoIcons.viewfinder_circle_fill
                         : CupertinoIcons.timer,
                     size: 16,
-                    color: Colors.white,
+                    color: AppColors.textOnPrimary,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -3819,7 +3835,7 @@ class _MessageBody extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Tap to view',
+                      t.tapToView,
                       style: TextStyle(
                         color: theme.colorScheme.primary,
                         fontSize: 12,
@@ -3929,7 +3945,7 @@ class _MessageBody extends ConsumerWidget {
                         ? CupertinoIcons.viewfinder_circle_fill
                         : CupertinoIcons.timer,
                     size: 16,
-                    color: Colors.white,
+                    color: AppColors.textOnPrimary,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -3993,7 +4009,7 @@ class _MessageBody extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
+                      color: AppColors.overlayMid,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: floatingMeta!,
@@ -4159,7 +4175,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                       ? CupertinoIcons.viewfinder_circle_fill
                       : CupertinoIcons.timer,
                   size: 16,
-                  color: Colors.white,
+                  color: AppColors.textOnPrimary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -4216,7 +4232,7 @@ class _VideoBubbleContent extends ConsumerWidget {
             child: Container(
               width: isMediaFullBleed ? 250 : 220,
               height: isMediaFullBleed ? 190 : 160,
-              color: Colors.black26,
+              color: AppColors.cardShadowDark,
               child: Stack(
                 fit: StackFit.expand,
                 alignment: Alignment.center,
@@ -4231,7 +4247,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                       errorWidget: (context, url, error) => const Center(
                         child: Icon(
                           CupertinoIcons.film,
-                          color: Colors.white70,
+                          color: AppColors.textSecondaryDark,
                           size: 36,
                         ),
                       ),
@@ -4243,7 +4259,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                       errorBuilder: (context, error, stackTrace) => const Center(
                         child: Icon(
                           CupertinoIcons.film,
-                          color: Colors.white70,
+                          color: AppColors.textSecondaryDark,
                           size: 36,
                         ),
                       ),
@@ -4252,7 +4268,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                     const Center(
                       child: Icon(
                         CupertinoIcons.film,
-                        color: Colors.white70,
+                        color: AppColors.textSecondaryDark,
                         size: 36,
                       ),
                     ),
@@ -4263,13 +4279,13 @@ class _VideoBubbleContent extends ConsumerWidget {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
+                        color: AppColors.overlayDark,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white38, width: 1.5),
+                        border: Border.all(color: AppColors.borderDark, width: 1.5),
                       ),
                       child: const Icon(
                         CupertinoIcons.play_fill,
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                         size: 22,
                       ),
                     ),
@@ -4287,13 +4303,13 @@ class _VideoBubbleContent extends ConsumerWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black87,
+                          color: AppColors.overlayDark,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           '${((message.videoPostDurationSeconds ?? message.audioDurationSeconds ?? 0) ~/ 60)}:${((message.videoPostDurationSeconds ?? message.audioDurationSeconds ?? 0) % 60).toString().padLeft(2, '0')}',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.textOnDark,
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -4311,7 +4327,7 @@ class _VideoBubbleContent extends ConsumerWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
+                          color: AppColors.overlayMid,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: floatingMeta!,
@@ -4379,7 +4395,7 @@ class _MediaGroupCollage extends StatelessWidget {
           child: Container(
             width: width,
             height: height,
-            color: Colors.black12,
+            color: AppColors.cardShadowLight,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -4394,18 +4410,18 @@ class _MediaGroupCollage extends StatelessWidget {
                   const Center(
                     child: Icon(
                       CupertinoIcons.play_circle_fill,
-                      color: Colors.white,
+                      color: AppColors.textOnDark,
                       size: 32,
                     ),
                   ),
                 if (index == 3 && count > 4)
                   Container(
-                    color: Colors.black54,
+                    color: AppColors.overlayMid,
                     child: Center(
                       child: Text(
                         '+${count - 3}',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -4419,7 +4435,7 @@ class _MediaGroupCollage extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: AppColors.overlayMid,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: floatingMeta!,
@@ -4761,7 +4777,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+              color: AppColors.scrim.withValues(alpha: isDark ? 0.35 : 0.08),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -4866,7 +4882,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                       child: Container(
                                         width: 64,
                                         height: 64,
-                                        color: Colors.black26,
+                                        color: AppColors.cardShadowDark,
                                         child: Stack(
                                           fit: StackFit.expand,
                                           children: [
@@ -4880,7 +4896,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                                         const Center(
                                                       child: Icon(
                                                         CupertinoIcons.photo,
-                                                        color: Colors.white60,
+                                                        color: AppColors.textSecondaryDark,
                                                       ),
                                                     ),
                                                   )
@@ -4891,7 +4907,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                                         const Center(
                                                       child: Icon(
                                                         CupertinoIcons.photo,
-                                                        color: Colors.white60,
+                                                        color: AppColors.textSecondaryDark,
                                                       ),
                                                     ),
                                                   ),
@@ -4902,12 +4918,12 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                                     4,
                                                   ),
                                                   decoration: const BoxDecoration(
-                                                    color: Colors.black45,
+                                                    color: AppColors.overlayMid,
                                                     shape: BoxShape.circle,
                                                   ),
                                                   child: const Icon(
                                                     CupertinoIcons.play_fill,
-                                                    color: Colors.white,
+                                                    color: AppColors.textOnDark,
                                                     size: 16,
                                                   ),
                                                 ),
@@ -4931,7 +4947,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                           child: const Text(
                                             '1',
                                             style: TextStyle(
-                                              color: Colors.white,
+                                              color: AppColors.textOnPrimary,
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -4948,7 +4964,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                             vertical: 1,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: Colors.orange.shade800,
+                                            color: AppColors.secondaryDark,
                                             borderRadius: BorderRadius.circular(
                                               6,
                                             ),
@@ -4956,7 +4972,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                           child: Text(
                                             '⏱️${item.ephemeralSeconds}s',
                                             style: const TextStyle(
-                                              color: Colors.white,
+                                              color: AppColors.textOnPrimary,
                                               fontSize: 9,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -4972,14 +4988,14 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: BoxDecoration(
-                                            color: Colors.black54,
+                                            color: AppColors.overlayMid,
                                             borderRadius: BorderRadius.circular(
                                               4,
                                             ),
                                           ),
                                           child: const Icon(
                                             CupertinoIcons.speaker_slash_fill,
-                                            color: Colors.orangeAccent,
+                                            color: AppColors.warning,
                                             size: 10,
                                           ),
                                         ),
@@ -4995,13 +5011,13 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: const BoxDecoration(
-                                            color: Colors.redAccent,
+                                            color: AppColors.error,
                                             shape: BoxShape.circle,
                                           ),
                                           child: const Icon(
                                             CupertinoIcons.clear,
                                             size: 12,
-                                            color: Colors.white,
+                                            color: AppColors.textOnPrimary,
                                           ),
                                         ),
                                       ),
@@ -5049,7 +5065,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                               controller: widget.controller,
                               style: AppTypography.subheadline,
                               decoration: InputDecoration(
-                                fillColor: Colors.transparent,
+                                fillColor: AppColors.transparent,
                                 hintText: widget.isEditing
                                     ? t.chatEdit
                                     : t.chatMessageHint,
@@ -5091,7 +5107,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                     icon: widget.isUploading
                                         ? const AppleLoadingIndicator(
                                             size: 16,
-                                            color: Colors.white,
+                                            color: AppColors.textOnPrimary,
                                           )
                                         : Icon(
                                             widget.isEditing
@@ -5099,7 +5115,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                                 : CupertinoIcons
                                                     .paperplane_fill,
                                             size: 20,
-                                            color: Colors.white,
+                                            color: AppColors.textOnPrimary,
                                           ),
                                   )
                                 : IconButton(
@@ -5109,7 +5125,7 @@ class _MessageInputState extends ConsumerState<_MessageInput> {
                                     icon: const Icon(
                                       CupertinoIcons.mic_fill,
                                       size: 20,
-                                      color: Colors.white,
+                                      color: AppColors.textOnPrimary,
                                     ),
                                   ),
                           ),
@@ -5188,7 +5204,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
       PageRouteBuilder(
         opaque: false,
         barrierDismissible: true,
-        barrierColor: Colors.black.withValues(alpha: 0.65),
+        barrierColor: AppColors.scrim.withValues(alpha: 0.65),
         pageBuilder: (ctx, anim, secAnim) => _ElevatedMessageActionModal(
           message: message,
           roomId: roomId,
@@ -5237,7 +5253,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
             ),
             child: const Icon(
               CupertinoIcons.play_arrow_solid,
-              color: Colors.white,
+              color: AppColors.textOnPrimary,
               size: 18,
             ),
           ),
@@ -5286,7 +5302,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: SafeArea(
@@ -5313,7 +5329,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: const [
                           BoxShadow(
-                            color: Colors.black26,
+                            color: AppColors.cardShadowDark,
                             blurRadius: 16,
                             offset: Offset(0, 4),
                           ),
@@ -5448,7 +5464,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: const [
                           BoxShadow(
-                            color: Colors.black26,
+                            color: AppColors.cardShadowDark,
                             blurRadius: 16,
                             offset: Offset(0, 4),
                           ),
@@ -5606,7 +5622,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                   _ActionItem(
                                     icon: CupertinoIcons
                                         .arrowshape_turn_up_right,
-                                    title: 'Forward',
+                                    title: t.forwardAction,
                                     onTap: () {
                                       Navigator.of(
                                         context,
@@ -5619,7 +5635,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                 if (!isSharingRestricted && onShare != null)
                                   _ActionItem(
                                     icon: CupertinoIcons.share,
-                                    title: 'Share',
+                                    title: t.shareAction,
                                     onTap: () {
                                       Navigator.of(
                                         context,
@@ -5739,6 +5755,7 @@ class _EditingPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -5776,7 +5793,7 @@ class _EditingPreview extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Editing Message',
+                      t.editingMessage,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.bold,

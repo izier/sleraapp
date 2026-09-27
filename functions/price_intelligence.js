@@ -82,13 +82,71 @@ function normalizeStoreType(value) {
 }
 
 /**
+ * Maps any common kitchen unit to its broad unit family ('mass', 'volume', or 'count').
+ * @param {string} rawUnit Unit label.
+ * @return {string}
+ */
+function normalizeUnitFamily(rawUnit) {
+  const u = normalizedIdPart(rawUnit);
+  const massUnits = [
+    "g", "gram", "grams", "kg", "kilo", "kilogram", "kilograms",
+    "ons", "ounce", "oz", "lb", "lbs", "pound", "pounds",
+  ];
+  const volumeUnits = [
+    "ml", "milliliter", "milliliters", "l", "liter", "liters", "litre",
+    "cup", "cups", "tbsp", "sdm", "tsp", "sdt", "fl_oz",
+  ];
+  if (massUnits.includes(u)) return "mass";
+  if (volumeUnits.includes(u)) return "volume";
+  return "count";
+}
+
+/**
+ * Returns canonical scaling factor to base unit (kg for mass, l for volume, pcs for count).
+ * @param {string} rawUnit Unit label.
+ * @return {number}
+ */
+function toBaseUnitFactor(rawUnit) {
+  const u = normalizedIdPart(rawUnit);
+  // Mass -> Base: kg
+  if (u === "kg" || u === "kilo" || u === "kilogram" || u === "kilograms") return 1.0;
+  if (u === "g" || u === "gram" || u === "grams") return 0.001;
+  if (u === "ons") return 0.1;
+  if (u === "oz" || u === "ounce") return 0.02835;
+  if (u === "lb" || u === "pound" || u === "lbs" || u === "pounds") return 0.4536;
+
+  // Volume -> Base: l
+  if (u === "l" || u === "liter" || u === "liters" || u === "litre") return 1.0;
+  if (u === "ml" || u === "milliliter" || u === "milliliters") return 0.001;
+  if (u === "cup" || u === "cups") return 0.24;
+  if (u === "tbsp" || u === "sdm") return 0.015;
+  if (u === "tsp" || u === "sdt") return 0.005;
+
+  // Count -> Base: pcs
+  if (u === "dozen" || u === "lusin") return 12.0;
+  return 1.0;
+}
+
+/**
+ * Returns the canonical base unit name for a given family.
+ * @param {string} family Unit family ('mass', 'volume', 'count').
+ * @return {string}
+ */
+function canonicalBaseUnit(family) {
+  if (family === "mass") return "kg";
+  if (family === "volume") return "l";
+  return "pcs";
+}
+
+/**
  * @param {Object} params Location fields.
  * @return {string}
  */
-function locationKey({region, city, storeType}) {
+function locationKey({region, city, venueId, storeType}) {
   return [
     normalizedIdPart(region) || "global",
     normalizedIdPart(city),
+    normalizedIdPart(venueId),
     normalizeStoreType(storeType) === "unknown" ? "" : normalizeStoreType(storeType),
   ].filter(Boolean).join("_");
 }
@@ -97,41 +155,102 @@ function locationKey({region, city, storeType}) {
  * @param {Object} params Price index parts.
  * @return {string}
  */
-function priceIndexDocId({ingredientId, region, city, storeType}) {
-  return [
-    normalizedIdPart(ingredientId),
-    locationKey({region, city, storeType}),
-  ].filter(Boolean).join("_");
+function priceIndexDocId({ingredientId, region, city, venueId, storeType, regionFirst = false}) {
+  const normIngredient = normalizedIdPart(ingredientId);
+  const locKey = locationKey({region, city, venueId, storeType});
+  if (regionFirst) {
+    return [locKey, normIngredient].filter(Boolean).join("_");
+  }
+  return [normIngredient, locKey].filter(Boolean).join("_");
 }
 
 /**
+ * Returns candidate Firestore document targets in priority order:
+ * 1. Region-First Venue (e.g. id_dki_jakarta_south_jakarta_pasar_minggu_shallot)
+ * 2. Region-First City + StoreType (e.g. id_dki_jakarta_south_jakarta_traditional_market_shallot)
+ * 3. Region-First City Benchmark (e.g. id_dki_jakarta_south_jakarta_shallot)
+ * 4. Region-First Provincial/Regional Baseline (e.g. id_dki_jakarta_shallot)
+ * 5. Legacy Item-First fallbacks (shallot_id_dki_jakarta_...)
  * @param {Object} params Price index parts.
  * @return {Array<Object>}
  */
-function candidatePriceIndexDocTargets({ingredientId, region, city, storeType}) {
-  const hasCity = Boolean(normalizedIdPart(city));
+function candidatePriceIndexDocTargets({ingredientId, region, city, venueId, storeType}) {
+  const normIngredient = normalizedIdPart(ingredientId);
+  const normRegion = normalizedIdPart(region) || "global";
+  const normCity = normalizedIdPart(city);
+  const normVenue = normalizedIdPart(venueId);
   const normalizedStoreType = normalizeStoreType(storeType);
-  const hasStoreType = normalizedStoreType !== "unknown";
+  const storePart = normalizedStoreType === "unknown" ? "" : normalizedStoreType;
+
   const targets = [
-    {
-      id: priceIndexDocId({ingredientId, region, city, storeType}),
-      includeCity: hasCity,
-      includeStoreType: hasStoreType,
-    },
-    {
-      id: priceIndexDocId({ingredientId, region, city}),
-      includeCity: hasCity,
+    // 1. Region-First: Venue-specific
+    ...(normCity && normVenue ? [{
+      id: `${normRegion}_${normCity}_${normVenue}_${normIngredient}`,
+      includeCity: true,
+      includeVenue: true,
+      includeStoreType: Boolean(storePart),
+      tier: "venue",
+    }] : []),
+
+    // 2. Region-First: City + StoreType
+    ...(normCity && storePart ? [{
+      id: `${normRegion}_${normCity}_${storePart}_${normIngredient}`,
+      includeCity: true,
+      includeVenue: false,
+      includeStoreType: true,
+      tier: "city_store_type",
+    }] : []),
+
+    // 3. Region-First: City Benchmark
+    ...(normCity ? [{
+      id: `${normRegion}_${normCity}_${normIngredient}`,
+      includeCity: true,
+      includeVenue: false,
       includeStoreType: false,
-    },
+      tier: "city",
+    }] : []),
+
+    // 4. Region-First: Provincial Baseline
     {
-      id: priceIndexDocId({ingredientId, region, storeType}),
+      id: `${normRegion}_${normIngredient}`,
       includeCity: false,
-      includeStoreType: hasStoreType,
-    },
-    {
-      id: priceIndexDocId({ingredientId, region}),
-      includeCity: false,
+      includeVenue: false,
       includeStoreType: false,
+      tier: "region",
+    },
+
+    // 5. Legacy Item-First: Fallback compatibility
+    ...(normCity && storePart ? [{
+      id: `${normIngredient}_${normRegion}_${normCity}_${storePart}`,
+      includeCity: true,
+      includeVenue: false,
+      includeStoreType: true,
+      isLegacy: true,
+      tier: "legacy_city_store_type",
+    }] : []),
+    ...(normCity ? [{
+      id: `${normIngredient}_${normRegion}_${normCity}`,
+      includeCity: true,
+      includeVenue: false,
+      includeStoreType: false,
+      isLegacy: true,
+      tier: "legacy_city",
+    }] : []),
+    ...(storePart ? [{
+      id: `${normIngredient}_${normRegion}_${storePart}`,
+      includeCity: false,
+      includeVenue: false,
+      includeStoreType: true,
+      isLegacy: true,
+      tier: "legacy_store_type",
+    }] : []),
+    {
+      id: `${normIngredient}_${normRegion}`,
+      includeCity: false,
+      includeVenue: false,
+      includeStoreType: false,
+      isLegacy: true,
+      tier: "legacy_region",
     },
   ].filter((target) => target.id);
 
@@ -147,11 +266,12 @@ function candidatePriceIndexDocTargets({ingredientId, region, city, storeType}) 
  * @param {Object} params Price index parts.
  * @return {Array<string>}
  */
-function candidatePriceIndexDocIds({ingredientId, region, city, storeType}) {
+function candidatePriceIndexDocIds({ingredientId, region, city, venueId, storeType}) {
   return candidatePriceIndexDocTargets({
     ingredientId,
     region,
     city,
+    venueId,
     storeType,
   }).map((target) => target.id);
 }
@@ -167,6 +287,7 @@ function normalizedPrice(rawPrice) {
 }
 
 /**
+ * Normalizes an incoming raw contribution, converting arbitrary quantities & units to canonical base unit values.
  * @param {Object} data Contribution data.
  * @param {Date=} now Clock.
  * @return {Object}
@@ -174,56 +295,102 @@ function normalizedPrice(rawPrice) {
 function normalizePriceContribution(data, now = new Date()) {
   const ingredientId = normalizedIdPart(data.ingredientId);
   const ingredient = safeString(data.ingredient, 160);
+  const category = safeString(data.category, 60);
   const region = safeString(data.region, 80) || "Indonesia";
   const city = safeString(data.city, 80);
   const district = safeString(data.district, 80);
   const subdistrict = safeString(data.subdistrict, 80);
-  const unit = safeString(data.unit, 40) || "pcs";
+  const venueId = normalizedIdPart(data.venueId);
+  const venueName = safeString(data.venueName, 160);
+  const rawUnit = safeString(data.unit, 40) || "pcs";
   const currency = safeString(data.currency, 10) || "IDR";
   const storeName = safeString(data.storeName, 160);
   const storeType = normalizeStoreType(data.storeType || storeName);
   const userId = safeString(data.userId, 128);
-  const price = normalizedPrice(data.price);
+  const rawPrice = normalizedPrice(data.price);
+  const rawQuantity = Number(data.quantity) > 0 ? Number(data.quantity) : 1.0;
+
+  const contributionType = safeString(
+      data.contributionType || data.sourceKind || (data.isVerifiedReceipt ? "receipt_ocr" : "manual_edit"),
+      40,
+  );
+  const isVerifiedReceipt = Boolean(
+      data.isVerifiedReceipt ||
+      contributionType === "receipt_ocr" ||
+      data.sourceKind === "receipt",
+  );
+  const volatilityTier = safeString(data.volatilityTier, 20) || "medium";
+  const referenceGrams = Number(data.referenceGrams) > 0 ? Number(data.referenceGrams) : null;
+
+  // Canonical base unit normalization
+  const unitFamily = normalizeUnitFamily(data.unitFamily || rawUnit);
+  const baseUnit = canonicalBaseUnit(unitFamily);
+  const factor = toBaseUnitFactor(rawUnit);
+  const baseQuantity = Number(data.baseQuantity) > 0 ?
+    Number(data.baseQuantity) :
+    (rawQuantity * factor);
+  const baseUnitPrice = Number(data.baseUnitPrice) > 0 ?
+    normalizedPrice(data.baseUnitPrice) :
+    (baseQuantity > 0 ? normalizedPrice(rawPrice / baseQuantity) : rawPrice);
+
   const currentDayId = dayId(now);
   const regionKey = normalizedIdPart(region) || "global";
   const cityKey = normalizedIdPart(city);
-  const unitKey = normalizedIdPart(unit) || "pcs";
+  const unitKey = normalizedIdPart(rawUnit) || "pcs";
+  const baseUnitKey = normalizedIdPart(baseUnit);
   const storeKey = normalizedIdPart(storeName || storeType || "unknown");
+
   const fingerprint = [
     currentDayId,
     userId,
     ingredientId,
     regionKey,
     cityKey,
-    storeKey,
-    unitKey,
-    Math.round(price * 100),
+    venueId || storeKey,
+    baseUnitKey,
+    currency.toUpperCase(),
+    Math.round(baseUnitPrice * 100),
   ].filter(Boolean).join("_").substring(0, 500);
 
   const indexTargets = candidatePriceIndexDocTargets({
     ingredientId,
     region,
     city,
+    venueId,
     storeType,
   });
 
   return {
     ingredientId,
     ingredient,
+    category,
     region,
     city,
     district,
     subdistrict,
-    unit,
+    venueId,
+    venueName,
+    contributionType,
+    isVerifiedReceipt,
+    volatilityTier,
+    referenceGrams,
+    unit: rawUnit,
+    quantity: rawQuantity,
+    baseUnit,
+    baseQuantity,
+    baseUnitPrice,
+    unitFamily,
     currency,
     storeName,
     storeType,
     userId,
-    price,
+    price: rawPrice,
     dayId: currentDayId,
     regionKey,
     cityKey,
+    venueKey: venueId,
     unitKey,
+    baseUnitKey,
     fingerprint,
     indexDocIds: indexTargets.map((target) => target.id),
     indexTargets,
@@ -231,6 +398,7 @@ function normalizePriceContribution(data, now = new Date()) {
 }
 
 /**
+ * Evaluates contribution quality, enforcing anti-poisoning cold start bounds, currency consistency, and outlier ratios.
  * @param {Object} contribution Normalized contribution.
  * @param {Object} options Moderation inputs.
  * @return {Object}
@@ -245,7 +413,9 @@ function moderatePriceContribution(
     !contribution.userId ||
     !Number.isFinite(contribution.price) ||
     contribution.price <= 0 ||
-    contribution.price > MAX_PRICE
+    contribution.price > MAX_PRICE ||
+    !Number.isFinite(contribution.baseUnitPrice) ||
+    contribution.baseUnitPrice <= 0
   ) {
     return {
       status: "rejected",
@@ -270,6 +440,38 @@ function moderatePriceContribution(
     };
   }
 
+  // Currency consistency with existing index
+  if (existingIndex && existingIndex.currency && contribution.currency) {
+    if (existingIndex.currency.toUpperCase() !== contribution.currency.toUpperCase()) {
+      return {
+        status: "pending",
+        reason: "currency_mismatch",
+        indexable: false,
+      };
+    }
+  }
+
+  // Cold-start sanity bounding to prevent poisoning early indexes (sampleCount < 3)
+  const currencyUpper = (contribution.currency || "IDR").toUpperCase();
+  if (currencyUpper === "IDR") {
+    if (contribution.baseUnitPrice < 50 || contribution.baseUnitPrice > 5000000) {
+      return {
+        status: "pending",
+        reason: "cold_start_outlier_review",
+        indexable: false,
+      };
+    }
+  } else if (currencyUpper === "USD" || currencyUpper === "EUR" || currencyUpper === "SGD") {
+    if (contribution.baseUnitPrice < 0.01 || contribution.baseUnitPrice > 500) {
+      return {
+        status: "pending",
+        reason: "cold_start_outlier_review",
+        indexable: false,
+      };
+    }
+  }
+
+  // Statistical outlier rejection against established index (sampleCount >= 3)
   const sampleCount = Number(existingIndex && existingIndex.sampleCount || 0);
   const averagePrice = Number(
       existingIndex && (existingIndex.averagePrice || existingIndex.price) || 0,
@@ -279,8 +481,8 @@ function moderatePriceContribution(
     sampleCount >= 3 &&
     averagePrice > 0 &&
     (
-      contribution.price < averagePrice * OUTLIER_MIN_RATIO ||
-      contribution.price > averagePrice * OUTLIER_MAX_RATIO
+      contribution.baseUnitPrice < averagePrice * OUTLIER_MIN_RATIO ||
+      contribution.baseUnitPrice > averagePrice * OUTLIER_MAX_RATIO
     )
   ) {
     return {
@@ -298,6 +500,8 @@ function moderatePriceContribution(
 }
 
 /**
+ * Calculates next aggregate incorporating base-unit normalized price into the public price index.
+ * Uses Bayesian / EMA source-weighted recalibration (alpha = 0.40 for verified receipt, 0.15 for manual edit).
  * @param {Object} current Current aggregate.
  * @param {Object} contribution Normalized contribution.
  * @param {Object=} target Public index scope.
@@ -305,53 +509,88 @@ function moderatePriceContribution(
  */
 function nextPriceAggregate(current, contribution, target = {}) {
   const sampleCount = Number(current && current.sampleCount || 0);
+  const effectivePrice = contribution.baseUnitPrice || contribution.price;
   const averagePrice = Number(
       current && (current.averagePrice || current.price) || 0,
   );
   const nextSampleCount = sampleCount + 1;
-  const nextAverage =
-    ((averagePrice * sampleCount) + contribution.price) / nextSampleCount;
-  const currentMin = Number(current && current.minPrice || contribution.price);
-  const currentMax = Number(current && current.maxPrice || contribution.price);
-  const confidence = nextSampleCount >= 8 ?
+
+  // Source-weighted Bayesian/EMA update:
+  // Verified receipt OCR carries alpha = 0.40 (proof of purchase & merchant),
+  // while 1-tap manual edit carries alpha = 0.15.
+  const isReceipt = Boolean(
+      contribution.isVerifiedReceipt ||
+      contribution.contributionType === "receipt_ocr" ||
+      contribution.sourceKind === "receipt",
+  );
+  const alpha = isReceipt ? 0.40 : 0.15;
+
+  let nextAverage;
+  if (averagePrice > 0 && sampleCount > 0) {
+    nextAverage = Math.round(
+        ((alpha * effectivePrice) + ((1 - alpha) * averagePrice)) * 100,
+    ) / 100;
+  } else {
+    nextAverage = effectivePrice;
+  }
+
+  const currentMin = Number(current && current.minPrice || effectivePrice);
+  const currentMax = Number(current && current.maxPrice || effectivePrice);
+  const confidence = (current && current.confidence === "high") || nextSampleCount >= 8 ?
     "high" :
     (nextSampleCount >= 3 ? "medium" : "low");
-  const trustLevel = nextSampleCount >= 8 ?
+  const trustLevel = (current && current.trustLevel === "trusted") || nextSampleCount >= 8 ?
     "trusted" :
     (nextSampleCount >= 3 ? "growing" : "new");
+
   const scopedCity = target.includeCity ? contribution.city : "";
   const scopedCityKey = target.includeCity ? contribution.cityKey : "";
+  const scopedVenueId = target.includeVenue ? contribution.venueId : "";
+  const scopedVenueName = target.includeVenue ? contribution.venueName : "";
+  const scopedDistrict = target.includeVenue ? contribution.district : "";
   const scopedStoreType = target.includeStoreType ?
     contribution.storeType :
     "unknown";
+  const canonicalUnit = contribution.baseUnit || contribution.unit;
+  const category = contribution.category || (current && current.category) || "";
+  const volatilityTier = contribution.volatilityTier || (current && current.volatilityTier) || "medium";
+  const referenceGrams = contribution.referenceGrams || (current && current.referenceGrams) || null;
 
   return {
+    id: target.id || (current && current.id) || "",
     ingredientId: contribution.ingredientId,
     ingredient: contribution.ingredient,
+    category,
     region: contribution.region,
     city: scopedCity,
-    district: "",
+    district: scopedDistrict,
     subdistrict: "",
+    venueId: scopedVenueId,
+    venueName: scopedVenueName,
+    volatilityTier,
+    referenceGrams,
     regionKey: contribution.regionKey,
     cityKey: scopedCityKey,
     locationKey: locationKey({
       region: contribution.region,
       city: scopedCity,
+      venueId: scopedVenueId,
       storeType: scopedStoreType,
     }),
     storeType: scopedStoreType,
     price: nextAverage,
     averagePrice: nextAverage,
-    minPrice: Math.min(currentMin, contribution.price),
-    maxPrice: Math.max(currentMax, contribution.price),
-    lastPrice: contribution.price,
-    unit: contribution.unit,
-    unitKey: contribution.unitKey,
+    minPrice: Math.min(currentMin, effectivePrice),
+    maxPrice: Math.max(currentMax, effectivePrice),
+    lastPrice: effectivePrice,
+    unit: canonicalUnit,
+    unitKey: normalizedIdPart(canonicalUnit),
+    unitFamily: contribution.unitFamily,
     currency: contribution.currency,
     sampleCount: nextSampleCount,
     confidence,
-    provenanceSource: "community_price_contribution",
-    provenanceKind: "user_confirmed",
+    provenanceSource: isReceipt ? "verified_receipt_scan" : "community_price_contribution",
+    provenanceKind: isReceipt ? "receipt_verified" : "user_confirmed",
     trustLevel,
     generated: false,
   };
@@ -368,6 +607,9 @@ module.exports = {
   nextPriceAggregate,
   normalizePriceContribution,
   normalizeStoreType,
+  normalizeUnitFamily,
+  canonicalBaseUnit,
+  toBaseUnitFactor,
   normalizedIdPart,
   priceIndexDocId,
   safeString,

@@ -150,7 +150,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
               onUserRewarded: (amount) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Earned +$amount Bonus AI Credits!'),
+                    content: Text(t.earnedBonusCredits(amount)),
                     backgroundColor: theme.colorScheme.primary,
                   ),
                 );
@@ -159,7 +159,7 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
             );
           },
           icon: const Icon(CupertinoIcons.play_circle_fill),
-          label: const Text('Watch Ad to Earn +5 Bonus Credits'),
+          label: Text(t.watchAdForBonusCredits),
         ),
         const SizedBox(height: AppSpacing.xs),
         TextButton(

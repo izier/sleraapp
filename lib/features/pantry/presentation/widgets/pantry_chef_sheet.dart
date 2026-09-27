@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -15,14 +16,16 @@ import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../domain/entities/pantry_line.dart';
 import '../providers/pantry_chef_provider.dart';
 import '../providers/pantry_providers.dart';
+import '../../../../l10n/app_localizations.dart';
 
 class PantryChefSheet extends ConsumerStatefulWidget {
   const PantryChefSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
+    final t = AppLocalizations.of(context);
     await AppBottomSheet.show<void>(
       context: context,
-      title: 'Chef Slera — Pantry Recipe Creator',
+      title: t?.pantryChefCreatorTitle ?? 'Chef Slera — Pantry Recipe Creator',
       child: const PantryChefSheet(),
     );
   }
@@ -63,6 +66,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final chefState = ref.watch(pantryChefNotifierProvider);
 
@@ -92,16 +96,16 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
               children: [
                 Expanded(
                   child: SegmentedButton<bool>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: true,
-                        icon: Icon(CupertinoIcons.lock_shield_fill, size: 14),
-                        label: Text('Strict (Pantry Only)', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(CupertinoIcons.lock_shield_fill, size: 14),
+                        label: Text(t.pantryFilterStrict, style: const TextStyle(fontSize: 12)),
                       ),
                       ButtonSegment(
                         value: false,
-                        icon: Icon(CupertinoIcons.sparkles, size: 14),
-                        label: Text('Flexible (+Extras)', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(CupertinoIcons.sparkles, size: 14),
+                        label: Text(t.pantryFilterFlexible, style: const TextStyle(fontSize: 12)),
                       ),
                     ],
                     selected: {chefState.isStrict},
@@ -129,7 +133,6 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
                 vertical: AppSpacing.xs,
               ),
               child: Row(
@@ -164,7 +167,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
           if (_showIngredientsDrawer)
             Container(
               constraints: const BoxConstraints(maxHeight: 140),
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
               padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHigh,
@@ -218,19 +221,19 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
               itemCount: chefState.messages.length + (chefState.isGenerating ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == chefState.messages.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
+                  return Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        CircleAvatar(
+                        const CircleAvatar(
                           radius: 16,
                           child: Icon(CupertinoIcons.sparkles, size: 16),
                         ),
-                        SizedBox(width: AppSpacing.xs),
-                        AppleLoadingIndicator(size: 16),
-                        SizedBox(width: AppSpacing.xs),
-                        Text('Chef Slera is crafting recipes...', style: TextStyle(fontSize: 12)),
+                        const SizedBox(width: AppSpacing.xs),
+                        const AppleLoadingIndicator(size: 16),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(t.pantryChefCrafting, style: const TextStyle(fontSize: 12)),
                       ],
                     ),
                   );
@@ -399,6 +402,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     const matcher = RecipePantryMatcher();
 
     return Container(
@@ -409,7 +413,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.shadowColor.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -468,7 +472,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                               : CupertinoIcons.cart_fill,
                           size: 12,
                           color: isOwned
-                              ? Colors.green
+                              ? AppColors.success
                               : theme.colorScheme.tertiary,
                         ),
                         const SizedBox(width: 4),
@@ -499,7 +503,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(CupertinoIcons.bookmark, size: 12),
-                        label: const Text('Save', style: TextStyle(fontSize: 11)),
+                        label: Text(t.save, style: const TextStyle(fontSize: 11)),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           visualDensity: VisualDensity.compact,
@@ -514,7 +518,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                               SnackBar(
                                 content: Text(
                                   success
-                                      ? 'Saved "${recipe.title}" to your Recipe Book!'
+                                      ? t.recipeSaved
                                       : 'Failed to save recipe.',
                                 ),
                               ),
@@ -527,7 +531,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Expanded(
                       child: FilledButton.icon(
                         icon: const Icon(CupertinoIcons.flame_fill, size: 12),
-                        label: const Text('Cook', style: TextStyle(fontSize: 11)),
+                        label: Text(t.cookAction, style: const TextStyle(fontSize: 11)),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           visualDensity: VisualDensity.compact,

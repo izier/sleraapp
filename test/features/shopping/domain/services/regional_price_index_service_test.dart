@@ -14,10 +14,15 @@ void main() {
         ingredientId: 'Chicken Breast',
         region: 'Indonesia',
         city: 'Jakarta Selatan',
+        venueId: 'Super Indo Duren Tiga',
         storeType: 'Supermarket',
       );
 
       expect(ids, [
+        'indonesia_jakarta_selatan_super_indo_duren_tiga_chicken_breast',
+        'indonesia_jakarta_selatan_supermarket_chicken_breast',
+        'indonesia_jakarta_selatan_chicken_breast',
+        'indonesia_chicken_breast',
         'chicken_breast_indonesia_jakarta_selatan_supermarket',
         'chicken_breast_indonesia_jakarta_selatan',
         'chicken_breast_indonesia_supermarket',
@@ -378,6 +383,44 @@ void main() {
           shoppingHabits: const ['Weekly supermarket run'],
         ),
         isFalse,
+      );
+    });
+
+    test('compareStoreSavings computes correct percentage savings across store formats', () {
+      // e.g. Supermarket costs 100,000, Traditional market costs 78,000 -> 22.0% savings
+      expect(
+        RegionalPriceIndexService.compareStoreSavings(
+          referenceCost: 100000,
+          comparisonCost: 78000,
+        ),
+        22.0,
+      );
+
+      // Same cost -> 0.0% savings
+      expect(
+        RegionalPriceIndexService.compareStoreSavings(
+          referenceCost: 50000,
+          comparisonCost: 50000,
+        ),
+        0.0,
+      );
+
+      // Higher cost -> negative savings
+      expect(
+        RegionalPriceIndexService.compareStoreSavings(
+          referenceCost: 50000,
+          comparisonCost: 60000,
+        ),
+        -20.0,
+      );
+
+      // 0 reference cost -> 0.0
+      expect(
+        RegionalPriceIndexService.compareStoreSavings(
+          referenceCost: 0,
+          comparisonCost: 50000,
+        ),
+        0.0,
       );
     });
   });

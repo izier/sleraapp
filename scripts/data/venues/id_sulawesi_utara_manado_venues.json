@@ -1,0 +1,56 @@
+{
+  "region": "id_sulawesi_utara",
+  "city": "manado",
+  "venues": [
+    {
+      "venueId": "pasar_bersehati",
+      "venueName": "Pasar Bersehati",
+      "district": "wenang",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional modern tepi laut pusat ikan cakalang/tuna segar, rica Manado, dan bumbu dapur Minahasa",
+      "coordinates": { "latitude": 1.4985, "longitude": 124.8412 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_karombasan",
+      "venueName": "Pasar Karombasan (Pinasungkulan)",
+      "district": "wanea",
+      "venueType": "traditional_market",
+      "description": "Pasar induk sayuran segar dataran tinggi Modoinding, rempah aromatik, dan daging di Kota Manado",
+      "coordinates": { "latitude": 1.4582, "longitude": 124.8451 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "jumbo",
+      "venueName": "Jumbo Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris andalan warga Manado untuk belanja sembako, bumbu dapur, dan kebutuhan rumah tangga",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "golden",
+      "venueName": "Golden Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket keluarga Manado dengan produk segar lengkap dan harga kompetitif",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

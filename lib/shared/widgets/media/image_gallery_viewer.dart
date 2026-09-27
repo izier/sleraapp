@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../app/theme/tokens/app_colors.dart';
 import 'recipe_image.dart';
 
 class ImageGalleryViewer extends StatefulWidget {
@@ -31,7 +32,7 @@ class ImageGalleryViewer extends StatefulWidget {
 }
 
 class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
-  late PageController _pageController;
+  late final PageController _pageController;
   late int _currentIndex;
   bool _isZooming = false;
 
@@ -51,7 +52,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.bgDark,
       body: Stack(
         children: [
           PageView.builder(
@@ -93,7 +94,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.black54, Colors.transparent],
+                  colors: [AppColors.overlayMid, AppColors.transparent],
                 ),
               ),
               child: Row(
@@ -102,7 +103,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                   IconButton(
                     icon: const Icon(
                       CupertinoIcons.xmark,
-                      color: Colors.white,
+                      color: AppColors.textOnDark,
                       size: 28,
                     ),
                     onPressed: () => Navigator.pop(context),
@@ -111,7 +112,7 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                     Text(
                       '${_currentIndex + 1} / ${widget.urls.length}',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -129,11 +130,11 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 16.0),
                   child: CircleAvatar(
-                    backgroundColor: Colors.black45,
+                    backgroundColor: AppColors.overlayMid,
                     child: IconButton(
                       icon: const Icon(
                         CupertinoIcons.chevron_left,
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                       ),
                       onPressed: () {
                         _pageController.previousPage(
@@ -152,11 +153,11 @@ class _ImageGalleryViewerState extends State<ImageGalleryViewer> {
                 child: Padding(
                   padding: const EdgeInsets.only(right: 16.0),
                   child: CircleAvatar(
-                    backgroundColor: Colors.black45,
+                    backgroundColor: AppColors.overlayMid,
                     child: IconButton(
                       icon: const Icon(
                         CupertinoIcons.chevron_right,
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                       ),
                       onPressed: () {
                         _pageController.nextPage(

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -18,12 +20,15 @@ import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
-import '../../../../shared/widgets/ads/banner_ad_widget.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../collections/presentation/providers/collections_provider.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
@@ -139,19 +144,20 @@ class _SearchPageState extends ConsumerState<SearchPage>
   Object? _recipeError;
 
   // Sorting and Filtering
-  String _sortBy = 'newest'; // newest, popular
+  String _sortBy = 'newest'; // newest, popular, quickest, rating, pantry
   final Set<String> _selectedTags = {};
 
   // Robust search filters
   String _filterDifficulty = 'All';
   String _filterTime = 'Any';
   String _filterPantryMatch = 'All';
+  String _filterDietary = 'All';
   bool _filterAllergens = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _recipeScrollController.addListener(_onRecipeScroll);
     _nestedScrollController.addListener(_onNestedScroll);
 
@@ -292,6 +298,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
     ).hasServerFilters;
   }
 
+  bool get _hasActiveClientFilters {
+    return _filterDifficulty != 'All' ||
+        _filterTime != 'Any' ||
+        _filterPantryMatch != 'All' ||
+        _filterDietary != 'All' ||
+        _filterAllergens ||
+        _sortBy != 'newest';
+  }
+
   bool _shouldFallbackRecipeQuery(FirebaseException error) {
     return shouldFallbackPublicRecipeQueryCode(error.code);
   }
@@ -413,7 +428,16 @@ class _SearchPageState extends ConsumerState<SearchPage>
         }
       }
 
-      // 6. Allergen Filter
+      // 6. Dietary Filter
+      if (_filterDietary != 'All') {
+        final diet = _filterDietary.toLowerCase();
+        final matchesDiet = recipe.tags.any((t) => t.toLowerCase() == diet) ||
+            recipe.title.toLowerCase().contains(diet) ||
+            recipe.description.toLowerCase().contains(diet);
+        if (!matchesDiet) return false;
+      }
+
+      // 7. Allergen Filter
       if (_filterAllergens) {
         final haystack =
             '${recipe.title} ${recipe.description} ${recipe.ingredients.map((e) => e.name).join(' ')}'
@@ -430,6 +454,26 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
     if (_sortBy == 'popular') {
       filtered.sort((a, b) => b.likesCount.compareTo(a.likesCount));
+    } else if (_sortBy == 'quickest') {
+      filtered.sort((a, b) {
+        final aTime = a.steps.fold<int>(
+          0,
+          (tot, s) => tot + s.timers.fold(0, (x, y) => x + y),
+        );
+        final bTime = b.steps.fold<int>(
+          0,
+          (tot, s) => tot + s.timers.fold(0, (x, y) => x + y),
+        );
+        return aTime.compareTo(bTime);
+      });
+    } else if (_sortBy == 'rating') {
+      filtered.sort((a, b) => b.ratingAverage.compareTo(a.ratingAverage));
+    } else if (_sortBy == 'pantry') {
+      filtered.sort((a, b) {
+        final aMissing = matcher.countMissingWithIndex(a, pantryIndex);
+        final bMissing = matcher.countMissingWithIndex(b, pantryIndex);
+        return aMissing.compareTo(bMissing);
+      });
     } else if (q.isNotEmpty ||
         personalization.cuisinePreferences.isNotEmpty ||
         personalization.dietaryPreferences.isNotEmpty) {
@@ -484,157 +528,212 @@ class _SearchPageState extends ConsumerState<SearchPage>
     ThemeData theme,
     AppLocalizations t,
   ) {
+    String draftSortBy = _sortBy;
+    String draftDifficulty = _filterDifficulty;
+    String draftTime = _filterTime;
+    String draftPantryMatch = _filterPantryMatch;
+    String draftDietary = _filterDietary;
+    bool draftAllergens = _filterAllergens;
+
     AppBottomSheet.show(
       context: context,
-      title: 'Filter Recipes',
+      title: t.filterRecipes,
       child: StatefulBuilder(
         builder: (context, setModalState) {
+          final sortOptions = [
+            ('newest', t.newest),
+            ('popular', t.popular),
+            ('quickest', t.sortQuickest),
+            ('rating', t.sortRating),
+            ('pantry', t.sortPantryMatch),
+          ];
+
+          final difficultyOptions = [
+            ('All', t.filterAll),
+            ('Easy', t.filterEasy),
+            ('Medium', t.filterMedium),
+            ('Hard', t.filterHard),
+          ];
+
+          final timeOptions = [
+            ('Any', t.filterAnyTime),
+            ('15', t.filterUnder15m),
+            ('30', t.filterUnder30m),
+            ('60', t.filterUnder60m),
+          ];
+
+          final pantryOptions = [
+            ('All', t.filterAllRecipes),
+            ('Ready', t.filterReadyToCook),
+            ('Max2', t.filterMax2Missing),
+          ];
+
+          final dietaryOptions = [
+            ('All', t.filterAll),
+            ('Halal', t.filterHalal),
+            ('Vegetarian', t.filterVegetarian),
+            ('Vegan', t.filterVegan),
+            ('Gluten-Free', t.filterGlutenFree),
+          ];
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Difficulty Filter
-              const Text(
-                'Difficulty',
-                style: AppTypography.subheadlineEmphasized,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: ['All', 'Easy', 'Medium', 'Hard'].map((diff) {
-                  final selected = _filterDifficulty == diff;
-                  return ChoiceChip(
-                    label: Text(diff),
-                    selected: selected,
-                    onSelected: (v) {
-                      if (v) {
-                        setModalState(() => _filterDifficulty = diff);
-                        setState(() => _filterDifficulty = diff);
-                      }
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Cooking Time Filter
-              const Text(
-                'Max Cooking Time',
-                style: AppTypography.subheadlineEmphasized,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children:
-                    [
-                      ('Any', 'Any'),
-                      ('15', '< 15m'),
-                      ('30', '< 30m'),
-                      ('60', '< 60m'),
-                    ].map((timeOpt) {
-                      final selected = _filterTime == timeOpt.$1;
-                      return ChoiceChip(
-                        label: Text(timeOpt.$2),
-                        selected: selected,
-                        onSelected: (v) {
-                          if (v) {
-                            setModalState(() => _filterTime = timeOpt.$1);
-                            setState(() => _filterTime = timeOpt.$1);
-                          }
-                        },
-                      );
-                    }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Pantry Match Filter
-              const Text(
-                'Pantry Inventory Match',
-                style: AppTypography.subheadlineEmphasized,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children:
-                    [
-                      ('All', 'All Recipes'),
-                      ('Ready', 'Ready to Cook'),
-                      ('Max2', 'Max 2 Missing'),
-                    ].map((pantryOpt) {
-                      final selected = _filterPantryMatch == pantryOpt.$1;
-                      return ChoiceChip(
-                        label: Text(pantryOpt.$2),
-                        selected: selected,
-                        onSelected: (v) {
-                          if (v) {
-                            setModalState(
-                              () => _filterPantryMatch = pantryOpt.$1,
-                            );
-                            setState(
-                              () => _filterPantryMatch = pantryOpt.$1,
-                            );
-                          }
-                        },
-                      );
-                    }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Allergen Warning Filter
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Hide recipes containing my allergens',
+                // Sort By
+                Text(
+                  t.sortBy,
                   style: AppTypography.subheadlineEmphasized,
                 ),
-                value: _filterAllergens,
-                onChanged: (v) {
-                  setModalState(() => _filterAllergens = v);
-                  setState(() => _filterAllergens = v);
-                },
-              ),
-              const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: sortOptions.map((opt) {
+                    return SleraFilterChip(
+                      label: opt.$2,
+                      selected: draftSortBy == opt.$1,
+                      onSelected: () =>
+                          setModalState(() => draftSortBy = opt.$1),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: AppSpacing.md),
 
-              // Apply & Reset Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setModalState(() {
-                          _filterDifficulty = 'All';
-                          _filterTime = 'Any';
-                          _filterPantryMatch = 'All';
-                          _filterAllergens = false;
-                        });
-                        setState(() {
-                          _filterDifficulty = 'All';
-                          _filterTime = 'Any';
-                          _filterPantryMatch = 'All';
-                          _filterAllergens = false;
-                        });
-                      },
-                      child: const Text('Reset All'),
-                    ),
+                // Difficulty Filter
+                Text(
+                  t.filterDifficulty,
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: difficultyOptions.map((opt) {
+                    return SleraFilterChip(
+                      label: opt.$2,
+                      selected: draftDifficulty == opt.$1,
+                      onSelected: () =>
+                          setModalState(() => draftDifficulty = opt.$1),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Cooking Time Filter
+                Text(
+                  t.filterMaxCookingTime,
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: timeOptions.map((opt) {
+                    return SleraFilterChip(
+                      label: opt.$2,
+                      selected: draftTime == opt.$1,
+                      onSelected: () => setModalState(() => draftTime = opt.$1),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Pantry Match Filter
+                Text(
+                  t.filterPantryMatch,
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: pantryOptions.map((opt) {
+                    return SleraFilterChip(
+                      label: opt.$2,
+                      selected: draftPantryMatch == opt.$1,
+                      onSelected: () =>
+                          setModalState(() => draftPantryMatch = opt.$1),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Dietary Filter
+                Text(
+                  t.filterDietary,
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: dietaryOptions.map((opt) {
+                    return SleraFilterChip(
+                      label: opt.$2,
+                      selected: draftDietary == opt.$1,
+                      onSelected: () =>
+                          setModalState(() => draftDietary = opt.$1),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Allergen Warning Filter
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    t.filterHideAllergens,
+                    style: AppTypography.subheadlineEmphasized,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _loadMoreRecipes(clear: true);
-                      },
-                      child: const Text('Apply Filters'),
+                  value: draftAllergens,
+                  onChanged: (v) => setModalState(() => draftAllergens = v),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // Apply & Reset Buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          setModalState(() {
+                            draftSortBy = 'newest';
+                            draftDifficulty = 'All';
+                            draftTime = 'Any';
+                            draftPantryMatch = 'All';
+                            draftDietary = 'All';
+                            draftAllergens = false;
+                          });
+                        },
+                        child: Text(t.filterReset),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          setState(() {
+                            _sortBy = draftSortBy;
+                            _filterDifficulty = draftDifficulty;
+                            _filterTime = draftTime;
+                            _filterPantryMatch = draftPantryMatch;
+                            _filterDietary = draftDietary;
+                            _filterAllergens = draftAllergens;
+                          });
+                          Navigator.pop(context);
+                          _loadMoreRecipes(clear: true);
+                        },
+                        child: Text(t.filterApply),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
       ),
     );
   }
@@ -670,7 +769,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
         controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar.large(
-            surfaceTintColor: Colors.transparent,
+            surfaceTintColor: AppColors.transparent,
             scrolledUnderElevation: 3.0,
             title: Text(t.searchTitle),
           ),
@@ -718,6 +817,14 @@ class _SearchPageState extends ConsumerState<SearchPage>
                                   },
                                 );
                               },
+                              onClear: () {
+                                _searchDebounce?.cancel();
+                                setState(() {
+                                  _query = '';
+                                  _isDebouncing = false;
+                                });
+                                _loadMoreRecipes(clear: true);
+                              },
                               trailing: [
                                 if (_isDebouncing)
                                   const Padding(
@@ -730,32 +837,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
                                       child: AppleSmallLoadingIndicator(),
                                     ),
                                   ),
-                                if (_query.isNotEmpty ||
-                                    _searchController.text.isNotEmpty)
-                                  IconButton(
-                                    tooltip: t.cancel,
-                                    onPressed: () {
-                                      _searchDebounce?.cancel();
-                                      _searchController.clear();
-                                      setState(() {
-                                        _query = '';
-                                        _isDebouncing = false;
-                                      });
-                                      _loadMoreRecipes(clear: true);
-                                    },
-                                    icon: Icon(
-                                      CupertinoIcons.xmark_circle_fill,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
                               ],
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          IconButton.filledTonal(
-                            icon: const Icon(CupertinoIcons.slider_horizontal_3),
+                          SleraIconButton.tonal(
+                            icon: CupertinoIcons.slider_horizontal_3,
                             onPressed: () => _showFilterSheet(context, theme, t),
-                            tooltip: 'Filters',
+                            tooltip: t.filtersTooltip,
+                            hasBadge: _hasServerFilters || _hasActiveClientFilters,
                           ),
                         ],
                       ),
@@ -769,17 +859,17 @@ class _SearchPageState extends ConsumerState<SearchPage>
                       ),
                       child: Row(
                         children: [
-                          FilterChip(
-                            label: Text(t.newest),
+                          SleraFilterChip(
+                            label: t.newest,
                             selected: _sortBy == 'newest',
-                            onSelected: (v) =>
+                            onSelected: () =>
                                 setState(() => _sortBy = 'newest'),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          FilterChip(
-                            label: Text(t.popular),
+                          SleraFilterChip(
+                            label: t.popular,
                             selected: _sortBy == 'popular',
-                            onSelected: (v) =>
+                            onSelected: () =>
                                 setState(() => _sortBy = 'popular'),
                           ),
                           const Padding(
@@ -800,15 +890,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
                               padding: const EdgeInsets.only(
                                 right: AppSpacing.sm,
                               ),
-                              child: FilterChip(
-                                label: Text(label),
+                              child: SleraFilterChip(
+                                label: label,
                                 selected: _selectedTags.contains(tag),
-                                onSelected: (v) {
+                                onSelected: () {
                                   setState(() {
-                                    if (v) {
-                                      _selectedTags.add(tag);
-                                    } else {
+                                    if (_selectedTags.contains(tag)) {
                                       _selectedTags.remove(tag);
+                                    } else {
+                                      _selectedTags.add(tag);
                                     }
                                   });
                                   _loadMoreRecipes(clear: true);
@@ -826,12 +916,30 @@ class _SearchPageState extends ConsumerState<SearchPage>
           ),
           SliverPersistentHeader(
             pinned: true,
-            delegate: SliverTabBarDelegate(
+            delegate: SliverSleraTabBarDelegate(
               tabController: _tabController,
-              tabs: [
-                Tab(text: t.tabRecipes),
-                Tab(text: t.foodReels),
-                Tab(text: t.tabAccounts),
+              isScrollable: false,
+              items: [
+                SleraTabItem(
+                  value: 0,
+                  label: t.tabRecipes,
+                  icon: CupertinoIcons.book,
+                ),
+                SleraTabItem(
+                  value: 1,
+                  label: t.bites,
+                  icon: CupertinoIcons.play_rectangle,
+                ),
+                SleraTabItem(
+                  value: 2,
+                  label: t.collections,
+                  icon: CupertinoIcons.folder,
+                ),
+                SleraTabItem(
+                  value: 3,
+                  label: t.tabAccounts,
+                  icon: CupertinoIcons.person_2,
+                ),
               ],
             ),
           ),
@@ -858,6 +966,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
               tier: tier,
             ),
             _BitesTabBody(query: _query, t: t),
+            _CollectionsTabBody(query: _query, t: t),
             _AccountsTabBody(
               query: _query,
               profilesAsync: profilesAsync,
@@ -1005,8 +1114,6 @@ class _RecipesTabBody extends StatelessWidget {
     }
 
     final showInlineError = error != null && hasBaseList && !isLoading;
-    final showAd = tier == SubscriptionTier.free && recipes.length >= 3;
-    const adIndex = 3;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1017,7 +1124,6 @@ class _RecipesTabBody extends StatelessWidget {
         );
         final itemCount =
             recipes.length +
-            (showAd ? 1 : 0) +
             (isLoading ? 1 : 0) +
             (showInlineError ? 1 : 0);
 
@@ -1033,8 +1139,6 @@ class _RecipesTabBody extends StatelessWidget {
               context,
               index,
               showInlineError: showInlineError,
-              showAd: showAd,
-              adIndex: adIndex,
             ),
           );
         }
@@ -1055,8 +1159,6 @@ class _RecipesTabBody extends StatelessWidget {
             context,
             index,
             showInlineError: showInlineError,
-            showAd: showAd,
-            adIndex: adIndex,
           ),
         );
       },
@@ -1067,16 +1169,8 @@ class _RecipesTabBody extends StatelessWidget {
     BuildContext context,
     int index, {
     required bool showInlineError,
-    required bool showAd,
-    required int adIndex,
   }) {
-    if (showAd && index == adIndex) {
-      return const BannerAdWidget();
-    }
-
-    final recipeIndex = showAd && index > adIndex ? index - 1 : index;
-
-    if (recipeIndex >= recipes.length) {
+    if (index >= recipes.length) {
       if (showInlineError) {
         return AppEmptyState.error(
           title: t.searchPartialFailureTitle,
@@ -1089,7 +1183,7 @@ class _RecipesTabBody extends StatelessWidget {
         child: AppleLoadingOverlay(message: t.loadingRecipes),
       );
     }
-    final recipe = recipes[recipeIndex];
+    final recipe = recipes[index];
     return RecipeCard(
       recipe: recipe,
       authorProfile: authorProfiles[recipe.authorId],
@@ -1277,10 +1371,10 @@ class _BitesTabBody extends ConsumerWidget {
         }).toList();
 
         if (filtered.isEmpty) {
-          return const Center(
+          return Center(
             child: AppEmptyState(
               icon: CupertinoIcons.play_circle,
-              title: 'No Slera Bites Found',
+              title: t.noSleraBitesFound,
               message: 'Try looking for other kitchen bites or accounts.',
             ),
           );
@@ -1329,12 +1423,12 @@ class _BitesTabBody extends ConsumerWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      DecoratedBox(
+                      const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.85),
+                              AppColors.transparent,
+                              AppColors.overlayDark,
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -1344,7 +1438,7 @@ class _BitesTabBody extends ConsumerWidget {
                       const Center(
                         child: Icon(
                           CupertinoIcons.play_fill,
-                          color: Colors.white70,
+                          color: AppColors.textSecondaryDark,
                           size: 40,
                         ),
                       ),
@@ -1361,7 +1455,7 @@ class _BitesTabBody extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.caption1Emphasized.copyWith(
-                                color: Colors.white,
+                                color: AppColors.textOnDark,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1370,7 +1464,7 @@ class _BitesTabBody extends ConsumerWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.caption2.copyWith(
-                                color: Colors.white70,
+                                color: AppColors.textSecondaryDark,
                               ),
                             ),
                           ],
@@ -1387,10 +1481,157 @@ class _BitesTabBody extends ConsumerWidget {
       loading: () => const Center(child: CupertinoActivityIndicator()),
       error: (e, _) => Center(
         child: AppEmptyState.error(
-          title: 'Could not load Slera Bites',
+          title: t.couldNotLoadBites,
           message: e.toString(),
         ),
       ),
     );
   }
 }
+
+class _CollectionsTabBody extends ConsumerWidget {
+  const _CollectionsTabBody({required this.query, required this.t});
+
+  final String query;
+  final AppLocalizations t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final collectionsAsync = ref.watch(allPublicCollectionsProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return collectionsAsync.when(
+      loading: () =>
+          _searchMessageShell(child: AppleLoadingOverlay(message: t.loading)),
+      error: (e, _) => _searchMessageShell(
+        child: AppEmptyState.error(
+          title: t.errorSomethingWentWrong,
+          message: e.toString(),
+        ),
+      ),
+      data: (collections) {
+        final q = query.trim().toLowerCase();
+        final filtered = collections.where((c) {
+          if (q.isEmpty) return true;
+          return c.title.toLowerCase().contains(q) ||
+              (c.description?.toLowerCase().contains(q) ?? false);
+        }).toList();
+
+        if (filtered.isEmpty) {
+          return _searchMessageShell(
+            child: AppEmptyState(
+              icon: CupertinoIcons.folder_badge_minus,
+              title: t.noPublicCollectionsFound,
+              message: t.searchCollections,
+            ),
+          );
+        }
+
+        final padding = SleraBreakpoints.contentSidePaddingForWidth(
+          MediaQuery.sizeOf(context).width,
+          compactPadding: AppSpacing.screenPadding,
+        );
+
+        return GridView.builder(
+          physics: const BouncingScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            padding,
+            AppSpacing.md,
+            padding,
+            FloatingNavBar.totalHeight(context) + AppSpacing.xl,
+          ),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: SleraBreakpoints.gridColumnsForWidth(
+              MediaQuery.sizeOf(context).width,
+              minTileWidth: 160,
+              maxColumns: 4,
+            ),
+            crossAxisSpacing: AppSpacing.md,
+            mainAxisSpacing: AppSpacing.md,
+            childAspectRatio: 0.85,
+          ),
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            final collection = filtered[index];
+            final hasCover = collection.coverImageUrl != null &&
+                collection.coverImageUrl!.isNotEmpty;
+
+            return GlassContainer(
+              borderRadius: AppRadius.cardRadius,
+              padding: EdgeInsets.zero,
+              child: InkWell(
+                borderRadius: AppRadius.cardRadius,
+                onTap: () {
+                  context.push(RouteNames.collectionDetailPath(collection.id));
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.card),
+                        ),
+                        child: Container(
+                          width: double.infinity,
+                          color: isDark
+                              ? AppColors.surfaceAltDark
+                              : AppColors.surfaceAlt,
+                          child: hasCover
+                              ? Image.network(
+                                  collection.coverImageUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(
+                                      CupertinoIcons.folder,
+                                      size: 36,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                )
+                              : const Center(
+                                  child: Icon(
+                                    CupertinoIcons.folder,
+                                    size: 36,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            collection.title,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${collection.recipeCount} ${t.tabRecipes}',
+                            style: AppTypography.caption1.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+

@@ -15,9 +15,9 @@ import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
-import '../../../collections/domain/entities/slera_collection.dart';
-import '../../../collections/presentation/providers/collections_provider.dart';
-import '../../../collections/presentation/widgets/create_collection_dialog.dart';
+import '../../../lists/domain/entities/slera_list.dart';
+import '../../../lists/presentation/providers/lists_provider.dart';
+import '../../../lists/presentation/widgets/create_list_dialog.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../social/presentation/providers/cooking_plans_provider.dart';
@@ -69,7 +69,7 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
           ),
           child: Column(
             children: [
-              SleraSubTabBar<int>(
+              SleraTabBar<int>(
                 selectedValue: _selectedSubTab,
                 onChanged: (val) {
                   setState(() {
@@ -79,20 +79,20 @@ class _SavedRecipeListTabState extends ConsumerState<SavedRecipeListTab> {
                   });
                 },
                 items: [
-                  SleraSubTabItem(
+                  SleraTabItem(
                     value: 0,
                     label: t.recipes,
                     icon: CupertinoIcons.book,
                   ),
-                  SleraSubTabItem(
+                  SleraTabItem(
                     value: 1,
                     label: t.bites,
                     icon: CupertinoIcons.play_rectangle,
                   ),
-                  SleraSubTabItem(
+                  SleraTabItem(
                     value: 2,
                     label: t.collections,
-                    icon: CupertinoIcons.folder,
+                    icon: CupertinoIcons.list_bullet,
                   ),
                 ],
               ),
@@ -360,7 +360,7 @@ class _SavedBitesList extends ConsumerWidget {
                       ),
 
                       // Gradient overlay
-                      Positioned.fill(
+                      const Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: AppRadius.cardRadius,
@@ -368,10 +368,10 @@ class _SavedBitesList extends ConsumerWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.75),
+                                AppColors.transparent,
+                                AppColors.overlayDark,
                               ],
-                              stops: const [0.5, 1.0],
+                              stops: [0.5, 1.0],
                             ),
                           ),
                         ),
@@ -383,7 +383,7 @@ class _SavedBitesList extends ConsumerWidget {
                         right: 8,
                         child: Icon(
                           CupertinoIcons.play_fill,
-                          color: Colors.white,
+                          color: AppColors.textOnDark,
                           size: 16,
                         ),
                       ),
@@ -402,7 +402,7 @@ class _SavedBitesList extends ConsumerWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.textOnDark,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -412,8 +412,8 @@ class _SavedBitesList extends ConsumerWidget {
                               '@${bite.creatorName}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
+                              style: const TextStyle(
+                                color: AppColors.textSecondaryDark,
                                 fontSize: 10,
                               ),
                             ),
@@ -429,7 +429,7 @@ class _SavedBitesList extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (e, _) => Center(child: Text('${t.errorTitle}: $e')),
     );
   }
 }
@@ -444,7 +444,8 @@ class _SavedCollectionsGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final collectionsAsync = ref.watch(userCollectionsProvider);
+    final t = AppLocalizations.of(context)!;
+    final collectionsAsync = ref.watch(userListsProvider);
 
     return collectionsAsync.when(
       data: (collections) {
@@ -453,7 +454,7 @@ class _SavedCollectionsGrid extends ConsumerWidget {
             .toList();
 
         return RefreshIndicator.adaptive(
-          onRefresh: () async => ref.refresh(userCollectionsProvider),
+          onRefresh: () async => ref.refresh(userListsProvider),
           child: CustomScrollView(
             slivers: [
               SliverPadding(
@@ -482,7 +483,7 @@ class _SavedCollectionsGrid extends ConsumerWidget {
                       // First tile: Create New Collection Action
                       if (index == 0) {
                         return _CreateCollectionCard(
-                          onTap: () => CreateCollectionDialog.show(context),
+                          onTap: () => CreateListDialog.show(context),
                         );
                       }
 
@@ -490,7 +491,7 @@ class _SavedCollectionsGrid extends ConsumerWidget {
                       return _CollectionFolderCard(
                         collection: collection,
                         onTap: () => context.push(
-                          RouteNames.collectionDetailPath(collection.id),
+                          RouteNames.listDetailPath(collection.id),
                         ),
                       );
                     },
@@ -503,7 +504,7 @@ class _SavedCollectionsGrid extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (e, _) => Center(child: Text('${t.errorTitle}: $e')),
     );
   }
 }
@@ -566,7 +567,7 @@ class _CollectionFolderCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final SleraCollection collection;
+  final SleraList collection;
   final VoidCallback onTap;
 
   @override
@@ -615,9 +616,9 @@ class _CollectionFolderCard extends StatelessWidget {
                           horizontal: 6,
                           vertical: 3,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(4),
+                        decoration: const BoxDecoration(
+                          color: AppColors.overlayMid,
+                          borderRadius: BorderRadius.all(Radius.circular(4)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -625,13 +626,13 @@ class _CollectionFolderCard extends StatelessWidget {
                             const Icon(
                               CupertinoIcons.person_2_fill,
                               size: 10,
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               '${collection.collaboratorIds.length} Members',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.textOnDark,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -703,7 +704,7 @@ class _FallbackFolderCover extends StatelessWidget {
         child: Icon(
           isCollaborative
               ? CupertinoIcons.person_2_fill
-              : CupertinoIcons.folder_fill,
+              : CupertinoIcons.list_bullet,
           size: 36,
           color: theme.colorScheme.primary.withValues(alpha: 0.7),
         ),

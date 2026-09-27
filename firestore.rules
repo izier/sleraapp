@@ -694,7 +694,10 @@ service cloud.firestore {
         'addedByUserId',
         'addedByName',
         'boughtByUserId',
-        'boughtByName'
+        'boughtByName',
+        'storeName',
+        'storeType',
+        'receiptId'
       ])
       && requiredString('id', 80)
       && request.resource.data.id == itemId
@@ -728,7 +731,10 @@ service cloud.firestore {
       && validOptionalBool('needsMapping')
       && validString('city', 80)
       && validString('district', 80)
-      && validString('subdistrict', 80);
+      && validString('subdistrict', 80)
+      && validString('storeName', 160)
+      && validString('storeType', 80)
+      && validString('receiptId', 160);
     }
 
     function validPublicProfile() {
@@ -861,10 +867,17 @@ service cloud.firestore {
         'district',
         'subdistrict',
         'price',
+        'quantity',
         'unit',
+        'unitPrice',
+        'baseUnit',
+        'baseQuantity',
+        'baseUnitPrice',
+        'unitFamily',
         'currency',
         'storeName',
         'storeType',
+        'barcode',
         'userId',
         'createdAt'
       ])
@@ -873,12 +886,19 @@ service cloud.firestore {
       && requiredString('ingredient', 160)
       && requiredString('region', 80)
       && requiredPositiveNumber('price', 1000000000)
+      && optionalNumberInRange('quantity', 0.0001, 1000000)
+      && optionalNumberInRange('unitPrice', 0, 1000000000)
+      && optionalNumberInRange('baseQuantity', 0.0001, 1000000)
+      && optionalNumberInRange('baseUnitPrice', 0, 1000000000)
+      && validString('baseUnit', 40)
+      && validString('unitFamily', 40)
       && validString('city', 80)
       && validString('district', 80)
       && validString('subdistrict', 80)
       && validString('unit', 40)
       && validString('currency', 10)
       && validString('storeName', 160)
+      && validString('barcode', 80)
       && (
         !('storeType' in request.resource.data) ||
         request.resource.data.storeType == null ||
@@ -1257,12 +1277,16 @@ service cloud.firestore {
         'costItemCount',
         'costPricedItemCount',
         'shopperName',
-        'completedByName'
+        'completedByName',
+        'storeName',
+        'storeType'
       ])
       && request.resource.data.userId == request.auth.uid
       && requiredString('userId', 128)
       && validString('shopperName', 120)
       && validString('completedByName', 120)
+      && validString('storeName', 160)
+      && validString('storeType', 80)
       && (
         !('householdId' in request.resource.data) ||
         request.resource.data.householdId == null ||
@@ -1911,6 +1935,16 @@ service cloud.firestore {
       match /auto_replenish_rules/{ruleId} {
         allow read, write, delete: if isHouseholdMember(householdId);
       }
+
+      match /receipt_inbox/{intakeId} {
+        allow read, write, delete: if isHouseholdMember(householdId);
+      }
+    }
+
+    match /messaging_link_codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isHouseholdMember(request.resource.data.householdId);
+      allow update, delete: if signedIn() && isHouseholdMember(resource.data.householdId);
     }
 
     // --------------------
@@ -2235,6 +2269,14 @@ service cloud.firestore {
           && validSavedBite(biteId);
       }
 
+      match /reposts/{repostId} {
+        allow read: if true;
+        allow delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && request.resource.data.userId == userId
+          && request.resource.data.targetId == repostId;
+      }
+
 
       match /cooking_plans/{recipeId} {
         allow read, delete: if isSelf(userId);
@@ -2507,8 +2549,31 @@ service cloud.firestore {
     }
 
     // --------------------
-    // Collections / Folders
+    // Lists & Collections / Folders
     // --------------------
+    match /lists/{id} {
+      allow read: if collectionReadable();
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && validCollectionDocument();
+
+      allow update: if signedIn()
+        && (
+          resource.data.userId == request.auth.uid ||
+          request.auth.uid in resource.data.get('collaboratorIds', []) ||
+          (
+            resource.data.get('householdId', '') != '' &&
+            isHouseholdMember(resource.data.get('householdId', ''))
+          )
+        )
+        && request.resource.data.userId == resource.data.userId
+        && validCollectionDocument();
+
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
     match /collections/{id} {
       allow read: if collectionReadable();
 
@@ -2620,6 +2685,19 @@ service cloud.firestore {
     // Home Feed Cache
     // --------------------
     match /home/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Regional & Ingredient Price Index
+    // --------------------
+    match /ingredient_price_index/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /ingredient_prices/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }

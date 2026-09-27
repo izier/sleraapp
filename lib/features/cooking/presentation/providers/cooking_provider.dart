@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:hive/hive.dart';
@@ -17,6 +18,7 @@ import '../../../recipe/data/models/recipe_model.dart';
 import '../../../recipe/data/services/legacy_recipe_variation_id.dart';
 import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../../services/analytics/kitchen_metrics_tracker.dart';
+import '../widgets/deduction_review_sheet.dart';
 
 const Object _unset = Object();
 const String _cookingSessionCacheBox = 'active_cooking_sessions_cache';
@@ -208,10 +210,14 @@ class CookingCompletionResult {
   const CookingCompletionResult({
     required this.historyId,
     required this.pantryChanged,
+    this.depletedIngredientNames = const [],
+    this.lowStockIngredientNames = const [],
   });
 
   final String historyId;
   final bool pantryChanged;
+  final List<String> depletedIngredientNames;
+  final List<String> lowStockIngredientNames;
 }
 
 class _CookingPantryDeductionInput {
@@ -540,6 +546,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
   Future<CookingCompletionResult?> finishCooking(
     String recipeId, {
     Map<String, double>? adjustments,
+    Map<String, DepletionState>? depletionStates,
   }) async {
     final session = state.sessions[recipeId];
     final user = ref.read(authStateProvider).value;
@@ -688,10 +695,73 @@ class CookingNotifier extends StateNotifier<CookingState> {
         }
       }
 
+      final depletedIngredientNames = <String>[];
+      final lowStockIngredientNames = <String>[];
+
+      if (depletionStates != null) {
+        for (final ingredient in recipe.ingredients) {
+          final state = depletionStates[ingredient.id];
+          if (state == null) continue;
+
+          final canonicalIngredientId =
+              ingredient.ingredientId?.trim().isNotEmpty == true
+              ? ingredient.ingredientId!.trim()
+              : PantryIngredientIds.localFromDisplayName(ingredient.name);
+          final candidateLineIds =
+              candidateLineIdsByIngredient[canonicalIngredientId] ??
+              {canonicalIngredientId};
+
+          for (final lineId in candidateLineIds) {
+            final lineData = workingLines[lineId];
+            if (lineData == null) continue;
+
+            final quantity = Map<String, dynamic>.from(
+              lineData['quantity'] as Map? ?? const <String, dynamic>{},
+            );
+
+            switch (state) {
+              case DepletionState.empty:
+                quantity['value'] = 0.0;
+                lineData['quantity'] = quantity;
+                lineData['quantityConfidence'] = 0.0;
+                lineData['status'] = 'empty';
+                lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                if (!depletedIngredientNames.contains(ingredient.name)) {
+                  depletedIngredientNames.add(ingredient.name);
+                }
+              case DepletionState.low:
+                final curVal = _doubleFromAny(quantity['value']);
+                quantity['value'] = curVal > 1.0 ? 1.0 : curVal;
+                lineData['quantity'] = quantity;
+                lineData['quantityConfidence'] = 0.35;
+                lineData['status'] = 'unsure';
+                lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                if (!lowStockIngredientNames.contains(ingredient.name)) {
+                  lowStockIngredientNames.add(ingredient.name);
+                }
+              case DepletionState.plenty:
+                final curVal = _doubleFromAny(quantity['value']);
+                if (curVal > 0) {
+                  lineData['quantityConfidence'] = 1.0;
+                  lineData['identityConfidence'] = 1.0;
+                  lineData['status'] = 'in_stock';
+                  lineData['lastConfirmedAt'] = FieldValue.serverTimestamp();
+                  lineData['lastUpdatedAt'] = FieldValue.serverTimestamp();
+                }
+            }
+          }
+        }
+      }
+
       for (final entry in workingLines.entries) {
         final lineRef = lineRefs[entry.key];
         if (lineRef == null) continue;
-        transaction.set(lineRef, entry.value, SetOptions(merge: false));
+        final lineQty = _doubleFromAny(entry.value['quantity']?['value']);
+        if (entry.value['status'] == 'empty' || lineQty <= 0) {
+          transaction.delete(lineRef);
+        } else {
+          transaction.set(lineRef, entry.value, SetOptions(merge: false));
+        }
       }
 
       transaction.delete(activeSessionRef);
@@ -716,6 +786,8 @@ class CookingNotifier extends StateNotifier<CookingState> {
       return CookingCompletionResult(
         historyId: historyRef.id,
         pantryChanged: pantryRestorations.isNotEmpty,
+        depletedIngredientNames: depletedIngredientNames,
+        lowStockIngredientNames: lowStockIngredientNames,
       );
     });
 
@@ -1538,11 +1610,12 @@ class CookingNotifier extends StateNotifier<CookingState> {
         for (final timerId in triggeredTimerIdsByRecipe[recipeId] ?? const []) {
           unawaited(_cancelTimerAlarm(recipeId, timerId));
         }
+        final t = lookupAppLocalizations(PlatformDispatcher.instance.locale);
         ref
             .read(notificationServiceProvider)
             .showLocalNotification(
-              title: 'Timer Finished!',
-              body: '${session.recipe.title}: A step is ready.',
+              title: t.timerFinishedTitle,
+              body: t.timerFinishedBody(session.recipe.title),
               channelId: 'cooking_alarms',
               channelName: 'Cooking Alarms',
               saveToHistory: true,

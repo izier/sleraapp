@@ -12,6 +12,7 @@ import '../../../services/ai/ai_providers.dart';
 import '../../../shared/utils/unit_converter.dart';
 import '../media/barcode_scanner_view.dart';
 import 'app_dropdown.dart';
+import '../../../features/personalization/presentation/providers/personalization_provider.dart';
 import '../../../features/recipe/presentation/widgets/unit_label.dart';
 
 enum UnifiedItemType { pantry, shopping, recipe }
@@ -34,6 +35,9 @@ class UnifiedItemData {
     this.subdistrict,
     this.isRemove = false,
     this.sourceId,
+    this.storeName,
+    this.storeType,
+    this.barcode,
   });
 
   final String name;
@@ -52,6 +56,9 @@ class UnifiedItemData {
   final String? subdistrict;
   final bool isRemove;
   final String? sourceId;
+  final String? storeName;
+  final String? storeType;
+  final String? barcode;
 }
 
 class UnifiedItemSheet extends ConsumerStatefulWidget {
@@ -73,6 +80,7 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     this.initialCity,
     this.initialDistrict,
     this.initialSubdistrict,
+    this.initialBarcode,
     this.unitOptions = const [],
     this.isEditing = false,
   });
@@ -93,6 +101,7 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
   final String? initialCity;
   final String? initialDistrict;
   final String? initialSubdistrict;
+  final String? initialBarcode;
   final List<String> unitOptions;
   final bool isEditing;
 
@@ -114,6 +123,7 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
     String? initialCity,
     String? initialDistrict,
     String? initialSubdistrict,
+    String? initialBarcode,
     List<String> unitOptions = const [],
     bool isEditing = false,
     bool useNavbarPadding = false,
@@ -139,6 +149,7 @@ class UnifiedItemSheet extends ConsumerStatefulWidget {
         initialCity: initialCity,
         initialDistrict: initialDistrict,
         initialSubdistrict: initialSubdistrict,
+        initialBarcode: initialBarcode,
         unitOptions: unitOptions,
         isEditing: isEditing,
       ),
@@ -216,11 +227,17 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   void _applyParsedSmartInput(
-    ({String name, double quantity, String unit, bool isRemove}) parsed,
+    ({String name, double quantity, String unit, bool isRemove, double? price})
+    parsed,
   ) {
     _nameController.text = parsed.name.trim();
     _qtyController.text = _formatQuantity(parsed.quantity);
     _unit = parsed.unit.trim();
+    if (parsed.price != null && parsed.price! > 0) {
+      _priceController.text = parsed.price == parsed.price!.toInt()
+          ? parsed.price!.toInt().toString()
+          : parsed.price!.toString();
+    }
   }
 
   String _formatQuantity(double quantity) {
@@ -269,13 +286,16 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
             ? _locationController.text
             : null,
         price: price,
-        currency: widget.initialCurrency,
+        currency: widget.initialCurrency ??
+            ref.read(personalizationProvider).value?.currency ??
+            'IDR',
         city: city.isNotEmpty ? city : null,
         district: district.isNotEmpty ? district : null,
         subdistrict: subdistrict.isNotEmpty ? subdistrict : null,
         isRemove: _showSmart
             ? UnitConverter.parseSmart(_smartController.text).isRemove
             : false,
+        barcode: widget.initialBarcode,
       ),
     );
   }
@@ -391,10 +411,10 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
               _buildStorageDropdown(t, theme),
               const SizedBox(height: AppSpacing.md),
               _buildLocationField(t, theme),
-            ],
-            if (widget.type == UnifiedItemType.shopping) ...[
               const SizedBox(height: AppSpacing.md),
               _buildPriceField(t, theme),
+            ],
+            if (widget.type == UnifiedItemType.shopping) ...[
               const SizedBox(height: AppSpacing.md),
               _buildGranularLocationFields(t, theme),
             ],
@@ -450,7 +470,7 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
         const SizedBox(height: AppSpacing.xs),
         TextFormField(
           controller: _nameController,
-          autofocus: true,
+          autofocus: !widget.isEditing,
           textInputAction: TextInputAction.next,
           style: AppTypography.subheadline,
           decoration: InputDecoration(
@@ -710,6 +730,9 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
   }
 
   Widget _buildPriceField(AppLocalizations t, ThemeData theme) {
+    final currency = widget.initialCurrency ??
+        ref.watch(personalizationProvider).value?.currency ??
+        'IDR';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -728,7 +751,11 @@ class _UnifiedItemSheetState extends ConsumerState<UnifiedItemSheet> {
           ],
           style: AppTypography.subheadline,
           decoration: InputDecoration(
-            hintText: '0.00',
+            prefixText: '$currency ',
+            prefixStyle: AppTypography.subheadlineEmphasized.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+            hintText: '0',
             hintStyle: AppTypography.subheadline.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

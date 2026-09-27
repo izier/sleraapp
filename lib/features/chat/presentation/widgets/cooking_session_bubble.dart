@@ -35,7 +35,7 @@ class CookingSessionBubble extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: (isDark ? AppColors.overlayDark : AppColors.overlayLight).withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -67,20 +67,20 @@ class CookingSessionBubble extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.orangeAccent.withValues(alpha: 0.2),
+                        color: isDark ? AppColors.warningSurfaceDark : AppColors.warningSurface,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(CupertinoIcons.flame_fill, size: 12, color: Colors.orangeAccent),
+                          const Icon(CupertinoIcons.flame_fill, size: 12, color: AppColors.secondary),
                           const SizedBox(width: 4),
                           Text(
                             t.chatCookingSessionLive.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: Colors.orangeAccent,
+                              color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
                             ),
                           ),
                         ],

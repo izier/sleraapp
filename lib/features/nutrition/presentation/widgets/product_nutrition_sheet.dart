@@ -33,8 +33,8 @@ class ProductNutritionSheet extends StatelessWidget {
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.8,
       child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              children: [
+        padding: EdgeInsets.zero,
+        children: [
                 // Product Header Row
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

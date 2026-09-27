@@ -79,26 +79,23 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
       child: Column(
         children: [
           // Search Bar + Barcode Scanner Shortcut
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CupertinoSearchTextField(
-                    controller: _searchController,
-                    placeholder: t.openFoodFactsSearchHint,
-                    style: TextStyle(color: theme.colorScheme.onSurface),
-                    onChanged: _onSearchChanged,
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: CupertinoSearchTextField(
+                  controller: _searchController,
+                  placeholder: t.openFoodFactsSearchHint,
+                  style: TextStyle(color: theme.colorScheme.onSurface),
+                  onChanged: _onSearchChanged,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                IconButton.filledTonal(
-                  icon: const Icon(CupertinoIcons.barcode_viewfinder),
-                  tooltip: t.scanBarcode,
-                  onPressed: () => _scanBarcode(context),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton.filledTonal(
+                icon: const Icon(CupertinoIcons.barcode_viewfinder),
+                tooltip: t.scanBarcode,
+                onPressed: () => _scanBarcode(context),
+              ),
+            ],
           ),
 
           const SizedBox(height: AppSpacing.sm),
@@ -143,7 +140,7 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
                       }
 
                       return ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                         itemCount: products.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {

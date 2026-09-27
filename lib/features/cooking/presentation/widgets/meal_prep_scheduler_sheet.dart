@@ -113,11 +113,9 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header summary bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -223,7 +221,6 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                 ),
               ],
             ),
-          ),
           const Divider(height: AppSpacing.md),
 
           // Tab Content
@@ -241,7 +238,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
 
   Widget _buildTimelineTab(BuildContext context, ThemeData theme, bool isIndonesian) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xl),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: MealPrepPhaseType.values.length,
       itemBuilder: (context, phaseIndex) {
         final phase = MealPrepPhaseType.values[phaseIndex];
@@ -403,7 +400,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     final items = combined.values.toList();
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xl),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: items.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
@@ -453,7 +450,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
 
   Widget _buildStorageTab(BuildContext context, ThemeData theme, bool isIndonesian) {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xl),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       itemCount: _session.storageGuidelines.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {

@@ -1,0 +1,74 @@
+{
+  "region": "id_sumatera_selatan",
+  "city": "palembang",
+  "venues": [
+    {
+      "venueId": "pasar_16_ilir",
+      "venueName": "Pasar 16 Ilir",
+      "district": "ilir_timur_i",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional bersejarah terbesar di tepi Sungai Musi pusat perdagangan sembako, ikan tenggiri, dan rempah",
+      "coordinates": { "latitude": -2.9912, "longitude": 104.7618 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_cinde",
+      "venueName": "Pasar Cinde",
+      "district": "ilir_barat_i",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional legendaris pusat aneka bumbu dapur, bahan baku pempek, dan sayur mayur segar",
+      "coordinates": { "latitude": -2.9795, "longitude": 104.7532 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_jakabaring",
+      "venueName": "Pasar Induk Jakabaring",
+      "district": "seberang_ulu_i",
+      "venueType": "traditional_market",
+      "description": "Pusat grosir induk sayur, buah, cabai, dan ikan air tawar/laut terbesar Kota Palembang",
+      "coordinates": { "latitude": -3.0185, "longitude": 104.7891 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_lemabang",
+      "venueName": "Pasar Lemabang",
+      "district": "ilir_timur_ii",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional kawasan pesisir sungai untuk ikan basah segar, ayam potong, dan kebutuhan sembako",
+      "coordinates": { "latitude": -2.9712, "longitude": 104.7854 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "jm_group",
+      "venueName": "JM Pasaraya",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan toserba dan pasaraya terkemuka Sumatera Selatan untuk belanja sembako dan kebutuhan rumah tangga",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "diamond",
+      "venueName": "Diamond Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern besar dengan variasi produk segar, daging, dan kebutuhan pangan lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan harian",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

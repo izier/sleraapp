@@ -105,12 +105,20 @@ void main() {
     test(
       'matches logical multilingual alias translation using local resolutions',
       () {
-        // Recipe has "telur", pantry has "egg" -> both resolve to 'chicken_egg' locally
+        // Recipe has "telur ayam", pantry has "egg" -> both resolve to 'chicken_egg' locally
         final recipe = mockRecipe([
           mockIngredient(id: '1', name: 'telur ayam'),
+          mockIngredient(id: '2', name: 'chicken'),
+          mockIngredient(id: '3', name: 'beef'),
+          mockIngredient(id: '4', name: 'yellow onion'),
+          mockIngredient(id: '5', name: 'carrot'),
         ]);
         final pantry = [
           mockPantryLine(id: 'p1', ingredientId: 'unknown', displayName: 'egg'),
+          mockPantryLine(id: 'p2', ingredientId: 'unknown', displayName: 'ayam potong'),
+          mockPantryLine(id: 'p3', ingredientId: 'unknown', displayName: 'daging sapi'),
+          mockPantryLine(id: 'p4', ingredientId: 'unknown', displayName: 'bawang bombay'),
+          mockPantryLine(id: 'p5', ingredientId: 'unknown', displayName: 'wortel segar'),
         ];
 
         expect(matcher.countMissing(recipe, pantry), 0);
@@ -198,6 +206,77 @@ void main() {
 
       expect(matcher.countMissingWithIndex(recipe, index), 1); // only garlic missing
       expect(matcher.calculateMatchPercentageWithIndex(recipe, index), closeTo(66.66, 0.1));
+    });
+
+    test('implicitly matches household staples (water, salt, oil) when assumeImplicitStaples is true', () {
+      final recipe = mockRecipe([
+        mockIngredient(id: '1', name: 'Ayam Fillet', ingredientId: 'chicken_breast'),
+        mockIngredient(id: '2', name: 'Air'),
+        mockIngredient(id: '3', name: 'Garam'),
+        mockIngredient(id: '4', name: 'Minyak Goreng'),
+      ]);
+
+      // Pantry only has chicken
+      final pantry = [
+        mockPantryLine(
+          id: 'p1',
+          ingredientId: 'chicken_breast',
+          displayName: 'Chicken Breast',
+        ),
+      ];
+
+      // With default implicit staples assumption (true)
+      expect(matcher.countMissing(recipe, pantry, assumeImplicitStaples: true), 0);
+      expect(matcher.isReadyToCook(recipe, pantry, assumeImplicitStaples: true), true);
+      expect(matcher.calculateMatchPercentage(recipe, pantry, assumeImplicitStaples: true), 100.0);
+
+      // With strict mode (assumeImplicitStaples: false)
+      expect(matcher.countMissing(recipe, pantry, assumeImplicitStaples: false), 3);
+      expect(matcher.isReadyToCook(recipe, pantry, assumeImplicitStaples: false), false);
+      expect(matcher.calculateMatchPercentage(recipe, pantry, assumeImplicitStaples: false), 25.0);
+    });
+
+    test('getMissingIngredients returns specific missing Ingredient objects', () {
+      final recipe = mockRecipe([
+        mockIngredient(id: '1', name: 'Ayam Fillet', ingredientId: 'chicken_breast'),
+        mockIngredient(id: '2', name: 'Wortel'),
+      ]);
+      final pantry = [
+        mockPantryLine(
+          id: 'p1',
+          ingredientId: 'chicken_breast',
+          displayName: 'Chicken Breast',
+        ),
+      ];
+
+      final missing = matcher.getMissingIngredients(recipe, pantry);
+      expect(missing.length, 1);
+      expect(missing.first.name, 'Wortel');
+    });
+
+    test('getRescuedPantryLines identifies decaying or perishable pantry items used in recipe', () {
+      final recipe = mockRecipe([
+        mockIngredient(id: '1', name: 'Bayam Segar', ingredientId: 'spinach'),
+        mockIngredient(id: '2', name: 'Beras', ingredientId: 'rice'),
+      ]);
+      final pantry = [
+        mockPantryLine(
+          id: 'p1',
+          ingredientId: 'spinach',
+          displayName: 'Bayam',
+          effectiveConfidence: 0.6, // decaying confidence
+        ),
+        mockPantryLine(
+          id: 'p2',
+          ingredientId: 'rice',
+          displayName: 'Beras',
+          effectiveConfidence: 1.0,
+        ),
+      ];
+
+      final rescued = matcher.getRescuedPantryLines(recipe, pantry);
+      expect(rescued.length, 1);
+      expect(rescued.first.displayName, 'Bayam');
     });
   });
 }

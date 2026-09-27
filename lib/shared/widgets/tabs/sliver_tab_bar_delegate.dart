@@ -1,19 +1,45 @@
 import 'package:flutter/material.dart';
+
+import '../../../app/theme/tokens/app_spacing.dart';
 import 'slera_tabs.dart';
 
 export 'slera_tabs.dart';
 
-/// A shared [SliverPersistentHeaderDelegate] that renders a pinned [SleraMainTabBar]
-/// with a consistent bottom border. Import this in every page that needs a
-/// sticky tab bar instead of duplicating the delegate and its styling.
-class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
-  const SliverTabBarDelegate({this.tabController, required this.tabs});
+/// A shared [SliverPersistentHeaderDelegate] that renders a pinned, floating
+/// [SleraTabBar] capsule with consistent background protection and spacing.
+class SliverSleraTabBarDelegate extends SliverPersistentHeaderDelegate {
+  SliverSleraTabBarDelegate({
+    required this.tabController,
+    required this.items,
+    this.isScrollable = false,
+    this.collapseInactive,
+    this.padding,
+  }) : tabs = null;
+
+  /// Backward-compatible constructor for legacy code passing [tabs].
+  SliverSleraTabBarDelegate.legacy({
+    this.tabController,
+    required List<Widget> this.tabs,
+  }) : isScrollable = false,
+       collapseInactive = null,
+       padding = null,
+       items = [
+         for (int i = 0; i < tabs.length; i++)
+           SleraTabItem<int>(
+             value: i,
+             label: tabs[i] is Tab ? ((tabs[i] as Tab).text ?? '') : '',
+           ),
+       ];
 
   final TabController? tabController;
-  final List<Widget> tabs;
+  final List<SleraTabItem<int>> items;
+  final List<Widget>? tabs;
+  final bool isScrollable;
+  final bool? collapseInactive;
+  final EdgeInsetsGeometry? padding;
 
-  /// Fixed height for the tab bar row.
-  static const double height = SleraMainTabBar.height;
+  /// Height for the pinned capsule row including padding.
+  static const double height = 56.0;
 
   @override
   double get minExtent => height;
@@ -27,13 +53,37 @@ class SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return SleraMainTabBar(
-      controller: tabController,
-      tabs: tabs,
+    final theme = Theme.of(context);
+
+    final effectiveController =
+        tabController ?? DefaultTabController.maybeOf(context);
+
+    return Container(
+      height: height,
+      color: theme.scaffoldBackgroundColor,
+      alignment: Alignment.center,
+      padding:
+          padding ??
+          const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+      child: effectiveController != null
+          ? SleraTabBar<int>.controller(
+              tabController: effectiveController,
+              items: items,
+              isScrollable: isScrollable,
+              collapseInactive: collapseInactive,
+            )
+          : const SizedBox.shrink(),
     );
   }
 
   @override
-  bool shouldRebuild(SliverTabBarDelegate oldDelegate) =>
-      oldDelegate.tabController != tabController || oldDelegate.tabs != tabs;
+  bool shouldRebuild(SliverSleraTabBarDelegate oldDelegate) =>
+      oldDelegate.tabController != tabController ||
+      oldDelegate.items != items ||
+      oldDelegate.isScrollable != isScrollable ||
+      oldDelegate.collapseInactive != collapseInactive ||
+      oldDelegate.padding != padding;
 }
+
+/// Backward-compatible alias for [SliverSleraTabBarDelegate].
+typedef SliverTabBarDelegate = SliverSleraTabBarDelegate;

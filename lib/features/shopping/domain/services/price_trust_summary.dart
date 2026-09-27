@@ -27,6 +27,7 @@ class PriceTrustSummary {
           userConfirmedCount++;
         case IngredientCostSource.localIndex:
         case IngredientCostSource.regionalIndex:
+        case IngredientCostSource.proxyCommodityIndex:
           indexedCount++;
         case IngredientCostSource.generatedNational:
           generatedCount++;

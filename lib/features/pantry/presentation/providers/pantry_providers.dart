@@ -49,10 +49,18 @@ final pantryHouseholdIdProvider = FutureProvider.family<String, AppUser>((
   return resolvePantryHouseholdId(user);
 });
 
+final Map<String, String> _pantryHouseholdIdCache = {};
+
 Future<String> resolvePantryHouseholdId(AppUser user) async {
   var householdId = user.currentHouseholdId;
   if (householdId != null && householdId.isNotEmpty) {
+    _pantryHouseholdIdCache[user.id] = householdId;
     return householdId;
+  }
+
+  final cached = _pantryHouseholdIdCache[user.id];
+  if (cached != null && cached.isNotEmpty) {
+    return cached;
   }
 
   final doc = await FirebaseFirestore.instance
@@ -61,8 +69,11 @@ Future<String> resolvePantryHouseholdId(AppUser user) async {
       .get();
   householdId = doc.data()?['currentHouseholdId']?.toString();
   if (householdId != null && householdId.isNotEmpty) {
+    _pantryHouseholdIdCache[user.id] = householdId;
     return householdId;
   }
 
-  return 'private_${user.id}';
+  final fallback = 'private_${user.id}';
+  _pantryHouseholdIdCache[user.id] = fallback;
+  return fallback;
 }

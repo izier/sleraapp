@@ -35,6 +35,7 @@ class UnitConverter {
     'items': 1.0,
     'buah': 1.0,
     'butir': 1.0,
+    'ekor': 1.0,
     'siung': 1.0,
     'clove': 1.0,
     'bunch': 1.0,
@@ -106,6 +107,7 @@ class UnitConverter {
     'items': 'count',
     'buah': 'count',
     'butir': 'count',
+    'ekor': 'count',
     'siung': 'count',
     'clove': 'count',
     'bunch': 'count',
@@ -202,8 +204,13 @@ class UnitConverter {
     return (quantity: q1 + q2, unit: u1);
   }
 
-  static ({double quantity, String unit, String name, bool isRemove})
-  parseSmart(String input) {
+  static ({
+    double quantity,
+    String unit,
+    String name,
+    bool isRemove,
+    double? price,
+  }) parseSmart(String input) {
     var isRemove = false;
     var trimmed = input.trim();
     final removePattern = RegExp(
@@ -215,9 +222,19 @@ class UnitConverter {
       trimmed = trimmed.replaceFirst(removePattern, '').trim();
     }
 
+    final priceExtraction = _extractPrice(trimmed);
+    trimmed = priceExtraction.cleaned;
+    final extractedPrice = priceExtraction.price;
+
     final s = _normalizeVoiceLikeInput(trimmed);
     if (s.isEmpty) {
-      return (quantity: 0.0, unit: '', name: '', isRemove: isRemove);
+      return (
+        quantity: 0.0,
+        unit: '',
+        name: '',
+        isRemove: isRemove,
+        price: extractedPrice,
+      );
     }
 
     final raw = _parseSmartRaw(s);
@@ -233,7 +250,80 @@ class UnitConverter {
       unit: raw.unit,
       name: cleanedName,
       isRemove: isRemove,
+      price: extractedPrice,
     );
+  }
+
+  static ({String cleaned, double? price}) _extractPrice(String input) {
+    var text = input;
+
+    // Pattern 1: explicit prefix like "seharga 25.000", "harga 25rb", "for $15", "for 15k", "rp 25.000"
+    final pricePrefixPattern = RegExp(
+      r'(?:(?:(?:se)?harga|for|price|rp\.?)\s*(?:\$|rp\.?)?|\$)\s*([\d\.,]+)\s*(k|rb|ribu|thousand)?(?:\s*(?:dollars?|bucks|rupiah))?',
+      caseSensitive: false,
+    );
+    var match = pricePrefixPattern.firstMatch(text);
+    if (match != null) {
+      final parsed = _parsePriceNumber(match.group(1)!, match.group(2));
+      if (parsed != null && parsed > 0) {
+        text = '${text.substring(0, match.start)} ${text.substring(match.end)}'
+            .trim();
+        return (cleaned: text, price: parsed);
+      }
+    }
+
+    // Pattern 2: trailing price suffix like "25 ribu", "25rb", "25k", "15 dollars" at end of string
+    final priceSuffixPattern = RegExp(
+      r'\b([\d\.,]+)\s*(k|rb|ribu|thousand|dollars?|bucks)(?:\s*rupiah)?$',
+      caseSensitive: false,
+    );
+    match = priceSuffixPattern.firstMatch(text.trim());
+    if (match != null) {
+      final parsed = _parsePriceNumber(match.group(1)!, match.group(2));
+      if (parsed != null && parsed > 0) {
+        text = text.trim().substring(0, match.start).trim();
+        return (cleaned: text, price: parsed);
+      }
+    }
+
+    return (cleaned: text, price: null);
+  }
+
+  static double? _parsePriceNumber(String rawStr, String? multiplier) {
+    final cleanStr = rawStr.trim();
+    if (cleanStr.isEmpty) return null;
+
+    final mult = multiplier?.toLowerCase();
+    final isThousandMultiplier = mult == 'k' ||
+        mult == 'rb' ||
+        mult == 'ribu' ||
+        mult == 'thousand';
+
+    if (isThousandMultiplier) {
+      final numVal = double.tryParse(cleanStr.replaceAll(',', '.')) ?? 0;
+      return numVal * 1000;
+    }
+
+    // Thousands formatting with period/comma: 25.000, 25,000, 1.500.000, 1,500,000
+    if (RegExp(r'^\d{1,3}(?:[.,]\d{3})+$').hasMatch(cleanStr)) {
+      final digitsOnly = cleanStr.replaceAll(RegExp(r'[.,]'), '');
+      return double.tryParse(digitsOnly);
+    }
+
+    // Decimal with thousands separators: 1,250.50
+    if (RegExp(r'^\d{1,3}(?:,\d{3})+\.\d+$').hasMatch(cleanStr)) {
+      final normalized = cleanStr.replaceAll(',', '');
+      return double.tryParse(normalized);
+    }
+
+    // Decimal with thousands separators (Indonesian/European): 1.250,50
+    if (RegExp(r'^\d{1,3}(?:\.\d{3})+,\d+$').hasMatch(cleanStr)) {
+      final normalized = cleanStr.replaceAll('.', '').replaceAll(',', '.');
+      return double.tryParse(normalized);
+    }
+
+    // Standard decimal or integer (e.g. 15, 15.50, 15,50)
+    return double.tryParse(cleanStr.replaceAll(',', '.'));
   }
 
   static ({double quantity, String unit, String name}) _parseSmartRaw(
@@ -326,12 +416,34 @@ class UnitConverter {
       }
     }
 
+    // 4b. Handle post-nominal quantities like "telur 10 butir" or "susu 2 kotak"
+    final postMatch = RegExp(
+      r'^(.+?)\s+(\d+(?:[\.,]\d+)?)\s*([a-zA-Z]+)?$',
+    ).firstMatch(processedInput);
+    if (postMatch != null) {
+      final candidateName = postMatch.group(1)?.trim() ?? '';
+      final qtyStr = postMatch.group(2);
+      final unitCandidate = postMatch.group(3)?.trim() ?? '';
+      if (candidateName.isNotEmpty &&
+          qtyStr != null &&
+          unitCandidate.isNotEmpty &&
+          _toBase.containsKey(unitCandidate.toLowerCase())) {
+        final qty = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 1;
+        return (quantity: qty, unit: unitCandidate, name: candidateName);
+      }
+    }
+
     // 5. Fallback: "chicken" -> qty 1, unit "", name "chicken"
     return (quantity: 1, unit: '', name: s);
   }
 
-  static List<({double quantity, String unit, String name, bool isRemove})>
-  parseSmartBatch(String input) {
+  static List<({
+    double quantity,
+    String unit,
+    String name,
+    bool isRemove,
+    double? price,
+  })> parseSmartBatch(String input) {
     final normalized = _normalizeVoiceLikeInput(input);
     if (normalized.isEmpty) return const [];
 
@@ -375,6 +487,18 @@ class UnitConverter {
       'dan',
     };
 
+    const priceWords = {
+      'k',
+      'rb',
+      'ribu',
+      'thousand',
+      'rupiah',
+      'dollars',
+      'harga',
+      'seharga',
+      'for',
+    };
+
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       final cleanWord = word.replaceAll(',', '.');
@@ -391,7 +515,15 @@ class UnitConverter {
             double.tryParse(current.last.replaceAll(',', '.')) != null ||
             RegExp(r'^\d+/\d+$').hasMatch(current.last);
 
-        if (!lastWordIsNumeric && !prepositions.contains(lastWord)) {
+        final nextWord = (i + 1 < words.length)
+            ? words[i + 1].toLowerCase().replaceAll(RegExp(r'[^a-z]'), '')
+            : '';
+        final isPriceTransition =
+            priceWords.contains(lastWord) || priceWords.contains(nextWord);
+
+        if (!lastWordIsNumeric &&
+            !prepositions.contains(lastWord) &&
+            !isPriceTransition) {
           segments.add(current.join(' '));
           current = [word];
           continue;

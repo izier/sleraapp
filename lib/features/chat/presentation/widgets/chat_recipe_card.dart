@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 
 
@@ -25,6 +26,7 @@ class ChatRecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return InkWell(
@@ -60,9 +62,9 @@ class ChatRecipeCard extends StatelessWidget {
                         horizontal: 6,
                         vertical: 2,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(8),
+                      decoration: const BoxDecoration(
+                        color: AppColors.overlayDark,
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -76,7 +78,7 @@ class ChatRecipeCard extends StatelessWidget {
                           Text(
                             estimatedPriceLabel!,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                             ),
@@ -114,7 +116,7 @@ class ChatRecipeCard extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => context.push(RouteNames.recipeDetailPath(recipeId)),
                     icon: const Icon(CupertinoIcons.flame_fill, size: 14),
-                    label: const Text('Cook Now', style: TextStyle(fontSize: 12)),
+                    label: Text(t.cookNow, style: const TextStyle(fontSize: 12)),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       visualDensity: VisualDensity.compact,

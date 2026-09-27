@@ -116,9 +116,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
   void _minimizeSheet() {
     if (!mounted) return;
-    if (_sheetController.isAttached && _sheetController.size > 0.12) {
+    if (_sheetController.isAttached && _sheetController.size > 0.08) {
       _sheetController.animateTo(
-        0.12,
+        0.08,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
@@ -128,8 +128,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
   void _expandIngredientsSheet() {
     if (!mounted) return;
     if (_sheetController.isAttached) {
+      final target = _sheetController.size > 0.2 ? 0.08 : 0.65;
       _sheetController.animateTo(
-        0.6,
+        target,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOut,
       );
@@ -670,18 +671,22 @@ class _CookingPageState extends ConsumerState<CookingPage>
     final recipeId = widget.recipe.id;
     final recipeTitle = widget.recipe.title;
 
-    final approvedAdjustments = await DeductionReviewSheet.show(
+    final reviewResult = await DeductionReviewSheet.show(
       context,
       session.recipe,
       {...session.checkedIngredients, ...session.adjustedQuantities.keys},
       session.adjustedQuantities,
     );
 
-    if (approvedAdjustments == null) return;
+    if (reviewResult == null) return;
 
     final completion = await ref
         .read(cookingProvider.notifier)
-        .finishCooking(recipeId, adjustments: approvedAdjustments);
+        .finishCooking(
+          recipeId,
+          adjustments: reviewResult.adjustments,
+          depletionStates: reviewResult.depletionStates,
+        );
 
     final completionResult = completion;
 
@@ -713,31 +718,67 @@ class _CookingPageState extends ConsumerState<CookingPage>
     if (mounted) {
       router.pop();
       messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.cookingFinished),
-          action: completionResult?.pantryChanged == true
-              ? SnackBarAction(
-                  label: t.undo,
-                  onPressed: () async {
-                    if (completionResult == null) return;
-                    final restored = await ref
-                        .read(cookingProvider.notifier)
-                        .undoPantryDeductions(completionResult.historyId);
-                    if (!restored || !messenger.mounted) {
-                      return;
-                    }
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(t.pantryChangesRestored)),
-                    );
-                  },
-                )
-              : SnackBarAction(
-                  label: t.tapToView,
-                  onPressed: () => router.go(RouteNames.activity),
-                ),
-        ),
-      );
+
+      if (completionResult != null &&
+          completionResult.depletedIngredientNames.isNotEmpty) {
+        final depletedList =
+            completionResult.depletedIngredientNames.join(', ');
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              t.depletionCalibratedToast(depletedList, t.depletionStatusEmpty),
+            ),
+            action: SnackBarAction(
+              label: t.shoppingAddItem,
+              onPressed: () async {
+                for (final name in completionResult.depletedIngredientNames) {
+                  try {
+                    await ref.read(shoppingListControllerProvider).addItem(
+                          name: name,
+                          quantity: '1',
+                        );
+                  } catch (_) {}
+                }
+                if (messenger.mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(t.shoppingItemAdded),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              },
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(t.cookingFinished),
+            action: completionResult?.pantryChanged == true
+                ? SnackBarAction(
+                    label: t.undo,
+                    onPressed: () async {
+                      if (completionResult == null) return;
+                      final restored = await ref
+                          .read(cookingProvider.notifier)
+                          .undoPantryDeductions(completionResult.historyId);
+                      if (!restored || !messenger.mounted) {
+                        return;
+                      }
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(t.pantryChangesRestored)),
+                      );
+                    },
+                  )
+                : SnackBarAction(
+                    label: t.tapToView,
+                    onPressed: () => router.go(RouteNames.activity),
+                  ),
+          ),
+        );
+      }
       // Show rating sheet after a small delay
       Future.delayed(const Duration(milliseconds: 500), () {
         if (router.configuration.navigatorKey.currentContext != null) {
@@ -858,7 +899,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
             IconButton(
               icon: const Icon(CupertinoIcons.bandage_fill),
               color: isAlarmActive ? AppColors.textOnPrimary : AppColors.star,
-              tooltip: 'Taste Rescue',
+              tooltip: t.tasteRescueTooltip,
               onPressed: () => TasteRescueSheet.show(
                 context,
                 recipe: widget.recipe,
@@ -1182,11 +1223,59 @@ class _CookingPageState extends ConsumerState<CookingPage>
                     ),
                   ),
                 if (!useWideStation)
+                  Positioned(
+                    top: AppSpacing.sm,
+                    right: AppSpacing.md,
+                    child: Material(
+                      color: AppColors.transparent,
+                      child: InkWell(
+                        onTap: _expandIngredientsSheet,
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.4),
+                            ),
+                            boxShadow: AppShadows.card,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.list_bullet,
+                                size: 13,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${t.ingredients} (${session.recipe.ingredients.length})',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!useWideStation)
                   DraggableScrollableSheet(
                     controller: _sheetController,
-                    initialChildSize: 0.12,
-                    minChildSize: 0.12,
-                    maxChildSize: 0.6,
+                    initialChildSize: 0.08,
+                    minChildSize: 0.08,
+                    maxChildSize: 0.65,
+                    snap: true,
+                    snapSizes: const [0.08, 0.65],
                     builder: (context, scrollController) {
                       _activeScrollController = scrollController;
                       return _CookingIngredientsSheet(

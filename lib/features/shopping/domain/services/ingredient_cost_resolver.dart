@@ -9,6 +9,7 @@ enum IngredientCostSource {
   manualShopping,
   localIndex,
   regionalIndex,
+  proxyCommodityIndex,
   generatedNational,
 }
 
@@ -85,6 +86,7 @@ class IngredientCostResolution {
       IngredientCostSource.manualShopping => 'manual',
       IngredientCostSource.localIndex => 'local_index',
       IngredientCostSource.regionalIndex => 'regional_index',
+      IngredientCostSource.proxyCommodityIndex => 'proxy_commodity_index',
       IngredientCostSource.generatedNational => 'generated_national',
     };
   }
@@ -166,6 +168,67 @@ class IngredientCostResolver {
       sourceId: index.id,
       pricedAt: index.updatedAt,
       index: index,
+    );
+  }
+
+  static IngredientCostResolution? fromProxyCommodityIndex({
+    required String itemId,
+    required String itemName,
+    required double quantity,
+    required String unit,
+    required RegionalPriceIndex parentIndex,
+    double priceMultiplier = 1.0,
+    double confidenceDiscount = 0.85,
+  }) {
+    if (parentIndex.generated) return null;
+
+    final baseConfidence =
+        _confidenceFromIndex(parentIndex) * confidenceDiscount;
+    final adjustedAverage = parentIndex.averagePrice * priceMultiplier;
+    final adjustedMin = parentIndex.minPrice * priceMultiplier;
+    final adjustedMax = parentIndex.maxPrice * priceMultiplier;
+
+    final resolution = fromPricedQuantity(
+      itemId: itemId,
+      itemName: itemName,
+      quantity: quantity,
+      unit: unit,
+      pricedQuantity: 1,
+      pricedUnit: parentIndex.unit,
+      estimatedPrice: adjustedAverage,
+      minPrice: adjustedMin,
+      maxPrice: adjustedMax,
+      currency: parentIndex.currency,
+      source: IngredientCostSource.proxyCommodityIndex,
+      confidence: double.parse(baseConfidence.toStringAsFixed(2)),
+      sourceId: parentIndex.id,
+      pricedAt: parentIndex.updatedAt,
+      index: parentIndex,
+    );
+
+    if (resolution == null) return null;
+
+    return IngredientCostResolution(
+      itemId: resolution.itemId,
+      itemName: resolution.itemName,
+      estimatedPrice: resolution.estimatedPrice,
+      minPrice: resolution.minPrice,
+      maxPrice: resolution.maxPrice,
+      currency: resolution.currency,
+      source: resolution.source,
+      confidence: resolution.confidence,
+      sourceId: resolution.sourceId,
+      pricedAt: resolution.pricedAt,
+      expiresAt: resolution.expiresAt,
+      index: resolution.index,
+      requestedQuantity: resolution.requestedQuantity,
+      requestedUnit: resolution.requestedUnit,
+      pricedQuantity: resolution.pricedQuantity,
+      pricedUnit: resolution.pricedUnit,
+      canonicalQuantity: resolution.canonicalQuantity,
+      canonicalUnit: resolution.canonicalUnit,
+      conversionKind: resolution.conversionKind,
+      requiresReview: true,
     );
   }
 

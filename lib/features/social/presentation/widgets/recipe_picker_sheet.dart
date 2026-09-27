@@ -22,7 +22,7 @@ class RecipePickerSheet extends ConsumerStatefulWidget {
   }) {
     return AppBottomSheet.show<Recipe?>(
       context: context,
-      title: 'Select Recipe',
+      title: AppLocalizations.of(context)!.selectRecipeTitle,
       scrollable: false,
       maxHeightFactor: 0.8,
       child: RecipePickerSheet(selectedRecipeId: selectedRecipeId),
@@ -114,7 +114,6 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
 
                 return ListView.separated(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
                     vertical: AppSpacing.sm,
                   ),
                   itemCount: filtered.length,
@@ -130,7 +129,7 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                             ? theme.colorScheme.primary.withValues(alpha: 0.1)
                             : (isDark
                                   ? theme.colorScheme.surfaceContainerHighest
-                                  : Colors.white),
+                                  : theme.colorScheme.surface),
                         borderRadius: AppRadius.cardRadius,
                         border: Border.all(
                           color: isSelected
@@ -202,7 +201,7 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
               },
               loading: () => const Center(child: AppleLoadingIndicator()),
               error: (err, _) => Center(
-                child: Text('Error loading recipes: $err'),
+                child: Text(t.errorLoadingRecipes(err.toString())),
               ),
             ),
           ),

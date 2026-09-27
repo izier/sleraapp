@@ -345,16 +345,13 @@ final allSearchableRecipesProvider = StreamProvider<List<Recipe>>((ref) {
 
   return FirebaseFirestore.instance
       .collection('recipes')
+      .where('visibility', isEqualTo: 'public')
       .snapshots()
       .asyncMap((snapshot) async {
         final recipes = <Recipe>[];
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          final isPublic = data['visibility'] == 'public';
-          final isOwner = currentUser != null && data['authorId'] == currentUser.id;
-          if (isPublic || isOwner) {
-            recipes.add(RecipeModel.fromMap(doc.id, data));
-          }
+          recipes.add(RecipeModel.fromMap(doc.id, data));
         }
         return RecipeSocialStateHydrator.hydrateAll(
           recipes: recipes,

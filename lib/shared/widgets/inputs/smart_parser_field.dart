@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme/tokens/app_colors.dart';
 import '../../../app/theme/tokens/app_radius.dart';
@@ -80,7 +81,7 @@ class _SmartParserFieldState extends State<SmartParserField>
                   : Theme.of(context).colorScheme.surface,
               filled: true,
               prefixIcon: Icon(
-                Icons.auto_awesome,
+                CupertinoIcons.sparkles,
                 color: widget.isProcessing
                     ? AppColors.aiMagic
                     : AppColors.textTertiary,
@@ -101,7 +102,7 @@ class _SmartParserFieldState extends State<SmartParserField>
                     )
                   : IconButton(
                       icon: const Icon(
-                        Icons.arrow_upward_rounded,
+                        CupertinoIcons.arrow_up,
                         color: AppColors.primary,
                       ),
                       onPressed: () {

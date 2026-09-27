@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 
@@ -16,17 +17,17 @@ class NutriScoreBadge extends StatelessWidget {
   static Color getColor(String grade) {
     switch (grade.toLowerCase()) {
       case 'a':
-        return const Color(0xFF038141); // Dark Green
+        return AppColors.nutriScoreA;
       case 'b':
-        return const Color(0xFF85BB2F); // Light Green
+        return AppColors.nutriScoreB;
       case 'c':
-        return const Color(0xFFFECB02); // Yellow
+        return AppColors.nutriScoreC;
       case 'd':
-        return const Color(0xFFEE8100); // Orange
+        return AppColors.nutriScoreD;
       case 'e':
-        return const Color(0xFFE63E11); // Red
+        return AppColors.nutriScoreE;
       default:
-        return Colors.grey;
+        return AppColors.textTertiary;
     }
   }
 
@@ -58,7 +59,7 @@ class NutriScoreBadge extends StatelessWidget {
             child: Text(
               cleanGrade.toUpperCase(),
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.textOnPrimary,
                 fontWeight: FontWeight.w900,
                 fontSize: isCompact ? 10 : 12,
                 letterSpacing: 0.5,
@@ -91,15 +92,15 @@ class NovaGroupBadge extends StatelessWidget {
   Color get _color {
     switch (group) {
       case 1:
-        return const Color(0xFF038141); // Green
+        return AppColors.nutriScoreA;
       case 2:
-        return const Color(0xFF85BB2F); // Lime
+        return AppColors.nutriScoreB;
       case 3:
-        return const Color(0xFFEE8100); // Orange
+        return AppColors.nutriScoreD;
       case 4:
-        return const Color(0xFFE63E11); // Red
+        return AppColors.nutriScoreE;
       default:
-        return Colors.grey;
+        return AppColors.textTertiary;
     }
   }
 

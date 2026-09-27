@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
@@ -236,7 +237,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     ],
                   ),
                   child: const Icon(
-                    Icons.photo_camera_rounded,
+                    CupertinoIcons.camera,
                     size: 64,
                     color: AppColors.primary,
                   ),
@@ -312,7 +313,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
             children: [
               const SizedBox(height: AppSpacing.xl),
               const Icon(
-                Icons.no_photography_rounded,
+                CupertinoIcons.camera_fill,
                 size: 64,
                 color: AppColors.primary,
               ),
@@ -326,7 +327,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'You can still simulate barcode scanning by typing a barcode number below (perfect for emulators):',
+                t.barcodeSimulationEmulatorHint,
                 textAlign: TextAlign.center,
                 style: AppTypography.body.copyWith(
                   color: AppColors.textSecondaryDark,
@@ -335,14 +336,14 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               const SizedBox(height: AppSpacing.xl),
               TextField(
                 controller: simController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Barcode Number (e.g. 3017620422003)',
-                  labelStyle: TextStyle(color: Colors.white70),
+                style: const TextStyle(color: AppColors.textOnDark),
+                decoration: InputDecoration(
+                  labelText: t.barcodeNumberFieldLabel,
+                  labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
                   enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: Colors.white30),
+                    borderSide: BorderSide(color: AppColors.textOnDark.withValues(alpha: 0.3)),
                   ),
-                  focusedBorder: OutlineInputBorder(
+                  focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: AppColors.primary),
                   ),
                 ),
@@ -400,16 +401,16 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.sm + 2),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
+                color: AppColors.overlayMid,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.15),
+                  color: AppColors.textOnDark.withValues(alpha: 0.15),
                   width: 1,
                 ),
               ),
               child: const Icon(
-                Icons.close_rounded,
-                color: Colors.white,
+                CupertinoIcons.xmark,
+                color: AppColors.textOnDark,
                 size: 20,
               ),
             ),
@@ -421,10 +422,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
+              color: AppColors.overlayMid,
               borderRadius: AppRadius.pillRadius,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppColors.textOnDark.withValues(alpha: 0.15),
                 width: 1,
               ),
             ),
@@ -443,7 +444,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                 const Text(
                   'SCANNER ACTIVE',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
@@ -458,16 +459,16 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.sm + 2),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
+                color: AppColors.overlayMid,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.15),
+                  color: AppColors.textOnDark.withValues(alpha: 0.15),
                   width: 1,
                 ),
               ),
               child: Icon(
-                _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                color: _isFlashOn ? AppColors.secondary : Colors.white,
+                _isFlashOn ? CupertinoIcons.bolt_fill : CupertinoIcons.bolt_slash_fill,
+                color: _isFlashOn ? AppColors.secondary : AppColors.textOnDark,
                 size: 20,
               ),
             ),
@@ -482,12 +483,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.transparent,
         elevation: 0,
-        leading: const SleraBackButton(color: Colors.white),
+        leading: const SleraBackButton(color: AppColors.textOnDark),
         title: const Text(
           'Barcode Scanner (Simulation Mode)',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: AppColors.textOnDark),
         ),
       ),
       body: SafeArea(
@@ -512,7 +513,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     ],
                   ),
                   child: const Icon(
-                    Icons.developer_board_rounded,
+                    CupertinoIcons.device_laptop,
                     size: 64,
                     color: AppColors.primary,
                   ),
@@ -520,7 +521,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               ),
               const SizedBox(height: AppSpacing.xl),
               Text(
-                'Desktop / Web Simulation',
+                t.desktopWebBarcodeSimulation,
                 textAlign: TextAlign.center,
                 style: AppTypography.title2Emphasized.copyWith(
                   color: AppColors.textOnDark,
@@ -528,7 +529,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Camera scanning is supported only on physical Android & iOS devices. Enter a barcode manually to simulate scanning:',
+                t.cameraSupportedPhysicalDevicesOnly,
                 textAlign: TextAlign.center,
                 style: AppTypography.body.copyWith(
                   color: AppColors.textSecondaryDark,
@@ -537,14 +538,14 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               const SizedBox(height: AppSpacing.xl),
               TextField(
                 controller: simController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Barcode Number (e.g., 3017620422003)',
-                  labelStyle: TextStyle(color: Colors.white70),
+                style: const TextStyle(color: AppColors.textOnDark),
+                decoration: InputDecoration(
+                  labelText: t.barcodeNumberFieldLabel,
+                  labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
                   enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: Colors.white30),
+                    borderSide: BorderSide(color: AppColors.textOnDark.withValues(alpha: 0.3)),
                   ),
-                  focusedBorder: OutlineInputBorder(
+                  focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: AppColors.primary),
                   ),
                 ),
@@ -657,7 +658,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               decoration: ShapeDecoration(
                 shape: _ScannerOverlayShape(
                   scanRect: scanRect,
-                  overlayColor: Colors.black.withValues(alpha: 0.65),
+                  overlayColor: AppColors.overlayDark,
                   cornerColor: AppColors.primary,
                   cornerWidth: 4.0,
                   cornerLength: 28.0,
@@ -707,10 +708,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
               t.barcodeScannerInstructions,
               textAlign: TextAlign.center,
               style: AppTypography.subheadline.copyWith(
-                color: Colors.white,
+                color: AppColors.textOnDark,
                 shadows: [
                   const Shadow(
-                    color: Colors.black54,
+                    color: AppColors.overlayMid,
                     offset: Offset(0, 1),
                     blurRadius: 4,
                   ),
@@ -730,8 +731,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
 class _ScannerOverlayShape extends ShapeBorder {
   const _ScannerOverlayShape({
     required this.scanRect,
-    this.overlayColor = Colors.black54,
-    this.cornerColor = Colors.white,
+    this.overlayColor = AppColors.overlayMid,
+    this.cornerColor = AppColors.textOnDark,
     this.cornerWidth = 4.0,
     this.cornerLength = 24.0,
     this.borderRadius = 12.0,

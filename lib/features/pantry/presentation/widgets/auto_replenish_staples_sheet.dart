@@ -11,16 +11,19 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/auto_replenish_rule.dart';
+import '../../domain/services/pantry_ingredient.dart';
 import '../providers/auto_replenish_provider.dart';
 import '../providers/pantry_providers.dart';
+import '../../../../l10n/app_localizations.dart';
 
 class AutoReplenishStaplesSheet extends ConsumerStatefulWidget {
   const AutoReplenishStaplesSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return AppBottomSheet.show<void>(
       context: context,
-      title: 'Auto-Replenishing Staples',
+      title: t?.autoReplenishingStaplesTitle ?? 'Auto-Replenishing Staples',
       child: const AutoReplenishStaplesSheet(),
     );
   }
@@ -175,7 +178,7 @@ class _AutoReplenishStaplesSheetState
     final householdId = await resolvePantryHouseholdId(user);
     final now = DateTime.now();
 
-    final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final slug = PantryIngredientIds.localFromDisplayName(name);
 
     final rule = AutoReplenishRule(
       id: '',
@@ -234,20 +237,9 @@ class _AutoReplenishStaplesSheetState
 
     final activeSlugs = rules.map((r) => r.ingredientId.toLowerCase()).toSet();
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.xl,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
             Text(
               isIndonesian
                   ? 'Otomatis masukkan barang pokok ke daftar belanja saat stok dapur menipis atau setiap jadwal mingguan.'
@@ -623,8 +615,6 @@ class _AutoReplenishStaplesSheetState
               error: (_, _) => const SizedBox.shrink(),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 }

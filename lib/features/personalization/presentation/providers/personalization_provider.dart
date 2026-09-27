@@ -13,6 +13,10 @@ class UserPersonalization {
     this.city,
     this.district,
     this.subdistrict,
+    this.preferredVenueId,
+    this.latitude,
+    this.longitude,
+    this.address,
     required this.unitSystem,
     required this.quantityDisplayStyle,
     required this.currency,
@@ -40,6 +44,10 @@ class UserPersonalization {
       city: '',
       district: '',
       subdistrict: '',
+      preferredVenueId: null,
+      latitude: null,
+      longitude: null,
+      address: null,
       unitSystem: '',
       quantityDisplayStyle: QuantityDisplayStyle.fraction,
       currency: '',
@@ -111,6 +119,10 @@ class UserPersonalization {
       city: data['city']?.toString() ?? '',
       district: data['district']?.toString() ?? '',
       subdistrict: data['subdistrict']?.toString() ?? '',
+      preferredVenueId: data['preferredVenueId']?.toString(),
+      latitude: (data['latitude'] as num?)?.toDouble(),
+      longitude: (data['longitude'] as num?)?.toDouble(),
+      address: data['address']?.toString(),
       unitSystem: data['unitSystem']?.toString() ?? inferUnits(region),
       quantityDisplayStyle: QuantityDisplayStyle.fromName(
         data['quantityDisplayStyle']?.toString(),
@@ -139,6 +151,10 @@ class UserPersonalization {
   final String? city;
   final String? district;
   final String? subdistrict;
+  final String? preferredVenueId;
+  final double? latitude;
+  final double? longitude;
+  final String? address;
   final String unitSystem;
   final QuantityDisplayStyle quantityDisplayStyle;
   final String currency;
@@ -215,6 +231,10 @@ class UserPersonalization {
       'city': city,
       'district': district,
       'subdistrict': subdistrict,
+      'preferredVenueId': preferredVenueId,
+      'latitude': latitude,
+      'longitude': longitude,
+      'address': address,
       'unitSystem': unitSystem,
       'quantityDisplayStyle': quantityDisplayStyle.name,
       'currency': currency,
@@ -247,6 +267,10 @@ class UserPersonalization {
     String? city,
     String? district,
     String? subdistrict,
+    String? preferredVenueId,
+    double? latitude,
+    double? longitude,
+    String? address,
     String? unitSystem,
     QuantityDisplayStyle? quantityDisplayStyle,
     String? currency,
@@ -273,6 +297,10 @@ class UserPersonalization {
       city: city ?? this.city,
       district: district ?? this.district,
       subdistrict: subdistrict ?? this.subdistrict,
+      preferredVenueId: preferredVenueId ?? this.preferredVenueId,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      address: address ?? this.address,
       unitSystem: unitSystem ?? this.unitSystem,
       quantityDisplayStyle: quantityDisplayStyle ?? this.quantityDisplayStyle,
       currency: currency ?? this.currency,

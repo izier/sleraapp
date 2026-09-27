@@ -491,7 +491,7 @@ class _CompactSettingCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? theme.colorScheme.primaryContainer.withValues(alpha: 0.18)
-                : Colors.transparent,
+                : AppColors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Padding(

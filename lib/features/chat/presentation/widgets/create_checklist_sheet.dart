@@ -222,7 +222,7 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                             icon: const Icon(
                               CupertinoIcons.trash,
                               size: 18,
-                              color: Colors.redAccent,
+                              color: AppColors.error,
                             ),
                             onPressed: () => _removeItem(index),
                           ),

@@ -214,21 +214,17 @@ class _VerificationWaitingPageState
                                   vertical: AppSpacing.md,
                                   horizontal: AppSpacing.lg,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: (isDarkMode
-                                          ? Colors.white
-                                          : Colors.black)
-                                      .withValues(alpha: 0.04),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.md,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.04),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.md,
+                                    ),
+                                    border: Border.all(
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.08),
+                                    ),
                                   ),
-                                  border: Border.all(
-                                    color: (isDarkMode
-                                            ? Colors.white
-                                            : Colors.black)
-                                        .withValues(alpha: 0.08),
-                                  ),
-                                ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -261,13 +257,13 @@ class _VerificationWaitingPageState
 
                               // Manual Check Button
                               AdaptiveButton(
-                                onPressed: _isChecking ? null : _triggerManualCheck,
-                                child: _isChecking
-                                    ? const AppleLoadingIndicator(
-                                        size: 16,
-                                        color: Colors.white,
-                                      )
-                                    : Text(t.checkVerificationStatus),
+                                  onPressed: _isChecking ? null : _triggerManualCheck,
+                                  child: _isChecking
+                                      ? const AppleLoadingIndicator(
+                                          size: 16,
+                                          color: AppColors.textOnPrimary,
+                                        )
+                                      : Text(t.checkVerificationStatus),
                               ),
                               const SizedBox(height: AppSpacing.md),
 
@@ -295,7 +291,7 @@ class _VerificationWaitingPageState
                                                 const Icon(
                                                   CupertinoIcons
                                                       .check_mark_circled_solid,
-                                                  color: Colors.white,
+                                                  color: AppColors.textOnPrimary,
                                                 ),
                                                 const SizedBox(width: 8),
                                                 Text(

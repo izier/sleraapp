@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -28,9 +29,10 @@ class GroupInfoSheet extends ConsumerStatefulWidget {
   final ChatRoom room;
 
   static Future<void> show(BuildContext context, ChatRoom room) async {
+    final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
-      title: room.groupName ?? 'Group Info',
+      title: room.groupName ?? t.groupInfoTitle,
       child: GroupInfoSheet(room: room),
     );
   }
@@ -65,8 +67,9 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
         }
       } catch (e) {
         if (mounted) {
+          final t = AppLocalizations.of(context)!;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to update group image: $e')),
+            SnackBar(content: Text(t.failedToUpdateGroupImage(e.toString()))),
           );
         }
       }
@@ -81,34 +84,36 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
           );
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove group image: $e')),
+          SnackBar(content: Text(t.failedToRemoveGroupImage(e.toString()))),
         );
       }
     }
   }
 
   Future<void> _editGroupName(ChatRoom currentRoom) async {
+    final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: currentRoom.groupName ?? '');
     final newName = await AdaptiveDialog.show<String>(
       context,
-      title: 'Edit Group Name',
+      title: t.editGroupName,
       contentWidget: AppTextField(
         controller: controller,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        hintText: 'Group Name',
+        hintText: t.groupNameLabel,
         prefixIcon: CupertinoIcons.group,
       ),
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t.cancel),
         ),
         AdaptiveDialogAction(
           isDefault: true,
           onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Save'),
+          child: Text(t.save),
         ),
       ],
     );
@@ -122,26 +127,27 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
   }
 
   Future<void> _editGroupDescription(ChatRoom currentRoom) async {
+    final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: currentRoom.groupDescription ?? '');
     final newDesc = await AdaptiveDialog.show<String>(
       context,
-      title: 'Edit Group Description',
+      title: t.editGroupDescription,
       contentWidget: AppTextField(
         controller: controller,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        hintText: 'Add group topic or description...',
+        hintText: t.addGroupDescriptionHint,
         prefixIcon: CupertinoIcons.text_alignleft,
       ),
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t.cancel),
         ),
         AdaptiveDialogAction(
           isDefault: true,
           onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Save'),
+          child: Text(t.save),
         ),
       ],
     );
@@ -177,8 +183,9 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to start call: $e')),
+          SnackBar(content: Text(t.failedToStartCall(e.toString()))),
         );
       }
     }
@@ -193,123 +200,122 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
     required bool isCurrentUserAdmin,
     required String currentUserId,
   }) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     AppBottomSheet.show<void>(
       context: context,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Row(
-                  children: [
-                    UserAvatar(url: targetAvatarUrl, radius: 20),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      targetUserName,
-                      style: AppTypography.headline.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
+              UserAvatar(url: targetAvatarUrl, radius: 20),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                targetUserName,
+                style: AppTypography.headline.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const Divider(height: 1),
-
-              // View Profile
-              ListTile(
-                leading: Icon(CupertinoIcons.person_crop_circle, color: theme.colorScheme.primary),
-                title: const Text('View Profile'),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push(
-                    RouteNames.profile,
-                    extra: {'userId': targetUserId},
-                  );
-                },
-              ),
-
-              // Direct Message
-              if (targetUserId != currentUserId)
-                ListTile(
-                  leading: Icon(CupertinoIcons.chat_bubble_fill, color: theme.colorScheme.primary),
-                  title: Text('Message $targetUserName'),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    Navigator.pop(context); // Close group sheet
-                    final dmRoomId = await ref.read(chatControllerProvider).getOrCreateRoom(
-                          targetUserId,
-                          targetUserName,
-                        );
-                    if (context.mounted) {
-                      context.push(
-                        RouteNames.chatRoom,
-                        extra: {
-                          'roomId': dmRoomId,
-                          'otherParticipantName': targetUserName,
-                          'otherParticipantId': targetUserId,
-                        },
-                      );
-                    }
-                  },
-                ),
-
-              // Admin Privileges
-              if (isCurrentUserAdmin && targetUserId != currentUserId) ...[
-                ListTile(
-                  leading: Icon(
-                    isTargetAdmin
-                        ? CupertinoIcons.person_badge_minus
-                        : CupertinoIcons.person_badge_plus,
-                    color: Colors.blueAccent,
-                  ),
-                  title: Text(isTargetAdmin ? 'Dismiss as Admin' : 'Make Group Admin'),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await ref.read(chatControllerProvider).toggleGroupAdmin(
-                          roomId: widget.room.id,
-                          userId: targetUserId,
-                          userName: targetUserName,
-                          makeAdmin: !isTargetAdmin,
-                        );
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.person_crop_circle_badge_minus, color: AppColors.error),
-                  title: const Text('Remove from Group', style: TextStyle(color: AppColors.error)),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    final confirm = await AdaptiveDialog.showConfirmation(
-                      context: context,
-                      title: 'Remove Member',
-                      message: 'Remove $targetUserName from the group?',
-                      confirmText: 'Remove',
-                      isDestructive: true,
-                    );
-
-                    if (confirm == true && mounted) {
-                      await ref.read(chatControllerProvider).removeGroupParticipant(
-                            roomId: widget.room.id,
-                            userId: targetUserId,
-                            userName: targetUserName,
-                          );
-                    }
-                  },
-                ),
-              ],
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          const Divider(height: 1),
+
+          // View Profile
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(CupertinoIcons.person_crop_circle, color: theme.colorScheme.primary),
+            title: Text(t.viewProfileAction),
+            onTap: () {
+              Navigator.pop(context);
+              context.push(
+                RouteNames.profile,
+                extra: {'userId': targetUserId},
+              );
+            },
+          ),
+
+          // Direct Message
+          if (targetUserId != currentUserId)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(CupertinoIcons.chat_bubble_fill, color: theme.colorScheme.primary),
+              title: Text(t.messageUserAction(targetUserName)),
+              onTap: () async {
+                Navigator.pop(context);
+                Navigator.pop(context); // Close group sheet
+                final dmRoomId = await ref.read(chatControllerProvider).getOrCreateRoom(
+                      targetUserId,
+                      targetUserName,
+                    );
+                if (context.mounted) {
+                  context.push(
+                    RouteNames.chatRoom,
+                    extra: {
+                      'roomId': dmRoomId,
+                      'otherParticipantName': targetUserName,
+                      'otherParticipantId': targetUserId,
+                    },
+                  );
+                }
+              },
+            ),
+
+          // Admin Privileges
+          if (isCurrentUserAdmin && targetUserId != currentUserId) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                isTargetAdmin
+                    ? CupertinoIcons.person_badge_minus
+                    : CupertinoIcons.person_badge_plus,
+                color: AppColors.info,
+              ),
+              title: Text(isTargetAdmin ? 'Dismiss as Admin' : 'Make Group Admin'),
+              onTap: () async {
+                Navigator.pop(context);
+                await ref.read(chatControllerProvider).toggleGroupAdmin(
+                      roomId: widget.room.id,
+                      userId: targetUserId,
+                      userName: targetUserName,
+                      makeAdmin: !isTargetAdmin,
+                    );
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(CupertinoIcons.person_crop_circle_badge_minus, color: AppColors.error),
+              title: Text(t.removeFromGroupAction, style: const TextStyle(color: AppColors.error)),
+              onTap: () async {
+                Navigator.pop(context);
+                final confirm = await AdaptiveDialog.showConfirmation(
+                  context: context,
+                  title: t.removeMemberAction,
+                  message: 'Remove $targetUserName from the group?',
+                  confirmText: t.remove,
+                  isDestructive: true,
+                );
+
+                if (confirm == true && mounted) {
+                  await ref.read(chatControllerProvider).removeGroupParticipant(
+                        roomId: widget.room.id,
+                        userId: targetUserId,
+                        userName: targetUserName,
+                      );
+                }
+              },
+            ),
+          ],
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
@@ -321,14 +327,10 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
     final isCurrentUserAdmin = room.adminUserIds.contains(currentUserId);
     final isMuted = room.isMutedFor(currentUserId);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           // Group Header Avatar & Title
           Center(
             child: Column(
@@ -374,7 +376,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                             child: const Icon(
                               CupertinoIcons.camera_fill,
                               size: 14,
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                             ),
                           ),
                         ),
@@ -409,7 +411,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
 
                 // Subtitle: Member Count & Creator
                 Text(
-                  'Group · ${room.participantIds.length} members',
+                  'Group · ${t.chatMembersCount(room.participantIds.length)}',
                   style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -451,7 +453,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                   TextButton.icon(
                     onPressed: () => _editGroupDescription(room),
                     icon: const Icon(CupertinoIcons.plus, size: 14),
-                    label: const Text('Add group description', style: TextStyle(fontSize: 12)),
+                    label: Text(t.addGroupDescriptionHint, style: const TextStyle(fontSize: 12)),
                   ),
                 ],
               ],
@@ -476,12 +478,12 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
               ),
               _buildQuickActionButton(
                 icon: CupertinoIcons.person_badge_plus,
-                label: 'Add',
+                label: t.addMembersButton,
                 onTap: () => AddGroupMembersSheet.show(context, room),
               ),
               _buildQuickActionButton(
                 icon: isMuted ? CupertinoIcons.bell_slash_fill : CupertinoIcons.bell_fill,
-                label: isMuted ? 'Muted' : 'Mute',
+                label: isMuted ? t.mutedLabel : t.muteAction,
                 isActive: isMuted,
                 onTap: () {
                   ref.read(chatControllerProvider).toggleMuteChat(
@@ -512,7 +514,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                 TextButton.icon(
                   onPressed: () => AddGroupMembersSheet.show(context, room),
                   icon: const Icon(CupertinoIcons.person_add, size: 16),
-                  label: const Text('Add', style: TextStyle(fontSize: 13)),
+                  label: Text(t.addMembersButton, style: const TextStyle(fontSize: 13)),
                 ),
               ],
             ),
@@ -523,7 +525,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: AppTextField(
-                hintText: 'Filter participants...',
+                hintText: t.filterParticipantsHint,
                 prefixIcon: CupertinoIcons.search,
                 onChanged: (val) => setState(() => _memberSearchQuery = val.trim().toLowerCase()),
               ),
@@ -617,7 +619,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                                 borderRadius: AppRadius.pillRadius,
                               ),
                               child: Text(
-                                'Owner',
+                                t.owner,
                                 style: AppTypography.caption2.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: theme.colorScheme.onPrimaryContainer,
@@ -681,11 +683,11 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
               // Leave Group Button
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(CupertinoIcons.square_arrow_right, color: Colors.redAccent, size: 18),
-                  label: const Text('Leave', style: TextStyle(color: Colors.redAccent)),
+                  icon: const Icon(CupertinoIcons.square_arrow_right, color: AppColors.error, size: 18),
+                  label: Text(t.leaveGroupAction, style: const TextStyle(color: AppColors.error)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    side: const BorderSide(color: Colors.redAccent),
+                    side: const BorderSide(color: AppColors.error),
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.pillRadius,
                     ),
@@ -693,10 +695,10 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                   onPressed: () async {
                     final confirm = await AdaptiveDialog.showConfirmation(
                       context: context,
-                      title: 'Leave Group',
+                      title: t.leaveGroupAction,
                       message:
                           'Are you sure you want to leave this group chat? You will no longer receive new messages.',
-                      confirmText: 'Leave',
+                      confirmText: t.leaveGroupAction,
                       isDestructive: true,
                     );
 
@@ -716,8 +718,8 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: FilledButton.icon(
-                    icon: const Icon(CupertinoIcons.trash, color: Colors.white, size: 18),
-                    label: const Text('Delete Group', style: TextStyle(color: Colors.white)),
+                    icon: const Icon(CupertinoIcons.trash, color: AppColors.textOnPrimary, size: 18),
+                    label: Text(t.deleteGroupAction, style: const TextStyle(color: AppColors.textOnPrimary)),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.error,
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -728,10 +730,10 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                     onPressed: () async {
                       final confirm = await AdaptiveDialog.showConfirmation(
                         context: context,
-                        title: 'Delete Group',
+                        title: t.deleteGroupAction,
                         message:
                             'Are you sure you want to disband and delete this group? All messages and media will be permanently deleted for all members. This cannot be undone.',
-                        confirmText: 'Delete',
+                        confirmText: t.deleteGroupAction,
                         isDestructive: true,
                       );
 
@@ -741,7 +743,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
                           Navigator.pop(context); // Close sheet
                           Navigator.pop(context); // Leave room page
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Group deleted')),
+                            SnackBar(content: Text(t.groupDeletedSuccess)),
                           );
                         }
                       }
@@ -752,8 +754,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildQuickActionButton({
@@ -782,7 +783,7 @@ class _GroupInfoSheetState extends ConsumerState<GroupInfoSheet> {
               icon,
               size: 22,
               color: isActive
-                  ? Colors.white
+                  ? AppColors.textOnPrimary
                   : theme.colorScheme.primary,
             ),
           ),

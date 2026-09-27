@@ -50,18 +50,18 @@ class BiteCard extends StatelessWidget {
                   _fallbackPlaceholder(theme),
 
               // Dark gradient overlay
-              Positioned.fill(
+              const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.black.withValues(alpha: 0.2),
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.85),
+                        AppColors.overlayLight,
+                        AppColors.transparent,
+                        AppColors.overlayDark,
                       ],
-                      stops: const [0.0, 0.4, 1.0],
+                      stops: [0.0, 0.4, 1.0],
                     ),
                   ),
                 ),
@@ -73,13 +73,13 @@ class BiteCard extends StatelessWidget {
                 right: 8,
                 child: Container(
                   padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.5),
+                  decoration: const BoxDecoration(
+                    color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     CupertinoIcons.play_fill,
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     size: 12,
                   ),
                 ),
@@ -104,7 +104,7 @@ class BiteCard extends StatelessWidget {
                     child: Text(
                       isPending ? 'Under Review' : 'Flagged',
                       style: AppTypography.caption2Emphasized.copyWith(
-                        color: Colors.white,
+                        color: AppColors.textOnPrimary,
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
                       ),
@@ -126,7 +126,7 @@ class BiteCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textOnDark,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         height: 1.2,
@@ -141,7 +141,7 @@ class BiteCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.8),
+                              color: AppColors.textOnDark.withValues(alpha: 0.8),
                               fontSize: 10,
                             ),
                           ),
@@ -150,13 +150,13 @@ class BiteCard extends StatelessWidget {
                           const Icon(
                             CupertinoIcons.heart_fill,
                             size: 10,
-                            color: Colors.redAccent,
+                            color: AppColors.primary,
                           ),
                           const SizedBox(width: 2),
                           Text(
                             '${bite.likesCount}',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                               fontSize: 10,
                             ),
                           ),
@@ -180,7 +180,7 @@ class BiteCard extends StatelessWidget {
                             const Icon(
                               CupertinoIcons.book,
                               size: 9,
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                             ),
                             const SizedBox(width: 3),
                             Flexible(
@@ -189,7 +189,7 @@ class BiteCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                   fontSize: 8,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -213,11 +213,11 @@ class BiteCard extends StatelessWidget {
   Widget _fallbackPlaceholder(ThemeData theme) {
     return Container(
       color: theme.colorScheme.surfaceContainerHighest,
-      child: const Center(
+      child: Center(
         child: Icon(
           CupertinoIcons.play_rectangle,
           size: 32,
-          color: Colors.grey,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );

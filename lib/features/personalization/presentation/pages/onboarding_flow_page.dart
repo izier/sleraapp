@@ -345,14 +345,14 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           child: _isSaving
                               ? const AppleLoadingIndicator(
                                   size: 20,
-                                  color: Colors.white,
+                                  color: AppColors.textOnPrimary,
                                 )
                               : Text(
                                   _currentStep == _totalSteps - 1
                                       ? t.complete
                                       : t.continueAction,
                                   style: AppTypography.buttonLarge.copyWith(
-                                    color: Colors.white,
+                                    color: AppColors.textOnPrimary,
                                   ),
                                 ),
                         ),

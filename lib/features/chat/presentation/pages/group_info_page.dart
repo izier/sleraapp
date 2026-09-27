@@ -51,7 +51,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -87,8 +87,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
         }
       } catch (e) {
         if (mounted) {
+          final t = AppLocalizations.of(context)!;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to update group image: $e')),
+            SnackBar(content: Text(t.failedToUpdateGroupImage(e.toString()))),
           );
         }
       }
@@ -102,34 +103,36 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           .updateGroupInfo(roomId: widget.roomId, removeAvatar: true);
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove group image: $e')),
+          SnackBar(content: Text(t.failedToRemoveGroupImage(e.toString()))),
         );
       }
     }
   }
 
   Future<void> _editGroupName(ChatRoom currentRoom) async {
+    final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: currentRoom.groupName ?? '');
     final newName = await AdaptiveDialog.show<String>(
       context,
-      title: 'Edit Group Name',
+      title: t.editGroupName,
       contentWidget: AppTextField(
         controller: controller,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        hintText: 'Group Name',
+        hintText: t.groupNameLabel,
         prefixIcon: CupertinoIcons.group,
       ),
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t.cancel),
         ),
         AdaptiveDialogAction(
           isDefault: true,
           onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Save'),
+          child: Text(t.save),
         ),
       ],
     );
@@ -145,28 +148,29 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   }
 
   Future<void> _editGroupDescription(ChatRoom currentRoom) async {
+    final t = AppLocalizations.of(context)!;
     final controller = TextEditingController(
       text: currentRoom.groupDescription ?? '',
     );
     final newDesc = await AdaptiveDialog.show<String>(
       context,
-      title: 'Edit Group Description',
+      title: t.editGroupDescription,
       contentWidget: AppTextField(
         controller: controller,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        hintText: 'Add group topic or description...',
+        hintText: t.addGroupDescriptionHint,
         prefixIcon: CupertinoIcons.text_alignleft,
       ),
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t.cancel),
         ),
         AdaptiveDialogAction(
           isDefault: true,
           onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Save'),
+          child: Text(t.save),
         ),
       ],
     );
@@ -199,14 +203,16 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed to start call: $e')));
+        ).showSnackBar(SnackBar(content: Text(t.failedToStartCall(e.toString()))));
       }
     }
   }
 
   void _showMuteDialog(ChatRoom room) {
+    final t = AppLocalizations.of(context)!;
     final currentUser = ref.read(authStateProvider).value;
     final isMuted = room.isMutedFor(currentUser?.id ?? '');
 
@@ -216,7 +222,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           .toggleMuteChat(roomId: widget.roomId, isMuted: false);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Notifications unmuted')));
+      ).showSnackBar(SnackBar(content: Text(t.notificationsUnmuted)));
       return;
     }
 
@@ -232,7 +238,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             );
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Notifications muted')));
+        ).showSnackBar(SnackBar(content: Text(t.notificationsMuted)));
       },
     );
   }
@@ -253,27 +259,24 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           .read(chatControllerProvider)
           .clearChatHistory(roomId: widget.roomId);
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.chatClearHistory)),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
       }
     }
   }
 
   Future<void> _confirmLeaveGroup(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      title: 'Leave Group',
+      title: t.leaveGroupAction,
       message:
           'Are you sure you want to leave this group chat? You will no longer receive new messages.',
-      confirmText: 'Leave',
+      confirmText: t.leaveGroupAction,
       isDestructive: true,
     );
 
     if (confirm == true && mounted) {
-      await ref
-          .read(chatControllerProvider)
-          .leaveGroup(roomId: widget.roomId);
+      await ref.read(chatControllerProvider).leaveGroup(roomId: widget.roomId);
       if (context.mounted) {
         GoRouter.of(context).pop(); // Pop info page
         GoRouter.of(context).pop(); // Pop room page back to chat list
@@ -282,25 +285,24 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   }
 
   Future<void> _confirmDeleteGroup(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
-      title: 'Delete Group',
+      title: t.deleteGroupAction,
       message:
           'Are you sure you want to disband and delete this group? All messages and media will be permanently deleted for all members. This cannot be undone.',
-      confirmText: 'Delete Group',
+      confirmText: t.deleteGroupAction,
       isDestructive: true,
     );
 
     if (confirm == true && mounted) {
-      await ref
-          .read(chatControllerProvider)
-          .deleteGroup(roomId: widget.roomId);
+      await ref.read(chatControllerProvider).deleteGroup(roomId: widget.roomId);
       if (context.mounted) {
         GoRouter.of(context).pop(); // Pop info page
         GoRouter.of(context).pop(); // Pop room page back to chat list
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Group deleted')));
+        ).showSnackBar(SnackBar(content: Text(t.groupDeletedSuccess)));
       }
     }
   }
@@ -314,6 +316,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     required bool isCurrentUserAdmin,
     required String currentUserId,
   }) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     AppBottomSheet.show<void>(
@@ -348,7 +351,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   color: theme.colorScheme.onSurface,
                 ),
                 title: Text(
-                  'View Profile',
+                  t.viewProfileAction,
                   style: TextStyle(color: theme.colorScheme.onSurface),
                 ),
                 onTap: () {
@@ -368,7 +371,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     color: theme.colorScheme.onSurface,
                   ),
                   title: Text(
-                    'Message $targetUserName',
+                    t.messageUserAction(targetUserName),
                     style: TextStyle(color: theme.colorScheme.onSurface),
                   ),
                   onTap: () async {
@@ -396,11 +399,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     isTargetAdmin
                         ? CupertinoIcons.person_badge_minus
                         : CupertinoIcons.person_badge_plus,
-                    color: Colors.blueAccent,
+                    color: AppColors.info,
                   ),
                   title: Text(
                     isTargetAdmin ? 'Dismiss as Admin' : 'Make Group Admin',
-                    style: const TextStyle(color: Colors.blueAccent),
+                    style: const TextStyle(color: AppColors.info),
                   ),
                   onTap: () async {
                     Navigator.pop(context);
@@ -419,17 +422,17 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     CupertinoIcons.person_crop_circle_badge_minus,
                     color: AppColors.error,
                   ),
-                  title: const Text(
-                    'Remove from Group',
-                    style: TextStyle(color: AppColors.error),
+                  title: Text(
+                    t.removeFromGroupAction,
+                    style: const TextStyle(color: AppColors.error),
                   ),
                   onTap: () async {
                     Navigator.pop(context);
                     final confirm = await AdaptiveDialog.showConfirmation(
                       context: context,
-                      title: 'Remove Member',
+                      title: t.removeMemberAction,
                       message: 'Remove $targetUserName from the group?',
-                      confirmText: 'Remove',
+                      confirmText: t.remove,
                       isDestructive: true,
                     );
 
@@ -484,6 +487,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     final List<ChatMessage> docs = [];
     final List<ChatMessage> links = [];
     final List<ChatMessage> audioMessages = [];
+    final List<ChatMessage> recipeMessages = [];
+    final List<ChatMessage> miscMessages = [];
 
     for (final m in messages) {
       if (m.mediaUrls.isNotEmpty) {
@@ -540,6 +545,26 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       if (m.text.contains('http://') || m.text.contains('https://')) {
         links.add(m);
       }
+
+      if (m.type == 'document' ||
+          m.type == 'file' ||
+          m.text.toLowerCase().endsWith('.pdf') ||
+          m.text.toLowerCase().endsWith('.docx')) {
+        docs.add(m);
+      }
+
+      if ((m.recipeId != null && m.recipeId!.isNotEmpty) ||
+          (m.videoPostId != null && m.videoPostId!.isNotEmpty)) {
+        recipeMessages.add(m);
+      }
+
+      if (m.pollQuestion != null ||
+          m.shoppingListItems.isNotEmpty ||
+          m.checklistItems.isNotEmpty ||
+          m.pantryItemName != null ||
+          m.cookingSessionId != null) {
+        miscMessages.add(m);
+      }
     }
 
     return Scaffold(
@@ -548,11 +573,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Group Info'),
+        title: Text(t.groupInfoTitle),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(CupertinoIcons.ellipsis_vertical),
-            tooltip: 'Group options',
+            tooltip: t.chatOptions,
             elevation: 6,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -673,37 +698,37 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'leave',
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       CupertinoIcons.square_arrow_right,
                       size: 18,
                       color: AppColors.error,
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Text(
-                      'Leave group',
-                      style: TextStyle(color: AppColors.error, fontSize: 14),
+                      t.leaveGroupAction,
+                      style: const TextStyle(color: AppColors.error, fontSize: 14),
                     ),
                   ],
                 ),
               ),
               if (isCurrentUserAdmin)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         CupertinoIcons.trash,
                         size: 18,
                         color: AppColors.error,
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       Text(
-                        'Delete group',
-                        style: TextStyle(color: AppColors.error, fontSize: 14),
+                        t.deleteGroupAction,
+                        style: const TextStyle(color: AppColors.error, fontSize: 14),
                       ),
                     ],
                   ),
@@ -791,7 +816,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                             child: const Icon(
                               CupertinoIcons.camera_fill,
                               size: 16,
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                             ),
                           ),
                         ),
@@ -826,7 +851,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Subtitle
                 Text(
-                  'Group · ${room.participantIds.length} members',
+                  'Group · ${t.chatMembersCount(room.participantIds.length)}',
                   style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -871,9 +896,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                   TextButton.icon(
                     onPressed: () => _editGroupDescription(room),
                     icon: const Icon(CupertinoIcons.plus, size: 14),
-                    label: const Text(
-                      'Add group description',
-                      style: TextStyle(fontSize: 12),
+                    label: Text(
+                      t.addGroupDescriptionHint,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ],
@@ -917,31 +942,43 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           // Shared Media & Content Tabs
           Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
+              horizontal: AppSpacing.screenPadding,
               vertical: AppSpacing.xs,
             ),
-            child: SleraSubTabBar<int>.controller(
+            child: SleraTabBar<int>.controller(
               tabController: _tabController,
+              isScrollable: false,
+              collapseInactive: true,
               items: [
-                SleraSubTabItem(
+                SleraTabItem(
                   value: 0,
-                  label: 'Media',
-                  badge: '${mediaItems.length}',
+                  label: t.tabMedia,
+                  icon: CupertinoIcons.photo_on_rectangle,
                 ),
-                SleraSubTabItem(
+                SleraTabItem(
                   value: 1,
-                  label: 'Docs',
-                  badge: '${docs.length}',
+                  label: t.tabDocs,
+                  icon: CupertinoIcons.doc_text,
                 ),
-                SleraSubTabItem(
+                SleraTabItem(
                   value: 2,
-                  label: 'Links',
-                  badge: '${links.length}',
+                  label: t.tabLinks,
+                  icon: CupertinoIcons.link,
                 ),
-                SleraSubTabItem(
+                SleraTabItem(
                   value: 3,
-                  label: 'Audio',
-                  badge: '${audioMessages.length}',
+                  label: t.tabAudio,
+                  icon: CupertinoIcons.mic,
+                ),
+                SleraTabItem(
+                  value: 4,
+                  label: t.tabRecipes,
+                  icon: CupertinoIcons.book,
+                ),
+                SleraTabItem(
+                  value: 5,
+                  label: t.tabMisc,
+                  icon: CupertinoIcons.square_grid_2x2,
                 ),
               ],
             ),
@@ -949,7 +986,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
           const SizedBox(height: AppSpacing.xs),
 
           SizedBox(
-            height: 220,
+            height: 240,
             child: TabBarView(
               controller: _tabController,
               children: [
@@ -957,7 +994,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 mediaItems.isEmpty
                     ? Center(
                         child: Text(
-                          'No shared media',
+                          t.chatNoSharedMedia,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -989,7 +1026,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   imageUrl: item.url,
                                   fit: BoxFit.cover,
                                   placeholder: (context, url) =>
-                                      Container(color: Colors.black12),
+                                      Container(
+                                        color: theme.brightness == Brightness.dark
+                                            ? AppColors.surfaceAltDark
+                                            : AppColors.surfaceAlt,
+                                      ),
                                   errorWidget: (context, url, error) =>
                                       const Icon(CupertinoIcons.photo),
                                 ),
@@ -997,7 +1038,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   const Center(
                                     child: Icon(
                                       CupertinoIcons.play_circle_fill,
-                                      color: Colors.white,
+                                      color: AppColors.textOnDark,
                                       size: 28,
                                     ),
                                   ),
@@ -1008,18 +1049,36 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                       ),
 
                 // Docs
-                Center(
-                  child: Text(
-                    'No shared documents',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
+                docs.isEmpty
+                    ? Center(
+                        child: Text(
+                          t.noSharedDocuments,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: docs.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, idx) {
+                          final m = docs[idx];
+                          return ListTile(
+                            leading: const Icon(CupertinoIcons.doc_text_fill),
+                            title: Text(
+                              m.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        },
+                      ),
 
                 // Links
                 links.isEmpty
                     ? Center(
                         child: Text(
-                          'No shared links',
+                          t.chatNoSharedLinks,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -1068,6 +1127,157 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               audioMessages[idx].senderId == currentUserId,
                         ),
                       ),
+
+                // Recipes & Bites
+                recipeMessages.isEmpty
+                    ? Center(
+                        child: Text(
+                          t.noRecipesFound,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        itemCount: recipeMessages.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.xs),
+                        itemBuilder: (context, idx) {
+                          final m = recipeMessages[idx];
+                          final isRecipe =
+                              m.recipeId != null && m.recipeId!.isNotEmpty;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                color: isDark
+                                    ? AppColors.surfaceAltDark
+                                    : AppColors.surfaceAlt,
+                                child: Icon(
+                                  isRecipe
+                                      ? CupertinoIcons.book
+                                      : CupertinoIcons.play_rectangle,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              m.recipeTitle ?? m.videoPostTitle ?? m.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subheadlineEmphasized,
+                            ),
+                            subtitle: Text(
+                              isRecipe ? t.recipes : t.bites,
+                              style: AppTypography.caption1.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: const Icon(
+                              CupertinoIcons.chevron_right,
+                              size: 14,
+                            ),
+                            onTap: () {
+                              if (isRecipe && m.recipeId != null) {
+                                context.push(
+                                  RouteNames.recipeDetailPath(m.recipeId!),
+                                );
+                              } else if (m.videoPostId != null) {
+                                context.push(RouteNames.videoFeed);
+                              }
+                            },
+                          );
+                        },
+                      ),
+
+                // Misc (Polls, Shopping lists, Pantry items, Checklists, Cooking sessions)
+                miscMessages.isEmpty
+                    ? Center(
+                        child: Text(
+                          t.noInteractiveItems,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        itemCount: miscMessages.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.xs),
+                        itemBuilder: (context, idx) {
+                          final m = miscMessages[idx];
+                          IconData icon = CupertinoIcons.app_badge;
+                          String title = 'Interactive item';
+                          String subtitle = '';
+
+                          if (m.pollQuestion != null) {
+                            icon = CupertinoIcons.chart_bar_fill;
+                            title = m.pollQuestion!;
+                            subtitle = '${m.pollOptions.length} options';
+                          } else if (m.shoppingListItems.isNotEmpty ||
+                              m.shoppingListTitle != null) {
+                            icon = CupertinoIcons.cart_fill;
+                            title = m.shoppingListTitle ?? 'Shopping List';
+                            subtitle = '${m.shoppingListItems.length} items';
+                          } else if (m.checklistItems.isNotEmpty ||
+                              m.checklistTitle != null) {
+                            icon = CupertinoIcons.checkmark_square_fill;
+                            title = m.checklistTitle ?? 'Checklist';
+                            subtitle = '${m.checklistItems.length} tasks';
+                          } else if (m.pantryItemName != null) {
+                            icon = CupertinoIcons.archivebox_fill;
+                            title = m.pantryItemName!;
+                            subtitle = 'Pantry item';
+                          } else if (m.cookingSessionId != null) {
+                            icon = CupertinoIcons.flame_fill;
+                            title = m.cookingRecipeTitle ?? 'Cooking Session';
+                            subtitle = 'Live session';
+                          }
+
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                color: isDark
+                                    ? AppColors.surfaceAltDark
+                                    : AppColors.surfaceAlt,
+                                child: Icon(
+                                  icon,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subheadlineEmphasized,
+                            ),
+                            subtitle: Text(
+                              subtitle,
+                              style: AppTypography.caption1.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ],
             ),
           ),
@@ -1090,7 +1300,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 TextButton.icon(
                   onPressed: () => AddGroupMembersSheet.show(context, room),
                   icon: const Icon(CupertinoIcons.person_badge_plus, size: 16),
-                  label: const Text('Add', style: TextStyle(fontSize: 13)),
+                  label: Text(t.addMembersButton, style: const TextStyle(fontSize: 13)),
                 ),
               ],
             ),
@@ -1103,7 +1313,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 vertical: AppSpacing.xs,
               ),
               child: AppTextField(
-                hintText: 'Filter participants...',
+                hintText: t.filterParticipantsHint,
                 prefixIcon: CupertinoIcons.search,
                 onChanged: (val) => setState(
                   () => _memberSearchQuery = val.trim().toLowerCase(),
@@ -1215,7 +1425,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               borderRadius: AppRadius.pillRadius,
                             ),
                             child: Text(
-                              'Owner',
+                              t.owner,
                               style: AppTypography.caption2.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: theme.colorScheme.onPrimaryContainer,
@@ -1279,9 +1489,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     CupertinoIcons.square_arrow_right,
                     color: AppColors.error,
                   ),
-                  title: const Text(
-                    'Leave Group',
-                    style: TextStyle(
+                  title: Text(
+                    t.leaveGroupAction,
+                    style: const TextStyle(
                       color: AppColors.error,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1299,9 +1509,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                       CupertinoIcons.trash,
                       color: AppColors.error,
                     ),
-                    title: const Text(
-                      'Delete Group',
-                      style: TextStyle(
+                    title: Text(
+                      t.deleteGroupAction,
+                      style: const TextStyle(
                         color: AppColors.error,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1348,7 +1558,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             child: Icon(
               icon,
               size: 22,
-              color: isActive ? Colors.white : theme.colorScheme.primary,
+              color: isActive ? AppColors.textOnPrimary : theme.colorScheme.primary,
             ),
           ),
           const SizedBox(height: 6),

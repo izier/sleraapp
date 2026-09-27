@@ -99,12 +99,6 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          t.enjoyYourMeal,
-          style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
           widget.recipeTitle,
           style: AppTypography.subheadline,
           textAlign: TextAlign.center,
@@ -191,13 +185,13 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                           child: Container(
                             padding: const EdgeInsets.all(2),
                             decoration: const BoxDecoration(
-                              color: Colors.black54,
+                              color: AppColors.overlayMid,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               CupertinoIcons.xmark,
                               size: 12,
-                              color: Colors.white,
+                              color: AppColors.textOnDark,
                             ),
                           ),
                         ),

@@ -84,8 +84,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Search title and Tabs
-    expect(find.text('Recipes'), findsOneWidget);
-    expect(find.text('Slera Bites'), findsOneWidget);
+    expect(find.text('Recipes'), findsAtLeast(1));
+    expect(find.text('Bites'), findsOneWidget);
+    expect(find.text('Collections'), findsOneWidget);
     expect(find.text('Creators'), findsOneWidget);
 
     // Verify advanced filter Settings button is present

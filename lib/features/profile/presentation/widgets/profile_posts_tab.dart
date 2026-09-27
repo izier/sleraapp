@@ -45,16 +45,16 @@ class _ProfilePostsTabState extends ConsumerState<ProfilePostsTab> {
             ),
             AppSpacing.xs,
           ),
-          child: SleraSubTabBar<int>(
+          child: SleraTabBar<int>(
             selectedValue: _selectedSubTab,
             onChanged: (val) => setState(() => _selectedSubTab = val),
             items: [
-              SleraSubTabItem(
+              SleraTabItem(
                 value: 0,
                 label: t.recipes,
                 icon: CupertinoIcons.book,
               ),
-              SleraSubTabItem(
+              SleraTabItem(
                 value: 1,
                 label: t.bites,
                 icon: CupertinoIcons.play_rectangle,

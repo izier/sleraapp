@@ -75,16 +75,17 @@ class BlockedUsersPage extends ConsumerWidget {
 
                       return _BlockedUserTile(profile: profile);
                     },
-                    loading: () => const ListTile(
+                    loading: () => ListTile(
                       leading: CircleAvatar(
                         radius: 18,
-                        backgroundColor: Colors.white10,
-                        child: AppleLoadingIndicator(size: 14),
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        child: const AppleLoadingIndicator(size: 14),
                       ),
-                      title: Text('Loading profile...'),
+                      title: Text(t.loadingProfile),
                     ),
                     error: (_, _) => ListTile(
-                      title: const Text('Error loading user'),
+                      title: Text(t.errorLoadingUser),
                       trailing: CupertinoButton(
                         padding: EdgeInsets.zero,
                         child: const Icon(CupertinoIcons.clear),
@@ -150,7 +151,7 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
       if (mounted) {
         AdaptiveDialog.showAlert(
           context: context,
-          title: 'Error',
+          title: AppLocalizations.of(context)!.errorTitle,
           message: 'Failed to unblock user: $e',
         );
       }

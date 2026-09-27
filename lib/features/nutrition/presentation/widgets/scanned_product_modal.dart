@@ -45,6 +45,8 @@ class ScannedProductModal extends ConsumerWidget {
             userId: user.id,
             householdId: householdId,
             actorUserId: user.id,
+            barcode: product.barcode,
+            storeName: product.stores.isNotEmpty ? product.stores.first : null,
             draft: (
               name: product.displayName,
               amount: 1.0,
@@ -77,6 +79,7 @@ class ScannedProductModal extends ConsumerWidget {
             quantity: product.quantity ?? '1 pack',
             category: product.category ?? 'Other',
             storageType: 'Pantry',
+            storeName: product.stores.isNotEmpty ? product.stores.first : null,
           );
       if (context.mounted) {
         Navigator.of(context).pop();

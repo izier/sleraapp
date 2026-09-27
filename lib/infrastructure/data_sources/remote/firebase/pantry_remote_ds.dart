@@ -11,6 +11,7 @@ import '../../../../features/pantry/domain/entities/unit_family.dart';
 import '../../../../features/pantry/domain/services/pantry_ingredient.dart';
 import '../../../../features/pantry/domain/services/pantry_projection_service.dart';
 import '../../../../features/pantry/domain/services/pantry_quick_parser.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../mappers/pantry_line_firestore_mapper.dart';
 
 /// Remote pantry: `households/{householdId}/pantry_lines` + `households/{householdId}/pantry_events`.
@@ -57,6 +58,9 @@ class PantryRemoteDataSource {
     String? city,
     String? district,
     String? subdistrict,
+    String? barcode,
+    String? storeName,
+    String? storeType,
   }) async {
     final now = DateTime.now();
     final ingredientId = PantryIngredientIds.localFromDisplayName(draft.name);
@@ -101,6 +105,14 @@ class PantryRemoteDataSource {
           final ingredientId = PantryIngredientIds.localFromDisplayName(
             draft.name,
           );
+          final rawUnit = draft.unit.isNotEmpty ? draft.unit : 'pcs';
+          final qty = draft.amount > 0 ? draft.amount : 1.0;
+          final unitPrice = price / qty;
+          final normalized = UnitConverter.normalize(qty, rawUnit);
+          final baseUnitPrice = normalized.quantity > 0
+              ? price / normalized.quantity
+              : unitPrice;
+          final unitFam = UnitConverter.unitFamily(rawUnit) ?? 'count';
 
           await _firestore.collection('ingredient_price_contributions').add({
             'ingredientId': ingredientId,
@@ -110,9 +122,17 @@ class PantryRemoteDataSource {
             'district': district,
             'subdistrict': subdistrict,
             'price': price,
-            'unit': draft.unit.isNotEmpty ? draft.unit : 'pcs',
+            'quantity': qty,
+            'unit': rawUnit,
+            'unitPrice': unitPrice,
+            'baseUnit': normalized.unit,
+            'baseQuantity': normalized.quantity,
+            'baseUnitPrice': baseUnitPrice,
+            'unitFamily': unitFam,
             'currency': currencyCode,
-            'storeType': 'unknown',
+            'storeType': storeType ?? 'unknown',
+            'storeName': ?storeName,
+            'barcode': ?barcode,
             'userId': userId,
             'createdAt': FieldValue.serverTimestamp(),
           });
@@ -144,6 +164,10 @@ class PantryRemoteDataSource {
           lastPurchasePrice: price,
           currency: currency ?? 'IDR',
         );
+      }
+
+      if (barcode != null && barcode.isNotEmpty) {
+        line = line.copyWith(barcode: barcode);
       }
 
       transaction.set(eventRef, {

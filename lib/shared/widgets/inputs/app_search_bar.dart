@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../l10n/app_localizations.dart';
 
 /// Standardized SearchBar widget across all pages, tabs, and bottom sheets.
 class AppSearchBar extends StatefulWidget {
@@ -19,6 +20,7 @@ class AppSearchBar extends StatefulWidget {
     this.padding,
     this.backgroundColor,
     this.elevation,
+    this.constraints,
   });
 
   final TextEditingController? controller;
@@ -33,6 +35,7 @@ class AppSearchBar extends StatefulWidget {
   final EdgeInsetsGeometry? padding;
   final Color? backgroundColor;
   final double? elevation;
+  final BoxConstraints? constraints;
 
   @override
   State<AppSearchBar> createState() => _AppSearchBarState();
@@ -112,7 +115,7 @@ class _AppSearchBarState extends State<AppSearchBar> {
                 : AppColors.textTertiary,
           ),
           onPressed: _handleClear,
-          tooltip: 'Clear',
+          tooltip: AppLocalizations.of(context)?.clearAction ?? 'Clear',
         ),
       );
     }
@@ -130,9 +133,11 @@ class _AppSearchBarState extends State<AppSearchBar> {
       backgroundColor: widget.backgroundColor != null
           ? WidgetStatePropertyAll(widget.backgroundColor)
           : null,
-      padding: widget.padding != null
-          ? WidgetStatePropertyAll(widget.padding)
-          : null,
+      padding: WidgetStatePropertyAll(
+        widget.padding ?? const EdgeInsets.symmetric(horizontal: 12.0),
+      ),
+      constraints: widget.constraints ??
+          const BoxConstraints(minHeight: 44.0, maxHeight: 44.0),
     );
   }
 }

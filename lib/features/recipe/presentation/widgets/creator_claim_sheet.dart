@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -22,7 +23,7 @@ class CreatorClaimSheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context, Recipe recipe) {
     return AppBottomSheet.show(
       context: context,
-      title: 'Claim Recipe Authorship',
+      title: AppLocalizations.of(context)!.claimRecipeAuthorship,
       child: CreatorClaimSheet(recipe: recipe),
     );
   }
@@ -98,6 +99,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final originalAuthor = widget.recipe.sourceAuthor ?? widget.recipe.authorName ?? 'Unknown Creator';
 
@@ -112,12 +114,6 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Claim Recipe Authorship',
-          style: AppTypography.headline.copyWith(fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
           'Original imported creator: "$originalAuthor"',
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -127,7 +123,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
         const SizedBox(height: AppSpacing.lg),
         AppTextField(
           controller: _handleController,
-          labelText: 'Your Verified Social Handle',
+          labelText: t.verifiedSocialHandle,
           hintText: '@chef_name',
           prefixIcon: CupertinoIcons.at,
         ),
@@ -144,7 +140,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           onPressed: _isClaiming ? null : _submitClaim,
           child: _isClaiming
               ? const CupertinoActivityIndicator()
-              : const Text('Verify & Claim Recipe'),
+              : Text(t.verifyAndClaimRecipe),
         ),
       ],
     );

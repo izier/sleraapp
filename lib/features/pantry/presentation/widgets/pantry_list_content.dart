@@ -19,8 +19,8 @@ import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
+import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
-import '../../../../shared/widgets/ads/banner_ad_widget.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
@@ -35,6 +35,8 @@ import '../providers/pantry_providers.dart';
 import '../providers/pantry_selection_provider.dart';
 import 'pantry_chef_sheet.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import 'subwidgets/receipt_forwarder_pairing_sheet.dart';
 
 /// Pantry list UI (smart add, sections, tiles). Use inside a [TabBarView], full
 /// [Scaffold], or nested scroll view — set [topSpacerHeight] and [showInlineActions] accordingly.
@@ -43,6 +45,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     super.key,
     this.topSpacerHeight = 0,
     this.showInlineActions = false,
+    this.onScanBarcode,
     this.primary,
   });
 
@@ -51,6 +54,9 @@ class PantryListContent extends ConsumerStatefulWidget {
 
   /// When true, shows scan + add icons above the smart field (for embedded tabs).
   final bool showInlineActions;
+
+  /// Callback triggered when tapping the scan barcode button.
+  final VoidCallback? onScanBarcode;
 
   /// Overrides whether the internal lists attach to the route's primary scroll
   /// controller. Useful when multiple pantry/shopping lists share one screen.
@@ -94,7 +100,11 @@ class PantryListContent extends ConsumerStatefulWidget {
     'genggam',
   ];
 
-  static void showAddSheet(BuildContext context, WidgetRef ref) async {
+  static void showAddSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    String? initialBarcode,
+  }) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
 
@@ -104,6 +114,7 @@ class PantryListContent extends ConsumerStatefulWidget {
       type: UnifiedItemType.pantry,
       useNavbarPadding: true,
       unitOptions: _allUnits,
+      initialBarcode: initialBarcode,
     );
 
     if (data == null) return;
@@ -128,6 +139,7 @@ class PantryListContent extends ConsumerStatefulWidget {
               unit: data.unit,
               confidence: ConfidenceLevel.high,
             ),
+            barcode: data.barcode ?? initialBarcode,
           );
       messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
     } catch (_) {
@@ -182,8 +194,9 @@ class PantryListContent extends ConsumerStatefulWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(CupertinoIcons.paperplane_fill, color: Colors.blue),
-              title: const Text('Send to Chat', style: AppTypography.labelMedium),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(CupertinoIcons.paperplane_fill),
+              title: Text(t.sendToChatAction, style: AppTypography.labelMedium),
               onTap: () {
                 Navigator.pop(menuContext);
                 ShareToChatSheet.show(
@@ -197,6 +210,7 @@ class PantryListContent extends ConsumerStatefulWidget {
               },
             ),
             ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const Icon(CupertinoIcons.pencil),
               title: Text(t.edit, style: AppTypography.labelMedium),
               onTap: () {
@@ -205,6 +219,7 @@ class PantryListContent extends ConsumerStatefulWidget {
               },
             ),
             ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const Icon(CupertinoIcons.trash, color: AppColors.error),
               title: Text(
                 t.delete,
@@ -230,7 +245,6 @@ class PantryListContent extends ConsumerStatefulWidget {
                 }
               },
             ),
-            const SizedBox(height: AppSpacing.md),
           ],
         ),
       ),
@@ -420,6 +434,81 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     }
   }
 
+  Future<void> _quickConsume(PantryLine line) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final prevLine = line;
+
+    final newQty = (line.quantityValue > 1.0) ? line.quantityValue - 1.0 : 0.0;
+    final newStatus = newQty <= 0 ? 'empty' : (line.status ?? 'in_stock');
+    final newConfidence = newQty <= 0 ? 0.0 : line.quantityConfidence;
+
+    final updated = line.copyWith(
+      quantityValue: newQty,
+      status: newStatus,
+      quantityConfidence: newConfidence,
+      lastUpdatedAt: DateTime.now(),
+      lastModifiedByUserId: user.id,
+      lastModifiedByName: user.displayName.isNotEmpty ? user.displayName : user.username,
+    );
+
+    try {
+      final householdId = await resolvePantryHouseholdId(user);
+      await ref.read(pantryRepositoryProvider).updateLine(
+        householdId: householdId,
+        line: updated,
+        expectedLastUpdatedAt: line.lastUpdatedAt,
+      );
+
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('${line.displayName} consumed'),
+          action: SnackBarAction(
+            label: t.undo,
+            onPressed: () async {
+              try {
+                await ref.read(pantryRepositoryProvider).updateLine(
+                  householdId: householdId,
+                  line: prevLine,
+                  expectedLastUpdatedAt: updated.lastUpdatedAt,
+                );
+              } catch (_) {}
+            },
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+    }
+  }
+
+  Future<void> _quickAddToShopping(PantryLine line) async {
+    final t = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(shoppingListControllerProvider).addItem(
+        name: line.displayName,
+        quantity: line.quantityUnit.isNotEmpty ? '1 ${line.quantityUnit}' : '1',
+        category: line.category,
+        storageType: line.storageType,
+      );
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.shoppingItemAdded),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+    }
+  }
+
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
@@ -451,9 +540,15 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         final personalization =
             personalizationAsync.asData?.value ?? UserPersonalization.empty();
 
+        final rawLines = lines
+            .where((l) =>
+                l.category != 'Leftovers' &&
+                !l.ingredientId.startsWith('leftover_'))
+            .toList();
+
         final filteredLines = _searchQuery.isEmpty
-            ? lines
-            : lines
+            ? rawLines
+            : rawLines
                   .where(
                     (e) => e.displayName.toLowerCase().contains(
                       _searchQuery.toLowerCase(),
@@ -483,65 +578,125 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ? null
                         : () {
                             ref
-                                    .read(
-                                      selectedPantryItemIdsProvider.notifier,
-                                    )
-                                    .state =
-                                {};
+                                .read(
+                                  selectedPantryItemIdsProvider.notifier,
+                                )
+                                .state = {};
                           },
                     child: Text(t.cancel),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      CupertinoIcons.trash,
-                      color: AppColors.error,
-                    ),
+                  SleraIconButton.tonal(
+                    icon: CupertinoIcons.paperplane_fill,
+                    tooltip: t.shareListToChat,
+                    onPressed: selectedIds.isEmpty
+                        ? null
+                        : () {
+                            final selectedItems = rawLines
+                                .where((l) => selectedIds.contains(l.id))
+                                .map(
+                                  (l) =>
+                                      '${l.displayName} (${l.quantityValue} ${l.quantityUnit})',
+                                )
+                                .toList();
+                            ShareToChatSheet.show(
+                              context,
+                              content: ShareableShoppingListContent(
+                                title: t.pantry,
+                                items: selectedItems,
+                              ),
+                            );
+                          },
+                  ),
+                  SleraIconButton.tonal(
+                    icon: CupertinoIcons.trash,
+                    iconColor: AppColors.error,
+                    tooltip: t.delete,
                     onPressed: _isDeletingSelected ? null : _deleteSelected,
                   ),
-                ] else
-                  PopupMenuButton<String>(
-                    initialValue: _groupBy,
-                    icon: Icon(
-                      CupertinoIcons.slider_horizontal_3,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    tooltip: t.pantryGroupBy,
-                    onSelected: (v) => setState(() => _groupBy = v),
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'Category',
-                        child: Text(t.pantryGroupCategory),
-                      ),
-                      PopupMenuItem(
-                        value: 'Storage',
-                        child: Text(t.pantryGroupStorage),
-                      ),
-                      PopupMenuItem(
-                        value: 'Status',
-                        child: Text(t.pantryGroupStatus),
-                      ),
-                    ],
+                ] else ...[
+                  SleraIconButton.tonal(
+                    icon: CupertinoIcons.paperplane_fill,
+                    tooltip: t.shareListToChat,
+                    onPressed: rawLines.isEmpty
+                        ? null
+                        : () {
+                            ShareToChatSheet.show(
+                              context,
+                              content: ShareableShoppingListContent(
+                                title: t.pantry,
+                                items: rawLines
+                                    .map(
+                                      (l) =>
+                                          '${l.displayName} (${l.quantityValue} ${l.quantityUnit})',
+                                    )
+                                    .toList(),
+                              ),
+                            );
+                          },
                   ),
+                ],
               ],
             ),
+            const SizedBox(height: AppSpacing.sm),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  SleraFilterChip(
+                    label: t.pantryGroupCategory,
+                    icon: CupertinoIcons.square_grid_2x2,
+                    selected: _groupBy == 'Category',
+                    onSelected: () => setState(() => _groupBy = 'Category'),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  SleraFilterChip(
+                    label: t.pantryGroupStorage,
+                    icon: CupertinoIcons.archivebox,
+                    selected: _groupBy == 'Storage',
+                    onSelected: () => setState(() => _groupBy = 'Storage'),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  SleraFilterChip(
+                    label: t.pantryGroupStatus,
+                    icon: CupertinoIcons.clock,
+                    selected: _groupBy == 'Status',
+                    onSelected: () => setState(() => _groupBy = 'Status'),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
-            if (widget.showInlineActions && !isSelectionMode)
+            if (widget.showInlineActions)
               Align(
                 alignment: Alignment.centerRight,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.barcode_viewfinder),
-                      tooltip: t.pantryScanComingSoon,
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.pantryScanComingSoon)),
-                        );
-                      },
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      icon: CupertinoIcons.barcode_viewfinder,
+                      tooltip: widget.onScanBarcode != null
+                          ? t.scanBarcode
+                          : t.pantryScanComingSoon,
+                      onPressed: widget.onScanBarcode ??
+                          () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(t.pantryScanComingSoon)),
+                            );
+                          },
                     ),
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.add_circled),
+                    const SizedBox(width: AppSpacing.xs),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      icon: CupertinoIcons.chat_bubble_2_fill,
+                      tooltip: t.receiptForwarderTitle,
+                      onPressed: () =>
+                          ReceiptForwarderPairingSheet.show(context),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SleraIconButton.tonal(
+                      size: SleraIconButtonSize.small,
+                      icon: CupertinoIcons.plus,
                       tooltip: t.pantryAddSheetTitle,
                       onPressed: () =>
                           PantryListContent.showAddSheet(context, ref),
@@ -549,24 +704,22 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ],
                 ),
               ),
-            if (widget.showInlineActions && !isSelectionMode)
+            if (widget.showInlineActions)
               const SizedBox(height: AppSpacing.sm),
-            if (!isSelectionMode)
-              KitchenQuickAddCard(
-                title: t.pantryQuickAddTitle,
-                primaryController: _pantryController,
-                primaryHint: t.pantrySmartAddHint,
-                buttonLabel: t.pantryAddItem,
-                buttonIcon: Icons.inventory_2_outlined,
-                isAdding: _isParsingInline,
-                onAdd: () => unawaited(_addInline(_pantryController.text, t)),
-                onVoiceInput: () => unawaited(_addFromVoice(t)),
-                voiceTooltip: t.voiceItemTitle,
-              ),
+            KitchenQuickAddCard(
+              title: t.pantryQuickAddTitle,
+              primaryController: _pantryController,
+              primaryHint: t.pantrySmartAddHint,
+              buttonLabel: t.pantryAddItem,
+              buttonIcon: CupertinoIcons.archivebox,
+              isAdding: _isParsingInline,
+              onAdd: () => unawaited(_addInline(_pantryController.text, t)),
+              onVoiceInput: () => unawaited(_addFromVoice(t)),
+              voiceTooltip: t.voiceItemTitle,
+            ),
             const SizedBox(height: AppSpacing.sm),
-            if (!isSelectionMode)
-              InkWell(
-                onTap: () => PantryChefSheet.show(context),
+            InkWell(
+              onTap: () => PantryChefSheet.show(context),
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.md),
@@ -674,6 +827,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ),
                   );
                   return ProbabilisticPantryTile(
+                    id: item.id,
                     name: item.name,
                     amount: _pantryQuantityLabel(
                       line,
@@ -689,6 +843,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
                         PantryListContent._showEditMenu(context, ref, item, t),
+                    onQuickConsume: () => _quickConsume(line),
+                    onQuickAddToShopping: () => _quickAddToShopping(line),
                     badge: _buildBadge(line, personalization, t),
                   );
                 },
@@ -729,6 +885,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ),
                   );
                   return ProbabilisticPantryTile(
+                    id: item.id,
                     name: item.name,
                     amount: _pantryQuantityLabel(
                       line,
@@ -746,6 +903,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         PantryListContent._showEditMenu(context, ref, item, t),
                     onConfirm: () =>
                         PantryListContent._confirm(ref, context, item.id, t),
+                    onQuickConsume: () => _quickConsume(line),
+                    onQuickAddToShopping: () => _quickAddToShopping(line),
                     badge: _buildBadge(line, personalization, t),
                   );
                 },
@@ -781,6 +940,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ),
                   );
                   return ProbabilisticPantryTile(
+                    id: item.id,
                     name: item.name,
                     amount: _pantryQuantityLabel(
                       line,
@@ -796,6 +956,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                     onLongPress: () => _toggleSelection(item.id),
                     onTap: () =>
                         PantryListContent._showEditMenu(context, ref, item, t),
+                    onQuickConsume: () => _quickConsume(line),
+                    onQuickAddToShopping: () => _quickAddToShopping(line),
                     badge: _buildBadge(line, personalization, t),
                   );
                 },
@@ -821,6 +983,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                             ),
                       );
                       return ProbabilisticPantryTile(
+                        id: item.id,
                         name: item.name,
                         amount: _pantryQuantityLabel(
                           line,
@@ -848,22 +1011,23 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                                 t,
                               )
                             : null,
+                        onQuickConsume: () => _quickConsume(line),
+                        onQuickAddToShopping: () => _quickAddToShopping(line),
                         badge: _buildBadge(line, personalization, t),
                       );
                     },
                   ),
                 ),
             ],
-            if (lines.isEmpty) ...[
+            if (rawLines.isEmpty) ...[
               const SizedBox(height: AppSpacing.lg),
               AppEmptyState(
-                icon: Icons.inventory_2_outlined,
+                icon: CupertinoIcons.archivebox,
                 title: t.pantryEmptyTitle,
                 message: t.pantryEmptyMessage,
                 isFullPage: true,
               ),
             ],
-            const BannerAdWidget(),
             SizedBox(height: FloatingNavBar.totalHeight(context)),
           ],
         );
@@ -902,12 +1066,15 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
   }
 
   Future<void> _addInline(String text, AppLocalizations t) async {
-    if (_isParsingInline || text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (_isParsingInline || trimmed.isEmpty) return;
+    _pantryController.clear();
     setState(() => _isParsingInline = true);
     try {
       final user = ref.read(authStateProvider).value;
       if (user == null) {
         if (mounted) {
+          _pantryController.text = trimmed;
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
@@ -915,7 +1082,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         return;
       }
 
-      final parsed = UnitConverter.parseSmart(text);
+      final parsed = UnitConverter.parseSmart(trimmed);
       final householdId = await resolvePantryHouseholdId(user);
       await ref
           .read(pantryRepositoryProvider)
@@ -937,10 +1104,10 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
-        _pantryController.clear();
       }
     } catch (e) {
       if (mounted) {
+        _pantryController.text = trimmed;
         final message = e.toString();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -982,9 +1149,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             quantity: parsed.quantity,
             unit: parsed.unit,
             status: parsed.unit.isNotEmpty ? 1.0 : 0.5,
+            price: parsed.price,
             isRemove: parsed.isRemove,
           ),
       ],
+      source: 'voice',
     );
     if (!mounted || reviewedItems == null) return;
     await _addReviewedPantryItems(reviewedItems, t);
@@ -1034,6 +1203,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             userId: user.id,
             householdId: householdId,
             actorUserId: user.id,
+            price: data.price,
+            currency: data.currency,
+            city: data.city,
+            district: data.district,
+            subdistrict: data.subdistrict,
+            storeName: data.storeName,
+            storeType: data.storeType,
             draft: (
               name: data.name.toLowerCase(),
               amount: data.quantity,

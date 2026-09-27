@@ -6,6 +6,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/regional_price_index.dart';
+import '../../domain/services/commodity_proxy_registry.dart';
 import '../../domain/services/generated_ingredient_price_cache_service.dart';
 import '../../domain/services/ingredient_cost_resolver.dart';
 import '../../domain/services/regional_price_index_service.dart';
@@ -23,9 +24,11 @@ final shoppingTripPriceEstimateProvider =
       final indexedCandidates = <ShoppingListItem, List<String>>{};
       final generatedCandidates = <ShoppingListItem>[];
       final docIds = <String>[];
+      final user = ref.watch(authStateProvider).value;
+
       final region = personalization.region.trim();
       final city = personalization.city?.trim();
-      final user = ref.watch(authStateProvider).value;
+      final venueId = personalization.preferredVenueId?.trim();
       final preferredStore = personalization.preferredStores.isEmpty
           ? ''
           : personalization.preferredStores.first;
@@ -34,8 +37,8 @@ final shoppingTripPriceEstimateProvider =
       );
 
       for (final item in remaining) {
-        final price = item.price ?? 0;
-        if (price > 0) {
+        final price = item.price;
+        if (price != null && price > 0) {
           manualEstimates.add(
             RegionalPriceIndexService.manualEstimate(
               itemId: item.id,
@@ -56,12 +59,24 @@ final shoppingTripPriceEstimateProvider =
           ingredientId: ingredientId,
           region: region,
           city: city,
+          venueId: venueId,
           storeType: storeType,
         );
-        if (candidates.isEmpty) continue;
+        final proxy = CommodityProxyRegistry.findProxy(ingredientId);
+        final proxyCandidates = proxy != null
+            ? RegionalPriceIndexService.candidateDocIds(
+                ingredientId: proxy.targetIngredientId,
+                region: region,
+                city: city,
+                venueId: venueId,
+                storeType: storeType,
+              )
+            : const <String>[];
+        final allCandidates = [...candidates, ...proxyCandidates];
+        if (allCandidates.isEmpty) continue;
 
-        indexedCandidates[item] = candidates;
-        docIds.addAll(candidates);
+        indexedCandidates[item] = allCandidates;
+        docIds.addAll(allCandidates);
       }
 
       final indexes = await _fetchRegionalIndexes(docIds);
@@ -80,13 +95,29 @@ final shoppingTripPriceEstimateProvider =
         }
         final quantity = _priceQuantity(entry.key);
 
-        final estimate = RegionalPriceIndexService.estimateFromQuantity(
-          itemId: entry.key.id,
-          itemName: entry.key.name,
-          quantity: quantity.quantity,
-          unit: quantity.unit,
-          index: index,
-        );
+        final rawId = (entry.key.ingredientId?.isNotEmpty ?? false)
+            ? entry.key.ingredientId!
+            : PantryIngredientIds.localFromDisplayName(entry.key.name);
+        final proxy = CommodityProxyRegistry.findProxy(rawId);
+
+        final estimate =
+            (proxy != null && index.ingredientId == proxy.targetIngredientId)
+            ? IngredientCostResolver.fromProxyCommodityIndex(
+                itemId: entry.key.id,
+                itemName: entry.key.name,
+                quantity: quantity.quantity,
+                unit: quantity.unit,
+                parentIndex: index,
+                priceMultiplier: proxy.priceMultiplier,
+                confidenceDiscount: proxy.confidenceDiscount,
+              )?.toShoppingEstimate()
+            : RegionalPriceIndexService.estimateFromQuantity(
+                itemId: entry.key.id,
+                itemName: entry.key.name,
+                quantity: quantity.quantity,
+                unit: quantity.unit,
+                index: index,
+              );
         if (estimate == null) {
           generatedCandidates.add(entry.key);
           continue;
