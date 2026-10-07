@@ -268,6 +268,7 @@ class ProductSku extends Equatable {
         .toUpperCase()
         .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
         .replaceAll(RegExp(r'[^\w\s\.\,\-]'), '')
+        .replaceAll(RegExp(r'\.{2,}'), '.')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }

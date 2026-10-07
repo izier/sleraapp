@@ -254,14 +254,15 @@ class _AmountAdjuster extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          icon: const Icon(CupertinoIcons.minus_circle, size: 20),
-          onPressed: value > 0
-              ? () => onChanged(KitchenQuantityStepper.decrement(value, unit))
-              : null,
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: IconButton(
+            icon: const Icon(CupertinoIcons.minus_circle, size: 20),
+            onPressed: value > 0
+                ? () => onChanged(KitchenQuantityStepper.decrement(value, unit))
+                : null,
+            padding: EdgeInsets.zero,
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(
@@ -279,13 +280,14 @@ class _AmountAdjuster extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
-          icon: const Icon(CupertinoIcons.plus_circle, size: 20),
-          onPressed: () =>
-              onChanged(KitchenQuantityStepper.increment(value, unit)),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: IconButton(
+            icon: const Icon(CupertinoIcons.plus_circle, size: 20),
+            onPressed: () =>
+                onChanged(KitchenQuantityStepper.increment(value, unit)),
+            padding: EdgeInsets.zero,
+          ),
         ),
       ],
     );

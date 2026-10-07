@@ -23,7 +23,7 @@ flutter test
 npm.cmd run check:indexes
 npm.cmd run check:functions
 npm.cmd run check:rules
-npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project slera-351fc --dry-run
+npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project sleraapp --dry-run
 git diff --check
 ```
 

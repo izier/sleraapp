@@ -5,14 +5,14 @@ void main() {
   test('builds Cloud Function endpoints from the configured base URL', () {
     expect(
       CloudFunctionsConfig.endpoint('spendaicredit'),
-      'https://us-central1-slera-351fc.cloudfunctions.net/spendaicredit',
+      'https://us-central1-sleraapp.cloudfunctions.net/spendaicredit',
     );
   });
 
   test('normalizes leading slashes in function names', () {
     expect(
       CloudFunctionsConfig.endpoint('/resolveusername'),
-      'https://us-central1-slera-351fc.cloudfunctions.net/resolveusername',
+      'https://us-central1-sleraapp.cloudfunctions.net/resolveusername',
     );
   });
 }

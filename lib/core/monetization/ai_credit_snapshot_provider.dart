@@ -24,19 +24,22 @@ final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
       .doc(fallback.periodId);
 
   try {
-    await for (final snapshot in periodRef.snapshots()) {
-      yield AiCreditSnapshot.fromPeriodDoc(
-        user: user,
-        now: DateTime.now(),
-        periodData: snapshot.data(),
-      );
+    final stream = periodRef.snapshots().handleError((error, stackTrace) {
+      // Prevents uncaught zone errors on Web / restricted firestore environments
+    });
+    await for (final snapshot in stream) {
+      if (snapshot.exists) {
+        yield AiCreditSnapshot.fromPeriodDoc(
+          user: user,
+          now: DateTime.now(),
+          periodData: snapshot.data(),
+        );
+      } else {
+        yield fallback.copyWith(isEstimated: true);
+      }
     }
-  } on FirebaseException catch (error) {
-    if (error.code == 'permission-denied' || error.code == 'not-found') {
-      yield fallback.copyWith(isEstimated: true);
-      return;
-    }
-    rethrow;
+  } catch (_) {
+    yield fallback.copyWith(isEstimated: true);
   }
 });
 

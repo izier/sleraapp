@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../features/pantry/domain/entities/pantry_line.dart';
 import '../../features/recipe/domain/entities/ingredient_substitution.dart';
 
@@ -16,7 +18,9 @@ class _SubData {
 }
 
 class IngredientSubstitutionService {
-  const IngredientSubstitutionService();
+  const IngredientSubstitutionService({FirebaseFirestore? firestore}) : _firestore = firestore;
+
+  final FirebaseFirestore? _firestore;
 
   static const Map<String, List<_SubData>> _culinaryDictionary = {
     'beef': [
@@ -309,10 +313,103 @@ class IngredientSubstitutionService {
     ],
   };
 
+  /// Fetches community-verified substitutions from Firestore (`ingredient_substitutions`),
+  /// falling back to local cache or culinary baseline when offline.
+  Future<List<IngredientSubstitution>> fetchCommunitySubstitutions(
+    String targetIngredient,
+    List<PantryLine> pantryLines, {
+    bool forceServer = false,
+  }) async {
+    final cleanTarget = targetIngredient.trim().toLowerCase();
+    if (cleanTarget.isEmpty) return const [];
+
+    final communityList = <IngredientSubstitution>[];
+    final db = _firestore ?? FirebaseFirestore.instance;
+
+    try {
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      final query = db
+          .collection('ingredient_substitutions')
+          .where('targetIngredient', isEqualTo: cleanTarget);
+
+      try {
+        snapshot = await query.get(
+          GetOptions(
+            source: forceServer ? Source.server : Source.serverAndCache,
+          ),
+        );
+      } catch (_) {
+        snapshot = await query.get(const GetOptions(source: Source.cache));
+      }
+
+      for (final doc in snapshot.docs) {
+        communityList.add(
+          IngredientSubstitution.fromMap(
+            doc.data(),
+            fallbackTarget: targetIngredient,
+          ),
+        );
+      }
+    } catch (e) {
+      developer.log('Failed to fetch community substitutions from Firestore: $e');
+    }
+
+    return getSubstitutions(
+      targetIngredient,
+      pantryLines,
+      communitySubstitutions: communityList,
+    );
+  }
+
+  /// Records user acceptance telemetry when an ingredient substitution is used in a recipe.
+  Future<void> recordSubstitutionAccepted({
+    required String targetIngredient,
+    required String substitutedName,
+    String? userId,
+  }) async {
+    final db = _firestore ?? FirebaseFirestore.instance;
+    try {
+      await db.collection('substitution_telemetry').add({
+        'targetIngredient': targetIngredient.trim().toLowerCase(),
+        'substitutedName': substitutedName.trim(),
+        'userId': userId,
+        'action': 'accepted',
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      developer.log('Failed to log substitution telemetry: $e');
+    }
+  }
+
+  /// Records community upvote or downvote for a specific substitution.
+  Future<void> recordCommunityVote({
+    required String targetIngredient,
+    required String substitutedName,
+    required bool isUpvote,
+  }) async {
+    final db = _firestore ?? FirebaseFirestore.instance;
+    try {
+      final docId = '${targetIngredient.trim().toLowerCase()}_${substitutedName.trim().toLowerCase()}'
+          .replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+      await db.collection('ingredient_substitutions').doc(docId).set(
+        {
+          'targetIngredient': targetIngredient.trim().toLowerCase(),
+          'substitutedName': substitutedName.trim(),
+          'communityUpvotes': FieldValue.increment(isUpvote ? 1 : -1),
+          'lastVotedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      developer.log('Failed to record community vote: $e');
+    }
+  }
+
   List<IngredientSubstitution> getSubstitutions(
     String targetIngredient,
-    List<PantryLine> pantryLines,
-  ) {
+    List<PantryLine> pantryLines, {
+    List<IngredientSubstitution>? communitySubstitutions,
+  }) {
     final cleanTarget = targetIngredient.trim().toLowerCase();
     if (cleanTarget.isEmpty) return const [];
 
@@ -341,8 +438,26 @@ class IngredientSubstitutionService {
         .toSet();
 
     final results = <IngredientSubstitution>[];
+    final seenSubNames = <String>{};
+
+    // 1. Add community substitutions first
+    if (communitySubstitutions != null && communitySubstitutions.isNotEmpty) {
+      for (final comm in communitySubstitutions) {
+        final isAvailable = pantryNames.any(
+          (name) =>
+              comm.substitutedName.toLowerCase().contains(name) ||
+              name.contains(comm.substitutedName.toLowerCase().split(' ').first),
+        );
+        seenSubNames.add(comm.substitutedName.toLowerCase());
+        results.add(comm.copyWith(isAvailableInPantry: isAvailable));
+      }
+    }
+
+    // 2. Add culinary baseline substitutions
     for (final match in dictMatches) {
       final subName = match.sub;
+      if (seenSubNames.contains(subName.toLowerCase())) continue;
+
       final ratio = match.ratio;
       final note = match.note;
 
@@ -364,10 +479,13 @@ class IngredientSubstitutionService {
       );
     }
 
-    // Sort: pantry available first, then descending by estimated savings
+    // Sort: 1) pantry available first, 2) community upvotes, 3) descending by estimated savings
     results.sort((a, b) {
       if (a.isAvailableInPantry != b.isAvailableInPantry) {
         return a.isAvailableInPantry ? -1 : 1;
+      }
+      if (a.communityUpvotes != b.communityUpvotes) {
+        return b.communityUpvotes.compareTo(a.communityUpvotes);
       }
       final aSavings = a.estimatedSavingsPercent ?? 0.0;
       final bSavings = b.estimatedSavingsPercent ?? 0.0;

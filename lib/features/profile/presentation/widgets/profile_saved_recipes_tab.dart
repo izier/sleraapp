@@ -11,7 +11,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
@@ -324,12 +324,10 @@ class _SavedBitesList extends ConsumerWidget {
             itemCount: bites.length,
             itemBuilder: (context, index) {
               final bite = bites[index];
-              return GlassContainer(
-                borderRadius: AppRadius.cardRadius,
+              return SleraCard.elevated(
+                borderRadius: AppRadius.card,
                 padding: EdgeInsets.zero,
-                child: InkWell(
-                  borderRadius: AppRadius.cardRadius,
-                  onTap: () => context.push(RouteNames.videoFeed),
+                onTap: () => context.push(RouteNames.videoFeed),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -422,7 +420,6 @@ class _SavedBitesList extends ConsumerWidget {
                       ),
                     ],
                   ),
-                ),
               );
             },
           ),
@@ -518,13 +515,11 @@ class _CreateCollectionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
 
-    return GlassContainer(
-      borderRadius: AppRadius.cardRadius,
+    return SleraCard.filled(
+      borderRadius: AppRadius.card,
       padding: const EdgeInsets.all(AppSpacing.md),
-      child: InkWell(
-        borderRadius: AppRadius.cardRadius,
-        onTap: onTap,
-        child: Column(
+      onTap: onTap,
+      child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
@@ -556,7 +551,6 @@ class _CreateCollectionCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -574,13 +568,11 @@ class _CollectionFolderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return GlassContainer(
-      borderRadius: AppRadius.cardRadius,
+    return SleraCard.elevated(
+      borderRadius: AppRadius.card,
       padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: AppRadius.cardRadius,
-        onTap: onTap,
-        child: Column(
+      onTap: onTap,
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Cover image / collage
@@ -686,7 +678,6 @@ class _CollectionFolderCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

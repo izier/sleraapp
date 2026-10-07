@@ -285,7 +285,9 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
-    final userName = user.displayName.isNotEmpty ? user.displayName : user.username;
+    final userName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
 
     final updated = line.copyWith(
       displayName: data.name.toLowerCase(),
@@ -451,16 +453,20 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
       quantityConfidence: newConfidence,
       lastUpdatedAt: DateTime.now(),
       lastModifiedByUserId: user.id,
-      lastModifiedByName: user.displayName.isNotEmpty ? user.displayName : user.username,
+      lastModifiedByName: user.displayName.isNotEmpty
+          ? user.displayName
+          : user.username,
     );
 
     try {
       final householdId = await resolvePantryHouseholdId(user);
-      await ref.read(pantryRepositoryProvider).updateLine(
-        householdId: householdId,
-        line: updated,
-        expectedLastUpdatedAt: line.lastUpdatedAt,
-      );
+      await ref
+          .read(pantryRepositoryProvider)
+          .updateLine(
+            householdId: householdId,
+            line: updated,
+            expectedLastUpdatedAt: line.lastUpdatedAt,
+          );
 
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
@@ -470,11 +476,13 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             label: t.undo,
             onPressed: () async {
               try {
-                await ref.read(pantryRepositoryProvider).updateLine(
-                  householdId: householdId,
-                  line: prevLine,
-                  expectedLastUpdatedAt: updated.lastUpdatedAt,
-                );
+                await ref
+                    .read(pantryRepositoryProvider)
+                    .updateLine(
+                      householdId: householdId,
+                      line: prevLine,
+                      expectedLastUpdatedAt: updated.lastUpdatedAt,
+                    );
               } catch (_) {}
             },
           ),
@@ -482,7 +490,9 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         ),
       );
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
     }
   }
 
@@ -490,12 +500,16 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(shoppingListControllerProvider).addItem(
-        name: line.displayName,
-        quantity: line.quantityUnit.isNotEmpty ? '1 ${line.quantityUnit}' : '1',
-        category: line.category,
-        storageType: line.storageType,
-      );
+      await ref
+          .read(shoppingListControllerProvider)
+          .addItem(
+            name: line.displayName,
+            quantity: line.quantityUnit.isNotEmpty
+                ? '1 ${line.quantityUnit}'
+                : '1',
+            category: line.category,
+            storageType: line.storageType,
+          );
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
@@ -504,10 +518,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
         ),
       );
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -541,9 +556,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             personalizationAsync.asData?.value ?? UserPersonalization.empty();
 
         final rawLines = lines
-            .where((l) =>
-                l.category != 'Leftovers' &&
-                !l.ingredientId.startsWith('leftover_'))
+            .where(
+              (l) =>
+                  l.category != 'Leftovers' &&
+                  !l.ingredientId.startsWith('leftover_'),
+            )
             .toList();
 
         final filteredLines = _searchQuery.isEmpty
@@ -578,10 +595,11 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                         ? null
                         : () {
                             ref
-                                .read(
-                                  selectedPantryItemIdsProvider.notifier,
-                                )
-                                .state = {};
+                                    .read(
+                                      selectedPantryItemIdsProvider.notifier,
+                                    )
+                                    .state =
+                                {};
                           },
                     child: Text(t.cancel),
                   ),
@@ -678,7 +696,8 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       tooltip: widget.onScanBarcode != null
                           ? t.scanBarcode
                           : t.pantryScanComingSoon,
-                      onPressed: widget.onScanBarcode ??
+                      onPressed:
+                          widget.onScanBarcode ??
                           () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text(t.pantryScanComingSoon)),
@@ -704,8 +723,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                   ],
                 ),
               ),
-            if (widget.showInlineActions)
-              const SizedBox(height: AppSpacing.sm),
+            if (widget.showInlineActions) const SizedBox(height: AppSpacing.sm),
             KitchenQuickAddCard(
               title: t.pantryQuickAddTitle,
               primaryController: _pantryController,
@@ -720,77 +738,76 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             const SizedBox(height: AppSpacing.sm),
             InkWell(
               onTap: () => PantryChefSheet.show(context),
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.primaryContainer,
-                        Theme.of(context).colorScheme.tertiaryContainer,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Theme.of(context).colorScheme.primaryContainer,
+                      Theme.of(context).colorScheme.tertiaryContainer,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.12),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.12),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      child: Icon(
+                        CupertinoIcons.sparkles,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        size: 20,
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        child: Icon(
-                          CupertinoIcons.sparkles,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Chef Slera — Cook from Pantry',
-                              style: AppTypography.subheadline.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                              ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Chef Slera — Cook from Pantry',
+                            style: AppTypography.subheadline.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Generate custom recipes with AI using your owned ingredients.',
-                              style: AppTypography.caption1.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer
-                                    .withValues(alpha: 0.8),
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Generate custom recipes with AI using your owned ingredients.',
+                            style: AppTypography.caption1.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer
+                                  .withValues(alpha: 0.8),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        CupertinoIcons.chevron_right_circle_fill,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      CupertinoIcons.chevron_right_circle_fill,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ],
                 ),
               ),
+            ),
             const SizedBox(height: AppSpacing.md),
             _PantrySummaryCard(
               total: lines.length,

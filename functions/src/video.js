@@ -11,7 +11,7 @@ const {YoutubeTranscript} = require("youtube-transcript");
 const ytdl = require("@distube/ytdl-core");
 const {logger, geminiApiKey, verifyServerAuth} = require("./config");
 
-const MODEL_NAME = "gemini-2.5-flash";
+const MODEL_NAME = "gemini-3.8-flash";
 const INSUFFICIENT_REASON =
   "This video does not provide enough readable recipe evidence.";
 

@@ -13,10 +13,7 @@ import '../../domain/entities/recipe.dart';
 import '../providers/creator_claim_provider.dart';
 
 class CreatorClaimSheet extends ConsumerStatefulWidget {
-  const CreatorClaimSheet({
-    super.key,
-    required this.recipe,
-  });
+  const CreatorClaimSheet({super.key, required this.recipe});
 
   final Recipe recipe;
 
@@ -42,7 +39,9 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
     super.initState();
     final user = ref.read(authStateProvider).value;
     _handleController = TextEditingController(
-      text: user?.username.isNotEmpty == true ? user!.username : user?.displayName ?? '',
+      text: user?.username.isNotEmpty == true
+          ? user!.username
+          : user?.displayName ?? '',
     );
   }
 
@@ -76,7 +75,9 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('👑 Recipe successfully claimed! Authorship updated.'),
+              content: Text(
+                '👑 Recipe successfully claimed! Authorship updated.',
+              ),
               backgroundColor: AppColors.success,
             ),
           );
@@ -101,7 +102,10 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final originalAuthor = widget.recipe.sourceAuthor ?? widget.recipe.authorName ?? 'Unknown Creator';
+    final originalAuthor =
+        widget.recipe.sourceAuthor ??
+        widget.recipe.authorName ??
+        'Unknown Creator';
 
     return Column(
       mainAxisSize: MainAxisSize.min,

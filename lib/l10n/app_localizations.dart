@@ -8183,72 +8183,6 @@ abstract class AppLocalizations {
   /// **'Quotation summary copied to clipboard!'**
   String get quotationCopiedToast;
 
-  /// No description provided for @foodIntelligenceActionLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Food Intelligence'**
-  String get foodIntelligenceActionLabel;
-
-  /// No description provided for @foodIntelligenceCommercialServings.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} Servings'**
-  String foodIntelligenceCommercialServings(int count);
-
-  /// No description provided for @cateringSellingPriceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Selling Price / Serving'**
-  String get cateringSellingPriceLabel;
-
-  /// No description provided for @cateringTotalQuotationLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Total Quotation'**
-  String get cateringTotalQuotationLabel;
-
-  /// No description provided for @cateringInternalFinancialSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Financial Margin & COGS'**
-  String get cateringInternalFinancialSummary;
-
-  /// No description provided for @cateringFoodCostPctLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Food Cost %'**
-  String get cateringFoodCostPctLabel;
-
-  /// No description provided for @cateringTotalCogsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Total COGS'**
-  String get cateringTotalCogsLabel;
-
-  /// No description provided for @cateringGrossProfitLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Gross Profit'**
-  String get cateringGrossProfitLabel;
-
-  /// No description provided for @cateringShareQuotationSubject.
-  ///
-  /// In en, this message translates to:
-  /// **'Catering Quotation - {title}'**
-  String cateringShareQuotationSubject(String title);
-
-  /// No description provided for @tierActiveBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'ACTIVE'**
-  String get tierActiveBadge;
-
-  /// No description provided for @foodIntelligenceOpenHub.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Intelligence Hub'**
-  String get foodIntelligenceOpenHub;
-
   /// No description provided for @readyToCookTitle.
   ///
   /// In en, this message translates to:
@@ -8540,43 +8474,43 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusCredits.
   ///
   /// In en, this message translates to:
-  /// **'180 Pooled AI Credits / mo'**
+  /// **'200 Pooled AI Credits / mo'**
   String get planHighlightPlusCredits;
 
   /// No description provided for @planHighlightPlusAccounts.
   ///
   /// In en, this message translates to:
-  /// **'2 Household Member Accounts'**
+  /// **'4 Household Member Accounts'**
   String get planHighlightPlusAccounts;
 
   /// No description provided for @planHighlightAdFree.
   ///
   /// In en, this message translates to:
-  /// **'100% Ad-Free Companion'**
+  /// **'100% Ad-Free Cooking'**
   String get planHighlightAdFree;
 
   /// No description provided for @planHighlightRecipeAdapt.
   ///
   /// In en, this message translates to:
-  /// **'Recipe Adaptation & OCR'**
+  /// **'Market Radar & Trade-Downs'**
   String get planHighlightRecipeAdapt;
 
   /// No description provided for @planHighlightProCredits.
   ///
   /// In en, this message translates to:
-  /// **'600 Pooled AI Credits / mo'**
+  /// **'800 Pooled AI Credits / mo'**
   String get planHighlightProCredits;
 
   /// No description provided for @planHighlightProAccounts.
   ///
   /// In en, this message translates to:
-  /// **'6 Member Accounts & 2 Kitchens'**
+  /// **'8 Accounts & 3 Workspaces'**
   String get planHighlightProAccounts;
 
   /// No description provided for @planHighlightPrioritySupport.
   ///
   /// In en, this message translates to:
-  /// **'Priority Support & History'**
+  /// **'Commercial Costing & WhatsApp'**
   String get planHighlightPrioritySupport;
 
   /// No description provided for @storeBillingNotAvailable.
@@ -10276,6 +10210,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expired'**
   String get homeExpiredBadge;
+
+  /// No description provided for @foodIntelligenceActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Food Intel'**
+  String get foodIntelligenceActionLabel;
+
+  /// No description provided for @foodIntelligenceCommercialServings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} portions'**
+  String foodIntelligenceCommercialServings(int count);
+
+  /// No description provided for @cateringSellingPriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling Price / Portion'**
+  String get cateringSellingPriceLabel;
+
+  /// No description provided for @cateringTotalQuotationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Quotation'**
+  String get cateringTotalQuotationLabel;
+
+  /// No description provided for @cateringInternalFinancialSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal Financial Summary'**
+  String get cateringInternalFinancialSummary;
+
+  /// No description provided for @cateringFoodCostPctLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Food Cost (COGS) %'**
+  String get cateringFoodCostPctLabel;
+
+  /// No description provided for @cateringTotalCogsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total COGS'**
+  String get cateringTotalCogsLabel;
+
+  /// No description provided for @cateringGrossProfitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Gross Profit'**
+  String get cateringGrossProfitLabel;
+
+  /// No description provided for @cateringShareQuotationSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Catering Quotation - {title}'**
+  String cateringShareQuotationSubject(String title);
+
+  /// No description provided for @tierActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Tier'**
+  String get tierActiveBadge;
+
+  /// No description provided for @foodIntelligenceOpenHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Food Intelligence Hub'**
+  String get foodIntelligenceOpenHub;
+
+  /// No description provided for @marketRadarMyBasketTab.
+  ///
+  /// In en, this message translates to:
+  /// **'My Basket'**
+  String get marketRadarMyBasketTab;
+
+  /// No description provided for @marketRadarCommodityTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Market Index'**
+  String get marketRadarCommodityTab;
+
+  /// No description provided for @marketRadarCheapestOneStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheapest One-Stop Store'**
+  String get marketRadarCheapestOneStop;
+
+  /// No description provided for @marketRadarSaveAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {amount}'**
+  String marketRadarSaveAmount(String amount);
+
+  /// No description provided for @marketRadarSmartBrandTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Brand Optimization'**
+  String get marketRadarSmartBrandTitle;
+
+  /// No description provided for @marketRadarSmartBrandSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trade down to quality alternative brands & store labels'**
+  String get marketRadarSmartBrandSubtitle;
+
+  /// No description provided for @marketRadarSmartBrandSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'Save up to {amount} with smart brand choices'**
+  String marketRadarSmartBrandSavings(String amount);
+
+  /// No description provided for @marketRadarSplitTripTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Split-Trip Strategy'**
+  String get marketRadarSplitTripTitle;
+
+  /// No description provided for @marketRadarSplitTripSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy packaged staples at minimarket & fresh produce at traditional market'**
+  String get marketRadarSplitTripSubtitle;
+
+  /// No description provided for @marketRadarSplitTripSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'Save an extra {amount} by splitting your trip'**
+  String marketRadarSplitTripSavings(String amount);
+
+  /// No description provided for @marketRadarOriginalChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get marketRadarOriginalChoices;
+
+  /// No description provided for @marketRadarSmartChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Brands'**
+  String get marketRadarSmartChoices;
+
+  /// No description provided for @marketRadarPlusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera Plus'**
+  String get marketRadarPlusBadge;
+
+  /// No description provided for @marketRadarApplyAlternative.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get marketRadarApplyAlternative;
+
+  /// No description provided for @marketRadarApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied'**
+  String get marketRadarApplied;
+
+  /// No description provided for @marketRadarEmptyBasketPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add items to your shopping list to see store & brand price comparisons.'**
+  String get marketRadarEmptyBasketPrompt;
+
+  /// No description provided for @marketRadarUpgradeForFullRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Slera Plus to unlock full item routing & maximum brand savings.'**
+  String get marketRadarUpgradeForFullRoute;
+
+  /// No description provided for @commercialCostingUpgradeReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Slera Pro to export catering quotations and unlock commercial batch costing up to 1,000 portions.'**
+  String get commercialCostingUpgradeReason;
+
+  /// No description provided for @portionLimitReachedReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan supports up to {limit} portions. Upgrade to unlock larger batch scaling.'**
+  String portionLimitReachedReason(int limit);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

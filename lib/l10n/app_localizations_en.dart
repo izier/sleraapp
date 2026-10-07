@@ -4356,43 +4356,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quotationCopiedToast => 'Quotation summary copied to clipboard!';
 
   @override
-  String get foodIntelligenceActionLabel => 'Food Intelligence';
-
-  @override
-  String foodIntelligenceCommercialServings(int count) {
-    return '$count Servings';
-  }
-
-  @override
-  String get cateringSellingPriceLabel => 'Selling Price / Serving';
-
-  @override
-  String get cateringTotalQuotationLabel => 'Total Quotation';
-
-  @override
-  String get cateringInternalFinancialSummary => 'Financial Margin & COGS';
-
-  @override
-  String get cateringFoodCostPctLabel => 'Food Cost %';
-
-  @override
-  String get cateringTotalCogsLabel => 'Total COGS';
-
-  @override
-  String get cateringGrossProfitLabel => 'Gross Profit';
-
-  @override
-  String cateringShareQuotationSubject(String title) {
-    return 'Catering Quotation - $title';
-  }
-
-  @override
-  String get tierActiveBadge => 'ACTIVE';
-
-  @override
-  String get foodIntelligenceOpenHub => 'Open Intelligence Hub';
-
-  @override
   String get readyToCookTitle => 'Ready to Cook Today';
 
   @override
@@ -4559,25 +4522,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billedMonthly => 'Billed monthly';
 
   @override
-  String get planHighlightPlusCredits => '180 Pooled AI Credits / mo';
+  String get planHighlightPlusCredits => '200 Pooled AI Credits / mo';
 
   @override
-  String get planHighlightPlusAccounts => '2 Household Member Accounts';
+  String get planHighlightPlusAccounts => '4 Household Member Accounts';
 
   @override
-  String get planHighlightAdFree => '100% Ad-Free Companion';
+  String get planHighlightAdFree => '100% Ad-Free Cooking';
 
   @override
-  String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
+  String get planHighlightRecipeAdapt => 'Market Radar & Trade-Downs';
 
   @override
-  String get planHighlightProCredits => '600 Pooled AI Credits / mo';
+  String get planHighlightProCredits => '800 Pooled AI Credits / mo';
 
   @override
-  String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
+  String get planHighlightProAccounts => '8 Accounts & 3 Workspaces';
 
   @override
-  String get planHighlightPrioritySupport => 'Priority Support & History';
+  String get planHighlightPrioritySupport => 'Commercial Costing & WhatsApp';
 
   @override
   String get storeBillingNotAvailable => 'Store billing is not available on this device.';
@@ -5515,4 +5478,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeExpiredBadge => 'Expired';
+
+  @override
+  String get foodIntelligenceActionLabel => 'Food Intel';
+
+  @override
+  String foodIntelligenceCommercialServings(int count) {
+    return '$count portions';
+  }
+
+  @override
+  String get cateringSellingPriceLabel => 'Selling Price / Portion';
+
+  @override
+  String get cateringTotalQuotationLabel => 'Total Quotation';
+
+  @override
+  String get cateringInternalFinancialSummary => 'Internal Financial Summary';
+
+  @override
+  String get cateringFoodCostPctLabel => 'Food Cost (COGS) %';
+
+  @override
+  String get cateringTotalCogsLabel => 'Total COGS';
+
+  @override
+  String get cateringGrossProfitLabel => 'Estimated Gross Profit';
+
+  @override
+  String cateringShareQuotationSubject(String title) {
+    return 'Catering Quotation - $title';
+  }
+
+  @override
+  String get tierActiveBadge => 'Active Tier';
+
+  @override
+  String get foodIntelligenceOpenHub => 'Explore Food Intelligence Hub';
+
+  @override
+  String get marketRadarMyBasketTab => 'My Basket';
+
+  @override
+  String get marketRadarCommodityTab => 'Market Index';
+
+  @override
+  String get marketRadarCheapestOneStop => 'Cheapest One-Stop Store';
+
+  @override
+  String marketRadarSaveAmount(String amount) {
+    return 'Save $amount';
+  }
+
+  @override
+  String get marketRadarSmartBrandTitle => 'Smart Brand Optimization';
+
+  @override
+  String get marketRadarSmartBrandSubtitle => 'Trade down to quality alternative brands & store labels';
+
+  @override
+  String marketRadarSmartBrandSavings(String amount) {
+    return 'Save up to $amount with smart brand choices';
+  }
+
+  @override
+  String get marketRadarSplitTripTitle => 'Smart Split-Trip Strategy';
+
+  @override
+  String get marketRadarSplitTripSubtitle => 'Buy packaged staples at minimarket & fresh produce at traditional market';
+
+  @override
+  String marketRadarSplitTripSavings(String amount) {
+    return 'Save an extra $amount by splitting your trip';
+  }
+
+  @override
+  String get marketRadarOriginalChoices => 'Original';
+
+  @override
+  String get marketRadarSmartChoices => 'Smart Brands';
+
+  @override
+  String get marketRadarPlusBadge => 'Slera Plus';
+
+  @override
+  String get marketRadarApplyAlternative => 'Apply';
+
+  @override
+  String get marketRadarApplied => 'Applied';
+
+  @override
+  String get marketRadarEmptyBasketPrompt => 'Add items to your shopping list to see store & brand price comparisons.';
+
+  @override
+  String get marketRadarUpgradeForFullRoute => 'Upgrade to Slera Plus to unlock full item routing & maximum brand savings.';
+
+  @override
+  String get commercialCostingUpgradeReason => 'Upgrade to Slera Pro to export catering quotations and unlock commercial batch costing up to 1,000 portions.';
+
+  @override
+  String portionLimitReachedReason(int limit) {
+    return 'Your plan supports up to $limit portions. Upgrade to unlock larger batch scaling.';
+  }
 }

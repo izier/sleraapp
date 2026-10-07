@@ -22,6 +22,7 @@ import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/data/models/recipe_model.dart';
+import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/step.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -92,7 +93,12 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
-    final existing = await ref.read(findRecipeByUrlProvider)(sourceUrl);
+    Recipe? existing;
+    try {
+      existing = await ref.read(findRecipeByUrlProvider)(sourceUrl);
+    } catch (e) {
+      Logger.warn('Recipe duplicate check by URL skipped: $e');
+    }
     if (existing != null) {
       final jobId = await ref
           .read(recipeImportServiceProvider)
@@ -511,30 +517,47 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           };
         }
       } else {
-        // Fallback: Local scrape failed or has no evidence.
-        // Send the raw URL to Gemini directly to let it use Google Search Grounding to fetch the content natively.
-        if (kDebugMode) {
-          print(
-            'PARSER: Local scrape failed or lacks evidence. Sending raw URL to Gemini (grounding mode)...',
-          );
-        }
-        final parser = ref.read(aiServiceProvider);
+        // Fallback: Local scrape failed or lacks evidence (e.g. Web CORS proxy blocked, or anti-bot).
+        // First try the backend scraper Cloud Function which bypasses browser CORS.
+        Map<String, dynamic>? backendResult;
         try {
-          result = await parser.process(sourceUrl, locale: locale);
-        } on FormatException catch (e) {
-          Logger.log(
-            'Parser client grounding fallback returned non-JSON text: $e',
-          );
-          result = {
-            'needsMoreContent': true,
-            'reason': _localizationsFor(locale).errorLinkUnavailable,
-          };
+          if (kDebugMode) {
+            print(
+              'PARSER: Local scrape failed or lacks evidence. Attempting backend scraper Cloud Function...',
+            );
+          }
+          backendResult = await service.scrapeVideoMetadata(sourceUrl);
         } catch (e, st) {
-          Logger.warn('Parser client grounding fallback failed: $e\n$st');
-          result = {
-            'needsMoreContent': true,
-            'reason': _localizationsFor(locale).errorLinkUnavailable,
-          };
+          Logger.warn('PARSER: Backend scraper fallback error: $e\n$st');
+        }
+
+        if (backendResult != null && backendResult['needsMoreContent'] != true) {
+          result = backendResult;
+        } else {
+          // Send the raw URL to Gemini directly to let it use Google Search Grounding to fetch the content natively.
+          if (kDebugMode) {
+            print(
+              'PARSER: Backend scraper did not produce a full recipe. Sending raw URL to Gemini (grounding mode)...',
+            );
+          }
+          final parser = ref.read(aiServiceProvider);
+          try {
+            result = await parser.process(sourceUrl, locale: locale);
+          } on FormatException catch (e) {
+            Logger.log(
+              'Parser client grounding fallback returned non-JSON text: $e',
+            );
+            result = {
+              'needsMoreContent': true,
+              'reason': _localizationsFor(locale).errorLinkUnavailable,
+            };
+          } catch (e, st) {
+            Logger.warn('Parser client grounding fallback failed: $e\n$st');
+            result = {
+              'needsMoreContent': true,
+              'reason': _localizationsFor(locale).errorLinkUnavailable,
+            };
+          }
         }
       }
 
@@ -542,6 +565,19 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         print(
           'PARSER: Gemini response received. success: ${result['needsMoreContent'] != true}',
         );
+      }
+
+      if (result['needsMoreContent'] == true) {
+        if (jsonLd != null && _hasSufficientStructuredRecipe(jsonLd)) {
+          Logger.log(
+            'PARSER: AI reported needsMoreContent, recovering from structured Schema.org JSON-LD evidence...',
+          );
+          result = _recipeMapFromSchemaOrgJsonLd(
+            jsonLd,
+            detectedSourceUrl: sourceUrl,
+            fallbackLanguage: locale ?? 'en',
+          );
+        }
       }
 
       if (result['needsMoreContent'] == true) {
@@ -1634,4 +1670,243 @@ String _importErrorMessage(Object error) {
     return 'Recipe parsed, but SLERA could not save it because of a permission issue.';
   }
   return 'Recipe parsed, but import failed. Try opening the parser again or retry later.';
+}
+
+bool _hasSufficientStructuredRecipe(Map<String, dynamic> jsonLd) {
+  final ingredients = jsonLd['recipeIngredient'];
+  final instructions = jsonLd['recipeInstructions'];
+  final hasIngredients = ingredients is List && ingredients.isNotEmpty;
+  final hasInstructions = (instructions is List && instructions.isNotEmpty) ||
+      (instructions is String && instructions.trim().isNotEmpty);
+  return hasIngredients && hasInstructions;
+}
+
+Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
+  Map<String, dynamic> jsonLd, {
+  String? detectedSourceUrl,
+  String fallbackLanguage = 'en',
+}) {
+  final title = jsonLd['name']?.toString() ??
+      jsonLd['headline']?.toString() ??
+      'Imported Recipe';
+  final description = jsonLd['description']?.toString() ?? '';
+
+  String? author;
+  final rawAuthor = jsonLd['author'];
+  if (rawAuthor is Map && rawAuthor['name'] != null) {
+    author = rawAuthor['name']?.toString();
+  } else if (rawAuthor is String) {
+    author = rawAuthor;
+  } else if (rawAuthor is List && rawAuthor.isNotEmpty) {
+    final first = rawAuthor.first;
+    if (first is Map) {
+      author = first['name']?.toString();
+    } else {
+      author = first?.toString();
+    }
+  }
+
+  String? mainImageUrl;
+  final rawImage = jsonLd['image'];
+  if (rawImage is String && rawImage.isNotEmpty) {
+    mainImageUrl = rawImage;
+  } else if (rawImage is List && rawImage.isNotEmpty) {
+    final first = rawImage.first;
+    if (first is String) {
+      mainImageUrl = first;
+    } else if (first is Map && first['url'] != null) {
+      mainImageUrl = first['url']?.toString();
+    }
+  } else if (rawImage is Map && rawImage['url'] != null) {
+    mainImageUrl = rawImage['url']?.toString();
+  }
+
+  int servings = 1;
+  final rawYield = jsonLd['recipeYield'];
+  if (rawYield is num) {
+    servings = rawYield.toInt().clamp(1, 100);
+  } else if (rawYield is String) {
+    final match = RegExp(r'\d+').firstMatch(rawYield);
+    if (match != null) {
+      servings = int.tryParse(match.group(0)!)?.clamp(1, 100) ?? 1;
+    }
+  }
+
+  final ingredientsList = <Map<String, dynamic>>[];
+  final rawIngredients = jsonLd['recipeIngredient'];
+  if (rawIngredients is List) {
+    for (final raw in rawIngredients) {
+      final line = raw?.toString().trim();
+      if (line == null || line.isEmpty) continue;
+      ingredientsList.add(_parseStructuredIngredientLine(line));
+    }
+  }
+
+  final stepsList = <Map<String, dynamic>>[];
+  final rawSteps = jsonLd['recipeInstructions'];
+  if (rawSteps is List) {
+    for (var i = 0; i < rawSteps.length; i++) {
+      final step = rawSteps[i];
+      String instruction = '';
+      final stepImages = <String>[];
+
+      if (step is String) {
+        instruction = step.trim();
+      } else if (step is Map) {
+        instruction = (step['text'] ?? step['name'] ?? '').toString().trim();
+        final img = step['image'];
+        if (img is String && img.isNotEmpty) {
+          stepImages.add(img);
+        } else if (img is List) {
+          for (final item in img) {
+            if (item is String && item.isNotEmpty) stepImages.add(item);
+          }
+        }
+      }
+
+      if (instruction.isNotEmpty) {
+        stepsList.add({
+          'instruction': instruction,
+          'timers': _extractTimersFromText(instruction),
+          'imageUrls': stepImages,
+          'videoTimestamp': null,
+        });
+      }
+    }
+  } else if (rawSteps is String && rawSteps.trim().isNotEmpty) {
+    final lines = rawSteps
+        .split(RegExp(r'\r?\n'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty);
+    for (final line in lines) {
+      stepsList.add({
+        'instruction': line,
+        'timers': _extractTimersFromText(line),
+        'imageUrls': <String>[],
+        'videoTimestamp': null,
+      });
+    }
+  }
+
+  String originalLanguage = fallbackLanguage;
+  final inLanguage = jsonLd['inLanguage']?.toString();
+  if (inLanguage != null && inLanguage.isNotEmpty) {
+    originalLanguage = inLanguage.split('-').first.toLowerCase();
+  } else if (RegExp(r'\b(dan|yang|dengan|secukupnya|menit|rebus|goreng|tumis)\b', caseSensitive: false).hasMatch('$title $description')) {
+    originalLanguage = 'id';
+  }
+
+  return {
+    'needsMoreContent': false,
+    'reason': null,
+    'title': title,
+    'description': description,
+    'originalLanguage': originalLanguage,
+    'servings': servings,
+    'portionSize': null,
+    'notes': null,
+    'sourceAuthor': author,
+    'sourceUrl': detectedSourceUrl,
+    'tags': <String>['Beginner', 'Homemade'],
+    'mainImageUrl': mainImageUrl,
+    'thumbnailUrl': mainImageUrl,
+    'ingredients': ingredientsList,
+    'steps': stepsList,
+  };
+}
+
+Map<String, dynamic> _parseStructuredIngredientLine(String line) {
+  final secukupnyaMatch = RegExp(
+    r'^(?:secukupnya|sesuai\s+selera|to\s+taste|as\s+needed)\s+(.*)$',
+    caseSensitive: false,
+  ).firstMatch(line);
+
+  if (secukupnyaMatch != null) {
+    final name = secukupnyaMatch.group(1)?.trim() ?? line;
+    return {
+      'name': name,
+      'quantity': 0.0,
+      'unit': 'secukupnya',
+      'note': null,
+      'ingredientId': _slugifyIngredient(name),
+    };
+  }
+
+  final measureRegex = RegExp(
+    r'^([\d\/\.,\s\-]+)?\s*(sdm|sdt|sm|st|kg|g|gr|gram|ons|ml|l|liter|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$',
+    caseSensitive: false,
+  );
+
+  final match = measureRegex.firstMatch(line);
+  if (match != null) {
+    final qtyStr = match.group(1)?.trim();
+    final unitStr = match.group(2)?.trim() ?? '';
+    var name = match.group(3)?.trim() ?? line;
+
+    double quantity = 1.0;
+    if (qtyStr != null && qtyStr.isNotEmpty) {
+      if (qtyStr.contains('/')) {
+        final parts = qtyStr.split('/');
+        final numVal = double.tryParse(parts[0].trim());
+        final denomVal = double.tryParse(parts[1].trim());
+        if (numVal != null && denomVal != null && denomVal > 0) {
+          quantity = numVal / denomVal;
+        }
+      } else {
+        quantity = double.tryParse(qtyStr.replaceAll(',', '.')) ?? 1.0;
+      }
+    } else {
+      quantity = 0.0;
+    }
+
+    if (name.isEmpty) name = line;
+
+    return {
+      'name': name,
+      'quantity': quantity,
+      'unit': unitStr,
+      'note': null,
+      'ingredientId': _slugifyIngredient(name),
+    };
+  }
+
+  return {
+    'name': line,
+    'quantity': 1.0,
+    'unit': '',
+    'note': null,
+    'ingredientId': _slugifyIngredient(line),
+  };
+}
+
+List<int> _extractTimersFromText(String text) {
+  final timers = <int>[];
+  final matches = RegExp(
+    r'(\d+)(?:\s*(?:-|sampai|hingga|to)\s*(\d+))?\s*(menit|jam|detik|mins?|minutes?|hours?|hrs?|sec|seconds?)',
+    caseSensitive: false,
+  ).allMatches(text);
+
+  for (final m in matches) {
+    final valStr = m.group(2) ?? m.group(1);
+    final unit = m.group(3)?.toLowerCase() ?? '';
+    final val = int.tryParse(valStr ?? '');
+    if (val != null && val > 0) {
+      if (unit.startsWith('j') || unit.startsWith('h')) {
+        timers.add(val * 3600);
+      } else if (unit.startsWith('d') || unit.startsWith('s')) {
+        timers.add(val);
+      } else {
+        timers.add(val * 60);
+      }
+    }
+  }
+  return timers;
+}
+
+String _slugifyIngredient(String name) {
+  return name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), '_');
 }

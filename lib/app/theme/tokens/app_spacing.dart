@@ -1,5 +1,5 @@
-//  3. SPACING & LAYOUT
-// ─────────────────────────────────────────────────────────────────────────────
+﻿//  3. SPACING & LAYOUT
+// -----------------------------------------------------------------------------
 
 class AppSpacing {
   AppSpacing._();
@@ -16,10 +16,11 @@ class AppSpacing {
   static const double xxxl = 64.0;
   static const double huge = 80.0;
 
+  /// Universal touch target size ensuring effortless operation in culinary environments.
+  static const double hitTarget = 48.0;
+
   static const double screenPadding = 16.0;
   static const double groupedPadding = 20.0;
   static const double cardPadding = 16.0;
   static const double sectionSpacing = 32.0;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────

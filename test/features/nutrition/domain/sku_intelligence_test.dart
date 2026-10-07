@@ -64,14 +64,14 @@ void main() {
     });
 
     test('matchesPosLine correctly resolves known corporate chain aliases', () {
-      final sku = ProductSku(
+      const sku = ProductSku(
         id: 'bimoli_special_pouch_2l',
         productId: 'bimoli_special_pouch_2l',
         displayName: 'Bimoli Special Minyak Goreng Pouch 2L',
         name: 'bimoli special minyak goreng pouch 2l',
         brand: 'Bimoli',
         ingredientId: 'cooking_oil',
-        storePosAliases: const {
+        storePosAliases: {
           'indomaret': ['BIMOLI MINYAK GOR 2L', 'BML MYK GOR PCH 2L'],
           'alfamart': ['BIMOLI SPCL PCH 2L'],
         },
@@ -124,7 +124,7 @@ void main() {
 
   group('SkuMatchResult Logic Tests', () {
     test('exact hit indicates zero user verification required', () {
-      final sku = ProductSku(
+      const sku = ProductSku(
         id: 'indomie_goreng_85g',
         productId: 'indomie_goreng_85g',
         displayName: 'Indomie Mi Goreng Spesial 85g',
@@ -148,7 +148,7 @@ void main() {
     });
 
     test('proposal indicates Option B assisted verification required', () {
-      final sku = ProductSku(
+      const sku = ProductSku(
         id: 'bimoli_special_pouch_2l',
         productId: 'bimoli_special_pouch_2l',
         displayName: 'Bimoli Special Minyak Goreng Pouch 2L',

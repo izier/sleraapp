@@ -28,9 +28,7 @@ Widget _wrapTestWidget(Widget child, {List<dynamic> overrides = const []}) {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('en')],
-      home: Scaffold(
-        body: SingleChildScrollView(child: child),
-      ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
 }
@@ -42,9 +40,7 @@ void main() {
 
       await tester.pumpWidget(
         _wrapTestWidget(
-          HomeQuickActionBar(
-            onReadyToCookTap: () => callbackCalled = true,
-          ),
+          HomeQuickActionBar(onReadyToCookTap: () => callbackCalled = true),
         ),
       );
       await tester.pumpAndSettle();
@@ -61,7 +57,9 @@ void main() {
       expect(callbackCalled, isTrue);
     });
 
-    testWidgets('toggles filter state when tapping Ready to Cook', (tester) async {
+    testWidgets('toggles filter state when tapping Ready to Cook', (
+      tester,
+    ) async {
       late WidgetRef capturedRef;
 
       await tester.pumpWidget(
@@ -103,7 +101,9 @@ void main() {
   });
 
   group('HomeKitchenPulseStrip', () {
-    testWidgets('renders in-stock and to-buy counts accurately', (tester) async {
+    testWidgets('renders in-stock and to-buy counts accurately', (
+      tester,
+    ) async {
       final mockPantryLines = <PantryLine>[
         PantryLine(
           id: 'p1',
@@ -150,8 +150,12 @@ void main() {
         _wrapTestWidget(
           const HomeKitchenPulseStrip(),
           overrides: [
-            pantryLinesProvider.overrideWith((ref) => Stream.value(mockPantryLines)),
-            shoppingListProvider.overrideWith((ref) => Stream.value(mockShoppingItems)),
+            pantryLinesProvider.overrideWith(
+              (ref) => Stream.value(mockPantryLines),
+            ),
+            shoppingListProvider.overrideWith(
+              (ref) => Stream.value(mockShoppingItems),
+            ),
           ],
         ),
       );
@@ -166,11 +170,9 @@ void main() {
 
   group('HomeDailyFocusCard', () {
     testWidgets('renders nothing when no plans and no matches', (tester) async {
-      var exploreCalled = false;
-
       await tester.pumpWidget(
         _wrapTestWidget(
-          HomeDailyFocusCard(onExploreRecipes: () => exploreCalled = true),
+          HomeDailyFocusCard(onExploreRecipes: () {}),
           overrides: [
             cookingPlansProvider.overrideWith((ref) => Stream.value([])),
             pantryLinesProvider.overrideWith((ref) => Stream.value([])),
@@ -184,7 +186,9 @@ void main() {
       expect(find.byType(SizedBox), findsWidgets);
     });
 
-    testWidgets('renders ready-to-cook hero when ready recipe match exists', (tester) async {
+    testWidgets('renders ready-to-cook hero when ready recipe match exists', (
+      tester,
+    ) async {
       final sampleRecipe = Recipe(
         id: 'r1',
         title: 'Nasi Goreng Kampung',

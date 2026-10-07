@@ -77,7 +77,7 @@ class SkuIntelligenceService {
 
       return derivedSku;
     } catch (e) {
-      AppLogger.error('Failed to lookup SKU by barcode $barcode: $e');
+      Logger.error('Failed to lookup SKU by barcode $barcode: $e');
       return null;
     }
   }
@@ -207,7 +207,7 @@ class SkuIntelligenceService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      AppLogger.warn('Contribution register warning: $e');
+      Logger.warn('Contribution register warning: $e');
     }
 
     // 2. Submit Price Observation Telemetry if price is valid
@@ -231,13 +231,13 @@ class SkuIntelligenceService {
           'unitFamily': 'mass',
           'currency': 'IDR',
           'storeName': venueName ?? storeChain,
-          'storeType': storeType ?? 'supermarket',
+          'storeType': normalizeStoreType(storeType),
           'barcode': sku?.barcode ?? '',
           'userId': userId,
           'createdAt': FieldValue.serverTimestamp(),
         });
       } catch (e) {
-        AppLogger.warn('Price telemetry submission warning: $e');
+        Logger.warn('Price telemetry submission warning: $e');
       }
     }
 
@@ -418,6 +418,27 @@ class SkuIntelligenceService {
     }
 
     return best;
+  }
+
+  /// Normalizes store types to adhere to Firestore schema validation taxonomy.
+  static String normalizeStoreType(String? raw) {
+    if (raw == null) {
+      return 'supermarket';
+    }
+    final s = raw.toLowerCase().trim().replaceAll(' ', '_');
+    if (s.contains('traditional') || s.contains('pasar')) {
+      return 'traditional_market';
+    }
+    if (s.contains('wholesale') || s.contains('grosir')) {
+      return 'wholesale';
+    }
+    if (s.contains('specialty') || s.contains('spesialis')) {
+      return 'specialty';
+    }
+    if (s.contains('online')) {
+      return 'online';
+    }
+    return 'supermarket';
   }
 }
 

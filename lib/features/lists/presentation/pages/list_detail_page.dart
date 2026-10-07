@@ -11,7 +11,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -610,19 +610,17 @@ class _ListItemCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isBite = item.type == SleraListItemType.bite;
 
-    return GlassContainer(
-      borderRadius: AppRadius.cardRadius,
+    return SleraCard.elevated(
+      borderRadius: AppRadius.card,
       padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: AppRadius.cardRadius,
-        onTap: () {
-          if (isBite) {
-            context.push(RouteNames.videoFeed);
-          } else {
-            context.push(RouteNames.recipeDetailPath(item.refId));
-          }
-        },
-        child: Column(
+      onTap: () {
+        if (isBite) {
+          context.push(RouteNames.videoFeed);
+        } else {
+          context.push(RouteNames.recipeDetailPath(item.refId));
+        }
+      },
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Thumbnail
@@ -775,7 +773,6 @@ class _ListItemCard extends ConsumerWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

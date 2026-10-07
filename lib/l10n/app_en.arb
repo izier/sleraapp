@@ -2334,5 +2334,68 @@
       }
     }
   },
-  "homeExpiredBadge": "Expired"
+  "homeExpiredBadge": "Expired",
+  "foodIntelligenceActionLabel": "Food Intel",
+  "foodIntelligenceCommercialServings": "{count} portions",
+  "@foodIntelligenceCommercialServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cateringSellingPriceLabel": "Selling Price / Portion",
+  "cateringTotalQuotationLabel": "Total Quotation",
+  "cateringInternalFinancialSummary": "Internal Financial Summary",
+  "cateringFoodCostPctLabel": "Food Cost (COGS) %",
+  "cateringTotalCogsLabel": "Total COGS",
+  "cateringGrossProfitLabel": "Estimated Gross Profit",
+  "cateringShareQuotationSubject": "Catering Quotation - {title}",
+  "@cateringShareQuotationSubject": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "tierActiveBadge": "Active Tier",
+  "foodIntelligenceOpenHub": "Explore Food Intelligence Hub",
+  "marketRadarMyBasketTab": "My Basket",
+  "marketRadarCommodityTab": "Market Index",
+  "marketRadarCheapestOneStop": "Cheapest One-Stop Store",
+  "marketRadarSaveAmount": "Save {amount}",
+  "@marketRadarSaveAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSmartBrandTitle": "Smart Brand Optimization",
+  "marketRadarSmartBrandSubtitle": "Trade down to quality alternative brands & store labels",
+  "marketRadarSmartBrandSavings": "Save up to {amount} with smart brand choices",
+  "@marketRadarSmartBrandSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSplitTripTitle": "Smart Split-Trip Strategy",
+  "marketRadarSplitTripSubtitle": "Buy packaged staples at minimarket & fresh produce at traditional market",
+  "marketRadarSplitTripSavings": "Save an extra {amount} by splitting your trip",
+  "@marketRadarSplitTripSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarOriginalChoices": "Original",
+  "marketRadarSmartChoices": "Smart Brands",
+  "marketRadarPlusBadge": "Slera Plus",
+  "marketRadarApplyAlternative": "Apply",
+  "marketRadarApplied": "Applied",
+  "marketRadarEmptyBasketPrompt": "Add items to your shopping list to see store & brand price comparisons.",
+  "marketRadarUpgradeForFullRoute": "Upgrade to Slera Plus to unlock full item routing & maximum brand savings."
 }

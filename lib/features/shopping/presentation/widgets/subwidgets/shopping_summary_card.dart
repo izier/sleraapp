@@ -15,8 +15,6 @@ import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export
 import 'package:slera/features/shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
 
-
-
 class ShoppingSummaryCard extends ConsumerWidget {
   const ShoppingSummaryCard({super.key, required this.items});
 
@@ -86,10 +84,13 @@ class ShoppingSummaryCard extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
+                        ),
                       ),
                     ),
                     child: Row(
@@ -121,7 +122,9 @@ class ShoppingSummaryCard extends ConsumerWidget {
                 child: CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: () {
-                    final uncompletedItems = items.where((i) => !i.isChecked).toList();
+                    final uncompletedItems = items
+                        .where((i) => !i.isChecked)
+                        .toList();
                     if (uncompletedItems.isNotEmpty) {
                       GroceryCartExportSheet.show(context, uncompletedItems);
                     }
@@ -135,7 +138,11 @@ class ShoppingSummaryCard extends ConsumerWidget {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(CupertinoIcons.cart_badge_plus, color: AppColors.textOnPrimary, size: 14),
+                        Icon(
+                          CupertinoIcons.cart_badge_plus,
+                          color: AppColors.textOnPrimary,
+                          size: 14,
+                        ),
                         SizedBox(width: 5),
                         Text(
                           'Export Cart',
@@ -154,7 +161,6 @@ class ShoppingSummaryCard extends ConsumerWidget {
               ),
             ],
           ),
-
 
           if (totalPrice > 0 ||
               (tripEstimateAsync.asData?.value.estimatedItemCount ?? 0) >
@@ -490,89 +496,90 @@ class _StorePriceSpreadComparison extends StatelessWidget {
                     ),
                   ],
                 ),
-              if (savingsPct > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                  ),
-                  child: Text(
-                    'Save up to ${savingsPct.toStringAsFixed(0)}%',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.bold,
+                if (savingsPct > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
                     ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pasar Tradisional',
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: Text(
+                      'Save up to ${savingsPct.toStringAsFixed(0)}%',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      formatShoppingCurrency(
-                        pasarCost,
-                        estimate.currency,
-                        userPers,
-                      ),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
                         color: AppColors.success,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 24,
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Supermarket',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      formatShoppingCurrency(
-                        supermarketCost,
-                        estimate.currency,
-                        userPers,
-                      ),
-                      style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
                       ),
                     ),
-                  ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pasar Tradisional',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        formatShoppingCurrency(
+                          pasarCost,
+                          estimate.currency,
+                          userPers,
+                        ),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                Container(
+                  width: 1,
+                  height: 24,
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.3,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Supermarket',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        formatShoppingCurrency(
+                          supermarketCost,
+                          estimate.currency,
+                          userPers,
+                        ),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
-}
-

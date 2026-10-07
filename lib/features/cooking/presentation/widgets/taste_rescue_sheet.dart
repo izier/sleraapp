@@ -57,6 +57,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
   bool _isAiDiagnosing = false;
   TasteRescueAiResponse? _aiResponse;
   bool _showAiTab = false;
+  int _selectedDishContext = 0; // 0: All, 1: Soup/Sauce, 2: Stir-fry/Dry
 
   @override
   void initState() {
@@ -280,22 +281,171 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                   ),
                 ),
               ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xs),
 
-            // Solutions List
+            // Quick Dish Type Filter
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                children: [
+                  Text(
+                    isIndonesian ? 'Kategori Hidangan:' : 'Dish Style:',
+                    style: AppTypography.caption1.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          ChoiceChip(
+                            label: Text(
+                              isIndonesian ? 'Semua' : 'All',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            selected: _selectedDishContext == 0,
+                            onSelected: (val) {
+                              if (val) setState(() => _selectedDishContext = 0);
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          ChoiceChip(
+                            label: Text(
+                              isIndonesian ? 'Kuah / Sup / Gulai' : 'Soups & Stews',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            selected: _selectedDishContext == 1,
+                            onSelected: (val) {
+                              if (val) setState(() => _selectedDishContext = 1);
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          ChoiceChip(
+                            label: Text(
+                              isIndonesian ? 'Tumis / Goreng / Kering' : 'Stir-fry & Dry',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            selected: _selectedDishContext == 2,
+                            onSelected: (val) {
+                              if (val) setState(() => _selectedDishContext = 2);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Solutions List (Prioritizing Instant Templates & Pantry Matches)
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.xl,
-                ),
-                itemCount: activeCategory?.solutions.length ?? 0,
-                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-                itemBuilder: (context, index) {
-                  final solution = activeCategory!.solutions[index];
-                  final matchedPantryItem = _findMatchingPantryItemName(solution, pantryLines);
+              child: Builder(
+                builder: (context) {
+                  final allSolutions = activeCategory?.solutions ?? const <TasteRescueSolution>[];
+                  final filteredSolutions = allSolutions.where((sol) {
+                    if (_selectedDishContext == 1) {
+                      // Soup / Stew preferred
+                      final text = '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'.toLowerCase();
+                      return text.contains('soup') ||
+                          text.contains('stew') ||
+                          text.contains('kuah') ||
+                          text.contains('curry') ||
+                          text.contains('gulai') ||
+                          text.contains('dilution');
+                    } else if (_selectedDishContext == 2) {
+                      // Stir-fry / dry preferred
+                      final text = '${sol.title} ${sol.mechanism} ${sol.badgeText ?? ''}'.toLowerCase();
+                      return !text.contains('chunk') && !text.contains('sponge');
+                    }
+                    return true;
+                  }).toList();
+
+                  final displaySolutions = filteredSolutions.isNotEmpty ? filteredSolutions : allSolutions;
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xl,
+                    ),
+                    itemCount: displaySolutions.length + 1, // +1 for the Postpone AI escalation card
+                    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) {
+                      // Escalation card at bottom
+                      if (index == displaySolutions.length) {
+                        return Container(
+                          margin: const EdgeInsets.only(top: AppSpacing.xs),
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            border: Border.all(color: theme.colorScheme.outlineVariant),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.sparkles,
+                                    size: 16,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      isIndonesian
+                                          ? 'Belum menemukan solusi yang pas?'
+                                          : 'Still need custom troubleshooting?',
+                                      style: AppTypography.footnote.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                isIndonesian
+                                    ? 'Prioritaskan template di atas. Jika kondisi masakan Anda kompleks, Anda dapat berkonsultasi dengan AI Chef.'
+                                    : 'Templates above cover 90% of emergencies. For multi-factor compound taste issues, escalate to AI Chef.',
+                                style: AppTypography.caption1.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _showAiTab = true;
+                                    if (_aiPromptController.text.isEmpty && activeCategory != null) {
+                                      _aiPromptController.text = isIndonesian
+                                          ? 'Masakan ${widget.recipe.title} mengalami masalah ${activeCategory.label.toLowerCase()}'
+                                          : 'Cooking ${widget.recipe.title} and encountered ${activeCategory.label.toLowerCase()}';
+                                    }
+                                  });
+                                },
+                                icon: const Icon(CupertinoIcons.wand_stars, size: 14),
+                                label: Text(
+                                  isIndonesian
+                                      ? 'Konsultasikan dengan AI Chef'
+                                      : 'Consult AI Chef',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      final solution = displaySolutions[index];
+                      final matchedPantryItem = _findMatchingPantryItemName(solution, pantryLines);
 
                   return Container(
                     padding: const EdgeInsets.all(AppSpacing.md),
@@ -397,6 +547,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                         ),
                       ],
                     ),
+                  );
+                },
                   );
                 },
               ),

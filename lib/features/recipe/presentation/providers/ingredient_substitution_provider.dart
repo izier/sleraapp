@@ -16,5 +16,5 @@ final ingredientSubstitutionsProvider =
       if (targetIngredient.trim().isEmpty) return const [];
       final pantryLines = await ref.watch(pantryLinesProvider.future);
       final service = ref.read(ingredientSubstitutionServiceProvider);
-      return service.getSubstitutions(targetIngredient, pantryLines);
+      return service.fetchCommunitySubstitutions(targetIngredient, pantryLines);
     });

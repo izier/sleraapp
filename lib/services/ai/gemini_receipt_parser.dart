@@ -149,7 +149,7 @@ class GeminiReceiptParser {
     // 2. Fallback to direct Gemini model if template fails/is missing
     try {
       final fallbackModel = _ai.generativeModel(
-        model: 'gemini-2.5-flash-lite',
+        model: 'gemini-3.8-flash',
         generationConfig: GenerationConfig(
           responseMimeType: 'application/json',
         ),

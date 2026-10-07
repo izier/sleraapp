@@ -2,9 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class ChatDeleteModal extends StatelessWidget {
@@ -101,20 +101,11 @@ class ChatDeleteModal extends StatelessWidget {
 
           // Action 1: Delete for Everyone
           if (showDeleteForEveryone) ...[
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: AppColors.textOnPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
+            SleraButton(
+              label: t.chatDeleteForEveryone,
+              variant: SleraButtonVariant.destructive,
               icon: const Icon(CupertinoIcons.trash, size: 18),
-              label: Text(
-                t.chatDeleteForEveryone,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-              ),
+              width: double.infinity,
               onPressed: () {
                 Navigator.of(context).pop();
                 onDeleteForEveryone();
@@ -124,26 +115,14 @@ class ChatDeleteModal extends StatelessWidget {
           ],
 
           // Action 2: Delete for Me
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: theme.colorScheme.onSurface,
-              side: BorderSide(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
+          SleraButton.outlined(
+            label: t.chatDeleteForMe,
             icon: Icon(
               CupertinoIcons.eye_slash,
               size: 18,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            label: Text(
-              t.chatDeleteForMe,
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
-            ),
+            width: double.infinity,
             onPressed: () {
               Navigator.of(context).pop();
               onDeleteForMe();
@@ -152,15 +131,10 @@ class ChatDeleteModal extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
 
           // Action 3: Cancel
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.onSurfaceVariant,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-            child: Text(
-              t.cancel,
-              style: const TextStyle(fontSize: 15),
-            ),
+          SleraButton.ghost(
+            label: t.cancel,
+            width: double.infinity,
+            foregroundColor: theme.colorScheme.onSurfaceVariant,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],

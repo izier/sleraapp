@@ -144,9 +144,7 @@ class _RatingItem extends ConsumerWidget {
     final profileAsync = ref.watch(userProfileProvider(rating.userId));
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

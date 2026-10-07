@@ -9,6 +9,7 @@ export 'app_theme_extension.dart';
 export 'tokens/app_animations.dart';
 export 'tokens/app_colors.dart';
 export 'tokens/app_gradients.dart';
+export 'tokens/app_icons.dart';
 export 'tokens/app_radius.dart';
 export 'tokens/app_shadows.dart';
 export 'tokens/app_spacing.dart';

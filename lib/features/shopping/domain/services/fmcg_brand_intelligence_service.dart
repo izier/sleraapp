@@ -1,3 +1,6 @@
+import 'dart:developer' as developer;
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 /// Brand basket occurrence and market penetration telemetry.
 class BrandBasketTelemetry {
   const BrandBasketTelemetry({
@@ -42,13 +45,50 @@ class BrandSubstitutionEvent {
   final double savingsPercent;
 }
 
+/// Telemetry record of user purchase / brand choice enriched with real behavior.
+class UserBrandPurchaseTelemetry {
+  const UserBrandPurchaseTelemetry({
+    required this.brandName,
+    required this.category,
+    required this.price,
+    this.userId,
+    this.storeName,
+    this.timestamp,
+  });
+
+  final String brandName;
+  final String category;
+  final double price;
+  final String? userId;
+  final String? storeName;
+  final DateTime? timestamp;
+
+  Map<String, dynamic> toMap() => {
+        'brandName': brandName,
+        'category': category,
+        'price': price,
+        if (userId != null) 'userId': userId,
+        if (storeName != null) 'storeName': storeName,
+        'timestamp': timestamp != null
+            ? Timestamp.fromDate(timestamp!)
+            : FieldValue.serverTimestamp(),
+      };
+}
+
 /// Service providing brand penetration, market share telemetry, and consumer price elasticity
 /// insights for FMCG brands and modern trade retailers.
 class FmcgBrandIntelligenceService {
-  const FmcgBrandIntelligenceService();
+  const FmcgBrandIntelligenceService({FirebaseFirestore? firestore})
+      : _firestore = firestore;
 
-  /// Known Indonesian staple brand dictionary mapped to categories.
-  static const Map<String, List<String>> stapleBrandDictionary = {
+  final FirebaseFirestore? _firestore;
+
+  /// Dynamic cached brand dictionary synced from Firestore system_taxonomies/fmcg_brands.
+  static Map<String, List<String>> _cachedBrandDictionary =
+      Map.from(baselineBrandDictionary);
+
+  /// Test and cold-start fallback baseline
+  static const Map<String, List<String>> baselineBrandDictionary = {
     'cooking_oil': [
       'Bimoli',
       'SunCo',
@@ -72,10 +112,74 @@ class FmcgBrandIntelligenceService {
     'dairy_milk': ['Ultra Milk', 'Indomilk', 'Frisian Flag', 'Greenfields'],
   };
 
+  /// Backwards-compatible alias for existing callers
+  static Map<String, List<String>> get stapleBrandDictionary =>
+      _cachedBrandDictionary;
+
+  /// Updates or resets the cached brand dictionary
+  static void setCachedBrandDictionary(Map<String, List<String>> dictionary) {
+    _cachedBrandDictionary = Map.from(dictionary);
+  }
+
+  /// Syncs brand taxonomy from Firebase Firestore (`system_taxonomies/fmcg_brands`).
+  /// If offline or unavailable, gracefully falls back to cached snapshot or baseline.
+  Future<Map<String, List<String>>> syncBrandDictionary({
+    bool forceServer = false,
+  }) async {
+    final db = _firestore ?? FirebaseFirestore.instance;
+    try {
+      final docRef = db.collection('system_taxonomies').doc('fmcg_brands');
+      DocumentSnapshot<Map<String, dynamic>> snapshot;
+      try {
+        snapshot = await docRef.get(
+          GetOptions(
+            source: forceServer ? Source.server : Source.serverAndCache,
+          ),
+        );
+      } catch (_) {
+        snapshot = await docRef.get(const GetOptions(source: Source.cache));
+      }
+
+      if (snapshot.exists && snapshot.data() != null) {
+        final data = snapshot.data()!;
+        final newDict = <String, List<String>>{};
+        data.forEach((category, brandsRaw) {
+          if (brandsRaw is List) {
+            newDict[category] = brandsRaw.map((b) => b.toString()).toList();
+          }
+        });
+        if (newDict.isNotEmpty) {
+          _cachedBrandDictionary = newDict;
+          return _cachedBrandDictionary;
+        }
+      }
+    } catch (e) {
+      developer.log(
+        'Failed to sync FMCG brand dictionary from Firestore, using cache: $e',
+      );
+    }
+    return _cachedBrandDictionary;
+  }
+
+  /// Enriches brand intelligence with real user behavior / purchase telemetry.
+  Future<void> recordBrandPurchase(UserBrandPurchaseTelemetry telemetry) async {
+    final db = _firestore ?? FirebaseFirestore.instance;
+    try {
+      await db.collection('fmcg_brand_telemetry').add(telemetry.toMap());
+    } catch (e) {
+      developer.log('Failed to log FMCG brand telemetry to Firestore: $e');
+    }
+  }
+
   /// Extracts identified staple brands from receipt line descriptions.
-  static String? detectBrand(String rawText, String category) {
+  static String? detectBrand(
+    String rawText,
+    String category, {
+    Map<String, List<String>>? customDictionary,
+  }) {
     final lower = rawText.toLowerCase();
-    final brands = stapleBrandDictionary[category] ?? const [];
+    final dict = customDictionary ?? _cachedBrandDictionary;
+    final brands = dict[category] ?? const [];
     for (final brand in brands) {
       if (lower.contains(brand.toLowerCase())) {
         return brand;
@@ -88,6 +192,7 @@ class FmcgBrandIntelligenceService {
   static List<BrandBasketTelemetry> calculateBrandShares({
     required String category,
     required List<Map<String, dynamic>> rawPurchases,
+    Map<String, List<String>>? customDictionary,
   }) {
     final occurrences = <String, int>{};
     final prices = <String, List<double>>{};
@@ -96,7 +201,12 @@ class FmcgBrandIntelligenceService {
     for (final p in rawPurchases) {
       final name = p['name']?.toString() ?? '';
       final price = (p['price'] as num?)?.toDouble() ?? 0.0;
-      final brand = detectBrand(name, category) ?? 'Lainnya / Curah';
+      final brand = detectBrand(
+            name,
+            category,
+            customDictionary: customDictionary,
+          ) ??
+          'Lainnya / Curah';
 
       occurrences[brand] = (occurrences[brand] ?? 0) + 1;
       if (price > 0) {

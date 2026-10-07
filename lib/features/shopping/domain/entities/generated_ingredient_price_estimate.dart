@@ -71,8 +71,7 @@ class GeneratedIngredientPriceEstimate {
 
   bool isFresh([DateTime? now]) {
     final clock = now ?? DateTime.now();
-    return source == 'generated_national' &&
-        estimatedPrice > 0 &&
+    return estimatedPrice > 0 &&
         expiresAt.isAfter(clock);
   }
 

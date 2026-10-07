@@ -1,11 +1,8 @@
 import 'dart:io';
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/core/monetization/ai_credit_policy.dart';
@@ -23,7 +20,6 @@ void main() {
   setUpAll(() {
     HttpOverrides.global = _MockHttpOverrides();
   });
-
 
   test('AdService grants reward on rewarded ad fallback', () {
     final adService = AdService();

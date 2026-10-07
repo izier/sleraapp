@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
@@ -39,17 +40,8 @@ class PantryPulseCard extends StatelessWidget {
         : '';
     final promptItem = '$quantityPrefix${item.displayName}';
 
-    return Container(
+    return SleraCard.tonal(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.2),
-          width: 1.2,
-        ),
-        boxShadow: AppShadows.card,
-      ),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,16 +92,18 @@ class PantryPulseCard extends StatelessWidget {
                   ],
                 ],
               ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: Icon(
-                  CupertinoIcons.xmark,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    CupertinoIcons.xmark,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  tooltip: t.pantryPulseLater,
+                  onPressed: onDismiss,
                 ),
-                tooltip: t.pantryPulseLater,
-                onPressed: onDismiss,
               ),
             ],
           ),
@@ -124,65 +118,27 @@ class PantryPulseCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.success.withValues(alpha: 0.08),
-                    foregroundColor: AppColors.success,
-                    side: BorderSide(
-                      color: AppColors.success.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                  ),
+                child: SleraButton.tonal(
+                  label: t.pantryPulseStillHave,
+                  size: SleraButtonSize.small,
                   onPressed: onStillHave,
-                  child: Text(
-                    t.pantryPulseStillHave,
-                    style: AppTypography.caption1Emphasized,
-                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.warning.withValues(alpha: 0.08),
-                    foregroundColor: AppColors.warning,
-                    side: BorderSide(
-                      color: AppColors.warning.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                  ),
+                child: SleraButton.tonal(
+                  label: t.pantryPulseLow,
+                  size: SleraButtonSize.small,
                   onPressed: onRunningLow,
-                  child: Text(
-                    t.pantryPulseLow,
-                    style: AppTypography.caption1Emphasized,
-                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.error.withValues(alpha: 0.08),
-                    foregroundColor: theme.colorScheme.error,
-                    side: BorderSide(
-                      color: theme.colorScheme.error.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                  ),
+                child: SleraButton(
+                  label: t.pantryPulseDepleted,
+                  variant: SleraButtonVariant.destructive,
+                  size: SleraButtonSize.small,
                   onPressed: onAllGone,
-                  child: Text(
-                    t.pantryPulseDepleted,
-                    style: AppTypography.caption1Emphasized,
-                  ),
                 ),
               ),
             ],

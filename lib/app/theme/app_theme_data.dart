@@ -305,9 +305,11 @@ ThemeData get appLightTheme {
         overlayColor: WidgetStateProperty.all(const Color(0x0A000000)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(const EdgeInsets.all(8)),
-        minimumSize: WidgetStateProperty.all(const Size(40, 40)),
+        minimumSize: WidgetStateProperty.all(
+          const Size(AppSpacing.hitTarget, AppSpacing.hitTarget),
+        ),
         shape: WidgetStateProperty.all(
-          const RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
+          const CircleBorder(),
         ),
       ),
     ),
@@ -426,7 +428,7 @@ ThemeData get appLightTheme {
       dragHandleColor: Color(0xFFDDDBD8),
       dragHandleSize: Size(40, 4),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadius.sheetRadius,
       ),
       showDragHandle: true,
     ),
@@ -1222,7 +1224,7 @@ ThemeData get appDarkTheme {
       dragHandleColor: Color(0xFF444444),
       dragHandleSize: Size(40, 4),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadius.sheetRadius,
       ),
       showDragHandle: true,
     ),
@@ -1246,9 +1248,11 @@ ThemeData get appDarkTheme {
         overlayColor: WidgetStateProperty.all(const Color(0x14FFFFFF)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStateProperty.all(const EdgeInsets.all(8)),
-        minimumSize: WidgetStateProperty.all(const Size(40, 40)),
+        minimumSize: WidgetStateProperty.all(
+          const Size(AppSpacing.hitTarget, AppSpacing.hitTarget),
+        ),
         shape: WidgetStateProperty.all(
-          const RoundedRectangleBorder(borderRadius: AppRadius.chipRadius),
+          const CircleBorder(),
         ),
       ),
     ),

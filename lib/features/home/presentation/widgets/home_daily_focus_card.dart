@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
@@ -98,20 +99,10 @@ class HomeDailyFocusCard extends ConsumerWidget {
     required ThemeData theme,
     required AppLocalizations t,
   }) {
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final imageUrl = recipe.mainImageUrl ??
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-          width: 1.5,
-        ),
-      ),
+    return SleraCard.tonal(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,25 +230,14 @@ class HomeDailyFocusCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
+          SleraButton.filled(
+            label: t.homeStartCooking,
+            icon: const Icon(CupertinoIcons.flame_fill, size: 18),
             width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () {
-                ref.read(cookingProvider.notifier).startCooking(recipe);
-                context.push(RouteNames.cooking, extra: recipe);
-              },
-              icon: const Icon(CupertinoIcons.flame_fill, size: 18),
-              label: Text(
-                t.homeStartCooking,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-            ),
+            onPressed: () {
+              ref.read(cookingProvider.notifier).startCooking(recipe);
+              context.push(RouteNames.cooking, extra: recipe);
+            },
           ),
         ],
       ),
@@ -271,20 +251,11 @@ class HomeDailyFocusCard extends ConsumerWidget {
     required ThemeData theme,
     required AppLocalizations t,
   }) {
-    final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final imageUrl = recipe.mainImageUrl ??
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : null);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: AppColors.success.withValues(alpha: 0.3),
-          width: 1.5,
-        ),
-      ),
+    return SleraCard.elevated(
+      borderColor: AppColors.success.withValues(alpha: 0.3),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,36 +366,21 @@ class HomeDailyFocusCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SleraButton.outlined(
+                  label: t.seeMore,
                   onPressed: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                  ),
-                  child: Text(t.seeMore),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
-                child: FilledButton.icon(
+                child: SleraButton.filled(
+                  label: t.cookNow,
+                  icon: const Icon(CupertinoIcons.flame_fill, size: 16),
                   onPressed: () {
                     ref.read(cookingProvider.notifier).startCooking(recipe);
                     context.push(RouteNames.cooking, extra: recipe);
                   },
-                  icon: const Icon(CupertinoIcons.flame_fill, size: 16),
-                  label: Text(
-                    t.cookNow,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                  ),
                 ),
               ),
             ],

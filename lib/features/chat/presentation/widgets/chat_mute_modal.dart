@@ -7,6 +7,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 
 class MuteStep {
   const MuteStep({
@@ -305,32 +306,19 @@ class _ChatMuteModalState extends State<ChatMuteModal> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.buttonRadius,
-                      ),
-                    ),
+                  child: SleraButton.outlined(
+                    label: t.cancel,
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text(t.cancel),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      backgroundColor: theme.colorScheme.primary,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.buttonRadius,
-                      ),
-                    ),
+                  child: SleraButton.filled(
+                    label: t.chatMute,
                     onPressed: () {
                       Navigator.of(context).pop();
                       widget.onMute(currentStep.duration);
                     },
-                    child: Text(t.chatMute),
                   ),
                 ),
               ],

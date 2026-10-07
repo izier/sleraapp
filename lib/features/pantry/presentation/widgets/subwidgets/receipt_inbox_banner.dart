@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
-import '../../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
@@ -57,18 +59,10 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
       _ => AppColors.info,
     };
 
-    return Container(
+    return SleraCard.elevated(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: channelColor.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: AppShadows.card,
-      ),
       padding: const EdgeInsets.all(AppSpacing.md),
+      borderColor: channelColor.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -134,60 +128,45 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: Icon(
-                  CupertinoIcons.xmark,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                tooltip: t.receiptInboxDismiss,
-                onPressed: () {
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    CupertinoIcons.xmark,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  tooltip: t.receiptInboxDismiss,
+                  onPressed: () {
                   ref
                       .read(receiptInboxControllerProvider)
                       .dismissBatch(
                         householdId: batch.householdId,
                         batchId: batch.id,
                       );
-                },
+                  },
+                ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          SizedBox(
+          SleraButton.filled(
+            label: t.receiptInboxReviewAction,
+            icon: const Icon(CupertinoIcons.checkmark_alt, size: 16),
             width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                await ref
-                    .read(receiptInboxControllerProvider)
-                    .applyBatchToShopping(batch);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '${batch.itemCount} bahan dari ${batch.storeName} berhasil ditambahkan!',
-                        style: AppTypography.subheadline.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(CupertinoIcons.checkmark_alt, size: 16),
-              label: Text(t.receiptInboxReviewAction),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: channelColor,
-                foregroundColor: AppColors.textOnPrimary,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.button),
-                ),
-              ),
-            ),
+            backgroundColor: channelColor,
+            onPressed: () async {
+              await ref
+                  .read(receiptInboxControllerProvider)
+                  .applyBatchToShopping(batch);
+              if (context.mounted) {
+                SleraToast.success(
+                  context,
+                  '${batch.itemCount} bahan dari ${batch.storeName} berhasil ditambahkan!',
+                );
+              }
+            },
           ),
         ],
       ),

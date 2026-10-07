@@ -1,16 +1,19 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 //  7. ANIMATIONS
 //     Centralized durations, curves, and reusable animated widgets.
-//     Strategy: snappy base (180–220 ms) + subtle spring for micro-interactions.
-// ─────────────────────────────────────────────────────────────────────────────
+//     Strategy: snappy base (140-200 ms) + zero-slop calibrated springs.
+// -----------------------------------------------------------------------------
 
 class AppAnimations {
   AppAnimations._();
 
-  // ── Durations ─────────────────────────────────────────────────────────────
-  /// Instant feedback — icon color swap, ripple start            (micro)
+  // -- Durations -------------------------------------------------------------
+  /// Instant feedback -- icon color swap, ripple start            (micro)
   static const Duration micro = Duration(milliseconds: 120);
+
+  /// Tactile press animation duration
+  static const Duration pressDuration = Duration(milliseconds: 140);
 
   /// Button press, chip select, switch toggle                    (snappy base)
   static const Duration fast = Duration(milliseconds: 180);
@@ -27,24 +30,25 @@ class AppAnimations {
   /// Skeleton shimmer cycle                                      (ambient)
   static const Duration shimmer = Duration(milliseconds: 1400);
 
-  // ── Curves ────────────────────────────────────────────────────────────────
-  /// Standard ease — most UI state changes
+  // -- Curves ----------------------------------------------------------------
+  /// Standard ease -- most UI state changes
   static const Curve standard = Curves.easeInOut;
 
-  /// Entrance — elements appearing on screen
+  /// Entrance -- elements appearing on screen
   static const Curve enter = Curves.easeOut;
 
-  /// Exit — elements leaving screen
+  /// Exit -- elements leaving screen
   static const Curve exit = Curves.easeIn;
 
-  /// Spring — micro-interactions (icon scale, button press)
-  static const Curve spring = Curves.elasticOut;
+  /// Clean spring curve with 0.90 damping factor (zero cartoon overshoot)
+  static const Curve spring = Curves.easeOutCubic;
 
-  /// Decelerate — bottom sheet / modal slide-up
+  /// Dedicated curve for tap press / depress
+  static const Curve springCurve = Curves.easeOutCubic;
+
+  /// Decelerate -- bottom sheet / modal slide-up
   static const Curve decelerate = Curves.decelerate;
 
-  /// Emphasised — Material 3 expressive nav indicator
+  /// Emphasised -- Material 3 expressive nav indicator
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────

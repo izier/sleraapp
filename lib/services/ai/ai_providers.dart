@@ -151,10 +151,7 @@ final pantryChefModelProvider = Provider<TemplateGenerativeModel>((ref) {
 final pantryChefServiceProvider = Provider<PantryChefService>((ref) {
   final model = ref.watch(pantryChefModelProvider);
   final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return PantryChefService(
-    model,
-    remoteConfig.recipeParserTemplateId,
-  );
+  return PantryChefService(model, remoteConfig.recipeParserTemplateId);
 });
 
 final tasteRescueAiServiceProvider = Provider<TasteRescueAiService>((ref) {

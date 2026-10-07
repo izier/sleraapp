@@ -32,7 +32,7 @@ Slera follows a layered, domain-driven client architecture connected to Firebase
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        GEMINI AI INGESTION ENGINE                      │ [Status: Implemented]
-│    GoogleGenerativeAI (gemini-2.5-flash) │ GoogleAIFileManager        │
+│    GoogleGenerativeAI (gemini-3.8-flash) │ GoogleAIFileManager        │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -72,7 +72,7 @@ The repository configures the backend recipe ingestion pipeline as a Cloud Funct
 
 | Parameter | Authoritative Source Code Value | Description | Status |
 | --- | --- | --- | --- |
-| **Model Name** | `"gemini-2.5-flash"` | Multi-modal vision and text extraction model (`video.js:14`). | `[Status: Implemented]` |
+| **Model Name** | `"gemini-3.8-flash"` | Multi-modal vision and text extraction model (`video.js:14`). | `[Status: Implemented]` |
 | **Region** | `"us-central1"` | Region configured in repository source (`video.js:777`). | `[Status: Implemented]` |
 | **Function Timeout** | `540 seconds` | Maximum execution window for multi-modal processing (`video.js:775`). | `[Status: Implemented]` |
 | **Memory Limit** | `2 GiB` | Allocated RAM for video/transcript evidence building (`video.js:776`). | `[Status: Implemented]` |

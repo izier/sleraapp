@@ -32,6 +32,7 @@ import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../recipe/domain/entities/ingredient.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../domain/entities/shopping_item.dart';
+import '../../domain/services/purchase_unit_resolver.dart';
 
 Map<String, dynamic> _shoppingHistoryCostSnapshot(
   List<ShoppingListItem> items,
@@ -315,6 +316,30 @@ buildPersonalizedShoppingRecommendations({
     );
   }
 
+  // 1. Pantry Restock: Check lines that are out of stock, empty, or decaying
+  for (final line in pantryLines) {
+    final status = line.status?.toLowerCase().trim() ?? '';
+    final isDecayedOrLowConfidence =
+        line.quantityConfidence < 0.3 || line.shelfLifeDays <= 0;
+    final isOutOfStock = status.contains('out') ||
+        status.contains('empty') ||
+        (line.quantityValue <= 0 && line.quantityConfidence > 0.3) ||
+        (status != 'in_stock' && line.effectiveConfidence < 0.4);
+
+    if (isOutOfStock || isDecayedOrLowConfidence) {
+      final key = _recommendationKeyFor(line.displayName) ??
+          _recommendationKeyFor(line.ingredientId);
+      if (key != null) {
+        addCandidate(
+          key,
+          _localizedRecommendationReason('pantry_restock', languageCode),
+          100,
+        );
+      }
+    }
+  }
+
+  // 2. Regional & Cuisine Gaps
   for (final staple in personalization.computedStaples) {
     final key = _recommendationKeyFor(staple);
     if (key != null) {
@@ -326,6 +351,95 @@ buildPersonalizedShoppingRecommendations({
     }
   }
 
+  // 3. User Primary Goals (Health, Budget, Protein, Fast)
+  for (final goal in personalization.primaryGoals) {
+    final lowerGoal = goal.toLowerCase();
+    if (lowerGoal.contains('protein') ||
+        lowerGoal.contains('muscle') ||
+        lowerGoal.contains('fit')) {
+      addCandidate(
+        'eggs',
+        _localizedRecommendationReason('goal_protein', languageCode),
+        85,
+      );
+      addCandidate(
+        'chicken',
+        _localizedRecommendationReason('goal_protein', languageCode),
+        84,
+      );
+      addCandidate(
+        'tofu',
+        _localizedRecommendationReason('goal_protein', languageCode),
+        80,
+      );
+      addCandidate(
+        'tempeh',
+        _localizedRecommendationReason('goal_protein', languageCode),
+        78,
+      );
+    } else if (lowerGoal.contains('quick') ||
+        lowerGoal.contains('cepat') ||
+        lowerGoal.contains('easy')) {
+      addCandidate(
+        'pasta',
+        _localizedRecommendationReason('goal_quick', languageCode),
+        82,
+      );
+      addCandidate(
+        'eggs',
+        _localizedRecommendationReason('goal_quick', languageCode),
+        80,
+      );
+      addCandidate(
+        'bread',
+        _localizedRecommendationReason('goal_quick', languageCode),
+        75,
+      );
+    } else if (lowerGoal.contains('budget') ||
+        lowerGoal.contains('hemat') ||
+        lowerGoal.contains('cheap')) {
+      addCandidate(
+        'tofu',
+        _localizedRecommendationReason('goal_budget', languageCode),
+        85,
+      );
+      addCandidate(
+        'tempeh',
+        _localizedRecommendationReason('goal_budget', languageCode),
+        85,
+      );
+      addCandidate(
+        'rice',
+        _localizedRecommendationReason('goal_budget', languageCode),
+        80,
+      );
+      addCandidate(
+        'eggs',
+        _localizedRecommendationReason('goal_budget', languageCode),
+        78,
+      );
+    } else if (lowerGoal.contains('health') ||
+        lowerGoal.contains('sehat') ||
+        lowerGoal.contains('diet')) {
+      addCandidate(
+        'avocado',
+        _localizedRecommendationReason('goal_healthy', languageCode),
+        82,
+      );
+      addCandidate(
+        'olive_oil',
+        _localizedRecommendationReason('goal_healthy', languageCode),
+        80,
+      );
+      addCandidate(
+        'tomatoes',
+        _localizedRecommendationReason('goal_healthy', languageCode),
+        78,
+      );
+    }
+  }
+
+  // 4. Shopping Habits & Household Size
   final joinedHabits = personalization.shoppingHabits.join(' ').toLowerCase();
   if (joinedHabits.contains('bulk') || joinedHabits.contains('monthly')) {
     addCandidate(
@@ -348,12 +462,13 @@ buildPersonalizedShoppingRecommendations({
     );
   }
 
+  // 5. Cold-Start Fallback (Collective Regional Basket)
   if (candidates.isEmpty) {
     for (final key in _fallbackRecommendationKeys(personalization.region)) {
       final catalog = _shoppingRecommendationCatalog[key];
       if (catalog == null) continue;
       final id = PantryIngredientIds.localFromDisplayName(catalog.englishName);
-      if (shoppingIds.contains(id)) continue;
+      if (shoppingIds.contains(id) || pantryIds.contains(id)) continue;
       if (_blockedByPersonalization(catalog.englishName, personalization)) {
         continue;
       }
@@ -595,6 +710,49 @@ const _shoppingRecommendationCatalog = {
     category: 'Produce',
     storageType: 'Dry',
   ),
+  'chicken': _ShoppingRecommendationCatalogItem(
+    englishName: 'Chicken',
+    indonesianName: 'Daging ayam',
+    defaultQuantity: '1 kg',
+    bulkQuantity: '2 kg',
+    category: 'Protein',
+    storageType: 'Fridge',
+  ),
+  'beef': _ShoppingRecommendationCatalogItem(
+    englishName: 'Beef',
+    indonesianName: 'Daging sapi',
+    defaultQuantity: '500 g',
+    category: 'Protein',
+    storageType: 'Fridge',
+  ),
+  'tofu': _ShoppingRecommendationCatalogItem(
+    englishName: 'Tofu',
+    indonesianName: 'Tahu',
+    defaultQuantity: '1 pack',
+    category: 'Protein',
+    storageType: 'Fridge',
+  ),
+  'tempeh': _ShoppingRecommendationCatalogItem(
+    englishName: 'Tempeh',
+    indonesianName: 'Tempe',
+    defaultQuantity: '1 pack',
+    category: 'Protein',
+    storageType: 'Fridge',
+  ),
+  'tomatoes': _ShoppingRecommendationCatalogItem(
+    englishName: 'Tomatoes',
+    indonesianName: 'Tomat',
+    defaultQuantity: '500 g',
+    category: 'Produce',
+    storageType: 'Fridge',
+  ),
+  'oats': _ShoppingRecommendationCatalogItem(
+    englishName: 'Oats',
+    indonesianName: 'Havermut',
+    defaultQuantity: '500 g',
+    category: 'Pantry',
+    storageType: 'Dry',
+  ),
 };
 
 String? _recommendationKeyFor(String value) {
@@ -628,6 +786,20 @@ String? _recommendationKeyFor(String value) {
     'beans': 'beans',
     'tortillas': 'tortillas',
     'avocado': 'avocado',
+    'chicken': 'chicken',
+    'ayam': 'chicken',
+    'beef': 'beef',
+    'sapi': 'beef',
+    'tofu': 'tofu',
+    'tahu': 'tofu',
+    'tempeh': 'tempeh',
+    'tempe': 'tempeh',
+    'tomato': 'tomatoes',
+    'tomatoes': 'tomatoes',
+    'tomat': 'tomatoes',
+    'oat': 'oats',
+    'oats': 'oats',
+    'havermut': 'oats',
   };
   return aliases[normalized] ??
       (_shoppingRecommendationCatalog.containsKey(normalized)
@@ -642,6 +814,7 @@ Set<String> _availablePantryIngredientIds(Iterable<PantryLine> pantryLines) {
     if (status.contains('out') || status.contains('empty')) continue;
     if (line.quantityValue <= 0 && line.quantityConfidence > 0.3) continue;
     if (status != 'in_stock' && line.effectiveConfidence < 0.4) continue;
+    if (line.shelfLifeDays <= 0) continue;
     final id = line.ingredientId.trim().isNotEmpty
         ? line.ingredientId
         : PantryIngredientIds.localFromDisplayName(line.displayName);
@@ -663,10 +836,25 @@ bool _blockedByPersonalization(
   if (joinedDiet.contains('vegan') &&
       const [
         'eggs',
+        'egg',
         'milk',
         'butter',
         'cheese',
         'ghee',
+        'chicken',
+        'beef',
+        'meat',
+        'fish',
+      ].any(lowerName.contains)) {
+    return true;
+  }
+  if (joinedDiet.contains('vegetarian') &&
+      const [
+        'chicken',
+        'beef',
+        'meat',
+        'fish',
+        'pork',
       ].any(lowerName.contains)) {
     return true;
   }
@@ -685,17 +873,46 @@ bool _blockedByPersonalization(
 List<String> _fallbackRecommendationKeys(String region) {
   final lower = region.toLowerCase();
   if (lower.contains('indonesia')) {
-    return const ['rice', 'cooking_oil', 'salt', 'shallots', 'chili'];
+    return const [
+      'rice',
+      'cooking_oil',
+      'shallots',
+      'garlic',
+      'chili',
+      'salt',
+      'sugar',
+      'eggs',
+    ];
   }
   if (lower == 'usa' || lower.contains('united states')) {
-    return const ['bread', 'eggs', 'milk', 'potatoes', 'flour'];
+    return const [
+      'bread',
+      'eggs',
+      'milk',
+      'potatoes',
+      'flour',
+      'butter',
+      'chicken',
+    ];
   }
-  return const ['rice', 'garlic', 'salt', 'cooking_oil', 'eggs'];
+  if (lower.contains('uk') || lower.contains('europe')) {
+    return const [
+      'pasta',
+      'olive_oil',
+      'garlic',
+      'onions',
+      'bread',
+      'eggs',
+    ];
+  }
+  return const ['rice', 'garlic', 'salt', 'cooking_oil', 'eggs', 'flour'];
 }
 
 String _localizedRecommendationReason(String key, String languageCode) {
   final isId = languageCode == 'id';
   return switch (key) {
+    'pantry_restock' =>
+      isId ? 'Disarankan: perlu restock dari dapur' : 'Suggested: pantry restock needed',
     'pantry_gap' =>
       isId ? 'Disarankan: belum ada di dapur' : 'Suggested: pantry gap',
     'shopping_habit' =>
@@ -706,7 +923,23 @@ String _localizedRecommendationReason(String key, String languageCode) {
       isId
           ? 'Disarankan: cocok untuk ukuran rumah'
           : 'Suggested: fits your household size',
-    _ => isId ? 'Disarankan: bahan dasar awal' : 'Suggested: starter staple',
+    'goal_protein' =>
+      isId
+          ? 'Disarankan: mendukung target tinggi protein'
+          : 'Suggested: supports high-protein goal',
+    'goal_budget' =>
+      isId
+          ? 'Disarankan: hemat & bergizi tinggi'
+          : 'Suggested: budget-friendly essential',
+    'goal_quick' =>
+      isId
+          ? 'Disarankan: bahan masak cepat & praktis'
+          : 'Suggested: quick & easy cooking staple',
+    'goal_healthy' =>
+      isId
+          ? 'Disarankan: mendukung pola makan sehat'
+          : 'Suggested: supports healthy eating',
+    _ => isId ? 'Disarankan: bahan pokok wilayah' : 'Suggested: regional starter staple',
   };
 }
 

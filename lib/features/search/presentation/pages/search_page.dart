@@ -25,7 +25,7 @@ import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../collections/presentation/providers/collections_provider.dart';
@@ -1558,15 +1558,13 @@ class _CollectionsTabBody extends ConsumerWidget {
             final hasCover = collection.coverImageUrl != null &&
                 collection.coverImageUrl!.isNotEmpty;
 
-            return GlassContainer(
-              borderRadius: AppRadius.cardRadius,
+            return SleraCard.elevated(
+              borderRadius: AppRadius.card,
               padding: EdgeInsets.zero,
-              child: InkWell(
-                borderRadius: AppRadius.cardRadius,
-                onTap: () {
-                  context.push(RouteNames.collectionDetailPath(collection.id));
-                },
-                child: Column(
+              onTap: () {
+                context.push(RouteNames.collectionDetailPath(collection.id));
+              },
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
@@ -1626,7 +1624,6 @@ class _CollectionsTabBody extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
             );
           },
         );

@@ -14,6 +14,8 @@ import 'package:slera/features/shopping/presentation/providers/market_trends_pro
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
+import 'package:slera/shared/widgets/layout/slera_card.dart';
 import 'food_intelligence_hub_sheet.dart';
 
 class SleraMarketRadarSheet extends ConsumerWidget {
@@ -239,16 +241,14 @@ class SleraMarketRadarSheet extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton.tonalIcon(
+              SleraButton.tonal(
                 onPressed: () {
                   Navigator.pop(context);
                   FoodIntelligenceHubSheet.show(context);
                 },
-                icon: const Icon(CupertinoIcons.sparkles, size: 16),
-                label: Text(t.foodIntelligenceOpenHub),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                ),
+                icon: const Icon(CupertinoIcons.sparkles),
+                label: t.foodIntelligenceOpenHub,
+                width: double.infinity,
               ),
             ],
           );
@@ -357,7 +357,6 @@ class _CommodityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appTheme = theme.extension<AppThemeExtension>()!;
     final t = AppLocalizations.of(context)!;
 
     final Color trendColor;
@@ -378,15 +377,9 @@ class _CommodityCard extends StatelessWidget {
       trendLabel = t.trendStable;
     }
 
-    return Container(
+    return SleraCard(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
+      borderRadius: AppRadius.md,
       child: Row(
         children: [
           Expanded(

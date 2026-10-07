@@ -51,8 +51,12 @@ class PantryLine extends Equatable {
       quantityValue: (qty['value'] as num?)?.toDouble() ?? 0,
       quantityUnit: qty['unit'] as String? ?? '',
       unitFamily: UnitFamily.fromWire(qty['unitFamily'] as String?),
-      quantityConfidence: (map['quantityConfidence'] as num?)?.toDouble() ?? 0,
-      identityConfidence: (map['identityConfidence'] as num?)?.toDouble() ?? 0,
+      quantityConfidence: (map['quantityConfidence'] as num?)?.toDouble() ??
+          (qty['confidence'] as num?)?.toDouble() ??
+          1.0,
+      identityConfidence: (map['identityConfidence'] as num?)?.toDouble() ??
+          ((map['identity'] as Map?)?['confidence'] as num?)?.toDouble() ??
+          1.0,
       expirationExpected: expRaw != null
           ? DateTime.tryParse(expRaw)?.toLocal()
           : null,

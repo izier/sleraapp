@@ -70,7 +70,7 @@ class TasteRescueAiService {
 
   Future<TasteRescueAiResponse> diagnoseAndRescue(TasteRescueAiRequest request) async {
     try {
-      final model = _ai.generativeModel(model: 'gemini-2.5-flash-lite');
+      final model = _ai.generativeModel(model: 'gemini-3.8-flash');
       final prompt = _buildPrompt(request);
 
       final response = await model

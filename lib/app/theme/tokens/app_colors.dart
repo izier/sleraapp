@@ -16,51 +16,42 @@ class AppColors {
   static const Color primaryDark = Color(0xFFCC1E22);
   static const Color primaryDarker = Color(0xFF99060A);
   static const Color primarySurface = Color(0xFFFFF0F0); // card tint bg
+  static const Color primaryText = Color(0xFFD70015); // High contrast red for text
 
   // ── Secondary Accent (Warm Amber — ratings, badges) ───────────────────────
   static const Color secondary = Color(0xFFFF8C00);
   static const Color secondaryLight = Color(0xFFFFB84D);
   static const Color secondaryDark = Color(0xFFCC7000);
 
-  // ── Neutrals — Light Mode ─────────────────────────────────────────────────
-  static const Color bgLight = Color(0xFFF2F2F7); // systemGroupedBackground
-  static const Color surfaceLight = Color(0xFFFFFFFF); // systemBackground
-  static const Color surfaceAlt = Color(0xFFE5E5EA); // systemGray6
-  static const Color cardLight = Color(
-    0xFFFFFFFF,
-  ); // secondarySystemGroupedBackground
-  static const Color dividerLight = Color(0xFFC6C6C8); // separator
-  static const Color shimmerBase = Color(0xFFE5E5EA);
-  static const Color shimmerHighlight = Color(0xFFF2F2F7);
+  // ── Neutrals — Light Mode (Culinary Chalk) ────────────────────────────────
+  static const Color bgLight = Color(0xFFF8F7F5); // warm culinary chalk
+  static const Color surfaceLight = Color(0xFFFFFFFF);
+  static const Color surfaceAlt = Color(0xFFF0EFEB);
+  static const Color cardLight = Color(0xFFFFFFFF);
+  static const Color dividerLight = Color(0xFFE5E4E0);
+  static const Color borderLight = Color(0x1F121214); // Hairline 0.5px
+  static const Color shimmerBase = Color(0xFFEBEAE6);
+  static const Color shimmerHighlight = Color(0xFFF8F7F5);
 
-  // ── Neutrals — Dark Mode ──────────────────────────────────────────────────
-  static const Color bgDark = Color(0xFF000000); // systemBackground (dark)
-  static const Color surfaceDark = Color(
-    0xFF1C1C1E,
-  ); // secondarySystemBackground
-  static const Color surfaceAltDark = Color(
-    0xFF2C2C2E,
-  ); // tertiarySystemBackground
+  // ── Neutrals — Dark Mode (Charcoal Noir) ──────────────────────────────────
+  static const Color bgDark = Color(0xFF111112); // avoids OLED black smearing
+  static const Color surfaceDark = Color(0xFF1C1C1E);
+  static const Color surfaceAltDark = Color(0xFF242426);
   static const Color cardDark = Color(0xFF1C1C1E);
-  static const Color dividerDark = Color(0xFF38383A); // separator (dark)
+  static const Color dividerDark = Color(0xFF2C2C2E);
+  static const Color borderDark = Color(0x33FFFFFF); // Hairline 0.5px
 
   // ── Text — Light Mode ─────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF000000); // label
-  static const Color textSecondary = Color(
-    0xFF3C3C43,
-  ); // secondaryLabel (approx)
-  static const Color textTertiary = Color(
-    0xFF3C3C43,
-  ); // placeholderText is 30% black approx
+  static const Color textPrimary = Color(0xFF1C1B1F);
+  static const Color textSecondary = Color(0x991C1B1F); // 60%
+  static const Color textTertiary = Color(0x611C1B1F); // 38%
   static const Color textOnPrimary = Color(0xFFFFFFFF);
   static const Color textOnDark = Color(0xFFFFFFFF);
 
   // ── Text — Dark Mode ──────────────────────────────────────────────────────
-  static const Color textPrimaryDark = Color(0xFFFFFFFF); // label
-  static const Color textSecondaryDark = Color(
-    0xFFEBEBF5,
-  ); // secondaryLabel (approx)
-  static const Color textTertiaryDark = Color(0xFFEBEBF5); // tertiaryLabel
+  static const Color textPrimaryDark = Color(0xFFFFFFFF);
+  static const Color textSecondaryDark = Color(0x99FFFFFF); // 60%
+  static const Color textTertiaryDark = Color(0x61FFFFFF); // 38%
 
   // ── Semantic ──────────────────────────────────────────────────────────────
   static const Color success = Color(0xFF2DB66B);
@@ -69,7 +60,7 @@ class AppColors {
   static const Color warning = Color(0xFFFFB800);
   static const Color warningSurface = Color(0xFFFFF8E6);
   static const Color warningSurfaceDark = Color(0xFF2C2410);
-  static const Color error = Color(0xFFFF383C); // same as primary
+  static const Color error = Color(0xFFC4261D); // Crimson error (distinct from primary brand)
   static const Color errorSurface = Color(0xFFFFF0F0);
   static const Color errorSurfaceDark = Color(0xFF2D1415);
   static const Color info = Color(0xFF3B82F6);
@@ -86,7 +77,6 @@ class AppColors {
   static const Color scrim = Color(0xFF000000);
   static const Color cardShadowDark = Color(0x33000000);
   static const Color cardShadowLight = Color(0x1F000000);
-  static const Color borderDark = Color(0x61FFFFFF); // 38% white border
 
   // ── Bottom Nav ────────────────────────────────────────────────────────────
   static const Color navBg = Color(0xFF1A1A1A); // dark mode
@@ -127,5 +117,3 @@ class AppColors {
   static const Color drawingPink = Color(0xFFFF2D55);
   static const Color editorBarBg = Color(0xFF141414);
 }
-
-// ─────────────────────────────────────────────────────────────────────────────

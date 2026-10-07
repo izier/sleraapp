@@ -39,7 +39,9 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final subsAsync = ref.watch(ingredientSubstitutionsProvider(ingredientName));
+    final subsAsync = ref.watch(
+      ingredientSubstitutionsProvider(ingredientName),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -63,7 +65,6 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
               );
-
             }
 
             return ListView.separated(
@@ -77,7 +78,9 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
                     color: sub.isAvailableInPantry
-                        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                        ? theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.5,
+                          )
                         : theme.colorScheme.surface,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     border: Border.all(
@@ -137,10 +140,14 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.15),
+                                color: AppColors.success.withValues(
+                                  alpha: 0.15,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: AppColors.success.withValues(alpha: 0.5),
+                                  color: AppColors.success.withValues(
+                                    alpha: 0.5,
+                                  ),
                                 ),
                               ),
                               child: Row(
@@ -156,6 +163,41 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                     'Hemat ~${sub.estimatedSavingsPercent!.round()}%',
                                     style: const TextStyle(
                                       color: AppColors.success,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (sub.communityUpvotes > 0) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: theme.colorScheme.tertiary.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.hand_thumbsup_fill,
+                                    color: theme.colorScheme.onTertiaryContainer,
+                                    size: 11,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${sub.communityUpvotes} verified',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onTertiaryContainer,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -189,6 +231,12 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                           child: CupertinoButton(
                             padding: EdgeInsets.zero,
                             onPressed: () {
+                              ref
+                                  .read(ingredientSubstitutionServiceProvider)
+                                  .recordSubstitutionAccepted(
+                                    targetIngredient: ingredientName,
+                                    substitutedName: sub.substitutedName,
+                                  );
                               onApplySubstitution?.call(sub.substitutedName);
                               Navigator.pop(context);
                             },

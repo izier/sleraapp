@@ -10,7 +10,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
@@ -150,9 +150,8 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
               padding: const EdgeInsets.all(AppSpacing.md),
               children: [
                 // ───────── MONTH SELECTOR ─────────
-                GlassContainer(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  opacity: 0.25,
+                SleraCard.filled(
+                  borderRadius: AppRadius.md,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xs,
@@ -315,9 +314,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
                       style: AppTypography.headline,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    GlassContainer(
+                    SleraCard.elevated(
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      borderRadius: AppRadius.cardRadius,
+                      borderRadius: AppRadius.card,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -423,8 +422,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: GlassContainer(
-                          borderRadius: AppRadius.cardRadius,
+                        child: SleraCard.elevated(
+                          padding: EdgeInsets.zero,
+                          borderRadius: AppRadius.card,
                           child: ListTile(
                             leading: Container(
                               padding: const EdgeInsets.all(AppSpacing.sm),
@@ -479,8 +479,9 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: GlassContainer(
-                          borderRadius: AppRadius.cardRadius,
+                        child: SleraCard.elevated(
+                          padding: EdgeInsets.zero,
+                          borderRadius: AppRadius.card,
                           child: ListTile(
                             leading: Container(
                               padding: const EdgeInsets.all(AppSpacing.sm),
@@ -542,9 +543,9 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return GlassContainer(
+    return SleraCard.elevated(
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderRadius: AppRadius.cardRadius,
+      borderRadius: AppRadius.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

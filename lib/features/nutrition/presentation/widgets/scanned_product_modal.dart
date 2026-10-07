@@ -41,7 +41,9 @@ class ScannedProductModal extends ConsumerWidget {
 
     try {
       final householdId = await resolvePantryHouseholdId(user);
-      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
+      await ref
+          .read(pantryRepositoryProvider)
+          .appendSmartParseAdd(
             userId: user.id,
             householdId: householdId,
             actorUserId: user.id,
@@ -74,7 +76,9 @@ class ScannedProductModal extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      await ref.read(shoppingListControllerProvider).addItem(
+      await ref
+          .read(shoppingListControllerProvider)
+          .addItem(
             name: product.displayName,
             quantity: product.quantity ?? '1 pack',
             category: product.category ?? 'Other',
@@ -83,9 +87,7 @@ class ScannedProductModal extends ConsumerWidget {
           );
       if (context.mounted) {
         Navigator.of(context).pop();
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.shoppingItemAdded)),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(t.shoppingItemAdded)));
       }
     } catch (_) {
       if (context.mounted) {
@@ -117,148 +119,161 @@ class ScannedProductModal extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Allergen Warning Alert Banner
-                if (hasAllergenWarning) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.12),
-                      borderRadius: AppRadius.cardRadius,
-                      border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
+        if (hasAllergenWarning) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.12),
+              borderRadius: AppRadius.cardRadius,
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  CupertinoIcons.exclamationmark_triangle_fill,
+                  color: AppColors.error,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t.containsAllergens(matchedAllergens.join(', ')),
+                    style: AppTypography.caption1Emphasized.copyWith(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.bold,
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(CupertinoIcons.exclamationmark_triangle_fill, color: AppColors.error, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            t.containsAllergens(matchedAllergens.join(', ')),
-                            style: AppTypography.caption1Emphasized.copyWith(
-                              color: AppColors.error,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Product Tile
+        Row(
+          children: [
+            if (product.imageUrl != null)
+              ClipRRect(
+                borderRadius: AppRadius.cardRadius,
+                child: CachedNetworkImage(
+                  imageUrl: product.imageUrl!,
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.contain,
+                ),
+              )
+            else
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: AppRadius.cardRadius,
+                ),
+                child: const Icon(CupertinoIcons.barcode, size: 28),
+              ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (product.brand != null)
+                    Text(
+                      product.brand!,
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  Text(
+                    product.name,
+                    style: AppTypography.subheadlineEmphasized,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (product.nutriScore != null)
+                        NutriScoreBadge(
+                          grade: product.nutriScore!,
+                          size: NutriScoreSize.small,
+                        ),
+                      if (product.nutrition?.calories != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${product.nutrition!.calories.round()} kcal',
+                          style: AppTypography.caption2Emphasized,
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
 
-                // Product Tile
-                Row(
-                  children: [
-                    if (product.imageUrl != null)
-                      ClipRRect(
-                        borderRadius: AppRadius.cardRadius,
-                        child: CachedNetworkImage(
-                          imageUrl: product.imageUrl!,
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.contain,
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: AppRadius.cardRadius,
-                        ),
-                        child: const Icon(CupertinoIcons.barcode, size: 28),
-                      ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (product.brand != null)
-                            Text(
-                              product.brand!,
-                              style: AppTypography.caption1Emphasized.copyWith(
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          Text(
-                            product.name,
-                            style: AppTypography.subheadlineEmphasized,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              if (product.nutriScore != null)
-                                NutriScoreBadge(grade: product.nutriScore!, size: NutriScoreSize.small),
-                              if (product.nutrition?.calories != null) ...[
-                                const SizedBox(width: 6),
-                                Text(
-                                  '${product.nutrition!.calories.round()} kcal',
-                                  style: AppTypography.caption2Emphasized,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: AppSpacing.lg),
 
-                const SizedBox(height: AppSpacing.lg),
-
-                // Primary Actions Grid
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                        ),
-                        onPressed: () => _addToPantry(context, ref),
-                        icon: const Icon(CupertinoIcons.archivebox_fill, size: 18),
-                        label: Text(t.pantry),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                        ),
-                        onPressed: () => _addToShoppingList(context, ref),
-                        icon: const Icon(CupertinoIcons.cart_fill, size: 18),
-                        label: Text(t.shopping),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.sm),
-
-                // Secondary Action: Find Recipes using this ingredient
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        // Primary Actions Grid
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.buttonRadius,
                   ),
-                  onPressed: () => _findRecipes(context),
-                  icon: const Icon(CupertinoIcons.book, size: 18),
-                  label: Text(t.cookWithThis),
                 ),
-
-                // Full Nutrition Facts Sheet Button
-                if (product.nutrition != null) ...[
-                  const SizedBox(height: 4),
-                  TextButton.icon(
-                    onPressed: () => ProductNutritionSheet.show(context, product),
-                    icon: const Icon(CupertinoIcons.info_circle, size: 16),
-                    label: Text(t.nutritionFacts),
+                onPressed: () => _addToPantry(context, ref),
+                icon: const Icon(CupertinoIcons.archivebox_fill, size: 18),
+                label: Text(t.pantry),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.buttonRadius,
                   ),
-                ],
-              ],
-            );
+                ),
+                onPressed: () => _addToShoppingList(context, ref),
+                icon: const Icon(CupertinoIcons.cart_fill, size: 18),
+                label: Text(t.shopping),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: AppSpacing.sm),
+
+        // Secondary Action: Find Recipes using this ingredient
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadius.buttonRadius,
+            ),
+          ),
+          onPressed: () => _findRecipes(context),
+          icon: const Icon(CupertinoIcons.book, size: 18),
+          label: Text(t.cookWithThis),
+        ),
+
+        // Full Nutrition Facts Sheet Button
+        if (product.nutrition != null) ...[
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: () => ProductNutritionSheet.show(context, product),
+            icon: const Icon(CupertinoIcons.info_circle, size: 16),
+            label: Text(t.nutritionFacts),
+          ),
+        ],
+      ],
+    );
   }
 }

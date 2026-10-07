@@ -25,7 +25,7 @@ Precise technical specifications, API contracts, security rule schemas, feed alg
 
 | Document | Description | Target Audience | Status |
 | --- | --- | --- | --- |
-| **[TECH_ARCHITECTURE.md](./technical/TECH_ARCHITECTURE.md)** | Client/backend system topology, directory structure, Gemini `gemini-2.5-flash` engine spec, controller lifecycle fixes. | Developers, Architects, Agents | `[Status: Implemented]` |
+| **[TECH_ARCHITECTURE.md](./technical/TECH_ARCHITECTURE.md)** | Client/backend system topology, directory structure, Gemini `gemini-3.8-flash` engine spec, controller lifecycle fixes. | Developers, Architects, Agents | `[Status: Implemented]` |
 | **[TECH_SECURITY_RULES.md](./technical/TECH_SECURITY_RULES.md)** | Cloud Functions Auth & App Check contract, hardened Firestore rules (`/video_posts`), Storage rules (`bites/$userId/$fileName`). | Backend Engineers, Auditors, Agents | `[Status: Implemented]` |
 | **[TECH_FEED_MODERATION.md](./technical/TECH_FEED_MODERATION.md)** | Paginated pantry-aware feed engine algorithm, upload review pipeline (`pending`, `approved`, `flagged`), abuse reporting queue. | Backend/Feed Engineers, Agents | `[Status: Implemented]` |
 | **[TECH_DEV_RULES_GATES.md](./technical/TECH_DEV_RULES_GATES.md)** | Engineering standards, AI agent core constraints, relative Markdown link rules, automated release gates. | Developers, QA, AI Agents | `[Status: Implemented]` |

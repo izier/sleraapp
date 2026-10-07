@@ -43,7 +43,6 @@ import 'package:slera/features/personalization/presentation/pages/onboarding_flo
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/social/presentation/pages/video_feed_page.dart';
 import 'package:slera/features/social/presentation/pages/bites_upload_page.dart';
-import 'package:slera/features/collections/presentation/pages/collection_detail_page.dart';
 import 'package:slera/features/lists/presentation/pages/list_detail_page.dart';
 
 import 'package:slera/app/shell/pages/app_shell.dart';

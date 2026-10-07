@@ -26,7 +26,7 @@ import 'package:go_router/go_router.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 
-import '../../../../shared/widgets/layout/glass_container.dart';
+import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 
@@ -417,9 +417,8 @@ class _CalendarMonthHeader extends StatelessWidget {
     final resolvedMaxYear = maxYear > month.year ? maxYear : month.year;
     final t = AppLocalizations.of(context)!;
 
-    return GlassContainer(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      opacity: 0.25,
+    return SleraCard.filled(
+      borderRadius: AppRadius.md,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
@@ -604,13 +603,12 @@ class _CalendarEmptyDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassContainer(
+    return SleraCard.filled(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      opacity: 0.35,
+      borderRadius: AppRadius.md,
       child: Row(
         children: [
           Icon(
@@ -656,10 +654,9 @@ class _CalendarGrid extends StatelessWidget {
       return DateFormat.E(locale).format(date);
     });
 
-    return GlassContainer(
+    return SleraCard.filled(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      opacity: 0.3,
+      borderRadius: AppRadius.md,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -847,11 +844,10 @@ class _CalendarEntryTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: GlassContainer(
-        borderRadius: AppRadius.cardRadius,
-        child: Material(
-          color: AppColors.transparent,
-          child: ListTile(
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        borderRadius: AppRadius.card,
+        child: ListTile(
             leading: Icon(
               _iconFor(item.type),
               color: _colorFor(item.type, theme),
@@ -876,7 +872,6 @@ class _CalendarEntryTile extends StatelessWidget {
                       context.push(item.route!, extra: item.extra);
                     }
                   },
-          ),
         ),
       ),
     );
@@ -1049,17 +1044,12 @@ class _ShoppingHistoryCard extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: GlassContainer(
-        borderRadius: AppRadius.cardRadius,
-        child: Material(
-          color: AppColors.transparent,
-          child: ExpansionTile(
-            shape: const RoundedRectangleBorder(
-              borderRadius: AppRadius.cardRadius,
-            ),
-            collapsedShape: const RoundedRectangleBorder(
-              borderRadius: AppRadius.cardRadius,
-            ),
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        borderRadius: AppRadius.card,
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
             leading: const Icon(CupertinoIcons.cart),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1115,7 +1105,6 @@ class _ShoppingHistoryCard extends ConsumerWidget {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -1199,16 +1188,15 @@ class _CookingHistoryCard extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: GlassContainer(
-        borderRadius: AppRadius.cardRadius,
+      child: SleraCard.elevated(
+        padding: EdgeInsets.zero,
+        borderRadius: AppRadius.card,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Material(
-              color: AppColors.transparent,
-              child: ListTile(
-                leading: const Icon(CupertinoIcons.flame),
-                title: Text('${t.cookingHistory}: $title'),
+            ListTile(
+              leading: const Icon(CupertinoIcons.flame),
+              title: Text('${t.cookingHistory}: $title'),
                 subtitle: Text(
                   item['cookedByName'] != null &&
                           item['cookedByName'].toString().isNotEmpty
@@ -1241,7 +1229,6 @@ class _CookingHistoryCard extends ConsumerWidget {
                   }
                 },
               ),
-            ),
             if (deductions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -1537,10 +1524,9 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               if (unscheduled.isEmpty)
-                GlassContainer(
+                SleraCard.filled(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  opacity: 0.25,
+                  borderRadius: AppRadius.md,
                   child: Row(
                     children: [
                       Icon(

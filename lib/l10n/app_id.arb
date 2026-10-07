@@ -2334,5 +2334,68 @@
       }
     }
   },
-  "homeExpiredBadge": "Kedaluwarsa"
+  "homeExpiredBadge": "Kedaluwarsa",
+  "foodIntelligenceActionLabel": "Intel Pangan",
+  "foodIntelligenceCommercialServings": "{count} porsi",
+  "@foodIntelligenceCommercialServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cateringSellingPriceLabel": "Harga Jual / Porsi",
+  "cateringTotalQuotationLabel": "Total Nilai Penawaran",
+  "cateringInternalFinancialSummary": "Ringkasan Keuangan Internal",
+  "cateringFoodCostPctLabel": "Biaya Bahan (HPP) %",
+  "cateringTotalCogsLabel": "Total HPP Bahan",
+  "cateringGrossProfitLabel": "Estimasi Laba Kotor",
+  "cateringShareQuotationSubject": "Penawaran Katering - {title}",
+  "@cateringShareQuotationSubject": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "tierActiveBadge": "Tier Aktif",
+  "foodIntelligenceOpenHub": "Buka Hub Inteligensi Pangan",
+  "marketRadarMyBasketTab": "Keranjang Saya",
+  "marketRadarCommodityTab": "Indeks Pasar",
+  "marketRadarCheapestOneStop": "Toko Termurah Satu Tempat",
+  "marketRadarSaveAmount": "Hemat {amount}",
+  "@marketRadarSaveAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSmartBrandTitle": "Optimasi Brand Pintar",
+  "marketRadarSmartBrandSubtitle": "Beralih ke merek alternatif berkualitas & merek toko",
+  "marketRadarSmartBrandSavings": "Hemat hingga {amount} dengan pilihan brand pintar",
+  "@marketRadarSmartBrandSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSplitTripTitle": "Strategi Rute Belanja Kombinasi",
+  "marketRadarSplitTripSubtitle": "Beli bahan kemasan di minimarket & bahan segar di pasar tradisional",
+  "marketRadarSplitTripSavings": "Hemat ekstra {amount} dengan membagi rute belanja",
+  "@marketRadarSplitTripSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarOriginalChoices": "Pilihan Asli",
+  "marketRadarSmartChoices": "Brand Pintar",
+  "marketRadarPlusBadge": "Slera Plus",
+  "marketRadarApplyAlternative": "Ganti",
+  "marketRadarApplied": "Diganti",
+  "marketRadarEmptyBasketPrompt": "Tambahkan barang ke daftar belanja untuk melihat perbandingan harga toko & brand.",
+  "marketRadarUpgradeForFullRoute": "Upgrade ke Slera Plus untuk membuka rute belanja lengkap & hemat maksimal."
 }
