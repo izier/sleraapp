@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/chat_message.dart';
@@ -68,8 +69,7 @@ class ShoppingListBubble extends ConsumerWidget {
                       const SizedBox(width: 4),
                       Text(
                         t.chatSharedShoppingList.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 10,
+                        style: AppTypography.caption2.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.success,
                         ),
@@ -79,9 +79,8 @@ class ShoppingListBubble extends ConsumerWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '${items.length} items',
-                  style: TextStyle(
-                    fontSize: 11,
+                  t.chatItemsCount(items.length),
+                  style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
@@ -93,16 +92,13 @@ class ShoppingListBubble extends ConsumerWidget {
             // Title & Estimated Cost
             Text(
               title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: AppTypography.headline,
             ),
             if (estimatedCost != null && estimatedCost > 0) ...[
               const SizedBox(height: 2),
               Text(
-                'Est. Total: $currency${estimatedCost.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 12,
+                t.chatEstTotal('$currency${estimatedCost.toStringAsFixed(2)}'),
+                style: AppTypography.caption1.copyWith(
                   fontWeight: FontWeight.w600,
                   color: AppColors.success,
                 ),
@@ -124,7 +120,7 @@ class ShoppingListBubble extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           item,
-                          style: const TextStyle(fontSize: 13),
+                          style: AppTypography.subheadline,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -136,9 +132,8 @@ class ShoppingListBubble extends ConsumerWidget {
             if (items.length > 5) ...[
               const SizedBox(height: 4),
               Text(
-                '+ ${items.length - 5} more items',
-                style: TextStyle(
-                  fontSize: 11,
+                t.chatMoreItemsCount(items.length - 5),
+                style: AppTypography.caption1.copyWith(
                   fontStyle: FontStyle.italic,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

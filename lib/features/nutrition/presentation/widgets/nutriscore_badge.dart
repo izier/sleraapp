@@ -58,7 +58,7 @@ class NutriScoreBadge extends StatelessWidget {
             ),
             child: Text(
               cleanGrade.toUpperCase(),
-              style: TextStyle(
+              style: AppTypography.caption2Emphasized.copyWith(
                 color: AppColors.textOnPrimary,
                 fontWeight: FontWeight.w900,
                 fontSize: isCompact ? 10 : 12,
@@ -69,7 +69,7 @@ class NutriScoreBadge extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             'NUTRI-SCORE',
-            style: TextStyle(
+            style: AppTypography.caption2.copyWith(
               color: color,
               fontWeight: FontWeight.bold,
               fontSize: isCompact ? 9 : 10,

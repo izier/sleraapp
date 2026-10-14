@@ -5,15 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
 import '../../../core/utils/logger.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../services/audio/sound_service.dart';
 import '../modals/app_bottom_sheet.dart';
 
-class VoiceItemCaptureSheet extends StatefulWidget {
+class VoiceItemCaptureSheet extends ConsumerStatefulWidget {
   const VoiceItemCaptureSheet({super.key, required this.languageCode});
 
   final String languageCode;
@@ -32,10 +35,10 @@ class VoiceItemCaptureSheet extends StatefulWidget {
   }
 
   @override
-  State<VoiceItemCaptureSheet> createState() => _VoiceItemCaptureSheetState();
+  ConsumerState<VoiceItemCaptureSheet> createState() => _VoiceItemCaptureSheetState();
 }
 
-class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
+class _VoiceItemCaptureSheetState extends ConsumerState<VoiceItemCaptureSheet> {
   final SpeechToText _speech = SpeechToText();
   final List<String> _recordedSegments = [];
   String _currentSessionTranscript = '';
@@ -189,6 +192,10 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
     }
 
     _isListeningIntentionally = true;
+    ref.read(soundServiceProvider).play(
+          SleraSound.voiceMicStart,
+          haptic: SleraHaptic.light,
+        );
     try {
       await _speech.listen(
         onResult: (result) {
@@ -232,6 +239,10 @@ class _VoiceItemCaptureSheetState extends State<VoiceItemCaptureSheet> {
 
   Future<void> _stopListening() async {
     _isListeningIntentionally = false;
+    ref.read(soundServiceProvider).play(
+          SleraSound.voiceMicStop,
+          haptic: SleraHaptic.light,
+        );
     await _speech.stop();
     _commitCurrentSession();
     if (mounted) {

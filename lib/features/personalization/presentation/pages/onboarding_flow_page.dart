@@ -89,6 +89,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             backgroundColor: AppColors.error,
           ),
         );
+        if (isFromSettings) {
+          context.pop();
+        } else {
+          context.go(RouteNames.home);
+        }
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -96,7 +101,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _skip() async {
-    final t = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
     try {
       await ref.read(personalizationControllerProvider).skip();
@@ -105,12 +109,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.personalizationSkipFailed(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        // Even if remote sync fails, skip navigates forward using local state
+        context.go(RouteNames.home);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -225,8 +225,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     children: [
                       _RegionStep(
                         region: _data.region,
-                        onChanged: (v) =>
+                        city: _data.city ?? '',
+                        onRegionChanged: (v) =>
                             setState(() => _data = _data.copyWith(region: v)),
+                        onCityChanged: (c) =>
+                            setState(() => _data = _data.copyWith(city: c)),
                       ),
                       _QuantityDisplayStep(
                         style: _data.quantityDisplayStyle,
@@ -424,9 +427,17 @@ class _StepContainer extends StatelessWidget {
 }
 
 class _RegionStep extends StatelessWidget {
-  const _RegionStep({required this.region, required this.onChanged});
+  const _RegionStep({
+    required this.region,
+    required this.city,
+    required this.onRegionChanged,
+    required this.onCityChanged,
+  });
+
   final String region;
-  final ValueChanged<String> onChanged;
+  final String city;
+  final ValueChanged<String> onRegionChanged;
+  final ValueChanged<String> onCityChanged;
 
   static const _regions = [
     ('Indonesia', '🇮🇩'),
@@ -441,23 +452,177 @@ class _RegionStep extends StatelessWidget {
     ('Other', '🌎'),
   ];
 
+  static const _indonesiaCities = [
+    'DKI Jakarta',
+    'Surabaya',
+    'Bandung',
+    'Bekasi',
+    'Yogyakarta',
+    'Semarang',
+    'Medan',
+    'Tangerang',
+    'Depok',
+    'Bogor',
+    'Denpasar',
+    'Makassar',
+    'Malang',
+    'Palembang',
+    'Batam',
+    'Balikpapan',
+    'Surakarta (Solo)',
+  ];
+
+  static const _usaCities = [
+    'New York',
+    'Los Angeles',
+    'Chicago',
+    'Houston',
+    'San Francisco',
+    'Seattle',
+    'Austin',
+    'Miami',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final popularCities = region == 'Indonesia'
+        ? _indonesiaCities
+        : (region == 'USA' ? _usaCities : const <String>[]);
+
     return _StepContainer(
       title: t.personalizationRegionTitle,
       subtitle: t.personalizationRegionSubtitle,
       useCenter: false,
       child: Column(
-        children: _regions.map((r) {
-          return PersonalizationOptionTile(
-            label: _regionLabel(t, r.$1),
-            emoji: r.$2,
-            isSelected: region == r.$1,
-            onTap: () => onChanged(r.$1),
-            type: SelectionType.radio,
-          );
-        }).toList(),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ..._regions.map((r) {
+            return PersonalizationOptionTile(
+              label: _regionLabel(t, r.$1),
+              emoji: r.$2,
+              isSelected: region == r.$1,
+              onTap: () => onRegionChanged(r.$1),
+              type: SelectionType.radio,
+            );
+          }),
+          if (region.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.location_solid,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          t.personalizationCityTitle,
+                          style: AppTypography.subheadlineEmphasized.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t.personalizationCitySubtitle,
+                    style: AppTypography.caption1.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (popularCities.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: popularCities.map((cityName) {
+                        final isSelected = city.toLowerCase() ==
+                                cityName.toLowerCase() ||
+                            (city.isNotEmpty &&
+                                cityName
+                                    .toLowerCase()
+                                    .contains(city.toLowerCase()));
+                        return FilterChip(
+                          label: Text(cityName),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            onCityChanged(selected ? cityName : '');
+                          },
+                          selectedColor: theme.colorScheme.primaryContainer,
+                          checkmarkColor: theme.colorScheme.primary,
+                          labelStyle: isSelected
+                              ? AppTypography.footnoteEmphasized.copyWith(
+                                  color: theme.colorScheme.onPrimaryContainer,
+                                )
+                              : AppTypography.footnote.copyWith(
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  CustomOptionInput(
+                    hintText: t.personalizationCityCustomHint,
+                    onAdd: (customCity) {
+                      if (customCity.trim().isNotEmpty) {
+                        onCityChanged(customCity.trim());
+                      }
+                    },
+                  ),
+                  if (city.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        Text(
+                          '${t.city}: ',
+                          style: AppTypography.caption2.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          city,
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => onCityChanged(''),
+                          child: Text(
+                            t.clearAction,
+                            style: AppTypography.caption2.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

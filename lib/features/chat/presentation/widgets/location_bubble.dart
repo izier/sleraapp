@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 
@@ -137,16 +138,13 @@ class LocationBubble extends StatelessWidget {
               children: [
                 Text(
                   message.locationName ?? 'Shared Location',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.headline,
                 ),
                 if (message.locationAddress != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     message.locationAddress!,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AppTypography.caption1.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),

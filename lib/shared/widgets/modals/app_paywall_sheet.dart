@@ -130,7 +130,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      'Monthly',
+                      t.monthlyBilling,
                       style: AppTypography.footnoteEmphasized.copyWith(
                         color: !_isAnnual
                             ? theme.colorScheme.onSurface
@@ -164,7 +164,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Annual',
+                          t.annualBilling,
                           style: AppTypography.footnoteEmphasized.copyWith(
                             color: _isAnnual
                                 ? theme.colorScheme.onPrimary
@@ -184,10 +184,9 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            'Save 33%',
-                            style: TextStyle(
+                            t.savePercent('33'),
+                            style: AppTypography.caption2Emphasized.copyWith(
                               fontSize: 9,
-                              fontWeight: FontWeight.bold,
                               color: _isAnnual ? AppColors.textPrimary : theme.colorScheme.primary,
                             ),
                           ),
@@ -443,6 +442,7 @@ class _PlanOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return GestureDetector(
       onTap: onTap,
@@ -473,10 +473,9 @@ class _PlanOptionCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'MOST POPULAR',
-                  style: TextStyle(
+                  t.mostPopularBadge,
+                  style: AppTypography.caption2Emphasized.copyWith(
                     fontSize: 8,
-                    fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onPrimary,
                   ),
                 ),

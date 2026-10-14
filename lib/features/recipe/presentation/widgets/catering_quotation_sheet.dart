@@ -69,11 +69,13 @@ class CateringQuotationSheet extends StatelessWidget {
   }
 
   String _formatCurrency(double amount) {
-    if (amount <= 0) return 'Rp 0';
     final resolved = currency.isEmpty ? personalization.currency : currency;
     final symbol = resolved == 'IDR'
         ? 'Rp'
         : (resolved == 'USD' ? '\$' : '$resolved ');
+    if (amount <= 0) {
+      return symbol == 'Rp' ? 'Rp 0' : '$symbol 0';
+    }
     return NumberFormat.currency(
       symbol: symbol,
       decimalDigits: amount % 1 == 0 ? 0 : 2,
@@ -81,7 +83,7 @@ class CateringQuotationSheet extends StatelessWidget {
     ).format(amount);
   }
 
-  String _buildFormattedQuotationText() {
+  String _buildFormattedQuotationText(AppLocalizations t) {
     final totalQuotation = sellingPricePerServing * servings;
     final foodCostPct = sellingPricePerServing > 0
         ? (cogsPerServing / sellingPricePerServing) * 100
@@ -93,27 +95,33 @@ class CateringQuotationSheet extends StatelessWidget {
         : 0.0;
 
     final buffer = StringBuffer();
-    buffer.writeln('📋 *RINGKASAN PENAWARAN KATERING*');
+    buffer.writeln(t.quotationSummaryTitle);
     buffer.writeln('----------------------------------------');
-    buffer.writeln('Menu: $recipeTitle');
-    buffer.writeln('Volume: $servings porsi');
+    buffer.writeln(t.quotationMenuLabel(recipeTitle));
+    buffer.writeln(t.quotationVolumeLabel(servings));
     buffer.writeln(
-      'Harga Jual: ${_formatCurrency(sellingPricePerServing)} / porsi',
+      t.quotationSellingPriceLabel(_formatCurrency(sellingPricePerServing)),
     );
-    buffer.writeln('Total Nilai Penawaran: ${_formatCurrency(totalQuotation)}');
+    buffer.writeln(t.quotationTotalValueLabel(_formatCurrency(totalQuotation)));
     buffer.writeln('----------------------------------------');
-    buffer.writeln('📊 *ANALISIS HPP & MARGIN (INTERNAL)*');
+    buffer.writeln(t.quotationFinancialAnalysisTitle);
     buffer.writeln(
-      'Estimasi HPP: ${_formatCurrency(cogsPerServing)} / porsi (${foodCostPct.toStringAsFixed(1)}%)',
+      t.quotationEstimatedCogsLabel(
+        _formatCurrency(cogsPerServing),
+        foodCostPct.toStringAsFixed(1),
+      ),
     );
-    buffer.writeln('Total HPP Bahan: ${_formatCurrency(grandTotalCogs)}');
+    buffer.writeln(t.quotationTotalCogsLabel(_formatCurrency(grandTotalCogs)));
     buffer.writeln(
-      'Proyeksi Gross Profit: ${_formatCurrency(batchGrossProfit)} (${grossMarginPct.toStringAsFixed(1)}% Margin)',
+      t.quotationProjectedProfitLabel(
+        _formatCurrency(batchGrossProfit),
+        grossMarginPct.toStringAsFixed(1),
+      ),
     );
 
     if (topCostDrivers.isNotEmpty) {
       buffer.writeln('----------------------------------------');
-      buffer.writeln('🥩 *KOMPONEN BIAYA TERBESAR (PARETO)*:');
+      buffer.writeln(t.quotationTopDriversTitle);
       for (var i = 0; i < topCostDrivers.length && i < 5; i++) {
         final b = topCostDrivers[i];
         final itemCost = (b.activePrice ?? 0.0) * scale;
@@ -126,7 +134,7 @@ class CateringQuotationSheet extends StatelessWidget {
       }
     }
     buffer.writeln('----------------------------------------');
-    buffer.writeln('Dibuat via Slera Food Intelligence ⚡');
+    buffer.writeln(t.quotationCreatedWithSlera);
     return buffer.toString();
   }
 
@@ -146,7 +154,7 @@ class CateringQuotationSheet extends StatelessWidget {
         ? (grossProfitPerServing / sellingPricePerServing) * 100
         : 0.0;
 
-    final quotationText = _buildFormattedQuotationText();
+    final quotationText = _buildFormattedQuotationText(t);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -284,7 +292,7 @@ class CateringQuotationSheet extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${foodCostPct.toStringAsFixed(1)}% (${_formatCurrency(cogsPerServing)}/porsi)',
+                      '${foodCostPct.toStringAsFixed(1)}% (${t.recipeCostPerServing(_formatCurrency(cogsPerServing))})',
                       style: AppTypography.caption1Emphasized,
                     ),
                   ],

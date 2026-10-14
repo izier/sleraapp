@@ -158,10 +158,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Rendang Sapi Katering'), findsOneWidget);
-      expect(find.text('50 Porsi'), findsOneWidget);
+      expect(find.text('50 porsi'), findsOneWidget);
       expect(find.text('Harga Jual / Porsi'), findsOneWidget);
       expect(find.text('Total Nilai Penawaran'), findsOneWidget);
-      expect(find.text('Ringkasan Finansial Internal'), findsOneWidget);
+      expect(find.text('Ringkasan Keuangan Internal'), findsOneWidget);
       expect(find.text('Salin Ringkasan'), findsOneWidget);
       expect(find.text('Bagikan Penawaran'), findsOneWidget);
     });

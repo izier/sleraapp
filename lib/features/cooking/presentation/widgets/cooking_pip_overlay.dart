@@ -10,6 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../providers/cooking_provider.dart';
 import 'package:slera/app/theme/tokens/app_colors.dart';
@@ -689,7 +690,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                     }
                   : null,
               icon: const Icon(CupertinoIcons.chevron_left, size: 12),
-              label: Text(t.prevStepAction, style: const TextStyle(fontSize: 11)),
+              label: Text(t.prevStepAction, style: AppTypography.caption2),
             ),
 
             // Open Full Mode
@@ -701,7 +702,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: () => _openCookingPage(recipe),
-              child: Text(t.fullViewAction, style: const TextStyle(fontSize: 11)),
+              child: Text(t.fullViewAction, style: AppTypography.caption2),
             ),
 
             // Next Step Button
@@ -728,9 +729,8 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                 size: 12,
               ),
               label: Text(
-                stepIndex < totalSteps - 1 ? 'Next' : 'Finish',
-                style: const TextStyle(
-                  fontSize: 11,
+                stepIndex < totalSteps - 1 ? t.nextStep : t.finish,
+                style: AppTypography.caption2.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),

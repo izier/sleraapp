@@ -5,6 +5,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../domain/entities/group_cook_session.dart';
 
@@ -23,6 +24,7 @@ class CoChefHeaderBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final coChefs = session.coChefs;
 
     if (coChefs.isEmpty) return const SizedBox.shrink();
@@ -71,7 +73,6 @@ class CoChefHeaderBanner extends StatelessWidget {
                             url: chef.avatarUrl,
                             radius: 12,
                           ),
-
                         ),
                       );
                     },
@@ -80,7 +81,7 @@ class CoChefHeaderBanner extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Group Cook (${coChefs.length} chefs active)',
+                    t.groupCookActive(coChefs.length),
                     style: AppTypography.footnote.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                       fontWeight: FontWeight.bold,
@@ -102,11 +103,10 @@ class CoChefHeaderBanner extends StatelessWidget {
                   color: theme.colorScheme.primary,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Assign Step',
-                  style: TextStyle(
+                child: Text(
+                  t.assignStep,
+                  style: AppTypography.caption2.copyWith(
                     color: AppColors.textOnPrimary,
-                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

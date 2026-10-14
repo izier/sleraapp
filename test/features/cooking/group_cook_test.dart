@@ -69,5 +69,44 @@ void main() {
       expect(restored.coChefs.length, equals(1));
       expect(restored.coChefs.first.displayName, equals('Host Chef'));
     });
+
+    test('GroupCookChef copyWith updates properties', () {
+      final now = DateTime.now();
+      final chef = GroupCookChef(
+        userId: 'u1',
+        displayName: 'Chef 1',
+        assignedStepIndex: 0,
+        joinedAt: now,
+      );
+
+      final updated = chef.copyWith(displayName: 'Head Chef', assignedStepIndex: 3);
+      expect(updated.displayName, equals('Head Chef'));
+      expect(updated.assignedStepIndex, equals(3));
+      expect(updated.userId, equals('u1'));
+    });
+
+    test('GroupCookSession copyWith filters out coChef on leave', () {
+      final now = DateTime.now();
+      final chefA = GroupCookChef(userId: 'u1', displayName: 'Chef 1', joinedAt: now);
+      final chefB = GroupCookChef(userId: 'u2', displayName: 'Chef 2', joinedAt: now);
+
+      final session = GroupCookSession(
+        id: 's1',
+        householdId: 'h1',
+        recipeId: 'r1',
+        recipeTitle: 'Pasta',
+        hostUserId: 'u1',
+        coChefs: [chefA, chefB],
+        currentStepIndex: 0,
+        updatedAt: now,
+      );
+
+      final updatedCoChefs = session.coChefs.where((c) => c.userId != 'u2').toList();
+      final updatedSession = session.copyWith(coChefs: updatedCoChefs);
+
+      expect(updatedSession.coChefs.length, equals(1));
+      expect(updatedSession.coChefs.first.userId, equals('u1'));
+    });
   });
 }
+

@@ -139,6 +139,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context);
     final isIndonesian = locale.languageCode.toLowerCase().startsWith('id');
 
@@ -175,8 +176,10 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                             const Icon(CupertinoIcons.bolt_fill, size: 14),
                             const SizedBox(width: 6),
                             Text(
-                              isIndonesian ? 'Solusi Instan' : 'Instant Fixes',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              t.instantFixes,
+                              style: AppTypography.footnote.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -189,8 +192,10 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                             const Icon(CupertinoIcons.sparkles, size: 14),
                             const SizedBox(width: 6),
                             Text(
-                              isIndonesian ? 'Tanya AI Chef' : 'Ask AI Chef',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              t.askAiChef,
+                              style: AppTypography.footnote.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -222,11 +227,10 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                   final cat = categories[index];
                   final isSelected = cat.problem == _selectedProblem;
                   return ChoiceChip(
-                    avatar: Text(cat.emoji, style: const TextStyle(fontSize: 14)),
+                    avatar: Text(cat.emoji, style: AppTypography.subheadline),
                     label: Text(
                       cat.label,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: AppTypography.caption1.copyWith(
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                         color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                       ),
@@ -289,7 +293,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
               child: Row(
                 children: [
                   Text(
-                    isIndonesian ? 'Kategori Hidangan:' : 'Dish Style:',
+                    t.dishStyle,
                     style: AppTypography.caption1.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -303,8 +307,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                         children: [
                           ChoiceChip(
                             label: Text(
-                              isIndonesian ? 'Semua' : 'All',
-                              style: const TextStyle(fontSize: 11),
+                              t.dishStyleAll,
+                              style: AppTypography.caption2,
                             ),
                             selected: _selectedDishContext == 0,
                             onSelected: (val) {
@@ -314,8 +318,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           const SizedBox(width: 4),
                           ChoiceChip(
                             label: Text(
-                              isIndonesian ? 'Kuah / Sup / Gulai' : 'Soups & Stews',
-                              style: const TextStyle(fontSize: 11),
+                              t.dishStyleSoups,
+                              style: AppTypography.caption2,
                             ),
                             selected: _selectedDishContext == 1,
                             onSelected: (val) {
@@ -325,8 +329,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                           const SizedBox(width: 4),
                           ChoiceChip(
                             label: Text(
-                              isIndonesian ? 'Tumis / Goreng / Kering' : 'Stir-fry & Dry',
-                              style: const TextStyle(fontSize: 11),
+                              t.dishStyleStirFry,
+                              style: AppTypography.caption2,
                             ),
                             selected: _selectedDishContext == 2,
                             onSelected: (val) {
@@ -400,9 +404,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      isIndonesian
-                                          ? 'Belum menemukan solusi yang pas?'
-                                          : 'Still need custom troubleshooting?',
+                                      t.tasteTroubleshootingPrompt,
                                       style: AppTypography.footnote.copyWith(
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -412,9 +414,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                isIndonesian
-                                    ? 'Prioritaskan template di atas. Jika kondisi masakan Anda kompleks, Anda dapat berkonsultasi dengan AI Chef.'
-                                    : 'Templates above cover 90% of emergencies. For multi-factor compound taste issues, escalate to AI Chef.',
+                                t.tasteTroubleshootingDesc,
                                 style: AppTypography.caption1.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -433,10 +433,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 },
                                 icon: const Icon(CupertinoIcons.wand_stars, size: 14),
                                 label: Text(
-                                  isIndonesian
-                                      ? 'Konsultasikan dengan AI Chef'
-                                      : 'Consult AI Chef',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                  t.consultAiChef,
+                                  style: AppTypography.caption1.copyWith(fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
@@ -486,8 +484,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 ),
                                 child: Text(
                                   solution.badgeText!,
-                                  style: TextStyle(
-                                    fontSize: 10,
+                                  style: AppTypography.caption2.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: theme.colorScheme.onPrimaryContainer,
                                   ),
@@ -517,11 +514,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  isIndonesian
-                                      ? 'Tersedia di Dapur: $matchedPantryItem'
-                                      : 'In Your Pantry: $matchedPantryItem',
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  t.inYourPantryItem(matchedPantryItem),
+                                  style: AppTypography.caption2.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.success,
                                   ),
@@ -624,7 +618,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
                                 Text(
-                                  isIndonesian ? 'Diagnosis AI Chef' : 'AI Chef Diagnosis',
+                                  t.aiChefDiagnosis,
                                   style: AppTypography.subheadlineEmphasized,
                                 ),
                               ],
@@ -639,7 +633,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                             ),
                             const Divider(height: 24),
                             Text(
-                              isIndonesian ? 'Langkah Tindakan:' : 'Action Steps:',
+                              t.actionSteps,
                               style: AppTypography.caption1.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: theme.colorScheme.primary,
@@ -654,7 +648,7 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                   children: [
                                     Text(
                                       '${i + 1}. ',
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                      style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
                                     ),
                                     Expanded(
                                       child: Text(
@@ -677,11 +671,8 @@ class _TasteRescueSheetState extends ConsumerState<TasteRescueSheet> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  isIndonesian
-                                      ? '✅ Memanfaatkan stok dapur: ${_aiResponse!.pantryRemedyUsed}'
-                                      : '✅ Utilizing your pantry stock: ${_aiResponse!.pantryRemedyUsed}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  t.utilizingPantryStock(_aiResponse!.pantryRemedyUsed!),
+                                  style: AppTypography.caption2.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.success,
                                   ),

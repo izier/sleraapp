@@ -152,6 +152,11 @@ class AppBottomSheet extends StatelessWidget {
           child: child,
         ),
       );
+    } else {
+      sheetChild = Flexible(
+        fit: FlexFit.loose,
+        child: child,
+      );
     }
 
     final hasHeader = (title != null && title!.isNotEmpty) ||

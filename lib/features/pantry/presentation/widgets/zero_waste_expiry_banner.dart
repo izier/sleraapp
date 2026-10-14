@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../providers/zero_waste_expiry_provider.dart';
 
 class ZeroWasteExpiryBanner extends ConsumerWidget {
@@ -19,6 +20,7 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context);
     final expiringItemsAsync = ref.watch(expiringPantryItemsProvider);
 
     return expiringItemsAsync.when(
@@ -65,14 +67,16 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Zero-Waste Alert: $count Expiring Items',
+                      t?.zeroWasteAlert(count) ??
+                          'Zero-Waste Alert: $count Expiring Items',
                       style: AppTypography.subheadlineEmphasized.copyWith(
                         color: AppColors.textOnDark,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Prevent waste & earn +$potentialPoints Slera Points!',
+                      t?.zeroWastePointsBonus(potentialPoints) ??
+                          'Prevent waste & earn +$potentialPoints Slera Points!',
                       style: AppTypography.footnote.copyWith(
                         color: AppColors.textOnDark.withValues(alpha: 0.9),
                       ),
@@ -93,11 +97,10 @@ class ZeroWasteExpiryBanner extends ConsumerWidget {
                     color: AppColors.surfaceLight,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Text(
-                    'Cook Now',
-                    style: TextStyle(
+                  child: Text(
+                    t?.cookNowAction ?? 'Cook Now',
+                    style: AppTypography.labelSmall.copyWith(
                       color: AppColors.textPrimary,
-                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

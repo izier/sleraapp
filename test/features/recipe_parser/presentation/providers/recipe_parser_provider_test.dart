@@ -232,6 +232,104 @@ void main() {
       expect(matchPercentage, closeTo(66.67, 0.1));
     });
   });
+
+  group('Schema.org JSON-LD and ingredient parsing', () {
+    test('parseStructuredIngredientLine parses Indonesian and fractional units correctly', () {
+      final ayam = parseStructuredIngredientLineForTesting('500 gr dada ayam');
+      expect(ayam['quantity'], 500.0);
+      expect(ayam['unit'], 'gr');
+      expect(ayam['name'], 'dada ayam');
+      expect(ayam['ingredientId'], 'dada_ayam');
+
+      final bawang = parseStructuredIngredientLineForTesting('4 siung bawang putih cincang');
+      expect(bawang['quantity'], 4.0);
+      expect(bawang['unit'], 'siung');
+      expect(bawang['name'], 'bawang putih cincang');
+
+      final minyak = parseStructuredIngredientLineForTesting('Secukupnya Minyak Goreng Rose Brand utk menggoreng');
+      expect(minyak['quantity'], 0.0);
+      expect(minyak['unit'], 'secukupnya');
+      expect(minyak['name'], 'Minyak Goreng Rose Brand utk menggoreng');
+
+      final garam = parseStructuredIngredientLineForTesting('1/2 sdt garam');
+      expect(garam['quantity'], 0.5);
+      expect(garam['unit'], 'sdt');
+      expect(garam['name'], 'garam');
+    });
+
+    test('hasSufficientStructuredRecipe validates recipe ingredients and instructions', () {
+      expect(
+        hasSufficientStructuredRecipeForTesting({
+          'recipeIngredient': ['1 egg'],
+          'recipeInstructions': ['Fry it'],
+        }),
+        isTrue,
+      );
+      expect(
+        hasSufficientStructuredRecipeForTesting({
+          'recipeIngredient': [],
+          'recipeInstructions': ['Fry it'],
+        }),
+        isFalse,
+      );
+    });
+
+    test('recipeMapFromSchemaOrgJsonLd parses full Cookpad Schema.org Recipe', () {
+      final cookpadJsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'Recipe',
+        'name': 'Ayam Goreng Bawang Putih',
+        'image': 'https://img-global.cpcdn.com/recipes/4097b7419322ed59/1200x630cq80/photo.jpg',
+        'url': 'https://cookpad.com/id/resep/26638648',
+        'description': 'Ayam goreng bawang putih populer Batam.',
+        'recipeYield': '4 orang',
+        'recipeInstructions': [
+          {
+            '@type': 'HowToStep',
+            'text': 'Campur ayam dengan bumbu marinasi dan diamkan selama 30 menit.',
+            'image': ['https://img-global.cpcdn.com/steps/1.jpg'],
+          },
+          {
+            '@type': 'HowToStep',
+            'text': 'Goreng hingga golden brown.',
+          },
+        ],
+        'recipeIngredient': [
+          '500 gr dada ayam',
+          '4 siung bawang putih cincang',
+          'Secukupnya Minyak Goreng',
+        ],
+        'author': {
+          '@type': 'Person',
+          'name': 'lina NH',
+        },
+        'recipeCuisine': 'Indonesia',
+      };
+
+      final map = recipeMapFromSchemaOrgJsonLdForTesting(
+        cookpadJsonLd,
+        detectedSourceUrl: 'https://cookpad.com/id/resep/26638648',
+      );
+
+      expect(map['needsMoreContent'], isFalse);
+      expect(map['title'], 'Ayam Goreng Bawang Putih');
+      expect(map['sourceAuthor'], 'lina NH');
+      expect(map['servings'], 4);
+      expect(map['originalLanguage'], 'id');
+      expect(map['mainImageUrl'], contains('photo.jpg'));
+
+      final ingredients = map['ingredients'] as List;
+      expect(ingredients, hasLength(3));
+      expect(ingredients[0]['unit'], 'gr');
+      expect(ingredients[0]['name'], 'dada ayam');
+      expect(ingredients[2]['unit'], 'secukupnya');
+
+      final steps = map['steps'] as List;
+      expect(steps, hasLength(2));
+      expect(steps[0]['timers'], [1800]); // 30 mins
+      expect(steps[0]['imageUrls'], ['https://img-global.cpcdn.com/steps/1.jpg']);
+    });
+  });
 }
 
 RecipeModel _recipeModel({

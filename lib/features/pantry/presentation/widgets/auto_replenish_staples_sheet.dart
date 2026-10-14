@@ -229,6 +229,7 @@ class _AutoReplenishStaplesSheetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final isIndonesian = locale.languageCode.toLowerCase().startsWith('id');
 
@@ -356,7 +357,10 @@ class _AutoReplenishStaplesSheetState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isIndonesian ? 'Batas Minimum (≤)' : 'Min Threshold (≤)',
+                                t?.minThresholdLabel ??
+                                    (isIndonesian
+                                        ? 'Batas Minimum (≤)'
+                                        : 'Min Threshold (≤)'),
                                 style: AppTypography.caption1,
                               ),
                               const SizedBox(height: 4),
@@ -372,7 +376,7 @@ class _AutoReplenishStaplesSheetState
                                     _minThreshold == _minThreshold.toInt()
                                         ? '${_minThreshold.toInt()}'
                                         : '$_minThreshold',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                    style: AppTypography.subheadline.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   IconButton(
                                     icon: const Icon(CupertinoIcons.plus_circle, size: 20),
@@ -388,7 +392,10 @@ class _AutoReplenishStaplesSheetState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isIndonesian ? 'Jumlah Restock (+)' : 'Restock Amount (+)',
+                                t?.restockAmountLabel ??
+                                    (isIndonesian
+                                        ? 'Jumlah Restock (+)'
+                                        : 'Restock Amount (+)'),
                                 style: AppTypography.caption1,
                               ),
                               const SizedBox(height: 4),
@@ -404,7 +411,7 @@ class _AutoReplenishStaplesSheetState
                                     _restockAmount == _restockAmount.toInt()
                                         ? '${_restockAmount.toInt()}'
                                         : '$_restockAmount',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                    style: AppTypography.subheadline.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   IconButton(
                                     icon: const Icon(CupertinoIcons.plus_circle, size: 20),
@@ -434,22 +441,25 @@ class _AutoReplenishStaplesSheetState
                         AutoReplenishTriggerType.threshold: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           child: Text(
-                            isIndonesian ? 'Saat Menipis' : 'When Low',
-                            style: const TextStyle(fontSize: 11),
+                            t?.triggerWhenLow ??
+                                (isIndonesian ? 'Saat Menipis' : 'When Low'),
+                            style: AppTypography.caption2,
                           ),
                         ),
                         AutoReplenishTriggerType.weeklySchedule: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           child: Text(
-                            isIndonesian ? 'Jadwal Mingguan' : 'Weekly',
-                            style: const TextStyle(fontSize: 11),
+                            t?.triggerWeekly ??
+                                (isIndonesian ? 'Jadwal Mingguan' : 'Weekly'),
+                            style: AppTypography.caption2,
                           ),
                         ),
                         AutoReplenishTriggerType.both: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           child: Text(
-                            isIndonesian ? 'Keduanya' : 'Both',
-                            style: const TextStyle(fontSize: 11),
+                            t?.triggerBoth ??
+                                (isIndonesian ? 'Keduanya' : 'Both'),
+                            style: AppTypography.caption2,
                           ),
                         ),
                       },

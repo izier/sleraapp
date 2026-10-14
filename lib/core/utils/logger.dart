@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../firestore/firestore_permission_logger.dart';
+
 class Logger {
   const Logger._();
 
@@ -17,6 +19,12 @@ class Logger {
     Map<String, Object?> data = const {},
   ]) {
     if (!enabled) return;
+    if (error != null) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: message,
+        error: error,
+      );
+    }
     final sanitizedError = kIsWeb && error != null ? error.toString() : error;
     debugPrint(_format('WARN', message, data: data));
     if (sanitizedError != null) {
@@ -34,6 +42,12 @@ class Logger {
     Map<String, Object?> data = const {},
   ]) {
     if (!enabled) return;
+    if (error != null) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: message,
+        error: error,
+      );
+    }
 
     // On Web, raw JS objects (LegacyJavaScriptObject) can crash Flutter's
     // diagnostic system. We stringify them immediately to keep them safe.

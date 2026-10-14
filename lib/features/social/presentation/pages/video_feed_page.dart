@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
@@ -32,6 +31,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../lists/domain/entities/slera_list_item.dart';
 import '../../../lists/presentation/widgets/save_to_list_sheet.dart';
 import '../providers/repost_provider.dart';
+import '../providers/social_actions_provider.dart';
+import '../widgets/report_sheet.dart';
 
 class VideoFeedPage extends ConsumerStatefulWidget {
   const VideoFeedPage({super.key, this.initialIndex = 0});
@@ -60,6 +61,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final reelsAsync = ref.watch(filteredVideoPostsProvider);
     final currentFilter = ref.watch(videoFeedFilterProvider);
 
@@ -81,35 +83,31 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                   groupValue: currentFilter,
                   backgroundColor: AppColors.dividerDark,
                   thumbColor: AppColors.primary,
-                  children: const {
+                  children: {
                     VideoFeedFilter.all: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       child: Text(
-                        'All',
-                        style: TextStyle(
+                        t.feedAll,
+                        style: AppTypography.caption1Emphasized.copyWith(
                           color: AppColors.textOnDark,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
                         ),
                       ),
                     ),
                     VideoFeedFilter.cookableNow: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             CupertinoIcons.flame_fill,
                             color: AppColors.warning,
                             size: 13,
                           ),
-                          SizedBox(width: 3),
+                          const SizedBox(width: 3),
                           Text(
-                            'Cookable',
-                            style: TextStyle(
+                            t.feedCookable,
+                            style: AppTypography.caption1Emphasized.copyWith(
                               color: AppColors.textOnDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -158,23 +156,20 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           currentFilter == VideoFeedFilter.cookableNow
-                              ? 'No Cookable Videos Found'
-                              : 'No videos available',
-                          style: const TextStyle(
+                              ? t.noCookableVideos
+                              : t.noVideosAvailable,
+                          style: AppTypography.headline.copyWith(
                             color: AppColors.textOnDark,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           currentFilter == VideoFeedFilter.cookableNow
-                              ? 'You don\'t have 100% of the required ingredients in your pantry for current videos.'
-                              : 'Check back later for new bites!',
+                              ? t.noCookableVideosDesc
+                              : t.checkBackLaterBites,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: AppTypography.caption1.copyWith(
                             color: AppColors.textSecondaryDark,
-                            fontSize: 13,
                           ),
                         ),
                         if (currentFilter == VideoFeedFilter.cookableNow) ...[
@@ -185,11 +180,10 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                             onPressed: () {
                               context.push(RouteNames.pantry);
                             },
-                            child: const Text(
-                              'Go to Pantry',
-                              style: TextStyle(
+                            child: Text(
+                              t.goToPantry,
+                              style: AppTypography.bodyEmphasized.copyWith(
                                 color: AppColors.textOnPrimary,
-                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
@@ -249,10 +243,10 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
         loading: () => const Center(
           child: AppleLoadingIndicator(size: 28, color: AppColors.textOnDark),
         ),
-        error: (err, _) => const Center(
+        error: (err, _) => Center(
           child: Text(
             'Failed to load video feed',
-            style: TextStyle(color: AppColors.error),
+            style: AppTypography.caption1.copyWith(color: AppColors.error),
           ),
         ),
       ),
@@ -291,62 +285,60 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
     _initializePlayer();
   }
 
-  void _toggleLike() {
+  Future<void> _toggleLike() async {
+    final currentlyLiked = ref.read(isBiteLikedProvider(widget.post.id)).value ?? _isLiked;
+    final nextLiked = !currentlyLiked;
     setState(() {
-      _isLiked = !_isLiked;
-      _likesCount += _isLiked ? 1 : -1;
+      _isLiked = nextLiked;
+      _likesCount += nextLiked ? 1 : -1;
     });
 
     try {
-      FirebaseFirestore.instance
-          .collection('video_posts')
-          .doc(widget.post.id)
-          .update({
-        'likesCount': FieldValue.increment(_isLiked ? 1 : -1),
-      });
-    } catch (_) {}
+      await ref.read(socialActionsProvider.notifier).toggleBiteLike(
+            widget.post.id,
+            currentlyLiked,
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLiked = currentlyLiked;
+          _likesCount += currentlyLiked ? 1 : -1;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.likeBiteFailed),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
   }
 
-  void _toggleSave() {
+  Future<void> _toggleSave() async {
+    final currentlySaved = ref.read(isBiteSavedProvider(widget.post.id)).value ?? _isSaved;
+    final nextSaved = !currentlySaved;
     setState(() {
-      _isSaved = !_isSaved;
+      _isSaved = nextSaved;
     });
 
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid != null) {
-      try {
-        final biteDoc = FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .collection('saved_bites')
-            .doc(widget.post.id);
-        if (_isSaved) {
-          biteDoc.set({
-            'biteId': widget.post.id,
-            'recipeId': widget.post.recipeId ?? '',
-            'savedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          biteDoc.delete();
-        }
-
-        if (widget.post.recipeId != null &&
-            widget.post.recipeId!.isNotEmpty) {
-          final doc = FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .collection('saved_recipes')
-              .doc(widget.post.recipeId!);
-          if (_isSaved) {
-            doc.set({
-              'recipeId': widget.post.recipeId,
-              'savedAt': FieldValue.serverTimestamp(),
-            });
-          } else {
-            doc.delete();
-          }
-        }
-      } catch (_) {}
+    try {
+      await ref.read(socialActionsProvider.notifier).toggleBiteSave(
+            widget.post.id,
+            currentlySaved,
+            recipeId: widget.post.recipeId,
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSaved = currentlySaved;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.saveBiteFailed),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
   }
 
@@ -419,6 +411,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final isLikedStream = ref.watch(isBiteLikedProvider(widget.post.id)).value;
+    final isSavedStream = ref.watch(isBiteSavedProvider(widget.post.id)).value;
+    final isLiked = isLikedStream ?? _isLiked;
+    final isSaved = isSavedStream ?? _isSaved;
+
     return GestureDetector(
       onTap: _togglePlay,
       behavior: HitTestBehavior.opaque,
@@ -477,8 +474,8 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   child: Column(
                     children: [
                       Icon(
-                        _isLiked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-                        color: _isLiked ? AppColors.primary : AppColors.textOnDark,
+                        isLiked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                        color: isLiked ? AppColors.primary : AppColors.textOnDark,
                         size: 28,
                       ),
                       const SizedBox(height: 4),
@@ -497,13 +494,13 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   child: Column(
                     children: [
                       Icon(
-                        _isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
-                        color: _isSaved ? AppColors.primary : AppColors.textOnDark,
+                        isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+                        color: isSaved ? AppColors.primary : AppColors.textOnDark,
                         size: 26,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _isSaved ? 'Saved' : 'Save',
+                        isSaved ? t.savedAction : t.saveAction,
                         style: AppTypography.caption1Emphasized.copyWith(
                           color: AppColors.textOnDark,
                         ),
@@ -565,16 +562,32 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                   },
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Icon(
-                  CupertinoIcons.chat_bubble_fill,
-                  color: AppColors.textOnDark,
-                  size: 26,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${widget.post.commentsCount}',
-                  style: AppTypography.caption1Emphasized.copyWith(
-                    color: AppColors.textOnDark,
+                GestureDetector(
+                  onTap: () {
+                    if (widget.post.recipeId != null &&
+                        widget.post.recipeId!.isNotEmpty) {
+                      context.push('/recipe/${widget.post.recipeId}');
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(t.biteCommentsAttachedRecipe)),
+                      );
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.chat_bubble_fill,
+                        color: AppColors.textOnDark,
+                        size: 26,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${widget.post.commentsCount}',
+                        style: AppTypography.caption1Emphasized.copyWith(
+                          color: AppColors.textOnDark,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -637,11 +650,30 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                             ListTile(
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(
+                                CupertinoIcons.flag_fill,
+                                color: AppColors.error,
+                              ),
+                              title: Text(
+                                t.reportBite,
+                                style: AppTypography.labelMedium,
+                              ),
+                              onTap: () {
+                                Navigator.pop(menuContext);
+                                ReportSheet.show(
+                                  context: context,
+                                  contentId: widget.post.id,
+                                  contentType: 'bite',
+                                );
+                              },
+                            ),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(
                                 CupertinoIcons.share,
                                 color: AppColors.success,
                               ),
-                              title: const Text(
-                                'Share via other apps...',
+                              title: Text(
+                                t.shareViaOtherApps,
                                 style: AppTypography.labelMedium,
                               ),
                               onTap: () {
@@ -696,12 +728,11 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                           color: AppColors.star,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text(
+                        child: Text(
                           'SPONSORED',
-                          style: TextStyle(
+                          style: AppTypography.caption2.copyWith(
                             color: AppColors.textPrimary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 8,
                           ),
                         ),
                       ),
@@ -903,12 +934,35 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
   bool _isUploading = false;
   String? _errorMessage;
 
-  final List<Map<String, String>> _categories = const [
-    {'value': 'cooking_hacks', 'label': 'Cooking Hacks'},
-    {'value': 'urban_garden', 'label': 'Urban Garden'},
-    {'value': 'hardware_review', 'label': 'Hardware Review'},
-    {'value': 'other', 'label': 'Other'},
+  static const List<String> _categoryKeys = [
+    'cooking_hacks',
+    'quick_meals',
+    'urban_garden',
+    'hardware_review',
+    'baking',
+    'street_food',
+    'other',
   ];
+
+  String _getCategoryLabel(AppLocalizations t, String value) {
+    switch (value) {
+      case 'cooking_hacks':
+        return t.categoryCookingHacks;
+      case 'quick_meals':
+        return t.categoryQuickMeals;
+      case 'urban_garden':
+        return t.categoryUrbanGarden;
+      case 'hardware_review':
+        return t.categoryHardwareReview;
+      case 'baking':
+        return t.categoryBakingPastry;
+      case 'street_food':
+        return t.categoryStreetFood;
+      case 'other':
+      default:
+        return t.categoryOther;
+    }
+  }
 
   @override
   void dispose() {
@@ -917,14 +971,15 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
   }
 
   Future<void> _handleUpload() async {
+    final t = AppLocalizations.of(context)!;
     final user = ref.read(authStateProvider).value;
     if (user == null) {
-      setState(() => _errorMessage = 'Not signed in');
+      setState(() => _errorMessage = t.notSignedIn);
       return;
     }
 
     if (_selectedRecipeId == null || _selectedRecipeId!.trim().isEmpty) {
-      setState(() => _errorMessage = 'Please attach a structured recipe to this Bite.');
+      setState(() => _errorMessage = t.attachRecipeRequired);
       return;
     }
 
@@ -946,7 +1001,7 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.biteSubmittedForReview)),
+          SnackBar(content: Text(t.biteSubmittedForReview)),
         );
       }
     } catch (e) {
@@ -985,7 +1040,7 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Upload Bite Video',
+                  t.uploadBiteVideo,
                   style: AppTypography.headline.copyWith(color: AppColors.textOnDark),
                 ),
                 IconButton(
@@ -998,7 +1053,7 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
             if (_errorMessage != null) ...[
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: AppColors.error),
+                style: AppTypography.caption1.copyWith(color: AppColors.error),
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
@@ -1012,10 +1067,10 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
             DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
               dropdownColor: AppColors.surfaceDark,
-              style: const TextStyle(color: AppColors.textOnDark),
+              style: AppTypography.body.copyWith(color: AppColors.textOnDark),
               decoration: InputDecoration(
                 labelText: t.categoryLabel,
-                labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
+                labelStyle: AppTypography.caption1.copyWith(color: AppColors.textSecondaryDark),
                 fillColor: AppColors.dividerDark.withValues(alpha: 0.5),
                 filled: true,
                 border: OutlineInputBorder(
@@ -1023,10 +1078,10 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
                   borderSide: BorderSide.none,
                 ),
               ),
-              items: _categories.map((cat) {
+              items: _categoryKeys.map((catKey) {
                 return DropdownMenuItem<String>(
-                  value: cat['value'],
-                  child: Text(cat['label']!),
+                  value: catKey,
+                  child: Text(_getCategoryLabel(t, catKey)),
                 );
               }).toList(),
               onChanged: (val) {
@@ -1042,10 +1097,10 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
                 return DropdownButtonFormField<String?>(
                   initialValue: _selectedRecipeId,
                   dropdownColor: AppColors.surfaceDark,
-                  style: const TextStyle(color: AppColors.textOnDark),
+                  style: AppTypography.body.copyWith(color: AppColors.textOnDark),
                   decoration: InputDecoration(
                     labelText: t.linkToRecipeOptional,
-                    labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
+                    labelStyle: AppTypography.caption1.copyWith(color: AppColors.textSecondaryDark),
                     fillColor: AppColors.dividerDark.withValues(alpha: 0.5),
                     filled: true,
                     border: OutlineInputBorder(
@@ -1073,9 +1128,9 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
               loading: () => const Center(
                 child: AppleLoadingIndicator(size: 20, color: AppColors.textOnDark),
               ),
-              error: (_, st) => const Text(
-                'Failed to load recipes',
-                style: TextStyle(color: AppColors.error),
+              error: (_, st) => Text(
+                t.failedToLoadRecipes,
+                style: AppTypography.caption1.copyWith(color: AppColors.error),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),

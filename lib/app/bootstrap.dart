@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../core/firestore/firestore_permission_logger.dart';
 import '../core/utils/logger.dart';
 import '../firebase_options.dart';
 import '../l10n/app_localizations.dart';
@@ -21,6 +22,26 @@ import 'theme/app_theme_extension.dart';
 import 'theme/tokens/app_colors.dart';
 import 'theme/tokens/app_spacing.dart';
 import 'theme/tokens/app_typography.dart';
+
+base class _FirestoreProviderPermissionObserver extends ProviderObserver {
+  const _FirestoreProviderPermissionObserver();
+
+  @override
+  void providerDidFail(
+    ProviderObserverContext context,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (FirestorePermissionLogger.isPermissionDenied(error)) {
+      final name = context.provider.name ?? context.provider.runtimeType.toString();
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: name,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+}
 
 Future<void> bootstrap() async {
   runZonedGuarded(
@@ -54,6 +75,11 @@ void _registerGlobalErrorHandlers() {
     // Keep original FlutterErrorDetails intact for Flutter Web inspector.
     FlutterError.dumpErrorToConsole(details);
 
+    FirestorePermissionLogger.logIfPermissionDenied(
+      feature: 'FlutterFramework',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
     _logError('Uncaught Flutter error', details.exception, details.stack);
   };
 
@@ -84,6 +110,11 @@ void _registerGlobalErrorHandlers() {
   };
 
   PlatformDispatcher.instance.onError = (error, stack) {
+    FirestorePermissionLogger.logIfPermissionDenied(
+      feature: 'AsyncPlatform',
+      error: error,
+      stackTrace: stack,
+    );
     _logError('Uncaught platform error', error, stack);
     return true;
   };
@@ -119,13 +150,20 @@ Future<ProviderContainer> _initializeServices() async {
     ),
   ]);
 
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    observers: const [_FirestoreProviderPermissionObserver()],
+  );
   await container.read(remoteConfigServiceProvider).initialize();
 
   return container;
 }
 
 void _logError(String message, Object error, StackTrace? stack) {
+  FirestorePermissionLogger.logIfPermissionDenied(
+    feature: message,
+    error: error,
+    stackTrace: stack,
+  );
   final sanitizedError = kIsWeb ? error.toString() : error;
   Logger.error(message, sanitizedError, stack);
 }

@@ -18,6 +18,7 @@ import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../services/audio/sound_service.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -394,12 +395,8 @@ class PreferencesSettingsPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               SettingsNavigationTile(
                 icon: CupertinoIcons.question_circle,
-                title: Localizations.localeOf(context).languageCode == 'id'
-                    ? 'Panduan Perintah Suara'
-                    : 'Voice Commands Guide',
-                subtitle: Localizations.localeOf(context).languageCode == 'id'
-                    ? 'Lihat daftar perintah suara untuk memasak'
-                    : 'View supported kitchen voice commands',
+                title: t.settingsVoiceCommandsTitle,
+                subtitle: t.settingsVoiceCommandsSubtitle,
                 onTap: () {
                   CookingVoiceCommandsHelpSheet.show(
                     context,
@@ -527,6 +524,57 @@ class PreferencesSettingsPage extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        SettingsSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Sound & Haptics',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Polite auditory feedback and tactile cues for shopping, pantry, cooking, and calling.',
+                style: AppTypography.footnote.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.speaker_2,
+                title: 'Sound Effects',
+                subtitle: 'Play audio cues for taps, items, alarms, and messages',
+                value: settings.soundEffectsEnabled,
+                onChanged: (val) {
+                  settingsNotifier.setSoundEffectsEnabled(val);
+                  if (val) {
+                    ref.read(soundServiceProvider).play(
+                          SleraSound.actionPop,
+                          haptic: SleraHaptic.selection,
+                        );
+                  }
+                },
+              ),
+              const Divider(height: 1, indent: 56),
+              _SettingsSwitchTile(
+                icon: CupertinoIcons.waveform,
+                title: 'Haptic Feedback',
+                subtitle: 'Vibrate lightly on selections, toggles, and completed actions',
+                value: settings.hapticsEnabled,
+                onChanged: (val) {
+                  settingsNotifier.setHapticsEnabled(val);
+                  if (val) {
+                    ref.read(soundServiceProvider).play(
+                          SleraSound.actionPop,
+                          haptic: SleraHaptic.medium,
+                        );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -578,12 +626,12 @@ class PrivacySafetySettingsPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Who can message you',
+                t.settingsWhoCanMessageTitle,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Choose who is allowed to send you direct chat messages',
+                t.settingsWhoCanMessageSubtitle,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -1122,11 +1170,13 @@ class SettingsDetailScaffold extends StatelessWidget {
   const SettingsDetailScaffold({
     required this.title,
     required this.children,
+    this.actions,
     super.key,
   });
 
   final String title;
   final List<Widget> children;
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1153,13 +1203,20 @@ class SettingsDetailScaffold extends StatelessWidget {
                 sidePadding,
                 AppSpacing.sm,
               ),
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  ...?actions,
+                ],
               ),
             ),
           )
@@ -1173,6 +1230,7 @@ class SettingsDetailScaffold extends StatelessWidget {
               onPressed: () => context.pop(),
             ),
             title: Text(title),
+            actions: actions,
           ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
@@ -1287,15 +1345,24 @@ class SettingsSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appTheme = Theme.of(context).extension<AppThemeExtension>()!;
+    final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
 
-    return Material(
-      color: appTheme.cardColor,
-      borderRadius: AppRadius.cardRadius,
+    return Container(
+      decoration: BoxDecoration(
+        color: appTheme.cardColor,
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: padding ?? const EdgeInsets.all(AppSpacing.cardPadding),
-        child: child,
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(
+          padding: padding ?? const EdgeInsets.all(AppSpacing.cardPadding),
+          child: child,
+        ),
       ),
     );
   }
@@ -1326,12 +1393,34 @@ class SettingsNavigationTile extends StatelessWidget {
     return ListTile(
       enabled: enabled,
       selected: selected,
-      leading: Icon(icon),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      leading: Icon(
+        icon,
+        color: enabled ? theme.colorScheme.primary : theme.disabledColor,
+      ),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.subheadline.copyWith(
+          color: enabled ? theme.colorScheme.onSurface : theme.disabledColor,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
+          : Text(
+              subtitle!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption1.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+      trailing: Icon(
+        CupertinoIcons.chevron_forward,
+        size: 16,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+      ),
       selectedTileColor: theme.colorScheme.primaryContainer.withValues(
         alpha: 0.18,
       ),
@@ -1354,10 +1443,27 @@ class SettingsInfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ListTile(
-      leading: Icon(icon),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      leading: Icon(icon, color: theme.colorScheme.primary),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.subheadline.copyWith(
+          color: theme.colorScheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption1.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }
@@ -1381,11 +1487,31 @@ class _SettingsSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ListTile(
       enabled: enabled,
-      leading: Icon(icon),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      leading: Icon(
+        icon,
+        color: enabled ? theme.colorScheme.primary : theme.disabledColor,
+      ),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.subheadline.copyWith(
+          color: enabled ? theme.colorScheme.onSurface : theme.disabledColor,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption1.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
       trailing: CupertinoSwitch(
         value: value,
         onChanged: enabled ? onChanged : null,

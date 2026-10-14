@@ -3,22 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'package:slera/app/theme/app_theme_extension.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
-import 'package:slera/app/theme/tokens/app_radius.dart';
-import 'package:slera/app/theme/tokens/app_spacing.dart';
-import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
-import 'package:slera/features/shopping/domain/entities/market_basket_trend.dart';
-import 'package:slera/features/shopping/presentation/providers/market_trends_provider.dart';
-import 'package:slera/l10n/app_localizations.dart';
-import 'package:slera/shared/widgets/loading/apple_loading_indicator.dart';
-import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
-import 'package:slera/shared/widgets/buttons/slera_button.dart';
-import 'package:slera/shared/widgets/layout/slera_card.dart';
-import 'food_intelligence_hub_sheet.dart';
+import '../../../../../app/theme/app_theme_extension.dart';
+import '../../../../../app/theme/tokens/app_colors.dart';
+import '../../../../../app/theme/tokens/app_radius.dart';
+import '../../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/layout/app_empty_state.dart';
+import '../../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../personalization/presentation/providers/personalization_provider.dart';
+import '../../../domain/entities/market_basket_trend.dart';
+import '../../../domain/entities/regional_price_index.dart';
+import '../../providers/market_trends_provider.dart';
+import '../../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../../search/domain/entities/search_history_entry.dart';
+import '../../../../search/presentation/providers/search_history_provider.dart';
+import '../../../../search/presentation/widgets/search_suggestions_view.dart';
+import '../../../../../services/audio/sound_service.dart';
 
-class SleraMarketRadarSheet extends ConsumerWidget {
+class SleraMarketRadarSheet extends ConsumerStatefulWidget {
   const SleraMarketRadarSheet({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -32,160 +36,399 @@ class SleraMarketRadarSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SleraMarketRadarSheet> createState() =>
+      _SleraMarketRadarSheetState();
+}
+
+class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
+  int _selectedTabIndex = 0; // 0 = Indeks Komoditas, 1 = 9 Bahan Pokok
+  final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
+  var _isSearchFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocusNode.addListener(_onSearchFocusChange);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(soundServiceProvider).play(
+            SleraSound.marketRadarDeal,
+            haptic: SleraHaptic.light,
+          );
+    });
+  }
+
+  void _onSearchFocusChange() {
+    if (mounted) {
+      setState(() => _isSearchFocused = _searchFocusNode.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchFocusNode.removeListener(_onSearchFocusChange);
+    _searchFocusNode.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    final personalization = ref.watch(personalizationProvider).asData?.value ??
+    final personalization =
+        ref.watch(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
 
     final basketAsync = ref.watch(regionalMarketBasketProvider('sembako'));
+    final currency = personalization.currency.isNotEmpty
+        ? personalization.currency
+        : 'IDR';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Mode Segmented Control: Indeks Komoditas vs 9 Bahan Pokok
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: CupertinoSlidingSegmentedControl<int>(
+            groupValue: _selectedTabIndex,
+            children: {
+              0: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(CupertinoIcons.chart_bar_alt_fill, size: 14),
+                    const SizedBox(width: 6),
+                    Text(
+                      t.marketRadarCommodityTab,
+                      style: AppTypography.caption1Emphasized,
+                    ),
+                  ],
+                ),
+              ),
+              1: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(CupertinoIcons.cart_fill, size: 14),
+                    const SizedBox(width: 6),
+                    Text(
+                      t.marketRadarSembakoTab,
+                      style: AppTypography.caption1Emphasized,
+                    ),
+                  ],
+                ),
+              ),
+            },
+            onValueChanged: (val) {
+              if (val != null) setState(() => _selectedTabIndex = val);
+            },
+          ),
+        ),
+
+        if (_selectedTabIndex == 0)
+          _buildCommodityDirectoryTab(theme, currency, personalization)
+        else
+          _buildSembakoBasketTab(theme, currency, personalization, basketAsync),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------
+  // TAB 0: All Commodities Index Directory (Stock/Crypto Ticker)
+  // -------------------------------------------------------------
+  Widget _buildCommodityDirectoryTab(
+    ThemeData theme,
+    String currency,
+    UserPersonalization personalization,
+  ) {
+    final allIndicesAsync = ref.watch(allRegionalPriceIndicesProvider);
+    final topMovers = ref.watch(topMoversPriceIndexProvider);
+    final filter = ref.watch(foodIndexFilterProvider);
+    final filteredItems = ref.watch(filteredFoodIndexProvider);
+    final t = AppLocalizations.of(context)!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Top Movers Bar (Top spikes & drops)
+        if (topMovers.isNotEmpty) ...[
+          Row(
+            children: [
+              Icon(
+                CupertinoIcons.flame_fill,
+                size: 13,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                t.marketRadarTopMovers,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: topMovers.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+              itemBuilder: (context, idx) {
+                final mover = topMovers[idx];
+                final isRising = mover.priceTrend == 'rising';
+                final moverColor =
+                    isRising ? AppColors.error : AppColors.success;
+                final deltaSign = isRising ? '+' : '';
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: moverColor.withValues(alpha: 0.1),
+                    borderRadius: AppRadius.pillRadius,
+                    border: Border.all(
+                      color: moverColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        mover.ingredient,
+                        style: AppTypography.caption2Emphasized.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$deltaSign${mover.priceTrendDeltaPercent}%',
+                        style: AppTypography.caption2Emphasized.copyWith(
+                          color: moverColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
+        // Search Bar
+        AppSearchBar(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          hintText: t.marketRadarSearchHint,
+          onChanged: (text) {
+            ref.read(foodIndexFilterProvider.notifier).setSearch(text);
+          },
+          onSubmitted: (text) {
+            final trimmed = text.trim();
+            if (trimmed.isNotEmpty) {
+              ref
+                  .read(searchHistoryProvider(SearchScope.marketRadar).notifier)
+                  .addQuery(trimmed);
+            }
+            _searchFocusNode.unfocus();
+            setState(() => _isSearchFocused = false);
+          },
+          onClear: () {
+            ref.read(foodIndexFilterProvider.notifier).setSearch('');
+          },
+        ),
+        if (_isSearchFocused) ...[
+          const SizedBox(height: AppSpacing.sm),
+          SearchSuggestionsView(
+            scope: SearchScope.marketRadar,
+            query: _searchController.text,
+            padding: EdgeInsets.zero,
+            onSelect: (selected) {
+              _searchController.text = selected;
+              _searchFocusNode.unfocus();
+              ref
+                  .read(searchHistoryProvider(SearchScope.marketRadar).notifier)
+                  .addQuery(selected);
+              ref.read(foodIndexFilterProvider.notifier).setSearch(selected);
+              setState(() => _isSearchFocused = false);
+            },
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+
+        // Category Chips
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              _buildCategoryChip(t.marketRadarCatAll, 'all', filter.selectedCategory),
+              const SizedBox(width: AppSpacing.xs),
+              _buildCategoryChip(
+                t.marketRadarCatStrategic,
+                'strategic',
+                filter.selectedCategory,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _buildCategoryChip(
+                t.marketRadarCatProtein,
+                'protein',
+                filter.selectedCategory,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _buildCategoryChip(
+                t.marketRadarCatProduce,
+                'produce',
+                filter.selectedCategory,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _buildCategoryChip(
+                t.marketRadarCatPantry,
+                'pantry',
+                filter.selectedCategory,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Commodity Items List
+        allIndicesAsync.when(
+          data: (_) {
+            if (filteredItems.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: AppEmptyState(
+                  icon: CupertinoIcons.chart_bar_alt_fill,
+                  title: t.marketRadarEmptyCommodityTitle,
+                  message: t.marketRadarEmptyCommodityMsg,
+                ),
+              );
+            }
+
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredItems.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) {
+                final item = filteredItems[index];
+                return _RegionalPriceIndexCard(
+                  item: item,
+                  currency: currency,
+                  personalization: personalization,
+                );
+              },
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.huge),
+            child: Center(child: AppleSmallLoadingIndicator()),
+          ),
+          error: (err, _) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Text(
+              t.marketRadarLoadFailed(err.toString()),
+              style: AppTypography.footnote.copyWith(
+                color: theme.colorScheme.error,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryChip(String label, String key, String currentCategory) {
+    final isSelected = key == currentCategory;
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
+      labelStyle: AppTypography.caption1Emphasized.copyWith(
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+      ),
+      onSelected: (val) {
+        if (val) {
+          ref.read(foodIndexFilterProvider.notifier).setCategory(key);
+        }
+      },
+    );
+  }
+
+  // -------------------------------------------------------------
+  // TAB 1: 9 Bahan Pokok & Store Spread
+  // -------------------------------------------------------------
+  Widget _buildSembakoBasketTab(
+    ThemeData theme,
+    String currency,
+    UserPersonalization personalization,
+    AsyncValue<MarketBasketTrend> basketAsync,
+  ) {
+    final t = AppLocalizations.of(context)!;
 
     return basketAsync.when(
       data: (trend) {
+        if (trend.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: AppEmptyState(
+              icon: CupertinoIcons.cart_badge_plus,
+              title: t.marketRadarEmptySembakoTitle,
+              message: t.marketRadarEmptySembakoMsg,
+            ),
+          );
+        }
+
         final tradMarket = trend.storeComparison['traditional_market'];
         final supermarket = trend.storeComparison['supermarket'];
         final savingsPct = tradMarket?.savingsVsSupermarketPercent ?? 0.0;
 
         final regionLabel = trend.city?.isNotEmpty == true
             ? '${trend.city}, ${trend.region}'
-            : (trend.region.isNotEmpty ? trend.region : 'Nasional');
+            : (trend.region.isNotEmpty ? trend.region : t.marketRadarNational);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              // Region and subtitle header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.marketRadarSubtitle,
-                          style: AppTypography.caption1.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Icon(
-                              CupertinoIcons.location_solid,
-                              size: 13,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              regionLabel,
-                              style: AppTypography.caption1Emphasized.copyWith(
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.12),
-                      borderRadius: AppRadius.pillRadius,
-                      border: Border.all(
-                        color: AppColors.success.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: AppColors.success,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Radar Live',
-                          style: AppTypography.caption2.copyWith(
-                            color: AppColors.success,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Traditional vs Supermarket Price Spread Banner
-              if (tradMarket != null && supermarket != null)
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        theme.colorScheme.primary.withValues(alpha: 0.08),
-                        AppColors.success.withValues(alpha: 0.08),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                    ),
-                  ),
+            // Region Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            CupertinoIcons.tag_fill,
-                            size: 16,
-                            color: AppColors.success,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Expanded(
-                            child: Text(
-                              t.marketRadarTradVsSupermarket(
-                                savingsPct.toStringAsFixed(1),
-                              ),
-                              style: AppTypography.caption1Emphasized.copyWith(
-                                color: theme.colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        t.marketRadarSubtitle,
+                        style: AppTypography.caption1.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
-                          Expanded(
-                            child: _StoreBasketCard(
-                              storeType: 'Pasar Tradisional',
-                              amount: tradMarket.basketCost,
-                              currency: trend.currency,
-                              personalization: personalization,
-                              isCheaper: true,
-                            ),
+                          Icon(
+                            CupertinoIcons.location_solid,
+                            size: 13,
+                            color: theme.colorScheme.primary,
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: _StoreBasketCard(
-                              storeType: 'Supermarket',
-                              amount: supermarket.basketCost,
-                              currency: trend.currency,
-                              personalization: personalization,
-                              isCheaper: false,
+                          const SizedBox(width: 4),
+                          Text(
+                            regionLabel,
+                            style: AppTypography.caption1Emphasized.copyWith(
+                              color: theme.colorScheme.primary,
                             ),
                           ),
                         ],
@@ -193,66 +436,161 @@ class SleraMarketRadarSheet extends ConsumerWidget {
                     ],
                   ),
                 ),
-              const SizedBox(height: AppSpacing.lg),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: trend.isFromCache
+                        ? theme.colorScheme.surfaceContainerHighest
+                        : AppColors.success.withValues(alpha: 0.12),
+                    borderRadius: AppRadius.pillRadius,
+                    border: Border.all(
+                      color: trend.isFromCache
+                          ? theme.colorScheme.outlineVariant
+                          : AppColors.success.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: trend.isFromCache
+                              ? theme.colorScheme.onSurfaceVariant
+                              : AppColors.success,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        trend.isFromCache
+                            ? t.marketRadarOfflineBadge
+                            : t.marketRadarLiveBadge,
+                        style: AppTypography.caption2Emphasized.copyWith(
+                          color: trend.isFromCache
+                              ? theme.colorScheme.onSurfaceVariant
+                              : AppColors.success,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
 
-              // Commodities section header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '9 Bahan Pokok (Sembako)',
-                    style: AppTypography.subheadline.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+            // Traditional vs Supermarket Price Spread Banner
+            if (tradMarket != null && supermarket != null)
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      theme.colorScheme.primary.withValues(alpha: 0.08),
+                      AppColors.success.withValues(alpha: 0.08),
+                    ],
                   ),
-                  Text(
-                    t.marketRadarCoverage(
-                      trend.coveredItemCount,
-                      trend.itemCount,
-                    ),
-                    style: AppTypography.caption2.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.2),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Data agregat anonim ${trend.totalSamples} kontribusi harga pasar aktual.',
-                style: AppTypography.caption2.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          CupertinoIcons.tag_fill,
+                          size: 16,
+                          color: AppColors.success,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            t.marketRadarTradVsSupermarket(
+                              savingsPct.toStringAsFixed(1),
+                            ),
+                            style: AppTypography.caption1Emphasized.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _StoreBasketCard(
+                            storeType: t.marketRadarTradMarket,
+                            amount: tradMarket.basketCost,
+                            currency: trend.currency,
+                            personalization: personalization,
+                            isCheaper: true,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _StoreBasketCard(
+                            storeType: t.marketRadarSupermarket,
+                            amount: supermarket.basketCost,
+                            currency: trend.currency,
+                            personalization: personalization,
+                            isCheaper: false,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
 
-              // Commodities list
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: trend.commodities.length,
-                separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (context, index) {
-                  final item = trend.commodities[index];
-                  return _CommodityCard(
-                    item: item,
-                    currency: trend.currency,
-                    personalization: personalization,
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              SleraButton.tonal(
-                onPressed: () {
-                  Navigator.pop(context);
-                  FoodIntelligenceHubSheet.show(context);
-                },
-                icon: const Icon(CupertinoIcons.sparkles),
-                label: t.foodIntelligenceOpenHub,
-                width: double.infinity,
-              ),
-            ],
-          );
-        },
+            // Sembako Commodities section
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  t.marketRadarSembakoSectionTitle,
+                  style: AppTypography.subheadlineEmphasized,
+                ),
+                Text(
+                  t.marketRadarCoverage(
+                    trend.coveredItemCount,
+                    trend.itemCount,
+                  ),
+                  style: AppTypography.caption2.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: trend.commodities.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) {
+                final item = trend.commodities[index];
+                return _CommodityCard(
+                  item: item,
+                  currency: trend.currency,
+                  personalization: personalization,
+                );
+              },
+            ),
+          ],
+        );
+      },
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: AppSpacing.huge),
         child: Center(child: AppleSmallLoadingIndicator()),
@@ -269,6 +607,155 @@ class SleraMarketRadarSheet extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+// -------------------------------------------------------------
+// Helper Card Widgets
+// -------------------------------------------------------------
+class _RegionalPriceIndexCard extends StatelessWidget {
+  const _RegionalPriceIndexCard({
+    required this.item,
+    required this.currency,
+    required this.personalization,
+  });
+
+  final RegionalPriceIndex item;
+  final String currency;
+  final UserPersonalization personalization;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
+    final t = AppLocalizations.of(context)!;
+    final isRising = item.priceTrend == 'rising';
+    final isFalling = item.priceTrend == 'falling';
+
+    final trendColor = isRising
+        ? AppColors.error
+        : (isFalling ? AppColors.success : theme.colorScheme.onSurfaceVariant);
+
+    final trendIcon = isRising
+        ? CupertinoIcons.arrow_up_right
+        : (isFalling
+            ? CupertinoIcons.arrow_down_right
+            : CupertinoIcons.minus);
+
+    final trendLabel = isRising
+        ? '+${item.priceTrendDeltaPercent}%'
+        : (isFalling ? '${item.priceTrendDeltaPercent}%' : t.marketRadarStableBadge);
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: appTheme.cardColor,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      item.ingredient,
+                      style: AppTypography.subheadlineEmphasized,
+                    ),
+                    if (item.isStrategic) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.xs),
+                        ),
+                        child: Text(
+                          t.marketRadarStrategicBadge,
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontSize: 9,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  t.marketRadarRangeLabel(
+                    _formatCurrency(item.minPrice, currency, personalization),
+                    _formatCurrency(item.maxPrice, currency, personalization),
+                    item.unit,
+                  ),
+                  style: AppTypography.caption2.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _formatCurrency(item.averagePrice, currency, personalization),
+                style: AppTypography.subheadline.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: trendColor.withValues(alpha: 0.12),
+                  borderRadius: AppRadius.pillRadius,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(trendIcon, size: 10, color: trendColor),
+                    const SizedBox(width: 3),
+                    Text(
+                      trendLabel,
+                      style: AppTypography.caption2Emphasized.copyWith(
+                        color: trendColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatCurrency(
+    double amount,
+    String currency,
+    UserPersonalization p,
+  ) {
+    if (amount <= 0) return 'Rp 0';
+    final resolved = currency.isEmpty ? p.currency : currency;
+    final symbol = resolved == 'IDR'
+        ? 'Rp'
+        : (resolved == 'USD' ? '\$' : '$resolved ');
+    return NumberFormat.currency(
+      symbol: symbol,
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
+      locale: resolved == 'IDR' ? 'id_ID' : 'en_US',
+    ).format(amount);
   }
 }
 
@@ -299,25 +786,47 @@ class _StoreBasketCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
           color: isCheaper
-              ? AppColors.success.withValues(alpha: 0.4)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ? AppColors.success.withValues(alpha: 0.5)
+              : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            storeType,
-            style: AppTypography.caption2.copyWith(
-              color: isCheaper ? AppColors.success : theme.colorScheme.onSurfaceVariant,
-              fontWeight: isCheaper ? FontWeight.bold : FontWeight.normal,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                storeType,
+                style: AppTypography.caption2.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (isCheaper)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                  ),
+                  child: Text(
+                    AppLocalizations.of(context)!.marketRadarCheapestBadge,
+                    style: AppTypography.caption2Emphasized.copyWith(
+                      fontSize: 9,
+                      color: AppColors.success,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             _formatCurrency(amount, currency, personalization),
-            style: AppTypography.caption1Emphasized.copyWith(
-              color: theme.colorScheme.onSurface,
+            style: AppTypography.subheadlineEmphasized.copyWith(
+              color: isCheaper ? AppColors.success : theme.colorScheme.onSurface,
             ),
           ),
         ],
@@ -357,29 +866,34 @@ class _CommodityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appTheme = theme.extension<AppThemeExtension>()!;
     final t = AppLocalizations.of(context)!;
+    final isRising = item.trend == 'rising';
+    final isFalling = item.trend == 'falling';
 
-    final Color trendColor;
-    final IconData trendIcon;
-    final String trendLabel;
+    final trendColor = isRising
+        ? AppColors.error
+        : (isFalling ? AppColors.success : theme.colorScheme.onSurfaceVariant);
 
-    if (item.trend == 'rising') {
-      trendColor = AppColors.error;
-      trendIcon = CupertinoIcons.arrow_up_right;
-      trendLabel = '+${item.trendDeltaPercent.toStringAsFixed(1)}%';
-    } else if (item.trend == 'falling') {
-      trendColor = AppColors.success;
-      trendIcon = CupertinoIcons.arrow_down_right;
-      trendLabel = '${item.trendDeltaPercent.toStringAsFixed(1)}%';
-    } else {
-      trendColor = theme.colorScheme.outline;
-      trendIcon = CupertinoIcons.equal;
-      trendLabel = t.trendStable;
-    }
+    final trendIcon = isRising
+        ? CupertinoIcons.arrow_up_right
+        : (isFalling
+            ? CupertinoIcons.arrow_down_right
+            : CupertinoIcons.minus);
 
-    return SleraCard(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      borderRadius: AppRadius.md,
+    final trendLabel = isRising
+        ? '+${item.trendDeltaPercent}%'
+        : (isFalling ? '${item.trendDeltaPercent}%' : t.marketRadarStableBadge);
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: appTheme.cardColor,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -388,14 +902,9 @@ class _CommodityCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        item.name,
-                        style: AppTypography.subheadline.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    Text(
+                      item.name,
+                      style: AppTypography.subheadlineEmphasized,
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
@@ -408,7 +917,10 @@ class _CommodityCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Rentang: ${_formatCurrency(item.minPrice, currency, personalization)} - ${_formatCurrency(item.maxPrice, currency, personalization)}',
+                  t.marketRadarRangeNoUnitLabel(
+                    _formatCurrency(item.minPrice, currency, personalization),
+                    _formatCurrency(item.maxPrice, currency, personalization),
+                  ),
                   style: AppTypography.caption2.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -428,10 +940,7 @@ class _CommodityCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: trendColor.withValues(alpha: 0.12),
                   borderRadius: AppRadius.pillRadius,

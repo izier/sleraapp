@@ -1,0 +1,126 @@
+const {describe, it} = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  findRecipeJsonLd,
+  parseStructuredIngredientLine,
+  extractTimersFromText,
+  parseSchemaOrgRecipe,
+} = require("../src/video");
+
+describe("Schema.org Recipe Parser Unit Tests", () => {
+  it("findRecipeJsonLd detects root Recipe @type", () => {
+    const list = [
+      {"@context": "https://schema.org", "@type": "WebSite"},
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Soto Ayam",
+      },
+    ];
+    const found = findRecipeJsonLd(list);
+    assert.ok(found);
+    assert.equal(found.name, "Soto Ayam");
+  });
+
+  it("findRecipeJsonLd detects nested @graph Recipe", () => {
+    const list = [
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {"@type": "Organization", "name": "Cooking Org"},
+          {"@type": "Recipe", "name": "Rendang Sapi"},
+        ],
+      },
+    ];
+    const found = findRecipeJsonLd(list);
+    assert.ok(found);
+    assert.equal(found.name, "Rendang Sapi");
+  });
+
+  it("parseStructuredIngredientLine handles gram, gr, and g correctly", () => {
+    const parsedGr = parseStructuredIngredientLine("500 gr dada ayam");
+    assert.ok(parsedGr);
+    assert.equal(parsedGr.quantity, 500);
+    assert.equal(parsedGr.unit, "gr");
+    assert.equal(parsedGr.name, "dada ayam");
+    assert.equal(parsedGr.ingredientId, "dada_ayam");
+
+    const parsedG = parseStructuredIngredientLine("250 g tepung terigu");
+    assert.ok(parsedG);
+    assert.equal(parsedG.quantity, 250);
+    assert.equal(parsedG.unit, "g");
+    assert.equal(parsedG.name, "tepung terigu");
+
+    const parsedGram = parseStructuredIngredientLine("100 gram gula");
+    assert.ok(parsedGram);
+    assert.equal(parsedGram.quantity, 100);
+    assert.equal(parsedGram.unit, "gram");
+    assert.equal(parsedGram.name, "gula");
+  });
+
+  it("parseStructuredIngredientLine handles secukupnya and fractions", () => {
+    const secukupnya = parseStructuredIngredientLine("Secukupnya minyak goreng");
+    assert.ok(secukupnya);
+    assert.equal(secukupnya.quantity, 0.0);
+    assert.equal(secukupnya.unit, "secukupnya");
+    assert.equal(secukupnya.name, "minyak goreng");
+
+    const fraction = parseStructuredIngredientLine("1/2 sdt garam");
+    assert.ok(fraction);
+    assert.equal(fraction.quantity, 0.5);
+    assert.equal(fraction.unit, "sdt");
+    assert.equal(fraction.name, "garam");
+  });
+
+  it("extractTimersFromText extracts minutes, hours, and seconds", () => {
+    assert.deepEqual(extractTimersFromText("Diamkan selama 30 menit"), [1800]);
+    assert.deepEqual(extractTimersFromText("Rebus 2 jam lalu tiriskan"), [7200]);
+    assert.deepEqual(extractTimersFromText("Tunggu 45 detik"), [45]);
+  });
+
+  it("parseSchemaOrgRecipe builds complete Slera recipe model", () => {
+    const mockCookpadRecipe = {
+      "@context": "https://schema.org",
+      "@type": "Recipe",
+      "name": "Ayam Goreng Bawang Putih",
+      "image": "https://example.com/ayam.jpg",
+      "recipeYield": "4 orang",
+      "description": "Ayam goreng renyah bumbu marinasi.",
+      "author": {"@type": "Person", "name": "Lina"},
+      "recipeIngredient": [
+        "500 gr dada ayam",
+        "4 siung bawang putih cincang",
+        "1 sdt garam",
+      ],
+      "recipeInstructions": [
+        {
+          "@type": "HowToStep",
+          "text": "Campur semua bumbu dan diamkan 30 menit.",
+          "image": ["https://example.com/step1.jpg"],
+        },
+        {
+          "@type": "HowToStep",
+          "text": "Goreng hingga matang dan sajikan.",
+        },
+      ],
+      "recipeCuisine": "Indonesia",
+    };
+
+    const parsed = parseSchemaOrgRecipe(
+        mockCookpadRecipe,
+        "https://cookpad.com/id/resep/26638648",
+        "Page Title",
+    );
+
+    assert.ok(parsed);
+    assert.equal(parsed.needsMoreContent, false);
+    assert.equal(parsed.title, "Ayam Goreng Bawang Putih");
+    assert.equal(parsed.sourceAuthor, "Lina");
+    assert.equal(parsed.servings, 4);
+    assert.equal(parsed.originalLanguage, "id");
+    assert.equal(parsed.ingredients.length, 3);
+    assert.equal(parsed.steps.length, 2);
+    assert.deepEqual(parsed.steps[0].timers, [1800]);
+    assert.deepEqual(parsed.steps[0].imageUrls, ["https://example.com/step1.jpg"]);
+  });
+});

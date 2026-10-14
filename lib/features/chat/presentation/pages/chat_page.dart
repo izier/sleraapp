@@ -11,6 +11,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -233,8 +234,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 '${_selectedRoomIds.length} selected',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: AppTypography.headline.copyWith(
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               actions: [
@@ -281,7 +282,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.pin, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text(t.pinUnpinAction, style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.pinUnpinAction, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -291,7 +292,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.bell_slash, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text(t.muteAction, style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.muteAction, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -301,7 +302,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         children: [
                           Icon(CupertinoIcons.checkmark_circle, color: theme.colorScheme.onSurface, size: 20),
                           const SizedBox(width: 12),
-                          Text(t.markReadUnread, style: TextStyle(color: theme.colorScheme.onSurface)),
+                          Text(t.markReadUnread, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
                         ],
                       ),
                     ),
@@ -314,7 +315,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           const SizedBox(width: 12),
                           Text(
                             t.chatClearHistory,
-                            style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
+                            style: AppTypography.subheadline.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -327,7 +328,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           const SizedBox(width: 12),
                           Text(
                             t.delete,
-                            style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                            style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -486,10 +487,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                               displayTitle.isNotEmpty
                                                   ? displayTitle[0]
                                                   : '?',
-                                              style: TextStyle(
+                                              style: AppTypography.title3Emphasized.copyWith(
                                                 color: theme.colorScheme.onSurfaceVariant,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 18,
                                               ),
                                             ),
                                           ),
@@ -507,10 +506,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                     displayTitle,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
-                                                    style: theme.textTheme.titleMedium
-                                                        ?.copyWith(
-                                                          fontWeight: FontWeight.bold,
-                                                        ),
+                                                    style: AppTypography.headline.copyWith(
+                                                      color: theme.colorScheme.onSurface,
+                                                    ),
                                                   ),
                                                 ),
                                                 if (isMuted) ...[
@@ -531,15 +529,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                    color: theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                                    fontWeight: unreadCount > 0
-                                                        ? FontWeight.bold
-                                                        : null,
-                                                  ),
+                                              style: (unreadCount > 0
+                                                      ? AppTypography.subheadlineEmphasized
+                                                      : AppTypography.subheadline)
+                                                  .copyWith(
+                                                color: unreadCount > 0
+                                                    ? theme.colorScheme.onSurface
+                                                    : theme.colorScheme.onSurfaceVariant,
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -656,7 +653,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 isPinned ? t.chatUnpinChat : t.chatPinToTop,
-                style: TextStyle(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
               ),
               trailing: isPinned
                   ? Container(
@@ -679,8 +676,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           const SizedBox(width: 4),
                           Text(
                             t.pinnedLabel,
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: AppTypography.caption2.copyWith(
                               fontWeight: FontWeight.bold,
                               color: theme.colorScheme.onSurface,
                             ),
@@ -701,7 +697,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications,
-                style: TextStyle(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
               ),
               trailing: isMuted
                   ? Container(
@@ -726,8 +722,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           const SizedBox(width: 4),
                           Text(
                             t.mutedLabel,
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: AppTypography.caption2.copyWith(
                               fontWeight: FontWeight.bold,
                               color: theme.colorScheme
                                   .onSurfaceVariant,
@@ -763,7 +758,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.chatMarkAsRead,
-                  style: TextStyle(color: theme.colorScheme.onSurface),
+                  style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
                 ),
                 trailing: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -773,8 +768,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                   child: Text(
                     '$unreadCount',
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: AppTypography.caption1.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.textOnPrimary,
                     ),
@@ -793,7 +787,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.markAsUnreadAction,
-                  style: TextStyle(color: theme.colorScheme.onSurface),
+                  style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -807,7 +801,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 t.selectAction,
-                style: TextStyle(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -821,7 +815,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 t.chatClearHistory,
-                style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
+                style: AppTypography.subheadline.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -837,7 +831,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.leaveGroupAction,
-                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                  style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -852,7 +846,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                   title: Text(
                     t.deleteGroupAction,
-                    style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                    style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -867,7 +861,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.delete,
-                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                  style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -1156,11 +1150,13 @@ class _RoomMeta extends StatelessWidget {
         if (time != null)
           Text(
             time!,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: (hasUnread
+                    ? AppTypography.caption1Emphasized
+                    : AppTypography.caption1)
+                .copyWith(
               color: hasUnread
                   ? theme.colorScheme.primary
                   : theme.colorScheme.onSurfaceVariant,
-              fontWeight: hasUnread ? FontWeight.w700 : null,
             ),
           ),
         const SizedBox(height: 4),
@@ -1186,9 +1182,8 @@ class _RoomMeta extends StatelessWidget {
                 child: Text(
                   unreadCount > 99 ? '99+' : '$unreadCount',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: AppTypography.caption2Emphasized.copyWith(
                     color: theme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -1297,7 +1292,9 @@ class _UserTile extends ConsumerWidget {
           Flexible(
             child: Text(
               profile.displayName,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: AppTypography.headline.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1306,7 +1303,12 @@ class _UserTile extends ConsumerWidget {
           UserTierBadge(tier: profile.subscriptionTier, size: 14),
         ],
       ),
-      subtitle: Text('@${profile.username}'),
+      subtitle: Text(
+        '@${profile.username}',
+        style: AppTypography.subheadline.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
       onTap: () async {
         final controller = ref.read(chatControllerProvider);
         final roomId = await controller.getOrCreateRoom(

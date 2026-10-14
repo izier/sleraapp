@@ -81,7 +81,7 @@ class GroceryCartExportSheet extends ConsumerWidget {
       ),
       (
         platform: GroceryEcommercePlatform.whatsapp,
-        title: 'Clipboard / WhatsApp Text',
+        title: t.storeClipboardWhatsApp,
         subtitle: t.storeClipboardDesc,
         icon: CupertinoIcons.chat_bubble_text_fill,
         color: AppColors.brandWhatsApp,
@@ -93,7 +93,7 @@ class GroceryCartExportSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Select your preferred grocery delivery store (${items.length} items)',
+          t.shoppingExportCartSubtitle(items.length),
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -137,8 +137,8 @@ class GroceryCartExportSheet extends ConsumerWidget {
                     SnackBar(
                       content: Text(
                         success
-                            ? 'Cart list copied to clipboard & opening ${p.title}!'
-                            : 'Cart list copied to clipboard!',
+                            ? t.shoppingCartCopiedOpening(p.title)
+                            : t.shoppingCartCopied,
                       ),
                     ),
                   );

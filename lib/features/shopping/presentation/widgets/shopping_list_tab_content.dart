@@ -4,25 +4,19 @@ import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/culinary_quantity_terms.dart';
-import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
-import '../../../../shared/widgets/inputs/kitchen_quick_add_card.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
-import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
-import '../../../../shared/widgets/inputs/voice_item_batch_review_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
@@ -36,6 +30,9 @@ import 'subwidgets/shopping_product_mapping_sheet.dart';
 import 'subwidgets/shopping_summary_card.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
+import '../../../search/domain/entities/search_history_entry.dart';
+import '../../../search/presentation/providers/search_history_provider.dart';
+import '../../../../services/audio/sound_service.dart';
 
 String _shoppingErrorMessage(Object error, AppLocalizations t) {
   if (error is ShoppingListConflictException) {
@@ -130,9 +127,7 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
 
 class _ShoppingListTabContentState
     extends ConsumerState<ShoppingListTabContent> {
-  final _itemController = TextEditingController();
   final _searchController = TextEditingController();
-  var _isAdding = false;
   var _isPuttingAway = false;
   var _isDeletingSelected = false;
   String _groupBy = 'Status'; // 'Status', 'Category', 'Storage', 'Recipe'
@@ -140,7 +135,6 @@ class _ShoppingListTabContentState
 
   @override
   void dispose() {
-    _itemController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -260,6 +254,10 @@ class _ShoppingListTabContentState
             FloatingNavBar.totalHeight(context),
           ),
           children: [
+            if (items.isNotEmpty && _searchQuery.isEmpty) ...[
+              ShoppingSummaryCard(items: items),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Row(
               children: [
                 Expanded(
@@ -267,6 +265,18 @@ class _ShoppingListTabContentState
                     controller: _searchController,
                     hintText: t.searchTitle,
                     onChanged: (value) => setState(() => _searchQuery = value),
+                    onSubmitted: (value) {
+                      final trimmed = value.trim();
+                      if (trimmed.isNotEmpty) {
+                        ref
+                            .read(
+                              searchHistoryProvider(
+                                SearchScope.shopping,
+                              ).notifier,
+                            )
+                            .addQuery(trimmed);
+                      }
+                    },
                     onClear: () => setState(() => _searchQuery = ''),
                   ),
                 ),
@@ -337,6 +347,12 @@ class _ShoppingListTabContentState
                             );
                           },
                   ),
+                  SleraIconButton.tonal(
+                    icon: CupertinoIcons.plus,
+                    tooltip: t.shoppingAddItem,
+                    onPressed: () =>
+                        ShoppingListTabContent.showAddSheet(context, ref),
+                  ),
                 ],
               ],
             ),
@@ -376,18 +392,6 @@ class _ShoppingListTabContentState
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            KitchenQuickAddCard(
-              title: t.shoppingQuickAddTitle,
-              primaryController: _itemController,
-              primaryHint: t.pantrySmartAddHint,
-              isAdding: _isAdding,
-              buttonLabel: t.shoppingAddItem,
-              buttonIcon: CupertinoIcons.cart_badge_plus,
-              onAdd: _addItem,
-              onVoiceInput: () => unawaited(_addFromVoice(t)),
-              voiceTooltip: t.voiceItemTitle,
-            ),
-            const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
               AppEmptyState(
                 icon: CupertinoIcons.cart,
@@ -402,8 +406,6 @@ class _ShoppingListTabContentState
                 ),
               )
             else ...[
-              ShoppingSummaryCard(items: items),
-              const SizedBox(height: AppSpacing.lg),
               if (_groupBy == 'Status') ...[
                 if (unchecked.isNotEmpty) ...[
                   _ShoppingSection(
@@ -441,7 +443,7 @@ class _ShoppingListTabContentState
                             ),
                       label: Text(
                         t.shoppingPutAwayBought,
-                        style: const TextStyle(fontSize: 12),
+                        style: AppTypography.caption1,
                       ),
                     ),
                     itemBuilder: (context, index) {
@@ -485,105 +487,6 @@ class _ShoppingListTabContentState
     );
   }
 
-  Future<void> _addItem() async {
-    if (_isAdding) return;
-    final t = AppLocalizations.of(context)!;
-    final input = _itemController.text.trim();
-    if (input.isEmpty) return;
-
-    setState(() => _isAdding = true);
-    try {
-      final parsed = UnitConverter.parseSmart(input);
-      await ref
-          .read(shoppingListControllerProvider)
-          .addItem(
-            name: parsed.name.toLowerCase(),
-            quantity: parsed.unit.isNotEmpty
-                ? '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity} ${parsed.unit}'
-                : '${parsed.quantity == parsed.quantity.toInt() ? parsed.quantity.toInt() : parsed.quantity}',
-          );
-      if (mounted) {
-        _itemController.clear();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_shoppingErrorMessage(e, t)),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isAdding = false);
-    }
-  }
-
-  Future<void> _addFromVoice(AppLocalizations t) async {
-    if (_isAdding) return;
-    final locale = ref.read(localeProvider);
-    final transcript = await VoiceItemCaptureSheet.show(
-      context: context,
-      languageCode: locale.languageCode,
-    );
-    if (!mounted || transcript == null || transcript.trim().isEmpty) return;
-
-    final parsedBatch = UnitConverter.parseSmartBatch(transcript);
-    final itemsToReview = parsedBatch.isNotEmpty
-        ? parsedBatch
-        : [UnitConverter.parseSmart(transcript)];
-
-    final reviewedItems = await VoiceItemBatchReviewSheet.show(
-      context: context,
-      title: t.shoppingQuickAddTitle,
-      items: [
-        for (final parsed in itemsToReview)
-          UnifiedItemData(
-            name: parsed.name,
-            quantity: parsed.quantity,
-            unit: parsed.unit,
-            price: parsed.price,
-            isRemove: parsed.isRemove,
-          ),
-      ],
-      source: 'voice',
-    );
-    if (!mounted || reviewedItems == null) return;
-    await _addReviewedShoppingItems(reviewedItems, t);
-  }
-
-  Future<void> _addReviewedShoppingItems(
-    List<UnifiedItemData> items,
-    AppLocalizations t,
-  ) async {
-    if (_isAdding) return;
-    final validItems = items
-        .where((item) => item.name.trim().isNotEmpty)
-        .toList(growable: false);
-    if (validItems.isEmpty) return;
-
-    setState(() => _isAdding = true);
-    try {
-      final controller = ref.read(shoppingListControllerProvider);
-      final currentItems = ref.read(shoppingListProvider).value ?? [];
-      await controller.applyReviewedShoppingItems(
-        reviewedItems: validItems,
-        currentItems: currentItems,
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_shoppingErrorMessage(e, t)),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isAdding = false);
-    }
-  }
-
   Future<void> _clearBought(AppLocalizations t) async {
     if (_isPuttingAway) return;
     setState(() => _isPuttingAway = true);
@@ -593,6 +496,12 @@ class _ShoppingListTabContentState
           .read(shoppingListControllerProvider)
           .clearBoughtItemsToPantry();
       if (!mounted) return;
+      if (added.addedToPantry > 0) {
+        ref.read(soundServiceProvider).play(
+              SleraSound.inventoryTransfer,
+              haptic: SleraHaptic.medium,
+            );
+      }
       final message = added.keptForRetry > 0
           ? t.shoppingBoughtPartiallyClearedToPantry(
               added.addedToPantry,
@@ -871,10 +780,10 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     if (item.isChecked &&
         item.boughtByName != null &&
         item.boughtByName!.isNotEmpty) {
-      attributionLabel = 'Bought by ${item.boughtByName}';
+      attributionLabel = t.shoppingBoughtBy(item.boughtByName!);
       attributionIcon = CupertinoIcons.bag_fill;
     } else if (item.addedByName != null && item.addedByName!.isNotEmpty) {
-      attributionLabel = 'Added by ${item.addedByName}';
+      attributionLabel = t.shoppingAddedBy(item.addedByName!);
       attributionIcon = CupertinoIcons.person_crop_circle;
     } else {
       attributionLabel = null;
@@ -933,7 +842,10 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     AppLocalizations t,
     bool isChecked,
   ) async {
-    HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(
+          SleraSound.actionPop,
+          haptic: SleraHaptic.selection,
+        );
     setState(() => _optimisticChecked = isChecked);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -974,9 +886,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
                 ),
                 title: Text(
                   t.shoppingMapToGenericIngredient,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.subheadlineEmphasized,
                 ),
                 onTap: () {
                   Navigator.of(menuContext).pop();
@@ -1041,7 +951,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
               ),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                Navigator.of(menuContext).pop(); // Dismiss options immediately
+                Navigator.of(menuContext, rootNavigator: true).pop(); // Dismiss options immediately
                 try {
                   await ref
                       .read(shoppingListControllerProvider)
@@ -1252,6 +1162,5 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
 
 // Extracted sub-widgets (ShoppingSummaryCard, ProductMappingSheet, formatShoppingCurrency)
 // are imported from subwidgets/shopping_summary_card.dart and subwidgets/shopping_product_mapping_sheet.dart
-
 
 

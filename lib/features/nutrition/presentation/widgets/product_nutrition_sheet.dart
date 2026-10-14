@@ -171,7 +171,13 @@ class ProductNutritionSheet extends StatelessWidget {
                     children: product.allergens.map((allergy) {
                       final clean = allergy.replaceAll('en:', '').replaceAll('id:', '');
                       return Chip(
-                        label: Text(clean, style: const TextStyle(fontSize: 12)),
+                        label: Text(
+                          clean,
+                          style: AppTypography.caption1.copyWith(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         backgroundColor: AppColors.error.withValues(alpha: 0.1),
                         side: BorderSide(color: AppColors.error.withValues(alpha: 0.3)),
                       );

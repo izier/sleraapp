@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 
@@ -77,8 +78,7 @@ class CookingSessionBubble extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             t.chatCookingSessionLive.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10,
+                            style: AppTypography.caption2.copyWith(
                               fontWeight: FontWeight.bold,
                               color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
                             ),
@@ -90,8 +90,7 @@ class CookingSessionBubble extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         t.chatStepsCount(message.cookingStepCount!),
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: AppTypography.caption2.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -102,9 +101,7 @@ class CookingSessionBubble extends StatelessWidget {
 
                 Text(
                   message.cookingRecipeTitle ?? t.chatCookingSessionLive,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppTypography.headline,
                 ),
                 const SizedBox(height: 10),
 

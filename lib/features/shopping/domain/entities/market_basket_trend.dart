@@ -109,9 +109,41 @@ class MarketBasketTrend {
     this.commodities = const [],
     this.storeComparison = const {},
     this.generatedAt,
+    this.isFromCache = false,
   });
 
-  factory MarketBasketTrend.fromMap(String id, Map<String, dynamic> data) {
+  factory MarketBasketTrend.empty({
+    String region = '',
+    String? city,
+    String currency = 'IDR',
+  }) {
+    return MarketBasketTrend(
+      id: 'empty_basket',
+      basketId: 'sembako',
+      basketName: '9 Bahan Pokok',
+      region: region,
+      city: city,
+      currency: currency,
+      basketCost: 0,
+      minBasketCost: 0,
+      maxBasketCost: 0,
+      itemCount: 0,
+      coveredItemCount: 0,
+      coveragePercent: 0,
+      totalSamples: 0,
+      kAnonymityMet: false,
+      trustLevel: 'unverified',
+      commodities: const [],
+      storeComparison: const {},
+      isFromCache: true,
+    );
+  }
+
+  factory MarketBasketTrend.fromMap(
+    String id,
+    Map<String, dynamic> data, {
+    bool isFromCache = false,
+  }) {
     final rawCommodities = data['commodities'] as List? ?? const [];
     final commoditiesList = rawCommodities
         .whereType<Map>()
@@ -148,6 +180,7 @@ class MarketBasketTrend {
       commodities: commoditiesList,
       storeComparison: storeMap,
       generatedAt: _dateTime(data['generatedAt'] ?? data['updatedAt']),
+      isFromCache: isFromCache,
     );
   }
 
@@ -169,6 +202,54 @@ class MarketBasketTrend {
   final List<CommodityTrendItem> commodities;
   final Map<String, StoreTypeBasketCost> storeComparison;
   final DateTime? generatedAt;
+  final bool isFromCache;
+
+  bool get isEmpty => commodities.isEmpty && basketCost == 0;
+  bool get isNotEmpty => !isEmpty;
+
+  MarketBasketTrend copyWith({
+    String? id,
+    String? basketId,
+    String? basketName,
+    String? region,
+    String? city,
+    String? currency,
+    double? basketCost,
+    double? minBasketCost,
+    double? maxBasketCost,
+    int? itemCount,
+    int? coveredItemCount,
+    double? coveragePercent,
+    int? totalSamples,
+    bool? kAnonymityMet,
+    String? trustLevel,
+    List<CommodityTrendItem>? commodities,
+    Map<String, StoreTypeBasketCost>? storeComparison,
+    DateTime? generatedAt,
+    bool? isFromCache,
+  }) {
+    return MarketBasketTrend(
+      id: id ?? this.id,
+      basketId: basketId ?? this.basketId,
+      basketName: basketName ?? this.basketName,
+      region: region ?? this.region,
+      city: city ?? this.city,
+      currency: currency ?? this.currency,
+      basketCost: basketCost ?? this.basketCost,
+      minBasketCost: minBasketCost ?? this.minBasketCost,
+      maxBasketCost: maxBasketCost ?? this.maxBasketCost,
+      itemCount: itemCount ?? this.itemCount,
+      coveredItemCount: coveredItemCount ?? this.coveredItemCount,
+      coveragePercent: coveragePercent ?? this.coveragePercent,
+      totalSamples: totalSamples ?? this.totalSamples,
+      kAnonymityMet: kAnonymityMet ?? this.kAnonymityMet,
+      trustLevel: trustLevel ?? this.trustLevel,
+      commodities: commodities ?? this.commodities,
+      storeComparison: storeComparison ?? this.storeComparison,
+      generatedAt: generatedAt ?? this.generatedAt,
+      isFromCache: isFromCache ?? this.isFromCache,
+    );
+  }
 
   static double _double(dynamic value) {
     if (value is num) return value.toDouble();

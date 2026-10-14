@@ -50,8 +50,13 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
     final isDark = theme.brightness == Brightness.dark;
     final recipesAsync = ref.watch(allSearchableRecipesProvider);
 
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final availableHeight = (screenHeight * 0.8) - bottomInset - 40;
+    final effectiveHeight = availableHeight.clamp(240.0, screenHeight * 0.7);
+
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.7,
+      height: effectiveHeight,
       child: Column(
         children: [
           // Search Bar

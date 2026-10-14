@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Step;
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/cooking/domain/entities/taste_rescue_item.dart';
@@ -85,6 +86,9 @@ void main() {
           pantryLinesProvider.overrideWith((ref) => Stream.value(testPantryLines)),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Scaffold(
             body: TasteRescueSheet(
               recipe: testRecipe,
@@ -121,6 +125,9 @@ void main() {
           pantryLinesProvider.overrideWith((ref) => Stream.value(testPantryLines)),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Scaffold(
             body: TasteRescueSheet(
               recipe: testRecipe,
@@ -150,6 +157,9 @@ void main() {
           pantryLinesProvider.overrideWith((ref) => Stream.value(testPantryLines)),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Scaffold(
             body: TasteRescueSheet(
               recipe: testRecipe,

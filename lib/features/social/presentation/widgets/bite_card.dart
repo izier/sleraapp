@@ -125,10 +125,8 @@ class BiteCard extends StatelessWidget {
                       bite.title.isNotEmpty ? bite.title : bite.caption,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: AppTypography.caption1Emphasized.copyWith(
                         color: AppColors.textOnDark,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
                         height: 1.2,
                       ),
                     ),
@@ -140,9 +138,8 @@ class BiteCard extends StatelessWidget {
                             '@${bite.creatorName}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: AppTypography.caption2.copyWith(
                               color: AppColors.textOnDark.withValues(alpha: 0.8),
-                              fontSize: 10,
                             ),
                           ),
                         ),
@@ -155,9 +152,8 @@ class BiteCard extends StatelessWidget {
                           const SizedBox(width: 2),
                           Text(
                             '${bite.likesCount}',
-                            style: const TextStyle(
+                            style: AppTypography.caption2.copyWith(
                               color: AppColors.textOnDark,
-                              fontSize: 10,
                             ),
                           ),
                         ],
@@ -188,9 +184,8 @@ class BiteCard extends StatelessWidget {
                                 bite.recipeTitle ?? 'Recipe Attached',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: AppTypography.caption2.copyWith(
                                   color: AppColors.textOnPrimary,
-                                  fontSize: 8,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

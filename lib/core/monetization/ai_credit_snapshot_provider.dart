@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../firestore/firestore_permission_logger.dart';
 import 'ai_credit_policy.dart';
 
 final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
@@ -25,7 +26,13 @@ final aiCreditSnapshotProvider = StreamProvider.autoDispose<AiCreditSnapshot>((
 
   try {
     final stream = periodRef.snapshots().handleError((error, stackTrace) {
-      // Prevents uncaught zone errors on Web / restricted firestore environments
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ai_credits',
+        error: error,
+        operation: 'ai_credit_snapshot_provider.snapshots',
+        path: periodRef.path,
+        stackTrace: stackTrace,
+      );
     });
     await for (final snapshot in stream) {
       if (snapshot.exists) {

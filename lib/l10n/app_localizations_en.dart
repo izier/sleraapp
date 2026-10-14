@@ -1618,6 +1618,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationRegionSubtitle => 'This auto-sets your currency, unit system, and local staples.';
 
   @override
+  String get personalizationCityTitle => 'City or Municipality';
+
+  @override
+  String get personalizationCitySubtitle =>
+      'Enables hyper-local ingredient prices and market intelligence.';
+
+  @override
+  String get personalizationCityCustomHint => 'Type custom city or district...';
+
+  @override
   String get quantityDisplayTitle => 'How should SLERA show quantities?';
 
   @override
@@ -2722,6 +2732,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String chatImportedShoppingList(int count) {
     return 'Imported $count items to your shopping list';
+  }
+
+  @override
+  String chatItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatMoreItemsCount(int count) {
+    return '+$count more items';
+  }
+
+  @override
+  String chatEstTotal(String total) {
+    return 'Est. Total: $total';
   }
 
   @override
@@ -4522,25 +4553,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billedMonthly => 'Billed monthly';
 
   @override
-  String get planHighlightPlusCredits => '200 Pooled AI Credits / mo';
+  String get planHighlightPlusCredits => '180 Pooled AI Credits / mo';
 
   @override
-  String get planHighlightPlusAccounts => '4 Household Member Accounts';
+  String get planHighlightPlusAccounts => '2 Household Member Accounts';
 
   @override
-  String get planHighlightAdFree => '100% Ad-Free Cooking';
+  String get planHighlightAdFree => '100% Ad-Free Companion';
 
   @override
-  String get planHighlightRecipeAdapt => 'Market Radar & Trade-Downs';
+  String get planHighlightRecipeAdapt => 'Recipe Adaptation & OCR';
 
   @override
-  String get planHighlightProCredits => '800 Pooled AI Credits / mo';
+  String get planHighlightProCredits => '600 Pooled AI Credits / mo';
 
   @override
-  String get planHighlightProAccounts => '8 Accounts & 3 Workspaces';
+  String get planHighlightProAccounts => '6 Member Accounts & 2 Kitchens';
 
   @override
-  String get planHighlightPrioritySupport => 'Commercial Costing & WhatsApp';
+  String get planHighlightPrioritySupport => 'Priority Support & History';
 
   @override
   String get storeBillingNotAvailable => 'Store billing is not available on this device.';
@@ -5339,6 +5370,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kitchenActionHubSubtitle => 'Scan, capture, or add items';
 
   @override
+  String get kitchenToolsTitle => 'Kitchen Tools';
+
+  @override
+  String get kitchenToolsSubtitle =>
+      'AI chef, market radar, and smart integrations';
+
+  @override
   String get kitchenInsightsTitle => 'Kitchen Insights';
 
   @override
@@ -5574,10 +5612,570 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketRadarUpgradeForFullRoute => 'Upgrade to Slera Plus to unlock full item routing & maximum brand savings.';
 
   @override
-  String get commercialCostingUpgradeReason => 'Upgrade to Slera Pro to export catering quotations and unlock commercial batch costing up to 1,000 portions.';
+  String get marketRadarSembakoTab => '9 Essential Staples';
 
   @override
-  String portionLimitReachedReason(int limit) {
-    return 'Your plan supports up to $limit portions. Upgrade to unlock larger batch scaling.';
+  String get marketRadarTopMovers => 'Today\'s Biggest Movers';
+
+  @override
+  String get marketRadarSearchHint => 'Search rice, eggs, chili...';
+
+  @override
+  String get marketRadarCatAll => 'All';
+
+  @override
+  String get marketRadarCatStrategic => 'Strategic Commodities';
+
+  @override
+  String get marketRadarCatProtein => 'Meat & Protein';
+
+  @override
+  String get marketRadarCatProduce => 'Produce & Spices';
+
+  @override
+  String get marketRadarCatPantry => 'Pantry & Oils';
+
+  @override
+  String get marketRadarEmptyCommodityTitle => 'No Price Index Recorded';
+
+  @override
+  String get marketRadarEmptyCommodityMsg => 'No regional price data has been recorded yet for this category or region. Community receipts will update this index.';
+
+  @override
+  String get marketRadarEmptySembakoTitle => 'Staples Data Not Available';
+
+  @override
+  String get marketRadarEmptySembakoMsg => 'No aggregate staple survey data recorded for this region yet. Data updates automatically when transactions occur.';
+
+  @override
+  String get marketRadarBannerTitle => 'Food Price Trends & Index';
+
+  @override
+  String get marketRadarBannerSubtitle => 'Track staples price movements & cheapest stores near you';
+
+  @override
+  String get marketRadarLiveBadge => 'LIVE';
+
+  @override
+  String get marketRadarOfflineBadge => 'Saved (Offline)';
+
+  @override
+  String get marketRadarStrategicBadge => 'Strategic';
+
+  @override
+  String marketRadarRangeLabel(String min, String max, String unit) {
+    return 'Range: $min - $max / $unit';
   }
+
+  @override
+  String marketRadarRangeNoUnitLabel(String min, String max) {
+    return 'Range: $min - $max';
+  }
+
+  @override
+  String get marketRadarStableBadge => 'Stable';
+
+  @override
+  String get marketRadarTradMarket => 'Traditional Market';
+
+  @override
+  String get marketRadarSupermarket => 'Supermarket';
+
+  @override
+  String get marketRadarCheapestBadge => 'Cheapest';
+
+  @override
+  String get marketRadarNational => 'National';
+
+  @override
+  String marketRadarLoadFailed(String error) {
+    return 'Failed to load commodity index: $error';
+  }
+
+  @override
+  String get marketRadarSembakoSectionTitle => '9 Essential Staples (Sembako)';
+
+  @override
+  String get settingsStorageManagementSubtitle => 'Manage caches & offline storage';
+
+  @override
+  String get settingsVoiceCommandsTitle => 'Voice Commands Guide';
+
+  @override
+  String get settingsVoiceCommandsSubtitle => 'View supported kitchen voice commands';
+
+  @override
+  String get settingsWhoCanMessageTitle => 'Who can message you';
+
+  @override
+  String get settingsWhoCanMessageSubtitle => 'Choose who is allowed to send you direct chat messages';
+
+  @override
+  String get storageAppCacheAndData => 'App Cache & Data';
+
+  @override
+  String get storageLegendImages => 'Images';
+
+  @override
+  String get storageLegendAudioVideo => 'Audio / Video';
+
+  @override
+  String get storageLegendChatMedia => 'Chat Media';
+
+  @override
+  String get storageLegendTempFiles => 'Temporary Files';
+
+  @override
+  String get storageCategoriesTitle => 'Storage Categories';
+
+  @override
+  String get storageClearAllButton => 'Clear All Cached Media';
+
+  @override
+  String get storageOfflineActiveTitle => 'Offline Access Active';
+
+  @override
+  String get storageOfflineActiveDesc => 'Recipes, Pantry, Shopping, and Cooking Mode work automatically offline using local disk cache.';
+
+  @override
+  String storageClearedSuccess(String label) {
+    return '$label cleared';
+  }
+
+  @override
+  String get storageClearAllConfirmDesc => 'This will remove all downloaded media, cached recipe images, voice notes, and temporary preview files from your device. Data stored on the server will not be deleted.';
+
+  @override
+  String get storageClearAllConfirmAction => 'Clear All';
+
+  @override
+  String get storageAllCachesLabel => 'All caches';
+
+  @override
+  String get storageImageCacheLabel => 'Image cache';
+
+  @override
+  String get storageAudioVideoCacheLabel => 'Audio & video cache';
+
+  @override
+  String get storageChatMediaCacheLabel => 'Chat media cache';
+
+  @override
+  String get storageTempFilesLabel => 'Temporary files';
+
+  @override
+  String zeroWasteAlert(int count) {
+    return 'Zero-Waste Alert: $count Expiring Items';
+  }
+
+  @override
+  String zeroWastePointsBonus(int points) {
+    return 'Prevent waste & earn +$points Slera Points!';
+  }
+
+  @override
+  String pantryConsumedToast(String name) {
+    return '$name consumed';
+  }
+
+  @override
+  String get pantryChefIdeasPantryOnly => 'Ask Chef Slera for pantry-only ideas...';
+
+  @override
+  String get pantryChefIdeasExtras => 'Ask Chef Slera (+extra ingredients allowed)...';
+
+  @override
+  String recipeServingsAndIngredients(num servings, int count) {
+    return '$servings Servings • $count Ingredients';
+  }
+
+  @override
+  String recipeMoreItemsCount(int count) {
+    return '+$count more items';
+  }
+
+  @override
+  String get pantryChefWelcomeGreeting => 'Hello! I\'m Chef Slera. Tell me what kind of dish you\'re in the mood for, or ask me for recipe ideas using your selected pantry ingredients!';
+
+  @override
+  String get pantryChefErrorMessage => 'I had a little trouble checking the recipe pantry instructions. Could you try asking me again?';
+
+  @override
+  String get pantryChefBannerTitle => 'Chef Slera — Cook from Pantry';
+
+  @override
+  String get pantryChefBannerSubtitle => 'Generate custom recipes with AI using your owned ingredients.';
+
+  @override
+  String get minThresholdLabel => 'Min Threshold (≤)';
+
+  @override
+  String get restockAmountLabel => 'Restock Amount (+)';
+
+  @override
+  String get triggerWhenLow => 'When Low';
+
+  @override
+  String get triggerWeekly => 'Weekly';
+
+  @override
+  String get triggerBoth => 'Both';
+
+  @override
+  String substitutionsForIngredient(String ingredient) {
+    return 'Substitutions for \"$ingredient\"';
+  }
+
+  @override
+  String get noSubstitutionsFound => 'No direct substitutions found.';
+
+  @override
+  String get inYourPantry => 'In Your Pantry';
+
+  @override
+  String estimatedSavings(num percent) {
+    return 'Save ~$percent%';
+  }
+
+  @override
+  String communityVerified(int count) {
+    return '$count verified';
+  }
+
+  @override
+  String substitutionRatio(String ratio) {
+    return 'Ratio: $ratio';
+  }
+
+  @override
+  String useSubstitution(String name) {
+    return 'Use $name';
+  }
+
+  @override
+  String get failedToLoadSubstitutions => 'Failed to load substitutions';
+
+  @override
+  String get enterCreatorHandlePrompt => 'Please enter your creator handle';
+
+  @override
+  String get recipeClaimedSuccess => '👑 Recipe successfully claimed! Authorship updated.';
+
+  @override
+  String get claimVerificationFailed => 'Claim verification failed.';
+
+  @override
+  String get claimSubmissionFailed => 'Failed to submit claim request.';
+
+  @override
+  String get unknownCreator => 'Unknown Creator';
+
+  @override
+  String originalImportedCreator(String creator) {
+    return 'Original imported creator: \"$creator\"';
+  }
+
+  @override
+  String get quotationSummaryTitle => '📋 *CATERING QUOTATION SUMMARY*';
+
+  @override
+  String quotationMenuLabel(String title) {
+    return 'Menu: $title';
+  }
+
+  @override
+  String quotationVolumeLabel(int servings) {
+    return 'Volume: $servings servings';
+  }
+
+  @override
+  String quotationSellingPriceLabel(String price) {
+    return 'Selling Price: $price / serving';
+  }
+
+  @override
+  String quotationTotalValueLabel(String total) {
+    return 'Total Quotation Value: $total';
+  }
+
+  @override
+  String get quotationFinancialAnalysisTitle => '📊 *COGS & MARGIN ANALYSIS (INTERNAL)*';
+
+  @override
+  String quotationEstimatedCogsLabel(String cogs, String pct) {
+    return 'Estimated COGS: $cogs / serving ($pct%)';
+  }
+
+  @override
+  String quotationTotalCogsLabel(String cogs) {
+    return 'Total Material COGS: $cogs';
+  }
+
+  @override
+  String quotationProjectedProfitLabel(String profit, String pct) {
+    return 'Projected Gross Profit: $profit ($pct% Margin)';
+  }
+
+  @override
+  String get quotationTopDriversTitle => '🥩 *LARGEST COST DRIVERS (PARETO)*:';
+
+  @override
+  String get quotationCreatedWithSlera => 'Generated via Slera Food Intelligence ⚡';
+
+  @override
+  String get errorAppIntegrityFailed => 'App integrity verification failed. This usually happens on release builds if App Check or Play Integrity is not fully configured.';
+
+  @override
+  String get errorTooManyAttemptsRateLimit => 'Too many attempts. You have reached a temporary rate limit. Please wait a few minutes before trying to parse another recipe.';
+
+  @override
+  String get errorAiQuotaPermissionDenied => 'Permission denied. Ensure you are signed in and have sufficient quota for AI features.';
+
+  @override
+  String shoppingBoughtBy(String shopperName) {
+    return 'Bought by $shopperName';
+  }
+
+  @override
+  String shoppingAddedBy(String addedByName) {
+    return 'Added by $addedByName';
+  }
+
+  @override
+  String get shoppingExportCart => 'Export Cart';
+
+  @override
+  String get shoppingStorePriceSpread => 'Store Price Spread';
+
+  @override
+  String shoppingSaveUpTo(String percent) {
+    return 'Save up to $percent%';
+  }
+
+  @override
+  String shoppingExportCartSubtitle(int count) {
+    return 'Select your preferred grocery delivery store ($count items)';
+  }
+
+  @override
+  String get storeClipboardWhatsApp => 'Clipboard / WhatsApp Text';
+
+  @override
+  String shoppingCartCopiedOpening(String store) {
+    return 'Cart list copied to clipboard & opening $store!';
+  }
+
+  @override
+  String get shoppingCartCopied => 'Cart list copied to clipboard!';
+
+  @override
+  String stepNumberBadge(int number) {
+    return 'STEP $number';
+  }
+
+  @override
+  String groupCookActive(int count) {
+    return 'Group Cook ($count active)';
+  }
+
+  @override
+  String get assignStep => 'Assign Step';
+
+  @override
+  String get startGroupCook => 'Start Group Cook';
+
+  @override
+  String get groupCookStarted => 'Group cook session started!';
+
+  @override
+  String get groupCookEnded => 'Group cook session ended';
+
+  @override
+  String get endGroupCook => 'End Group Cook';
+
+  @override
+  String get leaveGroupCook => 'Leave Group Cook';
+
+  @override
+  String get mealPrepBatchTitle => 'Meal Prep Batch & Order';
+
+  @override
+  String mealPrepBatchSummary(int count, int minutes) {
+    return '$count Recipes Batching • ~$minutes min';
+  }
+
+  @override
+  String mealPrepCompletedTasks(int done, int total) {
+    return '$done / $total done';
+  }
+
+  @override
+  String get mealPrepTimeline => 'Prep Timeline';
+
+  @override
+  String get mealPrepCombinedGrocery => 'Combined Grocery';
+
+  @override
+  String get mealPrepStorageReheat => 'Storage & Reheat';
+
+  @override
+  String get instantFixes => 'Instant Fixes';
+
+  @override
+  String get askAiChef => 'Ask AI Chef';
+
+  @override
+  String get dishStyle => 'Dish Style:';
+
+  @override
+  String get dishStyleAll => 'All';
+
+  @override
+  String get dishStyleSoups => 'Soups & Stews';
+
+  @override
+  String get dishStyleStirFry => 'Stir-fry & Dry';
+
+  @override
+  String get tasteTroubleshootingPrompt => 'Still need custom troubleshooting?';
+
+  @override
+  String get tasteTroubleshootingDesc => 'Templates above cover 90% of emergencies. For multi-factor compound taste issues, escalate to AI Chef.';
+
+  @override
+  String get consultAiChef => 'Consult AI Chef';
+
+  @override
+  String inYourPantryItem(String item) {
+    return 'In Your Pantry: $item';
+  }
+
+  @override
+  String get aiChefDiagnosis => 'AI Chef Diagnosis';
+
+  @override
+  String get actionSteps => 'Action Steps:';
+
+  @override
+  String utilizingPantryStock(String item) {
+    return 'Utilizing your pantry stock: $item';
+  }
+
+  @override
+  String get cookingFinishFailed => 'Failed to finalize cooking and update pantry. Please try again.';
+
+  @override
+  String get feedAll => 'All';
+
+  @override
+  String get feedCookable => 'Cookable';
+
+  @override
+  String get noCookableVideos => 'No Cookable Videos Found';
+
+  @override
+  String get noVideosAvailable => 'No videos available';
+
+  @override
+  String get noCookableVideosDesc => 'You don\'t have 100% of the required ingredients in your pantry for current videos.';
+
+  @override
+  String get checkBackLaterBites => 'Check back later for new bites!';
+
+  @override
+  String get goToPantry => 'Go to Pantry';
+
+  @override
+  String get savedAction => 'Saved';
+
+  @override
+  String get saveAction => 'Save';
+
+  @override
+  String get reportBite => 'Report Bite';
+
+  @override
+  String get shareViaOtherApps => 'Share via other apps...';
+
+  @override
+  String get uploadBiteVideo => 'Upload Bite Video';
+
+  @override
+  String get failedToLoadRecipes => 'Failed to load recipes';
+
+  @override
+  String get notSignedIn => 'Not signed in';
+
+  @override
+  String get attachRecipeRequired => 'Please attach a structured recipe to this Bite.';
+
+  @override
+  String get selectVideoFileRequired => 'Please select a video file.';
+
+  @override
+  String get enterBiteTitleRequired => 'Please enter a title for your Bite.';
+
+  @override
+  String get bitePublishedSuccess => 'Bite published! It is now submitted and ready for cooking.';
+
+  @override
+  String get categoryCookingHacks => 'Cooking Hacks';
+
+  @override
+  String get categoryQuickMeals => 'Quick Meals';
+
+  @override
+  String get categoryUrbanGarden => 'Urban Garden';
+
+  @override
+  String get categoryHardwareReview => 'Hardware Review';
+
+  @override
+  String get categoryBakingPastry => 'Baking & Pastry';
+
+  @override
+  String get categoryStreetFood => 'Street Food';
+
+  @override
+  String messagesRestrictedFromUser(String name) {
+    return '$name only accepts messages from accounts they follow.';
+  }
+
+  @override
+  String get likeBiteFailed => 'Failed to update like status. Please try again.';
+
+  @override
+  String get saveBiteFailed => 'Failed to save bite. Please try again.';
+
+  @override
+  String get biteCommentsAttachedRecipe => 'Comments on attached recipe';
+
+  @override
+  String get monthlyBilling => 'Monthly';
+
+  @override
+  String get annualBilling => 'Annual';
+
+  @override
+  String savePercent(String percent) {
+    return 'Save $percent%';
+  }
+
+  @override
+  String get mostPopularBadge => 'MOST POPULAR';
+
+  @override
+  String get recentSearches => 'Recent Searches';
+
+  @override
+  String get clearHistory => 'Clear History';
+
+  @override
+  String get searchSuggestions => 'Suggestions';
+
+  @override
+  String get popularSearches => 'Popular Searches';
+
+  @override
+  String get noSearchHistory => 'No recent searches';
 }

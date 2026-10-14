@@ -80,9 +80,9 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '• ',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
                     ),
                     Expanded(
                       child: RichText(
@@ -93,16 +93,15 @@ class CookingVoiceCommandsHelpSheet extends StatelessWidget {
                           children: [
                             TextSpan(
                               text: '"${cmd.example}"',
-                              style: const TextStyle(
+                              style: AppTypography.body.copyWith(
                                 fontWeight: FontWeight.w600,
                                 fontStyle: FontStyle.italic,
                               ),
                             ),
                             TextSpan(
                               text: ' — ${cmd.description}',
-                              style: TextStyle(
+                              style: AppTypography.footnote.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 13,
                               ),
                             ),
                           ],

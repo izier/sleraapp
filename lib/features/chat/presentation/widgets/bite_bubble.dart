@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -65,7 +66,7 @@ class BiteBubble extends StatelessWidget {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                   child: thumbnailUrl != null && thumbnailUrl.isNotEmpty
-                      ? CachedNetworkImage(
+                       ? CachedNetworkImage(
                           imageUrl: thumbnailUrl,
                           height: 150,
                           width: double.infinity,
@@ -116,9 +117,8 @@ class BiteBubble extends StatelessWidget {
                       ),
                       child: Text(
                         '${durationSeconds ~/ 60}:${(durationSeconds % 60).toString().padLeft(2, '0')}',
-                        style: const TextStyle(
+                        style: AppTypography.caption2.copyWith(
                           color: AppColors.textOnDark,
-                          fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -134,9 +134,8 @@ class BiteBubble extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: AppTypography.subheadline.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -153,8 +152,7 @@ class BiteBubble extends StatelessWidget {
                         Expanded(
                           child: Text(
                             '@$authorName',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: AppTypography.caption1.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),

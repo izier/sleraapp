@@ -86,7 +86,7 @@ void main() {
     // Verify Search title and Tabs
     expect(find.text('Recipes'), findsAtLeast(1));
     expect(find.text('Bites'), findsOneWidget);
-    expect(find.text('Collections'), findsOneWidget);
+    expect(find.text('Lists'), findsOneWidget);
     expect(find.text('Creators'), findsOneWidget);
 
     // Verify advanced filter Settings button is present

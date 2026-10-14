@@ -16,6 +16,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
+import '../../../../services/audio/sound_service.dart';
 
 class CallScreenPage extends ConsumerStatefulWidget {
   const CallScreenPage({
@@ -71,6 +72,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     if (_isVideoEnabled) {
       _initCamera();
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final soundService = ref.read(soundServiceProvider);
+      if (_status == CallStatus.calling) {
+        soundService.startLoop(SleraSound.callOutgoing);
+      } else if (_status == CallStatus.ringing) {
+        soundService.startLoop(SleraSound.callIncoming);
+      }
+    });
   }
 
   Future<void> _initCamera() async {
@@ -136,6 +147,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   @override
   void dispose() {
+    ref.read(soundServiceProvider).stopLoop();
     _durationTimer?.cancel();
     _rippleController.dispose();
     _cameraController?.dispose();
@@ -145,6 +157,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   void _onCallConnected() {
     if (_status == CallStatus.connected) return;
     setState(() => _status = CallStatus.connected);
+
+    final soundService = ref.read(soundServiceProvider);
+    soundService.stopLoop();
+    soundService.play(SleraSound.callConnected);
 
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -168,6 +184,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   Future<void> _endCall() async {
     _durationTimer?.cancel();
+    final soundService = ref.read(soundServiceProvider);
+    soundService.stopLoop();
+    soundService.play(SleraSound.callEnded);
+
     if (widget.isGroupCall) {
       await ref.read(chatControllerProvider).leaveGroupCall(
             callId: widget.callId,
@@ -187,6 +207,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   Future<void> _declineCall() async {
     _durationTimer?.cancel();
+    final soundService = ref.read(soundServiceProvider);
+    soundService.stopLoop();
+    soundService.play(SleraSound.callEnded);
+
     if (widget.isGroupCall) {
       if (mounted) context.pop();
     } else {
@@ -220,6 +244,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           if (current.status == CallStatus.connected && _status != CallStatus.connected) {
             _onCallConnected();
           } else if (current.status == CallStatus.ended || current.status == CallStatus.declined) {
+            final soundService = ref.read(soundServiceProvider);
+            soundService.stopLoop();
+            soundService.play(SleraSound.callEnded);
             if (mounted) context.pop();
           }
         }

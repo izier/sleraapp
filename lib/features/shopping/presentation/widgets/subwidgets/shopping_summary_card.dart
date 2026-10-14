@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_radius.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
+import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/shopping/domain/entities/regional_price_index.dart';
 import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
@@ -104,10 +105,8 @@ class ShoppingSummaryCard extends ConsumerWidget {
                         const SizedBox(width: 5),
                         Text(
                           t.marketRadarTitle,
-                          style: TextStyle(
+                          style: AppTypography.caption2Emphasized.copyWith(
                             color: theme.colorScheme.onSurface,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -135,21 +134,19 @@ class ShoppingSummaryCard extends ConsumerWidget {
                       color: theme.colorScheme.primary,
                       borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        const Icon(
                           CupertinoIcons.cart_badge_plus,
                           color: AppColors.textOnPrimary,
                           size: 14,
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 5),
                         Text(
-                          'Export Cart',
-                          style: TextStyle(
+                          t.shoppingExportCart,
+                          style: AppTypography.caption2Emphasized.copyWith(
                             color: AppColors.textOnPrimary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -442,6 +439,7 @@ class _StorePriceSpreadComparison extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final userPers = personalization ?? UserPersonalization.empty();
 
     final pasarCost = estimate.totalMin > 0
@@ -482,7 +480,7 @@ class _StorePriceSpreadComparison extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Store Price Spread',
+                      t.shoppingStorePriceSpread,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurface,
@@ -507,7 +505,7 @@ class _StorePriceSpreadComparison extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(
-                      'Save up to ${savingsPct.toStringAsFixed(0)}%',
+                      t.shoppingSaveUpTo(savingsPct.toStringAsFixed(0)),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.success,
                         fontWeight: FontWeight.bold,
@@ -524,7 +522,7 @@ class _StorePriceSpreadComparison extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Pasar Tradisional',
+                        t.marketRadarTradMarket,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -556,7 +554,7 @@ class _StorePriceSpreadComparison extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Supermarket',
+                        t.marketRadarSupermarket,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

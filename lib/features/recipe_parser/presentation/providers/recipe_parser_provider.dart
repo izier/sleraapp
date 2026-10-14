@@ -483,6 +483,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           .extract(sourceUrl);
 
       Map<String, dynamic> result;
+      Map<String, dynamic>? backendResult;
       if (extraction != null && extraction.hasRecipeEvidence) {
         jsonLd = extraction.recipeJson;
         parserInput = extraction.toPromptEvidence();
@@ -519,7 +520,6 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       } else {
         // Fallback: Local scrape failed or lacks evidence (e.g. Web CORS proxy blocked, or anti-bot).
         // First try the backend scraper Cloud Function which bypasses browser CORS.
-        Map<String, dynamic>? backendResult;
         try {
           if (kDebugMode) {
             print(
@@ -533,30 +533,69 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
         if (backendResult != null && backendResult['needsMoreContent'] != true) {
           result = backendResult;
+        } else if (backendResult != null &&
+            backendResult['jsonLd'] is Map &&
+            _hasSufficientStructuredRecipe(
+              backendResult['jsonLd'] as Map<String, dynamic>,
+            )) {
+          Logger.log(
+            'PARSER: Backend scraper provided structured Schema.org JSON-LD evidence, recovering...',
+          );
+          result = _recipeMapFromSchemaOrgJsonLd(
+            backendResult['jsonLd'] as Map<String, dynamic>,
+            detectedSourceUrl: sourceUrl,
+            fallbackLanguage: locale ?? 'en',
+          );
         } else {
-          // Send the raw URL to Gemini directly to let it use Google Search Grounding to fetch the content natively.
-          if (kDebugMode) {
-            print(
-              'PARSER: Backend scraper did not produce a full recipe. Sending raw URL to Gemini (grounding mode)...',
-            );
-          }
-          final parser = ref.read(aiServiceProvider);
-          try {
-            result = await parser.process(sourceUrl, locale: locale);
-          } on FormatException catch (e) {
-            Logger.log(
-              'Parser client grounding fallback returned non-JSON text: $e',
-            );
-            result = {
-              'needsMoreContent': true,
-              'reason': _localizationsFor(locale).errorLinkUnavailable,
-            };
-          } catch (e, st) {
-            Logger.warn('Parser client grounding fallback failed: $e\n$st');
-            result = {
-              'needsMoreContent': true,
-              'reason': _localizationsFor(locale).errorLinkUnavailable,
-            };
+          final rawEvidence = backendResult != null &&
+                  backendResult['rawEvidence'] is String &&
+                  (backendResult['rawEvidence'] as String).trim().isNotEmpty
+              ? backendResult['rawEvidence'] as String
+              : null;
+
+          if (rawEvidence != null) {
+            if (kDebugMode) {
+              print(
+                'PARSER: Backend scraper provided raw evidence. Sending evidence to Gemini parser...',
+              );
+            }
+            final parser = ref.read(aiServiceProvider);
+            try {
+              result = await parser.process(
+                rawEvidence,
+                locale: locale,
+              );
+            } catch (e) {
+              result = {
+                'needsMoreContent': true,
+                'reason': _localizationsFor(locale).errorLinkUnavailable,
+              };
+            }
+          } else {
+            // Send the raw URL to Gemini directly to let it use Google Search Grounding to fetch the content natively.
+            if (kDebugMode) {
+              print(
+                'PARSER: Backend scraper did not produce a full recipe. Sending raw URL to Gemini (grounding mode)...',
+              );
+            }
+            final parser = ref.read(aiServiceProvider);
+            try {
+              result = await parser.process(sourceUrl, locale: locale);
+            } on FormatException catch (e) {
+              Logger.log(
+                'Parser client grounding fallback returned non-JSON text: $e',
+              );
+              result = {
+                'needsMoreContent': true,
+                'reason': _localizationsFor(locale).errorLinkUnavailable,
+              };
+            } catch (e, st) {
+              Logger.warn('Parser client grounding fallback failed: $e\n$st');
+              result = {
+                'needsMoreContent': true,
+                'reason': _localizationsFor(locale).errorLinkUnavailable,
+              };
+            }
           }
         }
       }
@@ -568,12 +607,17 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       }
 
       if (result['needsMoreContent'] == true) {
-        if (jsonLd != null && _hasSufficientStructuredRecipe(jsonLd)) {
+        final candidateJsonLd = jsonLd ??
+            (backendResult != null && backendResult['jsonLd'] is Map
+                ? backendResult['jsonLd'] as Map<String, dynamic>
+                : null);
+        if (candidateJsonLd != null &&
+            _hasSufficientStructuredRecipe(candidateJsonLd)) {
           Logger.log(
             'PARSER: AI reported needsMoreContent, recovering from structured Schema.org JSON-LD evidence...',
           );
           result = _recipeMapFromSchemaOrgJsonLd(
-            jsonLd,
+            candidateJsonLd,
             detectedSourceUrl: sourceUrl,
             fallbackLanguage: locale ?? 'en',
           );
@@ -674,22 +718,18 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           errorMessage.contains('too many attempts') ||
           errorMessage.contains('429');
 
+      final loc = _localizationsFor(locale);
       if (isAppCheckError) {
-        errorMessage =
-            'App integrity verification failed. This usually happens on release builds if App Check or Play Integrity is not fully configured. '
-            'Please ensure your SHA-256 fingerprint is registered in the Firebase Console under App Check.';
+        errorMessage = loc.errorAppIntegrityFailed;
       } else if (isRateLimitError) {
-        errorMessage =
-            'Too many attempts. You have reached a temporary rate limit. '
-            'Please wait a few minutes before trying to parse another recipe.';
+        errorMessage = loc.errorTooManyAttemptsRateLimit;
       } else if (errorMessage.contains('permission-denied') ||
           errorMessage.contains('PERMISSION_DENIED')) {
         // If we have a parsed recipe, it means the main operation succeeded but a background task failed.
         // We should only show this error if we don't have a result yet.
         final currentJob = state.value;
         if (currentJob?.parsedRecipe == null) {
-          errorMessage =
-              'Permission denied. Ensure you are signed in and have sufficient quota for AI features.';
+          errorMessage = loc.errorAiQuotaPermissionDenied;
         } else {
           // Silent failure for background tasks if main parsing succeeded
           if (kDebugMode) {
@@ -1833,7 +1873,7 @@ Map<String, dynamic> _parseStructuredIngredientLine(String line) {
   }
 
   final measureRegex = RegExp(
-    r'^([\d\/\.,\s\-]+)?\s*(sdm|sdt|sm|st|kg|g|gr|gram|ons|ml|l|liter|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$',
+    r'^([\d\/\.,\s\-]+)?\s*(sdm|sdt|sm|st|kg|gram|gr|g|ons|ml|liter|l|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$',
     caseSensitive: false,
   );
 
@@ -1910,3 +1950,24 @@ String _slugifyIngredient(String name) {
       .trim()
       .replaceAll(RegExp(r'\s+'), '_');
 }
+
+@visibleForTesting
+bool hasSufficientStructuredRecipeForTesting(Map<String, dynamic> jsonLd) =>
+    _hasSufficientStructuredRecipe(jsonLd);
+
+@visibleForTesting
+Map<String, dynamic> recipeMapFromSchemaOrgJsonLdForTesting(
+  Map<String, dynamic> jsonLd, {
+  String? detectedSourceUrl,
+  String fallbackLanguage = 'en',
+}) =>
+    _recipeMapFromSchemaOrgJsonLd(
+      jsonLd,
+      detectedSourceUrl: detectedSourceUrl,
+      fallbackLanguage: fallbackLanguage,
+    );
+
+@visibleForTesting
+Map<String, dynamic> parseStructuredIngredientLineForTesting(String line) =>
+    _parseStructuredIngredientLine(line);
+

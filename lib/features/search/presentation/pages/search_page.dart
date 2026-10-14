@@ -44,6 +44,9 @@ import '../../../social/presentation/providers/video_post_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart'
     show socialActionsProvider;
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
+import '../../domain/entities/search_history_entry.dart';
+import '../providers/search_history_provider.dart';
+import '../widgets/search_suggestions_view.dart';
 
 const _recipePageSize = publicRecipeSearchPageSize;
 const _searchTagFilters = [
@@ -62,17 +65,21 @@ Widget _searchMessageShell({required Widget child}) {
       final width = constraints.hasBoundedWidth
           ? constraints.maxWidth
           : MediaQuery.sizeOf(context).width;
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: SleraBreakpoints.contentSidePaddingForWidth(
-              width,
-              compactPadding: AppSpacing.screenPadding,
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: SleraBreakpoints.contentSidePaddingForWidth(
+                width,
+                compactPadding: AppSpacing.screenPadding,
+              ),
             ),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: child,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: child,
+            ),
           ),
         ),
       );
@@ -128,9 +135,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   final _recipeScrollController = ScrollController();
   final _nestedScrollController = ScrollController();
   var _appBarCollapsed = false;
+  var _isSearchFocused = false;
 
   final List<Recipe> _recipes = [];
   final Map<String, UserProfile> _authorProfiles = {};
@@ -160,6 +169,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     _tabController = TabController(length: 4, vsync: this);
     _recipeScrollController.addListener(_onRecipeScroll);
     _nestedScrollController.addListener(_onNestedScroll);
+    _searchFocusNode.addListener(_onSearchFocusChange);
 
     // Task 2: Handle initial tag from query params
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -181,10 +191,18 @@ class _SearchPageState extends ConsumerState<SearchPage>
   void dispose() {
     _searchDebounce?.cancel();
     _tabController.dispose();
+    _searchFocusNode.removeListener(_onSearchFocusChange);
+    _searchFocusNode.dispose();
     _searchController.dispose();
     _recipeScrollController.dispose();
     _nestedScrollController.dispose();
     super.dispose();
+  }
+
+  void _onSearchFocusChange() {
+    if (mounted) {
+      setState(() => _isSearchFocused = _searchFocusNode.hasFocus);
+    }
   }
 
   void _onRecipeScroll() {
@@ -769,8 +787,19 @@ class _SearchPageState extends ConsumerState<SearchPage>
         controller: _nestedScrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar.large(
-            surfaceTintColor: AppColors.transparent,
+            backgroundColor: theme.scaffoldBackgroundColor,
+            surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 3.0,
+            leading: IconButton(
+              icon: const Icon(CupertinoIcons.back),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(RouteNames.home);
+                }
+              },
+            ),
             title: Text(t.searchTitle),
           ),
           SliverPadding(
@@ -779,6 +808,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
               child: _boundedSearchRow(
                 context,
                 Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
                       padding: EdgeInsets.symmetric(
@@ -789,6 +819,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                           Expanded(
                             child: AppSearchBar(
                               controller: _searchController,
+                              focusNode: _searchFocusNode,
                               hintText: t.searchPeopleAndRecipes,
                               onChanged: (value) {
                                 if (value.isEmpty) {
@@ -816,6 +847,25 @@ class _SearchPageState extends ConsumerState<SearchPage>
                                     }
                                   },
                                 );
+                              },
+                              onSubmitted: (value) {
+                                final trimmed = value.trim();
+                                if (trimmed.isNotEmpty) {
+                                  ref
+                                      .read(
+                                        searchHistoryProvider(
+                                          SearchScope.explore,
+                                        ).notifier,
+                                      )
+                                      .addQuery(trimmed);
+                                }
+                                _searchFocusNode.unfocus();
+                                setState(() {
+                                  _query = value;
+                                  _isSearchFocused = false;
+                                  _isDebouncing = false;
+                                });
+                                _loadMoreRecipes(clear: true);
                               },
                               onClear: () {
                                 _searchDebounce?.cancel();
@@ -850,6 +900,35 @@ class _SearchPageState extends ConsumerState<SearchPage>
                         ],
                       ),
                     ),
+                    if (_isSearchFocused) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      SearchSuggestionsView(
+                        scope: SearchScope.explore,
+                        region: personalization.region,
+                        query: _searchController.text,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: searchSidePadding,
+                        ),
+                        onSelect: (selected) {
+                          _searchController.text = selected;
+                          _searchDebounce?.cancel();
+                          _searchFocusNode.unfocus();
+                          ref
+                              .read(
+                                searchHistoryProvider(
+                                  SearchScope.explore,
+                                ).notifier,
+                              )
+                              .addQuery(selected);
+                          setState(() {
+                            _query = selected;
+                            _isSearchFocused = false;
+                            _isDebouncing = false;
+                          });
+                          _loadMoreRecipes(clear: true);
+                        },
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -959,6 +1038,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
               scrollController: _recipeScrollController,
               onTagTap: (tag) {
                 _searchController.text = tag;
+                ref
+                    .read(
+                      searchHistoryProvider(SearchScope.explore).notifier,
+                    )
+                    .addQuery(tag);
                 setState(() => _query = tag);
                 _loadMoreRecipes(clear: true);
               },

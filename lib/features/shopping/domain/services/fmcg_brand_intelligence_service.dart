@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/firestore/firestore_permission_logger.dart';
+
 /// Brand basket occurrence and market penetration telemetry.
 class BrandBasketTelemetry {
   const BrandBasketTelemetry({
@@ -150,10 +152,41 @@ class FmcgBrandIntelligenceService {
         });
         if (newDict.isNotEmpty) {
           _cachedBrandDictionary = newDict;
-          return _cachedBrandDictionary;
         }
       }
+
+      // Also ingest FMCG brands from canonical products collection
+      try {
+        final productsSnap = await db
+            .collection('products')
+            .limit(100)
+            .get(const GetOptions(source: Source.serverAndCache));
+        for (final doc in productsSnap.docs) {
+          final data = doc.data();
+          final brand = data['brand']?.toString();
+          final ingredientId = data['ingredientId']?.toString() ?? 'packaged';
+          if (brand != null && brand.trim().isNotEmpty) {
+            final list = _cachedBrandDictionary.putIfAbsent(ingredientId, () => []);
+            if (!list.contains(brand.trim())) {
+              list.add(brand.trim());
+            }
+          }
+        }
+      } catch (err) {
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'BrandIntelligence',
+          operation: 'syncProducts',
+          path: 'products',
+          error: err,
+        );
+      }
     } catch (e) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'BrandIntelligence',
+        operation: 'syncBrandDictionary',
+        path: 'system_taxonomies/fmcg_brands',
+        error: e,
+      );
       developer.log(
         'Failed to sync FMCG brand dictionary from Firestore, using cache: $e',
       );
@@ -167,6 +200,12 @@ class FmcgBrandIntelligenceService {
     try {
       await db.collection('fmcg_brand_telemetry').add(telemetry.toMap());
     } catch (e) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'BrandIntelligence',
+        operation: 'recordBrandPurchase',
+        path: 'fmcg_brand_telemetry',
+        error: e,
+      );
       developer.log('Failed to log FMCG brand telemetry to Firestore: $e');
     }
   }

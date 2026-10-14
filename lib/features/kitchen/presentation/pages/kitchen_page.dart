@@ -24,6 +24,7 @@ import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
 import '../widgets/kitchen_action_hub_sheet.dart';
+import '../widgets/kitchen_tools_sheet.dart';
 
 bool kitchenUsesSplitWorkspaceForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -407,6 +408,14 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           ),
           onPressed: () => _showActionHub(context),
         ),
+      IconButton(
+        tooltip: t.kitchenToolsTitle,
+        icon: const Icon(
+          CupertinoIcons.ellipsis_circle,
+          size: 24,
+        ),
+        onPressed: () => KitchenToolsSheet.show(context),
+      ),
     ];
   }
 }

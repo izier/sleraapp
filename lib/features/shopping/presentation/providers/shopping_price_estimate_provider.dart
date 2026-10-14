@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
@@ -193,13 +194,22 @@ Future<Map<String, RegionalPriceIndex>> _fetchRegionalIndexes(
     'ingredient_price_index',
   );
 
-  for (final chunk in _chunks(uniqueIds, 10)) {
-    final snapshot = await collection
-        .where(FieldPath.documentId, whereIn: chunk)
-        .get();
-    for (final doc in snapshot.docs) {
-      indexes[doc.id] = RegionalPriceIndex.fromMap(doc.id, doc.data());
+  try {
+    for (final chunk in _chunks(uniqueIds, 10)) {
+      final snapshot = await collection
+          .where(FieldPath.documentId, whereIn: chunk)
+          .get();
+      for (final doc in snapshot.docs) {
+        indexes[doc.id] = RegionalPriceIndex.fromMap(doc.id, doc.data());
+      }
     }
+  } catch (e) {
+    FirestorePermissionLogger.logIfPermissionDenied(
+      feature: 'ShoppingPriceEstimates',
+      operation: 'fetchRegionalIndexes',
+      path: 'ingredient_price_index',
+      error: e,
+    );
   }
 
   return indexes;

@@ -160,7 +160,9 @@ final recipeCostTiersProvider =
               }
             }
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('[RecipeCostTierBreakdown] Index resolution error: $e');
+        }
 
         // Resolve final local price (prefer pantry over index)
         final finalLocalPrice = localPrice ?? localIndexPrice;

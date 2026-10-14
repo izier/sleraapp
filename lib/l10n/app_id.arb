@@ -521,6 +521,9 @@
   "personalizationSkipFailed": "Gagal melewati: {error}",
   "personalizationRegionTitle": "Di mana kamu tinggal?",
   "personalizationRegionSubtitle": "Ini otomatis mengatur mata uang, sistem satuan, dan bahan pokok lokal.",
+  "personalizationCityTitle": "Kota atau Kabupaten",
+  "personalizationCitySubtitle": "Mengaktifkan akurasi harga pasar hiper-lokal dan intelijen bahan pangan.",
+  "personalizationCityCustomHint": "Ketik nama kota atau kabupaten lain...",
   "quantityDisplayTitle": "Bagaimana SLERA menampilkan takaran?",
   "quantityDisplaySubtitle": "Pilih gaya yang paling mudah saat memasak.",
   "quantityDisplayFraction": "Pecahan (1 1/2 cup)",
@@ -957,6 +960,30 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "chatItemsCount": "{count} item",
+  "@chatItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatMoreItemsCount": "+{count} item lainnya",
+  "@chatMoreItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatEstTotal": "Perkiraan Total: {total}",
+  "@chatEstTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
       }
     }
   },
@@ -2212,6 +2239,8 @@
   "filterChecked": "Selesai",
   "kitchenActionHubTitle": "Aksi Dapur",
   "kitchenActionHubSubtitle": "Pindai, rekam, atau tambah bahan",
+  "kitchenToolsTitle": "Menu & Alat Dapur",
+  "kitchenToolsSubtitle": "Chef AI, radar pasar pangan, dan integrasi pintar",
   "kitchenInsightsTitle": "Wawasan Dapur",
   "kitchenInsightsExpand": "Lihat wawasan",
   "kitchenInsightsCollapse": "Sembunyikan wawasan",
@@ -2397,5 +2426,441 @@
   "marketRadarApplyAlternative": "Ganti",
   "marketRadarApplied": "Diganti",
   "marketRadarEmptyBasketPrompt": "Tambahkan barang ke daftar belanja untuk melihat perbandingan harga toko & brand.",
-  "marketRadarUpgradeForFullRoute": "Upgrade ke Slera Plus untuk membuka rute belanja lengkap & hemat maksimal."
+  "marketRadarUpgradeForFullRoute": "Upgrade ke Slera Plus untuk membuka rute belanja lengkap & hemat maksimal.",
+  "marketRadarSembakoTab": "9 Bahan Pokok",
+  "marketRadarTopMovers": "Pergerakan Terbesar Hari Ini",
+  "marketRadarSearchHint": "Cari harga beras, telur, cabai...",
+  "marketRadarCatAll": "Semua",
+  "marketRadarCatStrategic": "Komoditas Strategis",
+  "marketRadarCatProtein": "Protein & Daging",
+  "marketRadarCatProduce": "Sayur & Bumbu",
+  "marketRadarCatPantry": "Pantry & Minyak",
+  "marketRadarEmptyCommodityTitle": "Belum Ada Indeks Harga",
+  "marketRadarEmptyCommodityMsg": "Data harga pasar belum tercatat untuk kategori atau wilayah ini. Catatan belanja komunitas akan memperbarui indeks ini.",
+  "marketRadarEmptySembakoTitle": "Data Sembako Belum Tersedia",
+  "marketRadarEmptySembakoMsg": "Belum ada data agregat 9 bahan pokok untuk wilayah ini. Data akan otomatis terupdate saat transaksi pasar tersedia.",
+  "marketRadarBannerTitle": "Tren Harga Pasar & Komoditas",
+  "marketRadarBannerSubtitle": "Pantau pergerakan harga sembako & toko termurah di wilayah Anda",
+  "marketRadarLiveBadge": "LIVE",
+  "marketRadarOfflineBadge": "Tersimpan (Offline)",
+  "marketRadarStrategicBadge": "Strategis",
+  "marketRadarRangeLabel": "Rentang: {min} - {max} / {unit}",
+  "@marketRadarRangeLabel": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarRangeNoUnitLabel": "Rentang: {min} - {max}",
+  "@marketRadarRangeNoUnitLabel": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarStableBadge": "Stabil",
+  "marketRadarTradMarket": "Pasar Tradisional",
+  "marketRadarSupermarket": "Supermarket",
+  "marketRadarCheapestBadge": "Termurah",
+  "marketRadarNational": "Nasional",
+  "marketRadarLoadFailed": "Gagal memuat indeks komoditas: {error}",
+  "@marketRadarLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSembakoSectionTitle": "9 Bahan Pokok (Sembako)",
+  "settingsStorageManagementSubtitle": "Kelola cache & penyimpanan offline",
+  "settingsVoiceCommandsTitle": "Panduan Perintah Suara",
+  "settingsVoiceCommandsSubtitle": "Lihat daftar perintah suara untuk memasak",
+  "settingsWhoCanMessageTitle": "Siapa yang dapat mengirim pesan",
+  "settingsWhoCanMessageSubtitle": "Pilih siapa yang diizinkan mengirim pesan chat langsung",
+  "storageAppCacheAndData": "Cache & Data Aplikasi",
+  "storageLegendImages": "Gambar",
+  "storageLegendAudioVideo": "Audio / Video",
+  "storageLegendChatMedia": "Media Chat",
+  "storageLegendTempFiles": "File Sementara",
+  "storageCategoriesTitle": "Kategori Penyimpanan",
+  "storageClearAllButton": "Hapus Semua Media Cache",
+  "storageOfflineActiveTitle": "Akses Offline Aktif",
+  "storageOfflineActiveDesc": "Resep, Dapur, Belanja, dan Mode Masak bekerja secara offline menggunakan cache disk lokal.",
+  "storageClearedSuccess": "{label} berhasil dibersihkan",
+  "@storageClearedSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "storageClearAllConfirmDesc": "Ini akan menghapus semua media terunduh, cache gambar resep, catatan suara, dan file pratinjau sementara dari perangkat Anda. Data yang tersimpan di server tidak akan dihapus.",
+  "storageClearAllConfirmAction": "Hapus Semua",
+  "storageAllCachesLabel": "Semua cache",
+  "storageImageCacheLabel": "Cache gambar",
+  "storageAudioVideoCacheLabel": "Cache audio & video",
+  "storageChatMediaCacheLabel": "Cache media chat",
+  "storageTempFilesLabel": "File sementara",
+  "zeroWasteAlert": "Peringatan Bebas Sampah: {count} Bahan Kedaluwarsa",
+  "@zeroWasteAlert": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zeroWastePointsBonus": "Cegah sisa makanan & dapatkan +{points} Poin Slera!",
+  "@zeroWastePointsBonus": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryConsumedToast": "{name} telah digunakan",
+  "@pantryConsumedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryChefIdeasPantryOnly": "Tanya Chef Slera ide masakan dari stok...",
+  "pantryChefIdeasExtras": "Tanya Chef Slera (+bahan tambahan)...",
+  "recipeServingsAndIngredients": "{servings} Porsi • {count} Bahan",
+  "@recipeServingsAndIngredients": {
+    "placeholders": {
+      "servings": {
+        "type": "num"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeMoreItemsCount": "+{count} bahan lainnya",
+  "@recipeMoreItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefWelcomeGreeting": "Halo! Saya Chef Slera. Beritahu saya hidangan apa yang ingin kamu masak, atau minta ide resep dari bahan stok dapurmu!",
+  "pantryChefErrorMessage": "Saya mengalami kendala memeriksa bahan resep. Bisakah kamu bertanya lagi?",
+  "pantryChefBannerTitle": "Chef Slera — Masak dari Stok Dapur",
+  "pantryChefBannerSubtitle": "Buat resep khusus dengan AI menggunakan bahan yang kamu miliki.",
+  "minThresholdLabel": "Batas Minimum (≤)",
+  "restockAmountLabel": "Jumlah Restock (+)",
+  "triggerWhenLow": "Saat Menipis",
+  "triggerWeekly": "Jadwal Mingguan",
+  "triggerBoth": "Keduanya",
+  "substitutionsForIngredient": "Substitusi untuk \"{ingredient}\"",
+  "@substitutionsForIngredient": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "noSubstitutionsFound": "Tidak ditemukan substitusi langsung.",
+  "inYourPantry": "Di Dapur Anda",
+  "estimatedSavings": "Hemat ~{percent}%",
+  "@estimatedSavings": {
+    "placeholders": {
+      "percent": {
+        "type": "num"
+      }
+    }
+  },
+  "communityVerified": "{count} terverifikasi",
+  "@communityVerified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "substitutionRatio": "Rasio: {ratio}",
+  "@substitutionRatio": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  },
+  "useSubstitution": "Gunakan {name}",
+  "@useSubstitution": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToLoadSubstitutions": "Gagal memuat substitusi",
+  "enterCreatorHandlePrompt": "Silakan masukkan nama akun kreator Anda",
+  "recipeClaimedSuccess": "👑 Resep berhasil diklaim! Kepemilikan diperbarui.",
+  "claimVerificationFailed": "Verifikasi klaim gagal.",
+  "claimSubmissionFailed": "Gagal mengirim permintaan klaim.",
+  "unknownCreator": "Kreator Tidak Dikenal",
+  "originalImportedCreator": "Kreator sumber impor: \"{creator}\"",
+  "@originalImportedCreator": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationSummaryTitle": "📋 *RINGKASAN PENAWARAN KATERING*",
+  "quotationMenuLabel": "Menu: {title}",
+  "@quotationMenuLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationVolumeLabel": "Volume: {servings} porsi",
+  "@quotationVolumeLabel": {
+    "placeholders": {
+      "servings": {
+        "type": "int"
+      }
+    }
+  },
+  "quotationSellingPriceLabel": "Harga Jual: {price} / porsi",
+  "@quotationSellingPriceLabel": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTotalValueLabel": "Total Nilai Penawaran: {total}",
+  "@quotationTotalValueLabel": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationFinancialAnalysisTitle": "📊 *ANALISIS HPP & MARGIN (INTERNAL)*",
+  "quotationEstimatedCogsLabel": "Estimasi HPP: {cogs} / porsi ({pct}%)",
+  "@quotationEstimatedCogsLabel": {
+    "placeholders": {
+      "cogs": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTotalCogsLabel": "Total HPP Bahan: {cogs}",
+  "@quotationTotalCogsLabel": {
+    "placeholders": {
+      "cogs": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationProjectedProfitLabel": "Proyeksi Gross Profit: {profit} ({pct}% Margin)",
+  "@quotationProjectedProfitLabel": {
+    "placeholders": {
+      "profit": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTopDriversTitle": "🥩 *KOMPONEN BIAYA TERBESAR (PARETO)*:",
+  "quotationCreatedWithSlera": "Dibuat via Slera Food Intelligence ⚡",
+  "errorAppIntegrityFailed": "Verifikasi integritas aplikasi gagal. Ini biasanya terjadi jika App Check atau Play Integrity belum dikonfigurasi.",
+  "errorTooManyAttemptsRateLimit": "Terlalu banyak percobaan. Anda mencapai batas sementara. Tunggu beberapa menit sebelum mengimpor resep lagi.",
+  "errorAiQuotaPermissionDenied": "Akses ditolak. Pastikan Anda telah masuk dan memiliki kuota fitur AI yang cukup.",
+  "shoppingBoughtBy": "Dibeli oleh {shopperName}",
+  "@shoppingBoughtBy": {
+    "placeholders": {
+      "shopperName": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingAddedBy": "Ditambahkan oleh {addedByName}",
+  "@shoppingAddedBy": {
+    "placeholders": {
+      "addedByName": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingExportCart": "Ekspor Keranjang",
+  "shoppingStorePriceSpread": "Perbandingan Harga Toko",
+  "shoppingSaveUpTo": "Hemat hingga {percent}%",
+  "@shoppingSaveUpTo": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingExportCartSubtitle": "Pilih toko pesan antar belanjaan pilihanmu ({count} item)",
+  "@shoppingExportCartSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeClipboardWhatsApp": "Salin Teks / WhatsApp",
+  "shoppingCartCopiedOpening": "Daftar belanja disalin ke papan klip & membuka {store}!",
+  "@shoppingCartCopiedOpening": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingCartCopied": "Daftar belanja disalin ke papan klip!",
+  "stepNumberBadge": "LANGKAH {number}",
+  "@stepNumberBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "groupCookActive": "Masak Bersama ({count} aktif)",
+  "@groupCookActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assignStep": "Pilih Langkah",
+  "startGroupCook": "Mulai Masak Bersama",
+  "groupCookStarted": "Sesi masak bersama dimulai!",
+  "groupCookEnded": "Sesi masak bersama berakhir",
+  "endGroupCook": "Akhiri Masak Bersama",
+  "leaveGroupCook": "Tinggalkan Masak Bersama",
+  "mealPrepBatchTitle": "Jadwal & Urutan Batch Meal Prep",
+  "mealPrepBatchSummary": "{count} Menu Siap Masak • ~{minutes} mnt",
+  "@mealPrepBatchSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "mealPrepCompletedTasks": "{done} / {total} selesai",
+  "@mealPrepCompletedTasks": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mealPrepTimeline": "Timeline Urutan",
+  "mealPrepCombinedGrocery": "Bahan Gabungan",
+  "mealPrepStorageReheat": "Panduan Simpan",
+  "instantFixes": "Solusi Instan",
+  "askAiChef": "Tanya AI Chef",
+  "dishStyle": "Kategori Hidangan:",
+  "dishStyleAll": "Semua",
+  "dishStyleSoups": "Kuah / Sup / Gulai",
+  "dishStyleStirFry": "Tumis / Goreng / Kering",
+  "tasteTroubleshootingPrompt": "Belum menemukan solusi yang pas?",
+  "tasteTroubleshootingDesc": "Prioritaskan template di atas. Jika kondisi masakan Anda kompleks, Anda dapat berkonsultasi dengan AI Chef.",
+  "consultAiChef": "Konsultasikan dengan AI Chef",
+  "inYourPantryItem": "Tersedia di Dapur: {item}",
+  "@inYourPantryItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChefDiagnosis": "Diagnosis AI Chef",
+  "actionSteps": "Langkah Tindakan:",
+  "utilizingPantryStock": "Memanfaatkan stok dapur: {item}",
+  "@utilizingPantryStock": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "cookingFinishFailed": "Gagal menyelesaikan proses masak dan memperbarui stok dapur. Silakan coba lagi.",
+  "feedAll": "Semua",
+  "feedCookable": "Siap Masak",
+  "noCookableVideos": "Tidak Ada Video yang Siap Dimasak",
+  "noVideosAvailable": "Belum ada video tersedia",
+  "noCookableVideosDesc": "Bahan di dapur Anda belum mencukupi 100% untuk video saat ini.",
+  "checkBackLaterBites": "Cek kembali nanti untuk video baru!",
+  "goToPantry": "Buka Dapur",
+  "savedAction": "Tersimpan",
+  "saveAction": "Simpan",
+  "reportBite": "Laporkan Bite",
+  "shareViaOtherApps": "Bagikan via aplikasi lain...",
+  "uploadBiteVideo": "Unggah Video Bite",
+  "failedToLoadRecipes": "Gagal memuat resep",
+  "notSignedIn": "Belum masuk akun",
+  "attachRecipeRequired": "Harap tautkan resep terstruktur ke Bite ini.",
+  "selectVideoFileRequired": "Harap pilih berkas video.",
+  "enterBiteTitleRequired": "Harap masukkan judul untuk Bite Anda.",
+  "bitePublishedSuccess": "Bite berhasil diunggah dan siap dimasak!",
+  "categoryCookingHacks": "Tips Memasak",
+  "categoryQuickMeals": "Menu Kilat",
+  "categoryUrbanGarden": "Kebun Kota",
+  "categoryHardwareReview": "Ulasan Alat Masak",
+  "categoryBakingPastry": "Kue & Pastry",
+  "categoryStreetFood": "Jajanan Kaki Lima",
+  "categoryOther": "Lainnya",
+  "messagesRestrictedFromUser": "{name} hanya menerima pesan dari akun yang mereka ikuti.",
+  "@messagesRestrictedFromUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "likeBiteFailed": "Gagal memperbarui status suka. Silakan coba lagi.",
+  "saveBiteFailed": "Gagal menyimpan bite. Silakan coba lagi.",
+  "biteCommentsAttachedRecipe": "Komentar pada resep tertaut",
+  "monthlyBilling": "Bulanan",
+  "annualBilling": "Tahunan",
+  "savePercent": "Hemat {percent}%",
+  "@savePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "mostPopularBadge": "PALING POPULER",
+  "recentSearches": "Pencarian Terkini",
+  "clearHistory": "Hapus Riwayat",
+  "searchSuggestions": "Saran Pencarian",
+  "popularSearches": "Pencarian Populer",
+  "noSearchHistory": "Belum ada riwayat pencarian"
 }

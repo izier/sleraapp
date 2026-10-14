@@ -162,6 +162,7 @@ class WebRecipeExtractor {
         final encoded = Uri.encodeComponent(url);
         candidateUrls = [
           'https://corsproxy.io/?$encoded',
+          'https://api.codetabs.com/v1/proxy?quest=$encoded',
           'https://api.allorigins.win/raw?url=$encoded',
         ];
       } else {

@@ -17,6 +17,7 @@ import '../../domain/entities/pantry_line.dart';
 import '../providers/pantry_chef_provider.dart';
 import '../providers/pantry_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/audio/sound_service.dart';
 
 class PantryChefSheet extends ConsumerStatefulWidget {
   const PantryChefSheet({super.key});
@@ -51,6 +52,10 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
     if (prompt.isEmpty) return;
 
     _inputController.clear();
+    ref.read(soundServiceProvider).play(
+          SleraSound.actionPop,
+          haptic: SleraHaptic.light,
+        );
     ref.read(pantryChefNotifierProvider.notifier).sendMessage(prompt);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,6 +74,18 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final chefState = ref.watch(pantryChefNotifierProvider);
+
+    ref.listen(pantryChefNotifierProvider, (previous, next) {
+      if (next.messages.length > (previous?.messages.length ?? 0)) {
+        final lastMsg = next.messages.last;
+        if (lastMsg.recipeCandidate != null) {
+          ref.read(soundServiceProvider).play(
+                SleraSound.aiMagicRecipe,
+                haptic: SleraHaptic.medium,
+              );
+        }
+      }
+    });
 
     final pantryLinesAsync = ref.watch(pantryLinesProvider);
     final pantryLines = pantryLinesAsync.value ?? [];
@@ -352,8 +369,8 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                   child: AppTextField(
                     controller: _inputController,
                     hintText: chefState.isStrict
-                        ? 'Ask Chef Slera for pantry-only ideas...'
-                        : 'Ask Chef Slera (+extra ingredients allowed)...',
+                        ? t.pantryChefIdeasPantryOnly
+                        : t.pantryChefIdeasExtras,
                     onSubmitted: (_) => _sendMessage(),
                   ),
                 ),
@@ -381,7 +398,7 @@ class _SuggestionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ActionChip(
-      label: Text(label, style: const TextStyle(fontSize: 11)),
+      label: Text(label, style: AppTypography.labelSmall),
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
@@ -440,7 +457,10 @@ class _RecipeCandidateCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${recipe.servings} Servings • ${recipe.ingredients.length} Ingredients',
+                  t.recipeServingsAndIngredients(
+                    recipe.servings,
+                    recipe.ingredients.length,
+                  ),
                   style: AppTypography.caption2.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -490,7 +510,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                 }),
                 if (recipe.ingredients.length > 4)
                   Text(
-                    '+${recipe.ingredients.length - 4} more items',
+                    t.recipeMoreItemsCount(recipe.ingredients.length - 4),
                     style: AppTypography.caption2.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -503,7 +523,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(CupertinoIcons.bookmark, size: 12),
-                        label: Text(t.save, style: const TextStyle(fontSize: 11)),
+                        label: Text(t.save, style: AppTypography.labelSmall),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           visualDensity: VisualDensity.compact,
@@ -519,7 +539,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                                 content: Text(
                                   success
                                       ? t.recipeSaved
-                                      : 'Failed to save recipe.',
+                                      : t.errorSomethingWentWrong,
                                 ),
                               ),
                             );
@@ -531,7 +551,7 @@ class _RecipeCandidateCard extends ConsumerWidget {
                     Expanded(
                       child: FilledButton.icon(
                         icon: const Icon(CupertinoIcons.flame_fill, size: 12),
-                        label: Text(t.cookAction, style: const TextStyle(fontSize: 11)),
+                        label: Text(t.cookAction, style: AppTypography.labelSmall),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           visualDensity: VisualDensity.compact,

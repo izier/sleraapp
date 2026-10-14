@@ -6,6 +6,8 @@ import '../../../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:hive/hive.dart';
+import '../../../../core/firestore/firestore_permission_logger.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../features/activity/domain/entities/user_notification.dart';
 import '../../../../services/firebase/notification_service.dart';
 import '../../../../shared/utils/unit_converter.dart';
@@ -19,6 +21,7 @@ import '../../../recipe/data/services/legacy_recipe_variation_id.dart';
 import '../../../recipe/presentation/providers/recipe_cost_provider.dart';
 import '../../../../services/analytics/kitchen_metrics_tracker.dart';
 import '../widgets/deduction_review_sheet.dart';
+import '../../../../services/audio/sound_service.dart';
 
 const Object _unset = Object();
 const String _cookingSessionCacheBox = 'active_cooking_sessions_cache';
@@ -364,6 +367,15 @@ class CookingNotifier extends StateNotifier<CookingState> {
               _scheduleRunningTimerAlarms(entry.key, entry.value);
             }
           }
+        },
+        onError: (e, st) {
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'CookingSessions',
+            operation: 'listenSessions',
+            path: 'users/$userId/active_cooking_sessions',
+            error: e,
+            stackTrace: st,
+          );
         });
   }
 
@@ -374,12 +386,23 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
     await _persistCachedSessions(user.id);
 
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.id)
-        .collection('active_cooking_sessions')
-        .doc(recipeId)
-        .set(session.toMap());
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.id)
+          .collection('active_cooking_sessions')
+          .doc(recipeId)
+          .set(session.toMap());
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'CookingSessions',
+        operation: 'persistSession',
+        path: 'users/${user.id}/active_cooking_sessions/$recipeId',
+        error: e,
+        stackTrace: st,
+      );
+      Logger.error('Failed to persist active cooking session $recipeId', e, st);
+    }
   }
 
   Future<void> _restoreCachedSessions(String userId) async {
@@ -610,9 +633,11 @@ class CookingNotifier extends StateNotifier<CookingState> {
         );
     final costSnapshot = await _cookingHistoryCostSnapshot(recipe);
 
-    final result = await firestore.runTransaction<CookingCompletionResult>((
-      transaction,
-    ) async {
+    CookingCompletionResult result;
+    try {
+      result = await firestore.runTransaction<CookingCompletionResult>((
+        transaction,
+      ) async {
       final lineRefs = <String, DocumentReference<Map<String, dynamic>>>{};
       if (householdId.isNotEmpty) {
         for (final input in deductionInputs) {
@@ -783,13 +808,24 @@ class CookingNotifier extends StateNotifier<CookingState> {
         ...costSnapshot,
       });
 
-      return CookingCompletionResult(
-        historyId: historyRef.id,
-        pantryChanged: pantryRestorations.isNotEmpty,
-        depletedIngredientNames: depletedIngredientNames,
-        lowStockIngredientNames: lowStockIngredientNames,
+        return CookingCompletionResult(
+          historyId: historyRef.id,
+          pantryChanged: pantryRestorations.isNotEmpty,
+          depletedIngredientNames: depletedIngredientNames,
+          lowStockIngredientNames: lowStockIngredientNames,
+        );
+      });
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'CookingSessions',
+        operation: 'finishCookingTransaction',
+        path: 'cooking_history/${historyRef.id}',
+        error: e,
+        stackTrace: st,
       );
-    });
+      Logger.error('finishCooking transaction failed for $recipeId', e, st);
+      return null;
+    }
 
     await _cancelSessionTimerAlarms(recipeId, session.timers);
     final nextSessions = Map<String, RecipeCookingState>.from(state.sessions);
@@ -814,6 +850,20 @@ class CookingNotifier extends StateNotifier<CookingState> {
         servings: recipe.servings,
         duration: const Duration(minutes: 30),
       );
+    } catch (_) {}
+
+    // Clean up active household group cook session for this recipe if any
+    try {
+      if (householdId.isNotEmpty) {
+        final groupSnap = await firestore
+            .collection('group_cook_sessions')
+            .where('householdId', isEqualTo: householdId)
+            .where('recipeId', isEqualTo: recipeId)
+            .get();
+        for (final doc in groupSnap.docs) {
+          await doc.reference.delete();
+        }
+      }
     } catch (_) {}
 
     return result;
@@ -894,7 +944,15 @@ class CookingNotifier extends StateNotifier<CookingState> {
             servings: servings,
           );
       return true;
-    } catch (_) {
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'CookingLeftovers',
+        operation: 'appendLeftoverDish',
+        path: 'households/$householdId/pantry_lines',
+        error: e,
+        stackTrace: st,
+      );
+      Logger.error('recordLeftovers failed for $recipeId', e, st);
       return false;
     }
   }
@@ -923,7 +981,15 @@ class CookingNotifier extends StateNotifier<CookingState> {
         'createdAt': FieldValue.serverTimestamp(),
       });
       return true;
-    } catch (_) {
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'RecipeReviews',
+        operation: 'submitCookedReviewPhoto',
+        path: 'recipes/$recipeId/reviews',
+        error: e,
+        stackTrace: st,
+      );
+      Logger.error('submitCookedReviewPhoto failed for $recipeId', e, st);
       return false;
     }
   }
@@ -935,48 +1001,60 @@ class CookingNotifier extends StateNotifier<CookingState> {
     final firestore = FirebaseFirestore.instance;
     final historyRef = firestore.collection('cooking_history').doc(historyId);
 
-    return firestore.runTransaction<bool>((transaction) async {
-      final historySnapshot = await transaction.get(historyRef);
-      if (!historySnapshot.exists) return false;
+    try {
+      return await firestore.runTransaction<bool>((transaction) async {
+        final historySnapshot = await transaction.get(historyRef);
+        if (!historySnapshot.exists) return false;
 
-      final history = historySnapshot.data() ?? const <String, dynamic>{};
-      if (history['userId'] != user.id ||
-          history['pantryDeductionUndone'] == true) {
-        return false;
-      }
+        final history = historySnapshot.data() ?? const <String, dynamic>{};
+        if (history['userId'] != user.id ||
+            history['pantryDeductionUndone'] == true) {
+          return false;
+        }
 
-      final householdId = history['householdId']?.toString() ?? '';
-      final restorations = history['pantryRestorations'];
-      if (householdId.isEmpty || restorations is! List) return false;
+        final householdId = history['householdId']?.toString() ?? '';
+        final restorations = history['pantryRestorations'];
+        if (householdId.isEmpty || restorations is! List) return false;
 
-      var restoredAny = false;
-      for (final raw in restorations) {
-        if (raw is! Map) continue;
-        final lineId = raw['lineId']?.toString() ?? '';
-        final data = raw['data'];
-        if (lineId.isEmpty || data is! Map) continue;
+        var restoredAny = false;
+        for (final raw in restorations) {
+          if (raw is! Map) continue;
+          final lineId = raw['lineId']?.toString() ?? '';
+          final data = raw['data'];
+          if (lineId.isEmpty || data is! Map) continue;
 
-        final lineRef = firestore
-            .collection('households')
-            .doc(householdId)
-            .collection('pantry_lines')
-            .doc(lineId);
-        transaction.set(
-          lineRef,
-          Map<String, dynamic>.from(data),
-          SetOptions(merge: false),
-        );
-        restoredAny = true;
-      }
+          final lineRef = firestore
+              .collection('households')
+              .doc(householdId)
+              .collection('pantry_lines')
+              .doc(lineId);
+          transaction.set(
+            lineRef,
+            Map<String, dynamic>.from(data),
+            SetOptions(merge: false),
+          );
+          restoredAny = true;
+        }
 
-      if (!restoredAny) return false;
+        if (!restoredAny) return false;
 
-      transaction.update(historyRef, {
-        'pantryDeductionUndone': true,
-        'pantryDeductionUndoneAt': FieldValue.serverTimestamp(),
+        transaction.update(historyRef, {
+          'pantryDeductionUndone': true,
+          'pantryDeductionUndoneAt': FieldValue.serverTimestamp(),
+        });
+        return true;
       });
-      return true;
-    });
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'CookingHistory',
+        operation: 'undoPantryDeductions',
+        path: 'cooking_history/$historyId',
+        error: e,
+        stackTrace: st,
+      );
+      Logger.error('undoPantryDeductions failed for $historyId', e, st);
+      return false;
+    }
   }
 
   Map<String, dynamic> _deepCopyLineData(Map<String, dynamic> data) {
@@ -1534,7 +1612,18 @@ class CookingNotifier extends StateNotifier<CookingState> {
       );
     }
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'CookingSessions',
+        operation: 'cancelCookingBatch',
+        path: 'users/${user.id}/active_cooking_sessions/$recipeId',
+        error: e,
+        stackTrace: st,
+      );
+      Logger.error('cancelCooking batch commit failed for $recipeId', e, st);
+    }
 
     if (session != null) {
       await _cancelSessionTimerAlarms(recipeId, session.timers);
@@ -1607,6 +1696,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
       if (sessionAlarmTriggered) {
         triggeredRecipeIds.add(recipeId);
+        ref.read(soundServiceProvider).startLoop(SleraSound.timerAlarm);
         for (final timerId in triggeredTimerIdsByRecipe[recipeId] ?? const []) {
           unawaited(_cancelTimerAlarm(recipeId, timerId));
         }
@@ -1689,6 +1779,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
   }
 
   void dismissAlarm(String recipeId) {
+    ref.read(soundServiceProvider).stopLoop();
     final session = state.sessions[recipeId];
     if (session == null) return;
 
@@ -1713,6 +1804,7 @@ class CookingNotifier extends StateNotifier<CookingState> {
 
   @override
   void dispose() {
+    ref.read(soundServiceProvider).stopLoop();
     _ticker?.cancel();
     _sessionsSubscription?.cancel();
     super.dispose();

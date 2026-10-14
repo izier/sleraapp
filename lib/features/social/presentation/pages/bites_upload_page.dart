@@ -41,15 +41,35 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   bool _isUploading = false;
   String? _errorMessage;
 
-  final List<Map<String, String>> _categories = const [
-    {'value': 'cooking_hacks', 'label': 'Cooking Hacks'},
-    {'value': 'quick_meals', 'label': 'Quick Meals'},
-    {'value': 'urban_garden', 'label': 'Urban Garden'},
-    {'value': 'hardware_review', 'label': 'Hardware Review'},
-    {'value': 'baking', 'label': 'Baking & Pastry'},
-    {'value': 'street_food', 'label': 'Street Food'},
-    {'value': 'other', 'label': 'Other'},
+  static const List<String> _categoryKeys = [
+    'cooking_hacks',
+    'quick_meals',
+    'urban_garden',
+    'hardware_review',
+    'baking',
+    'street_food',
+    'other',
   ];
+
+  String _getCategoryLabel(AppLocalizations t, String value) {
+    switch (value) {
+      case 'cooking_hacks':
+        return t.categoryCookingHacks;
+      case 'quick_meals':
+        return t.categoryQuickMeals;
+      case 'urban_garden':
+        return t.categoryUrbanGarden;
+      case 'hardware_review':
+        return t.categoryHardwareReview;
+      case 'baking':
+        return t.categoryBakingPastry;
+      case 'street_food':
+        return t.categoryStreetFood;
+      case 'other':
+      default:
+        return t.categoryOther;
+    }
+  }
 
   @override
   void initState() {
@@ -103,28 +123,26 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   }
 
   Future<void> _handleSubmit() async {
+    final t = AppLocalizations.of(context)!;
     final user = ref.read(authStateProvider).value;
     if (user == null) {
-      setState(() => _errorMessage = 'You must be signed in to upload a Bite.');
+      setState(() => _errorMessage = t.notSignedIn);
       return;
     }
 
     if (_videoPath == null || _videoPath!.trim().isEmpty) {
-      setState(() => _errorMessage = 'Please select a video file.');
+      setState(() => _errorMessage = t.selectVideoFileRequired);
       return;
     }
 
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      setState(() => _errorMessage = 'Please enter a title for your Bite.');
+      setState(() => _errorMessage = t.enterBiteTitleRequired);
       return;
     }
 
     if (_selectedRecipe == null) {
-      setState(
-        () => _errorMessage =
-            'Please attach a recipe to your Bite. Slera Bites connect directly to cookable recipes.',
-      );
+      setState(() => _errorMessage = t.attachRecipeRequired);
       return;
     }
 
@@ -153,20 +171,18 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
       if (mounted) {
         HapticFeedback.heavyImpact();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.floating,
             backgroundColor: AppColors.success,
             content: Row(
               children: [
-                Icon(
+                const Icon(
                   CupertinoIcons.check_mark_circled_solid,
                   color: AppColors.textOnPrimary,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    'Bite published! It is now submitted and ready for cooking.',
-                  ),
+                  child: Text(t.bitePublishedSuccess),
                 ),
               ],
             ),
@@ -298,10 +314,10 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                   dropdownColor: isDark
                       ? theme.colorScheme.surfaceContainerHighest
                       : theme.colorScheme.surface,
-                  items: _categories.map((cat) {
+                  items: _categoryKeys.map((catKey) {
                     return DropdownMenuItem<String>(
-                      value: cat['value'],
-                      child: Text(cat['label']!),
+                      value: catKey,
+                      child: Text(_getCategoryLabel(t, catKey)),
                     );
                   }).toList(),
                   onChanged: (val) {

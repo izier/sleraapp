@@ -9,6 +9,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -298,9 +299,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                     : profile.username,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: AppTypography.headline,
               ),
             ),
             const SizedBox(width: 4),
@@ -314,7 +313,7 @@ class _PublicProfileHeader extends ConsumerWidget {
           const SizedBox(height: 2),
           Text(
             '@${profile.username}',
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: AppTypography.caption1.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -383,8 +382,11 @@ class _PublicProfileHeader extends ConsumerWidget {
                         AdaptiveDialog.showAlert(
                           context: context,
                           title: t.messagesRestricted,
-                          message:
-                              '${profile.displayName.isNotEmpty ? profile.displayName : profile.username} only accepts messages from accounts they follow.',
+                          message: t.messagesRestrictedFromUser(
+                            profile.displayName.isNotEmpty
+                                ? profile.displayName
+                                : profile.username,
+                          ),
                         );
                       }
                       return;
@@ -438,13 +440,11 @@ class _PublicProfileDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (profile.bio.isNotEmpty) ...[
-          Text(profile.bio, style: theme.textTheme.bodyMedium),
+          Text(profile.bio, style: AppTypography.body),
           const SizedBox(height: AppSpacing.md),
         ],
         if (profile.location != null || profile.website != null)
@@ -507,7 +507,7 @@ class _InfoItem extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: AppTypography.caption1.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -524,7 +524,6 @@ class _PublicSocialChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final color = _getColor(context);
     final maxHandleWidth = (MediaQuery.sizeOf(context).width - 112)
         .clamp(96.0, 280.0)
@@ -556,7 +555,7 @@ class _PublicSocialChip extends StatelessWidget {
                 handle.startsWith('@') ? handle : '@$handle',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
+                style: AppTypography.caption2.copyWith(
                   color: color,
                   fontWeight: FontWeight.bold,
                 ),
@@ -632,7 +631,6 @@ class _StatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -641,11 +639,11 @@ class _StatItem extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('$value', style: theme.textTheme.titleMedium),
+            Text('$value', style: AppTypography.headline),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall,
+              style: AppTypography.caption2,
             ),
           ],
         ),

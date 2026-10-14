@@ -159,7 +159,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
               child: AppEmptyState(
                 icon: CupertinoIcons.search,
                 title: t.errorSomethingWentWrong,
-                message: 'Recipe not found',
+                message: t.recipeNotFound,
               ),
             ),
           );
@@ -2286,7 +2286,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           ),
         ),
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[RecipeDetailPage] Error adding recipe to shopping: $e\n$st');
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text(t.errorSomethingWentWrong)),
@@ -3215,7 +3216,8 @@ class _IngredientListItem extends ConsumerWidget {
                           content: Text(t.shoppingRecipeIngredientsAdded(1)),
                         ),
                       );
-                    } catch (_) {
+                    } catch (e, st) {
+                      debugPrint('[RecipeDetailPage] Error adding single item to shopping: $e\n$st');
                       messenger.showSnackBar(
                         SnackBar(content: Text(t.errorSomethingWentWrong)),
                       );

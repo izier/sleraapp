@@ -676,8 +676,319 @@ function proxyDataToEvidence(proxyData) {
 }
 
 /**
+ * Finds Schema.org Recipe data from JSON-LD items or graph.
+ * @param {Array<*>} jsonLdData Parsed JSON-LD objects.
+ * @return {Object|null}
+ */
+function findRecipeJsonLd(jsonLdData) {
+  if (!Array.isArray(jsonLdData)) return null;
+  for (const item of jsonLdData) {
+    if (!item) continue;
+    const itemType = item["@type"];
+    if (
+      itemType === "Recipe" ||
+      (Array.isArray(itemType) && itemType.includes("Recipe"))
+    ) {
+      return item;
+    }
+    if (Array.isArray(item["@graph"])) {
+      const found = item["@graph"].find((x) => {
+        if (!x) return false;
+        const gType = x["@type"];
+        return (
+          gType === "Recipe" ||
+          (Array.isArray(gType) && gType.includes("Recipe"))
+        );
+      });
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {string} text Text.
+ * @return {string}
+ */
+function slugifyIngredient(text) {
+  return String(text || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .trim()
+      .replace(/\s+/g, "_");
+}
+
+/**
+ * @param {string} line Raw ingredient text.
+ * @return {{name: string, quantity: number, unit: string, note: string, ingredientId: string}|null}
+ */
+function parseStructuredIngredientLine(line) {
+  const trimmed = String(line || "").trim();
+  if (!trimmed) return null;
+
+  const secukupnyaRegex =
+    /^(?:secukupnya|sesuai\s+selera|to\s+taste|as\s+needed)\s+(.*)$/i;
+  const secMatch = trimmed.match(secukupnyaRegex);
+  if (secMatch) {
+    const name = secMatch[1].trim() || trimmed;
+    return {
+      name,
+      quantity: 0.0,
+      unit: "secukupnya",
+      note: "",
+      ingredientId: slugifyIngredient(name),
+    };
+  }
+
+  const measureRegex =
+    /^([\d/.,\s-]+)?\s*(sdm|sdt|sm|st|kg|gram|gr|g|ons|ml|liter|l|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$/i;
+  const match = trimmed.match(measureRegex);
+  if (match) {
+    const qtyStr = (match[1] || "").trim();
+    const unit = (match[2] || "").trim();
+    let name = (match[3] || "").trim();
+    if (!name) name = trimmed;
+
+    let quantity = 1.0;
+    if (qtyStr) {
+      if (qtyStr.includes("/")) {
+        const parts = qtyStr.split("/");
+        const num = parseFloat(parts[0].trim());
+        const denom = parseFloat(parts[1].trim());
+        if (!isNaN(num) && !isNaN(denom) && denom > 0) {
+          quantity = num / denom;
+        }
+      } else {
+        const parsed = parseFloat(qtyStr.replace(",", "."));
+        quantity = isNaN(parsed) ? 1.0 : parsed;
+      }
+    } else {
+      quantity = 0.0;
+    }
+
+    return {
+      name,
+      quantity,
+      unit,
+      note: "",
+      ingredientId: slugifyIngredient(name),
+    };
+  }
+
+  return {
+    name: trimmed,
+    quantity: 1.0,
+    unit: "",
+    note: "",
+    ingredientId: slugifyIngredient(trimmed),
+  };
+}
+
+/**
+ * @param {string} text Text to extract timers from.
+ * @return {Array<number>} Timers in seconds.
+ */
+function extractTimersFromText(text) {
+  const timers = [];
+  const regex =
+    /(\d+)(?:\s*(?:-|sampai|hingga|to)\s*(\d+))?\s*(menit|jam|detik|mins?|minutes?|hours?|hrs?|sec|seconds?)/gi;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    const valStr = match[2] || match[1];
+    const unit = (match[3] || "").toLowerCase();
+    const val = parseInt(valStr, 10);
+    if (!isNaN(val) && val > 0) {
+      if (unit.startsWith("j") || unit.startsWith("h")) {
+        timers.push(val * 3600);
+      } else if (unit.startsWith("d") || unit.startsWith("s")) {
+        timers.push(val);
+      } else {
+        timers.push(val * 60);
+      }
+    }
+  }
+  return timers;
+}
+
+/**
+ * Parses Schema.org Recipe into Slera recipe schema.
+ * @param {Object|null} recipeLd Recipe JSON-LD.
+ * @param {string} url Source URL.
+ * @param {string=} pageTitle Fallback title.
+ * @param {Array<string>=} pageImages Candidate page images.
+ * @return {Object|null}
+ */
+function parseSchemaOrgRecipe(recipeLd, url, pageTitle = "", pageImages = []) {
+  if (!recipeLd) return null;
+
+  const title =
+    recipeLd.name || recipeLd.headline || pageTitle || "Imported Recipe";
+  const description = recipeLd.description || "";
+
+  let author = "";
+  if (recipeLd.author) {
+    if (typeof recipeLd.author === "string") {
+      author = recipeLd.author;
+    } else if (recipeLd.author.name) {
+      author = String(recipeLd.author.name);
+    } else if (Array.isArray(recipeLd.author) && recipeLd.author[0]) {
+      author = recipeLd.author[0].name || String(recipeLd.author[0]);
+    }
+  }
+
+  let mainImageUrl = "";
+  const imageUrls = [];
+  const rawImage = recipeLd.image;
+  if (typeof rawImage === "string" && rawImage) {
+    mainImageUrl = rawImage;
+    imageUrls.push(rawImage);
+  } else if (Array.isArray(rawImage) && rawImage.length > 0) {
+    for (const img of rawImage) {
+      const u = typeof img === "string" ? img : img && img.url;
+      if (u) imageUrls.push(u);
+    }
+    mainImageUrl = imageUrls[0] || "";
+  } else if (rawImage && rawImage.url) {
+    mainImageUrl = rawImage.url;
+    imageUrls.push(rawImage.url);
+  }
+
+  if (!mainImageUrl && Array.isArray(pageImages) && pageImages.length > 0) {
+    mainImageUrl = pageImages[0];
+    imageUrls.push(pageImages[0]);
+  }
+
+  let servings = 1;
+  const rawYield = recipeLd.recipeYield;
+  if (typeof rawYield === "number") {
+    servings = Math.max(1, Math.min(100, Math.round(rawYield)));
+  } else if (typeof rawYield === "string") {
+    const match = rawYield.match(/\d+/);
+    if (match) {
+      servings = Math.max(1, Math.min(100, parseInt(match[0], 10)));
+    }
+  }
+
+  const ingredients = [];
+  if (Array.isArray(recipeLd.recipeIngredient)) {
+    for (const raw of recipeLd.recipeIngredient) {
+      const parsed = parseStructuredIngredientLine(raw);
+      if (parsed) ingredients.push(parsed);
+    }
+  }
+
+  const steps = [];
+  const rawSteps = recipeLd.recipeInstructions;
+  if (Array.isArray(rawSteps)) {
+    for (const step of rawSteps) {
+      if (typeof step === "string" && step.trim()) {
+        steps.push({
+          instruction: step.trim(),
+          timers: extractTimersFromText(step),
+          imageUrls: [],
+          videoUrls: [],
+          videoTimestamp: 0,
+        });
+      } else if (step && typeof step === "object") {
+        if (
+          step["@type"] === "HowToSection" &&
+          Array.isArray(step.itemListElement)
+        ) {
+          for (const subStep of step.itemListElement) {
+            const text = (subStep.text || subStep.name || "").trim();
+            if (text) {
+              const stepImages = [];
+              if (typeof subStep.image === "string") {
+                stepImages.push(subStep.image);
+              } else if (Array.isArray(subStep.image)) {
+                stepImages.push(...subStep.image);
+              }
+              steps.push({
+                instruction: text,
+                timers: extractTimersFromText(text),
+                imageUrls: stepImages,
+                videoUrls: [],
+                videoTimestamp: 0,
+              });
+            }
+          }
+        } else {
+          const text = (step.text || step.name || "").trim();
+          if (text) {
+            const stepImages = [];
+            if (typeof step.image === "string") {
+              stepImages.push(step.image);
+            } else if (Array.isArray(step.image)) {
+              for (const img of step.image) {
+                if (typeof img === "string") stepImages.push(img);
+                else if (img && img.url) stepImages.push(img.url);
+              }
+            } else if (step.image && step.image.url) {
+              stepImages.push(step.image.url);
+            }
+            steps.push({
+              instruction: text,
+              timers: extractTimersFromText(text),
+              imageUrls: stepImages,
+              videoUrls: [],
+              videoTimestamp: 0,
+            });
+          }
+        }
+      }
+    }
+  } else if (typeof rawSteps === "string" && rawSteps.trim()) {
+    const lines = rawSteps.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    for (const line of lines) {
+      steps.push({
+        instruction: line,
+        timers: extractTimersFromText(line),
+        imageUrls: [],
+        videoUrls: [],
+        videoTimestamp: 0,
+      });
+    }
+  }
+
+  if (ingredients.length === 0 || steps.length === 0) {
+    return null;
+  }
+
+  let originalLanguage = "en";
+  if (recipeLd.inLanguage) {
+    originalLanguage = String(recipeLd.inLanguage).split("-")[0].toLowerCase();
+  } else if (
+    /\b(dan|yang|dengan|secukupnya|menit|rebus|goreng|tumis|ayam|bawang|bumbu)\b/i.test(
+        `${title} ${description}`,
+    )
+  ) {
+    originalLanguage = "id";
+  }
+
+  const tags = ["Beginner", "Homemade"];
+  if (recipeLd.recipeCuisine) {
+    tags.unshift(String(recipeLd.recipeCuisine));
+  }
+
+  return {
+    needsMoreContent: false,
+    title,
+    sourceAuthor: author,
+    description,
+    mainImageUrl,
+    imageUrls,
+    servings,
+    ingredients,
+    steps,
+    originalLanguage,
+    tags,
+    sourceUrl: url,
+  };
+}
+
+/**
  * @param {string} url URL.
- * @return {Promise<string>}
+ * @return {Promise<Object>}
  */
 async function scrapeStandardPageEvidence(url) {
   let directUrl = url;
@@ -721,7 +1032,14 @@ async function scrapeStandardPageEvidence(url) {
       }
     }
 
-    return evidence;
+    return {
+      evidence,
+      jsonLdData: [],
+      pageTitle: postData ? postData.title || "" : "",
+      images: [],
+      recipeLd: null,
+      schemaRecipe: null,
+    };
   }
 
   const $ = cheerio.load(response.data);
@@ -766,7 +1084,22 @@ async function scrapeStandardPageEvidence(url) {
     evidence += `META/OG IMAGES:\n${JSON.stringify(images)}\n`;
   }
 
-  return evidence;
+  const recipeLd = findRecipeJsonLd(jsonLdData);
+  const schemaRecipe = parseSchemaOrgRecipe(
+      recipeLd,
+      url,
+      pageTitle,
+      images,
+  );
+
+  return {
+    evidence,
+    jsonLdData,
+    pageTitle,
+    images,
+    recipeLd,
+    schemaRecipe,
+  };
 }
 
 const scrapevideometadata = onRequest(
@@ -823,9 +1156,10 @@ const scrapevideometadata = onRequest(
       const tempVideoPath = path.join(os.tmpdir(), `vid_${Date.now()}.mp4`);
 
       let uploadedFile = null;
+      let scrapedStandard = null;
+      let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
 
       try {
-        let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
         let hasReadableEvidence = false;
         let hasVideoEvidence = false;
         let proxyData = null;
@@ -881,11 +1215,26 @@ const scrapevideometadata = onRequest(
           logger.info("TIER 1 Direct HTML/JSON metadata extraction");
 
           try {
-            const pageEvidence = await scrapeStandardPageEvidence(url);
+            scrapedStandard = await scrapeStandardPageEvidence(url);
 
-            if (pageEvidence.trim()) {
-              promptEvidence += pageEvidence;
+            if (
+              scrapedStandard &&
+              scrapedStandard.evidence &&
+              scrapedStandard.evidence.trim()
+            ) {
+              promptEvidence += scrapedStandard.evidence;
               hasReadableEvidence = true;
+            }
+
+            if (
+              scrapedStandard &&
+              scrapedStandard.schemaRecipe &&
+              hasRecipeResult(scrapedStandard.schemaRecipe)
+            ) {
+              logger.info(
+                  "Direct Schema.org recipe successfully parsed from page evidence.",
+              );
+              return res.status(200).json(scrapedStandard.schemaRecipe);
             }
           } catch (scrapeError) {
             logger.warn("Tier 1 scraping failed or blocked", {
@@ -978,17 +1327,22 @@ const scrapevideometadata = onRequest(
 
         const hasKeywords = hasRecipeKeywords(promptEvidence);
         if (!hasVideoEvidence && (!hasReadableEvidence || !hasKeywords)) {
-          logger.info("Direct video unavailable and text evidence lacks recipe keywords. Rejecting to prevent hallucination.");
+          if (
+            scrapedStandard &&
+            scrapedStandard.schemaRecipe &&
+            hasRecipeResult(scrapedStandard.schemaRecipe)
+          ) {
+            return res.status(200).json(scrapedStandard.schemaRecipe);
+          }
+          logger.info(
+              "Direct video unavailable and text evidence lacks recipe keywords. Rejecting to prevent hallucination.",
+          );
           return res.status(200).json(
               needsMoreContent(
                   "Slera could not read enough recipe details from this link.",
               ),
           );
         }
-
-        const model = genAI.getGenerativeModel({
-          model: MODEL_NAME,
-        });
 
         const content = [];
 
@@ -1020,7 +1374,34 @@ const scrapevideometadata = onRequest(
           text: finalPrompt,
         });
 
-        const result = await model.generateContent(content);
+        let result;
+        const candidateModels = [
+          MODEL_NAME,
+          "gemini-2.5-flash",
+          "gemini-1.5-flash",
+        ];
+        let lastModelError = null;
+
+        for (const candidateModel of candidateModels) {
+          try {
+            const model = genAI.getGenerativeModel({
+              model: candidateModel,
+            });
+            result = await model.generateContent(content);
+            if (result) break;
+          } catch (modelErr) {
+            lastModelError = modelErr;
+            logger.warn(
+                `Model ${candidateModel} failed: ${modelErr.message}`,
+            );
+          }
+        }
+
+        if (!result) {
+          throw lastModelError ||
+            new Error("All Gemini model candidates failed.");
+        }
+
         const text = result.response.text();
 
         let recipeJson;
@@ -1041,6 +1422,13 @@ const scrapevideometadata = onRequest(
           recipeJson.needsMoreContent !== true;
 
         if (isInvalid) {
+          if (
+            scrapedStandard &&
+            scrapedStandard.schemaRecipe &&
+            hasRecipeResult(scrapedStandard.schemaRecipe)
+          ) {
+            return res.status(200).json(scrapedStandard.schemaRecipe);
+          }
           recipeJson = needsMoreContent();
         }
 
@@ -1051,10 +1439,26 @@ const scrapevideometadata = onRequest(
           stack: error.stack,
         });
 
+        if (
+          scrapedStandard &&
+          scrapedStandard.schemaRecipe &&
+          hasRecipeResult(scrapedStandard.schemaRecipe)
+        ) {
+          logger.info(
+              "Recovered recipe from scraped Schema.org data despite Gemini error.",
+          );
+          return res.status(200).json(scrapedStandard.schemaRecipe);
+        }
+
         return res.status(200).json({
           needsMoreContent: true,
           reason: "Link currently unavailable for parsing.",
           details: error.message,
+          jsonLd:
+            scrapedStandard && scrapedStandard.recipeLd ?
+              scrapedStandard.recipeLd :
+              null,
+          rawEvidence: promptEvidence || null,
         });
       } finally {
         if (uploadedFile) {
@@ -1082,4 +1486,10 @@ const scrapevideometadata = onRequest(
 
 module.exports = {
   scrapevideometadata,
+  findRecipeJsonLd,
+  parseStructuredIngredientLine,
+  extractTimersFromText,
+  parseSchemaOrgRecipe,
+  scrapeStandardPageEvidence,
 };
+

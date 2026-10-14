@@ -103,13 +103,17 @@ void main() {
 
       // Tap review action
       await tester.tap(find.text('Review & Simpan'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(fakeController.applyCalled, isTrue);
 
       // Tap dismiss icon
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(fakeController.dismissCalled, isTrue);
+
+      // Settle any pending toast timers
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('renders empty SizedBox when no pending batches', (tester) async {

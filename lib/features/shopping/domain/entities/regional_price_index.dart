@@ -29,9 +29,10 @@ class RegionalPriceIndex {
     this.updatedAt,
     this.placeRecommendations = const [],
     this.synonyms = const {},
+    this.isFromCache = false,
   });
 
-  factory RegionalPriceIndex.fromMap(String id, Map<String, dynamic> data) {
+  factory RegionalPriceIndex.fromMap(String id, Map<String, dynamic> data, {bool isFromCache = false}) {
     final rawPlaces = data['placeRecommendations'];
     final placeRecs = (rawPlaces is List)
         ? rawPlaces
@@ -81,6 +82,7 @@ class RegionalPriceIndex {
       updatedAt: _dateTime(data['updatedAt']),
       placeRecommendations: placeRecs,
       synonyms: parsedSynonyms,
+      isFromCache: isFromCache,
     );
   }
 
@@ -111,6 +113,7 @@ class RegionalPriceIndex {
   final DateTime? updatedAt;
   final List<PlaceRecommendation> placeRecommendations;
   final Map<String, List<String>> synonyms;
+  final bool isFromCache;
 
   List<String> synonymsFor(String lang) => synonyms[lang] ?? const [];
   List<String> get allSynonyms => synonyms.values.expand((e) => e).toList();
@@ -128,6 +131,93 @@ class RegionalPriceIndex {
     if (deltaPercent > 5.0) return 'rising';
     if (deltaPercent < -5.0) return 'falling';
     return 'stable';
+  }
+
+  bool get isStrategic => const {
+        'rice',
+        'beras',
+        'shallot',
+        'bawang_merah',
+        'garlic',
+        'bawang_putih',
+        'red_chili',
+        'cabai',
+        'bird_eye_chili',
+        'cabai_rawit',
+        'beef',
+        'daging_sapi',
+        'chicken',
+        'ayam',
+        'chicken_egg',
+        'telur',
+        'sugar',
+        'gula',
+        'cooking_oil',
+        'minyak',
+        'wheat_flour',
+        'terigu',
+      }.contains(ingredientId.toLowerCase());
+
+  RegionalPriceIndex copyWith({
+    String? id,
+    String? ingredientId,
+    String? ingredient,
+    String? category,
+    String? region,
+    String? city,
+    String? venueId,
+    String? venueName,
+    String? district,
+    String? storeType,
+    String? volatilityTier,
+    double? averagePrice,
+    double? minPrice,
+    double? maxPrice,
+    String? unit,
+    int? referenceGrams,
+    String? currency,
+    int? sampleCount,
+    String? confidence,
+    String? provenanceSource,
+    String? provenanceKind,
+    String? trustLevel,
+    bool? generated,
+    double? lastPrice,
+    DateTime? updatedAt,
+    List<PlaceRecommendation>? placeRecommendations,
+    Map<String, List<String>>? synonyms,
+    bool? isFromCache,
+  }) {
+    return RegionalPriceIndex(
+      id: id ?? this.id,
+      ingredientId: ingredientId ?? this.ingredientId,
+      ingredient: ingredient ?? this.ingredient,
+      category: category ?? this.category,
+      region: region ?? this.region,
+      city: city ?? this.city,
+      venueId: venueId ?? this.venueId,
+      venueName: venueName ?? this.venueName,
+      district: district ?? this.district,
+      storeType: storeType ?? this.storeType,
+      volatilityTier: volatilityTier ?? this.volatilityTier,
+      averagePrice: averagePrice ?? this.averagePrice,
+      minPrice: minPrice ?? this.minPrice,
+      maxPrice: maxPrice ?? this.maxPrice,
+      unit: unit ?? this.unit,
+      referenceGrams: referenceGrams ?? this.referenceGrams,
+      currency: currency ?? this.currency,
+      sampleCount: sampleCount ?? this.sampleCount,
+      confidence: confidence ?? this.confidence,
+      provenanceSource: provenanceSource ?? this.provenanceSource,
+      provenanceKind: provenanceKind ?? this.provenanceKind,
+      trustLevel: trustLevel ?? this.trustLevel,
+      generated: generated ?? this.generated,
+      lastPrice: lastPrice ?? this.lastPrice,
+      updatedAt: updatedAt ?? this.updatedAt,
+      placeRecommendations: placeRecommendations ?? this.placeRecommendations,
+      synonyms: synonyms ?? this.synonyms,
+      isFromCache: isFromCache ?? this.isFromCache,
+    );
   }
 
   double get priceTrendDeltaPercent {

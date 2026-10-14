@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/chat/presentation/widgets/chat_mute_modal.dart';
+import 'package:slera/shared/widgets/buttons/slera_button.dart';
 import 'package:slera/l10n/app_localizations.dart';
 
 void main() {
@@ -48,7 +49,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Mute'));
+      await tester.tap(find.widgetWithText(SleraButton, 'Mute'));
       expect(chosenDuration, const Duration(hours: 8));
     });
 
@@ -73,7 +74,7 @@ void main() {
       expect(find.text('Forever'), findsWidgets);
 
       // Tap Mute confirm button
-      await tester.tap(find.widgetWithText(FilledButton, 'Mute'));
+      await tester.tap(find.widgetWithText(SleraButton, 'Mute'));
       expect(called, isTrue);
       expect(chosenDuration, isNull);
     });

@@ -92,7 +92,6 @@ class RecipeRemoteDataSourceImpl implements RecipeRemoteDataSource {
       'ingredients',
       'steps',
       'authorId',
-      'createdAt',
       'servings',
       'sourceType',
       'sourceUrl',

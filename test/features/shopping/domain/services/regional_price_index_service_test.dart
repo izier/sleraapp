@@ -16,6 +16,7 @@ void main() {
         city: 'Jakarta Selatan',
         venueId: 'Super Indo Duren Tiga',
         storeType: 'Supermarket',
+        includeCanonicalIntelligence: false,
       );
 
       expect(ids, [
@@ -28,6 +29,17 @@ void main() {
         'chicken_breast_indonesia_supermarket',
         'chicken_breast_indonesia',
       ]);
+    });
+
+    test('appends grounded canonical food intelligence candidate document ids', () {
+      final ids = RegionalPriceIndexService.candidateDocIds(
+        ingredientId: 'shallot',
+        region: 'Indonesia',
+        city: 'Jakarta',
+      );
+
+      expect(ids, contains('id_dki_jakarta_jakarta_shallot'));
+      expect(ids, contains('id_dki_jakarta_shallot'));
     });
 
     test('maps preferred store text to canonical store types', () {

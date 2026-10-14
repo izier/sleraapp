@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 
 class UserPersonalization {
@@ -351,7 +353,13 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
 
       if (!doc.exists) return UserPersonalization.empty(userId: user.id);
       return UserPersonalization.fromMap(doc.data(), userId: user.id);
-    } catch (_) {
+    } catch (e) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'Personalization',
+        operation: 'get',
+        path: 'preferences/${user.id}',
+        error: e,
+      );
       return UserPersonalization.empty(userId: user.id);
     }
   }
@@ -361,12 +369,22 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
     state = await AsyncValue.guard(() async {
       final user = ref.read(authStateProvider).value;
       if (user == null) return UserPersonalization.empty();
-      final doc = await FirebaseFirestore.instance
-          .collection('preferences')
-          .doc(user.id)
-          .get();
-      if (!doc.exists) return UserPersonalization.empty(userId: user.id);
-      return UserPersonalization.fromMap(doc.data(), userId: user.id);
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('preferences')
+            .doc(user.id)
+            .get();
+        if (!doc.exists) return UserPersonalization.empty(userId: user.id);
+        return UserPersonalization.fromMap(doc.data(), userId: user.id);
+      } catch (e) {
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'Personalization',
+          operation: 'reload',
+          path: 'preferences/${user.id}',
+          error: e,
+        );
+        rethrow;
+      }
     });
   }
 
@@ -393,11 +411,12 @@ class PersonalizationController {
   Future<void> save(UserPersonalization personalization) async {
     _dismissForCurrentUser();
     final user = _ref.read(authStateProvider).value;
+    final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
     final saved = personalization.copyWith(
       isComplete: true,
       wasSkipped: false,
       wasSeen: true,
-      userId: user?.id,
+      userId: uid,
     );
     await _write(saved.toMap(complete: true, skipped: false), saved);
   }
@@ -405,8 +424,9 @@ class PersonalizationController {
   Future<void> skip() async {
     _dismissForCurrentUser();
     final user = _ref.read(authStateProvider).value;
+    final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
     final skipped = UserPersonalization.empty(
-      userId: user?.id,
+      userId: uid,
     ).copyWith(isComplete: false, wasSkipped: true, wasSeen: true);
     await _write(
       UserPersonalization.empty().toMap(complete: false, skipped: true),
@@ -416,10 +436,12 @@ class PersonalizationController {
 
   Future<void> markAsSeen() async {
     _dismissForCurrentUser();
+    final uid = _ref.read(authStateProvider).value?.id ??
+        FirebaseAuth.instance.currentUser?.uid;
     final current =
         _ref.read(personalizationProvider).asData?.value ??
         UserPersonalization.empty(
-          userId: _ref.read(authStateProvider).value?.id,
+          userId: uid,
         );
     await _write({
       'wasSeen': true,
@@ -432,20 +454,41 @@ class PersonalizationController {
     UserPersonalization localValue,
   ) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null) return;
+    final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      _ref
+          .read(personalizationProvider.notifier)
+          .setLocal(localValue);
+      return;
+    }
 
-    await FirebaseFirestore.instance
-        .collection('preferences')
-        .doc(user.id)
-        .set(data, SetOptions(merge: true));
+    try {
+      await FirebaseFirestore.instance
+          .collection('preferences')
+          .doc(uid)
+          .set(data, SetOptions(merge: true));
 
-    _ref
-        .read(personalizationProvider.notifier)
-        .setLocal(localValue.copyWith(userId: user.id));
+      _ref
+          .read(personalizationProvider.notifier)
+          .setLocal(localValue.copyWith(userId: uid));
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'Personalization',
+        operation: 'set',
+        path: 'preferences/$uid',
+        error: e,
+        stackTrace: st,
+      );
+      _ref
+          .read(personalizationProvider.notifier)
+          .setLocal(localValue.copyWith(userId: uid));
+      rethrow;
+    }
   }
 
   void _dismissForCurrentUser() {
     final user = _ref.read(authStateProvider).value;
-    _ref.read(personalizationDismissedUserProvider.notifier).state = user?.id;
+    final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
+    _ref.read(personalizationDismissedUserProvider.notifier).state = uid;
   }
 }

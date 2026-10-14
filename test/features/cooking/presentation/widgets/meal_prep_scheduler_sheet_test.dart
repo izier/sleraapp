@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Step;
+import 'package:slera/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/cooking/presentation/widgets/meal_prep_scheduler_sheet.dart';
@@ -78,6 +79,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Scaffold(
             body: MealPrepSchedulerSheet(
               initialRecipes: [testRecipeA, testRecipeB],
@@ -108,6 +112,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Scaffold(
             body: MealPrepSchedulerSheet(
               initialRecipes: [testRecipeA, testRecipeB],

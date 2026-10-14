@@ -79,9 +79,7 @@ class ProfileHeader extends ConsumerWidget {
                 user.displayName.isEmpty ? user.email : user.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: AppTypography.headline,
               ),
             ),
             const SizedBox(width: 4),
@@ -92,7 +90,7 @@ class ProfileHeader extends ConsumerWidget {
           const SizedBox(height: 2),
           Text(
             '@${user.username}',
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: AppTypography.caption1.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -175,7 +173,7 @@ class _StatItem extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: AppTypography.caption2.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -249,7 +247,7 @@ class _InfoItem extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           text,
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: AppTypography.caption1.copyWith(
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
           ),
         ),

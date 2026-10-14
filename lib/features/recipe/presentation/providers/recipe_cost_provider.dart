@@ -513,7 +513,13 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
               results.add(proxyResolution);
               continue ingredientLoop;
             }
-          } catch (_) {}
+          } catch (e, st) {
+            Logger.warn(
+              'Proxy commodity resolution failed for ${proxy.targetIngredientId}',
+              e,
+              st,
+            );
+          }
         }
       }
 
@@ -620,7 +626,8 @@ class RecipeCostController extends StateNotifier<RecipeCostState> {
         currency: currency,
         servings: recipe.servings,
       );
-    } catch (_) {
+    } catch (e, st) {
+      Logger.error('AI ingredient price estimation failed', e, st);
       await ref.read(aiCreditServiceProvider).refund(creditSpend);
       rethrow;
     }

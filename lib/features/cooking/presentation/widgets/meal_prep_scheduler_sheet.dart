@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../domain/entities/meal_prep_session.dart';
@@ -23,9 +24,11 @@ class MealPrepSchedulerSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required List<Recipe> initialRecipes,
   }) {
+    final t = AppLocalizations.of(context);
+    final title = t?.mealPrepBatchTitle ?? '🍱 Meal Prep Batch & Order';
     return AppBottomSheet.show<void>(
       context: context,
-      title: '🍱 Meal Prep Batch & Order',
+      title: title,
       child: MealPrepSchedulerSheet(initialRecipes: initialRecipes),
     );
   }
@@ -101,6 +104,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
     final isIndonesian =
         Localizations.localeOf(context).languageCode.toLowerCase().startsWith('id');
 
+    final t = AppLocalizations.of(context)!;
     final completedCount = _completedTaskIds.length;
     final totalTasks = _session.tasks.length;
     final progress = totalTasks > 0 ? completedCount / totalTasks : 0.0;
@@ -120,11 +124,11 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '${_session.recipes.length} ${isIndonesian ? "Menu Siap Masak" : "Recipes Batching"} • ~${_session.totalEstimatedMinutes} min',
+                      t.mealPrepBatchSummary(_session.recipes.length, _session.totalEstimatedMinutes),
                       style: AppTypography.subheadlineEmphasized,
                     ),
                     Text(
-                      '$completedCount / $totalTasks ${isIndonesian ? "selesai" : "done"}',
+                      t.mealPrepCompletedTasks(completedCount, totalTasks),
                       style: AppTypography.caption1.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
@@ -169,7 +173,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                               batch.recipe.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              style: AppTypography.caption1.copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(width: 8),
                             InkWell(
@@ -180,7 +184,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                               padding: const EdgeInsets.symmetric(horizontal: 6),
                               child: Text(
                                 '${batch.targetServings}p',
-                                style: const TextStyle(
+                                style: AppTypography.caption1.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.primary,
                                 ),
@@ -204,15 +208,15 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                   children: {
                     0: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(isIndonesian ? 'Timeline Urutan' : 'Prep Timeline'),
+                      child: Text(t.mealPrepTimeline),
                     ),
                     1: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(isIndonesian ? 'Bahan Gabungan' : 'Combined Grocery'),
+                      child: Text(t.mealPrepCombinedGrocery),
                     ),
                     2: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(isIndonesian ? 'Panduan Simpan' : 'Storage & Reheat'),
+                      child: Text(t.mealPrepStorageReheat),
                     ),
                   },
                   onValueChanged: (val) {
@@ -253,7 +257,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
               // Phase Header
               Row(
                 children: [
-                  Text(phase.emoji, style: const TextStyle(fontSize: 18)),
+                  Text(phase.emoji, style: AppTypography.headline),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -435,7 +439,7 @@ class _MealPrepSchedulerSheetState extends ConsumerState<MealPrepSchedulerSheet>
                 ),
                 child: Text(
                   '$qtyString ${item.unit}',
-                  style: const TextStyle(
+                  style: AppTypography.caption1.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
                   ),
@@ -528,8 +532,7 @@ class _StorageChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTypography.caption2.copyWith(
               fontWeight: FontWeight.bold,
               color: color,
             ),

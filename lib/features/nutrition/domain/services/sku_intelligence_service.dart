@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../services/ai/ai_providers.dart';
 import '../../../../services/pantry/open_food_facts_service.dart';
@@ -192,32 +193,44 @@ class SkuIntelligenceService {
       }
     }
 
-    final ingredientId =
+    final rawIngredientId =
         sku?.ingredientId ??
         await _pantryIngredientService.resolveIngredientId(cleanLine);
+    final effectiveIngredientId = rawIngredientId.trim().isNotEmpty
+        ? rawIngredientId.trim()
+        : (skuId.isNotEmpty ? skuId : 'item_${ProductSku.normalizePosText(cleanLine)}');
     final displayName = sku?.displayName ?? cleanLine;
 
     // 1. Submit Product Mapping Contribution (registers alias)
-    try {
-      await _firestore.collection('product_mapping_contributions').add({
-        'productId': skuId,
-        'name': cleanLine.toLowerCase(),
-        'ingredientId': ingredientId,
-        'userId': userId,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      Logger.warn('Contribution register warning: $e');
+    if (userId.isNotEmpty && skuId.isNotEmpty && cleanLine.isNotEmpty) {
+      try {
+        await _firestore.collection('product_mapping_contributions').add({
+          'productId': skuId,
+          'name': cleanLine.toLowerCase(),
+          'ingredientId': effectiveIngredientId,
+          'userId': userId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e, st) {
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'nutrition_sku',
+          error: e,
+          operation: 'product_mapping_contributions.add',
+          path: 'product_mapping_contributions',
+          stackTrace: st,
+        );
+        Logger.warn('Contribution register warning: $e');
+      }
     }
 
     // 2. Submit Price Observation Telemetry if price is valid
-    if (price > 0) {
+    if (price > 0 && userId.isNotEmpty && effectiveIngredientId.isNotEmpty) {
       try {
         final packageGrams = sku?.packageGrams ?? 1000.0;
         final baseUnitPrice = (price / packageGrams) * 1000.0;
 
         await _firestore.collection('ingredient_price_contributions').add({
-          'ingredientId': ingredientId,
+          'ingredientId': effectiveIngredientId,
           'ingredient': displayName,
           'region': effectiveRegion,
           'city': effectiveCity,
@@ -236,7 +249,14 @@ class SkuIntelligenceService {
           'userId': userId,
           'createdAt': FieldValue.serverTimestamp(),
         });
-      } catch (e) {
+      } catch (e, st) {
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'nutrition_sku',
+          error: e,
+          operation: 'ingredient_price_contributions.add',
+          path: 'ingredient_price_contributions',
+          stackTrace: st,
+        );
         Logger.warn('Price telemetry submission warning: $e');
       }
     }
@@ -347,16 +367,27 @@ class SkuIntelligenceService {
     ProductSku sku,
     String userId,
   ) async {
+    final effectiveIngredientId = sku.ingredientId.trim().isNotEmpty
+        ? sku.ingredientId.trim()
+        : (sku.productId.isNotEmpty ? sku.productId : 'sku_${sku.barcode ?? "unknown"}');
+    final effectiveName = sku.name.trim().isNotEmpty ? sku.name.trim() : sku.displayName;
+
     try {
       await _firestore.collection('product_mapping_contributions').add({
         'productId': sku.productId,
-        'name': sku.name,
-        'ingredientId': sku.ingredientId,
+        'name': effectiveName,
+        'ingredientId': effectiveIngredientId,
         'userId': userId,
         'createdAt': FieldValue.serverTimestamp(),
       });
-    } catch (_) {
-      // Contribution failure shouldn't crash the scanner flow
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'nutrition_sku',
+        error: e,
+        operation: '_registerNewSkuContribution',
+        path: 'product_mapping_contributions',
+        stackTrace: st,
+      );
     }
   }
 

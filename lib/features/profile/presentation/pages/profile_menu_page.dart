@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/legal/legal_documents.dart';
@@ -486,13 +487,13 @@ class _CompactSettingCard extends StatelessWidget {
     return SettingsSurface(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected
                 ? theme.colorScheme.primaryContainer.withValues(alpha: 0.18)
                 : AppColors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(

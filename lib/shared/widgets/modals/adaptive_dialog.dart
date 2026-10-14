@@ -29,13 +29,15 @@ class AdaptiveDialog extends StatelessWidget {
     Widget? contentWidget,
     required List<AdaptiveDialogAction> actions,
     bool barrierDismissible = true,
+    bool useRootNavigator = true,
   }) {
     final isIOS = !kIsWeb && Platform.isIOS;
     if (isIOS) {
       return showCupertinoDialog<T>(
         context: context,
+        useRootNavigator: useRootNavigator,
         barrierDismissible: barrierDismissible,
-        builder: (context) => AdaptiveDialog(
+        builder: (dialogContext) => AdaptiveDialog(
           title: title,
           content: content,
           contentWidget: contentWidget,
@@ -45,8 +47,9 @@ class AdaptiveDialog extends StatelessWidget {
     }
     return showDialog<T>(
       context: context,
+      useRootNavigator: useRootNavigator,
       barrierDismissible: barrierDismissible,
-      builder: (context) => AdaptiveDialog(
+      builder: (dialogContext) => AdaptiveDialog(
         title: title,
         content: content,
         contentWidget: contentWidget,
@@ -76,13 +79,15 @@ class AdaptiveDialog extends StatelessWidget {
       barrierDismissible: barrierDismissible,
       actions: [
         AdaptiveDialogAction(
-          onPressed: () => Navigator.of(context).pop(false),
+          onAction: (dialogContext) =>
+              Navigator.of(dialogContext, rootNavigator: true).pop(false),
           child: Text(effectiveCancel),
         ),
         AdaptiveDialogAction(
           isDestructive: isDestructive,
           isDefault: !isDestructive,
-          onPressed: () => Navigator.of(context).pop(true),
+          onAction: (dialogContext) =>
+              Navigator.of(dialogContext, rootNavigator: true).pop(true),
           child: Text(effectiveConfirm),
         ),
       ],
@@ -105,7 +110,8 @@ class AdaptiveDialog extends StatelessWidget {
       actions: [
         AdaptiveDialogAction(
           isDefault: true,
-          onPressed: () => Navigator.of(context).pop(),
+          onAction: (dialogContext) =>
+              Navigator.of(dialogContext, rootNavigator: true).pop(),
           child: Text(buttonText),
         ),
       ],
@@ -145,23 +151,29 @@ class AdaptiveDialogAction extends StatelessWidget {
   const AdaptiveDialogAction({
     super.key,
     required this.child,
-    required this.onPressed,
+    this.onPressed,
+    this.onAction,
     this.isDestructive = false,
     this.isDefault = false,
   });
 
   final Widget child;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final void Function(BuildContext dialogContext)? onAction;
   final bool isDestructive;
   final bool isDefault;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveOnPressed = onAction != null
+        ? () => onAction!(context)
+        : (onPressed ?? () => Navigator.of(context, rootNavigator: true).pop());
+
     final isIOS = !kIsWeb && Platform.isIOS;
 
     if (isIOS) {
       return CupertinoDialogAction(
-        onPressed: onPressed,
+        onPressed: effectiveOnPressed,
         isDestructiveAction: isDestructive,
         isDefaultAction: isDefault,
         child: child,
@@ -172,7 +184,7 @@ class AdaptiveDialogAction extends StatelessWidget {
     final errorColor = theme.colorScheme.error;
 
     return TextButton(
-      onPressed: onPressed,
+      onPressed: effectiveOnPressed,
       style: TextButton.styleFrom(
         foregroundColor: isDestructive ? errorColor : null,
         textStyle: TextStyle(

@@ -12,7 +12,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../recipe_parser/presentation/widgets/recipe_import_sheet.dart';
-import '../../../shopping/presentation/widgets/subwidgets/food_intelligence_hub_sheet.dart';
+import '../../../shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import '../providers/home_filter_provider.dart';
 
 /// Quick Action Bar on the Home screen providing fast, 1-tap shortcuts
@@ -73,12 +73,12 @@ class HomeQuickActionBar extends ConsumerWidget {
         },
       ),
       _QuickActionItem(
-        label: t.foodIntelligenceActionLabel,
-        icon: CupertinoIcons.chart_pie_fill,
+        label: t.marketRadarTitle,
+        icon: CupertinoIcons.chart_bar_alt_fill,
         accentColor: theme.colorScheme.tertiary,
         onTap: () {
           HapticFeedback.lightImpact();
-          FoodIntelligenceHubSheet.show(context);
+          SleraMarketRadarSheet.show(context);
         },
       ),
     ];

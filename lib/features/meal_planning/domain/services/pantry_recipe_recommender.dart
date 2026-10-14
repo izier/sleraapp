@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -403,3 +405,7 @@ class PantryRecipeRecommender {
             .fold<double>(0, (sum, entry) => sum + entry.value);
   }
 }
+
+final pantryRecipeRecommenderProvider = Provider<PantryRecipeRecommender>((ref) {
+  return const PantryRecipeRecommender();
+});

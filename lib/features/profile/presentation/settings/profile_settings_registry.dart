@@ -43,7 +43,7 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.billingPlans => t.billingPlansSettingsTitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterTitle,
       ProfileSettingsPane.sleraPoints => t.rewardsTitle,
-      ProfileSettingsPane.storageManagement => 'Storage & Data',
+      ProfileSettingsPane.storageManagement => t.storageAndDataTitle,
     };
   }
 
@@ -60,7 +60,8 @@ class ProfileSettingsDestination {
       ProfileSettingsPane.billingPlans => t.settingsBillingSubtitle,
       ProfileSettingsPane.aiCredits => t.aiCreditMeterSubtitle,
       ProfileSettingsPane.sleraPoints => null,
-      ProfileSettingsPane.storageManagement => 'Manage caches & offline storage',
+      ProfileSettingsPane.storageManagement =>
+        t.settingsStorageManagementSubtitle,
     };
   }
 }

@@ -33,6 +33,7 @@ import '../widgets/deduction_review_sheet.dart';
 import '../widgets/timer_widget.dart';
 import '../widgets/step_video_sync.dart';
 import '../widgets/voice_control.dart';
+import '../../../../services/audio/sound_service.dart';
 import '../widgets/taste_rescue_sheet.dart';
 import '../../domain/services/taste_rescue_catalog.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -654,6 +655,9 @@ class _CookingPageState extends ConsumerState<CookingPage>
   }
 
   void _goNextStep(String recipeId) {
+    final session = ref.read(cookingProvider).sessions[recipeId];
+    final nextIdx = (session?.currentStepIndex ?? 0) + 1;
+    ref.read(soundServiceProvider).playStep(nextIdx + 1);
     ref.read(cookingProvider.notifier).nextStep(recipeId);
     _pageController.nextPage(
       duration: const Duration(milliseconds: 300),
@@ -690,7 +694,24 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
     final completionResult = completion;
 
-    if (completionResult != null && mounted) {
+    if (completionResult == null) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(t.cookingFinishFailed),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+      return;
+    }
+
+    ref.read(soundServiceProvider).play(
+          SleraSound.cookingCompleted,
+          haptic: SleraHaptic.heavy,
+        );
+
+    if (mounted) {
       final leftoverServings = await _showLeftoverServingsDialog(
         context,
         session.recipe.servings,
@@ -719,8 +740,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
       router.pop();
       messenger.hideCurrentSnackBar();
 
-      if (completionResult != null &&
-          completionResult.depletedIngredientNames.isNotEmpty) {
+      if (completionResult.depletedIngredientNames.isNotEmpty) {
         final depletedList =
             completionResult.depletedIngredientNames.join(', ');
         messenger.showSnackBar(
@@ -756,11 +776,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
         messenger.showSnackBar(
           SnackBar(
             content: Text(t.cookingFinished),
-            action: completionResult?.pantryChanged == true
+            action: completionResult.pantryChanged
                 ? SnackBarAction(
                     label: t.undo,
                     onPressed: () async {
-                      if (completionResult == null) return;
                       final restored = await ref
                           .read(cookingProvider.notifier)
                           .undoPantryDeductions(completionResult.historyId);
@@ -848,9 +867,8 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 session.recipe.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: AppTypography.headline.copyWith(
                   color: isAlarmActive ? AppColors.textOnPrimary : null,
-                  fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -861,12 +879,10 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: AppTypography.caption1.copyWith(
                   color: isAlarmActive
                       ? AppColors.textOnPrimary.withValues(alpha: 0.8)
                       : theme.colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
                 ),
               ),
             ],
@@ -915,6 +931,47 @@ class _CookingPageState extends ConsumerState<CookingPage>
                 color: AppColors.textOnPrimary,
                 tooltip: t.dismissAlarm,
               ),
+            Consumer(
+              builder: (context, ref, _) {
+                final user = ref.watch(authStateProvider).value;
+                final householdId = user?.currentHouseholdId;
+                if (householdId == null || householdId.startsWith('private_')) {
+                  return const SizedBox.shrink();
+                }
+
+                final groupCooksAsync = ref.watch(
+                  activeHouseholdGroupCooksProvider(householdId),
+                );
+
+                final hasSession = groupCooksAsync.value?.any(
+                  (s) => s.recipeId == widget.recipe.id,
+                ) ?? false;
+
+                if (hasSession) return const SizedBox.shrink();
+
+                return IconButton(
+                  icon: const Icon(CupertinoIcons.person_2),
+                  color: isAlarmActive ? AppColors.textOnPrimary : null,
+                  tooltip: t.startGroupCook,
+                  onPressed: () async {
+                    final id = await ref
+                        .read(groupCookControllerProvider)
+                        .startSession(
+                          recipeId: widget.recipe.id,
+                          recipeTitle: widget.recipe.title,
+                        );
+                    if (id != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(t.groupCookStarted),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
             IconButton(
               icon: const Icon(CupertinoIcons.clear),
               color: isAlarmActive ? AppColors.textOnPrimary : null,
@@ -1008,9 +1065,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                             final step = steps[index];
                             final isCurrentStep =
                                 index == session.currentStepIndex;
-                            final stepLabel = languageCode.startsWith('id')
-                                ? 'LANGKAH'
-                                : 'STEP';
+                            final stepBadgeText = t.stepNumberBadge(index + 1);
 
                             return SingleChildScrollView(
                               controller: _getScrollController(index),
@@ -1028,7 +1083,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
                                   const SizedBox(height: AppSpacing.md),
                                   Text(
-                                    '$stepLabel ${index + 1}'.toUpperCase(),
+                                    stepBadgeText.toUpperCase(),
                                     style: theme.textTheme.labelLarge?.copyWith(
                                       color: theme.colorScheme.primary,
                                       fontWeight: FontWeight.w800,
@@ -1545,7 +1600,7 @@ class _CookingIngredientsList extends ConsumerWidget {
               languageCode: languageCode,
               style: personalization.quantityDisplayStyle,
             ),
-            style: TextStyle(
+            style: AppTypography.body.copyWith(
               decoration: isChecked ? TextDecoration.lineThrough : null,
               color: isChecked ? theme.colorScheme.onSurfaceVariant : null,
             ),

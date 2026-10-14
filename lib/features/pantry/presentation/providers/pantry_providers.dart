@@ -51,6 +51,14 @@ final pantryHouseholdIdProvider = FutureProvider.family<String, AppUser>((
 
 final Map<String, String> _pantryHouseholdIdCache = {};
 
+void clearPantryHouseholdIdCache([String? userId]) {
+  if (userId != null) {
+    _pantryHouseholdIdCache.remove(userId);
+  } else {
+    _pantryHouseholdIdCache.clear();
+  }
+}
+
 Future<String> resolvePantryHouseholdId(AppUser user) async {
   var householdId = user.currentHouseholdId;
   if (householdId != null && householdId.isNotEmpty) {

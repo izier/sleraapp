@@ -4,8 +4,10 @@ import 'package:crypto/crypto.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -1666,17 +1668,31 @@ class ShoppingListController {
 
       final delta = isChecked ? 1 : -1;
       unawaited(
-        listRef.set({
-          'householdId': householdId,
-          'checkedCount': FieldValue.increment(delta),
-          'lastActorId': user.id,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)),
+        listRef.set(
+          _shoppingListSummaryDelta(
+            householdId: householdId,
+            userId: user.id,
+            checkedCountDelta: delta,
+          ),
+          SetOptions(merge: true),
+        ).catchError((e) {
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'ShoppingList',
+            operation: 'toggleItemSummary',
+            path: 'shopping_lists/$householdId',
+            error: e,
+          );
+          Logger.warn('Error updating shopping list summary on toggle: $e');
+        }),
       );
     } catch (e) {
-      if (kDebugMode) {
-        print('[ShoppingListController] Error toggling item $id: $e');
-      }
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'toggleItem',
+        path: 'shopping_lists/items/$id',
+        error: e,
+      );
+      Logger.error('Error toggling shopping item $id: $e');
       rethrow;
     }
     return false;
@@ -1714,9 +1730,13 @@ class ShoppingListController {
         }
       } catch (e) {
         failedIds.add(item.id);
-        if (kDebugMode) {
-          print('[ShoppingListController] Error syncing ${item.name}: $e');
-        }
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'ShoppingList',
+          operation: 'addBoughtItemToPantry',
+          path: 'pantry',
+          error: e,
+        );
+        Logger.warn('Error syncing ${item.name} to pantry: $e');
       }
     }
 
@@ -1748,9 +1768,13 @@ class ShoppingListController {
           ...costSnapshot,
         });
       } catch (e) {
-        if (kDebugMode) {
-          print('[ShoppingListController] Error saving history: $e');
-        }
+        FirestorePermissionLogger.logIfPermissionDenied(
+          feature: 'ShoppingList',
+          operation: 'saveShoppingHistory',
+          path: 'shopping_history',
+          error: e,
+        );
+        Logger.error('Error saving shopping history: $e');
       }
     }
 
@@ -1762,7 +1786,13 @@ class ShoppingListController {
         failedItems: bought.where((item) => failedIds.contains(item.id)),
       );
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Error clearing list: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'clearBoughtItemsToPantry',
+        path: 'shopping_lists/$householdId',
+        error: e,
+      );
+      Logger.error('Error clearing put-away items: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }
@@ -1923,9 +1953,13 @@ class ShoppingListController {
       items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       return items;
     } catch (e) {
-      if (kDebugMode) {
-        print('[ShoppingListController] Error fetching current items: $e');
-      }
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'getCurrentItems',
+        path: 'shopping_lists',
+        error: e,
+      );
+      Logger.error('Error fetching current shopping items: $e');
       return const <ShoppingListItem>[];
     }
   }
@@ -1992,7 +2026,13 @@ class ShoppingListController {
         );
       });
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'mergeShoppingItems',
+        path: 'shopping_lists',
+        error: e,
+      );
+      Logger.error('ShoppingList write error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }
@@ -2048,7 +2088,13 @@ class ShoppingListController {
         }, SetOptions(merge: true));
       });
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'seedShoppingItems',
+        path: 'shopping_lists',
+        error: e,
+      );
+      Logger.error('ShoppingList seed error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }
@@ -2147,7 +2193,13 @@ class ShoppingListController {
         );
       });
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'mutateExistingItem',
+        path: 'shopping_lists/items/$id',
+        error: e,
+      );
+      Logger.error('ShoppingList mutate error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }
@@ -2186,7 +2238,13 @@ class ShoppingListController {
         );
       });
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Write error: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'deleteExistingItem',
+        path: 'shopping_lists/items/$id',
+        error: e,
+      );
+      Logger.error('ShoppingList delete error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }
@@ -2243,7 +2301,13 @@ class ShoppingListController {
         await batch.commit();
       }
     } catch (e) {
-      if (kDebugMode) print('[ShoppingListController] Batch delete error: $e');
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ShoppingList',
+        operation: 'deleteExistingItems',
+        path: 'shopping_lists',
+        error: e,
+      );
+      Logger.error('ShoppingList batch delete error: $e');
       if (_isConflictError(e)) {
         throw const ShoppingListConflictException();
       }

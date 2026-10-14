@@ -524,6 +524,9 @@
   "personalizationSkipFailed": "Failed to skip: {error}",
   "personalizationRegionTitle": "Where do you live?",
   "personalizationRegionSubtitle": "This auto-sets your currency, unit system, and local staples.",
+  "personalizationCityTitle": "City or Municipality",
+  "personalizationCitySubtitle": "Enables hyper-local ingredient prices and market intelligence.",
+  "personalizationCityCustomHint": "Type custom city or district...",
   "quantityDisplayTitle": "How should SLERA show quantities?",
   "quantityDisplaySubtitle": "Choose the style that feels easiest while cooking.",
   "quantityDisplayFraction": "Fractions (1 1/2 cups)",
@@ -957,6 +960,30 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "chatItemsCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@chatItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatMoreItemsCount": "+{count} more items",
+  "@chatMoreItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatEstTotal": "Est. Total: {total}",
+  "@chatEstTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
       }
     }
   },
@@ -2212,6 +2239,8 @@
   "filterChecked": "Completed",
   "kitchenActionHubTitle": "Kitchen Actions",
   "kitchenActionHubSubtitle": "Scan, capture, or add items",
+  "kitchenToolsTitle": "Kitchen Tools",
+  "kitchenToolsSubtitle": "AI chef, market radar, and smart integrations",
   "kitchenInsightsTitle": "Kitchen Insights",
   "kitchenInsightsExpand": "Show insights",
   "kitchenInsightsCollapse": "Hide insights",
@@ -2397,5 +2426,441 @@
   "marketRadarApplyAlternative": "Apply",
   "marketRadarApplied": "Applied",
   "marketRadarEmptyBasketPrompt": "Add items to your shopping list to see store & brand price comparisons.",
-  "marketRadarUpgradeForFullRoute": "Upgrade to Slera Plus to unlock full item routing & maximum brand savings."
+  "marketRadarUpgradeForFullRoute": "Upgrade to Slera Plus to unlock full item routing & maximum brand savings.",
+  "marketRadarSembakoTab": "9 Essential Staples",
+  "marketRadarTopMovers": "Today's Biggest Movers",
+  "marketRadarSearchHint": "Search rice, eggs, chili...",
+  "marketRadarCatAll": "All",
+  "marketRadarCatStrategic": "Strategic Commodities",
+  "marketRadarCatProtein": "Meat & Protein",
+  "marketRadarCatProduce": "Produce & Spices",
+  "marketRadarCatPantry": "Pantry & Oils",
+  "marketRadarEmptyCommodityTitle": "No Price Index Recorded",
+  "marketRadarEmptyCommodityMsg": "No regional price data has been recorded yet for this category or region. Community receipts will update this index.",
+  "marketRadarEmptySembakoTitle": "Staples Data Not Available",
+  "marketRadarEmptySembakoMsg": "No aggregate staple survey data recorded for this region yet. Data updates automatically when transactions occur.",
+  "marketRadarBannerTitle": "Food Price Trends & Index",
+  "marketRadarBannerSubtitle": "Track staples price movements & cheapest stores near you",
+  "marketRadarLiveBadge": "LIVE",
+  "marketRadarOfflineBadge": "Saved (Offline)",
+  "marketRadarStrategicBadge": "Strategic",
+  "marketRadarRangeLabel": "Range: {min} - {max} / {unit}",
+  "@marketRadarRangeLabel": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarRangeNoUnitLabel": "Range: {min} - {max}",
+  "@marketRadarRangeNoUnitLabel": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarStableBadge": "Stable",
+  "marketRadarTradMarket": "Traditional Market",
+  "marketRadarSupermarket": "Supermarket",
+  "marketRadarCheapestBadge": "Cheapest",
+  "marketRadarNational": "National",
+  "marketRadarLoadFailed": "Failed to load commodity index: {error}",
+  "@marketRadarLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "marketRadarSembakoSectionTitle": "9 Essential Staples (Sembako)",
+  "settingsStorageManagementSubtitle": "Manage caches & offline storage",
+  "settingsVoiceCommandsTitle": "Voice Commands Guide",
+  "settingsVoiceCommandsSubtitle": "View supported kitchen voice commands",
+  "settingsWhoCanMessageTitle": "Who can message you",
+  "settingsWhoCanMessageSubtitle": "Choose who is allowed to send you direct chat messages",
+  "storageAppCacheAndData": "App Cache & Data",
+  "storageLegendImages": "Images",
+  "storageLegendAudioVideo": "Audio / Video",
+  "storageLegendChatMedia": "Chat Media",
+  "storageLegendTempFiles": "Temporary Files",
+  "storageCategoriesTitle": "Storage Categories",
+  "storageClearAllButton": "Clear All Cached Media",
+  "storageOfflineActiveTitle": "Offline Access Active",
+  "storageOfflineActiveDesc": "Recipes, Pantry, Shopping, and Cooking Mode work automatically offline using local disk cache.",
+  "storageClearedSuccess": "{label} cleared",
+  "@storageClearedSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "storageClearAllConfirmDesc": "This will remove all downloaded media, cached recipe images, voice notes, and temporary preview files from your device. Data stored on the server will not be deleted.",
+  "storageClearAllConfirmAction": "Clear All",
+  "storageAllCachesLabel": "All caches",
+  "storageImageCacheLabel": "Image cache",
+  "storageAudioVideoCacheLabel": "Audio & video cache",
+  "storageChatMediaCacheLabel": "Chat media cache",
+  "storageTempFilesLabel": "Temporary files",
+  "zeroWasteAlert": "Zero-Waste Alert: {count} Expiring Items",
+  "@zeroWasteAlert": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zeroWastePointsBonus": "Prevent waste & earn +{points} Slera Points!",
+  "@zeroWastePointsBonus": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryConsumedToast": "{name} consumed",
+  "@pantryConsumedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryChefIdeasPantryOnly": "Ask Chef Slera for pantry-only ideas...",
+  "pantryChefIdeasExtras": "Ask Chef Slera (+extra ingredients allowed)...",
+  "recipeServingsAndIngredients": "{servings} Servings • {count} Ingredients",
+  "@recipeServingsAndIngredients": {
+    "placeholders": {
+      "servings": {
+        "type": "num"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeMoreItemsCount": "+{count} more items",
+  "@recipeMoreItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefWelcomeGreeting": "Hello! I'm Chef Slera. Tell me what kind of dish you're in the mood for, or ask me for recipe ideas using your selected pantry ingredients!",
+  "pantryChefErrorMessage": "I had a little trouble checking the recipe pantry instructions. Could you try asking me again?",
+  "pantryChefBannerTitle": "Chef Slera — Cook from Pantry",
+  "pantryChefBannerSubtitle": "Generate custom recipes with AI using your owned ingredients.",
+  "minThresholdLabel": "Min Threshold (≤)",
+  "restockAmountLabel": "Restock Amount (+)",
+  "triggerWhenLow": "When Low",
+  "triggerWeekly": "Weekly",
+  "triggerBoth": "Both",
+  "substitutionsForIngredient": "Substitutions for \"{ingredient}\"",
+  "@substitutionsForIngredient": {
+    "placeholders": {
+      "ingredient": {
+        "type": "String"
+      }
+    }
+  },
+  "noSubstitutionsFound": "No direct substitutions found.",
+  "inYourPantry": "In Your Pantry",
+  "estimatedSavings": "Save ~{percent}%",
+  "@estimatedSavings": {
+    "placeholders": {
+      "percent": {
+        "type": "num"
+      }
+    }
+  },
+  "communityVerified": "{count} verified",
+  "@communityVerified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "substitutionRatio": "Ratio: {ratio}",
+  "@substitutionRatio": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  },
+  "useSubstitution": "Use {name}",
+  "@useSubstitution": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToLoadSubstitutions": "Failed to load substitutions",
+  "enterCreatorHandlePrompt": "Please enter your creator handle",
+  "recipeClaimedSuccess": "👑 Recipe successfully claimed! Authorship updated.",
+  "claimVerificationFailed": "Claim verification failed.",
+  "claimSubmissionFailed": "Failed to submit claim request.",
+  "unknownCreator": "Unknown Creator",
+  "originalImportedCreator": "Original imported creator: \"{creator}\"",
+  "@originalImportedCreator": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationSummaryTitle": "📋 *CATERING QUOTATION SUMMARY*",
+  "quotationMenuLabel": "Menu: {title}",
+  "@quotationMenuLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationVolumeLabel": "Volume: {servings} servings",
+  "@quotationVolumeLabel": {
+    "placeholders": {
+      "servings": {
+        "type": "int"
+      }
+    }
+  },
+  "quotationSellingPriceLabel": "Selling Price: {price} / serving",
+  "@quotationSellingPriceLabel": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTotalValueLabel": "Total Quotation Value: {total}",
+  "@quotationTotalValueLabel": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationFinancialAnalysisTitle": "📊 *COGS & MARGIN ANALYSIS (INTERNAL)*",
+  "quotationEstimatedCogsLabel": "Estimated COGS: {cogs} / serving ({pct}%)",
+  "@quotationEstimatedCogsLabel": {
+    "placeholders": {
+      "cogs": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTotalCogsLabel": "Total Material COGS: {cogs}",
+  "@quotationTotalCogsLabel": {
+    "placeholders": {
+      "cogs": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationProjectedProfitLabel": "Projected Gross Profit: {profit} ({pct}% Margin)",
+  "@quotationProjectedProfitLabel": {
+    "placeholders": {
+      "profit": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "quotationTopDriversTitle": "🥩 *LARGEST COST DRIVERS (PARETO)*:",
+  "quotationCreatedWithSlera": "Generated via Slera Food Intelligence ⚡",
+  "errorAppIntegrityFailed": "App integrity verification failed. This usually happens on release builds if App Check or Play Integrity is not fully configured.",
+  "errorTooManyAttemptsRateLimit": "Too many attempts. You have reached a temporary rate limit. Please wait a few minutes before trying to parse another recipe.",
+  "errorAiQuotaPermissionDenied": "Permission denied. Ensure you are signed in and have sufficient quota for AI features.",
+  "shoppingBoughtBy": "Bought by {shopperName}",
+  "@shoppingBoughtBy": {
+    "placeholders": {
+      "shopperName": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingAddedBy": "Added by {addedByName}",
+  "@shoppingAddedBy": {
+    "placeholders": {
+      "addedByName": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingExportCart": "Export Cart",
+  "shoppingStorePriceSpread": "Store Price Spread",
+  "shoppingSaveUpTo": "Save up to {percent}%",
+  "@shoppingSaveUpTo": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingExportCartSubtitle": "Select your preferred grocery delivery store ({count} items)",
+  "@shoppingExportCartSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeClipboardWhatsApp": "Clipboard / WhatsApp Text",
+  "shoppingCartCopiedOpening": "Cart list copied to clipboard & opening {store}!",
+  "@shoppingCartCopiedOpening": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingCartCopied": "Cart list copied to clipboard!",
+  "stepNumberBadge": "STEP {number}",
+  "@stepNumberBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "groupCookActive": "Group Cook ({count} active)",
+  "@groupCookActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assignStep": "Assign Step",
+  "startGroupCook": "Start Group Cook",
+  "groupCookStarted": "Group cook session started!",
+  "groupCookEnded": "Group cook session ended",
+  "endGroupCook": "End Group Cook",
+  "leaveGroupCook": "Leave Group Cook",
+  "mealPrepBatchTitle": "Meal Prep Batch & Order",
+  "mealPrepBatchSummary": "{count} Recipes Batching • ~{minutes} min",
+  "@mealPrepBatchSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "mealPrepCompletedTasks": "{done} / {total} done",
+  "@mealPrepCompletedTasks": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mealPrepTimeline": "Prep Timeline",
+  "mealPrepCombinedGrocery": "Combined Grocery",
+  "mealPrepStorageReheat": "Storage & Reheat",
+  "instantFixes": "Instant Fixes",
+  "askAiChef": "Ask AI Chef",
+  "dishStyle": "Dish Style:",
+  "dishStyleAll": "All",
+  "dishStyleSoups": "Soups & Stews",
+  "dishStyleStirFry": "Stir-fry & Dry",
+  "tasteTroubleshootingPrompt": "Still need custom troubleshooting?",
+  "tasteTroubleshootingDesc": "Templates above cover 90% of emergencies. For multi-factor compound taste issues, escalate to AI Chef.",
+  "consultAiChef": "Consult AI Chef",
+  "inYourPantryItem": "In Your Pantry: {item}",
+  "@inYourPantryItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChefDiagnosis": "AI Chef Diagnosis",
+  "actionSteps": "Action Steps:",
+  "utilizingPantryStock": "Utilizing your pantry stock: {item}",
+  "@utilizingPantryStock": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "cookingFinishFailed": "Failed to finalize cooking and update pantry. Please try again.",
+  "feedAll": "All",
+  "feedCookable": "Cookable",
+  "noCookableVideos": "No Cookable Videos Found",
+  "noVideosAvailable": "No videos available",
+  "noCookableVideosDesc": "You don't have 100% of the required ingredients in your pantry for current videos.",
+  "checkBackLaterBites": "Check back later for new bites!",
+  "goToPantry": "Go to Pantry",
+  "savedAction": "Saved",
+  "saveAction": "Save",
+  "reportBite": "Report Bite",
+  "shareViaOtherApps": "Share via other apps...",
+  "uploadBiteVideo": "Upload Bite Video",
+  "failedToLoadRecipes": "Failed to load recipes",
+  "notSignedIn": "Not signed in",
+  "attachRecipeRequired": "Please attach a structured recipe to this Bite.",
+  "selectVideoFileRequired": "Please select a video file.",
+  "enterBiteTitleRequired": "Please enter a title for your Bite.",
+  "bitePublishedSuccess": "Bite published! It is now submitted and ready for cooking.",
+  "categoryCookingHacks": "Cooking Hacks",
+  "categoryQuickMeals": "Quick Meals",
+  "categoryUrbanGarden": "Urban Garden",
+  "categoryHardwareReview": "Hardware Review",
+  "categoryBakingPastry": "Baking & Pastry",
+  "categoryStreetFood": "Street Food",
+  "categoryOther": "Other",
+  "messagesRestrictedFromUser": "{name} only accepts messages from accounts they follow.",
+  "@messagesRestrictedFromUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "likeBiteFailed": "Failed to update like status. Please try again.",
+  "saveBiteFailed": "Failed to save bite. Please try again.",
+  "biteCommentsAttachedRecipe": "Comments on attached recipe",
+  "monthlyBilling": "Monthly",
+  "annualBilling": "Annual",
+  "savePercent": "Save {percent}%",
+  "@savePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "mostPopularBadge": "MOST POPULAR",
+  "recentSearches": "Recent Searches",
+  "clearHistory": "Clear History",
+  "searchSuggestions": "Suggestions",
+  "popularSearches": "Popular Searches",
+  "noSearchHistory": "No recent searches"
 }

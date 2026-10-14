@@ -12,8 +12,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return signedIn() && (
-        request.auth.token.admin == true ||
-        request.auth.token.role == 'admin'
+        request.auth.token.get('admin', false) == true ||
+        request.auth.token.get('role', '') == 'admin'
       );
     }
 
@@ -35,6 +35,7 @@ service cloud.firestore {
       return signedIn() && (
         isPrivateHousehold(householdId) ||
         (
+          !householdId.matches('^private_.*') &&
           householdExists(householdId) &&
           request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.memberIds
         )
@@ -70,8 +71,8 @@ service cloud.firestore {
       return signedIn() &&
         roomId != null &&
         roomId != "" &&
+        exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
         (
-          !exists(/databases/$(database)/documents/chat_rooms/$(roomId)) ||
           request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('participantIds', []) ||
           request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('memberIds', []) ||
           request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
@@ -287,10 +288,6 @@ service cloud.firestore {
     function recipeReadable() {
       return resource.data.get('visibility', '') == 'public' ||
         (
-          !('visibility' in resource.data) &&
-          resource.data.get('sourceType', 'manual') == 'manual'
-        ) ||
-        (
           signedIn() &&
           resource.data.authorId == request.auth.uid
         );
@@ -325,6 +322,11 @@ service cloud.firestore {
     function validRecipeAuthorUpdate(recipeId) {
       return resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          resource.data.get('sourceType', '') != 'imported' ||
+          request.resource.data.sourceType == 'imported'
+        )
         && (
           request.resource.data.sourceType != 'imported' ||
           request.resource.data.visibility != 'public' ||
@@ -534,47 +536,6 @@ service cloud.firestore {
         && validOptionalTimestamp('updatedAt');
     }
 
-    function validIngredientDocument() {
-      return request.resource.data.keys().hasOnly([
-          'name',
-          'localizedNames',
-          'aliases',
-          'category',
-          'storageType',
-          'shelfLifeDays',
-          'defaultUnit',
-          'allergenTags',
-          'dietaryTags',
-          'createdAt'
-        ])
-        && requiredString('name', 160)
-        && validOptionalMap('localizedNames', 20)
-        && validOptionalList('aliases', 80)
-        && validString('category', 80)
-        && validString('storageType', 80)
-        && numberInRange('shelfLifeDays', 0, 3650)
-        && validString('defaultUnit', 40)
-        && validOptionalList('allergenTags', 40)
-        && validOptionalList('dietaryTags', 40)
-        && validOptionalTimestamp('createdAt');
-    }
-
-    function validProductCanonicalDocument() {
-      return request.resource.data.keys().hasOnly([
-          'name',
-          'ingredientId',
-          'aliases',
-          'brand',
-          'barcode',
-          'createdAt'
-        ])
-        && requiredString('name', 200)
-        && requiredString('ingredientId', 160)
-        && validOptionalList('aliases', 80)
-        && validString('brand', 120)
-        && validString('barcode', 80)
-        && validOptionalTimestamp('createdAt');
-    }
 
     function validPantryLine(householdId) {
       return request.resource.data.keys().hasOnly([
@@ -804,36 +765,6 @@ service cloud.firestore {
         );
     }
 
-    function validNotificationReadUpdate() {
-      return onlyChanges(['isRead']) &&
-        request.resource.data.isRead is bool;
-    }
-
-    function validSelfNotificationCreate() {
-      return request.resource.data.keys().hasOnly([
-        'userId',
-        'title',
-        'body',
-        'type',
-        'timestamp',
-        'isRead',
-        'metadata'
-      ])
-      && request.resource.data.userId == request.auth.uid
-      && requiredString('userId', 128)
-      && requiredString('title', 160)
-      && validString('body', 1000)
-      && request.resource.data.type in [
-        'pantry',
-        'cooking',
-        'chat',
-        'system',
-        'alert'
-      ]
-      && request.resource.data.isRead is bool
-      && validOptionalMap('metadata', 20)
-      && validOptionalTimestamp('timestamp');
-    }
 
     function validProductMappingContribution() {
       return request.resource.data.keys().hasOnly([
@@ -939,10 +870,9 @@ service cloud.firestore {
         'requestedAt',
         'source'
       ])
-      && (
-        request.resource.data.userId == request.auth.uid ||
-        request.resource.data.uid == request.auth.uid
-      )
+      && (request.resource.data.get('userId', null) == null || request.resource.data.userId == request.auth.uid)
+      && (request.resource.data.get('uid', null) == null || request.resource.data.uid == request.auth.uid)
+      && (request.resource.data.get('userId', null) != null || request.resource.data.get('uid', null) != null)
       && validString('userId', 128)
       && validString('uid', 128)
       && validString('type', 40)
@@ -965,6 +895,10 @@ service cloud.firestore {
         'city',
         'district',
         'subdistrict',
+        'preferredVenueId',
+        'latitude',
+        'longitude',
+        'address',
         'unitSystem',
         'quantityDisplayStyle',
         'currency',
@@ -991,6 +925,10 @@ service cloud.firestore {
       && validString('city', 80)
       && validString('district', 80)
       && validString('subdistrict', 80)
+      && validString('preferredVenueId', 120)
+      && optionalNumberInRange('latitude', -90, 90)
+      && optionalNumberInRange('longitude', -180, 180)
+      && validString('address', 300)
       && (
         !('unitSystem' in request.resource.data) ||
         request.resource.data.unitSystem == null ||
@@ -1200,7 +1138,8 @@ service cloud.firestore {
         'recipe',
         'user',
         'media',
-        'chat'
+        'chat',
+        'bite'
       ]
       && request.resource.data.reason in [
         'Spam',
@@ -1381,6 +1320,27 @@ service cloud.firestore {
         && request.resource.data.leftoversRecorded == true;
     }
 
+    function validGroupCookSession() {
+      return request.resource.data.keys().hasOnly([
+        'id',
+        'householdId',
+        'recipeId',
+        'recipeTitle',
+        'hostUserId',
+        'coChefs',
+        'currentStepIndex',
+        'updatedAt'
+      ])
+      && requiredString('householdId', 128)
+      && isHouseholdMember(request.resource.data.householdId)
+      && requiredString('recipeId', 160)
+      && requiredString('recipeTitle', 240)
+      && requiredString('hostUserId', 128)
+      && validOptionalList('coChefs', 50)
+      && optionalNumberInRange('currentStepIndex', 0, 500)
+      && validOptionalTimestamp('updatedAt');
+    }
+
     function validActivityDocument() {
       return request.resource.data.keys().hasOnly([
         'userId',
@@ -1438,6 +1398,11 @@ service cloud.firestore {
         'receiverId',
         'receiverName',
         'receiverAvatarUrl',
+        'participantIds',
+        'activeParticipantIds',
+        'isGroupCall',
+        'groupName',
+        'groupAvatarUrl',
         'type',
         'status',
         'createdAt',
@@ -1452,6 +1417,11 @@ service cloud.firestore {
       && validString('receiverId', 128)
       && validString('receiverName', 160)
       && validString('receiverAvatarUrl', 1000)
+      && validOptionalList('participantIds', 50)
+      && validOptionalList('activeParticipantIds', 50)
+      && validOptionalBool('isGroupCall')
+      && validString('groupName', 160)
+      && validString('groupAvatarUrl', 1000)
       && validString('type', 32)
       && validString('status', 32)
       && validOptionalTimestamp('createdAt')
@@ -1795,6 +1765,7 @@ service cloud.firestore {
       && validCurrentHouseholdIdForSelf()
       && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
         'email',
+        'emailVerified',
         'createdAt',
         'subscriptionTier',
         'tier',
@@ -1814,8 +1785,9 @@ service cloud.firestore {
 
       allow read: if signedIn()
         && (
-          resource.data.userId == request.auth.uid ||
-          resource.data.uid == request.auth.uid
+          resource.data.get('userId', '') == request.auth.uid ||
+          resource.data.get('uid', '') == request.auth.uid ||
+          isAdmin()
         );
 
       allow update, delete: if false;
@@ -1827,8 +1799,9 @@ service cloud.firestore {
 
       allow read: if signedIn()
         && (
-          resource.data.userId == request.auth.uid ||
-          resource.data.uid == request.auth.uid
+          resource.data.get('userId', '') == request.auth.uid ||
+          resource.data.get('uid', '') == request.auth.uid ||
+          isAdmin()
         );
 
       allow update, delete: if false;
@@ -1875,13 +1848,41 @@ service cloud.firestore {
     // --------------------
     // Households & Shared Data
     // --------------------
+    function validAutoReplenishRule(householdId) {
+      return request.resource.data.keys().hasOnly([
+        'id',
+        'householdId',
+        'ingredientId',
+        'displayName',
+        'minThresholdQuantity',
+        'restockQuantity',
+        'quantityUnit',
+        'triggerType',
+        'scheduledWeekday',
+        'category',
+        'storageType',
+        'isEnabled',
+        'lastTriggeredAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.householdId == householdId
+      && requiredString('displayName', 160)
+      && numberInRange('minThresholdQuantity', 0, 100000)
+      && numberInRange('restockQuantity', 0, 100000)
+      && validString('quantityUnit', 40)
+      && (request.resource.data.get('isEnabled', true) is bool);
+    }
+
     match /households/{householdId} {
       allow create: if signedIn()
+        && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid)
         && request.resource.data.ownerId == request.auth.uid
         && validHouseholdMemberIds(
           request.auth.uid,
           request.resource.data.memberIds
-        );
+        )
+        && (!householdId.matches('^private_.*') || request.resource.data.memberIds == [request.auth.uid]);
 
       allow read: if isHouseholdMember(householdId);
 
@@ -1933,17 +1934,29 @@ service cloud.firestore {
       }
 
       match /auto_replenish_rules/{ruleId} {
-        allow read, write, delete: if isHouseholdMember(householdId);
+        allow read, delete: if isHouseholdMember(householdId);
+        allow create, update: if isHouseholdMember(householdId)
+          && validAutoReplenishRule(householdId);
       }
 
       match /receipt_inbox/{intakeId} {
-        allow read, write, delete: if isHouseholdMember(householdId);
+        allow read, delete: if isHouseholdMember(householdId);
+        allow create: if isHouseholdMember(householdId) || isAdmin();
+        allow update: if isHouseholdMember(householdId)
+          && onlyChanges(['status', 'updatedAt'])
+          && request.resource.data.get('status', 'pending') in ['pending', 'processed', 'dismissed'];
       }
     }
 
     match /messaging_link_codes/{code} {
-      allow read: if signedIn();
-      allow create: if signedIn() && isHouseholdMember(request.resource.data.householdId);
+      allow read: if signedIn() && isHouseholdMember(resource.data.householdId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['code', 'householdId', 'userId', 'createdAt', 'expiresAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.code == code
+        && isHouseholdMember(request.resource.data.householdId)
+        && requiredString('code', 32)
+        && requiredString('householdId', 128);
       allow update, delete: if signedIn() && isHouseholdMember(resource.data.householdId);
     }
 
@@ -2049,7 +2062,10 @@ service cloud.firestore {
         allow read: if recipeDocReadable(id);
         allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid;
-        allow update, delete: if signedIn()
+        allow update: if signedIn()
+          && (resource.data.userId == request.auth.uid || isAdmin())
+          && request.resource.data.userId == resource.data.userId;
+        allow delete: if signedIn()
           && (resource.data.userId == request.auth.uid || isAdmin());
       }
     }
@@ -2082,25 +2098,6 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // --------------------
-    // Notifications
-    // --------------------
-    match /notifications/{id} {
-      allow read: if signedIn()
-        && resource.data.userId == request.auth.uid;
-
-      // Cross-user notifications are created by backend triggers.
-      // Clients may only create validated notifications for themselves.
-      allow create: if signedIn()
-        && validSelfNotificationCreate();
-
-      allow update: if signedIn()
-        && resource.data.userId == request.auth.uid
-        && validNotificationReadUpdate();
-
-      allow delete: if signedIn()
-        && resource.data.userId == request.auth.uid;
-    }
 
     // --------------------
     // Recipe Ratings
@@ -2181,7 +2178,7 @@ service cloud.firestore {
 
     match /ingredient_prices/{id} {
       allow read: if true;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     match /product_mapping_contributions/{id} {
@@ -2200,7 +2197,7 @@ service cloud.firestore {
 
     match /ingredient_price_index/{id} {
       allow read: if true;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     match /recipe_generated_price_sidecars/{id} {
@@ -2211,6 +2208,18 @@ service cloud.firestore {
     match /market_trends_aggregated/{id} {
       allow read: if true;
       allow write: if false;
+    }
+
+    match /system_taxonomies/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /fmcg_brand_telemetry/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // --------------------
@@ -2321,7 +2330,7 @@ service cloud.firestore {
       }
 
       match /blocked_users/{targetUserId} {
-        allow read, delete: if isSelf(userId) || (signedIn() && request.auth.uid == targetUserId);
+        allow read, delete: if isSelf(userId);
         allow create, update: if isSelf(userId)
           && validBlockedUser(targetUserId);
       }
@@ -2399,6 +2408,37 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
     }
 
+    match /group_cook_sessions/{sessionId} {
+      allow read: if signedIn()
+        && (
+          resource.data.hostUserId == request.auth.uid ||
+          (resource.data.get('householdId', '') != '' && isHouseholdMember(resource.data.get('householdId', ''))) ||
+          isAdmin()
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.hostUserId == request.auth.uid
+        && (
+          request.resource.data.get('householdId', '') == '' ||
+          isHouseholdMember(request.resource.data.get('householdId', ''))
+        );
+
+      allow update: if signedIn()
+        && (
+          resource.data.hostUserId == request.auth.uid ||
+          (resource.data.get('householdId', '') != '' && isHouseholdMember(resource.data.get('householdId', ''))) ||
+          isAdmin()
+        )
+        && request.resource.data.get('hostUserId', '') == resource.data.get('hostUserId', '');
+
+      allow delete: if signedIn()
+        && (
+          resource.data.hostUserId == request.auth.uid ||
+          (resource.data.get('householdId', '') != '' && isHouseholdOwner(resource.data.get('householdId', ''))) ||
+          isAdmin()
+        );
+    }
+
     // --------------------
     // Activities
     // --------------------
@@ -2422,10 +2462,28 @@ service cloud.firestore {
     // --------------------
     // Chats
     // --------------------
+    function validChatMessage(roomId) {
+      return (
+        request.resource.data.get('replyToId', null) == null ||
+        (
+          request.resource.data.replyToId is string &&
+          request.resource.data.replyToId.size() <= 128 &&
+          exists(/databases/$(database)/documents/chat_rooms/$(roomId)/messages/$(request.resource.data.replyToId))
+        )
+      )
+      && (
+        request.resource.data.get('replyToText', null) == null ||
+        (request.resource.data.replyToText is string && request.resource.data.replyToText.size() <= 500)
+      )
+      && (
+        request.resource.data.get('replyToSenderName', null) == null ||
+        (request.resource.data.replyToSenderName is string && request.resource.data.replyToSenderName.size() <= 120)
+      );
+    }
+
     match /chat_rooms/{roomId} {
       allow read: if signedIn()
                   && (
-                    !exists(/databases/$(database)/documents/chat_rooms/$(roomId)) ||
                     request.auth.uid in resource.data.get('participantIds', []) ||
                     request.auth.uid in resource.data.get('memberIds', []) ||
                     request.auth.uid in resource.data.get('adminUserIds', []) ||
@@ -2443,7 +2501,7 @@ service cloud.firestore {
                     && (
                       request.auth.uid in resource.data.get('participantIds', []) ||
                       request.auth.uid in resource.data.get('memberIds', []) ||
-                      request.auth.uid in request.resource.data.get('participantIds', []) ||
+                      request.auth.uid in resource.data.get('adminUserIds', []) ||
                       isAdmin()
                     );
 
@@ -2451,6 +2509,7 @@ service cloud.firestore {
                     && (
                       request.auth.uid in resource.data.get('participantIds', []) ||
                       request.auth.uid in resource.data.get('memberIds', []) ||
+                      request.auth.uid in resource.data.get('adminUserIds', []) ||
                       isAdmin()
                     );
 
@@ -2459,15 +2518,30 @@ service cloud.firestore {
 
         allow create: if signedIn()
                       && (isRoomParticipant(roomId) || isAdmin())
-                      && request.resource.data.senderId == request.auth.uid;
+                      && request.resource.data.senderId == request.auth.uid
+                      && validChatMessage(roomId);
 
         allow update: if signedIn()
-                      && (isRoomParticipant(roomId) || isAdmin());
+                      && (isRoomParticipant(roomId) || isAdmin())
+                      && request.resource.data.senderId == resource.data.senderId
+                      && request.resource.data.get('timestamp', null) == resource.data.get('timestamp', null)
+                      && (
+                        resource.data.senderId == request.auth.uid ||
+                        (
+                          request.resource.data.text == resource.data.text &&
+                          request.resource.data.get('type', '') == resource.data.get('type', '')
+                        ) ||
+                        isAdmin()
+                      );
 
         allow delete: if signedIn()
                       && (
-                        isRoomParticipant(roomId) ||
-                        isAdmin()
+                        resource.data.senderId == request.auth.uid ||
+                        isAdmin() ||
+                        (
+                          exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
+                          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
+                        )
                       );
       }
     }
@@ -2504,28 +2578,45 @@ service cloud.firestore {
     // Call Sessions (Audio & Video Calling)
     // --------------------
     match /call_sessions/{callId} {
-      allow read: if signedIn()
+      allow get: if signedIn()
         && (
-          resource.data.callerId == request.auth.uid ||
-          resource.data.receiverId == request.auth.uid ||
+          resource.data.get('callerId', '') == request.auth.uid ||
+          resource.data.get('receiverId', '') == request.auth.uid ||
+          request.auth.uid in resource.data.get('participantIds', []) ||
+          isAdmin()
+        );
+
+      allow list: if signedIn()
+        && (
+          resource.data.get('callerId', '') == request.auth.uid ||
+          resource.data.get('receiverId', '') == request.auth.uid ||
+          request.auth.uid in resource.data.get('participantIds', []) ||
           isAdmin()
         );
 
       allow create: if signedIn()
         && request.auth.uid == request.resource.data.callerId
+        && (
+          request.resource.data.get('receiverId', null) == null ||
+          !exists(/databases/$(database)/documents/users/$(request.resource.data.receiverId)/blocked_users/$(request.auth.uid))
+        )
         && validCallSessionDocument();
 
       allow update: if signedIn()
         && (
-          resource.data.callerId == request.auth.uid ||
-          resource.data.receiverId == request.auth.uid
+          resource.data.get('callerId', '') == request.auth.uid ||
+          resource.data.get('receiverId', '') == request.auth.uid ||
+          request.auth.uid in resource.data.get('participantIds', [])
         )
+        && request.resource.data.get('callerId', '') == resource.data.get('callerId', '')
+        && request.resource.data.get('receiverId', '') == resource.data.get('receiverId', '')
         && validCallSessionDocument();
 
       allow delete: if signedIn()
         && (
-          resource.data.callerId == request.auth.uid ||
-          resource.data.receiverId == request.auth.uid ||
+          resource.data.get('callerId', '') == request.auth.uid ||
+          resource.data.get('receiverId', '') == request.auth.uid ||
+          request.auth.uid in resource.data.get('participantIds', []) ||
           isAdmin()
         );
     }
@@ -2559,16 +2650,28 @@ service cloud.firestore {
         && validCollectionDocument();
 
       allow update: if signedIn()
+        && validCollectionDocument()
         && (
-          resource.data.userId == request.auth.uid ||
-          request.auth.uid in resource.data.get('collaboratorIds', []) ||
           (
-            resource.data.get('householdId', '') != '' &&
-            isHouseholdMember(resource.data.get('householdId', ''))
+            resource.data.userId == request.auth.uid &&
+            request.resource.data.userId == resource.data.userId
+          ) ||
+          (
+            (
+              request.auth.uid in resource.data.get('collaboratorIds', []) ||
+              (
+                resource.data.get('householdId', '') != '' &&
+                isHouseholdMember(resource.data.get('householdId', ''))
+              )
+            ) &&
+            request.resource.data.userId == resource.data.userId &&
+            request.resource.data.visibility == resource.data.visibility &&
+            request.resource.data.get('collaboratorIds', []) == resource.data.get('collaboratorIds', []) &&
+            request.resource.data.get('collaborators', []) == resource.data.get('collaborators', []) &&
+            request.resource.data.get('householdId', '') == resource.data.get('householdId', '') &&
+            request.resource.data.get('isCollaborative', false) == resource.data.get('isCollaborative', false)
           )
-        )
-        && request.resource.data.userId == resource.data.userId
-        && validCollectionDocument();
+        );
 
       allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
@@ -2582,16 +2685,28 @@ service cloud.firestore {
         && validCollectionDocument();
 
       allow update: if signedIn()
+        && validCollectionDocument()
         && (
-          resource.data.userId == request.auth.uid ||
-          request.auth.uid in resource.data.get('collaboratorIds', []) ||
           (
-            resource.data.get('householdId', '') != '' &&
-            isHouseholdMember(resource.data.get('householdId', ''))
+            resource.data.userId == request.auth.uid &&
+            request.resource.data.userId == resource.data.userId
+          ) ||
+          (
+            (
+              request.auth.uid in resource.data.get('collaboratorIds', []) ||
+              (
+                resource.data.get('householdId', '') != '' &&
+                isHouseholdMember(resource.data.get('householdId', ''))
+              )
+            ) &&
+            request.resource.data.userId == resource.data.userId &&
+            request.resource.data.visibility == resource.data.visibility &&
+            request.resource.data.get('collaboratorIds', []) == resource.data.get('collaboratorIds', []) &&
+            request.resource.data.get('collaborators', []) == resource.data.get('collaborators', []) &&
+            request.resource.data.get('householdId', '') == resource.data.get('householdId', '') &&
+            request.resource.data.get('isCollaborative', false) == resource.data.get('isCollaborative', false)
           )
-        )
-        && request.resource.data.userId == resource.data.userId
-        && validCollectionDocument();
+        );
 
       allow delete: if signedIn()
         && resource.data.userId == request.auth.uid;
@@ -2601,18 +2716,17 @@ service cloud.firestore {
     // Video Posts / Reels (Hardened)
     // --------------------
     match /video_posts/{postId} {
-      allow read: if resource.data.get('status', 'approved') == 'approved'
+      allow read: if resource.data.get('status', '') == 'approved'
                   || (signedIn() && (
                     resource.data.get('userId', '') == request.auth.uid ||
                     resource.data.get('creatorId', '') == request.auth.uid
                   ));
 
       allow create: if signedIn()
-                    && (
-                      request.resource.data.get('userId', '') == request.auth.uid ||
-                      request.resource.data.get('creatorId', '') == request.auth.uid
-                    )
-                    && (request.resource.data.get('status', 'pending_review') in ['pending_review', 'approved'])
+                    && (request.resource.data.get('userId', null) == null || request.resource.data.userId == request.auth.uid)
+                    && (request.resource.data.get('creatorId', null) == null || request.resource.data.creatorId == request.auth.uid)
+                    && (request.resource.data.get('userId', null) != null || request.resource.data.get('creatorId', null) != null)
+                    && (request.resource.data.get('status', 'pending_review') == 'pending_review' || isAdmin())
                     && request.resource.data.get('viewsCount', 0) == 0
                     && request.resource.data.get('likesCount', 0) == 0;
 
@@ -2620,13 +2734,29 @@ service cloud.firestore {
                     && (
                       resource.data.get('userId', '') == request.auth.uid ||
                       resource.data.get('creatorId', '') == request.auth.uid
-                    );
+                    )
+                    && request.resource.data.get('userId', '') == resource.data.get('userId', '')
+                    && request.resource.data.get('creatorId', '') == resource.data.get('creatorId', '')
+                    && request.resource.data.get('viewsCount', 0) == resource.data.get('viewsCount', 0)
+                    && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
+                    && (request.resource.data.get('status', '') == resource.data.get('status', '') || isAdmin());
 
       allow delete: if signedIn() && (
         resource.data.get('userId', '') == request.auth.uid ||
         resource.data.get('creatorId', '') == request.auth.uid ||
         isAdmin()
       );
+
+      match /likes/{userId} {
+        allow read: if signedIn();
+        allow create, delete: if isSelf(userId);
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      }
     }
 
     // --------------------
@@ -2654,50 +2784,9 @@ service cloud.firestore {
     }
 
     // --------------------
-    // Group Cook Sessions
-    // --------------------
-    match /group_cook_sessions/{sessionId} {
-      allow read: if signedIn()
-                  && (
-                    resource.data.hostUserId == request.auth.uid ||
-                    isHouseholdMember(resource.data.get('householdId', '')) ||
-                    isAdmin()
-                  );
-
-      allow create: if signedIn()
-                    && request.resource.data.hostUserId == request.auth.uid;
-
-      allow update: if signedIn()
-                    && (
-                      resource.data.hostUserId == request.auth.uid ||
-                      isHouseholdMember(resource.data.get('householdId', '')) ||
-                      isAdmin()
-                    );
-
-      allow delete: if signedIn()
-                    && (
-                      resource.data.hostUserId == request.auth.uid ||
-                      isAdmin()
-                    );
-    }
-
-    // --------------------
     // Home Feed Cache
     // --------------------
     match /home/{docId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    // --------------------
-    // Regional & Ingredient Price Index
-    // --------------------
-    match /ingredient_price_index/{docId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /ingredient_prices/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }

@@ -1,12 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
 import 'package:slera/core/constants/app_constants.dart';
+import 'package:slera/services/audio/sound_service.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 import 'package:slera/l10n/app_localizations.dart';
 
-class SplashPage extends StatelessWidget {
+class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
+
+  @override
+  ConsumerState<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends ConsumerState<SplashPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(soundServiceProvider).play(
+            SleraSound.brandSonicLogo,
+            haptic: SleraHaptic.light,
+          );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

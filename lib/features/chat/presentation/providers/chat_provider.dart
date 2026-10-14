@@ -8,7 +8,9 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../core/firestore/users_public_sync.dart';
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../domain/entities/chat_message.dart';
+import '../../../../services/audio/sound_service.dart';
 
 const _chatBatchWriteLimit = 450;
 const _safeRulesBatchLimit = 10;
@@ -433,8 +435,30 @@ final activeCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref) 
     }
   }
 
-  sub1 = callerStream.listen(handleSnapshot);
-  sub2 = receiverStream.listen(handleSnapshot);
+  sub1 = callerStream.listen(
+    handleSnapshot,
+    onError: (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ChatCalls',
+        operation: 'callerStream',
+        path: 'call_sessions',
+        error: e,
+        stackTrace: st,
+      );
+    },
+  );
+  sub2 = receiverStream.listen(
+    handleSnapshot,
+    onError: (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'ChatCalls',
+        operation: 'receiverStream',
+        path: 'call_sessions',
+        error: e,
+        stackTrace: st,
+      );
+    },
+  );
 
   ref.onDispose(() {
     sub1?.cancel();
@@ -510,14 +534,36 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref
       .where('status', isEqualTo: 'calling')
       .limit(1)
       .snapshots()
-      .listen(controller.add);
+      .listen(
+        controller.add,
+        onError: (e, st) {
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'ChatCalls',
+            operation: 'incomingDirect',
+            path: 'call_sessions',
+            error: e,
+            stackTrace: st,
+          );
+        },
+      );
 
   final groupSub = FirebaseFirestore.instance
       .collection('call_sessions')
       .where('participantIds', arrayContains: user.id)
       .where('status', isEqualTo: 'calling')
       .snapshots()
-      .listen(controller.add);
+      .listen(
+        controller.add,
+        onError: (e, st) {
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'ChatCalls',
+            operation: 'incomingGroup',
+            path: 'call_sessions',
+            error: e,
+            stackTrace: st,
+          );
+        },
+      );
 
   ref.onDispose(() {
     directSub.cancel();
@@ -791,6 +837,13 @@ class ChatController {
         .read(optimisticMessagesProvider(roomId).notifier)
         .update((list) => [optimisticMsg, ...list]);
 
+    unawaited(
+      _ref.read(soundServiceProvider).play(
+            SleraSound.messageSent,
+            haptic: SleraHaptic.light,
+          ),
+    );
+
     // Add to sending state
     _ref
         .read(sendingMessageIdsProvider.notifier)
@@ -954,6 +1007,15 @@ class ChatController {
         ...unreadCountUpdates,
       });
       await batch.commit();
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'chat_messages',
+        error: e,
+        operation: 'sendMessage',
+        path: 'chat_rooms/$roomId/messages',
+        stackTrace: st,
+      );
+      rethrow;
     } finally {
       // Clean up sending & optimistic state
       _ref
@@ -1406,32 +1468,43 @@ class ChatController {
     final creatorName =
         user.displayName.isNotEmpty ? user.displayName : 'Admin';
 
-    await docRef.set({
-      'isGroup': true,
-      'groupName': name,
-      'groupAvatarUrl': finalAvatarUrl,
-      'groupDescription': description,
-      'createdBy': user.id,
-      'adminUserIds': [user.id],
-      'participantIds': allParticipants,
-      'participantNames': names,
-      'unreadCounts': unreadCounts,
-      'lastMessage': '$creatorName created group "$name"',
-      'lastMessageTime': FieldValue.serverTimestamp(),
-      'activeCallId': null,
-    });
+    try {
+      await docRef.set({
+        'isGroup': true,
+        'groupName': name,
+        'groupAvatarUrl': finalAvatarUrl,
+        'groupDescription': description,
+        'createdBy': user.id,
+        'adminUserIds': [user.id],
+        'participantIds': allParticipants,
+        'participantNames': names,
+        'unreadCounts': unreadCounts,
+        'lastMessage': '$creatorName created group "$name"',
+        'lastMessageTime': FieldValue.serverTimestamp(),
+        'activeCallId': null,
+      });
 
-    // Add initial system message
-    await docRef.collection('messages').add({
-      'senderId': user.id,
-      'text': '$creatorName created group "$name"',
-      'type': 'system',
-      'isSystemMessage': true,
-      'timestamp': FieldValue.serverTimestamp(),
-      'isRead': true,
-    });
+      // Add initial system message
+      await docRef.collection('messages').add({
+        'senderId': user.id,
+        'text': '$creatorName created group "$name"',
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
 
-    return docRef.id;
+      return docRef.id;
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'chat_rooms',
+        error: e,
+        operation: 'createGroup',
+        path: 'chat_rooms/${docRef.id}',
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   /// Update group name, description, or avatar
@@ -2232,25 +2305,36 @@ class ChatController {
     if (user == null) throw Exception('Not authenticated');
 
     final docRef = FirebaseFirestore.instance.collection('call_sessions').doc();
-    await docRef.set({
-      'roomId': roomId,
-      'callerId': user.id,
-      'callerName':
-          user.displayName.isNotEmpty ? user.displayName : user.username,
-      'callerAvatarUrl': user.avatarUrl,
-      'receiverId': receiverId,
-      'receiverName': receiverName,
-      'receiverAvatarUrl': receiverAvatarUrl,
-      'type': type == CallType.video ? 'video' : 'audio',
-      'status': 'calling',
-      'createdAt': FieldValue.serverTimestamp(),
-      'durationSeconds': 0,
-      'isGroupCall': false,
-      'participantIds': [user.id, receiverId],
-      'activeParticipantIds': [user.id],
-    });
+    try {
+      await docRef.set({
+        'roomId': roomId,
+        'callerId': user.id,
+        'callerName':
+            user.displayName.isNotEmpty ? user.displayName : user.username,
+        'callerAvatarUrl': user.avatarUrl,
+        'receiverId': receiverId,
+        'receiverName': receiverName,
+        'receiverAvatarUrl': receiverAvatarUrl,
+        'type': type == CallType.video ? 'video' : 'audio',
+        'status': 'calling',
+        'createdAt': FieldValue.serverTimestamp(),
+        'durationSeconds': 0,
+        'isGroupCall': false,
+        'participantIds': [user.id, receiverId],
+        'activeParticipantIds': [user.id],
+      });
 
-    return docRef.id;
+      return docRef.id;
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'call_sessions',
+        error: e,
+        operation: 'startCall',
+        path: 'call_sessions/${docRef.id}',
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   /// Initiate a group audio or video call
@@ -2277,46 +2361,57 @@ class ChatController {
     final callerName =
         user.displayName.isNotEmpty ? user.displayName : user.username;
 
-    await callDoc.set({
-      'roomId': roomId,
-      'callerId': user.id,
-      'callerName': callerName,
-      'callerAvatarUrl': user.avatarUrl,
-      'receiverId': '',
-      'receiverName': groupName,
-      'receiverAvatarUrl': groupAvatarUrl,
-      'isGroupCall': true,
-      'groupName': groupName,
-      'groupAvatarUrl': groupAvatarUrl,
-      'participantIds': participantIds,
-      'activeParticipantIds': [user.id],
-      'type': type == CallType.video ? 'video' : 'audio',
-      'status': 'calling',
-      'createdAt': FieldValue.serverTimestamp(),
-      'durationSeconds': 0,
-    });
+    try {
+      await callDoc.set({
+        'roomId': roomId,
+        'callerId': user.id,
+        'callerName': callerName,
+        'callerAvatarUrl': user.avatarUrl,
+        'receiverId': '',
+        'receiverName': groupName,
+        'receiverAvatarUrl': groupAvatarUrl,
+        'isGroupCall': true,
+        'groupName': groupName,
+        'groupAvatarUrl': groupAvatarUrl,
+        'participantIds': participantIds,
+        'activeParticipantIds': [user.id],
+        'type': type == CallType.video ? 'video' : 'audio',
+        'status': 'calling',
+        'createdAt': FieldValue.serverTimestamp(),
+        'durationSeconds': 0,
+      });
 
-    await roomRef.update({
-      'activeCallId': callDoc.id,
-    });
+      await roomRef.update({
+        'activeCallId': callDoc.id,
+      });
 
-    final callTypeStr = type == CallType.video ? 'video' : 'audio';
-    final systemText = '$callerName started a group $callTypeStr call';
-    await roomRef.collection('messages').add({
-      'senderId': user.id,
-      'text': systemText,
-      'type': 'system',
-      'isSystemMessage': true,
-      'timestamp': FieldValue.serverTimestamp(),
-      'isRead': true,
-    });
+      final callTypeStr = type == CallType.video ? 'video' : 'audio';
+      final systemText = '$callerName started a group $callTypeStr call';
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': systemText,
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
 
-    await roomRef.update({
-      'lastMessage': systemText,
-      'lastMessageTime': FieldValue.serverTimestamp(),
-    });
+      await roomRef.update({
+        'lastMessage': systemText,
+        'lastMessageTime': FieldValue.serverTimestamp(),
+      });
 
-    return callDoc.id;
+      return callDoc.id;
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'call_sessions',
+        error: e,
+        operation: 'initiateGroupCall',
+        path: 'call_sessions/${callDoc.id}',
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   /// Join an existing active group call
@@ -2329,11 +2424,22 @@ class ChatController {
 
     final callRef =
         FirebaseFirestore.instance.collection('call_sessions').doc(callId);
-    await callRef.update({
-      'activeParticipantIds': FieldValue.arrayUnion([user.id]),
-      'status': 'connected',
-      'connectedAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await callRef.update({
+        'activeParticipantIds': FieldValue.arrayUnion([user.id]),
+        'status': 'connected',
+        'connectedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'call_sessions',
+        error: e,
+        operation: 'joinGroupCall',
+        path: 'call_sessions/$callId',
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   /// Leave an active group call. If no active participants remain, end call and clear activeCallId.
@@ -2347,50 +2453,61 @@ class ChatController {
 
     final callRef =
         FirebaseFirestore.instance.collection('call_sessions').doc(callId);
-    final callSnap = await callRef.get();
-    if (!callSnap.exists) return;
+    try {
+      final callSnap = await callRef.get();
+      if (!callSnap.exists) return;
 
-    final data = callSnap.data()!;
-    final activeParticipants =
-        List<String>.from(data['activeParticipantIds'] ?? []);
-    activeParticipants.remove(user.id);
+      final data = callSnap.data()!;
+      final activeParticipants =
+          List<String>.from(data['activeParticipantIds'] ?? []);
+      activeParticipants.remove(user.id);
 
-    final roomRef =
-        FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      final roomRef =
+          FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
 
-    if (activeParticipants.isEmpty) {
-      await callRef.update({
-        'activeParticipantIds': [],
-        'status': 'ended',
-        'endedAt': FieldValue.serverTimestamp(),
-        'durationSeconds': durationSeconds,
-      });
+      if (activeParticipants.isEmpty) {
+        await callRef.update({
+          'activeParticipantIds': [],
+          'status': 'ended',
+          'endedAt': FieldValue.serverTimestamp(),
+          'durationSeconds': durationSeconds,
+        });
 
-      await roomRef.update({
-        'activeCallId': null,
-      });
+        await roomRef.update({
+          'activeCallId': null,
+        });
 
-      final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
-      final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
-      final formattedDuration = '$minutes:$seconds';
+        final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
+        final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
+        final formattedDuration = '$minutes:$seconds';
 
-      await roomRef.collection('messages').add({
-        'senderId': user.id,
-        'text': 'Group call ended · Duration: $formattedDuration',
-        'type': 'system',
-        'isSystemMessage': true,
-        'timestamp': FieldValue.serverTimestamp(),
-        'isRead': true,
-      });
+        await roomRef.collection('messages').add({
+          'senderId': user.id,
+          'text': 'Group call ended · Duration: $formattedDuration',
+          'type': 'system',
+          'isSystemMessage': true,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': true,
+        });
 
-      await roomRef.update({
-        'lastMessage': 'Group call ended · Duration: $formattedDuration',
-        'lastMessageTime': FieldValue.serverTimestamp(),
-      });
-    } else {
-      await callRef.update({
-        'activeParticipantIds': FieldValue.arrayRemove([user.id]),
-      });
+        await roomRef.update({
+          'lastMessage': 'Group call ended · Duration: $formattedDuration',
+          'lastMessageTime': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await callRef.update({
+          'activeParticipantIds': FieldValue.arrayRemove([user.id]),
+        });
+      }
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'call_sessions',
+        error: e,
+        operation: 'leaveGroupCall',
+        path: 'call_sessions/$callId',
+        stackTrace: st,
+      );
+      rethrow;
     }
   }
 

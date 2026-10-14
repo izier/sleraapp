@@ -52,12 +52,70 @@ class RegionalPriceIndexService {
     return 'unknown';
   }
 
+  /// Resolves an input region and optional city into the official Food Intelligence
+  /// province code (e.g. `id_dki_jakarta`, `id_jawa_barat`, `id_jawa_timur`).
+  /// Defaults to national capital baseline `id_dki_jakarta` for Indonesian users.
+  static ({String region, String? city}) resolveCanonicalFoodIntelligenceTarget(
+    String region, {
+    String? city,
+  }) {
+    final normRegion = normalizeIdPart(region);
+    final normCity = normalizeIdPart(city ?? '');
+
+    // Check cities
+    if (normCity.contains('jakarta')) return (region: 'id_dki_jakarta', city: 'jakarta');
+    if (normCity.contains('bandung')) return (region: 'id_jawa_barat', city: 'bandung');
+    if (normCity.contains('bekasi')) return (region: 'id_jawa_barat', city: 'bekasi');
+    if (normCity.contains('bogor')) return (region: 'id_jawa_barat', city: 'bogor');
+    if (normCity.contains('depok')) return (region: 'id_jawa_barat', city: 'depok');
+    if (normCity.contains('semarang')) return (region: 'id_jawa_tengah', city: 'semarang');
+    if (normCity.contains('surakarta') || normCity.contains('solo')) return (region: 'id_jawa_tengah', city: 'surakarta');
+    if (normCity.contains('surabaya')) return (region: 'id_jawa_timur', city: 'surabaya');
+    if (normCity.contains('malang')) return (region: 'id_jawa_timur', city: 'malang');
+    if (normCity.contains('yogyakarta') || normCity.contains('jogja')) return (region: 'id_di_yogyakarta', city: 'yogyakarta');
+    if (normCity.contains('tangerang')) return (region: 'id_banten', city: 'tangerang');
+    if (normCity.contains('denpasar')) return (region: 'id_bali', city: 'denpasar');
+    if (normCity.contains('medan')) return (region: 'id_sumatera_utara', city: 'medan');
+    if (normCity.contains('padang')) return (region: 'id_sumatera_barat', city: 'padang');
+    if (normCity.contains('palembang')) return (region: 'id_sumatera_selatan', city: 'palembang');
+    if (normCity.contains('batam')) return (region: 'id_kepulauan_riau', city: 'batam');
+    if (normCity.contains('balikpapan')) return (region: 'id_kalimantan_timur', city: 'balikpapan');
+    if (normCity.contains('samarinda')) return (region: 'id_kalimantan_timur', city: 'samarinda');
+    if (normCity.contains('makassar')) return (region: 'id_sulawesi_selatan', city: 'makassar');
+    if (normCity.contains('manado')) return (region: 'id_sulawesi_utara', city: 'manado');
+
+    // Check provinces
+    if (normRegion.startsWith('id_')) return (region: normRegion, city: normCity.isNotEmpty ? normCity : null);
+    if (normRegion.contains('dki') || normRegion.contains('jakarta')) return (region: 'id_dki_jakarta', city: 'jakarta');
+    if (normRegion.contains('jawa_barat') || normRegion.contains('west_java')) return (region: 'id_jawa_barat', city: null);
+    if (normRegion.contains('jawa_tengah') || normRegion.contains('central_java')) return (region: 'id_jawa_tengah', city: null);
+    if (normRegion.contains('jawa_timur') || normRegion.contains('east_java')) return (region: 'id_jawa_timur', city: null);
+    if (normRegion.contains('yogyakarta')) return (region: 'id_di_yogyakarta', city: 'yogyakarta');
+    if (normRegion.contains('banten')) return (region: 'id_banten', city: null);
+    if (normRegion.contains('bali')) return (region: 'id_bali', city: 'denpasar');
+    if (normRegion.contains('sumatera_utara')) return (region: 'id_sumatera_utara', city: null);
+    if (normRegion.contains('sumatera_barat')) return (region: 'id_sumatera_barat', city: null);
+    if (normRegion.contains('sumatera_selatan')) return (region: 'id_sumatera_selatan', city: null);
+    if (normRegion.contains('kepulauan_riau')) return (region: 'id_kepulauan_riau', city: null);
+    if (normRegion.contains('kalimantan_timur')) return (region: 'id_kalimantan_timur', city: null);
+    if (normRegion.contains('sulawesi_selatan')) return (region: 'id_sulawesi_selatan', city: null);
+    if (normRegion.contains('sulawesi_utara')) return (region: 'id_sulawesi_utara', city: null);
+
+    // Default to Indonesia national benchmark if Indonesia or general
+    if (normRegion.contains('indonesia') || normRegion == 'id') {
+      return (region: 'id_dki_jakarta', city: 'jakarta');
+    }
+
+    return (region: normRegion, city: normCity.isNotEmpty ? normCity : null);
+  }
+
   static List<String> candidateDocIds({
     required String ingredientId,
     required String region,
     String? city,
     String? venueId,
     String? storeType,
+    bool includeCanonicalIntelligence = true,
   }) {
     final normalizedIngredientId = normalizeIdPart(ingredientId);
     if (normalizedIngredientId.isEmpty) return const [];
@@ -97,6 +155,29 @@ class RegionalPriceIndexService {
         '${normalizedIngredientId}_${normalizedRegion}_$storePart',
       '${normalizedIngredientId}_$normalizedRegion',
     ];
+
+    if (includeCanonicalIntelligence) {
+      final canonical = resolveCanonicalFoodIntelligenceTarget(region, city: city);
+      final canReg = canonical.region;
+      final canCity = canonical.city;
+
+      if (canCity != null && normalizedVenueId.isNotEmpty) {
+        ids.add('${canReg}_${canCity}_${normalizedVenueId}_$normalizedIngredientId');
+      }
+      if (canCity != null && storePart.isNotEmpty) {
+        ids.add('${canReg}_${canCity}_${storePart}_$normalizedIngredientId');
+      }
+      if (canCity != null) {
+        ids.add('${canReg}_${canCity}_$normalizedIngredientId');
+      }
+      ids.add('${canReg}_$normalizedIngredientId');
+      if (canCity != null) {
+        ids.add('${canReg}_${canCity}_wholesale_$normalizedIngredientId');
+      }
+      if (canReg != 'id_dki_jakarta') {
+        ids.add('id_dki_jakarta_$normalizedIngredientId');
+      }
+    }
 
     return ids.toSet().toList(growable: false);
   }

@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
+import '../../../../services/audio/sound_service.dart';
 
 class SocialActionsNotifier extends Notifier<void> {
   @override
@@ -10,6 +12,98 @@ class SocialActionsNotifier extends Notifier<void> {
 
   String _parentRecipeId(String recipeId) =>
       recipeId.contains('_var_') ? recipeId.split('_var_').first : recipeId;
+
+  Future<void> toggleBiteLike(String biteId, bool currentlyLiked) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || biteId.trim().isEmpty) return;
+
+    final likeDoc = FirebaseFirestore.instance
+        .collection('video_posts')
+        .doc(biteId.trim())
+        .collection('likes')
+        .doc(user.id);
+
+    try {
+      if (currentlyLiked) {
+        await likeDoc.delete();
+      } else {
+        ref.read(soundServiceProvider).play(
+              SleraSound.socialLikeBookmark,
+              haptic: SleraHaptic.light,
+            );
+        await likeDoc.set({
+          'userId': user.id,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'video_posts',
+        error: e,
+        operation: 'toggleBiteLike($biteId)',
+        stackTrace: st,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> toggleBiteSave(
+    String biteId,
+    bool currentlySaved, {
+    String? recipeId,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null || biteId.trim().isEmpty) return;
+
+    final biteDoc = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .collection('saved_bites')
+        .doc(biteId.trim());
+
+    try {
+      if (currentlySaved) {
+        await biteDoc.delete();
+        if (recipeId != null && recipeId.isNotEmpty) {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.id)
+              .collection('saved_recipes')
+              .doc(recipeId)
+              .delete();
+        }
+      } else {
+        ref.read(soundServiceProvider).play(
+              SleraSound.socialLikeBookmark,
+              haptic: SleraHaptic.light,
+            );
+        await biteDoc.set({
+          'biteId': biteId.trim(),
+          'recipeId': recipeId ?? '',
+          'savedAt': FieldValue.serverTimestamp(),
+        });
+        if (recipeId != null && recipeId.isNotEmpty) {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.id)
+              .collection('saved_recipes')
+              .doc(recipeId)
+              .set({
+            'recipeId': recipeId,
+            'savedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'saved_bites',
+        error: e,
+        operation: 'toggleBiteSave($biteId)',
+        stackTrace: st,
+      );
+      rethrow;
+    }
+  }
 
   Future<void> toggleLike(String recipeId, bool currentlyLiked) async {
     final user = ref.read(authStateProvider).value;
@@ -22,14 +116,28 @@ class SocialActionsNotifier extends Notifier<void> {
         .collection('likes')
         .doc(user.id);
 
-    if (currentlyLiked) {
-      await likeDoc.delete();
-    } else {
-      await likeDoc.set({
-        'userId': user.id,
-        'recipeId': parentId,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    try {
+      if (currentlyLiked) {
+        await likeDoc.delete();
+      } else {
+        ref.read(soundServiceProvider).play(
+              SleraSound.socialLikeBookmark,
+              haptic: SleraHaptic.light,
+            );
+        await likeDoc.set({
+          'userId': user.id,
+          'recipeId': parentId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'recipes',
+        error: e,
+        operation: 'toggleLike($recipeId)',
+        stackTrace: st,
+      );
+      rethrow;
     }
   }
 
@@ -47,6 +155,10 @@ class SocialActionsNotifier extends Notifier<void> {
     if (currentlySaved) {
       await userSaveDoc.delete();
     } else {
+      ref.read(soundServiceProvider).play(
+            SleraSound.socialLikeBookmark,
+            haptic: SleraHaptic.light,
+          );
       await userSaveDoc.set({
         'recipeId': parentId,
         'savedAt': FieldValue.serverTimestamp(),
@@ -289,6 +401,36 @@ class SocialActionsNotifier extends Notifier<void> {
 
 final socialActionsProvider = NotifierProvider<SocialActionsNotifier, void>(() {
   return SocialActionsNotifier();
+});
+
+final isBiteLikedProvider = StreamProvider.family<bool, String>((ref, biteId) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null || biteId.trim().isEmpty) {
+    return Stream.value(false);
+  }
+
+  return FirebaseFirestore.instance
+      .collection('video_posts')
+      .doc(biteId.trim())
+      .collection('likes')
+      .doc(user.id)
+      .snapshots()
+      .map((doc) => doc.exists);
+});
+
+final isBiteSavedProvider = StreamProvider.family<bool, String>((ref, biteId) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null || biteId.trim().isEmpty) {
+    return Stream.value(false);
+  }
+
+  return FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.id)
+      .collection('saved_bites')
+      .doc(biteId.trim())
+      .snapshots()
+      .map((doc) => doc.exists);
 });
 
 final blockedUsersProvider = StreamProvider<Set<String>>((ref) {

@@ -52,9 +52,10 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
   }
 
   Future<void> _submitClaim() async {
+    final t = AppLocalizations.of(context);
     final handle = _handleController.text.trim();
     if (handle.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your creator handle');
+      setState(() => _errorMessage = t?.enterCreatorHandlePrompt ?? 'Please enter your creator handle');
       return;
     }
 
@@ -74,9 +75,9 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
         if (success) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                '👑 Recipe successfully claimed! Authorship updated.',
+                t?.recipeClaimedSuccess ?? '👑 Recipe successfully claimed! Authorship updated.',
               ),
               backgroundColor: AppColors.success,
             ),
@@ -84,7 +85,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
         } else {
           setState(() {
             _isClaiming = false;
-            _errorMessage = 'Claim verification failed.';
+            _errorMessage = t?.claimVerificationFailed ?? 'Claim verification failed.';
           });
         }
       }
@@ -92,7 +93,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
       if (mounted) {
         setState(() {
           _isClaiming = false;
-          _errorMessage = 'Failed to submit claim request.';
+          _errorMessage = t?.claimSubmissionFailed ?? 'Failed to submit claim request.';
         });
       }
     }
@@ -105,7 +106,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
     final originalAuthor =
         widget.recipe.sourceAuthor ??
         widget.recipe.authorName ??
-        'Unknown Creator';
+        t.unknownCreator;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -118,7 +119,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Original imported creator: "$originalAuthor"',
+          t.originalImportedCreator(originalAuthor),
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -135,7 +136,7 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             _errorMessage!,
-            style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
+            style: AppTypography.caption1.copyWith(color: theme.colorScheme.error),
             textAlign: TextAlign.center,
           ),
         ],

@@ -39,6 +39,7 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final subsAsync = ref.watch(
       ingredientSubstitutionsProvider(ingredientName),
     );
@@ -48,7 +49,7 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Chef-approved substitutions for "$ingredientName"',
+          t.substitutionsForIngredient(ingredientName),
           style: AppTypography.subheadline.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -57,10 +58,10 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
         subsAsync.when(
           data: (substitutions) {
             if (substitutions.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Text(
-                  'No direct substitutions found.',
+                  t.noSubstitutionsFound,
                   style: AppTypography.subheadline,
                   textAlign: TextAlign.center,
                 ),
@@ -111,21 +112,19 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: AppColors.success),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     CupertinoIcons.checkmark_seal_fill,
                                     color: AppColors.success,
                                     size: 12,
                                   ),
-                                  SizedBox(width: 4),
+                                  const SizedBox(width: 4),
                                   Text(
-                                    'In Your Pantry',
-                                    style: TextStyle(
+                                    t.inYourPantry,
+                                    style: AppTypography.caption2Emphasized.copyWith(
                                       color: AppColors.success,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ],
@@ -160,11 +159,9 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'Hemat ~${sub.estimatedSavingsPercent!.round()}%',
-                                    style: const TextStyle(
+                                    t.estimatedSavings(sub.estimatedSavingsPercent!.round()),
+                                    style: AppTypography.caption2Emphasized.copyWith(
                                       color: AppColors.success,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ],
@@ -195,11 +192,9 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${sub.communityUpvotes} verified',
-                                    style: TextStyle(
+                                    t.communityVerified(sub.communityUpvotes),
+                                    style: AppTypography.caption2Emphasized.copyWith(
                                       color: theme.colorScheme.onTertiaryContainer,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ],
@@ -210,7 +205,7 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Ratio: ${sub.ratio}',
+                        t.substitutionRatio(sub.ratio),
                         style: AppTypography.footnote.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -241,11 +236,8 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
                               Navigator.pop(context);
                             },
                             child: Text(
-                              'Use ${sub.substitutedName}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              t.useSubstitution(sub.substitutedName),
+                              style: AppTypography.caption1Emphasized,
                             ),
                           ),
                         ),
@@ -263,8 +255,8 @@ class IngredientSubstitutionSheet extends ConsumerWidget {
           error: (err, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Text(
-              'Failed to load substitutions',
-              style: TextStyle(color: theme.colorScheme.error),
+              t.failedToLoadSubstitutions,
+              style: AppTypography.footnote.copyWith(color: theme.colorScheme.error),
               textAlign: TextAlign.center,
             ),
           ),

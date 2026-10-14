@@ -14,15 +14,24 @@ final autoReplenishRepositoryProvider = Provider<AutoReplenishRepository>((ref) 
   return AutoReplenishRepositoryImpl(FirebaseFirestore.instance);
 });
 
-final autoReplenishRulesProvider = StreamProvider<List<AutoReplenishRule>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
-
-  final householdId = user.currentHouseholdId?.isNotEmpty == true
-      ? user.currentHouseholdId!
-      : user.id;
-
-  return ref.watch(autoReplenishRepositoryProvider).streamRules(householdId);
+final autoReplenishRulesProvider =
+    StreamProvider<List<AutoReplenishRule>>((ref) {
+  final auth = ref.watch(authStateProvider);
+  return auth.when(
+    data: (user) {
+      if (user == null) return Stream.value(const <AutoReplenishRule>[]);
+      return ref
+          .watch(pantryHouseholdIdProvider(user).future)
+          .asStream()
+          .asyncExpand(
+            (householdId) => ref
+                .watch(autoReplenishRepositoryProvider)
+                .streamRules(householdId),
+          );
+    },
+    loading: () => const Stream.empty(),
+    error: (e, st) => Stream.error(e, st),
+  );
 });
 
 final autoReplenishControllerProvider =
@@ -37,7 +46,15 @@ class AutoReplenishController extends AsyncNotifier<void> {
   Future<void> saveRule(AutoReplenishRule rule) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(autoReplenishRepositoryProvider).saveRule(rule);
+      var activeRule = rule;
+      if (activeRule.householdId.isEmpty) {
+        final user = ref.read(authStateProvider).value;
+        if (user != null) {
+          final householdId = await resolvePantryHouseholdId(user);
+          activeRule = activeRule.copyWith(householdId: householdId);
+        }
+      }
+      await ref.read(autoReplenishRepositoryProvider).saveRule(activeRule);
     });
   }
 

@@ -6,18 +6,20 @@ import '../../l10n/app_localizations.dart';
 
 class AppSettingsState {
   const AppSettingsState({
-    required this.themeMode,
-    required this.locale,
-    required this.voiceGuideEnabled,
-    required this.voiceAutoReadNextStep,
-    required this.voiceConfirmActions,
-    required this.voiceTimerAnnouncements,
-    required this.voiceLanguageCode,
-    required this.voiceSpeechRate,
-    required this.notifyRecommendations,
-    required this.notifyPantryExpiry,
-    required this.notifySocial,
-    required this.notifyCookingTimers,
+    this.themeMode = ThemeMode.system,
+    this.locale = const Locale('en'),
+    this.voiceGuideEnabled = true,
+    this.voiceAutoReadNextStep = true,
+    this.voiceConfirmActions = true,
+    this.voiceTimerAnnouncements = true,
+    this.voiceLanguageCode = 'app',
+    this.voiceSpeechRate = 1.0,
+    this.notifyRecommendations = true,
+    this.notifyPantryExpiry = true,
+    this.notifySocial = true,
+    this.notifyCookingTimers = true,
+    this.soundEffectsEnabled = true,
+    this.hapticsEnabled = true,
   });
 
   final ThemeMode themeMode;
@@ -32,6 +34,8 @@ class AppSettingsState {
   final bool notifyPantryExpiry;
   final bool notifySocial;
   final bool notifyCookingTimers;
+  final bool soundEffectsEnabled;
+  final bool hapticsEnabled;
 
   AppSettingsState copyWith({
     ThemeMode? themeMode,
@@ -46,6 +50,8 @@ class AppSettingsState {
     bool? notifyPantryExpiry,
     bool? notifySocial,
     bool? notifyCookingTimers,
+    bool? soundEffectsEnabled,
+    bool? hapticsEnabled,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -63,6 +69,8 @@ class AppSettingsState {
       notifyPantryExpiry: notifyPantryExpiry ?? this.notifyPantryExpiry,
       notifySocial: notifySocial ?? this.notifySocial,
       notifyCookingTimers: notifyCookingTimers ?? this.notifyCookingTimers,
+      soundEffectsEnabled: soundEffectsEnabled ?? this.soundEffectsEnabled,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
     );
   }
 }
@@ -81,9 +89,14 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   static const _notifyPantryExpiryKey = 'notifyPantryExpiry';
   static const _notifySocialKey = 'notifySocial';
   static const _notifyCookingTimersKey = 'notifyCookingTimers';
+  static const _soundEffectsEnabledKey = 'soundEffectsEnabled';
+  static const _hapticsEnabledKey = 'hapticsEnabled';
 
   @override
   AppSettingsState build() {
+    if (!Hive.isBoxOpen(_boxName)) {
+      return const AppSettingsState();
+    }
     final box = Hive.box(_boxName);
 
     final themeIndex =
@@ -113,41 +126,50 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       notifySocial: box.get(_notifySocialKey, defaultValue: true) == true,
       notifyCookingTimers:
           box.get(_notifyCookingTimersKey, defaultValue: true) == true,
+      soundEffectsEnabled:
+          box.get(_soundEffectsEnabledKey, defaultValue: true) == true,
+      hapticsEnabled: box.get(_hapticsEnabledKey, defaultValue: true) == true,
     );
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_themeKey, mode.index);
   }
 
   Future<void> setLocale(Locale locale) async {
     state = state.copyWith(locale: locale);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_localeKey, locale.languageCode);
   }
 
   Future<void> setVoiceGuideEnabled(bool enabled) async {
     state = state.copyWith(voiceGuideEnabled: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceGuideEnabledKey, enabled);
   }
 
   Future<void> setVoiceAutoReadNextStep(bool enabled) async {
     state = state.copyWith(voiceAutoReadNextStep: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceAutoReadNextStepKey, enabled);
   }
 
   Future<void> setVoiceConfirmActions(bool enabled) async {
     state = state.copyWith(voiceConfirmActions: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceConfirmActionsKey, enabled);
   }
 
   Future<void> setVoiceTimerAnnouncements(bool enabled) async {
     state = state.copyWith(voiceTimerAnnouncements: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceTimerAnnouncementsKey, enabled);
   }
@@ -160,6 +182,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
         ? languageCode.toLowerCase()
         : 'app';
     state = state.copyWith(voiceLanguageCode: normalized);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceLanguageCodeKey, normalized);
   }
@@ -167,32 +190,51 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   Future<void> setVoiceSpeechRate(double rate) async {
     final normalized = rate.clamp(0.6, 1.4);
     state = state.copyWith(voiceSpeechRate: normalized);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_voiceSpeechRateKey, normalized);
   }
 
   Future<void> setNotifyRecommendations(bool enabled) async {
     state = state.copyWith(notifyRecommendations: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_notifyRecommendationsKey, enabled);
   }
 
   Future<void> setNotifyPantryExpiry(bool enabled) async {
     state = state.copyWith(notifyPantryExpiry: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_notifyPantryExpiryKey, enabled);
   }
 
   Future<void> setNotifySocial(bool enabled) async {
     state = state.copyWith(notifySocial: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_notifySocialKey, enabled);
   }
 
   Future<void> setNotifyCookingTimers(bool enabled) async {
     state = state.copyWith(notifyCookingTimers: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
     final box = Hive.box(_boxName);
     await box.put(_notifyCookingTimersKey, enabled);
+  }
+
+  Future<void> setSoundEffectsEnabled(bool enabled) async {
+    state = state.copyWith(soundEffectsEnabled: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
+    final box = Hive.box(_boxName);
+    await box.put(_soundEffectsEnabledKey, enabled);
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    state = state.copyWith(hapticsEnabled: enabled);
+    if (!Hive.isBoxOpen(_boxName)) return;
+    final box = Hive.box(_boxName);
+    await box.put(_hapticsEnabledKey, enabled);
   }
 }
 

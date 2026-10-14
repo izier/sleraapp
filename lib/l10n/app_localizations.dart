@@ -3119,6 +3119,24 @@ abstract class AppLocalizations {
   /// **'This auto-sets your currency, unit system, and local staples.'**
   String get personalizationRegionSubtitle;
 
+  /// No description provided for @personalizationCityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'City or Municipality'**
+  String get personalizationCityTitle;
+
+  /// No description provided for @personalizationCitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enables hyper-local ingredient prices and market intelligence.'**
+  String get personalizationCitySubtitle;
+
+  /// No description provided for @personalizationCityCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type custom city or district...'**
+  String get personalizationCityCustomHint;
+
   /// No description provided for @quantityDisplayTitle.
   ///
   /// In en, this message translates to:
@@ -5224,6 +5242,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Imported {count} items to your shopping list'**
   String chatImportedShoppingList(int count);
+
+  /// No description provided for @chatItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String chatItemsCount(int count);
+
+  /// No description provided for @chatMoreItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more items'**
+  String chatMoreItemsCount(int count);
+
+  /// No description provided for @chatEstTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Est. Total: {total}'**
+  String chatEstTotal(String total);
 
   /// No description provided for @chatAddToPantry.
   ///
@@ -8474,43 +8510,43 @@ abstract class AppLocalizations {
   /// No description provided for @planHighlightPlusCredits.
   ///
   /// In en, this message translates to:
-  /// **'200 Pooled AI Credits / mo'**
+  /// **'180 Pooled AI Credits / mo'**
   String get planHighlightPlusCredits;
 
   /// No description provided for @planHighlightPlusAccounts.
   ///
   /// In en, this message translates to:
-  /// **'4 Household Member Accounts'**
+  /// **'2 Household Member Accounts'**
   String get planHighlightPlusAccounts;
 
   /// No description provided for @planHighlightAdFree.
   ///
   /// In en, this message translates to:
-  /// **'100% Ad-Free Cooking'**
+  /// **'100% Ad-Free Companion'**
   String get planHighlightAdFree;
 
   /// No description provided for @planHighlightRecipeAdapt.
   ///
   /// In en, this message translates to:
-  /// **'Market Radar & Trade-Downs'**
+  /// **'Recipe Adaptation & OCR'**
   String get planHighlightRecipeAdapt;
 
   /// No description provided for @planHighlightProCredits.
   ///
   /// In en, this message translates to:
-  /// **'800 Pooled AI Credits / mo'**
+  /// **'600 Pooled AI Credits / mo'**
   String get planHighlightProCredits;
 
   /// No description provided for @planHighlightProAccounts.
   ///
   /// In en, this message translates to:
-  /// **'8 Accounts & 3 Workspaces'**
+  /// **'6 Member Accounts & 2 Kitchens'**
   String get planHighlightProAccounts;
 
   /// No description provided for @planHighlightPrioritySupport.
   ///
   /// In en, this message translates to:
-  /// **'Commercial Costing & WhatsApp'**
+  /// **'Priority Support & History'**
   String get planHighlightPrioritySupport;
 
   /// No description provided for @storeBillingNotAvailable.
@@ -9977,6 +10013,18 @@ abstract class AppLocalizations {
   /// **'Scan, capture, or add items'**
   String get kitchenActionHubSubtitle;
 
+  /// No description provided for @kitchenToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen Tools'**
+  String get kitchenToolsTitle;
+
+  /// No description provided for @kitchenToolsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI chef, market radar, and smart integrations'**
+  String get kitchenToolsSubtitle;
+
   /// No description provided for @kitchenInsightsTitle.
   ///
   /// In en, this message translates to:
@@ -10379,17 +10427,1001 @@ abstract class AppLocalizations {
   /// **'Upgrade to Slera Plus to unlock full item routing & maximum brand savings.'**
   String get marketRadarUpgradeForFullRoute;
 
-  /// No description provided for @commercialCostingUpgradeReason.
+  /// No description provided for @marketRadarSembakoTab.
   ///
   /// In en, this message translates to:
-  /// **'Upgrade to Slera Pro to export catering quotations and unlock commercial batch costing up to 1,000 portions.'**
-  String get commercialCostingUpgradeReason;
+  /// **'9 Essential Staples'**
+  String get marketRadarSembakoTab;
 
-  /// No description provided for @portionLimitReachedReason.
+  /// No description provided for @marketRadarTopMovers.
   ///
   /// In en, this message translates to:
-  /// **'Your plan supports up to {limit} portions. Upgrade to unlock larger batch scaling.'**
-  String portionLimitReachedReason(int limit);
+  /// **'Today\'s Biggest Movers'**
+  String get marketRadarTopMovers;
+
+  /// No description provided for @marketRadarSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search rice, eggs, chili...'**
+  String get marketRadarSearchHint;
+
+  /// No description provided for @marketRadarCatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get marketRadarCatAll;
+
+  /// No description provided for @marketRadarCatStrategic.
+  ///
+  /// In en, this message translates to:
+  /// **'Strategic Commodities'**
+  String get marketRadarCatStrategic;
+
+  /// No description provided for @marketRadarCatProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'Meat & Protein'**
+  String get marketRadarCatProtein;
+
+  /// No description provided for @marketRadarCatProduce.
+  ///
+  /// In en, this message translates to:
+  /// **'Produce & Spices'**
+  String get marketRadarCatProduce;
+
+  /// No description provided for @marketRadarCatPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pantry & Oils'**
+  String get marketRadarCatPantry;
+
+  /// No description provided for @marketRadarEmptyCommodityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Price Index Recorded'**
+  String get marketRadarEmptyCommodityTitle;
+
+  /// No description provided for @marketRadarEmptyCommodityMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'No regional price data has been recorded yet for this category or region. Community receipts will update this index.'**
+  String get marketRadarEmptyCommodityMsg;
+
+  /// No description provided for @marketRadarEmptySembakoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Staples Data Not Available'**
+  String get marketRadarEmptySembakoTitle;
+
+  /// No description provided for @marketRadarEmptySembakoMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'No aggregate staple survey data recorded for this region yet. Data updates automatically when transactions occur.'**
+  String get marketRadarEmptySembakoMsg;
+
+  /// No description provided for @marketRadarBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Food Price Trends & Index'**
+  String get marketRadarBannerTitle;
+
+  /// No description provided for @marketRadarBannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track staples price movements & cheapest stores near you'**
+  String get marketRadarBannerSubtitle;
+
+  /// No description provided for @marketRadarLiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get marketRadarLiveBadge;
+
+  /// No description provided for @marketRadarOfflineBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved (Offline)'**
+  String get marketRadarOfflineBadge;
+
+  /// No description provided for @marketRadarStrategicBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Strategic'**
+  String get marketRadarStrategicBadge;
+
+  /// No description provided for @marketRadarRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Range: {min} - {max} / {unit}'**
+  String marketRadarRangeLabel(String min, String max, String unit);
+
+  /// No description provided for @marketRadarRangeNoUnitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Range: {min} - {max}'**
+  String marketRadarRangeNoUnitLabel(String min, String max);
+
+  /// No description provided for @marketRadarStableBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable'**
+  String get marketRadarStableBadge;
+
+  /// No description provided for @marketRadarTradMarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Traditional Market'**
+  String get marketRadarTradMarket;
+
+  /// No description provided for @marketRadarSupermarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Supermarket'**
+  String get marketRadarSupermarket;
+
+  /// No description provided for @marketRadarCheapestBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheapest'**
+  String get marketRadarCheapestBadge;
+
+  /// No description provided for @marketRadarNational.
+  ///
+  /// In en, this message translates to:
+  /// **'National'**
+  String get marketRadarNational;
+
+  /// No description provided for @marketRadarLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load commodity index: {error}'**
+  String marketRadarLoadFailed(String error);
+
+  /// No description provided for @marketRadarSembakoSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'9 Essential Staples (Sembako)'**
+  String get marketRadarSembakoSectionTitle;
+
+  /// No description provided for @settingsStorageManagementSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage caches & offline storage'**
+  String get settingsStorageManagementSubtitle;
+
+  /// No description provided for @settingsVoiceCommandsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Commands Guide'**
+  String get settingsVoiceCommandsTitle;
+
+  /// No description provided for @settingsVoiceCommandsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View supported kitchen voice commands'**
+  String get settingsVoiceCommandsSubtitle;
+
+  /// No description provided for @settingsWhoCanMessageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can message you'**
+  String get settingsWhoCanMessageTitle;
+
+  /// No description provided for @settingsWhoCanMessageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who is allowed to send you direct chat messages'**
+  String get settingsWhoCanMessageSubtitle;
+
+  /// No description provided for @storageAppCacheAndData.
+  ///
+  /// In en, this message translates to:
+  /// **'App Cache & Data'**
+  String get storageAppCacheAndData;
+
+  /// No description provided for @storageLegendImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get storageLegendImages;
+
+  /// No description provided for @storageLegendAudioVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio / Video'**
+  String get storageLegendAudioVideo;
+
+  /// No description provided for @storageLegendChatMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Media'**
+  String get storageLegendChatMedia;
+
+  /// No description provided for @storageLegendTempFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary Files'**
+  String get storageLegendTempFiles;
+
+  /// No description provided for @storageCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage Categories'**
+  String get storageCategoriesTitle;
+
+  /// No description provided for @storageClearAllButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear All Cached Media'**
+  String get storageClearAllButton;
+
+  /// No description provided for @storageOfflineActiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Access Active'**
+  String get storageOfflineActiveTitle;
+
+  /// No description provided for @storageOfflineActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes, Pantry, Shopping, and Cooking Mode work automatically offline using local disk cache.'**
+  String get storageOfflineActiveDesc;
+
+  /// No description provided for @storageClearedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} cleared'**
+  String storageClearedSuccess(String label);
+
+  /// No description provided for @storageClearAllConfirmDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This will remove all downloaded media, cached recipe images, voice notes, and temporary preview files from your device. Data stored on the server will not be deleted.'**
+  String get storageClearAllConfirmDesc;
+
+  /// No description provided for @storageClearAllConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear All'**
+  String get storageClearAllConfirmAction;
+
+  /// No description provided for @storageAllCachesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All caches'**
+  String get storageAllCachesLabel;
+
+  /// No description provided for @storageImageCacheLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Image cache'**
+  String get storageImageCacheLabel;
+
+  /// No description provided for @storageAudioVideoCacheLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & video cache'**
+  String get storageAudioVideoCacheLabel;
+
+  /// No description provided for @storageChatMediaCacheLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat media cache'**
+  String get storageChatMediaCacheLabel;
+
+  /// No description provided for @storageTempFilesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary files'**
+  String get storageTempFilesLabel;
+
+  /// No description provided for @zeroWasteAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-Waste Alert: {count} Expiring Items'**
+  String zeroWasteAlert(int count);
+
+  /// No description provided for @zeroWastePointsBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent waste & earn +{points} Slera Points!'**
+  String zeroWastePointsBonus(int points);
+
+  /// No description provided for @pantryConsumedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} consumed'**
+  String pantryConsumedToast(String name);
+
+  /// No description provided for @pantryChefIdeasPantryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Chef Slera for pantry-only ideas...'**
+  String get pantryChefIdeasPantryOnly;
+
+  /// No description provided for @pantryChefIdeasExtras.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Chef Slera (+extra ingredients allowed)...'**
+  String get pantryChefIdeasExtras;
+
+  /// No description provided for @recipeServingsAndIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'{servings} Servings • {count} Ingredients'**
+  String recipeServingsAndIngredients(num servings, int count);
+
+  /// No description provided for @recipeMoreItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more items'**
+  String recipeMoreItemsCount(int count);
+
+  /// No description provided for @pantryChefWelcomeGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello! I\'m Chef Slera. Tell me what kind of dish you\'re in the mood for, or ask me for recipe ideas using your selected pantry ingredients!'**
+  String get pantryChefWelcomeGreeting;
+
+  /// No description provided for @pantryChefErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'I had a little trouble checking the recipe pantry instructions. Could you try asking me again?'**
+  String get pantryChefErrorMessage;
+
+  /// No description provided for @pantryChefBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chef Slera — Cook from Pantry'**
+  String get pantryChefBannerTitle;
+
+  /// No description provided for @pantryChefBannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate custom recipes with AI using your owned ingredients.'**
+  String get pantryChefBannerSubtitle;
+
+  /// No description provided for @minThresholdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Min Threshold (≤)'**
+  String get minThresholdLabel;
+
+  /// No description provided for @restockAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Restock Amount (+)'**
+  String get restockAmountLabel;
+
+  /// No description provided for @triggerWhenLow.
+  ///
+  /// In en, this message translates to:
+  /// **'When Low'**
+  String get triggerWhenLow;
+
+  /// No description provided for @triggerWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get triggerWeekly;
+
+  /// No description provided for @triggerBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get triggerBoth;
+
+  /// No description provided for @substitutionsForIngredient.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitutions for \"{ingredient}\"'**
+  String substitutionsForIngredient(String ingredient);
+
+  /// No description provided for @noSubstitutionsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct substitutions found.'**
+  String get noSubstitutionsFound;
+
+  /// No description provided for @inYourPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'In Your Pantry'**
+  String get inYourPantry;
+
+  /// No description provided for @estimatedSavings.
+  ///
+  /// In en, this message translates to:
+  /// **'Save ~{percent}%'**
+  String estimatedSavings(num percent);
+
+  /// No description provided for @communityVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} verified'**
+  String communityVerified(int count);
+
+  /// No description provided for @substitutionRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio: {ratio}'**
+  String substitutionRatio(String ratio);
+
+  /// No description provided for @useSubstitution.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {name}'**
+  String useSubstitution(String name);
+
+  /// No description provided for @failedToLoadSubstitutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load substitutions'**
+  String get failedToLoadSubstitutions;
+
+  /// No description provided for @enterCreatorHandlePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your creator handle'**
+  String get enterCreatorHandlePrompt;
+
+  /// No description provided for @recipeClaimedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'👑 Recipe successfully claimed! Authorship updated.'**
+  String get recipeClaimedSuccess;
+
+  /// No description provided for @claimVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim verification failed.'**
+  String get claimVerificationFailed;
+
+  /// No description provided for @claimSubmissionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to submit claim request.'**
+  String get claimSubmissionFailed;
+
+  /// No description provided for @unknownCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Creator'**
+  String get unknownCreator;
+
+  /// No description provided for @originalImportedCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Original imported creator: \"{creator}\"'**
+  String originalImportedCreator(String creator);
+
+  /// No description provided for @quotationSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'📋 *CATERING QUOTATION SUMMARY*'**
+  String get quotationSummaryTitle;
+
+  /// No description provided for @quotationMenuLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu: {title}'**
+  String quotationMenuLabel(String title);
+
+  /// No description provided for @quotationVolumeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume: {servings} servings'**
+  String quotationVolumeLabel(int servings);
+
+  /// No description provided for @quotationSellingPriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling Price: {price} / serving'**
+  String quotationSellingPriceLabel(String price);
+
+  /// No description provided for @quotationTotalValueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Quotation Value: {total}'**
+  String quotationTotalValueLabel(String total);
+
+  /// No description provided for @quotationFinancialAnalysisTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'📊 *COGS & MARGIN ANALYSIS (INTERNAL)*'**
+  String get quotationFinancialAnalysisTitle;
+
+  /// No description provided for @quotationEstimatedCogsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated COGS: {cogs} / serving ({pct}%)'**
+  String quotationEstimatedCogsLabel(String cogs, String pct);
+
+  /// No description provided for @quotationTotalCogsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Material COGS: {cogs}'**
+  String quotationTotalCogsLabel(String cogs);
+
+  /// No description provided for @quotationProjectedProfitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected Gross Profit: {profit} ({pct}% Margin)'**
+  String quotationProjectedProfitLabel(String profit, String pct);
+
+  /// No description provided for @quotationTopDriversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'🥩 *LARGEST COST DRIVERS (PARETO)*:'**
+  String get quotationTopDriversTitle;
+
+  /// No description provided for @quotationCreatedWithSlera.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated via Slera Food Intelligence ⚡'**
+  String get quotationCreatedWithSlera;
+
+  /// No description provided for @errorAppIntegrityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'App integrity verification failed. This usually happens on release builds if App Check or Play Integrity is not fully configured.'**
+  String get errorAppIntegrityFailed;
+
+  /// No description provided for @errorTooManyAttemptsRateLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. You have reached a temporary rate limit. Please wait a few minutes before trying to parse another recipe.'**
+  String get errorTooManyAttemptsRateLimit;
+
+  /// No description provided for @errorAiQuotaPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied. Ensure you are signed in and have sufficient quota for AI features.'**
+  String get errorAiQuotaPermissionDenied;
+
+  /// No description provided for @shoppingBoughtBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought by {shopperName}'**
+  String shoppingBoughtBy(String shopperName);
+
+  /// No description provided for @shoppingAddedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Added by {addedByName}'**
+  String shoppingAddedBy(String addedByName);
+
+  /// No description provided for @shoppingExportCart.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Cart'**
+  String get shoppingExportCart;
+
+  /// No description provided for @shoppingStorePriceSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Price Spread'**
+  String get shoppingStorePriceSpread;
+
+  /// No description provided for @shoppingSaveUpTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save up to {percent}%'**
+  String shoppingSaveUpTo(String percent);
+
+  /// No description provided for @shoppingExportCartSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select your preferred grocery delivery store ({count} items)'**
+  String shoppingExportCartSubtitle(int count);
+
+  /// No description provided for @storeClipboardWhatsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard / WhatsApp Text'**
+  String get storeClipboardWhatsApp;
+
+  /// No description provided for @shoppingCartCopiedOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Cart list copied to clipboard & opening {store}!'**
+  String shoppingCartCopiedOpening(String store);
+
+  /// No description provided for @shoppingCartCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Cart list copied to clipboard!'**
+  String get shoppingCartCopied;
+
+  /// No description provided for @stepNumberBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'STEP {number}'**
+  String stepNumberBadge(int number);
+
+  /// No description provided for @groupCookActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Cook ({count} active)'**
+  String groupCookActive(int count);
+
+  /// No description provided for @assignStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Step'**
+  String get assignStep;
+
+  /// No description provided for @startGroupCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Group Cook'**
+  String get startGroupCook;
+
+  /// No description provided for @groupCookStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Group cook session started!'**
+  String get groupCookStarted;
+
+  /// No description provided for @groupCookEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Group cook session ended'**
+  String get groupCookEnded;
+
+  /// No description provided for @endGroupCook.
+  ///
+  /// In en, this message translates to:
+  /// **'End Group Cook'**
+  String get endGroupCook;
+
+  /// No description provided for @leaveGroupCook.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Group Cook'**
+  String get leaveGroupCook;
+
+  /// No description provided for @mealPrepBatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal Prep Batch & Order'**
+  String get mealPrepBatchTitle;
+
+  /// No description provided for @mealPrepBatchSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Recipes Batching • ~{minutes} min'**
+  String mealPrepBatchSummary(int count, int minutes);
+
+  /// No description provided for @mealPrepCompletedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} done'**
+  String mealPrepCompletedTasks(int done, int total);
+
+  /// No description provided for @mealPrepTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Prep Timeline'**
+  String get mealPrepTimeline;
+
+  /// No description provided for @mealPrepCombinedGrocery.
+  ///
+  /// In en, this message translates to:
+  /// **'Combined Grocery'**
+  String get mealPrepCombinedGrocery;
+
+  /// No description provided for @mealPrepStorageReheat.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage & Reheat'**
+  String get mealPrepStorageReheat;
+
+  /// No description provided for @instantFixes.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Fixes'**
+  String get instantFixes;
+
+  /// No description provided for @askAiChef.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask AI Chef'**
+  String get askAiChef;
+
+  /// No description provided for @dishStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dish Style:'**
+  String get dishStyle;
+
+  /// No description provided for @dishStyleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get dishStyleAll;
+
+  /// No description provided for @dishStyleSoups.
+  ///
+  /// In en, this message translates to:
+  /// **'Soups & Stews'**
+  String get dishStyleSoups;
+
+  /// No description provided for @dishStyleStirFry.
+  ///
+  /// In en, this message translates to:
+  /// **'Stir-fry & Dry'**
+  String get dishStyleStirFry;
+
+  /// No description provided for @tasteTroubleshootingPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Still need custom troubleshooting?'**
+  String get tasteTroubleshootingPrompt;
+
+  /// No description provided for @tasteTroubleshootingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates above cover 90% of emergencies. For multi-factor compound taste issues, escalate to AI Chef.'**
+  String get tasteTroubleshootingDesc;
+
+  /// No description provided for @consultAiChef.
+  ///
+  /// In en, this message translates to:
+  /// **'Consult AI Chef'**
+  String get consultAiChef;
+
+  /// No description provided for @inYourPantryItem.
+  ///
+  /// In en, this message translates to:
+  /// **'In Your Pantry: {item}'**
+  String inYourPantryItem(String item);
+
+  /// No description provided for @aiChefDiagnosis.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Chef Diagnosis'**
+  String get aiChefDiagnosis;
+
+  /// No description provided for @actionSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Action Steps:'**
+  String get actionSteps;
+
+  /// No description provided for @utilizingPantryStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Utilizing your pantry stock: {item}'**
+  String utilizingPantryStock(String item);
+
+  /// No description provided for @cookingFinishFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to finalize cooking and update pantry. Please try again.'**
+  String get cookingFinishFailed;
+
+  /// No description provided for @feedAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get feedAll;
+
+  /// No description provided for @feedCookable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cookable'**
+  String get feedCookable;
+
+  /// No description provided for @noCookableVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No Cookable Videos Found'**
+  String get noCookableVideos;
+
+  /// No description provided for @noVideosAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos available'**
+  String get noVideosAvailable;
+
+  /// No description provided for @noCookableVideosDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have 100% of the required ingredients in your pantry for current videos.'**
+  String get noCookableVideosDesc;
+
+  /// No description provided for @checkBackLaterBites.
+  ///
+  /// In en, this message translates to:
+  /// **'Check back later for new bites!'**
+  String get checkBackLaterBites;
+
+  /// No description provided for @goToPantry.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Pantry'**
+  String get goToPantry;
+
+  /// No description provided for @savedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get savedAction;
+
+  /// No description provided for @saveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveAction;
+
+  /// No description provided for @reportBite.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Bite'**
+  String get reportBite;
+
+  /// No description provided for @shareViaOtherApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Share via other apps...'**
+  String get shareViaOtherApps;
+
+  /// No description provided for @uploadBiteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Bite Video'**
+  String get uploadBiteVideo;
+
+  /// No description provided for @failedToLoadRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load recipes'**
+  String get failedToLoadRecipes;
+
+  /// No description provided for @notSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in'**
+  String get notSignedIn;
+
+  /// No description provided for @attachRecipeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach a structured recipe to this Bite.'**
+  String get attachRecipeRequired;
+
+  /// No description provided for @selectVideoFileRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a video file.'**
+  String get selectVideoFileRequired;
+
+  /// No description provided for @enterBiteTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a title for your Bite.'**
+  String get enterBiteTitleRequired;
+
+  /// No description provided for @bitePublishedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Bite published! It is now submitted and ready for cooking.'**
+  String get bitePublishedSuccess;
+
+  /// No description provided for @categoryCookingHacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking Hacks'**
+  String get categoryCookingHacks;
+
+  /// No description provided for @categoryQuickMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Meals'**
+  String get categoryQuickMeals;
+
+  /// No description provided for @categoryUrbanGarden.
+  ///
+  /// In en, this message translates to:
+  /// **'Urban Garden'**
+  String get categoryUrbanGarden;
+
+  /// No description provided for @categoryHardwareReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware Review'**
+  String get categoryHardwareReview;
+
+  /// No description provided for @categoryBakingPastry.
+  ///
+  /// In en, this message translates to:
+  /// **'Baking & Pastry'**
+  String get categoryBakingPastry;
+
+  /// No description provided for @categoryStreetFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Street Food'**
+  String get categoryStreetFood;
+
+  /// No description provided for @messagesRestrictedFromUser.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} only accepts messages from accounts they follow.'**
+  String messagesRestrictedFromUser(String name);
+
+  /// No description provided for @likeBiteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update like status. Please try again.'**
+  String get likeBiteFailed;
+
+  /// No description provided for @saveBiteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save bite. Please try again.'**
+  String get saveBiteFailed;
+
+  /// No description provided for @biteCommentsAttachedRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments on attached recipe'**
+  String get biteCommentsAttachedRecipe;
+
+  /// No description provided for @monthlyBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get monthlyBilling;
+
+  /// No description provided for @annualBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual'**
+  String get annualBilling;
+
+  /// No description provided for @savePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {percent}%'**
+  String savePercent(String percent);
+
+  /// No description provided for @mostPopularBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'MOST POPULAR'**
+  String get mostPopularBadge;
+
+  /// No description provided for @recentSearches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Searches'**
+  String get recentSearches;
+
+  /// No description provided for @clearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get clearHistory;
+
+  /// No description provided for @searchSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get searchSuggestions;
+
+  /// No description provided for @popularSearches.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular Searches'**
+  String get popularSearches;
+
+  /// No description provided for @noSearchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent searches'**
+  String get noSearchHistory;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

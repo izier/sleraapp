@@ -11,6 +11,10 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/barcode_scanner_view.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../../shared/widgets/inputs/app_search_bar.dart';
+import '../../../search/domain/entities/search_history_entry.dart';
+import '../../../search/presentation/providers/search_history_provider.dart';
+import '../../../search/presentation/widgets/search_suggestions_view.dart';
 import '../providers/nutrition_providers.dart';
 import 'nutriscore_badge.dart';
 import 'scanned_product_modal.dart';
@@ -34,10 +38,12 @@ class OpenFoodFactsSearchSheet extends ConsumerStatefulWidget {
 
 class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSheet> {
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   Timer? _debounce;
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     _searchController.dispose();
     _debounce?.cancel();
     super.dispose();
@@ -74,19 +80,40 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
     final searchResultsAsync = ref.watch(openFoodFactsSearchResultsProvider);
     final query = ref.watch(openFoodFactsSearchQueryProvider);
 
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final availableHeight = (screenHeight * 0.88) - bottomInset - 40;
+    final effectiveHeight = availableHeight.clamp(240.0, screenHeight * 0.8);
+
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.8,
+      height: effectiveHeight,
       child: Column(
         children: [
           // Search Bar + Barcode Scanner Shortcut
           Row(
             children: [
               Expanded(
-                child: CupertinoSearchTextField(
+                child: AppSearchBar(
                   controller: _searchController,
-                  placeholder: t.openFoodFactsSearchHint,
-                  style: TextStyle(color: theme.colorScheme.onSurface),
+                  focusNode: _searchFocusNode,
+                  hintText: t.openFoodFactsSearchHint,
                   onChanged: _onSearchChanged,
+                  onSubmitted: (text) {
+                    final trimmed = text.trim();
+                    if (trimmed.isNotEmpty) {
+                      ref
+                          .read(
+                            searchHistoryProvider(
+                              SearchScope.openFoodFacts,
+                            ).notifier,
+                          )
+                          .addQuery(trimmed);
+                    }
+                    _searchFocusNode.unfocus();
+                  },
+                  onClear: () {
+                    ref.read(openFoodFactsSearchQueryProvider.notifier).state = '';
+                  },
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -100,30 +127,63 @@ class _OpenFoodFactsSearchSheetState extends ConsumerState<OpenFoodFactsSearchSh
 
           const SizedBox(height: AppSpacing.sm),
 
-          // Results List
+          // Results List or Suggestions
           Expanded(
             child: query.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.search,
-                            size: 48,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                ? SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SearchSuggestionsView(
+                          scope: SearchScope.openFoodFacts,
+                          query: '',
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: AppSpacing.xs,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            t.scanBarcodePrompt,
-                            textAlign: TextAlign.center,
-                            style: AppTypography.subheadline.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                          onSelect: (selected) {
+                            _searchController.text = selected;
+                            _searchFocusNode.unfocus();
+                            ref
+                                .read(
+                                  searchHistoryProvider(
+                                    SearchScope.openFoodFacts,
+                                  ).notifier,
+                                )
+                                .addQuery(selected);
+                            ref
+                                .read(
+                                  openFoodFactsSearchQueryProvider.notifier,
+                                )
+                                .state = selected;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.barcode_viewfinder,
+                                  size: 40,
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.4),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  t.scanBarcodePrompt,
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.subheadline.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   )
                 : searchResultsAsync.when(

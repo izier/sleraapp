@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/slera_repost.dart';
 
@@ -68,28 +69,38 @@ class RepostController {
         .collection('reposts')
         .doc(targetId);
 
-    final docSnap = await docRef.get();
-    if (docSnap.exists) {
-      await docRef.delete();
-      return false; // Removed repost
-    } else {
-      final repost = SleraRepost(
-        id: targetId,
-        userId: user.id,
-        userDisplayName: user.displayName.isNotEmpty
-            ? user.displayName
-            : 'Chef',
-        userAvatarUrl: user.avatarUrl,
-        targetId: targetId,
-        targetType: targetType,
-        targetTitle: targetTitle,
-        targetImageUrl: targetImageUrl,
-        originalAuthorId: originalAuthorId,
-        originalAuthorName: originalAuthorName,
-        repostedAt: DateTime.now(),
+    try {
+      final docSnap = await docRef.get();
+      if (docSnap.exists) {
+        await docRef.delete();
+        return false; // Removed repost
+      } else {
+        final repost = SleraRepost(
+          id: targetId,
+          userId: user.id,
+          userDisplayName: user.displayName.isNotEmpty
+              ? user.displayName
+              : 'Chef',
+          userAvatarUrl: user.avatarUrl,
+          targetId: targetId,
+          targetType: targetType,
+          targetTitle: targetTitle,
+          targetImageUrl: targetImageUrl,
+          originalAuthorId: originalAuthorId,
+          originalAuthorName: originalAuthorName,
+          repostedAt: DateTime.now(),
+        );
+        await docRef.set(repost.toMap());
+        return true; // Added repost
+      }
+    } catch (e, st) {
+      FirestorePermissionLogger.logIfPermissionDenied(
+        feature: 'repost',
+        error: e,
+        operation: 'toggleRepost($targetId)',
+        stackTrace: st,
       );
-      await docRef.set(repost.toMap());
-      return true; // Added repost
+      rethrow;
     }
   }
 }

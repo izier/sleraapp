@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 
 class StepVideoSync extends StatefulWidget {
@@ -444,9 +445,8 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
                           const SizedBox(width: 4),
                           Text(
                             _formatTimestamp(widget.videoTimestamp!),
-                            style: const TextStyle(
+                            style: AppTypography.caption2.copyWith(
                               color: AppColors.textOnDark,
-                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
