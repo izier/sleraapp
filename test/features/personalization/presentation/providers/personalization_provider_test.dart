@@ -31,5 +31,54 @@ void main() {
       expect(personalization.wasSeen, isTrue);
       expect(personalization.needsOnboarding, isFalse);
     });
+
+    test('serializes and deserializes detailed location fields', () {
+      final data = {
+        'region': 'Indonesia',
+        'city': 'Surabaya',
+        'district': 'Gubeng',
+        'subdistrict': 'Baratajaya',
+        'address': 'Jl. Barata Jaya XIX No. 12',
+      };
+
+      final personalization = UserPersonalization.fromMap(
+        data,
+        userId: 'user-4',
+      );
+
+      expect(personalization.district, 'Gubeng');
+      expect(personalization.subdistrict, 'Baratajaya');
+      expect(personalization.address, 'Jl. Barata Jaya XIX No. 12');
+
+      final map = personalization.toMap(complete: true, skipped: false);
+      expect(map['district'], 'Gubeng');
+      expect(map['subdistrict'], 'Baratajaya');
+      expect(map['address'], 'Jl. Barata Jaya XIX No. 12');
+
+      final updated = personalization.copyWith(
+        district: 'Wonokromo',
+        subdistrict: 'Darmo',
+      );
+      expect(updated.district, 'Wonokromo');
+      expect(updated.subdistrict, 'Darmo');
+      expect(updated.address, 'Jl. Barata Jaya XIX No. 12');
+    });
+
+    test('displayLocation produces coherent breadcrumb strings', () {
+      final p1 = UserPersonalization.empty(
+        userId: 'u1',
+      ).copyWith(region: 'Indonesia', city: 'Surabaya', district: 'Gubeng');
+      expect(p1.displayLocation, 'Gubeng, Surabaya, Indonesia');
+
+      final p2 = UserPersonalization.empty(
+        userId: 'u2',
+      ).copyWith(region: 'Indonesia', city: 'Jakarta');
+      expect(p2.displayLocation, 'Jakarta, Indonesia');
+
+      final p3 = UserPersonalization.empty(
+        userId: 'u3',
+      ).copyWith(region: 'Indonesia');
+      expect(p3.displayLocation, 'Indonesia');
+    });
   });
 }

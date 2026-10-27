@@ -482,7 +482,7 @@ class _ChatImageEditorPageState extends State<ChatImageEditorPage> {
                     children: [
                   IconButton(
                     icon: const Icon(CupertinoIcons.xmark, color: AppColors.textOnDark),
-                    tooltip: 'Cancel',
+                    tooltip: t.cancel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const Spacer(),

@@ -238,9 +238,13 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
         source: ImageSource.camera,
         imageQuality: _sendInHighQuality ? 100 : 90,
       );
-      if (photo != null && mounted) {
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+        if (!mounted) return;
         final pending = PendingChatMedia(
-          file: File(photo.path),
+          file: kIsWeb ? null : File(photo.path),
+          bytes: bytes,
+          fileName: photo.name,
           isVideo: false,
         );
         Navigator.of(context).pop(ChatMediaPickerResult(mediaList: [pending]));
@@ -255,15 +259,25 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
       final List<XFile> picked = await _systemPicker.pickMultipleMedia(
         imageQuality: _sendInHighQuality ? 100 : 90,
       );
-      if (picked.isNotEmpty && mounted) {
-        final list = picked
-            .map((x) => PendingChatMedia(
-                  file: File(x.path),
-                  isVideo: x.path.toLowerCase().endsWith('.mp4') ||
-                      x.path.toLowerCase().endsWith('.mov'),
-                ))
-            .toList();
-        Navigator.of(context).pop(ChatMediaPickerResult(mediaList: list));
+      if (picked.isNotEmpty) {
+        final list = <PendingChatMedia>[];
+        for (final x in picked) {
+          final bytes = await x.readAsBytes();
+          list.add(
+            PendingChatMedia(
+              file: kIsWeb ? null : File(x.path),
+              bytes: bytes,
+              fileName: x.name,
+              isVideo: x.path.toLowerCase().endsWith('.mp4') ||
+                  x.path.toLowerCase().endsWith('.mov') ||
+                  x.name.toLowerCase().endsWith('.mp4') ||
+                  x.name.toLowerCase().endsWith('.mov'),
+            ),
+          );
+        }
+        if (mounted) {
+          Navigator.of(context).pop(ChatMediaPickerResult(mediaList: list));
+        }
       }
     } catch (e) {
       debugPrint('[ChatMediaPickerSheet] System app chooser error: $e');
@@ -295,9 +309,10 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
   }
 
   void _showAlbumPickerSheet() {
+    final t = AppLocalizations.of(context)!;
     AppBottomSheet.show<void>(
       context: context,
-      title: 'Select Album',
+      title: t.selectAlbum,
       scrollable: false,
       maxHeightFactor: 0.65,
       child: SizedBox(
@@ -651,7 +666,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
             Expanded(
               child: _isLoading
                   ? const Center(child: AppleLoadingIndicator(size: 32))
-                  : (!_hasPermission || kIsWeb
+                  : ((_selectedCategoryIndex <= 1 && (!_hasPermission || kIsWeb))
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -686,9 +701,19 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                               ),
                               if (!kIsWeb) ...[
                                 const SizedBox(height: 8),
-                                TextButton(
-                                  onPressed: PhotoManager.openSetting,
-                                  child: Text(t.openAppSettings),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _loadDeviceMedia,
+                                      child: Text(t.grantPermission),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    TextButton(
+                                      onPressed: PhotoManager.openSetting,
+                                      child: Text(t.openAppSettings),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ],
@@ -723,16 +748,16 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                           size: 24,
                                         ),
                                       ),
-                                      title: const Text(
-                                        'Browse with other apps...',
-                                        style: TextStyle(
+                                      title: Text(
+                                        t.chooseAppToOpen,
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 15,
                                         ),
                                       ),
-                                      subtitle: const Text(
-                                        'Choose File Manager, Google Drive, Gallery...',
-                                        style: TextStyle(fontSize: 12),
+                                      subtitle: Text(
+                                        t.browseOtherAppsDesc,
+                                        style: const TextStyle(fontSize: 12),
                                       ),
                                       trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
                                       onTap: _pickWithSystemAppChooser,
@@ -880,7 +905,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
-                                              'Camera',
+                                              t.chatCamera,
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,

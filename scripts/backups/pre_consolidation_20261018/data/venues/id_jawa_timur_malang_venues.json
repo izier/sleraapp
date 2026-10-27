@@ -1,0 +1,74 @@
+{
+  "region": "id_jawa_timur",
+  "city": "malang",
+  "venues": [
+    {
+      "venueId": "pasar_besar_malang",
+      "venueName": "Pasar Besar Malang",
+      "district": "klojen",
+      "venueType": "traditional_market",
+      "description": "Pasar sentral tradisional terbesar di Kota Malang untuk bumbu, daging, dan komoditas sembako",
+      "coordinates": { "latitude": -7.9863, "longitude": 112.6322 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_gadang",
+      "venueName": "Pasar Induk Gadang",
+      "district": "sukun",
+      "venueType": "traditional_market",
+      "description": "Pasar induk sayur-mayur dan buah terbesar Malang Raya dengan pasokan langsung dari petani",
+      "coordinates": { "latitude": -8.0255, "longitude": 112.6288 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_blimbing",
+      "venueName": "Pasar Blimbing",
+      "district": "blimbing",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai di Malang Utara untuk kebutuhan harian sayur, tahu-tempe, dan ayam",
+      "coordinates": { "latitude": -7.9405, "longitude": 112.6465 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_dinoyo",
+      "venueName": "Pasar Dinoyo",
+      "district": "lowokwaru",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional kawasan kampus dan permukiman Lowokwaru untuk belanja pangan terjangkau",
+      "coordinates": { "latitude": -7.9423, "longitude": 112.6078 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "lai_lai",
+      "venueName": "Lai Lai Market Fruit & Grocery",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris buah segar, daging pilihan, dan bahan makanan impor/lokal khas Malang",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket keluarga untuk sayuran segar, ayam broiler, dan sembako berkualitas",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu kemasan, minyak goreng, beras, dan kebutuhan harian",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat bumbu dapur dan kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

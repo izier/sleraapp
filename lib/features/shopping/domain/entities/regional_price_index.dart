@@ -4,7 +4,8 @@ class RegionalPriceIndex {
   const RegionalPriceIndex({
     required this.id,
     required this.ingredientId,
-    required this.ingredient,
+    this.ingredient = '',
+    this.names = const {},
     required this.region,
     this.city,
     this.storeType = 'unknown',
@@ -53,17 +54,34 @@ class RegionalPriceIndex {
       }
     }
 
+    final rawNames = data['names'];
+    final parsedNames = <String, String>{};
+    if (rawNames is Map) {
+      for (final entry in rawNames.entries) {
+        if (entry.value != null) {
+          parsedNames[entry.key.toString()] = entry.value.toString();
+        }
+      }
+    }
+
+    final resolvedIngredient = parsedNames['id'] ??
+        parsedNames['en'] ??
+        data['ingredient']?.toString() ??
+        data['englishName']?.toString() ??
+        '';
+
     return RegionalPriceIndex(
       id: id,
       ingredientId: data['ingredientId']?.toString() ?? '',
-      ingredient: data['ingredient']?.toString() ?? '',
+      ingredient: resolvedIngredient,
+      names: parsedNames,
       category: data['category']?.toString() ?? '',
       region: data['region']?.toString() ?? '',
       city: data['city']?.toString(),
       venueId: data['venueId']?.toString(),
       venueName: data['venueName']?.toString(),
       district: data['district']?.toString(),
-      storeType: data['storeType']?.toString() ?? 'unknown',
+      storeType: data['storeType']?.toString() ?? 'all_channels',
       volatilityTier: data['volatilityTier']?.toString() ?? 'medium',
       averagePrice: _double(data['averagePrice'] ?? data['price']),
       minPrice: _double(data['minPrice'] ?? data['price']),
@@ -89,6 +107,7 @@ class RegionalPriceIndex {
   final String id;
   final String ingredientId;
   final String ingredient;
+  final Map<String, String> names;
   final String category;
   final String region;
   final String? city;
@@ -162,6 +181,7 @@ class RegionalPriceIndex {
     String? id,
     String? ingredientId,
     String? ingredient,
+    Map<String, String>? names,
     String? category,
     String? region,
     String? city,
@@ -192,6 +212,7 @@ class RegionalPriceIndex {
       id: id ?? this.id,
       ingredientId: ingredientId ?? this.ingredientId,
       ingredient: ingredient ?? this.ingredient,
+      names: names ?? this.names,
       category: category ?? this.category,
       region: region ?? this.region,
       city: city ?? this.city,

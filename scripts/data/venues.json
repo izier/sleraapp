@@ -1,0 +1,4993 @@
+[
+  {
+    "venueId": "id_bali_denpasar_pasar_badung",
+    "rawVenueId": "pasar_badung",
+    "venueName": "Pasar Badung",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": "denpasar_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -8.6582,
+      "longitude": 115.2144
+    },
+    "location": {
+      "latitude": -8.6582,
+      "longitude": 115.2144
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional terbesar di Bali beroperasi 24 jam tepi Sungai Tukad Badung pusat rempah dan bumbu",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_pasar_kumbasari",
+    "rawVenueId": "pasar_kumbasari",
+    "venueName": "Pasar Kumbasari",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": "denpasar_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -8.6578,
+      "longitude": 115.2132
+    },
+    "location": {
+      "latitude": -8.6578,
+      "longitude": 115.2132
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pusat rempah, bumbu masak khas Bali (base genep), dan hasil bumi segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_pasar_kreneng",
+    "rawVenueId": "pasar_kreneng",
+    "venueName": "Pasar Kreneng",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": "denpasar_timur",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -8.6541,
+      "longitude": 115.2285
+    },
+    "location": {
+      "latitude": -8.6541,
+      "longitude": 115.2285
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar pagi dan malam tersibuk di Denpasar Timur untuk kebutuhan dapur harian dan kuliner",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_pasar_sindu",
+    "rawVenueId": "pasar_sindu",
+    "venueName": "Pasar Sindu Sanur",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": "denpasar_selatan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -8.6854,
+      "longitude": 115.2602
+    },
+    "location": {
+      "latitude": -8.6854,
+      "longitude": 115.2602
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional bersih di Sanur dengan hasil laut segar langsung dari nelayan dan sayuran organik",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_tiara_dewata",
+    "rawVenueId": "tiara_dewata",
+    "venueName": "Tiara Dewata Supermarket",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "tiara_dewata",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris andalan keluarga Denpasar dengan pilihan bahan pangan lengkap dan terjangkau",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_grandlucky",
+    "rawVenueId": "grandlucky",
+    "venueName": "GrandLucky Superstore",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "grandlucky",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket premium dengan bahan impor dan lokal berkualitas tinggi untuk masakan internasional",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging ayam",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_bali_denpasar_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_bali",
+    "regionName": null,
+    "city": "denpasar",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_pasar_anyar_tangerang",
+    "rawVenueId": "pasar_anyar_tangerang",
+    "venueName": "Pasar Anyar Tangerang",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": "tangerang",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.1742,
+      "longitude": 106.6341
+    },
+    "location": {
+      "latitude": -6.1742,
+      "longitude": 106.6341
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk tradisional legendaris Kota Tangerang untuk komoditas sayur, daging sapi, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_pasar_lama_tangerang",
+    "rawVenueId": "pasar_lama_tangerang",
+    "venueName": "Pasar Lama Tangerang",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": "tangerang",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.1795,
+      "longitude": 106.6318
+    },
+    "location": {
+      "latitude": -6.1795,
+      "longitude": 106.6318
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Kawasan pasar bersejarah Pecinan untuk aneka rempah, bumbu khas, dan hasil laut",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_pasar_modern_bsd",
+    "rawVenueId": "pasar_modern_bsd",
+    "venueName": "Pasar Modern BSD",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": "serpong",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.3021,
+      "longitude": 106.6854
+    },
+    "location": {
+      "latitude": -6.3021,
+      "longitude": 106.6854
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional percontohan nasional yang bersih dan tertata rapi untuk daging segar dan sayur organik",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_grandlucky",
+    "rawVenueId": "grandlucky",
+    "venueName": "GrandLucky Superstore",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "grandlucky",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket premium dengan pilihan lengkap bahan makanan segar lokal dan impor berkualitas",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan ayam broiler",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_banten_tangerang_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_banten",
+    "regionName": null,
+    "city": "tangerang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_pasar_beringharjo",
+    "rawVenueId": "pasar_beringharjo",
+    "venueName": "Pasar Beringharjo",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": "gondomanan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.7985,
+      "longitude": 110.3658
+    },
+    "location": {
+      "latitude": -7.7985,
+      "longitude": 110.3658
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional legendaris pusat rempah, bumbu jamu tradisional, sembako, dan kuliner Jogja",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_pasar_kranggan",
+    "rawVenueId": "pasar_kranggan",
+    "venueName": "Pasar Kranggan",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": "jetis",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.7834,
+      "longitude": 110.3662
+    },
+    "location": {
+      "latitude": -7.7834,
+      "longitude": 110.3662
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional dekat Tugu Jogja untuk sayuran segar harian, daging sapi, dan ayam potong",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_pasar_demangan",
+    "rawVenueId": "pasar_demangan",
+    "venueName": "Pasar Demangan",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": "gondokusuman",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.7818,
+      "longitude": 110.3895
+    },
+    "location": {
+      "latitude": -7.7818,
+      "longitude": 110.3895
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar pagi sangat ramai di kawasan Gejayan untuk belanja sayur segar langsung dari petani Merapi",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_pasar_prawirotaman",
+    "rawVenueId": "pasar_prawirotaman",
+    "venueName": "Pasar Prawirotaman",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": "mergangsan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.8185,
+      "longitude": 110.3712
+    },
+    "location": {
+      "latitude": -7.8185,
+      "longitude": 110.3712
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar rakyat modern bersih di Jogja Selatan dengan fasilitas lengkap dan bahan masakan segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_pamella",
+    "rawVenueId": "pamella",
+    "venueName": "Pamella Swalayan",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "pamella",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan supermarket lokal favorit mahasiswa dan keluarga Jogja dengan harga sembako ramah kantong",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_mirota_pasaraya",
+    "rawVenueId": "mirota_pasaraya",
+    "venueName": "Mirota Pasaraya",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "mirota_pasaraya",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris Jogja untuk kebutuhan dapur harian, bumbu tradisional, dan roti segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja sayuran segar dan daging higienis",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur praktis, beras, dan minyak goreng",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_di_yogyakarta_yogyakarta_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_di_yogyakarta",
+    "regionName": null,
+    "city": "yogyakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_pasar_minggu",
+    "rawVenueId": "pasar_minggu",
+    "venueName": "Pasar Minggu",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": "pasar_minggu",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2847,
+      "longitude": 106.8436
+    },
+    "location": {
+      "latitude": -6.2847,
+      "longitude": 106.8436
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat grosir dan eceran buah, sayur-mayur, dan ayam potong terbesar di Jakarta Selatan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_pasar_santa",
+    "rawVenueId": "pasar_santa",
+    "venueName": "Pasar Santa (Pasar Modern)",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": "kebayoran_baru",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2407,
+      "longitude": 106.8142
+    },
+    "location": {
+      "latitude": -6.2407,
+      "longitude": 106.8142
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional modern Kebayoran Baru untuk daging segar, sayuran harian, dan kuliner",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_pasar_mayestik",
+    "rawVenueId": "pasar_mayestik",
+    "venueName": "Pasar Mayestik",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": "kebayoran_baru",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2422,
+      "longitude": 106.7938
+    },
+    "location": {
+      "latitude": -6.2422,
+      "longitude": 106.7938
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar modern bersejarah dengan area basah bersih untuk daging sapi, ayam kampung, dan rempah lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_pasar_senen",
+    "rawVenueId": "pasar_senen",
+    "venueName": "Pasar Senen",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": "senen",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.1772,
+      "longitude": 106.8441
+    },
+    "location": {
+      "latitude": -6.1772,
+      "longitude": 106.8441
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk bumbu dapur, sembako, dan sayur mayur 24 jam legendaris Jakarta Pusat",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_pasar_glodok",
+    "rawVenueId": "pasar_glodok",
+    "venueName": "Pasar Glodok",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": "taman_sari",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.1442,
+      "longitude": 106.8149
+    },
+    "location": {
+      "latitude": -6.1442,
+      "longitude": 106.8149
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pusat bahan masakan oriental, jamur kering, rempah impor, dan seafood segar di Jakarta Barat",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayur segar, ayam segar, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_grandlucky",
+    "rawVenueId": "grandlucky",
+    "venueName": "GrandLucky Superstore",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "grandlucky",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket premium dengan pilihan daging wagyu, keju, bahan impor dan lokal berkualitas prima",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_hero",
+    "rawVenueId": "hero",
+    "venueName": "Hero Supermarket",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "hero",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Pelopor jaringan supermarket Indonesia untuk produk pangan segar dan kebutuhan dapur premium",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket 24 jam terdekat untuk beras, minyak goreng, gula, dan bumbu dapur praktis",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja kebutuhan dapur harian dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_dki_jakarta_jakarta_sayurbox",
+    "rawVenueId": "sayurbox",
+    "venueName": "Sayurbox",
+    "region": "id_dki_jakarta",
+    "regionName": null,
+    "city": "jakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "online",
+    "chainBrand": "sayurbox",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "QUICK_DELIVERY",
+    "tagDescription": "Antar Cepat / Online",
+    "description": "Platform quick-commerce pengantaran sayur segar, buah, dan daging langsung dari petani ke rumah",
+    "countryCode": "ID",
+    "hasDelivery": true,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_pasar_baru_bandung",
+    "rawVenueId": "pasar_baru_bandung",
+    "venueName": "Pasar Baru Bandung",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": "andir",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9172,
+      "longitude": 107.6036
+    },
+    "location": {
+      "latitude": -6.9172,
+      "longitude": 107.6036
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat perdagangan dan pasar tradisional legendaris Kota Bandung untuk aneka bumbu dan kebutuhan pokok",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_pasar_ciroyom",
+    "rawVenueId": "pasar_ciroyom",
+    "venueName": "Pasar Ciroyom",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": "andir",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9145,
+      "longitude": 107.5878
+    },
+    "location": {
+      "latitude": -6.9145,
+      "longitude": 107.5878
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk sayur-mayur, daging, dan ikan 24 jam Kota Bandung",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_pasar_gedebage",
+    "rawVenueId": "pasar_gedebage",
+    "venueName": "Pasar Induk Gedebage",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": "gedebage",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9535,
+      "longitude": 107.6948
+    },
+    "location": {
+      "latitude": -6.9535,
+      "longitude": 107.6948
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat grosir komoditas pangan, cabai, bawang, dan sayur segar dari Priangan Timur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_pasar_kosambi",
+    "rawVenueId": "pasar_kosambi",
+    "venueName": "Pasar Kosambi",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": "sumur_bandung",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9192,
+      "longitude": 107.6251
+    },
+    "location": {
+      "latitude": -6.9192,
+      "longitude": 107.6251
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional strategis pusat kota untuk belanja harian bahan masakan khas Sunda",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_borma",
+    "rawVenueId": "borma",
+    "venueName": "Borma Toserba",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "borma",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Toserba dan supermarket kebanggaan warga Bandung dengan harga sembako dan sayur paling hemat",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_yomart",
+    "rawVenueId": "yomart",
+    "venueName": "Yomart",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "yomart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Jaringan minimarket lokal terpercaya Jawa Barat untuk belanja praktis kebutuhan dapur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging ayam",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket 24 jam terdekat untuk beras, minyak goreng, dan bumbu dapur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bandung_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bandung",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_pasar_baru_bekasi",
+    "rawVenueId": "pasar_baru_bekasi",
+    "venueName": "Pasar Baru Bekasi",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": "bekasi_timur",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2415,
+      "longitude": 107.0051
+    },
+    "location": {
+      "latitude": -6.2415,
+      "longitude": 107.0051
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional induk terbesar di Kota Bekasi untuk sayuran, daging sapi, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_pasar_kranji",
+    "rawVenueId": "pasar_kranji",
+    "venueName": "Pasar Kranji",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": "bekasi_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2238,
+      "longitude": 106.9745
+    },
+    "location": {
+      "latitude": -6.2238,
+      "longitude": 106.9745
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai di perbatasan Jakarta-Bekasi untuk belanja dapur harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_pasar_bintara",
+    "rawVenueId": "pasar_bintara",
+    "venueName": "Pasar Bintara",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": "bekasi_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.2291,
+      "longitude": 106.9532
+    },
+    "location": {
+      "latitude": -6.2291,
+      "longitude": 106.9532
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional permukiman Bintara untuk sayur segar, ayam potong, dan bumbu basah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_naga_swalayan",
+    "rawVenueId": "naga_swalayan",
+    "venueName": "Naga Swalayan",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "naga_swalayan",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris favorit warga Bekasi untuk belanja bulanan murah meriah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja sayur segar dan ayam broiler higienis",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bekasi_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bekasi",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja kebutuhan pokok harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_pasar_anyar_bogor",
+    "rawVenueId": "pasar_anyar_bogor",
+    "venueName": "Pasar Anyar Bogor",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": "bogor_tengah",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.5891,
+      "longitude": 106.7932
+    },
+    "location": {
+      "latitude": -6.5891,
+      "longitude": 106.7932
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional pusat Kota Bogor untuk sayur-mayur segar pegunungan, daging, dan bumbu",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_pasar_bogor_sukasari",
+    "rawVenueId": "pasar_bogor_sukasari",
+    "venueName": "Pasar Bogor Sukasari",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": "bogor_timur",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.6041,
+      "longitude": 106.8045
+    },
+    "location": {
+      "latitude": -6.6041,
+      "longitude": 106.8045
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional bersejarah dekat Suryakencana untuk aneka bahan kuliner dan sayur segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_pasar_jambu_dua",
+    "rawVenueId": "pasar_jambu_dua",
+    "venueName": "Pasar Jambu Dua",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": "bogor_utara",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.5684,
+      "longitude": 106.8081
+    },
+    "location": {
+      "latitude": -6.5684,
+      "longitude": 106.8081
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar basah modern kawasan Bogor Utara untuk belanja daging ayam, ikan air tawar, dan sayuran",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_yogya",
+    "rawVenueId": "yogya",
+    "venueName": "Yogya / Griya Junction",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "yogya",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Toserba dan supermarket keluarga terpercaya Jawa Barat untuk produk segar dan sembako lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayuran dan daging segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, dan kebutuhan mendesak",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_bogor_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "bogor",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan dapur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_pasar_kemiri_muka",
+    "rawVenueId": "pasar_kemiri_muka",
+    "venueName": "Pasar Kemiri Muka",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": "beji",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.3892,
+      "longitude": 106.8231
+    },
+    "location": {
+      "latitude": -6.3892,
+      "longitude": 106.8231
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk tradisional terbesar Kota Depok bersebelahan Stasiun Depok Baru",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_pasar_cisalak",
+    "rawVenueId": "pasar_cisalak",
+    "venueName": "Pasar Cisalak",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": "cimanggis",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.3685,
+      "longitude": 106.8682
+    },
+    "location": {
+      "latitude": -6.3685,
+      "longitude": 106.8682
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar rakyat modern megah di Jalan Raya Bogor untuk komoditas sayur, cabai, dan daging",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_pasar_agung",
+    "rawVenueId": "pasar_agung",
+    "venueName": "Pasar Agung Depok 2",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": "sukmajaya",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.3941,
+      "longitude": 106.8415
+    },
+    "location": {
+      "latitude": -6.3941,
+      "longitude": 106.8415
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional permukiman Sukmajaya untuk belanja harian ayam kampung, tahu-tempe, dan sayur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_tip_top",
+    "rawVenueId": "tip_top",
+    "venueName": "Tip Top Supermarket",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "tip_top",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris keluarga dengan harga sembako dan bumbu masakan paling bersahabat",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk kebutuhan sayuran segar dan daging ayam higienis",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_barat_depok_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_barat",
+    "regionName": null,
+    "city": "depok",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_pasar_johar",
+    "rawVenueId": "pasar_johar",
+    "venueName": "Pasar Johar Cagar Budaya",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": "semarang_tengah",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9723,
+      "longitude": 110.4285
+    },
+    "location": {
+      "latitude": -6.9723,
+      "longitude": 110.4285
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk bersejarah karya Thomas Karsten pusat komoditas sembako dan bumbu Jawa Tengah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_pasar_peterongan",
+    "rawVenueId": "pasar_peterongan",
+    "venueName": "Pasar Peterongan",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": "semarang_selatan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9972,
+      "longitude": 110.4354
+    },
+    "location": {
+      "latitude": -6.9972,
+      "longitude": 110.4354
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai di Semarang Selatan untuk sayur segar harian, tahu-tempe, dan ayam",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_pasar_karangayu",
+    "rawVenueId": "pasar_karangayu",
+    "venueName": "Pasar Karangayu",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": "semarang_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9818,
+      "longitude": 110.3991
+    },
+    "location": {
+      "latitude": -6.9818,
+      "longitude": 110.3991
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional strategis Semarang Barat untuk belanja daging sapi, ayam, dan hasil laut",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_pasar_gayamsari",
+    "rawVenueId": "pasar_gayamsari",
+    "venueName": "Pasar Gayamsari",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": "gayamsari",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -6.9875,
+      "longitude": 110.4562
+    },
+    "location": {
+      "latitude": -6.9875,
+      "longitude": 110.4562
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional Semarang Timur untuk sayur mayur grosir dan kebutuhan dapur murah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_ada_swalayan",
+    "rawVenueId": "ada_swalayan",
+    "venueName": "ADA Swalayan",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "ada_swalayan",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris kebanggaan warga Semarang dengan pilihan sembako dan produk segar harga terjangkau",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk belanja mingguan sayuran segar dan daging",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_semarang_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "semarang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_pasar_gede",
+    "rawVenueId": "pasar_gede",
+    "venueName": "Pasar Gede Harjonagoro",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": "jebres",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.5705,
+      "longitude": 110.8315
+    },
+    "location": {
+      "latitude": -7.5705,
+      "longitude": 110.8315
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional tertua dan termegah di Solo pusat bumbu dapur, rempah, dan kuliner legendaris",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_pasar_legi_solo",
+    "rawVenueId": "pasar_legi_solo",
+    "venueName": "Pasar Legi Solo",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": "banjarsari",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.5582,
+      "longitude": 110.8241
+    },
+    "location": {
+      "latitude": -7.5582,
+      "longitude": 110.8241
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk grosir hasil bumi, cabai, bawang, dan sayuran 24 jam terbesar di Solo Raya",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_pasar_nusukan",
+    "rawVenueId": "pasar_nusukan",
+    "venueName": "Pasar Nusukan",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": "banjarsari",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.5451,
+      "longitude": 110.8228
+    },
+    "location": {
+      "latitude": -7.5451,
+      "longitude": 110.8228
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai di Solo Utara untuk kebutuhan harian sayur, daging ayam, dan tahu-tempe",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_luwes",
+    "rawVenueId": "luwes",
+    "venueName": "Luwes Toserba",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "luwes",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan toserba dan supermarket legendaris Solo Raya dengan harga sembako paling terjangkau",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern keluarga untuk produk segar berkualitas dan ayam broiler",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk beras, minyak goreng, dan bumbu dapur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_tengah_surakarta_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_tengah",
+    "regionName": null,
+    "city": "surakarta",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat sembako dan kebutuhan harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_pasar_besar_malang",
+    "rawVenueId": "pasar_besar_malang",
+    "venueName": "Pasar Besar Malang",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": "klojen",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.9863,
+      "longitude": 112.6322
+    },
+    "location": {
+      "latitude": -7.9863,
+      "longitude": 112.6322
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar sentral tradisional terbesar di Kota Malang untuk bumbu, daging, dan komoditas sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_pasar_gadang",
+    "rawVenueId": "pasar_gadang",
+    "venueName": "Pasar Induk Gadang",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": "sukun",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -8.0255,
+      "longitude": 112.6288
+    },
+    "location": {
+      "latitude": -8.0255,
+      "longitude": 112.6288
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk sayur-mayur dan buah terbesar Malang Raya dengan pasokan langsung dari petani",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_pasar_blimbing",
+    "rawVenueId": "pasar_blimbing",
+    "venueName": "Pasar Blimbing",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": "blimbing",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.9405,
+      "longitude": 112.6465
+    },
+    "location": {
+      "latitude": -7.9405,
+      "longitude": 112.6465
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai di Malang Utara untuk kebutuhan harian sayur, tahu-tempe, dan ayam",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_pasar_dinoyo",
+    "rawVenueId": "pasar_dinoyo",
+    "venueName": "Pasar Dinoyo",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": "lowokwaru",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.9423,
+      "longitude": 112.6078
+    },
+    "location": {
+      "latitude": -7.9423,
+      "longitude": 112.6078
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional kawasan kampus dan permukiman Lowokwaru untuk belanja pangan terjangkau",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_lai_lai",
+    "rawVenueId": "lai_lai",
+    "venueName": "Lai Lai Market Fruit & Grocery",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "lai_lai",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris buah segar, daging pilihan, dan bahan makanan impor/lokal khas Malang",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket keluarga untuk sayuran segar, ayam broiler, dan sembako berkualitas",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu kemasan, minyak goreng, beras, dan kebutuhan harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_malang_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "malang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat bumbu dapur dan kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_keputran",
+    "rawVenueId": "pasar_keputran",
+    "venueName": "Pasar Keputran",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "tegalsari",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2764,
+      "longitude": 112.7441
+    },
+    "location": {
+      "latitude": -7.2764,
+      "longitude": 112.7441
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat pasar induk sayur-mayur dan sembako 24 jam terbesar di Surabaya",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_pabean",
+    "rawVenueId": "pasar_pabean",
+    "venueName": "Pasar Pabean",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "pabean_cantikan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2346,
+      "longitude": 112.7389
+    },
+    "location": {
+      "latitude": -7.2346,
+      "longitude": 112.7389
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional bersejarah pusat komoditas bumbu rempah dan hasil laut segar Jawa Timur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_wonokromo",
+    "rawVenueId": "pasar_wonokromo",
+    "venueName": "Pasar Wonokromo",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "wonokromo",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2995,
+      "longitude": 112.7381
+    },
+    "location": {
+      "latitude": -7.2995,
+      "longitude": 112.7381
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional grosir & eceran sayur, daging, dan ikan bersebelahan dengan DTC",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_genteng",
+    "rawVenueId": "pasar_genteng",
+    "venueName": "Pasar Genteng",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "genteng",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2575,
+      "longitude": 112.7418
+    },
+    "location": {
+      "latitude": -7.2575,
+      "longitude": 112.7418
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional legendaris pusat aneka bumbu, hasil laut, dan oleh-oleh khas Surabaya",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_pucang",
+    "rawVenueId": "pasar_pucang",
+    "venueName": "Pasar Pucang Anom",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "gubeng",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2831,
+      "longitude": 112.7533
+    },
+    "location": {
+      "latitude": -7.2831,
+      "longitude": 112.7533
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional pagi & harian favorit Surabaya Timur untuk daging, ayam, dan sayuran segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_soponyono",
+    "rawVenueId": "pasar_soponyono",
+    "venueName": "Pasar Soponyono Rungkut",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "rungkut",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.3235,
+      "longitude": 112.7758
+    },
+    "location": {
+      "latitude": -7.3235,
+      "longitude": 112.7758
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar pagi sangat ramai di Surabaya Timur untuk belanja harian murah langsung dari petani/penjual",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_pasar_dukuh_kupang",
+    "rawVenueId": "pasar_dukuh_kupang",
+    "venueName": "Pasar Dukuh Kupang",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": "dukuh_pakis",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -7.2882,
+      "longitude": 112.7095
+    },
+    "location": {
+      "latitude": -7.2882,
+      "longitude": 112.7095
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional permukiman Surabaya Barat untuk kebutuhan dapur dan sayuran harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_hokky",
+    "rawVenueId": "hokky",
+    "venueName": "Hokky Supermarket",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "hokky",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket premium lokal Surabaya untuk daging segar berkualitas tinggi, buah impor/lokal, dan bumbu dapur lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_papaya",
+    "rawVenueId": "papaya",
+    "venueName": "Papaya Fresh Gallery",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "papaya",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket segar berkualitas Jepang untuk ikan/daging slice premium, sayur higienis, dan bumbu impor",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_superindo",
+    "rawVenueId": "superindo",
+    "venueName": "Super Indo",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "superindo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan supermarket modern keluarga dengan promo mingguan untuk sayur, ayam, dan kebutuhan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Jaringan minimarket 24 jam terdekat untuk beras, minyak goreng, telur kemasan, santan, dan bumbu praktis",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_jawa_timur_surabaya_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_jawa_timur",
+    "regionName": null,
+    "city": "surabaya",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Jaringan minimarket lingkungan untuk belanja cepat sembako, minyak, bumbu instan, dan kebutuhan mendesak",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_pasar_klandasan",
+    "rawVenueId": "pasar_klandasan",
+    "venueName": "Pasar Klandasan",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": "balikpapan_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -1.2782,
+      "longitude": 116.8315
+    },
+    "location": {
+      "latitude": -1.2782,
+      "longitude": 116.8315
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional legendaris tepi pantai pusat hasil laut segar, kepiting, dan sayur mayur Kota Balikpapan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_pasar_pandansari",
+    "rawVenueId": "pasar_pandansari",
+    "venueName": "Pasar Pandansari",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": "balikpapan_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -1.2421,
+      "longitude": 116.8218
+    },
+    "location": {
+      "latitude": -1.2421,
+      "longitude": 116.8218
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk tradisional terbesar di Balikpapan untuk grosir sembako, cabai tiung, dan rempah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_pasar_sepinggan",
+    "rawVenueId": "pasar_sepinggan",
+    "venueName": "Pasar Sepinggan",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": "balikpapan_selatan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -1.2615,
+      "longitude": 116.8924
+    },
+    "location": {
+      "latitude": -1.2615,
+      "longitude": 116.8924
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional kawasan Balikpapan Selatan untuk belanja harian ayam potong, sayur, dan bumbu basah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_maxi",
+    "rawVenueId": "maxi",
+    "venueName": "Maxi Swalayan",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "maxi",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan supermarket lokal terkemuka Kalimantan Timur dengan harga sembako hemat dan produk lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_yova",
+    "rawVenueId": "yova",
+    "venueName": "Yova Mart Supermarket",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "yova",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket 24 jam lokal andalan keluarga Balikpapan untuk produk makanan segar dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_balikpapan_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "balikpapan",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_pasar_segiri",
+    "rawVenueId": "pasar_segiri",
+    "venueName": "Pasar Segiri",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": "samarinda_ulu",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.4851,
+      "longitude": 117.1482
+    },
+    "location": {
+      "latitude": -0.4851,
+      "longitude": 117.1482
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk komoditas pangan dan sembako 24 jam terbesar di Samarinda dan Kalimantan Timur",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_pasar_pagi_samarinda",
+    "rawVenueId": "pasar_pagi_samarinda",
+    "venueName": "Pasar Pagi Samarinda",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": "samarinda_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.5042,
+      "longitude": 117.1495
+    },
+    "location": {
+      "latitude": -0.5042,
+      "longitude": 117.1495
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional bersejarah tepi Sungai Mahakam pusat bumbu dapur, ikan air tawar, dan rempah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_pasar_sungai_dama",
+    "rawVenueId": "pasar_sungai_dama",
+    "venueName": "Pasar Sungai Dama",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": "samarinda_ilir",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.5015,
+      "longitude": 117.1681
+    },
+    "location": {
+      "latitude": -0.5015,
+      "longitude": 117.1681
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai Samarinda Ilir untuk belanja sayuran harian dan hasil laut/sungai segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_era_mart",
+    "rawVenueId": "era_mart",
+    "venueName": "Era Mart",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "era_mart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan toserba dan minimarket lokal kebanggaan warga Samarinda untuk sembako dan kebutuhan harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_maxi",
+    "rawVenueId": "maxi",
+    "venueName": "Maxi Swalayan",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "maxi",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket keluarga untuk aneka produk pangan segar dan kebutuhan bulanan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kalimantan_timur_samarinda_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_kalimantan_timur",
+    "regionName": null,
+    "city": "samarinda",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_pasar_toss_3000",
+    "rawVenueId": "pasar_toss_3000",
+    "venueName": "Pasar Toss 3000 Jodoh",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": "lubuk_baja",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 1.1524,
+      "longitude": 104.0085
+    },
+    "location": {
+      "latitude": 1.1524,
+      "longitude": 104.0085
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk tradisional terbesar di Batam untuk grosir sayur-mayur, rempah, dan komoditas sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_pasar_mitra_raya",
+    "rawVenueId": "pasar_mitra_raya",
+    "venueName": "Pasar Mitra Raya Batam Centre",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": "batam_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 1.1281,
+      "longitude": 104.0492
+    },
+    "location": {
+      "latitude": 1.1281,
+      "longitude": 104.0492
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar basah modern tertata bersih di Batam Centre untuk hasil laut segar, daging sapi, dan ayam",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_pasar_mega_legenda",
+    "rawVenueId": "pasar_mega_legenda",
+    "venueName": "Pasar Mega Legenda",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": "batam_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 1.1145,
+      "longitude": 104.0678
+    },
+    "location": {
+      "latitude": 1.1145,
+      "longitude": 104.0678
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional permukiman ramai untuk belanja sayuran harian dan aneka bumbu masakan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_top_100",
+    "rawVenueId": "top_100",
+    "venueName": "TOP 100 Supermarket",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "top_100",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan supermarket legendaris Batam dengan aneka produk impor, sembako, dan bahan pangan segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_jc_supermarket",
+    "rawVenueId": "jc_supermarket",
+    "venueName": "JC Supermarket",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "jc_supermarket",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket lokal favorit warga Batam untuk kebutuhan dapur harian dan bahan masakan segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_kepulauan_riau_batam_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_kepulauan_riau",
+    "regionName": null,
+    "city": "batam",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_pasar_terong",
+    "rawVenueId": "pasar_terong",
+    "venueName": "Pasar Terong",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": "bontoala",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -5.1321,
+      "longitude": 119.4285
+    },
+    "location": {
+      "latitude": -5.1321,
+      "longitude": 119.4285
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk sayur mayur, cabai rawit, bumbu coto/konro, dan komoditas sembako terbesar di Sulawesi Selatan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_pasar_pabaeng_baeng",
+    "rawVenueId": "pasar_pabaeng_baeng",
+    "venueName": "Pasar Pa'baeng-baeng",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": "tamalate",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -5.1742,
+      "longitude": 119.4218
+    },
+    "location": {
+      "latitude": -5.1742,
+      "longitude": 119.4218
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional 24 jam pusat sayur mayur segar dari Malino dan daging sapi lokal",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_pasar_butung",
+    "rawVenueId": "pasar_butung",
+    "venueName": "Pasar Butung",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": "wajo",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -5.1185,
+      "longitude": 119.4121
+    },
+    "location": {
+      "latitude": -5.1185,
+      "longitude": 119.4121
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat grosir perdagangan tertua di Makassar kawasan pelabuhan dengan aneka bumbu rempah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_pasar_sentral_makassar",
+    "rawVenueId": "pasar_sentral_makassar",
+    "venueName": "Pasar Sentral Makassar (Makassar Mall)",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": "wajo",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -5.1245,
+      "longitude": 119.4158
+    },
+    "location": {
+      "latitude": -5.1245,
+      "longitude": 119.4158
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar pusat kota untuk ikan segar, bumbu masak khas Makassar, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_bintang",
+    "rawVenueId": "bintang",
+    "venueName": "Bintang Supermarket",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "bintang",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris lokal Makassar dengan pilihan bumbu, daging, dan kebutuhan pangan lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_gelael",
+    "rawVenueId": "gelael",
+    "venueName": "Gelael Supermarket",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "gelael",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket terpercaya keluarga Makassar untuk produk makanan segar dan bahan dapur berkualitas",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sulawesi_selatan_makassar_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_sulawesi_selatan",
+    "regionName": null,
+    "city": "makassar",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_pasar_bersehati",
+    "rawVenueId": "pasar_bersehati",
+    "venueName": "Pasar Bersehati",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": "wenang",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 1.4985,
+      "longitude": 124.8412
+    },
+    "location": {
+      "latitude": 1.4985,
+      "longitude": 124.8412
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional modern tepi laut pusat ikan cakalang/tuna segar, rica Manado, dan bumbu dapur Minahasa",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_pasar_karombasan",
+    "rawVenueId": "pasar_karombasan",
+    "venueName": "Pasar Karombasan (Pinasungkulan)",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": "wanea",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 1.4582,
+      "longitude": 124.8451
+    },
+    "location": {
+      "latitude": 1.4582,
+      "longitude": 124.8451
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar induk sayuran segar dataran tinggi Modoinding, rempah aromatik, dan daging di Kota Manado",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_jumbo",
+    "rawVenueId": "jumbo",
+    "venueName": "Jumbo Swalayan",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "jumbo",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket legendaris andalan warga Manado untuk belanja sembako, bumbu dapur, dan kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_golden",
+    "rawVenueId": "golden",
+    "venueName": "Golden Supermarket",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "golden",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket keluarga Manado dengan produk segar lengkap dan harga kompetitif",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sulawesi_utara_manado_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_sulawesi_utara",
+    "regionName": null,
+    "city": "manado",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_pasar_raya_padang",
+    "rawVenueId": "pasar_raya_padang",
+    "venueName": "Pasar Raya Padang",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": "padang_barat",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.9521,
+      "longitude": 100.3615
+    },
+    "location": {
+      "latitude": -0.9521,
+      "longitude": 100.3615
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar sentral tradisional terbesar di Sumatera Barat pusat cabai merah keriting, bumbu rendang, dan daging sapi lokal",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_pasar_lubuk_buaya",
+    "rawVenueId": "pasar_lubuk_buaya",
+    "venueName": "Pasar Lubuk Buaya",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": "koto_tangah",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.8412,
+      "longitude": 100.3278
+    },
+    "location": {
+      "latitude": -0.8412,
+      "longitude": 100.3278
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai di Padang Utara untuk hasil tani sayuran segar Alahan Panjang dan ikan laut",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_pasar_alai",
+    "rawVenueId": "pasar_alai",
+    "venueName": "Pasar Alai",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": "padang_utara",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.9234,
+      "longitude": 100.3691
+    },
+    "location": {
+      "latitude": -0.9234,
+      "longitude": 100.3691
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional permukiman Padang Utara untuk kebutuhan harian sayur mayur, ayam potong, dan bumbu basah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_pasar_bandar_buat",
+    "rawVenueId": "pasar_bandar_buat",
+    "venueName": "Pasar Bandar Buat",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": "lubuk_kilangan",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -0.9615,
+      "longitude": 100.4182
+    },
+    "location": {
+      "latitude": -0.9615,
+      "longitude": 100.4182
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional kawasan Indarung untuk belanja bahan masakan harian dengan harga bersahabat",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_budiman",
+    "rawVenueId": "budiman",
+    "venueName": "Budiman Swalayan",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "budiman",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan swalayan lokal nomor satu di Sumatera Barat dengan harga sembako dan produk pangan paling kompetitif",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_suzuya",
+    "rawVenueId": "suzuya",
+    "venueName": "Suzuya Superstore",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "suzuya",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Superstore modern untuk belanja kebutuhan dapur keluarga dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_barat_padang_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_sumatera_barat",
+    "regionName": null,
+    "city": "padang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_pasar_16_ilir",
+    "rawVenueId": "pasar_16_ilir",
+    "venueName": "Pasar 16 Ilir",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": "ilir_timur_i",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -2.9912,
+      "longitude": 104.7618
+    },
+    "location": {
+      "latitude": -2.9912,
+      "longitude": 104.7618
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar tradisional bersejarah terbesar di tepi Sungai Musi pusat perdagangan sembako, ikan tenggiri, dan rempah",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_pasar_cinde",
+    "rawVenueId": "pasar_cinde",
+    "venueName": "Pasar Cinde",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": "ilir_barat_i",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -2.9795,
+      "longitude": 104.7532
+    },
+    "location": {
+      "latitude": -2.9795,
+      "longitude": 104.7532
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional legendaris pusat aneka bumbu dapur, bahan baku pempek, dan sayur mayur segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_pasar_jakabaring",
+    "rawVenueId": "pasar_jakabaring",
+    "venueName": "Pasar Induk Jakabaring",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": "seberang_ulu_i",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -3.0185,
+      "longitude": 104.7891
+    },
+    "location": {
+      "latitude": -3.0185,
+      "longitude": 104.7891
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat grosir induk sayur, buah, cabai, dan ikan air tawar/laut terbesar Kota Palembang",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_pasar_lemabang",
+    "rawVenueId": "pasar_lemabang",
+    "venueName": "Pasar Lemabang",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": "ilir_timur_ii",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": -2.9712,
+      "longitude": 104.7854
+    },
+    "location": {
+      "latitude": -2.9712,
+      "longitude": 104.7854
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional kawasan pesisir sungai untuk ikan basah segar, ayam potong, dan kebutuhan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_jm_group",
+    "rawVenueId": "jm_group",
+    "venueName": "JM Pasaraya",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "jm_group",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan toserba dan pasaraya terkemuka Sumatera Selatan untuk belanja sembako dan kebutuhan rumah tangga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_diamond",
+    "rawVenueId": "diamond",
+    "venueName": "Diamond Supermarket",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "diamond",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket modern besar dengan variasi produk segar, daging, dan kebutuhan pangan lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_selatan_palembang_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_sumatera_selatan",
+    "regionName": null,
+    "city": "palembang",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_pasar_petisah",
+    "rawVenueId": "pasar_petisah",
+    "venueName": "Pasar Petisah",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": "medan_petisah",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 3.5912,
+      "longitude": 98.6675
+    },
+    "location": {
+      "latitude": 3.5912,
+      "longitude": 98.6675
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pasar sentral tradisional modern Kota Medan untuk bumbu masakan khas Batak/Melayu dan daging segar",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_pusat_pasar_medan",
+    "rawVenueId": "pusat_pasar_medan",
+    "venueName": "Pusat Pasar Medan",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": "medan_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 3.5878,
+      "longitude": 98.6854
+    },
+    "location": {
+      "latitude": 3.5878,
+      "longitude": 98.6854
+    },
+    "primaryTag": "BEST_BULK",
+    "tagDescription": "Paling Murah / Grosir",
+    "description": "Pusat grosir pangan, andaliman, cabai merah, dan bumbu rempah terbesar di Sumatera Utara",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_pasar_sambas",
+    "rawVenueId": "pasar_sambas",
+    "venueName": "Pasar Sambas",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": "medan_kota",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 3.5821,
+      "longitude": 98.6912
+    },
+    "location": {
+      "latitude": 3.5821,
+      "longitude": 98.6912
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar tradisional ramai untuk aneka ikan laut Belawan segar, sayur mayur, dan ayam potong",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_pasar_sei_sikambing",
+    "rawVenueId": "pasar_sei_sikambing",
+    "venueName": "Pasar Sei Sikambing",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": "medan_helvetia",
+    "venueType": "traditional_market",
+    "chainBrand": "generic",
+    "isBrand": false,
+    "coordinates": {
+      "latitude": 3.5954,
+      "longitude": 98.6481
+    },
+    "location": {
+      "latitude": 3.5954,
+      "longitude": 98.6481
+    },
+    "primaryTag": "DAILY_FRESH",
+    "tagDescription": "Segar / Panen Harian",
+    "description": "Pasar pagi strategis kawasan Medan Barat untuk belanja harian bumbu dan sayur segar Berastagi",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "04:00",
+      "close": "15:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_brastagi",
+    "rawVenueId": "brastagi",
+    "venueName": "Brastagi Supermarket",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "brastagi",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Supermarket buah segar Berastagi dan bahan pangan impor/lokal premium kebanggaan Kota Medan",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_maju_bersama",
+    "rawVenueId": "maju_bersama",
+    "venueName": "Maju Bersama Supermarket",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "maju_bersama",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Jaringan supermarket lokal favorit keluarga Medan untuk belanja sembako hemat dan lengkap",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_suzuya",
+    "rawVenueId": "suzuya",
+    "venueName": "Suzuya Superstore",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": null,
+    "venueType": "supermarket",
+    "chainBrand": "suzuya",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONSISTENT_QUALITY",
+    "tagDescription": "Kualitas Bersih Terjamin",
+    "description": "Superstore retail Sumatera untuk kebutuhan rumah tangga dan bahan makanan keluarga",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": false
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_indomaret",
+    "rawVenueId": "indomaret",
+    "venueName": "Indomaret",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "indomaret",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket terdekat untuk bumbu dapur, minyak goreng, dan sembako",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  },
+  {
+    "venueId": "id_sumatera_utara_medan_alfamart",
+    "rawVenueId": "alfamart",
+    "venueName": "Alfamart",
+    "region": "id_sumatera_utara",
+    "regionName": null,
+    "city": "medan",
+    "cityName": null,
+    "district": null,
+    "venueType": "minimarket",
+    "chainBrand": "alfamart",
+    "isBrand": true,
+    "coordinates": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "location": {
+      "latitude": 0,
+      "longitude": 0
+    },
+    "primaryTag": "CONVENIENCE",
+    "tagDescription": "Dekat / Buka 24 Jam",
+    "description": "Minimarket lingkungan untuk belanja cepat kebutuhan harian",
+    "countryCode": "ID",
+    "hasDelivery": false,
+    "operatingHours": {
+      "open": "08:00",
+      "close": "22:00",
+      "is24Hours": true
+    }
+  }
+]

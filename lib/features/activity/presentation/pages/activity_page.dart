@@ -1537,7 +1537,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'No flexible meals queued. Save recipes as flexible plans to cook anytime without setting a specific date.',
+                          t.noFlexibleMealsQueued,
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

@@ -11,12 +11,16 @@ import '../../../../core/firestore/users_public_sync.dart';
 import '../../../../core/firestore/firestore_permission_logger.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../social/presentation/providers/social_actions_provider.dart';
 
 const _chatBatchWriteLimit = 450;
 const _safeRulesBatchLimit = 10;
 const _chatReadPageLimit = 400;
 const _chatSearchRoomLimit = 20;
 const _chatSearchMessageLimit = 50;
+
+/// Tracks the active open chat room ID (if any) to suppress redundant global notification sounds.
+final activeChatRoomIdProvider = StateProvider<String?>((ref) => null);
 
 final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
   final user = ref.watch(authStateProvider).value;
@@ -40,7 +44,9 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
         final rooms = snapshot.docs
             .map((doc) {
               final data = doc.data();
-              final deletedFor = List<String>.from(data['deletedForUsers'] ?? []);
+              final deletedFor = List<String>.from(
+                data['deletedForUsers'] ?? [],
+              );
 
               final clearedAtRaw = data['clearedAt'] as Map? ?? {};
               final clearedAt = clearedAtRaw.map(
@@ -67,11 +73,17 @@ final chatRoomsProvider = StreamProvider.autoDispose<List<ChatRoom>>((ref) {
                   data['participantNames'] ?? {},
                 ),
                 lastMessage: data['lastMessage'],
-                lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+                lastMessageTime: (data['lastMessageTime'] as Timestamp?)
+                    ?.toDate(),
+                lastMessageSenderId: data['lastMessageSenderId'],
+                lastMessageSenderName: data['lastMessageSenderName'],
+                lastMessageStatus: data['lastMessageStatus'],
                 isHouseholdRoom: data['isHouseholdRoom'] == true,
                 unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
-                  (key, value) =>
-                      MapEntry(key.toString(), value is num ? value.toInt() : 0),
+                  (key, value) => MapEntry(
+                    key.toString(),
+                    value is num ? value.toInt() : 0,
+                  ),
                 ),
                 isGroup: data['isGroup'] == true,
                 groupName: data['groupName'],
@@ -161,7 +173,11 @@ final singleChatRoomStreamProvider = StreamProvider.autoDispose
                 data['participantNames'] ?? {},
               ),
               lastMessage: data['lastMessage'],
-              lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate(),
+              lastMessageTime: (data['lastMessageTime'] as Timestamp?)
+                  ?.toDate(),
+              lastMessageSenderId: data['lastMessageSenderId'],
+              lastMessageSenderName: data['lastMessageSenderName'],
+              lastMessageStatus: data['lastMessageStatus'],
               isHouseholdRoom: data['isHouseholdRoom'] == true,
               unreadCounts: (data['unreadCounts'] as Map? ?? {}).map(
                 (key, value) =>
@@ -224,7 +240,9 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
             return snapshot.docs
                 .map((doc) {
                   final data = doc.data();
-                  final deletedFor = List<String>.from(data['deletedForUserIds'] ?? []);
+                  final deletedFor = List<String>.from(
+                    data['deletedForUserIds'] ?? [],
+                  );
 
                   final reactionsRaw = data['reactions'] as Map? ?? {};
                   final reactions = reactionsRaw.map(
@@ -234,7 +252,8 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
                     ),
                   );
 
-                  final voiceAmps = (data['voiceAmplitudes'] as List<dynamic>?)
+                  final voiceAmps =
+                      (data['voiceAmplitudes'] as List<dynamic>?)
                           ?.map((e) => (e as num).toDouble())
                           .toList() ??
                       const <double>[];
@@ -268,20 +287,29 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
                     isPinned: data['isPinned'] == true,
                     isSystemMessage: data['isSystemMessage'] == true,
                     audioUrl: data['audioUrl'],
-                    audioDurationSeconds: (data['audioDurationSeconds'] as num?)?.toInt(),
+                    audioDurationSeconds: (data['audioDurationSeconds'] as num?)
+                        ?.toInt(),
                     isViewOnce: data['isViewOnce'] == true,
-                    ephemeralSeconds: (data['ephemeralSeconds'] as num?)?.toInt(),
+                    ephemeralSeconds: (data['ephemeralSeconds'] as num?)
+                        ?.toInt(),
                     isOpened: data['isOpened'] == true,
-                    openedByUserIds: List<String>.from(data['openedByUserIds'] ?? []),
+                    openedByUserIds: List<String>.from(
+                      data['openedByUserIds'] ?? [],
+                    ),
                     deletedForUserIds: deletedFor,
-                    starredByUserIds: (data['starredByUserIds'] as List<dynamic>?)
+                    starredByUserIds:
+                        (data['starredByUserIds'] as List<dynamic>?)
                             ?.map((e) => e.toString())
                             .toList() ??
                         const [],
                     pollQuestion: data['pollQuestion'],
-                    pollOptions: (data['pollOptions'] as List<dynamic>?)
-                            ?.map((e) => PollOption.fromMap(
-                                Map<String, dynamic>.from(e as Map)))
+                    pollOptions:
+                        (data['pollOptions'] as List<dynamic>?)
+                            ?.map(
+                              (e) => PollOption.fromMap(
+                                Map<String, dynamic>.from(e as Map),
+                              ),
+                            )
                             .toList() ??
                         const [],
                     isAnonymousPoll: data['isAnonymousPoll'] == true,
@@ -290,23 +318,24 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
                     cookingSessionId: data['cookingSessionId'],
                     cookingRecipeTitle: data['cookingRecipeTitle'],
                     cookingRecipeImageUrl: data['cookingRecipeImageUrl'],
-                    cookingStepCount:
-                        (data['cookingStepCount'] as num?)?.toInt(),
-                    locationLatitude:
-                        (data['locationLatitude'] as num?)?.toDouble(),
-                    locationLongitude:
-                        (data['locationLongitude'] as num?)?.toDouble(),
+                    cookingStepCount: (data['cookingStepCount'] as num?)
+                        ?.toInt(),
+                    locationLatitude: (data['locationLatitude'] as num?)
+                        ?.toDouble(),
+                    locationLongitude: (data['locationLongitude'] as num?)
+                        ?.toDouble(),
                     locationName: data['locationName'],
                     locationAddress: data['locationAddress'],
                     pantryItemName: data['pantryItemName'],
-                    pantryItemAmount:
-                        (data['pantryItemAmount'] as num?)?.toDouble(),
+                    pantryItemAmount: (data['pantryItemAmount'] as num?)
+                        ?.toDouble(),
                     pantryItemUnit: data['pantryItemUnit'],
                     pantryItemLocation: data['pantryItemLocation'],
-                    pantryItemExpiryDays:
-                        (data['pantryItemExpiryDays'] as num?)?.toInt(),
+                    pantryItemExpiryDays: (data['pantryItemExpiryDays'] as num?)
+                        ?.toInt(),
                     shoppingListTitle: data['shoppingListTitle'],
-                    shoppingListItems: (data['shoppingListItems'] as List<dynamic>?)
+                    shoppingListItems:
+                        (data['shoppingListItems'] as List<dynamic>?)
                             ?.map((e) => e.toString())
                             .toList() ??
                         const [],
@@ -314,9 +343,13 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
                         (data['shoppingListEstimatedCost'] as num?)?.toDouble(),
                     shoppingListCurrency: data['shoppingListCurrency'],
                     checklistTitle: data['checklistTitle'],
-                    checklistItems: (data['checklistItems'] as List<dynamic>?)
-                            ?.map((e) => ChecklistItem.fromMap(
-                                Map<String, dynamic>.from(e as Map)))
+                    checklistItems:
+                        (data['checklistItems'] as List<dynamic>?)
+                            ?.map(
+                              (e) => ChecklistItem.fromMap(
+                                Map<String, dynamic>.from(e as Map),
+                              ),
+                            )
                             .toList() ??
                         const [],
                     isChecklistCompleted: data['isChecklistCompleted'] == true,
@@ -331,12 +364,18 @@ final rawChatMessagesStreamProvider = StreamProvider.autoDispose
                     historyType: data['historyType'],
                     historyTitle: data['historyTitle'],
                     historySubtitle: data['historySubtitle'],
-                    historyTotalCost:
-                        (data['historyTotalCost'] as num?)?.toDouble(),
-                    historyItems: (data['historyItems'] as List<dynamic>?)
+                    historyTotalCost: (data['historyTotalCost'] as num?)
+                        ?.toDouble(),
+                    historyItems:
+                        (data['historyItems'] as List<dynamic>?)
                             ?.map((e) => e.toString())
                             .toList() ??
                         const [],
+                    callId: data['callId'],
+                    callType: data['callType'],
+                    callStatus: data['callStatus'],
+                    callDurationSeconds: (data['callDurationSeconds'] as num?)
+                        ?.toInt(),
                   );
                 })
                 .whereType<ChatMessage>()
@@ -360,9 +399,11 @@ final chatMessagesProvider = Provider.autoDispose
       final optimisticList = ref.watch(optimisticMessagesProvider(roomId));
       final roomAsync = ref.watch(singleChatRoomStreamProvider(roomId));
       final userClearedAt = roomAsync.value?.clearedAt[user.id];
+      final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
       return rawAsync.whenData((allRemoteMessages) {
         final remoteMessages = allRemoteMessages.where((msg) {
+          if (blockedUsers.contains(msg.senderId)) return false;
           if (msg.deletedForUserIds.contains(user.id)) return false;
           if (userClearedAt != null && !msg.timestamp.isAfter(userClearedAt)) {
             return false;
@@ -375,11 +416,13 @@ final chatMessagesProvider = Provider.autoDispose
           if (userClearedAt != null && !opt.timestamp.isAfter(userClearedAt)) {
             return false;
           }
-          return !remoteMessages.any((rem) =>
-              rem.senderId == opt.senderId &&
-              rem.text == opt.text &&
-              rem.type == opt.type &&
-              (rem.timestamp.difference(opt.timestamp).inSeconds.abs() < 15));
+          return !remoteMessages.any(
+            (rem) =>
+                rem.senderId == opt.senderId &&
+                rem.text == opt.text &&
+                rem.type == opt.type &&
+                (rem.timestamp.difference(opt.timestamp).inSeconds.abs() < 15),
+          );
         }).toList();
 
         return [...activeOptimistic, ...remoteMessages];
@@ -387,7 +430,9 @@ final chatMessagesProvider = Provider.autoDispose
     });
 
 /// Active Call Stream Provider
-final activeCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref) {
+final activeCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
+  ref,
+) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value(null);
 
@@ -424,7 +469,8 @@ final activeCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref) 
         receiverAvatarUrl: data['receiverAvatarUrl'],
         type: data['type'] == 'video' ? CallType.video : CallType.audio,
         status: _parseCallStatus(data['status']),
-        createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        createdAt:
+            (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
         connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
         endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
         durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
@@ -489,40 +535,45 @@ CallStatus _parseCallStatus(dynamic status) {
 
 final callSessionDocStreamProvider = StreamProvider.autoDispose
     .family<CallSession?, String>((ref, callId) {
-  if (callId.isEmpty) return Stream.value(null);
-  return FirebaseFirestore.instance
-      .collection('call_sessions')
-      .doc(callId)
-      .snapshots()
-      .map((doc) {
-        if (!doc.exists) return null;
-        final data = doc.data();
-        if (data == null) return null;
-        return CallSession(
-          id: doc.id,
-          roomId: data['roomId'] ?? '',
-          callerId: data['callerId'] ?? '',
-          callerName: data['callerName'] ?? 'Unknown',
-          callerAvatarUrl: data['callerAvatarUrl'],
-          receiverId: data['receiverId'] ?? '',
-          receiverName: data['receiverName'] ?? 'Unknown',
-          receiverAvatarUrl: data['receiverAvatarUrl'],
-          type: data['type'] == 'video' ? CallType.video : CallType.audio,
-          status: _parseCallStatus(data['status']),
-          createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-          connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
-          endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
-          durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
-          isGroupCall: data['isGroupCall'] == true,
-          participantIds: List<String>.from(data['participantIds'] ?? []),
-          activeParticipantIds: List<String>.from(data['activeParticipantIds'] ?? []),
-          groupName: data['groupName'],
-          groupAvatarUrl: data['groupAvatarUrl'],
-        );
-      });
-});
+      if (callId.isEmpty) return Stream.value(null);
+      return FirebaseFirestore.instance
+          .collection('call_sessions')
+          .doc(callId)
+          .snapshots()
+          .map((doc) {
+            if (!doc.exists) return null;
+            final data = doc.data();
+            if (data == null) return null;
+            return CallSession(
+              id: doc.id,
+              roomId: data['roomId'] ?? '',
+              callerId: data['callerId'] ?? '',
+              callerName: data['callerName'] ?? 'Unknown',
+              callerAvatarUrl: data['callerAvatarUrl'],
+              receiverId: data['receiverId'] ?? '',
+              receiverName: data['receiverName'] ?? 'Unknown',
+              receiverAvatarUrl: data['receiverAvatarUrl'],
+              type: data['type'] == 'video' ? CallType.video : CallType.audio,
+              status: _parseCallStatus(data['status']),
+              createdAt:
+                  (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+              connectedAt: (data['connectedAt'] as Timestamp?)?.toDate(),
+              endedAt: (data['endedAt'] as Timestamp?)?.toDate(),
+              durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
+              isGroupCall: data['isGroupCall'] == true,
+              participantIds: List<String>.from(data['participantIds'] ?? []),
+              activeParticipantIds: List<String>.from(
+                data['activeParticipantIds'] ?? [],
+              ),
+              groupName: data['groupName'],
+              groupAvatarUrl: data['groupAvatarUrl'],
+            );
+          });
+    });
 
-final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref) {
+final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
+  ref,
+) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value(null);
 
@@ -573,8 +624,9 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref
 
   return controller.stream.map((snap) {
     if (snap.docs.isEmpty) return null;
-    final candidateDocs =
-        snap.docs.where((d) => d.data()['callerId'] != user.id).toList();
+    final candidateDocs = snap.docs
+        .where((d) => d.data()['callerId'] != user.id)
+        .toList();
     if (candidateDocs.isEmpty) return null;
 
     final doc = candidateDocs.first;
@@ -596,7 +648,9 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((ref
       durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
       isGroupCall: data['isGroupCall'] == true,
       participantIds: List<String>.from(data['participantIds'] ?? []),
-      activeParticipantIds: List<String>.from(data['activeParticipantIds'] ?? []),
+      activeParticipantIds: List<String>.from(
+        data['activeParticipantIds'] ?? [],
+      ),
       groupName: data['groupName'],
       groupAvatarUrl: data['groupAvatarUrl'],
     );
@@ -647,14 +701,20 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
           if (deletedFor.contains(user.id)) continue;
 
           final msgTime = (data['timestamp'] as Timestamp?)?.toDate();
-          if (userClearedAt != null && msgTime != null && !msgTime.isAfter(userClearedAt)) {
+          if (userClearedAt != null &&
+              msgTime != null &&
+              !msgTime.isAfter(userClearedAt)) {
             continue;
           }
 
+          final type = data['type']?.toString() ?? 'text';
+          final isSystemMessage =
+              data['isSystemMessage'] == true || type == 'system';
+          if (isSystemMessage) continue;
+          if (type.isNotEmpty && type != 'text') continue;
+
           final text = data['text']?.toString() ?? '';
-          final recipeTitle = data['recipeTitle']?.toString() ?? '';
-          final haystack = '$text $recipeTitle'.toLowerCase();
-          if (!haystack.contains(normalizedQuery)) continue;
+          if (!text.toLowerCase().contains(normalizedQuery)) continue;
 
           results.add(
             ChatSearchResult(
@@ -662,11 +722,7 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
               messageId: messageDoc.id,
               otherParticipantId: otherParticipantId,
               otherParticipantName: otherParticipantName,
-              preview: text.isNotEmpty
-                  ? text
-                  : data['type'] == 'image'
-                  ? 'Photo'
-                  : recipeTitle,
+              preview: text,
               timestamp:
                   (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
             ),
@@ -682,7 +738,9 @@ final chatSearchResultsProvider = FutureProvider.autoDispose
 final sendingMessageIdsProvider = StateProvider<Set<String>>((ref) => {});
 
 /// State provider for in-chat selection
-final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>((ref) => {});
+final chatSelectedMessageIdsProvider = StateProvider.autoDispose<Set<String>>(
+  (ref) => {},
+);
 
 /// In-app clipboard image file path (used when user copies an image to paste into chat)
 final copiedChatImageProvider = StateProvider<String?>((ref) => null);
@@ -751,9 +809,23 @@ class ChatController {
     String? historySubtitle,
     double? historyTotalCost,
     List<String>? historyItems,
+    String? existingOptimisticId,
   }) async {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
+
+    final blockedUsers = _ref.read(blockedUsersProvider).value ?? const {};
+    final roomSnap = await FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId)
+        .get();
+    if (roomSnap.exists) {
+      final pIds = List<String>.from(roomSnap.data()?['participantIds'] ?? []);
+      final isGroup = roomSnap.data()?['isGroup'] == true;
+      if (!isGroup && pIds.any((id) => id != user.id && blockedUsers.contains(id))) {
+        throw Exception('You cannot send messages to a blocked user');
+      }
+    }
 
     final messageRef = FirebaseFirestore.instance
         .collection('chat_rooms')
@@ -773,12 +845,13 @@ class ChatController {
       type: type,
       imageUrl: imageUrl,
       mediaUrls: mediaUrls ?? (imageUrl != null ? [imageUrl] : <String>[]),
-      mediaTypes: mediaTypes ??
+      mediaTypes:
+          mediaTypes ??
           (type == 'image'
               ? ['image']
               : (type == 'video'
-                  ? ['video']
-                  : (type == 'voice' ? ['voice'] : <String>[]))),
+                    ? ['video']
+                    : (type == 'voice' ? ['voice'] : <String>[]))),
       videoUrl: videoUrl,
       videoThumbnailUrl: videoThumbnailUrl,
       voiceAmplitudes: voiceAmplitudes ?? const [],
@@ -814,9 +887,8 @@ class ChatController {
       shoppingListEstimatedCost: shoppingListEstimatedCost,
       shoppingListCurrency: shoppingListCurrency,
       checklistTitle: checklistTitle,
-      checklistItems: checklistItems
-              ?.map((m) => ChecklistItem.fromMap(m))
-              .toList() ??
+      checklistItems:
+          checklistItems?.map((m) => ChecklistItem.fromMap(m)).toList() ??
           const [],
       isChecklistCompleted: isChecklistCompleted,
       videoPostId: videoPostId,
@@ -833,21 +905,24 @@ class ChatController {
       historyItems: historyItems ?? const [],
     );
 
-    _ref
-        .read(optimisticMessagesProvider(roomId).notifier)
-        .update((list) => [optimisticMsg, ...list]);
+    if (existingOptimisticId == null) {
+      _ref
+          .read(optimisticMessagesProvider(roomId).notifier)
+          .update((list) => [optimisticMsg, ...list]);
+    }
 
     unawaited(
-      _ref.read(soundServiceProvider).play(
-            SleraSound.messageSent,
-            haptic: SleraHaptic.light,
-          ),
+      _ref
+          .read(soundServiceProvider)
+          .play(SleraSound.messageSent, haptic: SleraHaptic.light),
     );
 
     // Add to sending state
-    _ref
-        .read(sendingMessageIdsProvider.notifier)
-        .update((state) => {...state, tempId});
+    _ref.read(sendingMessageIdsProvider.notifier).update((state) {
+      final updated = {...state, tempId};
+      if (existingOptimisticId != null) updated.add(existingOptimisticId);
+      return updated;
+    });
 
     try {
       final roomRef = FirebaseFirestore.instance
@@ -863,7 +938,10 @@ class ChatController {
       }
 
       if (roomData?['isGroup'] != true && participantIds.length == 2) {
-        final otherId = participantIds.firstWhere((id) => id != user.id, orElse: () => '');
+        final otherId = participantIds.firstWhere(
+          (id) => id != user.id,
+          orElse: () => '',
+        );
         if (otherId.isNotEmpty) {
           try {
             final blockedDoc = await FirebaseFirestore.instance
@@ -893,7 +971,9 @@ class ChatController {
                     .doc('${otherId}_${user.id}')
                     .get();
                 if (!followDoc.exists) {
-                  throw StateError('This user only accepts messages from accounts they follow.');
+                  throw StateError(
+                    'This user only accepts messages from accounts they follow.',
+                  );
                 }
               }
             }
@@ -915,7 +995,13 @@ class ChatController {
         'type': type,
         'imageUrl': imageUrl,
         'mediaUrls': mediaUrls ?? (imageUrl != null ? [imageUrl] : <String>[]),
-        'mediaTypes': mediaTypes ?? (type == 'image' ? ['image'] : (type == 'video' ? ['video'] : (type == 'voice' ? ['voice'] : <String>[]))),
+        'mediaTypes':
+            mediaTypes ??
+            (type == 'image'
+                ? ['image']
+                : (type == 'video'
+                      ? ['video']
+                      : (type == 'voice' ? ['voice'] : <String>[]))),
         'audioUrl': audioUrl,
         'audioDurationSeconds': audioDurationSeconds,
         'voiceAmplitudes': voiceAmplitudes,
@@ -976,33 +1062,44 @@ class ChatController {
         'lastMessage': isViewOnce
             ? '🔒 View Once'
             : (ephemeralSeconds != null
-                ? '⏱️ Timed message'
-                : (type == 'image'
-                    ? (text.trim().isNotEmpty ? '📷 ${text.trim()}' : '📷 Photo')
-                    : (type == 'media_group'
-                        ? (text.trim().isNotEmpty ? '🖼️ ${text.trim()}' : '🖼️ Medias')
-                        : (type == 'video'
-                            ? (text.trim().isNotEmpty ? '🎥 ${text.trim()}' : '🎥 Video')
-                            : (type == 'voice'
-                                ? '🎤 Voice note'
-                                : (type == 'recipe'
-                                    ? '🍳 Recipe: ${recipeTitle?.isNotEmpty == true ? recipeTitle : (text.trim().isNotEmpty ? text.trim() : 'Recipe')}'
-                                    : (type == 'location'
-                                        ? '📍 Location: ${locationName?.isNotEmpty == true ? locationName : 'Shared Location'}'
-                                        : (type == 'poll'
-                                            ? '📊 Poll: ${pollQuestion?.isNotEmpty == true ? pollQuestion : 'Poll'}'
-                                            : (type == 'checklist'
-                                                ? '📝 Checklist: ${checklistTitle?.isNotEmpty == true ? checklistTitle : 'Checklist'}'
-                                                : (type == 'pantry_item'
-                                                    ? '🥕 Pantry: $pantryItemName'
-                                                    : (type == 'shopping_list'
-                                                        ? '🛒 List: $shoppingListTitle'
-                                                        : (type == 'video_post'
-                                                            ? '🎬 Bite: $videoPostTitle'
-                                                            : (type == 'history_item'
-                                                                ? '📜 $historyTitle'
-                                                                : text))))))))))))),
+                  ? '⏱️ Timed message'
+                  : (type == 'image'
+                        ? (text.trim().isNotEmpty
+                              ? '📷 ${text.trim()}'
+                              : '📷 Photo')
+                        : (type == 'media_group'
+                              ? (text.trim().isNotEmpty
+                                    ? '🖼️ ${text.trim()}'
+                                    : '🖼️ Medias')
+                              : (type == 'video'
+                                    ? (text.trim().isNotEmpty
+                                          ? '🎥 ${text.trim()}'
+                                          : '🎥 Video')
+                                    : (type == 'voice'
+                                          ? '🎤 Voice note'
+                                          : (type == 'recipe'
+                                                ? '🍳 Recipe: ${recipeTitle?.isNotEmpty == true ? recipeTitle : (text.trim().isNotEmpty ? text.trim() : 'Recipe')}'
+                                                : (type == 'location'
+                                                      ? '📍 Location: ${locationName?.isNotEmpty == true ? locationName : 'Shared Location'}'
+                                                      : (type == 'poll'
+                                                            ? '📊 Poll: ${pollQuestion?.isNotEmpty == true ? pollQuestion : 'Poll'}'
+                                                            : (type ==
+                                                                      'checklist'
+                                                                  ? '📝 Checklist: ${checklistTitle?.isNotEmpty == true ? checklistTitle : 'Checklist'}'
+                                                                  : (type ==
+                                                                            'pantry_item'
+                                                                        ? '🥕 Pantry: $pantryItemName'
+                                                                        : (type == 'shopping_list'
+                                                                              ? '🛒 List: $shoppingListTitle'
+                                                                              : (type == 'video_post'
+                                                                                    ? '🎬 Bite: $videoPostTitle'
+                                                                                    : (type == 'history_item' ? '📜 $historyTitle' : text))))))))))))),
         'lastMessageTime': FieldValue.serverTimestamp(),
+        'lastMessageSenderId': user.id,
+        'lastMessageSenderName': user.displayName.isNotEmpty
+            ? user.displayName
+            : user.username,
+        'lastMessageStatus': 'sent',
         'deletedForUsers': [],
         ...unreadCountUpdates,
       });
@@ -1018,12 +1115,18 @@ class ChatController {
       rethrow;
     } finally {
       // Clean up sending & optimistic state
-      _ref
-          .read(optimisticMessagesProvider(roomId).notifier)
-          .update((list) => list.where((m) => m.id != tempId).toList());
-      _ref
-          .read(sendingMessageIdsProvider.notifier)
-          .update((state) => {...state}..remove(tempId));
+      _ref.read(optimisticMessagesProvider(roomId).notifier).update(
+        (list) => list
+            .where((m) =>
+                m.id != tempId &&
+                (existingOptimisticId == null || m.id != existingOptimisticId))
+            .toList(),
+      );
+      _ref.read(sendingMessageIdsProvider.notifier).update((state) {
+        final updated = {...state}..remove(tempId);
+        if (existingOptimisticId != null) updated.remove(existingOptimisticId);
+        return updated;
+      });
     }
   }
 
@@ -1033,7 +1136,9 @@ class ChatController {
     required String messageId,
   }) async {
     final user = _ref.read(authStateProvider).value;
-    if (user == null || roomId.trim().isEmpty || messageId.trim().isEmpty) return;
+    if (user == null || roomId.trim().isEmpty || messageId.trim().isEmpty) {
+      return;
+    }
 
     try {
       final msgRef = FirebaseFirestore.instance
@@ -1068,12 +1173,14 @@ class ChatController {
     final pollOptionObjects = options
         .asMap()
         .entries
-        .map((e) => PollOption(
-              id: 'opt_${e.key + 1}',
-              text: e.value.trim(),
-              voterIds: const [],
-              voterNames: const {},
-            ).toMap())
+        .map(
+          (e) => PollOption(
+            id: 'opt_${e.key + 1}',
+            text: e.value.trim(),
+            voterIds: const [],
+            voterNames: const {},
+          ).toMap(),
+        )
         .toList();
 
     await sendMessage(
@@ -1113,8 +1220,12 @@ class ChatController {
     final updatedOptions = optionsRaw.map((opt) {
       final map = Map<String, dynamic>.from(opt as Map);
       final id = map['id'] as String;
-      final voters = List<String>.from((map['voterIds'] as List<dynamic>?) ?? []);
-      final names = Map<String, String>.from((map['voterNames'] as Map<dynamic, dynamic>?) ?? {});
+      final voters = List<String>.from(
+        (map['voterIds'] as List<dynamic>?) ?? [],
+      );
+      final names = Map<String, String>.from(
+        (map['voterNames'] as Map<dynamic, dynamic>?) ?? {},
+      );
 
       if (id == optionId) {
         if (voters.contains(user.id)) {
@@ -1122,7 +1233,9 @@ class ChatController {
           names.remove(user.id);
         } else {
           voters.add(user.id);
-          names[user.id] = user.displayName.isNotEmpty ? user.displayName : user.username;
+          names[user.id] = user.displayName.isNotEmpty
+              ? user.displayName
+              : user.username;
         }
       } else if (!allowMultiple) {
         voters.remove(user.id);
@@ -1270,14 +1383,17 @@ class ChatController {
   }) async {
     final checklistItems = items
         .where((t) => t.trim().isNotEmpty)
-        .map((text) => {
-              'id': 'chk_${DateTime.now().millisecondsSinceEpoch}_${text.hashCode}',
-              'text': text.trim(),
-              'isCompleted': false,
-              'completedByUserId': null,
-              'completedByUserName': null,
-              'completedAt': null,
-            })
+        .map(
+          (text) => {
+            'id':
+                'chk_${DateTime.now().millisecondsSinceEpoch}_${text.hashCode}',
+            'text': text.trim(),
+            'isCompleted': false,
+            'completedByUserId': null,
+            'completedByUserName': null,
+            'completedAt': null,
+          },
+        )
         .toList();
 
     await sendMessage(
@@ -1321,8 +1437,9 @@ class ChatController {
         map['isCompleted'] = !currentlyCompleted;
         if (!currentlyCompleted) {
           map['completedByUserId'] = user.id;
-          map['completedByUserName'] =
-              user.displayName.isNotEmpty ? user.displayName : user.username;
+          map['completedByUserName'] = user.displayName.isNotEmpty
+              ? user.displayName
+              : user.username;
           map['completedAt'] = DateTime.now().toIso8601String();
         } else {
           map['completedByUserId'] = null;
@@ -1333,7 +1450,8 @@ class ChatController {
       return map;
     }).toList();
 
-    final allCompleted = updatedItems.isNotEmpty &&
+    final allCompleted =
+        updatedItems.isNotEmpty &&
         updatedItems.every((it) => it['isCompleted'] == true);
 
     await msgRef.update({
@@ -1448,10 +1566,9 @@ class ChatController {
     String? finalAvatarUrl = avatarUrl;
     if (avatarFilePath != null && avatarFilePath.isNotEmpty) {
       try {
-        finalAvatarUrl = await _ref.read(storageServiceProvider).uploadGroupAvatar(
-              roomId: docRef.id,
-              filePath: avatarFilePath,
-            );
+        finalAvatarUrl = await _ref
+            .read(storageServiceProvider)
+            .uploadGroupAvatar(roomId: docRef.id, filePath: avatarFilePath);
       } catch (e) {
         if (kDebugMode) {
           print('Failed to upload group avatar: $e');
@@ -1465,8 +1582,9 @@ class ChatController {
     };
 
     final unreadCounts = {for (final id in allParticipants) id: 0};
-    final creatorName =
-        user.displayName.isNotEmpty ? user.displayName : 'Admin';
+    final creatorName = user.displayName.isNotEmpty
+        ? user.displayName
+        : 'Admin';
 
     try {
       await docRef.set({
@@ -1481,6 +1599,8 @@ class ChatController {
         'unreadCounts': unreadCounts,
         'lastMessage': '$creatorName created group "$name"',
         'lastMessageTime': FieldValue.serverTimestamp(),
+        'lastMessageSenderId': user.id,
+        'lastMessageSenderName': creatorName,
         'activeCallId': null,
       });
 
@@ -1518,23 +1638,51 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final roomSnap = await roomRef.get();
     if (!roomSnap.exists) return;
 
     final data = roomSnap.data()!;
     final updates = <String, dynamic>{};
-    final userName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final userName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
 
     if (removeAvatar) {
       updates['groupAvatarUrl'] = null;
+      final text = '$userName removed the group photo';
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': text,
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
+      updates['lastMessage'] = text;
+      updates['lastMessageTime'] = FieldValue.serverTimestamp();
+      updates['lastMessageSenderId'] = user.id;
+      updates['lastMessageSenderName'] = userName;
     } else if (avatarFilePath != null && avatarFilePath.isNotEmpty) {
-      final newUrl = await _ref.read(storageServiceProvider).uploadGroupAvatar(
-            roomId: roomId,
-            filePath: avatarFilePath,
-          );
+      final newUrl = await _ref
+          .read(storageServiceProvider)
+          .uploadGroupAvatar(roomId: roomId, filePath: avatarFilePath);
       updates['groupAvatarUrl'] = newUrl;
+      final text = '$userName updated the group photo';
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': text,
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
+      updates['lastMessage'] = text;
+      updates['lastMessageTime'] = FieldValue.serverTimestamp();
+      updates['lastMessageSenderId'] = user.id;
+      updates['lastMessageSenderName'] = userName;
     }
 
     if (name != null &&
@@ -1552,11 +1700,29 @@ class ChatController {
       });
       updates['lastMessage'] = '$userName changed the group name to "$newName"';
       updates['lastMessageTime'] = FieldValue.serverTimestamp();
+      updates['lastMessageSenderId'] = user.id;
+      updates['lastMessageSenderName'] = userName;
     }
 
-    if (description != null) {
-      updates['groupDescription'] =
-          description.trim().isEmpty ? null : description.trim();
+    if (description != null &&
+        description.trim() != (data['groupDescription'] ?? '')) {
+      final newDesc = description.trim();
+      updates['groupDescription'] = newDesc.isEmpty ? null : newDesc;
+      final text = newDesc.isEmpty
+          ? '$userName removed the group description'
+          : '$userName updated the group description';
+      await roomRef.collection('messages').add({
+        'senderId': user.id,
+        'text': text,
+        'type': 'system',
+        'isSystemMessage': true,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': true,
+      });
+      updates['lastMessage'] = text;
+      updates['lastMessageTime'] = FieldValue.serverTimestamp();
+      updates['lastMessageSenderId'] = user.id;
+      updates['lastMessageSenderName'] = userName;
     }
 
     if (updates.isNotEmpty) {
@@ -1573,14 +1739,17 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null || newParticipantIds.isEmpty) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final roomSnap = await roomRef.get();
     if (!roomSnap.exists) return;
 
     final data = roomSnap.data()!;
     final currentParticipants = List<String>.from(data['participantIds'] ?? []);
-    final currentNames =
-        Map<String, String>.from(data['participantNames'] ?? {});
+    final currentNames = Map<String, String>.from(
+      data['participantNames'] ?? {},
+    );
 
     final addedIds = <String>[];
     for (final id in newParticipantIds) {
@@ -1606,10 +1775,12 @@ class ChatController {
       ...unreadUpdates,
     });
 
-    final adminName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
-    final addedNames =
-        addedIds.map((id) => currentNames[id] ?? 'someone').join(', ');
+    final adminName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
+    final addedNames = addedIds
+        .map((id) => currentNames[id] ?? 'someone')
+        .join(', ');
     final systemText = '$adminName added $addedNames to the group';
 
     await roomRef.collection('messages').add({
@@ -1624,6 +1795,8 @@ class ChatController {
     await roomRef.update({
       'lastMessage': systemText,
       'lastMessageTime': FieldValue.serverTimestamp(),
+      'lastMessageSenderId': user.id,
+      'lastMessageSenderName': adminName,
     });
   }
 
@@ -1636,14 +1809,17 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final roomSnap = await roomRef.get();
     if (!roomSnap.exists) return;
 
     final data = roomSnap.data()!;
     final participantIds = List<String>.from(data['participantIds'] ?? []);
-    final participantNames =
-        Map<String, String>.from(data['participantNames'] ?? {});
+    final participantNames = Map<String, String>.from(
+      data['participantNames'] ?? {},
+    );
     final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
 
     participantIds.remove(userId);
@@ -1657,8 +1833,9 @@ class ChatController {
       'unreadCounts.$userId': FieldValue.delete(),
     });
 
-    final adminName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final adminName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
     final systemText = '$adminName removed $userName from the group';
 
     await roomRef.collection('messages').add({
@@ -1673,6 +1850,8 @@ class ChatController {
     await roomRef.update({
       'lastMessage': systemText,
       'lastMessageTime': FieldValue.serverTimestamp(),
+      'lastMessageSenderId': user.id,
+      'lastMessageSenderName': adminName,
     });
   }
 
@@ -1686,7 +1865,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     if (makeAdmin) {
       await roomRef.update({
         'adminUserIds': FieldValue.arrayUnion([userId]),
@@ -1697,8 +1878,9 @@ class ChatController {
       });
     }
 
-    final adminName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final adminName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
     final systemText = makeAdmin
         ? '$adminName made $userName a group admin'
         : '$adminName dismissed $userName as group admin';
@@ -1715,6 +1897,8 @@ class ChatController {
     await roomRef.update({
       'lastMessage': systemText,
       'lastMessageTime': FieldValue.serverTimestamp(),
+      'lastMessageSenderId': user.id,
+      'lastMessageSenderName': adminName,
     });
   }
 
@@ -1723,7 +1907,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final roomSnap = await roomRef.get();
     if (!roomSnap.exists) return;
 
@@ -1741,17 +1927,21 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final snapshot = await roomRef.get();
     if (!snapshot.exists) return;
 
     final data = snapshot.data()!;
     final participantIds = List<String>.from(data['participantIds'] ?? []);
-    final participantNames =
-        Map<String, String>.from(data['participantNames'] ?? {});
+    final participantNames = Map<String, String>.from(
+      data['participantNames'] ?? {},
+    );
     final adminUserIds = List<String>.from(data['adminUserIds'] ?? []);
-    final userName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final userName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
 
     participantIds.remove(user.id);
     participantNames.remove(user.id);
@@ -1787,7 +1977,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     if (isPinned) {
       await roomRef.update({
         'pinnedByUsers': FieldValue.arrayUnion([user.id]),
@@ -1808,7 +2000,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     if (isMuted) {
       final updates = <String, dynamic>{
         'mutedByUsers': FieldValue.arrayUnion([user.id]),
@@ -1834,7 +2028,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
 
     // 1. Record cleared timestamp, reset unread count, and hide from deleter's chat list
     await roomRef.update({
@@ -1876,7 +2072,9 @@ class ChatController {
 
     // Then mark room deleted for all participants so it disappears from their chat lists
     try {
-      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(roomId);
       final roomSnap = await roomRef.get();
       final participantIds = List<String>.from(
         roomSnap.data()?['participantIds'] ?? [user.id],
@@ -1898,12 +2096,16 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
 
     // 1. Purge current user's media files in the room's storage folder safely
     try {
       unawaited(
-        _ref.read(storageServiceProvider).deleteFolder('chat_rooms/$roomId/${user.id}'),
+        _ref
+            .read(storageServiceProvider)
+            .deleteFolder('chat_rooms/$roomId/${user.id}'),
       );
     } catch (_) {}
 
@@ -1928,7 +2130,9 @@ class ChatController {
       }
     } catch (e) {
       if (kDebugMode) {
-        print('Batch delete in clearChatHistory fallback to single deletes: $e');
+        print(
+          'Batch delete in clearChatHistory fallback to single deletes: $e',
+        );
       }
       try {
         final remaining = await roomRef.collection('messages').limit(50).get();
@@ -1976,18 +2180,24 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final messages = await roomRef.collection('messages').get();
 
     // 1. Delete all storage files and entire room storage folder
-    unawaited(_ref.read(storageServiceProvider).deleteFolder('chat_rooms/$roomId'));
+    unawaited(
+      _ref.read(storageServiceProvider).deleteFolder('chat_rooms/$roomId'),
+    );
 
     final batch = FirebaseFirestore.instance.batch();
     for (final doc in messages.docs) {
       batch.delete(doc.reference);
     }
-    batch.delete(roomRef);
-    await batch.commit();
+    if (messages.docs.isNotEmpty) {
+      await batch.commit();
+    }
+    await roomRef.delete();
   }
 
   /// Toggle an emoji reaction on a message
@@ -2010,20 +2220,35 @@ class ChatController {
 
     final reactionsRaw = snapshot.data()?['reactions'] as Map? ?? {};
     final reactions = reactionsRaw.map(
-      (key, value) => MapEntry(key.toString(), List<String>.from(value is List ? value : [])),
+      (key, value) => MapEntry(
+        key.toString(),
+        List<String>.from(value is List ? value : []),
+      ),
     );
 
-    final usersForEmoji = List<String>.from(reactions[emoji] ?? []);
+    final normalizedEmoji = emoji == '❤' ? '\u{2764}\u{FE0F}' : emoji;
+    final usersForEmoji = List<String>.from(reactions[normalizedEmoji] ?? []);
     if (usersForEmoji.contains(user.id)) {
       usersForEmoji.remove(user.id);
       if (usersForEmoji.isEmpty) {
-        reactions.remove(emoji);
+        reactions.remove(normalizedEmoji);
       } else {
-        reactions[emoji] = usersForEmoji;
+        reactions[normalizedEmoji] = usersForEmoji;
       }
     } else {
+      // Single reaction per user: remove user from all existing reactions
+      for (final otherEmoji in reactions.keys.toList()) {
+        final list = List<String>.from(reactions[otherEmoji] ?? []);
+        if (list.remove(user.id)) {
+          if (list.isEmpty) {
+            reactions.remove(otherEmoji);
+          } else {
+            reactions[otherEmoji] = list;
+          }
+        }
+      }
       usersForEmoji.add(user.id);
-      reactions[emoji] = usersForEmoji;
+      reactions[normalizedEmoji] = usersForEmoji;
     }
 
     await messageRef.update({'reactions': reactions});
@@ -2058,7 +2283,9 @@ class ChatController {
     required String text,
     String? senderName,
   }) async {
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     await roomRef.update({
       'pinnedMessageId': messageId,
       'pinnedMessageIds': FieldValue.arrayUnion([messageId]),
@@ -2075,7 +2302,9 @@ class ChatController {
     required String roomId,
     required String messageId,
   }) async {
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final snapshot = await roomRef.get();
     final data = snapshot.data() ?? {};
     final currentList = List<String>.from(data['pinnedMessageIds'] ?? []);
@@ -2094,7 +2323,9 @@ class ChatController {
 
   /// Unpin all pinned messages in the room
   Future<void> unpinMessage({required String roomId}) async {
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final snapshot = await roomRef.get();
     final data = snapshot.data() ?? {};
     final pinnedIds = List<String>.from(data['pinnedMessageIds'] ?? []);
@@ -2122,7 +2353,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final messageRef = roomRef.collection('messages').doc(messageId);
 
     final roomSnap = await roomRef.get();
@@ -2130,12 +2363,17 @@ class ChatController {
     if (!messageSnap.exists) return;
 
     final msgData = messageSnap.data() ?? {};
-    final participantIds = List<String>.from(roomSnap.data()?['participantIds'] ?? []);
-    final currentDeleted = List<String>.from(msgData['deletedForUserIds'] ?? []);
+    final participantIds = List<String>.from(
+      roomSnap.data()?['participantIds'] ?? [],
+    );
+    final currentDeleted = List<String>.from(
+      msgData['deletedForUserIds'] ?? [],
+    );
     final updatedDeleted = {...currentDeleted, user.id}.toList();
 
     // Check if ALL participants in the room have deleted this message
-    final allParticipantsDeleted = participantIds.isNotEmpty &&
+    final allParticipantsDeleted =
+        participantIds.isNotEmpty &&
         participantIds.every((id) => updatedDeleted.contains(id));
 
     if (allParticipantsDeleted) {
@@ -2145,7 +2383,9 @@ class ChatController {
       final vid = msgData['videoUrl'] as String?;
       final thumb = msgData['videoThumbnailUrl'] as String?;
       final aud = msgData['audioUrl'] as String?;
-      final mediaList = (msgData['mediaUrls'] as List<dynamic>?)?.map((e) => e.toString()) ?? [];
+      final mediaList =
+          (msgData['mediaUrls'] as List<dynamic>?)?.map((e) => e.toString()) ??
+          [];
 
       if (img != null && img.isNotEmpty) storageUrls.add(img);
       if (vid != null && vid.isNotEmpty) storageUrls.add(vid);
@@ -2156,7 +2396,9 @@ class ChatController {
       }
 
       if (storageUrls.isNotEmpty) {
-        unawaited(_ref.read(storageServiceProvider).deleteFiles(storageUrls.toList()));
+        unawaited(
+          _ref.read(storageServiceProvider).deleteFiles(storageUrls.toList()),
+        );
       }
 
       // 2. Permanently delete from Firestore
@@ -2190,7 +2432,9 @@ class ChatController {
       final vid = msgData['videoUrl'] as String?;
       final thumb = msgData['videoThumbnailUrl'] as String?;
       final aud = msgData['audioUrl'] as String?;
-      final mediaList = (msgData['mediaUrls'] as List<dynamic>?)?.map((e) => e.toString()) ?? [];
+      final mediaList =
+          (msgData['mediaUrls'] as List<dynamic>?)?.map((e) => e.toString()) ??
+          [];
 
       if (img != null && img.isNotEmpty) storageUrls.add(img);
       if (vid != null && vid.isNotEmpty) storageUrls.add(vid);
@@ -2201,7 +2445,9 @@ class ChatController {
       }
 
       if (storageUrls.isNotEmpty) {
-        unawaited(_ref.read(storageServiceProvider).deleteFiles(storageUrls.toList()));
+        unawaited(
+          _ref.read(storageServiceProvider).deleteFiles(storageUrls.toList()),
+        );
       }
     }
 
@@ -2263,19 +2509,23 @@ class ChatController {
           formattedLast = '🍳 Recipe: ${data['recipeTitle'] ?? 'Recipe'}';
           break;
         case 'location':
-          formattedLast = '📍 Location: ${data['locationName'] ?? 'Shared Location'}';
+          formattedLast =
+              '📍 Location: ${data['locationName'] ?? 'Shared Location'}';
           break;
         case 'poll':
           formattedLast = '📊 Poll: ${data['pollQuestion'] ?? 'Poll'}';
           break;
         case 'checklist':
-          formattedLast = '📝 Checklist: ${data['checklistTitle'] ?? 'Checklist'}';
+          formattedLast =
+              '📝 Checklist: ${data['checklistTitle'] ?? 'Checklist'}';
           break;
         case 'shopping_list':
-          formattedLast = '🛒 List: ${data['shoppingListTitle'] ?? 'Shopping List'}';
+          formattedLast =
+              '🛒 List: ${data['shoppingListTitle'] ?? 'Shopping List'}';
           break;
         case 'pantry_item':
-          formattedLast = '🥕 Pantry: ${data['pantryItemName'] ?? 'Pantry Item'}';
+          formattedLast =
+              '🥕 Pantry: ${data['pantryItemName'] ?? 'Pantry Item'}';
           break;
         case 'video_post':
           formattedLast = '🎬 Bite: ${data['videoPostTitle'] ?? 'Bite'}';
@@ -2290,6 +2540,8 @@ class ChatController {
     await roomRef.update({
       'lastMessage': formattedLast,
       'lastMessageTime': data['timestamp'] ?? FieldValue.serverTimestamp(),
+      'lastMessageSenderId': data['senderId'],
+      'lastMessageSenderName': data['replyToSenderName'],
     });
   }
 
@@ -2309,8 +2561,9 @@ class ChatController {
       await docRef.set({
         'roomId': roomId,
         'callerId': user.id,
-        'callerName':
-            user.displayName.isNotEmpty ? user.displayName : user.username,
+        'callerName': user.displayName.isNotEmpty
+            ? user.displayName
+            : user.username,
         'callerAvatarUrl': user.avatarUrl,
         'receiverId': receiverId,
         'receiverName': receiverName,
@@ -2345,21 +2598,25 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) throw Exception('Not authenticated');
 
-    final roomRef =
-        FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
     final roomSnap = await roomRef.get();
     if (!roomSnap.exists) throw Exception('Chat room not found');
 
     final roomData = roomSnap.data()!;
-    final participantIds =
-        List<String>.from(roomData['participantIds'] ?? [user.id]);
+    final participantIds = List<String>.from(
+      roomData['participantIds'] ?? [user.id],
+    );
     final groupName = roomData['groupName'] as String? ?? 'Group Call';
     final groupAvatarUrl = roomData['groupAvatarUrl'] as String?;
 
-    final callDoc =
-        FirebaseFirestore.instance.collection('call_sessions').doc();
-    final callerName =
-        user.displayName.isNotEmpty ? user.displayName : user.username;
+    final callDoc = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc();
+    final callerName = user.displayName.isNotEmpty
+        ? user.displayName
+        : user.username;
 
     try {
       await callDoc.set({
@@ -2381,9 +2638,7 @@ class ChatController {
         'durationSeconds': 0,
       });
 
-      await roomRef.update({
-        'activeCallId': callDoc.id,
-      });
+      await roomRef.update({'activeCallId': callDoc.id});
 
       final callTypeStr = type == CallType.video ? 'video' : 'audio';
       final systemText = '$callerName started a group $callTypeStr call';
@@ -2422,8 +2677,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final callRef =
-        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc(callId);
     try {
       await callRef.update({
         'activeParticipantIds': FieldValue.arrayUnion([user.id]),
@@ -2451,19 +2707,22 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final callRef =
-        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc(callId);
     try {
       final callSnap = await callRef.get();
       if (!callSnap.exists) return;
 
       final data = callSnap.data()!;
-      final activeParticipants =
-          List<String>.from(data['activeParticipantIds'] ?? []);
+      final activeParticipants = List<String>.from(
+        data['activeParticipantIds'] ?? [],
+      );
       activeParticipants.remove(user.id);
 
-      final roomRef =
-          FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(roomId);
 
       if (activeParticipants.isEmpty) {
         await callRef.update({
@@ -2473,9 +2732,7 @@ class ChatController {
           'durationSeconds': durationSeconds,
         });
 
-        await roomRef.update({
-          'activeCallId': null,
-        });
+        await roomRef.update({'activeCallId': null});
 
         final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
         final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
@@ -2512,31 +2769,130 @@ class ChatController {
   }
 
   Future<void> answerCall(String callId) async {
-    final callRef =
-        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+    final callRef = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc(callId);
     await callRef.update({
       'status': 'connected',
       'connectedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  Future<void> endCall(String callId, {int durationSeconds = 0}) async {
-    final callRef =
-        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+  Future<void> endCall(
+    String callId, {
+    int durationSeconds = 0,
+    String? roomId,
+  }) async {
+    final user = _ref.read(authStateProvider).value;
+    final callRef = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc(callId);
+
+    DocumentSnapshot<Map<String, dynamic>>? callSnap;
+    try {
+      callSnap = await callRef.get();
+    } catch (_) {}
+
     await callRef.update({
       'status': 'ended',
       'endedAt': FieldValue.serverTimestamp(),
       'durationSeconds': durationSeconds,
     });
+
+    final targetRoomId = roomId ?? callSnap?.data()?['roomId']?.toString();
+    if (targetRoomId != null && targetRoomId.isNotEmpty && user != null) {
+      final callData = callSnap?.data();
+      final callType = callData?['type']?.toString() ?? 'audio';
+      final isMissed = durationSeconds == 0;
+      final callStatus = isMissed ? 'missed' : 'ended';
+
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(targetRoomId);
+
+      final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
+      final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
+      final durationStr = '$minutes:$seconds';
+      final callLabel = callType == 'video' ? 'Video call' : 'Audio call';
+      final summaryText = isMissed
+          ? 'Missed $callLabel'
+          : '$callLabel ended · $durationStr';
+
+      try {
+        await roomRef.collection('messages').add({
+          'senderId': user.id,
+          'text': summaryText,
+          'type': 'call',
+          'callId': callId,
+          'callType': callType,
+          'callStatus': callStatus,
+          'callDurationSeconds': durationSeconds,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+        });
+
+        await roomRef.update({
+          'lastMessage': summaryText,
+          'lastMessageTime': FieldValue.serverTimestamp(),
+          'lastMessageSenderId': user.id,
+          'activeCallId': null,
+        });
+      } catch (e) {
+        debugPrint('[ChatController] endCall record message error: $e');
+      }
+    }
   }
 
-  Future<void> declineCall(String callId) async {
-    final callRef =
-        FirebaseFirestore.instance.collection('call_sessions').doc(callId);
+  Future<void> declineCall(String callId, {String? roomId}) async {
+    final user = _ref.read(authStateProvider).value;
+    final callRef = FirebaseFirestore.instance
+        .collection('call_sessions')
+        .doc(callId);
+
+    DocumentSnapshot<Map<String, dynamic>>? callSnap;
+    try {
+      callSnap = await callRef.get();
+    } catch (_) {}
+
     await callRef.update({
       'status': 'declined',
       'endedAt': FieldValue.serverTimestamp(),
     });
+
+    final targetRoomId = roomId ?? callSnap?.data()?['roomId']?.toString();
+    if (targetRoomId != null && targetRoomId.isNotEmpty && user != null) {
+      final callData = callSnap?.data();
+      final callType = callData?['type']?.toString() ?? 'audio';
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(targetRoomId);
+
+      final callLabel = callType == 'video' ? 'Video call' : 'Audio call';
+      final summaryText = 'Declined $callLabel';
+
+      try {
+        await roomRef.collection('messages').add({
+          'senderId': user.id,
+          'text': summaryText,
+          'type': 'call',
+          'callId': callId,
+          'callType': callType,
+          'callStatus': 'declined',
+          'callDurationSeconds': 0,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+        });
+
+        await roomRef.update({
+          'lastMessage': summaryText,
+          'lastMessageTime': FieldValue.serverTimestamp(),
+          'lastMessageSenderId': user.id,
+          'activeCallId': null,
+        });
+      } catch (e) {
+        debugPrint('[ChatController] declineCall record message error: $e');
+      }
+    }
   }
 
   /// Set typing status indicator
@@ -2548,7 +2904,9 @@ class ChatController {
     if (user == null || roomId.trim().isEmpty) return;
 
     try {
-      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(roomId);
       if (isTyping) {
         await roomRef.update({
           'typingUserIds': FieldValue.arrayUnion([user.id]),
@@ -2637,10 +2995,10 @@ class ChatController {
     if (user == null || roomId.trim().isEmpty) return;
 
     try {
-      final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
-      await roomRef.update({
-        'unreadCounts.${user.id}': 1,
-      });
+      final roomRef = FirebaseFirestore.instance
+          .collection('chat_rooms')
+          .doc(roomId);
+      await roomRef.update({'unreadCounts.${user.id}': 1});
     } catch (e) {
       if (kDebugMode) {
         print('Error in markAsUnread: $e');
@@ -2678,7 +3036,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null || messageIds.isEmpty) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
 
     for (var i = 0; i < messageIds.length; i += _safeRulesBatchLimit) {
       final batch = FirebaseFirestore.instance.batch();
@@ -2692,7 +3052,9 @@ class ChatController {
         await batch.commit();
       } catch (e) {
         if (kDebugMode) {
-          print('Error committing batch delete in deleteMessagesForEveryone: $e');
+          print(
+            'Error committing batch delete in deleteMessagesForEveryone: $e',
+          );
         }
         for (final id in chunk) {
           try {
@@ -2710,10 +3072,7 @@ class ChatController {
         .get();
 
     if (latest.docs.isEmpty) {
-      await roomRef.update({
-        'lastMessage': null,
-        'lastMessageTime': null,
-      });
+      await roomRef.update({'lastMessage': null, 'lastMessageTime': null});
     } else {
       final data = latest.docs.first.data();
       final dType = data['type'] as String?;
@@ -2772,6 +3131,8 @@ class ChatController {
       await roomRef.update({
         'lastMessage': formattedLast,
         'lastMessageTime': data['timestamp'],
+        'lastMessageSenderId': data['senderId'],
+        'lastMessageSenderName': data['replyToSenderName'],
       });
     }
   }
@@ -2784,7 +3145,9 @@ class ChatController {
     final user = _ref.read(authStateProvider).value;
     if (user == null || messageIds.isEmpty) return;
 
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
+    final roomRef = FirebaseFirestore.instance
+        .collection('chat_rooms')
+        .doc(roomId);
 
     for (var i = 0; i < messageIds.length; i += _chatBatchWriteLimit) {
       final batch = FirebaseFirestore.instance.batch();
@@ -2823,9 +3186,7 @@ class ChatController {
     await FirebaseFirestore.instance
         .collection('chat_rooms')
         .doc(roomId)
-        .update({
-      'isSharingRestricted': isSharingRestricted,
-    });
+        .update({'isSharingRestricted': isSharingRestricted});
   }
 }
 

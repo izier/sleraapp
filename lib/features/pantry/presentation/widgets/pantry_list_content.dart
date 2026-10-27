@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
@@ -65,40 +66,7 @@ class PantryListContent extends ConsumerStatefulWidget {
   @override
   ConsumerState<PantryListContent> createState() => _PantryListContentState();
 
-  static const _allUnits = [
-    'g',
-    'kg',
-    'ml',
-    'l',
-    'pcs',
-    'tbsp',
-    'tsp',
-    'cup',
-    'lb',
-    'oz',
-    'pt',
-    'qt',
-    'gal',
-    'pinch',
-    'dash',
-    'handful',
-    'clove',
-    'bunch',
-    'pack',
-    'can',
-    'jar',
-    'bottle',
-    'slice',
-    'butir',
-    'siung',
-    'ikat',
-    'bungkus',
-    'potong',
-    'kaleng',
-    'botol',
-    'cubit',
-    'genggam',
-  ];
+  static const _allUnits = UnitConverter.allKitchenUnits;
 
   static void showAddSheet(
     BuildContext context,

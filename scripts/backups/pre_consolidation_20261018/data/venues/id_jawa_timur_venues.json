@@ -1,0 +1,109 @@
+{
+  "region": "id_jawa_timur",
+  "city": "surabaya",
+  "venues": [
+    {
+      "venueId": "pasar_keputran",
+      "venueName": "Pasar Keputran",
+      "district": "tegalsari",
+      "venueType": "traditional_market",
+      "description": "Pusat pasar induk sayur-mayur dan sembako 24 jam terbesar di Surabaya",
+      "coordinates": { "latitude": -7.2764, "longitude": 112.7441 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_pabean",
+      "venueName": "Pasar Pabean",
+      "district": "pabean_cantikan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional bersejarah pusat komoditas bumbu rempah dan hasil laut segar Jawa Timur",
+      "coordinates": { "latitude": -7.2346, "longitude": 112.7389 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_wonokromo",
+      "venueName": "Pasar Wonokromo",
+      "district": "wonokromo",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional grosir & eceran sayur, daging, dan ikan bersebelahan dengan DTC",
+      "coordinates": { "latitude": -7.2995, "longitude": 112.7381 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_genteng",
+      "venueName": "Pasar Genteng",
+      "district": "genteng",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional legendaris pusat aneka bumbu, hasil laut, dan oleh-oleh khas Surabaya",
+      "coordinates": { "latitude": -7.2575, "longitude": 112.7418 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_pucang",
+      "venueName": "Pasar Pucang Anom",
+      "district": "gubeng",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional pagi & harian favorit Surabaya Timur untuk daging, ayam, dan sayuran segar",
+      "coordinates": { "latitude": -7.2831, "longitude": 112.7533 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_soponyono",
+      "venueName": "Pasar Soponyono Rungkut",
+      "district": "rungkut",
+      "venueType": "traditional_market",
+      "description": "Pasar pagi sangat ramai di Surabaya Timur untuk belanja harian murah langsung dari petani/penjual",
+      "coordinates": { "latitude": -7.3235, "longitude": 112.7758 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_dukuh_kupang",
+      "venueName": "Pasar Dukuh Kupang",
+      "district": "dukuh_pakis",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional permukiman Surabaya Barat untuk kebutuhan dapur dan sayuran harian",
+      "coordinates": { "latitude": -7.2882, "longitude": 112.7095 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "hokky",
+      "venueName": "Hokky Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket premium lokal Surabaya untuk daging segar berkualitas tinggi, buah impor/lokal, dan bumbu dapur lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "papaya",
+      "venueName": "Papaya Fresh Gallery",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket segar berkualitas Jepang untuk ikan/daging slice premium, sayur higienis, dan bumbu impor",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan supermarket modern keluarga dengan promo mingguan untuk sayur, ayam, dan kebutuhan sembako",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Jaringan minimarket 24 jam terdekat untuk beras, minyak goreng, telur kemasan, santan, dan bumbu praktis",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Jaringan minimarket lingkungan untuk belanja cepat sembako, minyak, bumbu instan, dan kebutuhan mendesak",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

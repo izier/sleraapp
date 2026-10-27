@@ -1,4 +1,3 @@
-import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -8,9 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/config/cloud_functions_config.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -21,6 +18,10 @@ import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../services/sharing/share_card_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../kitchen/presentation/widgets/kitchen_switcher_sheet.dart';
+import '../../domain/entities/household_invitation.dart';
+import '../providers/household_invitation_provider.dart';
+import '../providers/household_provider.dart';
 import 'settings_detail_pages.dart';
 
 bool householdSettingsUsesSplitPaneForWidth(double width) {
@@ -28,7 +29,9 @@ bool householdSettingsUsesSplitPaneForWidth(double width) {
 }
 
 class HouseholdSettingsPage extends ConsumerStatefulWidget {
-  const HouseholdSettingsPage({super.key});
+  const HouseholdSettingsPage({super.key, this.joinHouseholdId});
+
+  final String? joinHouseholdId;
 
   @override
   ConsumerState<HouseholdSettingsPage> createState() =>
@@ -38,6 +41,21 @@ class HouseholdSettingsPage extends ConsumerStatefulWidget {
 class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
   final _inviteController = TextEditingController();
   bool _isInviting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.joinHouseholdId != null &&
+        widget.joinHouseholdId!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showJoinCodeDialog(
+            initialCode: widget.joinHouseholdId!.trim(),
+          );
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -64,18 +82,43 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       return _HouseholdSettingsShell(
         title: t.householdSettings,
         embedded: isEmbedded,
-        child: Center(
-          child: isEmbedded
-              ? SettingsPaneEmptyState(
-                  icon: CupertinoIcons.house,
-                  title: t.householdNoHousehold,
-                  message: t.householdNoHouseholdMessage,
-                )
-              : AppEmptyState(
-                  icon: CupertinoIcons.house,
-                  title: t.householdNoHousehold,
-                  message: t.householdNoHouseholdMessage,
-                ),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            SleraBreakpoints.contentSidePaddingForWidth(
+              MediaQuery.sizeOf(context).width,
+              compactPadding: AppSpacing.screenPadding,
+            ),
+            AppSpacing.base,
+            SleraBreakpoints.contentSidePaddingForWidth(
+              MediaQuery.sizeOf(context).width,
+              compactPadding: AppSpacing.screenPadding,
+            ),
+            (isEmbedded ? AppSpacing.xl : AppSpacing.huge) +
+                MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            const _IncomingHouseholdInvitesSection(),
+            isEmbedded
+                ? SettingsPaneEmptyState(
+                    icon: CupertinoIcons.house,
+                    title: t.householdNoHousehold,
+                    message: t.householdNoHouseholdMessage,
+                  )
+                : AppEmptyState(
+                    icon: CupertinoIcons.house,
+                    title: t.householdNoHousehold,
+                    message: t.householdNoHouseholdMessage,
+                  ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _showJoinCodeDialog(),
+                icon: const Icon(CupertinoIcons.arrow_down_doc, size: 18),
+                label: Text(t.joinHousehold),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -131,6 +174,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
+                    // Incoming Invites
+                    const _IncomingHouseholdInvitesSection(),
+
                     // Household Info Card
                     _SettingsCard(
                       child: Column(
@@ -143,11 +189,38 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            householdName,
-                            style: AppTypography.headline.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  householdName,
+                                  style: AppTypography.headline.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                               if (user.id == ownerId)
+                                IconButton(
+                                  icon: const Icon(
+                                    CupertinoIcons.pencil,
+                                    size: 20,
+                                  ),
+                                  tooltip: t.renameHousehold,
+                                  onPressed: () => _showRenameDialog(
+                                    user.currentHouseholdId!,
+                                    householdName,
+                                  ),
+                                ),
+                              IconButton(
+                                icon: const Icon(
+                                  CupertinoIcons.arrow_2_squarepath,
+                                  size: 20,
+                                ),
+                                tooltip: t.switchKitchen,
+                                onPressed: () =>
+                                    KitchenSwitcherSheet.show(context),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -180,6 +253,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
+
+                    // Outgoing Pending Invites (Owner Only)
+                    if (user.id == ownerId) ...[
+                      _OutgoingHouseholdInvitesCard(
+                        householdId: user.currentHouseholdId!,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
 
                     // Invite Section (Owner Only)
                     if (user.id == ownerId) ...[
@@ -257,9 +338,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                       ),
                                     );
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Household code copied to clipboard',
+                                          t.householdCodeCopied,
                                         ),
                                       ),
                                     );
@@ -271,6 +352,96 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                         ),
                       ),
                     ],
+                    if (user.id != ownerId) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.md,
+                            ),
+                          ),
+                          onPressed: () => _confirmLeaveHousehold(
+                            user.currentHouseholdId!,
+                            user.id,
+                          ),
+                          icon: const Icon(
+                            CupertinoIcons.square_arrow_right,
+                            size: 18,
+                          ),
+                          label: Text(t.leaveHousehold),
+                        ),
+                      ),
+                    ],
+                    if (user.id == ownerId) ...[
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final households =
+                              ref.watch(userHouseholdsProvider).value ??
+                                  const [];
+                          final ownedCount = households
+                              .where((h) => h.isOwner(user.id))
+                              .length;
+                          if (ownedCount <= 1) return const SizedBox.shrink();
+
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.lg,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side: const BorderSide(
+                                    color: AppColors.error,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.md,
+                                  ),
+                                ),
+                                onPressed: () => _confirmDeleteKitchen(
+                                  user.currentHouseholdId!,
+                                  householdName,
+                                ),
+                                icon: const Icon(
+                                  CupertinoIcons.trash,
+                                  size: 18,
+                                ),
+                                label: Text(t.deleteKitchen),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => KitchenSwitcherSheet.show(context),
+                        icon: const Icon(
+                          CupertinoIcons.arrow_2_squarepath,
+                          size: 18,
+                        ),
+                        label: Text(t.switchKitchen),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _showJoinCodeDialog(),
+                        icon: const Icon(
+                          CupertinoIcons.arrow_down_doc,
+                          size: 18,
+                        ),
+                        label: Text(t.joinHousehold),
+                      ),
+                    ),
                   ]),
                 ),
               ),
@@ -279,6 +450,266 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         },
       ),
     );
+  }
+
+  Future<void> _showRenameDialog(
+    String householdId,
+    String currentName,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final controller = TextEditingController(text: currentName);
+    final formKey = GlobalKey<FormState>();
+
+    final newName = await showAdaptiveDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog.adaptive(
+        title: Text(t.renameHousehold),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: t.renameHouseholdHint,
+            ),
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) {
+                return t.renameHouseholdHint;
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogCtx, controller.text.trim());
+              }
+            },
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+
+    if (newName != null && newName.isNotEmpty && newName != currentName) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('households')
+            .doc(householdId)
+            .update({
+          'name': newName,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.renameHouseholdSuccess)),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.errorSomethingWentWrong)),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmLeaveHousehold(
+    String householdId,
+    String userId,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showAdaptiveDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog.adaptive(
+        title: Text(t.leaveHouseholdConfirmTitle),
+        content: Text(t.leaveHouseholdConfirmMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(t.leaveHousehold),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final success = await _removeMember(householdId, userId);
+      if (success && mounted) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.leaveHouseholdSuccess)),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteKitchen(
+    String householdId,
+    String householdName,
+  ) async {
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showAdaptiveDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog.adaptive(
+        title: Text(t.deleteKitchenConfirmTitle),
+        content: Text(t.deleteKitchenConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(t.deleteKitchen),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        await ref
+            .read(householdServiceProvider)
+            .deleteHousehold(householdId);
+        await ref.read(authStateProvider.notifier).refreshProfile();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.deleteKitchenSuccess)),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.cannotDeleteSoleKitchen)),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _joinHousehold(String code) async {
+    final t = AppLocalizations.of(context)!;
+    final trimmedCode = code.trim();
+    if (trimmedCode.isEmpty) return;
+
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      if (idToken == null || idToken.isEmpty) {
+        throw StateError('unauthenticated');
+      }
+
+      await Dio().post<Map<String, dynamic>>(
+        CloudFunctionsConfig.endpoint('joinhousehold'),
+        data: {'householdId': trimmedCode},
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $idToken',
+            if (appCheckToken != null && appCheckToken.isNotEmpty)
+              'X-Firebase-AppCheck': appCheckToken,
+          },
+        ),
+      );
+
+      if (mounted) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.joinHouseholdSuccess)),
+          );
+        }
+      }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final err = e.response?.data is Map
+          ? (e.response?.data as Map)['error']?.toString()
+          : null;
+      final message = switch (err) {
+        'member-limit' => t.householdMemberLimitReached(
+            AiCreditPolicy.entitlementFor(SubscriptionTier.plus).maxAccounts,
+          ),
+        'household-not-found' => t.householdNoHousehold,
+        _ => t.errorSomethingWentWrong,
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.errorSomethingWentWrong)),
+      );
+    }
+  }
+
+  Future<void> _showJoinCodeDialog({
+    String? initialCode,
+  }) async {
+    final t = AppLocalizations.of(context)!;
+    final controller = TextEditingController(text: initialCode ?? '');
+    final formKey = GlobalKey<FormState>();
+
+    final code = await showAdaptiveDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog.adaptive(
+        title: Text(t.joinHousehold),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: t.joinHouseholdCodeHint,
+            ),
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) {
+                return t.joinHouseholdCodeHint;
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogCtx, controller.text.trim());
+              }
+            },
+            child: Text(t.joinHousehold),
+          ),
+        ],
+      ),
+    );
+
+    if (code != null && code.isNotEmpty) {
+      await _joinHousehold(code);
+    }
   }
 
   Future<void> _inviteMember(
@@ -310,8 +741,16 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       }
 
       final invitedUserId = userQuery.docs.first.id;
-      if (!memberIds.contains(invitedUserId) &&
-          memberIds.length >= entitlement.maxAccounts) {
+      if (memberIds.contains(invitedUserId)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t.alreadyMember)),
+          );
+        }
+        return;
+      }
+
+      if (memberIds.length >= entitlement.maxAccounts) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -347,18 +786,20 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(t.memberAdded)));
+        ).showSnackBar(SnackBar(content: Text(t.inviteSent)));
       }
     } on DioException catch (e) {
       if (!mounted) return;
       final errorCode = e.response?.data is Map
           ? (e.response?.data as Map)['error']?.toString()
           : null;
-      final message = errorCode == 'member-limit'
-          ? t.householdMemberLimitReached(
-              AiCreditPolicy.entitlementFor(tier).maxAccounts,
-            )
-          : t.errorSomethingWentWrong;
+      final message = switch (errorCode) {
+        'member-limit' => t.householdMemberLimitReached(
+            AiCreditPolicy.entitlementFor(tier).maxAccounts,
+          ),
+        'already-member' => t.alreadyMember,
+        _ => t.errorSomethingWentWrong,
+      };
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
@@ -367,7 +808,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     }
   }
 
-  Future<void> _removeMember(String householdId, String memberId) async {
+  Future<bool> _removeMember(String householdId, String memberId) async {
     final t = AppLocalizations.of(context)!;
     try {
       final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
@@ -388,11 +829,13 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           },
         ),
       );
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      return false;
     }
   }
 }
@@ -544,6 +987,322 @@ class _MemberTile extends StatelessWidget {
               : null,
         );
       },
+    );
+  }
+}
+
+class _IncomingHouseholdInvitesSection extends ConsumerWidget {
+  const _IncomingHouseholdInvitesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invites =
+        ref.watch(pendingHouseholdInvitationsProvider).value ?? const [];
+    if (invites.isEmpty) return const SizedBox.shrink();
+
+    final t = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(t.pendingInvitations, style: AppTypography.title3Emphasized),
+            const SizedBox(width: AppSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+              child: Text(
+                '${invites.length}',
+                style: AppTypography.caption2.copyWith(
+                  color: theme.colorScheme.onPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        for (final invite in invites) ...[
+          _IncomingInviteTile(invite: invite),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+      ],
+    );
+  }
+}
+
+class _IncomingInviteTile extends ConsumerStatefulWidget {
+  const _IncomingInviteTile({required this.invite});
+
+  final HouseholdInvitation invite;
+
+  @override
+  ConsumerState<_IncomingInviteTile> createState() =>
+      _IncomingInviteTileState();
+}
+
+class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
+  bool _isProcessing = false;
+
+  Future<void> _accept() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    final t = AppLocalizations.of(context)!;
+
+    try {
+      await ref
+          .read(householdInvitationServiceProvider)
+          .acceptInvite(widget.invite.id);
+      await ref.read(authStateProvider.notifier).refreshProfile();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t.inviteAccepted(widget.invite.householdName)),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.errorSomethingWentWrong)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _decline() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    final t = AppLocalizations.of(context)!;
+
+    try {
+      await ref
+          .read(householdInvitationServiceProvider)
+          .declineInvite(widget.invite.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.inviteDeclined)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.errorSomethingWentWrong)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+
+    return _SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  CupertinoIcons.house_fill,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.invite.householdName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headline.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      t.invitedBy(widget.invite.inviterName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.footnote.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isProcessing)
+                const AppleLoadingIndicator(size: 16),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _isProcessing ? null : _decline,
+                  child: Text(t.declineInvite),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _isProcessing ? null : _accept,
+                  child: Text(t.acceptInvite),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OutgoingHouseholdInvitesCard extends ConsumerWidget {
+  const _OutgoingHouseholdInvitesCard({required this.householdId});
+
+  final String householdId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invites =
+        ref.watch(outgoingHouseholdInvitationsProvider(householdId)).value ??
+            const [];
+    if (invites.isEmpty) return const SizedBox.shrink();
+
+    final t = AppLocalizations.of(context)!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(t.pendingInvitations, style: AppTypography.title3Emphasized),
+        const SizedBox(height: AppSpacing.sm),
+        _SettingsCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < invites.length; i++) ...[
+                _OutgoingInviteTile(invite: invites[i]),
+                if (i < invites.length - 1)
+                  const Divider(height: 1, indent: 56),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OutgoingInviteTile extends ConsumerStatefulWidget {
+  const _OutgoingInviteTile({required this.invite});
+
+  final HouseholdInvitation invite;
+
+  @override
+  ConsumerState<_OutgoingInviteTile> createState() =>
+      _OutgoingInviteTileState();
+}
+
+class _OutgoingInviteTileState extends ConsumerState<_OutgoingInviteTile> {
+  bool _isCancelling = false;
+
+  Future<void> _cancel() async {
+    if (_isCancelling) return;
+    setState(() => _isCancelling = true);
+    final t = AppLocalizations.of(context)!;
+
+    try {
+      await ref
+          .read(householdInvitationServiceProvider)
+          .cancelInvite(widget.invite.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.inviteCancelled)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.errorSomethingWentWrong)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isCancelling = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
+    final username = widget.invite.invitedUsername.isNotEmpty
+        ? '@${widget.invite.invitedUsername}'
+        : widget.invite.invitedUserId;
+
+    return ListTile(
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.5),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          CupertinoIcons.person_badge_plus,
+          size: 18,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      title: Text(
+        username,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.labelMedium.copyWith(
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+      subtitle: Text(
+        t.pendingInvitations,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption1.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: _isCancelling
+          ? const AppleLoadingIndicator(size: 16)
+          : IconButton(
+              tooltip: t.cancelInvite,
+              icon: Icon(
+                CupertinoIcons.xmark_circle,
+                size: 20,
+                color: theme.colorScheme.error,
+              ),
+              onPressed: _cancel,
+            ),
     );
   }
 }

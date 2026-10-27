@@ -1,0 +1,82 @@
+{
+  "region": "id_di_yogyakarta",
+  "city": "yogyakarta",
+  "venues": [
+    {
+      "venueId": "pasar_beringharjo",
+      "venueName": "Pasar Beringharjo",
+      "district": "gondomanan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional legendaris pusat rempah, bumbu jamu tradisional, sembako, dan kuliner Jogja",
+      "coordinates": { "latitude": -7.7985, "longitude": 110.3658 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_kranggan",
+      "venueName": "Pasar Kranggan",
+      "district": "jetis",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional dekat Tugu Jogja untuk sayuran segar harian, daging sapi, dan ayam potong",
+      "coordinates": { "latitude": -7.7834, "longitude": 110.3662 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_demangan",
+      "venueName": "Pasar Demangan",
+      "district": "gondokusuman",
+      "venueType": "traditional_market",
+      "description": "Pasar pagi sangat ramai di kawasan Gejayan untuk belanja sayur segar langsung dari petani Merapi",
+      "coordinates": { "latitude": -7.7818, "longitude": 110.3895 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_prawirotaman",
+      "venueName": "Pasar Prawirotaman",
+      "district": "mergangsan",
+      "venueType": "traditional_market",
+      "description": "Pasar rakyat modern bersih di Jogja Selatan dengan fasilitas lengkap dan bahan masakan segar",
+      "coordinates": { "latitude": -7.8185, "longitude": 110.3712 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pamella",
+      "venueName": "Pamella Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan supermarket lokal favorit mahasiswa dan keluarga Jogja dengan harga sembako ramah kantong",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "mirota_pasaraya",
+      "venueName": "Mirota Pasaraya",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris Jogja untuk kebutuhan dapur harian, bumbu tradisional, dan roti segar",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk belanja sayuran segar dan daging higienis",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu dapur praktis, beras, dan minyak goreng",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

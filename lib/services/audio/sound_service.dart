@@ -48,13 +48,7 @@ enum SleraSound {
 }
 
 /// Types of haptic vibration paired with audio cues.
-enum SleraHaptic {
-  selection,
-  light,
-  medium,
-  heavy,
-  none,
-}
+enum SleraHaptic { selection, light, medium, heavy, none }
 
 /// Core audio feedback service for Slera.
 ///
@@ -87,8 +81,17 @@ class SoundService {
       final player = _getSfxPlayer;
       await player.setVolume(volume.clamp(0.0, 1.0));
       await player.stop();
-      await player.play(AssetSource(sound.assetPath));
+      final playFuture = player.play(AssetSource(sound.assetPath));
+      if (kIsWeb) {
+        await playFuture.timeout(const Duration(seconds: 2));
+      } else {
+        await playFuture;
+      }
     } catch (e) {
+      if (kIsWeb && (e is TimeoutException || e.toString().contains('NotAllowedError'))) {
+        // Expected when browser autoplay policy blocks sound before user interaction
+        return;
+      }
       debugPrint('[SoundService] play error for ${sound.fileName}: $e');
     }
   }
@@ -118,10 +121,7 @@ class SoundService {
   }
 
   /// Starts playing a loopable sound (e.g. [SleraSound.timerAlarm], [SleraSound.callIncoming], [SleraSound.callOutgoing]).
-  Future<void> startLoop(
-    SleraSound sound, {
-    double volume = 1.0,
-  }) async {
+  Future<void> startLoop(SleraSound sound, {double volume = 1.0}) async {
     try {
       final soundEnabled = _ref.read(soundEffectsEnabledProvider);
       if (!soundEnabled) return;
@@ -145,6 +145,35 @@ class SoundService {
       await _loopPlayer?.stop();
     } catch (e) {
       debugPrint('[SoundService] stopLoop error: $e');
+    }
+  }
+
+  /// Configures speakerphone routing for calls (Speaker vs Earpiece).
+  Future<void> setSpeakerphoneOn(bool enabled) async {
+    if (kIsWeb) return;
+    try {
+      await AudioPlayer.global.setAudioContext(
+        AudioContext(
+          android: AudioContextAndroid(
+            isSpeakerphoneOn: enabled,
+            stayAwake: true,
+            contentType: AndroidContentType.speech,
+            usageType: AndroidUsageType.voiceCommunication,
+            audioFocus: AndroidAudioFocus.gainTransient,
+          ),
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playAndRecord,
+            options: enabled
+                ? const {
+                    AVAudioSessionOptions.defaultToSpeaker,
+                    AVAudioSessionOptions.allowBluetooth,
+                  }
+                : const {AVAudioSessionOptions.allowBluetooth},
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('[SoundService] setSpeakerphoneOn error: $e');
     }
   }
 

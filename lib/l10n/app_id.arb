@@ -524,6 +524,14 @@
   "personalizationCityTitle": "Kota atau Kabupaten",
   "personalizationCitySubtitle": "Mengaktifkan akurasi harga pasar hiper-lokal dan intelijen bahan pangan.",
   "personalizationCityCustomHint": "Ketik nama kota atau kabupaten lain...",
+  "personalizationDetailedLocationTitle": "Lokasi Detail (Opsional)",
+  "personalizationDetailedLocationSubtitle": "Kecamatan, kelurahan, atau alamat untuk akurasi intelijen pasar lokal.",
+  "personalizationDistrictLabel": "Kecamatan / District",
+  "personalizationDistrictHint": "contoh: Kebayoran Baru, Gubeng",
+  "personalizationSubdistrictLabel": "Kelurahan / Desa",
+  "personalizationSubdistrictHint": "contoh: Gandaria Utara, Baratajaya",
+  "personalizationAddressLabel": "Alamat Jalan / Tempat",
+  "personalizationAddressHint": "contoh: Jl. Senopati No. 12",
   "quantityDisplayTitle": "Bagaimana SLERA menampilkan takaran?",
   "quantityDisplaySubtitle": "Pilih gaya yang paling mudah saat memasak.",
   "quantityDisplayFraction": "Pecahan (1 1/2 cup)",
@@ -893,6 +901,26 @@
   "chatSpeaker": "Speaker",
   "chatEndCall": "Akhiri Panggilan",
   "chatCamera": "Kamera",
+  "callAnswer": "Terima",
+  "callDecline": "Tolak",
+  "callMute": "Bisukan",
+  "callUnmute": "Bunyikan",
+  "callSpeaker": "Speaker",
+  "callEarpiece": "Speaker Dalam",
+  "callFlipCamera": "Putar",
+  "callMinimize": "Minimalkan",
+  "callIncomingAudio": "Panggilan audio masuk...",
+  "callIncomingVideo": "Panggilan video masuk...",
+  "callIncoming": "Panggilan masuk...",
+  "callGroupAudio": "Panggilan Audio Grup",
+  "callGroupVideo": "Panggilan Video Grup",
+  "callParticipantsConnected": "{count, plural, =1{1 peserta terhubung} other{{count} peserta terhubung}}",
+  "callAlreadyActive": "Anda sedang dalam panggilan lain.",
+  "callMissed": "Panggilan Tak Terjawab",
+  "callDeclined": "Panggilan Ditolak",
+  "callEnded": "Panggilan Berakhir",
+  "callBack": "Panggil Balik",
+  "callDuration": "Durasi: {duration}",
   "chatGroupName": "Nama Grup",
   "chatGroupNameHint": "cth. Klub Memasak Akhir Pekan",
   "chatSelectParticipants": "Pilih Peserta",
@@ -1191,6 +1219,67 @@
   "memberAdded": "Anggota ditambahkan!",
   "householdMemberLimitReached": "Paketmu saat ini mendukung hingga {count} akun di dapur ini.",
   "owner": "Pemilik",
+  "leaveHousehold": "Keluar dari Rumah Tangga",
+  "leaveHouseholdConfirmTitle": "Keluar dari rumah tangga ini?",
+  "leaveHouseholdConfirmMessage": "Kamu akan kembali ke dapur pribadimu.",
+  "leaveHouseholdSuccess": "Berhasil keluar dari rumah tangga",
+  "renameHousehold": "Ubah Nama Dapur",
+  "renameHouseholdHint": "Masukkan nama dapur",
+  "renameHouseholdSuccess": "Nama dapur berhasil diubah",
+  "joinHousehold": "Gabung ke Dapur",
+  "joinHouseholdCodeHint": "Masukkan kode rumah tangga",
+  "joinHouseholdSuccess": "Berhasil bergabung ke dapur!",
+  "pendingInvitations": "Undangan Tertunda",
+  "invitedBy": "Diundang oleh {name}",
+  "@invitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptInvite": "Terima",
+  "declineInvite": "Tolak",
+  "cancelInvite": "Batal",
+  "inviteSent": "Undangan terkirim!",
+  "inviteAccepted": "Berhasil bergabung dengan {name}!",
+  "@inviteAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteDeclined": "Undangan ditolak",
+  "inviteCancelled": "Undangan dibatalkan",
+  "kitchenInviteBannerTitle": "Undangan Dapur",
+  "kitchenInviteBannerBody": "{name} mengundangmu bergabung ke \"{household}\"",
+  "@kitchenInviteBannerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyMember": "Pengguna sudah menjadi anggota",
+  "switchKitchen": "Ganti Dapur",
+  "yourKitchens": "Dapur Anda",
+  "createKitchen": "Buat Dapur Baru",
+  "createKitchenHint": "Masukkan nama dapur (misal: Rumah Liburan)",
+  "createKitchenSuccess": "Dapur baru berhasil dibuat!",
+  "deleteKitchen": "Hapus Dapur",
+  "deleteKitchenConfirmTitle": "Hapus Dapur Ini?",
+  "deleteKitchenConfirmBody": "Tindakan ini akan menghapus dapur ini dan inventarisnya secara permanen. Tindakan tidak dapat dibatalkan.",
+  "deleteKitchenSuccess": "Dapur berhasil dihapus",
+  "cannotDeleteSoleKitchen": "Anda tidak dapat menghapus satu-satunya dapur Anda",
+  "multiKitchenProTitle": "Kelola Banyak Dapur",
+  "multiKitchenProDescription": "Pengguna Pro dapat mengelola hingga 2 dapur berbeda dengan pantri terpisah sembari berbagi kuota kredit AI.",
+  "upgradeToPro": "Tingkatkan ke Pro",
+  "activeKitchen": "Aktif",
+  "kitchenLimitReached": "Batas jumlah dapur telah tercapai untuk paket Anda",
   "cameraPermissionRequired": "Akses Kamera Diperlukan",
   "cameraPermissionExplanation": "Slera memerlukan akses kamera untuk memindai barcode produk dan struk belanja. Silakan aktifkan di pengaturan perangkat Anda untuk melanjutkan.",
   "openSettings": "Buka Pengaturan",
@@ -2017,6 +2106,10 @@
       }
     }
   },
+  "callMicrophonePermissionRequired": "Izin Mikrofon Diperlukan",
+  "callMicrophonePermissionExplanation": "Slera memerlukan akses mikrofon untuk melakukan panggilan audio dan video. Silakan aktifkan izin mikrofon di pengaturan perangkat.",
+  "callCameraPermissionRequired": "Izin Kamera Diperlukan",
+  "callCameraPermissionExplanation": "Slera memerlukan akses kamera untuk panggilan video. Silakan aktifkan izin kamera di pengaturan perangkat.",
   "noSharedDocuments": "Belum ada dokumen yang dibagikan",
   "noInteractiveItems": "Belum ada item interaktif",
   "goToMessage": "Buka pesan",
@@ -2253,7 +2346,7 @@
     }
   },
   "recipeTabCook": "Masak",
-  "recipeTabCost": "Biaya & Nutrisi",
+  "recipeTabCost": "Biaya",
   "recipeTabVariations": "Variasi",
   "recipeTabReviews": "Ulasan",
   "recipeAddMissingToShopping": "Tambah Bahan Kurang ({count})",
@@ -2862,5 +2955,105 @@
   "clearHistory": "Hapus Riwayat",
   "searchSuggestions": "Saran Pencarian",
   "popularSearches": "Pencarian Populer",
-  "noSearchHistory": "Belum ada riwayat pencarian"
+  "noSearchHistory": "Belum ada riwayat pencarian",
+  "leaveGroupConfirmTitle": "Keluar dari Grup",
+  "leaveGroupConfirmMessage": "Apakah kamu yakin ingin keluar dari grup ini? Kamu tidak akan lagi menerima pesan baru.",
+  "deleteGroupConfirmTitle": "Hapus Grup",
+  "deleteGroupConfirmMessage": "Apakah kamu yakin ingin menghapus grup ini? Semua pesan dan media akan dihapus untuk semua orang.",
+  "sharingRestrictedToast": "Penerusan pesan dibatasi di chat ini",
+  "sharingEnabledToast": "Penerusan pesan diaktifkan untuk chat ini",
+  "householdCodeCopied": "Kode dapur disalin ke papan klip",
+  "addFromHousehold": "Tambah dari Dapur",
+  "noBlockedUsers": "Tidak ada pengguna yang diblokir",
+  "failedToLoadBlockedUsers": "Gagal memuat pengguna yang diblokir",
+  "userUnblockSuccess": "{name} telah dibuka blokirnya.",
+  "@userUnblockSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUnblockUser": "Gagal membuka blokir pengguna: {error}",
+  "@failedToUnblockUser": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "unblock": "Buka Blokir",
+  "noReportsSubmitted": "Belum ada laporan yang dikirim",
+  "failedToLoadReports": "Gagal memuat laporan",
+  "reportReasonPrefix": "Alasan: {reason}",
+  "@reportReasonPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "soundAndHaptics": "Suara & Haptik",
+  "soundHapticsSubtitle": "Umpan balik suara dan getaran halus untuk belanja, dapur, memasak, dan panggilan.",
+  "soundEffectsTitle": "Efek Suara",
+  "soundEffectsSubtitle": "Putar nada audio untuk ketukan, item, alarm, dan pesan",
+  "hapticFeedbackTitle": "Umpan Balik Haptik",
+  "hapticFeedbackSubtitle": "Getar halus pada pilihan, tombol, dan tindakan yang selesai",
+  "browseOtherAppsDesc": "Pilih Pengelola File, Google Drive, Galeri...",
+  "selectAlbum": "Pilih Album",
+  "ephemeralPickerDesc": "Pilih berapa lama penerima dapat melihat atau mendengarkan media ini.",
+  "failedToPickImage": "Gagal memilih gambar: {error}",
+  "@failedToPickImage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToCreateGroup": "Gagal membuat grup: {error}",
+  "@failedToCreateGroup": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "collabListSubtitle": "Izinkan orang lain menambahkan resep dan bite ke daftar ini.",
+  "householdListSubtitle": "Anggota dapur akan otomatis mendapatkan akses edit.",
+  "noListsYet": "Belum ada daftar. Buat daftar pertamamu di atas!",
+  "creatingAction": "Membuat...",
+  "noFlexibleMealsQueued": "Tidak ada rencana makan fleksibel dalam antrean. Simpan resep sebagai rencana fleksibel untuk dimasak kapan saja tanpa tanggal tertentu.",
+  "specificDate": "Tanggal Tertentu",
+  "addedToFlexibleQueue": "Ditambahkan ke antrean masak fleksibel. Kamu bisa menjadwalkan tanggal tertentu kapan saja saat siap.",
+  "noPantryItemsInStock": "Tidak ada bahan dapur yang tersedia. Tambahkan bahan ke dapurmu untuk mulai memasak!",
+  "biteTitle": "Judul Bite",
+  "biteCategory": "Kategori",
+  "captionAndKitchenTips": "Keterangan & Tips Dapur",
+  "captionKitchenTipsHint": "Bagikan teknik rahasia, substitusi, atau tips memasak untuk Bite ini...",
+  "uploadVideo": "Unggah Video",
+  "uploadVideoSubtitle": "Rekam atau pilih video dari galeri (Maks. 3 menit)",
+  "videoSelected": "Video Dipilih",
+  "attachedRecipe": "Resep Tertaut",
+  "linkStructuredRecipe": "Tautkan Resep Terstruktur",
+  "linkRecipeExplanation": "Memungkinkan penonton memasak, berbelanja bahan, dan mengikuti langkah resep",
+  "upgradeAdFree": "Tingkatkan untuk Pengalaman Bebas Iklan",
+  "switchedBadge": "DIGANTI",
+  "swappableBadge": "BISA DIGANTI",
+  "originallyWithIngredient": "Semula: {name}",
+  "@originallyWithIngredient": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "costDriversSubtitle": "Bahan berikut memiliki kontribusi biaya tertinggi. Negosiasi atau substitusi bahan ini berdampak paling besar pada margin.",
+  "costDriversCount": "{count} bahan",
+  "@costDriversCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -57,7 +57,11 @@ void main() {
       );
       expect(
         PantryIngredientIds.localFromDisplayName('Salt & Pepper!'),
-        'salt_pepper',
+        'salt',
+      );
+      expect(
+        PantryIngredientIds.localFromDisplayName('  Basil #1!  '),
+        'basil_1',
       );
     });
 
@@ -205,6 +209,28 @@ void main() {
       expect(PantryIngredientIds.localFromDisplayName('indonesian szechuan pepper'), 'andaliman');
       expect(PantryIngredientIds.localFromDisplayName('dumpling wrappers'), 'wonton_skin');
       expect(PantryIngredientIds.localFromDisplayName('cellophane noodles'), 'glass_noodles');
+    });
+
+    test('Should normalize snake_case inputs with underscores cleanly', () {
+      expect(PantryIngredientIds.localFromDisplayName('green_beans'), 'green_beans');
+      expect(PantryIngredientIds.localFromDisplayName('filet_mignon'), 'beef_tenderloin');
+      expect(PantryIngredientIds.localFromDisplayName('white_onion'), 'onion');
+      expect(PantryIngredientIds.localFromDisplayName('sweet_peppers'), 'bell_pepper');
+      expect(PantryIngredientIds.localFromDisplayName('sweet_corn'), 'sweet_corn');
+    });
+
+    test('Should resolve all 11 recipe items from the sample steak dish', () {
+      expect(PantryIngredientIds.localFromDisplayName('filet mignon'), 'beef_tenderloin');
+      expect(PantryIngredientIds.localFromDisplayName('Yukon gold potatoes'), 'potato');
+      expect(PantryIngredientIds.localFromDisplayName('White onion'), 'onion');
+      expect(PantryIngredientIds.localFromDisplayName('Sweet corn'), 'sweet_corn');
+      expect(PantryIngredientIds.localFromDisplayName('Vine tomato'), 'tomato');
+      expect(PantryIngredientIds.localFromDisplayName('Small sweet peppers'), 'bell_pepper');
+      expect(PantryIngredientIds.localFromDisplayName('Bbq sauce'), 'bbq_sauce');
+      expect(PantryIngredientIds.localFromDisplayName('Butter'), 'butter');
+      expect(PantryIngredientIds.localFromDisplayName('Red wine'), 'red_wine');
+      expect(PantryIngredientIds.localFromDisplayName('Olive oil'), 'olive_oil');
+      expect(PantryIngredientIds.localFromDisplayName('Salt and pepper to taste'), 'salt');
     });
   });
 }

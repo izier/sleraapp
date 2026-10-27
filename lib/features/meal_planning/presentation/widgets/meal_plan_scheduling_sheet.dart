@@ -151,7 +151,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
             true: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
               child: Text(
-                'Specific Date',
+                t.specificDate,
                 style: AppTypography.footnote.copyWith(
                   fontWeight: _isSpecificDate ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -275,7 +275,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Added to flexible cook-anytime queue. You can schedule a specific date whenever you are ready.',
+                    t.addedToFlexibleQueue,
                     style: AppTypography.footnote.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

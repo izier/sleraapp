@@ -101,13 +101,14 @@ final shoppingTripPriceEstimateProvider =
             : PantryIngredientIds.localFromDisplayName(entry.key.name);
         final proxy = CommodityProxyRegistry.findProxy(rawId);
 
+        final resolvedUnit = quantity.unit.isNotEmpty ? quantity.unit : index.unit;
         final estimate =
             (proxy != null && index.ingredientId == proxy.targetIngredientId)
             ? IngredientCostResolver.fromProxyCommodityIndex(
                 itemId: entry.key.id,
                 itemName: entry.key.name,
                 quantity: quantity.quantity,
-                unit: quantity.unit,
+                unit: resolvedUnit,
                 parentIndex: index,
                 priceMultiplier: proxy.priceMultiplier,
                 confidenceDiscount: proxy.confidenceDiscount,
@@ -116,7 +117,7 @@ final shoppingTripPriceEstimateProvider =
                 itemId: entry.key.id,
                 itemName: entry.key.name,
                 quantity: quantity.quantity,
-                unit: quantity.unit,
+                unit: resolvedUnit,
                 index: index,
               );
         if (estimate == null) {
@@ -176,11 +177,22 @@ final shoppingTripPriceEstimateProvider =
     });
 
 ({double quantity, String unit}) _priceQuantity(ShoppingListItem item) {
-  if (item.quantityValue > 0 || item.quantityUnit.isNotEmpty) {
-    return (quantity: item.quantityValue, unit: item.quantityUnit);
+  var qty = item.quantityValue > 0 ? item.quantityValue : 0.0;
+  var unit = item.quantityUnit.trim();
+
+  if (qty <= 0 && unit.isEmpty) {
+    final parsed = IntegratedIngredient.parseQuantity(item.quantity);
+    qty = parsed.quantity > 0 ? parsed.quantity : 0.0;
+    unit = parsed.unit.trim();
   }
-  final parsed = IntegratedIngredient.parseQuantity(item.quantity);
-  return (quantity: parsed.quantity, unit: parsed.unit);
+
+  // If quantity is 0 (e.g. 'to taste', 'secukupnya', or unquantified staple),
+  // default to purchasing 1 standard retail unit for price estimation
+  if (qty <= 0) {
+    qty = 1.0;
+  }
+
+  return (quantity: qty, unit: unit);
 }
 
 Future<Map<String, RegionalPriceIndex>> _fetchRegionalIndexes(

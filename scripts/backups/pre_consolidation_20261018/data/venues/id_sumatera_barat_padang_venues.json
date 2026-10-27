@@ -1,0 +1,74 @@
+{
+  "region": "id_sumatera_barat",
+  "city": "padang",
+  "venues": [
+    {
+      "venueId": "pasar_raya_padang",
+      "venueName": "Pasar Raya Padang",
+      "district": "padang_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar sentral tradisional terbesar di Sumatera Barat pusat cabai merah keriting, bumbu rendang, dan daging sapi lokal",
+      "coordinates": { "latitude": -0.9521, "longitude": 100.3615 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_lubuk_buaya",
+      "venueName": "Pasar Lubuk Buaya",
+      "district": "koto_tangah",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai di Padang Utara untuk hasil tani sayuran segar Alahan Panjang dan ikan laut",
+      "coordinates": { "latitude": -0.8412, "longitude": 100.3278 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_alai",
+      "venueName": "Pasar Alai",
+      "district": "padang_utara",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional permukiman Padang Utara untuk kebutuhan harian sayur mayur, ayam potong, dan bumbu basah",
+      "coordinates": { "latitude": -0.9234, "longitude": 100.3691 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_bandar_buat",
+      "venueName": "Pasar Bandar Buat",
+      "district": "lubuk_kilangan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional kawasan Indarung untuk belanja bahan masakan harian dengan harga bersahabat",
+      "coordinates": { "latitude": -0.9615, "longitude": 100.4182 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "budiman",
+      "venueName": "Budiman Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan swalayan lokal nomor satu di Sumatera Barat dengan harga sembako dan produk pangan paling kompetitif",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "suzuya",
+      "venueName": "Suzuya Superstore",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Superstore modern untuk belanja kebutuhan dapur keluarga dan sembako",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

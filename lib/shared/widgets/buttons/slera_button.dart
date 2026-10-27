@@ -335,48 +335,45 @@ class _SleraButtonState extends State<SleraButton> {
   }
 
   _ButtonColors _resolveColors(bool isDark) {
-    if (widget.backgroundColor != null || widget.foregroundColor != null) {
-      return _ButtonColors(
-        background: widget.backgroundColor ?? AppColors.primary,
-        foreground: widget.foregroundColor ?? AppColors.textOnPrimary,
-      );
-    }
-
+    Color defaultBg;
+    Color defaultFg;
+    BorderSide? defaultBorder;
     switch (widget.variant) {
       case SleraButtonVariant.filled:
-        return const _ButtonColors(
-          background: AppColors.primary,
-          foreground: AppColors.textOnPrimary,
-        );
+        defaultBg = AppColors.primary;
+        defaultFg = AppColors.textOnPrimary;
+        break;
 
       case SleraButtonVariant.tonal:
-        return _ButtonColors(
-          background: isDark ? const Color(0x28FF383C) : AppColors.primarySurface,
-          foreground: isDark ? AppColors.primaryLight : AppColors.primaryText,
-        );
+        defaultBg = isDark ? const Color(0x28FF383C) : AppColors.primarySurface;
+        defaultFg = isDark ? AppColors.primaryLight : AppColors.primaryText;
+        break;
 
       case SleraButtonVariant.outlined:
-        return _ButtonColors(
-          background: Colors.transparent,
-          foreground: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-          border: BorderSide(
-            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-            width: 1.0,
-          ),
+        defaultBg = Colors.transparent;
+        defaultFg = isDark ? AppColors.textOnDark : AppColors.textPrimary;
+        defaultBorder = BorderSide(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 1.0,
         );
+        break;
 
       case SleraButtonVariant.ghost:
-        return _ButtonColors(
-          background: Colors.transparent,
-          foreground: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-        );
+        defaultBg = Colors.transparent;
+        defaultFg = isDark ? AppColors.textOnDark : AppColors.textPrimary;
+        break;
 
       case SleraButtonVariant.destructive:
-        return const _ButtonColors(
-          background: AppColors.error,
-          foreground: AppColors.textOnPrimary,
-        );
+        defaultBg = AppColors.error;
+        defaultFg = AppColors.textOnPrimary;
+        break;
     }
+
+    return _ButtonColors(
+      background: widget.backgroundColor ?? defaultBg,
+      foreground: widget.foregroundColor ?? defaultFg,
+      border: defaultBorder,
+    );
   }
 
   _ButtonMetrics _resolveMetrics() {

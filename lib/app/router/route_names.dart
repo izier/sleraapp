@@ -19,6 +19,7 @@ class RouteNames {
   static const saved = '/profile/saved';
   static const editProfile = '/profile/edit';
   static const householdSettings = '/profile/household';
+  static const householdJoin = '/household/join';
   static const accountSettings = '/profile/account';
   static const preferencesSettings = '/profile/preferences';
   static const aiCreditsSettings = '/profile/ai-credits';

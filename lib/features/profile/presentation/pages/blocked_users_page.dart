@@ -44,7 +44,7 @@ class BlockedUsersPage extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'No blocked users',
+                        t.noBlockedUsers,
                         style: AppTypography.subheadline.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -111,7 +111,7 @@ class BlockedUsersPage extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: Text(
-                'Failed to load blocked users',
+                t.failedToLoadBlockedUsers,
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
@@ -140,19 +140,21 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
           .read(socialActionsProvider.notifier)
           .unblockUser(widget.profile.id);
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${widget.profile.displayName} has been unblocked.'),
+            content: Text(t.userUnblockSuccess(widget.profile.displayName)),
             backgroundColor: AppColors.success,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         AdaptiveDialog.showAlert(
           context: context,
-          title: AppLocalizations.of(context)!.errorTitle,
-          message: 'Failed to unblock user: $e',
+          title: t.errorTitle,
+          message: t.failedToUnblockUser(e.toString()),
         );
       }
     } finally {
@@ -164,6 +166,7 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return ListTile(
@@ -191,7 +194,7 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
               borderRadius: AppRadius.pillRadius,
               onPressed: _unblock,
               child: Text(
-                'Unblock',
+                t.unblock,
                 style: AppTypography.caption1Emphasized.copyWith(
                   color: theme.colorScheme.onPrimary,
                 ),

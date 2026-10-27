@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:slera/core/utils/logger.dart';
@@ -27,14 +28,39 @@ class OfflineRecipeCacheService {
     try {
       final box = await _getBox();
       final model = recipe is RecipeModel ? recipe : RecipeModel.fromRecipe(recipe);
+      final sanitizedData = _sanitizeForHive(model.toMap());
       await box.put(recipe.id, {
         'cachedAt': DateTime.now().millisecondsSinceEpoch,
-        'data': model.toMap(),
+        'data': sanitizedData,
       });
       Logger.log('OFFLINE_CACHE: Cached recipe ${recipe.id} - ${recipe.title}');
     } catch (e, st) {
       Logger.error('OFFLINE_CACHE: Failed to cache recipe ${recipe.id}', e, st);
     }
+  }
+
+  static Map<String, dynamic> _sanitizeForHive(Map<String, dynamic> map) {
+    final sanitized = <String, dynamic>{};
+    for (final entry in map.entries) {
+      sanitized[entry.key] = _sanitizeValue(entry.value);
+    }
+    return sanitized;
+  }
+
+  static dynamic _sanitizeValue(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate().toIso8601String();
+    }
+    if (value is DateTime) {
+      return value.toIso8601String();
+    }
+    if (value is Map) {
+      return value.map((k, v) => MapEntry(k.toString(), _sanitizeValue(v)));
+    }
+    if (value is List) {
+      return value.map(_sanitizeValue).toList();
+    }
+    return value;
   }
 
   Future<Recipe?> getCachedRecipe(String recipeId) async {

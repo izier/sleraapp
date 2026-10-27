@@ -435,5 +435,115 @@ void main() {
         0.0,
       );
     });
+
+    test('evaluates real-time price change and trend delta percentage correctly', () {
+      const baseIndex = RegionalPriceIndex(
+        id: 'idx_shallot',
+        ingredientId: 'shallot',
+        ingredient: 'Bawang Merah',
+        region: 'id_dki_jakarta',
+        averagePrice: 40000,
+        minPrice: 32000,
+        maxPrice: 48000,
+        unit: 'kg',
+      );
+
+      // Without lastPrice -> stable, 0.0%
+      expect(baseIndex.priceTrend, 'stable');
+      expect(baseIndex.priceTrendDeltaPercent, 0.0);
+
+      // User reported higher price: 44,000 (+10.0%) -> rising
+      final higherIndex = baseIndex.copyWith(lastPrice: 44000);
+      expect(higherIndex.priceTrend, 'rising');
+      expect(higherIndex.priceTrendDeltaPercent, 10.0);
+      final trendEval = RegionalPriceIndexService.evaluatePriceTrend(higherIndex);
+      expect(trendEval.trend, 'rising');
+      expect(trendEval.deltaPercent, 10.0);
+
+      // User reported lower price: 36,000 (-10.0%) -> falling
+      final lowerIndex = baseIndex.copyWith(lastPrice: 36000);
+      expect(lowerIndex.priceTrend, 'falling');
+      expect(lowerIndex.priceTrendDeltaPercent, -10.0);
+
+      // User reported slight difference within ±5%: 41,000 (+2.5%) -> stable
+      final slightIndex = baseIndex.copyWith(lastPrice: 41000);
+      expect(slightIndex.priceTrend, 'stable');
+      expect(slightIndex.priceTrendDeltaPercent, 2.5);
+    });
+
+    test('scales count units (cluster/dompolan) to mass benchmark using referenceGrams', () {
+      const andalimanIndex = RegionalPriceIndex(
+        id: 'id_bali_andaliman',
+        ingredientId: 'andaliman',
+        names: {'en': 'Andaliman Pepper', 'id': 'Andaliman'},
+        region: 'id_bali',
+        averagePrice: 189000,
+        minPrice: 136500,
+        maxPrice: 262500,
+        unit: 'kg',
+        referenceGrams: 100,
+        currency: 'IDR',
+        sampleCount: 5,
+        confidence: 'high',
+      );
+
+      // Recipe requests 2 clusters (dompolan) of andaliman
+      // 2 clusters * 100g = 200g = 0.2 kg
+      // Expected price: 0.2 * 189,000 = 37,800 IDR
+      final resolution = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'andaliman',
+        itemName: 'Andaliman',
+        quantity: 2,
+        unit: 'cluster',
+        index: andalimanIndex,
+      );
+
+      expect(resolution, isNotNull);
+      expect(resolution!.estimatedPrice, closeTo(37800, 0.01));
+      expect(resolution.minPrice, closeTo(27300, 0.01));
+      expect(resolution.maxPrice, closeTo(52500, 0.01));
+      expect(resolution.conversionKind, 'reference_grams_scaling');
+
+      // Indonesian unit 'dompolan'
+      final resolutionDompolan = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'andaliman',
+        itemName: 'Andaliman',
+        quantity: 2,
+        unit: 'dompolan',
+        index: andalimanIndex,
+      );
+      expect(resolutionDompolan, isNotNull);
+      expect(resolutionDompolan!.estimatedPrice, closeTo(37800, 0.01));
+    });
+
+    test('scales egg tray/rak packaging unit to individual piece pricing benchmark', () {
+      const eggIndex = RegionalPriceIndex(
+        id: 'id_dki_jakarta_egg',
+        ingredientId: 'egg',
+        names: {'en': 'Chicken Egg', 'id': 'Telur Ayam'},
+        region: 'id_dki_jakarta',
+        averagePrice: 2000, // Rp 2,000 per butir
+        minPrice: 1800,
+        maxPrice: 2200,
+        unit: 'butir',
+        referenceGrams: 60,
+        currency: 'IDR',
+      );
+
+      // 1 tray (rak) = 30 butir
+      // Expected price: 30 * 2,000 = 60,000 IDR
+      final resolution = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'egg',
+        itemName: 'Telur Ayam',
+        quantity: 1,
+        unit: 'tray',
+        index: eggIndex,
+      );
+
+      expect(resolution, isNotNull);
+      expect(resolution!.estimatedPrice, 60000);
+      expect(resolution.conversionKind, 'same_family');
+    });
   });
 }
+

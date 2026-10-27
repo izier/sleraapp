@@ -6,6 +6,8 @@ const {
   safeString,
   entitlementForUserData,
   verifyRequestUser,
+  createNotification,
+  NOTIFICATION_TYPE,
 } = require("./config");
 
 const invitehouseholdmember = onRequest(
@@ -27,12 +29,14 @@ const invitehouseholdmember = onRequest(
 
       const householdId = safeString(req.body && req.body.householdId, 128);
       const invitedUserId = safeString(req.body && req.body.userId, 128);
-      if (!householdId || !invitedUserId) {
+      if (!householdId || !invitedUserId || invitedUserId === decoded.uid) {
         return res.status(400).json({error: "invalid-request"});
       }
 
       const householdRef = db.collection("households").doc(householdId);
       const invitedUserRef = db.collection("users").doc(invitedUserId);
+      const inviteId = `${householdId}_${invitedUserId}`;
+      const inviteRef = db.collection("household_invitations").doc(inviteId);
 
       const result = await db.runTransaction(async (transaction) => {
         const householdSnapshot = await transaction.get(householdRef);
@@ -47,18 +51,21 @@ const invitehouseholdmember = onRequest(
           return {status: 403, body: {error: "forbidden"}};
         }
 
-        const ownerSnapshot = await transaction.get(
-            db.collection("users").doc(ownerId),
-        );
-        const entitlement = entitlementForUserData(ownerSnapshot.data() || {});
         const memberIds = Array.isArray(household.memberIds) ?
           household.memberIds.map((id) => safeString(id, 128)).filter(Boolean) :
           [];
-        const nextMemberIds = memberIds.includes(invitedUserId) ?
-          memberIds :
-          [...memberIds, invitedUserId];
 
-        if (nextMemberIds.length > entitlement.maxAccounts) {
+        if (memberIds.includes(invitedUserId)) {
+          return {status: 409, body: {error: "already-member"}};
+        }
+
+        const ownerSnapshot = await transaction.get(
+            db.collection("users").doc(ownerId),
+        );
+        const ownerData = ownerSnapshot.data() || {};
+        const entitlement = entitlementForUserData(ownerData);
+
+        if (memberIds.length >= entitlement.maxAccounts) {
           return {
             status: 409,
             body: {
@@ -68,23 +75,48 @@ const invitehouseholdmember = onRequest(
           };
         }
 
-        transaction.update(householdRef, {
-          memberIds: nextMemberIds,
+        const invitedUserData = invitedSnapshot.data() || {};
+        const householdName = safeString(household.name, 120) || "Kitchen";
+        const inviterName = safeString(ownerData.displayName || ownerData.username, 100) || "Kitchen Owner";
+
+        transaction.set(inviteRef, {
+          id: inviteId,
+          householdId,
+          householdName,
+          inviterId: ownerId,
+          inviterName,
+          invitedUserId,
+          invitedUsername: safeString(invitedUserData.username, 50) || "",
+          status: "pending",
+          createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
-        });
-        transaction.update(invitedUserRef, {
-          currentHouseholdId: householdId,
         });
 
         return {
           status: 200,
           body: {
             ok: true,
-            memberCount: nextMemberIds.length,
-            maxAccounts: entitlement.maxAccounts,
+            pending: true,
+            inviteId,
+            householdName,
+            invitedUsername: invitedUserData.username,
           },
         };
       });
+
+      if (result.status === 200 && result.body && result.body.ok) {
+        await createNotification({
+          userId: invitedUserId,
+          title: "Kitchen Invitation",
+          body: `${result.body.householdName}: You were invited to join!`,
+          type: NOTIFICATION_TYPE.SYSTEM,
+          metadata: {
+            action: "household_invite",
+            inviteId: result.body.inviteId,
+            householdId,
+          },
+        });
+      }
 
       return res.status(result.status).json(result.body);
     },
@@ -109,7 +141,7 @@ const removehouseholdmember = onRequest(
 
       const householdId = safeString(req.body && req.body.householdId, 128);
       const memberId = safeString(req.body && req.body.userId, 128);
-      if (!householdId || !memberId || memberId === decoded.uid) {
+      if (!householdId || !memberId) {
         return res.status(400).json({error: "invalid-request"});
       }
 
@@ -125,8 +157,14 @@ const removehouseholdmember = onRequest(
 
         const household = householdSnapshot.data() || {};
         const ownerId = safeString(household.ownerId, 128);
-        if (ownerId !== decoded.uid) {
+
+        const isOwner = ownerId === decoded.uid;
+        const isSelfLeaving = memberId === decoded.uid;
+        if (!isOwner && !isSelfLeaving) {
           return {status: 403, body: {error: "forbidden"}};
+        }
+        if (memberId === ownerId) {
+          return {status: 400, body: {error: "owner-cannot-leave"}};
         }
 
         const memberIds = Array.isArray(household.memberIds) ?
@@ -159,7 +197,481 @@ const removehouseholdmember = onRequest(
     },
 );
 
+const joinhousehold = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const householdId = safeString(req.body && req.body.householdId, 128);
+      if (!householdId || householdId.startsWith("private_")) {
+        return res.status(400).json({error: "invalid-household-id"});
+      }
+
+      const householdRef = db.collection("households").doc(householdId);
+      const userRef = db.collection("users").doc(decoded.uid);
+
+      const result = await db.runTransaction(async (transaction) => {
+        const householdSnapshot = await transaction.get(householdRef);
+        const userSnapshot = await transaction.get(userRef);
+        if (!householdSnapshot.exists || !userSnapshot.exists) {
+          return {status: 404, body: {error: "household-not-found"}};
+        }
+
+        const household = householdSnapshot.data() || {};
+        const ownerId = safeString(household.ownerId, 128);
+        const ownerSnapshot = await transaction.get(
+            db.collection("users").doc(ownerId),
+        );
+        const entitlement = entitlementForUserData(ownerSnapshot.data() || {});
+        const memberIds = Array.isArray(household.memberIds) ?
+          household.memberIds.map((id) => safeString(id, 128)).filter(Boolean) :
+          [];
+
+        if (memberIds.includes(decoded.uid)) {
+          transaction.update(userRef, {
+            currentHouseholdId: householdId,
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              alreadyMember: true,
+              householdName: safeString(household.name, 120) || "Kitchen",
+            },
+          };
+        }
+
+        if (memberIds.length >= entitlement.maxAccounts) {
+          return {
+            status: 409,
+            body: {
+              error: "member-limit",
+              maxAccounts: entitlement.maxAccounts,
+            },
+          };
+        }
+
+        const nextMemberIds = [...memberIds, decoded.uid];
+        transaction.update(householdRef, {
+          memberIds: nextMemberIds,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        transaction.update(userRef, {
+          currentHouseholdId: householdId,
+        });
+
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            householdName: safeString(household.name, 120) || "Kitchen",
+            memberCount: nextMemberIds.length,
+          },
+        };
+      });
+
+      return res.status(result.status).json(result.body);
+    },
+);
+
+const accepthouseholdinvite = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const inviteId = safeString(req.body && req.body.inviteId, 128);
+      if (!inviteId) {
+        return res.status(400).json({error: "invalid-request"});
+      }
+
+      const inviteRef = db.collection("household_invitations").doc(inviteId);
+      const userRef = db.collection("users").doc(decoded.uid);
+
+      const result = await db.runTransaction(async (transaction) => {
+        const inviteSnapshot = await transaction.get(inviteRef);
+        const userSnapshot = await transaction.get(userRef);
+        if (!inviteSnapshot.exists || !userSnapshot.exists) {
+          return {status: 404, body: {error: "invite-not-found"}};
+        }
+
+        const invite = inviteSnapshot.data() || {};
+        if (invite.invitedUserId !== decoded.uid) {
+          return {status: 403, body: {error: "forbidden"}};
+        }
+        if (invite.status !== "pending") {
+          return {
+            status: 400,
+            body: {error: "invite-not-pending", status: invite.status},
+          };
+        }
+
+        const householdRef = db.collection("households")
+            .doc(invite.householdId);
+        const householdSnapshot = await transaction.get(householdRef);
+        if (!householdSnapshot.exists) {
+          return {status: 404, body: {error: "household-not-found"}};
+        }
+
+        const household = householdSnapshot.data() || {};
+        const ownerId = safeString(household.ownerId, 128);
+        const ownerSnapshot = await transaction.get(
+            db.collection("users").doc(ownerId),
+        );
+        const entitlement = entitlementForUserData(ownerSnapshot.data() || {});
+        const memberIds = Array.isArray(household.memberIds) ?
+          household.memberIds.map((id) => safeString(id, 128)).filter(Boolean) :
+          [];
+
+        if (memberIds.length >= entitlement.maxAccounts &&
+            !memberIds.includes(decoded.uid)) {
+          return {
+            status: 409,
+            body: {
+              error: "member-limit",
+              maxAccounts: entitlement.maxAccounts,
+            },
+          };
+        }
+
+        const nextMemberIds = memberIds.includes(decoded.uid) ?
+          memberIds :
+          [...memberIds, decoded.uid];
+
+        transaction.update(inviteRef, {
+          status: "accepted",
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        transaction.update(householdRef, {
+          memberIds: nextMemberIds,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        transaction.update(userRef, {
+          currentHouseholdId: invite.householdId,
+        });
+
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            householdId: invite.householdId,
+            householdName: safeString(household.name, 120) || "Kitchen",
+            memberCount: nextMemberIds.length,
+          },
+        };
+      });
+
+      return res.status(result.status).json(result.body);
+    },
+);
+
+const declinehouseholdinvite = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const inviteId = safeString(req.body && req.body.inviteId, 128);
+      if (!inviteId) {
+        return res.status(400).json({error: "invalid-request"});
+      }
+
+      const inviteRef = db.collection("household_invitations").doc(inviteId);
+      const snapshot = await inviteRef.get();
+      if (!snapshot.exists) {
+        return res.status(404).json({error: "invite-not-found"});
+      }
+
+      const invite = snapshot.data() || {};
+      if (invite.invitedUserId !== decoded.uid) {
+        return res.status(403).json({error: "forbidden"});
+      }
+
+      await inviteRef.update({
+        status: "declined",
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      return res.status(200).json({ok: true});
+    },
+);
+
+const cancelhouseholdinvite = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const inviteId = safeString(req.body && req.body.inviteId, 128);
+      if (!inviteId) {
+        return res.status(400).json({error: "invalid-request"});
+      }
+
+      const inviteRef = db.collection("household_invitations").doc(inviteId);
+      const snapshot = await inviteRef.get();
+      if (!snapshot.exists) {
+        return res.status(404).json({error: "invite-not-found"});
+      }
+
+      const invite = snapshot.data() || {};
+      if (invite.inviterId !== decoded.uid) {
+        return res.status(403).json({error: "forbidden"});
+      }
+
+      await inviteRef.update({
+        status: "cancelled",
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      return res.status(200).json({ok: true});
+    },
+);
+
+const createhousehold = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const rawName = safeString(req.body && req.body.name, 100);
+      const name = rawName.trim() || "Secondary Kitchen";
+
+      const userRef = db.collection("users").doc(decoded.uid);
+      const userSnapshot = await userRef.get();
+      if (!userSnapshot.exists) {
+        return res.status(404).json({error: "user-not-found"});
+      }
+
+      const userData = userSnapshot.data() || {};
+      const entitlement = entitlementForUserData(userData);
+
+      const ownedSnapshot = await db
+          .collection("households")
+          .where("ownerId", "==", decoded.uid)
+          .get();
+
+      if (ownedSnapshot.size >= entitlement.maxKitchens) {
+        return res.status(409).json({
+          error: "kitchen-limit",
+          maxKitchens: entitlement.maxKitchens,
+        });
+      }
+
+      const newHouseholdId = `household_${decoded.uid}_${Date.now()}`;
+      const householdRef = db.collection("households").doc(newHouseholdId);
+
+      const batch = db.batch();
+      batch.set(householdRef, {
+        id: newHouseholdId,
+        name,
+        ownerId: decoded.uid,
+        memberIds: [decoded.uid],
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      batch.update(userRef, {
+        currentHouseholdId: newHouseholdId,
+      });
+
+      await batch.commit();
+
+      return res.status(200).json({
+        ok: true,
+        householdId: newHouseholdId,
+        name,
+      });
+    },
+);
+
+const switchhousehold = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const householdId = safeString(req.body && req.body.householdId, 128);
+      if (!householdId) {
+        return res.status(400).json({error: "invalid-request"});
+      }
+
+      const householdRef = db.collection("households").doc(householdId);
+      const householdSnapshot = await householdRef.get();
+      if (!householdSnapshot.exists) {
+        return res.status(404).json({error: "household-not-found"});
+      }
+
+      const household = householdSnapshot.data() || {};
+      const memberIds = Array.isArray(household.memberIds) ?
+        household.memberIds.map((id) => safeString(id, 128)).filter(Boolean) :
+        [];
+
+      const isOwner = household.ownerId === decoded.uid;
+      const isMember = memberIds.includes(decoded.uid);
+      if (!isOwner && !isMember) {
+        return res.status(403).json({error: "forbidden"});
+      }
+
+      const userRef = db.collection("users").doc(decoded.uid);
+      await userRef.update({
+        currentHouseholdId: householdId,
+      });
+
+      return res.status(200).json({
+        ok: true,
+        householdId,
+      });
+    },
+);
+
+const deletehousehold = onRequest(
+    {
+      cors: true,
+      region: HOUSEHOLD_REGION,
+      concurrency: 80,
+      maxInstances: 20,
+    },
+    async (req, res) => {
+      if (req.method !== "POST") {
+        return res.status(405).json({error: "method-not-allowed"});
+      }
+
+      const decoded = await verifyRequestUser(req);
+      if (!decoded) {
+        return res.status(401).json({error: "unauthenticated"});
+      }
+
+      const householdId = safeString(req.body && req.body.householdId, 128);
+      if (!householdId) {
+        return res.status(400).json({error: "invalid-request"});
+      }
+
+      const householdRef = db.collection("households").doc(householdId);
+      const householdSnapshot = await householdRef.get();
+      if (!householdSnapshot.exists) {
+        return res.status(404).json({error: "household-not-found"});
+      }
+
+      const household = householdSnapshot.data() || {};
+      if (household.ownerId !== decoded.uid) {
+        return res.status(403).json({error: "forbidden"});
+      }
+
+      const ownedSnapshot = await db
+          .collection("households")
+          .where("ownerId", "==", decoded.uid)
+          .get();
+
+      if (ownedSnapshot.size <= 1) {
+        return res.status(400).json({error: "cannot-delete-sole-kitchen"});
+      }
+
+      const remainingOwned = ownedSnapshot.docs
+          .map((d) => d.id)
+          .filter((id) => id !== householdId);
+      const fallbackHouseholdId = remainingOwned.length > 0 ?
+          remainingOwned[0] :
+          `household_${decoded.uid}`;
+
+      const userRef = db.collection("users").doc(decoded.uid);
+      const userDoc = await userRef.get();
+      const currentActive = (userDoc.data() || {}).currentHouseholdId;
+
+      const batch = db.batch();
+      batch.delete(householdRef);
+
+      if (currentActive === householdId) {
+        batch.update(userRef, {
+          currentHouseholdId: fallbackHouseholdId,
+        });
+      }
+
+      await batch.commit();
+
+      return res.status(200).json({
+        ok: true,
+        fallbackHouseholdId: currentActive === householdId ?
+            fallbackHouseholdId :
+            null,
+      });
+    },
+);
+
 module.exports = {
   invitehouseholdmember,
   removehouseholdmember,
+  joinhousehold,
+  accepthouseholdinvite,
+  declinehouseholdinvite,
+  cancelhouseholdinvite,
+  createhousehold,
+  switchhousehold,
+  deletehousehold,
 };
+

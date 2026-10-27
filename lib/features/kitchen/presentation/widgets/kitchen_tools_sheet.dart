@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -76,6 +78,20 @@ class KitchenToolsSheet extends StatelessWidget {
           onTap: () {
             Navigator.pop(context);
             ReceiptForwarderPairingSheet.show(context);
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _ToolTile(
+          icon: CupertinoIcons.person_2_fill,
+          iconColor: theme.colorScheme.secondary,
+          iconBg: isDark
+              ? theme.colorScheme.secondary.withValues(alpha: 0.18)
+              : theme.colorScheme.secondaryContainer,
+          title: t.householdSettings,
+          subtitle: t.settingsHouseholdBoundary,
+          onTap: () {
+            Navigator.pop(context);
+            context.push(RouteNames.householdSettings);
           },
         ),
       ],

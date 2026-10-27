@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_radius.dart';
 import '../../domain/entities/chat_message.dart';
 
 class VoiceNoteBubble extends StatefulWidget {
@@ -12,18 +15,21 @@ class VoiceNoteBubble extends StatefulWidget {
     this.audioUrl,
     this.durationSeconds,
     required this.isCurrentUser,
+    this.meta,
   });
 
   final ChatMessage? message;
   final String? audioUrl;
   final int? durationSeconds;
   final bool isCurrentUser;
+  final Widget? meta;
 
   @override
   State<VoiceNoteBubble> createState() => _VoiceNoteBubbleState();
 }
 
 class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
+  static final Map<String, Uint8List> _webAudioBytesCache = {};
   late final AudioPlayer _audioPlayer;
   StreamSubscription? _positionSub;
   StreamSubscription? _durationSub;
@@ -94,7 +100,44 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
         }
         setState(() => _isLoading = true);
         await _audioPlayer.setPlaybackRate(_speed);
-        await _audioPlayer.play(UrlSource(url));
+
+        Source source;
+        if (kIsWeb) {
+          Uint8List? bytes = _webAudioBytesCache[url];
+          if (bytes == null) {
+            try {
+              final res = await Dio().get<List<int>>(
+                url,
+                options: Options(responseType: ResponseType.bytes),
+              );
+              if (res.data != null) {
+                bytes = Uint8List.fromList(res.data!);
+                _webAudioBytesCache[url] = bytes;
+              }
+            } catch (dioError) {
+              debugPrint(
+                '[VoiceNoteBubble] Dio byte fetch failed, falling back to UrlSource: $dioError',
+              );
+            }
+          }
+
+          if (bytes != null) {
+            final isWebM =
+                bytes.length >= 4 &&
+                bytes[0] == 0x1A &&
+                bytes[1] == 0x45 &&
+                bytes[2] == 0xDF &&
+                bytes[3] == 0xA3;
+            final mimeType = isWebM ? 'audio/webm' : 'audio/mp4';
+            source = BytesSource(bytes, mimeType: mimeType);
+          } else {
+            source = UrlSource(url);
+          }
+        } else {
+          source = UrlSource(url);
+        }
+
+        await _audioPlayer.play(source);
         if (mounted) {
           setState(() => _isLoading = false);
         }
@@ -111,8 +154,8 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
     final nextSpeed = _speed == 1.0
         ? 1.5
         : _speed == 1.5
-            ? 2.0
-            : 1.0;
+        ? 2.0
+        : 1.0;
     setState(() => _speed = nextSpeed);
     try {
       await _audioPlayer.setPlaybackRate(nextSpeed);
@@ -139,25 +182,60 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final totalSec = _duration.inSeconds > 0 ? _duration.inSeconds : fallbackDuration;
+    final isDark = theme.brightness == Brightness.dark;
+    final totalSec = _duration.inSeconds > 0
+        ? _duration.inSeconds
+        : fallbackDuration;
     final currentRatio = totalSec > 0
-        ? (_position.inMilliseconds / (_duration.inMilliseconds > 0 ? _duration.inMilliseconds : totalSec * 1000)).clamp(0.0, 1.0)
+        ? (_position.inMilliseconds /
+                  (_duration.inMilliseconds > 0
+                      ? _duration.inMilliseconds
+                      : totalSec * 1000))
+              .clamp(0.0, 1.0)
         : 0.0;
 
+    final bubbleColor = widget.isCurrentUser
+        ? (isDark
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.8)
+              : theme.colorScheme.primaryContainer)
+        : (isDark
+              ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.8)
+              : theme.colorScheme.surfaceContainerHighest);
     final textColor = widget.isCurrentUser
-        ? theme.colorScheme.onPrimaryContainer
-        : theme.colorScheme.onSurface;
-
+        ? (isDark ? Colors.white : theme.colorScheme.onPrimaryContainer)
+        : (isDark ? AppColors.textOnDark : AppColors.textPrimary);
     final activeWaveColor = widget.isCurrentUser
-        ? theme.colorScheme.onPrimaryContainer
+        ? (isDark ? Colors.white : theme.colorScheme.primary)
         : theme.colorScheme.primary;
     final inactiveWaveColor = widget.isCurrentUser
-        ? theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.3)
-        : theme.colorScheme.onSurface.withValues(alpha: 0.25);
+        ? (isDark
+              ? Colors.white.withValues(alpha: 0.35)
+              : theme.colorScheme.primary.withValues(alpha: 0.28))
+        : (isDark
+              ? AppColors.textSecondaryDark.withValues(alpha: 0.35)
+              : AppColors.textSecondary.withValues(alpha: 0.35));
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      constraints: const BoxConstraints(minWidth: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 300),
+      decoration: BoxDecoration(
+        color: bubbleColor,
+        borderRadius: AppRadius.cardRadius,
+        border: Border.all(
+          color: widget.isCurrentUser
+              ? theme.colorScheme.primary.withValues(alpha: 0.2)
+              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isDark ? AppColors.overlayDark : AppColors.overlayLight)
+                .withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -168,9 +246,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: widget.isCurrentUser
-                    ? theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.12)
-                    : theme.colorScheme.primary.withValues(alpha: 0.15),
+                color: theme.colorScheme.primary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -216,7 +292,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                           radius: 10,
                         )
                       : Icon(
-                          _isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                          _isPlaying
+                              ? CupertinoIcons.pause_fill
+                              : CupertinoIcons.play_fill,
                           color: AppColors.textOnPrimary,
                           size: 18,
                         ),
@@ -228,8 +306,12 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final rawAmps = widget.message?.voiceAmplitudes ?? const <double>[];
-                    final barCount = (constraints.maxWidth / 5.5).floor().clamp(18, 50);
+                    final rawAmps =
+                        widget.message?.voiceAmplitudes ?? const <double>[];
+                    final barCount = (constraints.maxWidth / 5.5).floor().clamp(
+                      18,
+                      50,
+                    );
                     final List<double> amplitudes;
                     if (rawAmps.isNotEmpty) {
                       if (rawAmps.length == barCount) {
@@ -237,27 +319,58 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                       } else {
                         final step = rawAmps.length / barCount;
                         amplitudes = List.generate(barCount, (i) {
-                          final idx = (i * step).floor().clamp(0, rawAmps.length - 1);
+                          final idx = (i * step).floor().clamp(
+                            0,
+                            rawAmps.length - 1,
+                          );
                           return rawAmps[idx].clamp(0.12, 1.0);
                         });
                       }
                     } else {
                       final defaultHeights = [
-                        0.25, 0.45, 0.7, 0.55, 0.9, 0.5, 0.35, 0.65, 0.85, 1.0,
-                        0.55, 0.35, 0.7, 0.9, 0.65, 0.45, 0.8, 0.95, 0.7, 0.5,
-                        0.35, 0.55, 0.75, 0.4, 0.6, 0.3
+                        0.25,
+                        0.45,
+                        0.7,
+                        0.55,
+                        0.9,
+                        0.5,
+                        0.35,
+                        0.65,
+                        0.85,
+                        1.0,
+                        0.55,
+                        0.35,
+                        0.7,
+                        0.9,
+                        0.65,
+                        0.45,
+                        0.8,
+                        0.95,
+                        0.7,
+                        0.5,
+                        0.35,
+                        0.55,
+                        0.75,
+                        0.4,
+                        0.6,
+                        0.3,
                       ];
-                      amplitudes = List.generate(barCount, (i) => defaultHeights[i % defaultHeights.length]);
+                      amplitudes = List.generate(
+                        barCount,
+                        (i) => defaultHeights[i % defaultHeights.length],
+                      );
                     }
 
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onHorizontalDragUpdate: (details) {
-                        final ratio = details.localPosition.dx / constraints.maxWidth;
+                        final ratio =
+                            details.localPosition.dx / constraints.maxWidth;
                         _seekToRatio(ratio);
                       },
                       onTapDown: (details) {
-                        final ratio = details.localPosition.dx / constraints.maxWidth;
+                        final ratio =
+                            details.localPosition.dx / constraints.maxWidth;
                         _seekToRatio(ratio);
                       },
                       child: SizedBox(
@@ -269,7 +382,10 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: List.generate(barCount, (index) {
                                 final norm = amplitudes[index];
-                                final barHeight = (norm * 28.0).clamp(4.0, 28.0);
+                                final barHeight = (norm * 28.0).clamp(
+                                  4.0,
+                                  28.0,
+                                );
                                 final barProgress = (index + 0.5) / barCount;
                                 final isFilled = barProgress <= currentRatio;
 
@@ -277,7 +393,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                                   width: 2.5,
                                   height: barHeight,
                                   decoration: BoxDecoration(
-                                    color: isFilled ? activeWaveColor : inactiveWaveColor,
+                                    color: isFilled
+                                        ? activeWaveColor
+                                        : inactiveWaveColor,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                 );
@@ -286,7 +404,8 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                             // Scrubbing Thumb Line
                             if (currentRatio > 0.0)
                               Positioned(
-                                left: (constraints.maxWidth * currentRatio - 1).clamp(0.0, constraints.maxWidth - 2),
+                                left: (constraints.maxWidth * currentRatio - 1)
+                                    .clamp(0.0, constraints.maxWidth - 2),
                                 top: 2,
                                 bottom: 2,
                                 child: Container(
@@ -296,7 +415,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                                     borderRadius: BorderRadius.circular(1),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: activeWaveColor.withValues(alpha: 0.5),
+                                        color: activeWaveColor.withValues(
+                                          alpha: 0.5,
+                                        ),
                                         blurRadius: 3,
                                       ),
                                     ],
@@ -316,11 +437,22 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
               GestureDetector(
                 onTap: _toggleSpeed,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: widget.isCurrentUser
-                        ? theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.12)
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                        ? (isDark
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : theme.colorScheme.onPrimaryContainer.withValues(
+                                  alpha: 0.12,
+                                ))
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.06,
+                                )),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -335,15 +467,23 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
 
-          // Duration display
-          Text(
-            '${_formatDuration(_position)} / ${_formatDuration(_duration > Duration.zero ? _duration : Duration(seconds: fallbackDuration))}',
-            style: TextStyle(
-              fontSize: 11,
-              color: textColor.withValues(alpha: 0.7),
-            ),
+          // Duration display & Integrated Metadata
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                '${_formatDuration(_position)} / ${_formatDuration(_duration > Duration.zero ? _duration : Duration(seconds: fallbackDuration))}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: textColor.withValues(alpha: isDark ? 0.85 : 0.75),
+                ),
+              ),
+              if (widget.meta != null) widget.meta!,
+            ],
           ),
         ],
       ),

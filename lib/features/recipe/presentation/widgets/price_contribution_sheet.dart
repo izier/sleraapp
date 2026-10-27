@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/audio/sound_service.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
+import '../../../shopping/presentation/providers/market_trends_provider.dart';
 import '../../../../shared/utils/unit_converter.dart';
 
 class PriceContributionSheet extends ConsumerStatefulWidget {
@@ -48,10 +52,33 @@ class _PriceContributionSheetState
   String _storeType = 'unknown';
 
   @override
+  void initState() {
+    super.initState();
+    _priceController.addListener(_onPriceChanged);
+  }
+
+  void _onPriceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _priceController.removeListener(_onPriceChanged);
     _priceController.dispose();
     _storeController.dispose();
     super.dispose();
+  }
+
+  String _formatCurrency(double amount, String currency) {
+    if (amount <= 0) return 'Rp 0';
+    final symbol = currency == 'IDR'
+        ? 'Rp '
+        : (currency == 'USD' ? '\$ ' : '$currency ');
+    return NumberFormat.currency(
+      symbol: symbol,
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
+      locale: currency == 'IDR' ? 'id_ID' : 'en_US',
+    ).format(amount);
   }
 
   @override
@@ -60,6 +87,21 @@ class _PriceContributionSheetState
     final t = AppLocalizations.of(context)!;
     final personalization = ref.watch(personalizationProvider).asData?.value;
     final currency = personalization?.currency ?? 'IDR';
+
+    final enteredPrice = double.tryParse(_priceController.text.replaceAll(',', '.'));
+    final ingredientId = PantryIngredientIds.localFromDisplayName(widget.ingredientName);
+    final allIndices = ref.watch(allRegionalPriceIndicesProvider).asData?.value ?? const [];
+    final existingIndex = allIndices.where((i) {
+      final id = i.ingredientId.toLowerCase();
+      final target = ingredientId.toLowerCase();
+      final name = i.ingredient.toLowerCase();
+      final targetName = widget.ingredientName.toLowerCase();
+      return id == target || id.contains(target) || name == targetName || name.contains(targetName);
+    }).firstOrNull;
+
+    final baselinePrice = existingIndex?.averagePrice;
+    final hasBaseline = baselinePrice != null && baselinePrice > 0;
+    final hasEnteredPrice = enteredPrice != null && enteredPrice > 0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -109,6 +151,75 @@ class _PriceContributionSheetState
             ),
           ],
         ),
+
+        // Live Real-Time Price Change Calculation Banner
+        if (hasBaseline && hasEnteredPrice) ...[
+          const SizedBox(height: AppSpacing.md),
+          Builder(
+            builder: (context) {
+              final delta = enteredPrice - baselinePrice;
+              final deltaPercent = double.parse(((delta / baselinePrice) * 100).toStringAsFixed(1));
+              final isRising = deltaPercent > 1.0;
+              final isFalling = deltaPercent < -1.0;
+              final trendColor = isRising
+                  ? AppColors.error
+                  : (isFalling ? AppColors.success : theme.colorScheme.onSurfaceVariant);
+              final trendIcon = isRising
+                  ? CupertinoIcons.arrow_up_right
+                  : (isFalling ? CupertinoIcons.arrow_down_right : CupertinoIcons.minus);
+              final deltaSign = isRising ? '+' : '';
+
+              return Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: trendColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: trendColor.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(trendIcon, size: 16, color: trendColor),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Perubahan: $deltaSign$deltaPercent%',
+                              style: AppTypography.caption1Emphasized.copyWith(color: trendColor),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: trendColor.withValues(alpha: 0.15),
+                            borderRadius: AppRadius.pillRadius,
+                          ),
+                          child: Text(
+                            isRising ? 'Harga Naik' : (isFalling ? 'Hemat (Turun)' : 'Stabil'),
+                            style: AppTypography.caption2Emphasized.copyWith(
+                              color: trendColor,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Rata-rata: ${_formatCurrency(baselinePrice, currency)}  →  Baru: ${_formatCurrency(enteredPrice, currency)} / ${widget.defaultUnit}',
+                      style: AppTypography.caption2.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           controller: _storeController,
@@ -187,6 +298,24 @@ class _PriceContributionSheetState
           : price;
       final unitFam = UnitConverter.unitFamily(rawUnit) ?? 'count';
 
+      // 1. Immediately record in local state for instantaneous real-time UI calculation
+      final observation = UserPriceObservation(
+        ingredientId: ingredientId,
+        price: price,
+        unit: rawUnit,
+        timestamp: DateTime.now(),
+        storeName: _storeController.text.trim().isNotEmpty ? _storeController.text.trim() : null,
+        storeType: _storeType,
+      );
+      ref.read(localPriceObservationsProvider.notifier).recordObservation(observation);
+
+      // 2. Play sound & haptic confirmation
+      ref.read(soundServiceProvider).play(
+        SleraSound.actionPop,
+        haptic: SleraHaptic.light,
+      );
+
+      // 3. Write securely to Firestore with user UID and bounded payload
       await FirebaseFirestore.instance
           .collection('ingredient_price_contributions')
           .add({
@@ -230,3 +359,4 @@ class _PriceContributionSheetState
     }
   }
 }
+

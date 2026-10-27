@@ -16,7 +16,9 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
+import '../providers/call_overlay_provider.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../utils/call_permission_helper.dart';
 
 class CallScreenPage extends ConsumerStatefulWidget {
   const CallScreenPage({
@@ -58,11 +60,52 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   List<CameraDescription> _availableCameras = [];
   bool _isCameraInitializing = false;
 
+  late final SoundService _soundService;
+  late final CallOverlayNotifier _callOverlayNotifier;
+  bool _isExiting = false;
+  bool _isCallEndedOrDeclined = false;
+
+  void _safePop() {
+    if (_isExiting) return;
+    _isExiting = true;
+    if (mounted) {
+      try {
+        if (context.canPop()) {
+          context.pop();
+        }
+      } catch (_) {}
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    _isVideoEnabled = widget.isVideo;
-    _status = widget.isCaller ? CallStatus.calling : CallStatus.ringing;
+
+    _soundService = ref.read(soundServiceProvider);
+    _callOverlayNotifier = ref.read(callOverlayProvider.notifier);
+
+    final overlayState = _callOverlayNotifier.currentCallState;
+    if (overlayState.callId == widget.callId && overlayState.hasActiveCall) {
+      _isMuted = overlayState.isMuted;
+      _isSpeakerOn = overlayState.isSpeakerOn;
+      _isVideoEnabled = overlayState.isVideoEnabled;
+      _isFrontCamera = overlayState.isFrontCamera;
+      _status = overlayState.status;
+      _callSeconds = overlayState.callSeconds;
+    } else {
+      _isVideoEnabled = widget.isVideo;
+      _status = widget.isCaller ? CallStatus.calling : CallStatus.ringing;
+      _isSpeakerOn = true;
+      _callOverlayNotifier.initCall(
+        callId: widget.callId,
+        roomId: widget.roomId,
+        isCaller: widget.isCaller,
+        receiverName: widget.receiverName,
+        receiverAvatarUrl: widget.receiverAvatarUrl,
+        isVideo: widget.isVideo,
+        isGroupCall: widget.isGroupCall,
+      );
+    }
 
     _rippleController = AnimationController(
       vsync: this,
@@ -73,13 +116,15 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       _initCamera();
     }
 
+    // Set hardware audio routing
+    _soundService.setSpeakerphoneOn(_isSpeakerOn);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final soundService = ref.read(soundServiceProvider);
       if (_status == CallStatus.calling) {
-        soundService.startLoop(SleraSound.callOutgoing);
+        _soundService.startLoop(SleraSound.callOutgoing);
       } else if (_status == CallStatus.ringing) {
-        soundService.startLoop(SleraSound.callIncoming);
+        _soundService.startLoop(SleraSound.callIncoming);
       }
     });
   }
@@ -89,6 +134,15 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     setState(() => _isCameraInitializing = true);
 
     try {
+      final hasPermission = await CallPermissionHelper.requestCallPermissions(
+        context: context,
+        isVideo: true,
+      );
+      if (!hasPermission) {
+        if (mounted) setState(() => _isCameraInitializing = false);
+        return;
+      }
+
       if (_availableCameras.isEmpty) {
         _availableCameras = await availableCameras();
       }
@@ -105,10 +159,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
         await _cameraController?.dispose();
 
+        // enableAudio is set to false to prevent the camera plugin from muting device audio output
         final controller = CameraController(
           selectedCamera,
           ResolutionPreset.medium,
-          enableAudio: true,
+          enableAudio: false,
         );
 
         await controller.initialize();
@@ -129,7 +184,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
 
   Future<void> _toggleCamera() async {
     final nextState = !_isVideoEnabled;
+    if (nextState) {
+      final hasPermission = await CallPermissionHelper.requestCallPermissions(
+        context: context,
+        isVideo: true,
+      );
+      if (!hasPermission || !mounted) return;
+    }
+
     setState(() => _isVideoEnabled = nextState);
+    _callOverlayNotifier.setVideoEnabled(nextState);
     if (nextState) {
       await _initCamera();
     } else {
@@ -142,12 +206,28 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   Future<void> _flipCamera() async {
     if (_availableCameras.isEmpty) return;
     setState(() => _isFrontCamera = !_isFrontCamera);
+    _callOverlayNotifier.flipCamera();
     await _initCamera();
+  }
+
+  void _minimize() {
+    _callOverlayNotifier.minimize();
+    _safePop();
   }
 
   @override
   void dispose() {
-    ref.read(soundServiceProvider).stopLoop();
+    final overlayState = _callOverlayNotifier.currentCallState;
+    if (overlayState.hasActiveCall &&
+        !_isCallEndedOrDeclined &&
+        !overlayState.isMinimized) {
+      // Popped/dismissed while call is still active -> ensure PiP is shown
+      _callOverlayNotifier.minimize();
+    }
+    final finalState = _callOverlayNotifier.currentCallState;
+    if (!finalState.hasActiveCall || !finalState.isMinimized) {
+      _soundService.stopLoop();
+    }
     _durationTimer?.cancel();
     _rippleController.dispose();
     _cameraController?.dispose();
@@ -158,9 +238,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     if (_status == CallStatus.connected) return;
     setState(() => _status = CallStatus.connected);
 
-    final soundService = ref.read(soundServiceProvider);
-    soundService.stopLoop();
-    soundService.play(SleraSound.callConnected);
+    _callOverlayNotifier.setCallStatus(CallStatus.connected);
+
+    _soundService.stopLoop();
+    _soundService.play(SleraSound.callConnected);
+    _soundService.setSpeakerphoneOn(_isSpeakerOn);
 
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -171,52 +253,30 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   }
 
   Future<void> _answerCall() async {
+    final hasPermission = await CallPermissionHelper.requestCallPermissions(
+      context: context,
+      isVideo: widget.isVideo,
+    );
+    if (!hasPermission || !mounted) return;
+
     _onCallConnected();
-    if (widget.isGroupCall) {
-      await ref.read(chatControllerProvider).joinGroupCall(
-            callId: widget.callId,
-            roomId: widget.roomId,
-          );
-    } else {
-      await ref.read(chatControllerProvider).answerCall(widget.callId);
-    }
+    await _callOverlayNotifier.answerCall();
   }
 
   Future<void> _endCall() async {
+    _isCallEndedOrDeclined = true;
     _durationTimer?.cancel();
-    final soundService = ref.read(soundServiceProvider);
-    soundService.stopLoop();
-    soundService.play(SleraSound.callEnded);
-
-    if (widget.isGroupCall) {
-      await ref.read(chatControllerProvider).leaveGroupCall(
-            callId: widget.callId,
-            roomId: widget.roomId,
-            durationSeconds: _callSeconds,
-          );
-    } else {
-      await ref.read(chatControllerProvider).endCall(
-            widget.callId,
-            durationSeconds: _callSeconds,
-          );
-    }
-    if (mounted) {
-      context.pop();
-    }
+    _soundService.stopLoop();
+    _safePop();
+    await _callOverlayNotifier.endCall();
   }
 
   Future<void> _declineCall() async {
+    _isCallEndedOrDeclined = true;
     _durationTimer?.cancel();
-    final soundService = ref.read(soundServiceProvider);
-    soundService.stopLoop();
-    soundService.play(SleraSound.callEnded);
-
-    if (widget.isGroupCall) {
-      if (mounted) context.pop();
-    } else {
-      await ref.read(chatControllerProvider).declineCall(widget.callId);
-      if (mounted) context.pop();
-    }
+    _soundService.stopLoop();
+    _safePop();
+    await _callOverlayNotifier.declineCall();
   }
 
   String _formatDuration(int sec) {
@@ -241,143 +301,182 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       (_, next) {
         final current = next.value;
         if (current != null) {
-          if (current.status == CallStatus.connected && _status != CallStatus.connected) {
+          if (current.status == CallStatus.connected &&
+              _status != CallStatus.connected) {
             _onCallConnected();
-          } else if (current.status == CallStatus.ended || current.status == CallStatus.declined) {
-            final soundService = ref.read(soundServiceProvider);
-            soundService.stopLoop();
-            soundService.play(SleraSound.callEnded);
-            if (mounted) context.pop();
+          } else if (current.status == CallStatus.ended ||
+              current.status == CallStatus.declined) {
+            _isCallEndedOrDeclined = true;
+            _durationTimer?.cancel();
+            _soundService.stopLoop();
+            _soundService.play(SleraSound.callEnded);
+            _callOverlayNotifier.clearCall();
+            _safePop();
           }
         }
       },
     );
 
-    final activeParticipantIds = session?.activeParticipantIds ??
+    final activeParticipantIds =
+        session?.activeParticipantIds ??
         (widget.isCaller ? [currentUserId] : <String>[]);
 
-    return Scaffold(
-      backgroundColor: AppColors.bgDark,
-      body: Stack(
-        children: [
-          // Background (for 1-on-1 video or gradient)
-          if (!widget.isGroupCall &&
-              _isVideoEnabled &&
-              _cameraController != null &&
-              _cameraController!.value.isInitialized)
-            Positioned.fill(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: _cameraController!.value.previewSize?.height ?? 1,
-                  height: _cameraController!.value.previewSize?.width ?? 1,
-                  child: CameraPreview(_cameraController!),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _minimize();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bgDark,
+        body: Stack(
+          children: [
+            // Background (for 1-on-1 video or gradient)
+            if (!widget.isGroupCall &&
+                _isVideoEnabled &&
+                _cameraController != null &&
+                _cameraController!.value.isInitialized)
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: _cameraController!.value.previewSize?.height ?? 1,
+                    height: _cameraController!.value.previewSize?.width ?? 1,
+                    child: CameraPreview(_cameraController!),
+                  ),
+                ),
+              )
+            else
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.center,
+                    radius: 1.2,
+                    colors: [AppColors.surfaceDark, AppColors.bgDark],
+                  ),
                 ),
               ),
-            )
-          else
-            Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.center,
-                  radius: 1.2,
-                  colors: [AppColors.surfaceDark, AppColors.bgDark],
-                ),
-              ),
-            ),
 
-          // Main Call Overlay
-          SafeArea(
-            child: Column(
-              children: [
-                // Top App Bar / Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.back, color: AppColors.textSecondaryDark),
-                        onPressed: () => context.pop(),
-                      ),
-                      const Spacer(),
-                      if (_status == CallStatus.connected)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.overlayMid,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(color: AppColors.dividerDark),
+            // Main Call Overlay
+            SafeArea(
+              child: Column(
+                children: [
+                  // Top App Bar / Header
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            CupertinoIcons.chevron_down,
+                            color: AppColors.textSecondaryDark,
+                            size: 26,
                           ),
-                          child: Text(
-                            _formatDuration(_callSeconds),
-                            style: const TextStyle(
-                              color: AppColors.success,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              fontFamily: 'Courier',
+                          tooltip: t.callMinimize,
+                          onPressed: _minimize,
+                        ),
+                        const Spacer(),
+                        if (_status == CallStatus.connected)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.overlayMid,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(color: AppColors.dividerDark),
+                            ),
+                            child: Text(
+                              _formatDuration(_callSeconds),
+                              style: const TextStyle(
+                                color: AppColors.success,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                fontFamily: 'Courier',
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                  ),
+
+                  // Call Mode & Title
+                  Text(
+                    widget.isGroupCall
+                        ? (_isVideoEnabled
+                              ? t.callGroupVideo
+                              : t.callGroupAudio)
+                        : (_isVideoEnabled ? t.chatVideoCall : t.chatAudioCall),
+                    style: const TextStyle(
+                      color: AppColors.textSecondaryDark,
+                      fontSize: 13,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Party or Group Name
+                  Text(
+                    widget.receiverName,
+                    style: const TextStyle(
+                      color: AppColors.textOnDark,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+
+                  // Subtitle: Status / Active Count
+                  if (_status != CallStatus.connected)
+                    Text(
+                      widget.isCaller
+                          ? t.chatCalling
+                          : (_isVideoEnabled
+                                ? t.callIncomingVideo
+                                : t.callIncomingAudio),
+                      style: TextStyle(
+                        color: AppColors.textSecondaryDark.withValues(
+                          alpha: 0.7,
                         ),
-                    ],
-                  ),
-                ),
+                        fontSize: 14,
+                      ),
+                    )
+                  else if (widget.isGroupCall)
+                    Text(
+                      t.callParticipantsConnected(activeParticipantIds.length),
+                      style: TextStyle(
+                        color: AppColors.textSecondaryDark.withValues(
+                          alpha: 0.7,
+                        ),
+                        fontSize: 13,
+                      ),
+                    ),
 
-                // Call Mode & Title
-                Text(
-                  widget.isGroupCall
-                      ? (_isVideoEnabled ? 'GROUP VIDEO CALL' : 'GROUP AUDIO CALL')
-                      : (_isVideoEnabled ? t.chatVideoCall : t.chatAudioCall),
-                  style: const TextStyle(
-                    color: AppColors.textSecondaryDark,
-                    fontSize: 13,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 6),
-
-                // Party or Group Name
-                Text(
-                  widget.receiverName,
-                  style: const TextStyle(
-                    color: AppColors.textOnDark,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-
-                // Subtitle: Status / Active Count
-                if (_status != CallStatus.connected)
-                  Text(
-                    widget.isCaller ? t.chatCalling : t.chatCalling,
-                    style: TextStyle(color: AppColors.textSecondaryDark.withValues(alpha: 0.7), fontSize: 14),
-                  )
-                else if (widget.isGroupCall)
-                  Text(
-                    '${activeParticipantIds.length} participant${activeParticipantIds.length == 1 ? '' : 's'} connected',
-                    style: TextStyle(color: AppColors.textSecondaryDark.withValues(alpha: 0.7), fontSize: 13),
+                  // Body Content: 1-on-1 vs Multi-Participant Group View
+                  Expanded(
+                    child: widget.isGroupCall && _status == CallStatus.connected
+                        ? _buildGroupCallContent(
+                            activeIds: activeParticipantIds,
+                            currentUserId: currentUserId,
+                          )
+                        : _buildDirectCallCenterView(theme),
                   ),
 
-                // Body Content: 1-on-1 vs Multi-Participant Group View
-                Expanded(
-                  child: widget.isGroupCall && _status == CallStatus.connected
-                      ? _buildGroupCallContent(
-                          activeIds: activeParticipantIds,
-                          currentUserId: currentUserId,
-                        )
-                      : _buildDirectCallCenterView(theme),
-                ),
-
-                // Bottom Action Controls
-                if (_status == CallStatus.ringing && !widget.isCaller)
-                  _buildIncomingAnswerBar(t)
-                else
-                  _buildConnectedControlsBar(theme, t),
-              ],
+                  // Bottom Action Controls
+                  if (_status == CallStatus.ringing && !widget.isCaller)
+                    _buildIncomingAnswerBar(t)
+                  else
+                    _buildConnectedControlsBar(theme, t),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -423,10 +522,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
               ],
             ),
-            child: UserAvatar(
-              radius: 64,
-              url: widget.receiverAvatarUrl,
-            ),
+            child: UserAvatar(radius: 64, url: widget.receiverAvatarUrl),
           ),
         ],
       ),
@@ -440,7 +536,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   }) {
     if (_isVideoEnabled) {
       // Multi-participant Video Grid
-      final allParticipants = activeIds.isNotEmpty ? activeIds : [currentUserId];
+      final allParticipants = activeIds.isNotEmpty
+          ? activeIds
+          : [currentUserId];
       final crossAxisCount = allParticipants.length > 2 ? 2 : 1;
 
       return Padding(
@@ -457,10 +555,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             final userId = allParticipants[index];
             final isLocal = userId == currentUserId;
 
-            return _buildParticipantVideoTile(
-              userId: userId,
-              isLocal: isLocal,
-            );
+            return _buildParticipantVideoTile(userId: userId, isLocal: isLocal);
           },
         ),
       );
@@ -475,7 +570,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             runSpacing: AppSpacing.lg,
             children: activeIds.map((userId) {
               final isLocal = userId == currentUserId;
-              return _buildAudioParticipantBubble(userId: userId, isLocal: isLocal);
+              return _buildAudioParticipantBubble(
+                userId: userId,
+                isLocal: isLocal,
+              );
             }).toList(),
           ),
         ),
@@ -514,9 +612,14 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           else
             Center(
               child: profileAsync.when(
-                data: (profile) => UserAvatar(url: profile?.avatarUrl, radius: 36),
+                data: (profile) =>
+                    UserAvatar(url: profile?.avatarUrl, radius: 36),
                 loading: () => const AppleLoadingIndicator(size: 24),
-                error: (_, _) => const Icon(CupertinoIcons.person_fill, size: 40, color: AppColors.textTertiaryDark),
+                error: (_, _) => const Icon(
+                  CupertinoIcons.person_fill,
+                  size: 40,
+                  color: AppColors.textTertiaryDark,
+                ),
               ),
             ),
 
@@ -534,8 +637,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isLocal && _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
-                    color: isLocal && _isMuted ? AppColors.error : AppColors.success,
+                    isLocal && _isMuted
+                        ? CupertinoIcons.mic_off
+                        : CupertinoIcons.mic_fill,
+                    color: isLocal && _isMuted
+                        ? AppColors.error
+                        : AppColors.success,
                     size: 12,
                   ),
                   const SizedBox(width: 4),
@@ -544,12 +651,27 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                       isLocal
                           ? 'You'
                           : (profile?.displayName.isNotEmpty == true
-                              ? profile!.displayName
-                              : (profile?.username ?? 'Member')),
-                      style: const TextStyle(color: AppColors.textOnDark, fontSize: 12),
+                                ? profile!.displayName
+                                : (profile?.username ?? 'Member')),
+                      style: const TextStyle(
+                        color: AppColors.textOnDark,
+                        fontSize: 12,
+                      ),
                     ),
-                    loading: () => const Text('...', style: TextStyle(color: AppColors.textOnDark, fontSize: 12)),
-                    error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: AppColors.textOnDark, fontSize: 12)),
+                    loading: () => const Text(
+                      '...',
+                      style: TextStyle(
+                        color: AppColors.textOnDark,
+                        fontSize: 12,
+                      ),
+                    ),
+                    error: (_, _) => Text(
+                      isLocal ? 'You' : 'Member',
+                      style: const TextStyle(
+                        color: AppColors.textOnDark,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -597,9 +719,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 color: AppColors.surfaceDark,
               ),
               child: profileAsync.when(
-                data: (profile) => UserAvatar(url: profile?.avatarUrl, radius: 34),
-                loading: () => const CircleAvatar(radius: 34, backgroundColor: AppColors.dividerDark),
-                error: (_, _) => const CircleAvatar(radius: 34, backgroundColor: AppColors.dividerDark),
+                data: (profile) =>
+                    UserAvatar(url: profile?.avatarUrl, radius: 34),
+                loading: () => const CircleAvatar(
+                  radius: 34,
+                  backgroundColor: AppColors.dividerDark,
+                ),
+                error: (_, _) => const CircleAvatar(
+                  radius: 34,
+                  backgroundColor: AppColors.dividerDark,
+                ),
               ),
             ),
             if (isLocal && _isMuted)
@@ -612,7 +741,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                     color: AppColors.error,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(CupertinoIcons.mic_off, size: 12, color: AppColors.textOnDark),
+                  child: const Icon(
+                    CupertinoIcons.mic_off,
+                    size: 12,
+                    color: AppColors.textOnDark,
+                  ),
                 ),
               ),
           ],
@@ -623,15 +756,18 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             isLocal
                 ? 'You'
                 : (profile?.displayName.isNotEmpty == true
-                    ? profile!.displayName
-                    : (profile?.username ?? 'Member')),
+                      ? profile!.displayName
+                      : (profile?.username ?? 'Member')),
             style: AppTypography.subheadline.copyWith(
               color: AppColors.textOnDark,
               fontWeight: FontWeight.bold,
             ),
           ),
           loading: () => const SizedBox(width: 40, height: 12),
-          error: (_, _) => Text(isLocal ? 'You' : 'Member', style: const TextStyle(color: AppColors.textOnDark)),
+          error: (_, _) => Text(
+            isLocal ? 'You' : 'Member',
+            style: const TextStyle(color: AppColors.textOnDark),
+          ),
         ),
       ],
     );
@@ -665,8 +801,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  t.chatEndCall,
-                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 13),
+                  t.callDecline,
+                  style: const TextStyle(
+                    color: AppColors.textOnDark,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -693,8 +832,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  t.chatCallConnected,
-                  style: const TextStyle(color: AppColors.textOnDark, fontSize: 13),
+                  t.callAnswer,
+                  style: const TextStyle(
+                    color: AppColors.textOnDark,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -707,8 +849,8 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   /// Connected or Caller Controls Bar
   Widget _buildConnectedControlsBar(ThemeData theme, AppLocalizations t) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
       decoration: BoxDecoration(
         color: AppColors.overlayMid,
         borderRadius: BorderRadius.circular(32),
@@ -721,39 +863,51 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           _buildCallButton(
             icon: _isMuted ? CupertinoIcons.mic_off : CupertinoIcons.mic_fill,
             isActive: _isMuted,
-            label: _isMuted ? t.chatUnmuteNotifications : t.chatMute,
-            onTap: () => setState(() => _isMuted = !_isMuted),
+            label: _isMuted ? t.callUnmute : t.callMute,
+            onTap: () {
+              setState(() => _isMuted = !_isMuted);
+              _callOverlayNotifier.toggleMute();
+            },
           ),
 
           // Video Toggle Button
           _buildCallButton(
-            icon: _isVideoEnabled ? CupertinoIcons.videocam_fill : CupertinoIcons.videocam,
+            icon: _isVideoEnabled
+                ? CupertinoIcons.videocam_fill
+                : CupertinoIcons.videocam,
             isActive: _isVideoEnabled,
             label: t.chatVideo,
             onTap: _toggleCamera,
           ),
 
+          // Flip Camera Button (when video is enabled)
           if (_isVideoEnabled)
             _buildCallButton(
               icon: CupertinoIcons.switch_camera,
               isActive: false,
-              label: t.chatCamera,
+              label: t.callFlipCamera,
               onTap: _flipCamera,
-            )
-          else
-            _buildCallButton(
-              icon: _isSpeakerOn ? CupertinoIcons.volume_up : CupertinoIcons.volume_down,
-              isActive: _isSpeakerOn,
-              label: t.chatSpeaker,
-              onTap: () => setState(() => _isSpeakerOn = !_isSpeakerOn),
             ),
+
+          // Speaker Button (ALWAYS available, including video call!)
+          _buildCallButton(
+            icon: _isSpeakerOn
+                ? CupertinoIcons.volume_up
+                : CupertinoIcons.volume_down,
+            isActive: _isSpeakerOn,
+            label: _isSpeakerOn ? t.callSpeaker : t.callEarpiece,
+            onTap: () {
+              setState(() => _isSpeakerOn = !_isSpeakerOn);
+              _callOverlayNotifier.toggleSpeaker();
+            },
+          ),
 
           // End / Leave Call Button
           GestureDetector(
             onTap: _endCall,
             child: Container(
-              width: 56,
-              height: 56,
+              width: 52,
+              height: 52,
               decoration: const BoxDecoration(
                 color: AppColors.error,
                 shape: BoxShape.circle,
@@ -785,7 +939,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: isActive ? AppColors.surfaceLight : AppColors.surfaceLight.withValues(alpha: 0.15),
+              color: isActive
+                  ? AppColors.surfaceLight
+                  : AppColors.surfaceLight.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -797,7 +953,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
           const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.textSecondaryDark,
+              fontSize: 11,
+            ),
           ),
         ],
       ),

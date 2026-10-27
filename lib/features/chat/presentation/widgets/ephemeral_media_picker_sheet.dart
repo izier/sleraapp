@@ -48,7 +48,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Choose how long the recipient can view or listen to this media.',
+          t.ephemeralPickerDesc,
           style: AppTypography.caption1.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

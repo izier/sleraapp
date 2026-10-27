@@ -173,4 +173,41 @@ void main() {
       expect(pastExpired, 0.2);
     });
   });
+
+  group('IngredientAnalyzer toDepartment and Refined Canonical Classification', () {
+    test('maps canonical categories to standard supermarket departments', () {
+      expect(IngredientAnalyzer.toDepartment('proteins'), 'Protein');
+      expect(IngredientAnalyzer.toDepartment('tofu_tempeh'), 'Protein');
+      expect(IngredientAnalyzer.toDepartment('dairy_eggs', ingredientId: 'chicken_egg'), 'Protein');
+      expect(IngredientAnalyzer.toDepartment('dairy_eggs', ingredientId: 'fresh_milk'), 'Dairy');
+      expect(IngredientAnalyzer.toDepartment('vegetables'), 'Produce');
+      expect(IngredientAnalyzer.toDepartment('fruits'), 'Produce');
+      expect(IngredientAnalyzer.toDepartment('chilies'), 'Produce');
+      expect(IngredientAnalyzer.toDepartment('aromatics', subCategory: 'alliums'), 'Produce');
+      expect(IngredientAnalyzer.toDepartment('aromatics', subCategory: 'dry_spices'), 'Pantry');
+      expect(IngredientAnalyzer.toDepartment('staples'), 'Pantry');
+      expect(IngredientAnalyzer.toDepartment('seasonings'), 'Pantry');
+      expect(IngredientAnalyzer.toDepartment('packaged', ingredientId: 'tea'), 'Beverages');
+      expect(IngredientAnalyzer.toDepartment('packaged', ingredientId: 'instant_noodles'), 'Pantry');
+    });
+
+    test('analyzes ayam kampung (whole_chicken) and broiler chicken accurately', () {
+      final nativeChicken = IngredientAnalyzer.analyze('ayam kampung');
+      expect(nativeChicken.category, 'Protein');
+      expect(nativeChicken.storageType, 'Fridge');
+      expect(nativeChicken.shelfLifeDays, 3);
+
+      final broiler = IngredientAnalyzer.analyze('ayam broiler');
+      expect(broiler.category, 'Protein');
+      expect(broiler.storageType, 'Fridge');
+    });
+
+    test('analyzes fish and seafood correctly as Protein', () {
+      final snakehead = IngredientAnalyzer.analyze('ikan gabus');
+      expect(snakehead.category, 'Protein');
+
+      final squid = IngredientAnalyzer.analyze('cumi');
+      expect(squid.category, 'Protein');
+    });
+  });
 }

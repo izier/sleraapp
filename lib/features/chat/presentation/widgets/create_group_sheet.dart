@@ -79,8 +79,9 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
         }
       } catch (e) {
         if (mounted) {
+          final t = AppLocalizations.of(context)!;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to pick image: $e')),
+            SnackBar(content: Text(t.failedToPickImage(e.toString()))),
           );
         }
       }
@@ -125,10 +126,11 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
       }
     } catch (e) {
       if (mounted) {
+        final t = AppLocalizations.of(context)!;
         setState(() => _isCreating = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to create group: $e'),
+            content: Text(t.failedToCreateGroup(e.toString())),
             backgroundColor: AppColors.error,
           ),
         );
@@ -330,9 +332,9 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             child: Consumer(
               builder: (context, ref, child) {
                 if (currentUser == null) return const SizedBox.shrink();
-                final followingAsync = ref.watch(followingProvider(currentUser.id));
+                final followersAsync = ref.watch(followersProvider(currentUser.id));
 
-                return followingAsync.when(
+                return followersAsync.when(
                   data: (users) {
                     final filteredUsers = users.where((u) {
                       if (_searchQuery.isEmpty) return true;

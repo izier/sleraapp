@@ -933,7 +933,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
               ),
             ),
             Text(
-              '${costDrivers.length} bahan',
+              t.costDriversCount(costDrivers.length),
               style: AppTypography.caption1.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -942,7 +942,7 @@ class _CogsMarginSimulatorView extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Bahan berikut memiliki kontribusi biaya tertinggi. Negosiasi atau substitusi bahan ini berdampak paling besar pada margin.',
+          t.costDriversSubtitle,
           style: AppTypography.caption2.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

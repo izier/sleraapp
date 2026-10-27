@@ -30,6 +30,27 @@ module.exports = {
   get removehouseholdmember() {
     return require("./src/household").removehouseholdmember;
   },
+  get joinhousehold() {
+    return require("./src/household").joinhousehold;
+  },
+  get accepthouseholdinvite() {
+    return require("./src/household").accepthouseholdinvite;
+  },
+  get declinehouseholdinvite() {
+    return require("./src/household").declinehouseholdinvite;
+  },
+  get cancelhouseholdinvite() {
+    return require("./src/household").cancelhouseholdinvite;
+  },
+  get createhousehold() {
+    return require("./src/household").createhousehold;
+  },
+  get switchhousehold() {
+    return require("./src/household").switchhousehold;
+  },
+  get deletehousehold() {
+    return require("./src/household").deletehousehold;
+  },
 
   // AI Credits Ledger
   get spendaicredit() {

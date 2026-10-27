@@ -40,6 +40,11 @@ class CommodityProxyRegistry {
       priceMultiplier: 1.45,
       notes: 'Tenderloin cut premium proxy',
     ),
+    'filet_mignon': CommodityProxy(
+      targetIngredientId: 'beef',
+      priceMultiplier: 1.45,
+      notes: 'Filet mignon cut proxy against beef',
+    ),
     'beef_ribs': CommodityProxy(
       targetIngredientId: 'beef',
       priceMultiplier: 0.90,
@@ -54,6 +59,36 @@ class CommodityProxyRegistry {
       targetIngredientId: 'beef',
       priceMultiplier: 1.05,
       notes: 'Daging Cincang proxy',
+    ),
+    'yukon_gold_potatoes': CommodityProxy(
+      targetIngredientId: 'potato',
+      priceMultiplier: 1.15,
+      notes: 'Yukon Gold potato proxy against standard potato',
+    ),
+    'potatoes': CommodityProxy(
+      targetIngredientId: 'potato',
+      priceMultiplier: 1.0,
+      notes: 'Plural potatoes proxy against potato',
+    ),
+    'white_onion': CommodityProxy(
+      targetIngredientId: 'shallot_onion',
+      priceMultiplier: 1.05,
+      notes: 'White onion proxy against yellow onion (Bawang Bombay)',
+    ),
+    'vine_tomato': CommodityProxy(
+      targetIngredientId: 'tomato',
+      priceMultiplier: 1.20,
+      notes: 'Vine tomato proxy against standard tomato',
+    ),
+    'sweet_peppers': CommodityProxy(
+      targetIngredientId: 'bell_pepper',
+      priceMultiplier: 1.0,
+      notes: 'Sweet peppers proxy against bell pepper',
+    ),
+    'small_sweet_peppers': CommodityProxy(
+      targetIngredientId: 'bell_pepper',
+      priceMultiplier: 1.0,
+      notes: 'Small sweet peppers proxy against bell pepper',
     ),
 
     // Poultry cuts & varieties
@@ -144,6 +179,31 @@ class CommodityProxyRegistry {
       targetIngredientId: 'cooking_oil',
       priceMultiplier: 1.60,
       notes: 'Minyak Jagung proxy',
+    ),
+    'olive_oil': CommodityProxy(
+      targetIngredientId: 'cooking_oil',
+      priceMultiplier: 3.20,
+      notes: 'Minyak Zaitun / Olive oil premium proxy against cooking oil',
+    ),
+    'extra_virgin_olive_oil': CommodityProxy(
+      targetIngredientId: 'cooking_oil',
+      priceMultiplier: 3.80,
+      notes: 'Extra virgin olive oil premium proxy against cooking oil',
+    ),
+    'bbq_sauce': CommodityProxy(
+      targetIngredientId: 'chili_sauce',
+      priceMultiplier: 1.35,
+      notes: 'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
+    ),
+    'barbecue_sauce': CommodityProxy(
+      targetIngredientId: 'chili_sauce',
+      priceMultiplier: 1.35,
+      notes: 'Packaged BBQ sauce proxy against chili sauce / condiment benchmark',
+    ),
+    'red_wine': CommodityProxy(
+      targetIngredientId: 'vinegar',
+      priceMultiplier: 3.50,
+      notes: 'Cooking red wine acidic liquid proxy against vinegar',
     ),
 
     // Eggs

@@ -17,6 +17,7 @@ import '../providers/personalization_provider.dart';
 import '../../../../app/router/route_names.dart';
 import '../widgets/personalization_option_tile.dart';
 import '../widgets/custom_option_input.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 
 bool onboardingUsesBoundedStepForWidth(double width) {
   return SleraBreakpoints.classifyWidth(width).isMediumUp;
@@ -226,10 +227,20 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       _RegionStep(
                         region: _data.region,
                         city: _data.city ?? '',
+                        district: _data.district ?? '',
+                        subdistrict: _data.subdistrict ?? '',
+                        address: _data.address ?? '',
                         onRegionChanged: (v) =>
                             setState(() => _data = _data.copyWith(region: v)),
                         onCityChanged: (c) =>
                             setState(() => _data = _data.copyWith(city: c)),
+                        onDistrictChanged: (d) =>
+                            setState(() => _data = _data.copyWith(district: d)),
+                        onSubdistrictChanged: (s) => setState(
+                          () => _data = _data.copyWith(subdistrict: s),
+                        ),
+                        onAddressChanged: (a) =>
+                            setState(() => _data = _data.copyWith(address: a)),
                       ),
                       _QuantityDisplayStep(
                         style: _data.quantityDisplayStyle,
@@ -426,18 +437,30 @@ class _StepContainer extends StatelessWidget {
   }
 }
 
-class _RegionStep extends StatelessWidget {
+class _RegionStep extends StatefulWidget {
   const _RegionStep({
     required this.region,
     required this.city,
+    this.district = '',
+    this.subdistrict = '',
+    this.address = '',
     required this.onRegionChanged,
     required this.onCityChanged,
+    this.onDistrictChanged,
+    this.onSubdistrictChanged,
+    this.onAddressChanged,
   });
 
   final String region;
   final String city;
+  final String district;
+  final String subdistrict;
+  final String address;
   final ValueChanged<String> onRegionChanged;
   final ValueChanged<String> onCityChanged;
+  final ValueChanged<String>? onDistrictChanged;
+  final ValueChanged<String>? onSubdistrictChanged;
+  final ValueChanged<String>? onAddressChanged;
 
   static const _regions = [
     ('Indonesia', '🇮🇩'),
@@ -484,12 +507,51 @@ class _RegionStep extends StatelessWidget {
   ];
 
   @override
+  State<_RegionStep> createState() => _RegionStepState();
+}
+
+class _RegionStepState extends State<_RegionStep> {
+  late final TextEditingController _districtController;
+  late final TextEditingController _subdistrictController;
+  late final TextEditingController _addressController;
+
+  @override
+  void initState() {
+    super.initState();
+    _districtController = TextEditingController(text: widget.district);
+    _subdistrictController = TextEditingController(text: widget.subdistrict);
+    _addressController = TextEditingController(text: widget.address);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RegionStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.district != _districtController.text) {
+      _districtController.text = widget.district;
+    }
+    if (widget.subdistrict != _subdistrictController.text) {
+      _subdistrictController.text = widget.subdistrict;
+    }
+    if (widget.address != _addressController.text) {
+      _addressController.text = widget.address;
+    }
+  }
+
+  @override
+  void dispose() {
+    _districtController.dispose();
+    _subdistrictController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final popularCities = region == 'Indonesia'
-        ? _indonesiaCities
-        : (region == 'USA' ? _usaCities : const <String>[]);
+    final popularCities = widget.region == 'Indonesia'
+        ? _RegionStep._indonesiaCities
+        : (widget.region == 'USA' ? _RegionStep._usaCities : const <String>[]);
 
     return _StepContainer(
       title: t.personalizationRegionTitle,
@@ -498,16 +560,16 @@ class _RegionStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ..._regions.map((r) {
+          ..._RegionStep._regions.map((r) {
             return PersonalizationOptionTile(
               label: _regionLabel(t, r.$1),
               emoji: r.$2,
-              isSelected: region == r.$1,
-              onTap: () => onRegionChanged(r.$1),
+              isSelected: widget.region == r.$1,
+              onTap: () => widget.onRegionChanged(r.$1),
               type: SelectionType.radio,
             );
           }),
-          if (region.isNotEmpty) ...[
+          if (widget.region.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -523,8 +585,8 @@ class _RegionStep extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.location_solid,
+                      AppIcon.svg(
+                        SleraIcons.location_city,
                         size: 18,
                         color: theme.colorScheme.primary,
                       ),
@@ -552,17 +614,18 @@ class _RegionStep extends StatelessWidget {
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
                       children: popularCities.map((cityName) {
-                        final isSelected = city.toLowerCase() ==
+                        final isSelected =
+                            widget.city.toLowerCase() ==
                                 cityName.toLowerCase() ||
-                            (city.isNotEmpty &&
-                                cityName
-                                    .toLowerCase()
-                                    .contains(city.toLowerCase()));
+                            (widget.city.isNotEmpty &&
+                                cityName.toLowerCase().contains(
+                                  widget.city.toLowerCase(),
+                                ));
                         return FilterChip(
                           label: Text(cityName),
                           selected: isSelected,
                           onSelected: (selected) {
-                            onCityChanged(selected ? cityName : '');
+                            widget.onCityChanged(selected ? cityName : '');
                           },
                           selectedColor: theme.colorScheme.primaryContainer,
                           checkmarkColor: theme.colorScheme.primary,
@@ -585,11 +648,11 @@ class _RegionStep extends StatelessWidget {
                     hintText: t.personalizationCityCustomHint,
                     onAdd: (customCity) {
                       if (customCity.trim().isNotEmpty) {
-                        onCityChanged(customCity.trim());
+                        widget.onCityChanged(customCity.trim());
                       }
                     },
                   ),
-                  if (city.isNotEmpty) ...[
+                  if (widget.city.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Row(
                       children: [
@@ -600,14 +663,14 @@ class _RegionStep extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          city,
+                          widget.city,
                           style: AppTypography.caption2Emphasized.copyWith(
                             color: theme.colorScheme.primary,
                           ),
                         ),
                         const Spacer(),
                         GestureDetector(
-                          onTap: () => onCityChanged(''),
+                          onTap: () => widget.onCityChanged(''),
                           child: Text(
                             t.clearAction,
                             style: AppTypography.caption2.copyWith(
@@ -621,9 +684,161 @@ class _RegionStep extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.5,
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      AppIcon.svg(
+                        SleraIcons.location_placemark,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          t.personalizationDetailedLocationTitle,
+                          style: AppTypography.subheadlineEmphasized.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t.personalizationDetailedLocationSubtitle,
+                    style: AppTypography.caption1.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _LocationInputField(
+                    label: t.personalizationDistrictLabel,
+                    hint: t.personalizationDistrictHint,
+                    svgAsset: SleraIcons.location_district,
+                    controller: _districtController,
+                    onChanged: (v) => widget.onDistrictChanged?.call(v.trim()),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _LocationInputField(
+                    label: t.personalizationSubdistrictLabel,
+                    hint: t.personalizationSubdistrictHint,
+                    svgAsset: SleraIcons.location_subdistrict,
+                    controller: _subdistrictController,
+                    onChanged: (v) =>
+                        widget.onSubdistrictChanged?.call(v.trim()),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _LocationInputField(
+                    label: t.personalizationAddressLabel,
+                    hint: t.personalizationAddressHint,
+                    svgAsset: SleraIcons.location_address,
+                    controller: _addressController,
+                    onChanged: (v) => widget.onAddressChanged?.call(v.trim()),
+                  ),
+                ],
+              ),
+            ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _LocationInputField extends StatelessWidget {
+  const _LocationInputField({
+    required this.label,
+    required this.hint,
+    this.svgAsset,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String hint;
+  final String? svgAsset;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.caption2Emphasized.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.35,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
+            ),
+          ),
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.sm),
+                child: svgAsset != null
+                    ? AppIcon.svg(
+                        svgAsset!,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      )
+                    : Icon(
+                        CupertinoIcons.placemark,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  style: AppTypography.subheadline.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    hintStyle: AppTypography.subheadline.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.sm,
+                    ),
+                  ),
+                  onChanged: onChanged,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -645,12 +860,14 @@ class _QuantityDisplayStep extends StatelessWidget {
         children: [
           PersonalizationOptionTile(
             label: t.quantityDisplayFraction,
+            svgAsset: SleraIcons.quantity_fractions,
             isSelected: style == QuantityDisplayStyle.fraction,
             onTap: () => onChanged(QuantityDisplayStyle.fraction),
             type: SelectionType.radio,
           ),
           PersonalizationOptionTile(
             label: t.quantityDisplayDecimal,
+            svgAsset: SleraIcons.quantity_decimals,
             isSelected: style == QuantityDisplayStyle.decimal,
             onTap: () => onChanged(QuantityDisplayStyle.decimal),
             type: SelectionType.radio,
@@ -751,6 +968,7 @@ class _HardwareStep extends StatelessWidget {
             final isSelected = selected.contains(o);
             return PersonalizationOptionTile(
               label: _hardwareLabel(t, o),
+              svgAsset: _hardwareSvg(o),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(selected);
@@ -814,7 +1032,7 @@ class _HabitStep extends StatelessWidget {
           final isSelected = selected.contains(h.$1);
           return PersonalizationOptionTile(
             label: _shoppingHabitLabel(t, h.$1),
-            icon: h.$2,
+            svgAsset: _shoppingHabitSvg(h.$1),
             isSelected: isSelected,
             onTap: () {
               final next = Set<String>.from(selected);
@@ -866,6 +1084,7 @@ class _DietaryStep extends StatelessWidget {
             final isSelected = selected.contains(o);
             return PersonalizationOptionTile(
               label: _dietaryLabel(t, o),
+              svgAsset: _dietarySvg(o),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(selected);
@@ -935,6 +1154,7 @@ class _FoodProhibitionsStep extends StatelessWidget {
             final isSelected = prohibitions.contains(p);
             return PersonalizationOptionTile(
               label: _prohibitionLabel(t, p),
+              svgAsset: _prohibitionSvg(p),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(prohibitions);
@@ -1001,6 +1221,7 @@ class _AllergiesStep extends StatelessWidget {
             final isSelected = allergies.contains(a);
             return PersonalizationOptionTile(
               label: _allergyLabel(t, a),
+              svgAsset: _allergySvg(a),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(allergies);
@@ -1073,6 +1294,7 @@ class _CuisineStep extends StatelessWidget {
             final isSelected = cuisines.contains(c);
             return PersonalizationOptionTile(
               label: _cuisineLabel(t, c),
+              svgAsset: _cuisineSvg(c),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(cuisines);
@@ -1140,6 +1362,7 @@ class _GoalStep extends StatelessWidget {
             final isSelected = goals.contains(g);
             return PersonalizationOptionTile(
               label: _goalLabel(t, g),
+              svgAsset: _goalSvg(g),
               isSelected: isSelected,
               onTap: () {
                 final next = Set<String>.from(goals);
@@ -1186,6 +1409,7 @@ class _MealFocusStep extends StatelessWidget {
           final isSelected = focus.contains(m);
           return PersonalizationOptionTile(
             label: _mealLabel(t, m),
+            svgAsset: _mealSvg(m),
             isSelected: isSelected,
             onTap: () {
               final next = Set<String>.from(focus);
@@ -1367,5 +1591,160 @@ String _mealLabel(AppLocalizations t, String value) {
     'Pre-Workout' => t.mealPreWorkout,
     'Post-Workout' => t.mealPostWorkout,
     _ => value,
+  };
+}
+
+String _hardwareSvg(String value) {
+  return switch (value) {
+    'Oven' => SleraIcons.appliance_oven,
+    'Air Fryer' => SleraIcons.appliance_air_fryer,
+    'Slow Cooker' => SleraIcons.appliance_slow_cooker,
+    'Instant Pot' => SleraIcons.appliance_instant_pot,
+    'Microwave' => SleraIcons.appliance_microwave,
+    'Blender' => SleraIcons.appliance_blender,
+    'Food Processor' => SleraIcons.appliance_food_processor,
+    'Rice Cooker' => SleraIcons.appliance_rice_cooker,
+    'Toaster' => SleraIcons.appliance_toaster,
+    'Grill' => SleraIcons.appliance_grill,
+    'Steamer' => SleraIcons.appliance_steamer,
+    'Kettle' => SleraIcons.appliance_kettle,
+    'Immersion Blender' => SleraIcons.appliance_immersion_blender,
+    'Pressure Cooker' => SleraIcons.appliance_pressure_cooker,
+    'Kitchen Scale' => SleraIcons.appliance_scale,
+    'Meat Thermometer' => SleraIcons.appliance_meat_thermometer,
+    'Wok' => SleraIcons.appliance_wok,
+    'Cast Iron Skillet' => SleraIcons.appliance_cast_iron,
+    _ => SleraIcons.batch_storage,
+  };
+}
+
+String _shoppingHabitSvg(String value) {
+  return switch (value) {
+    'Daily Fresh' => SleraIcons.habit_daily_fresh,
+    'Weekly Shopping' => SleraIcons.habit_weekly,
+    'Bi-weekly' => SleraIcons.habit_biweekly,
+    'Monthly Bulk' => SleraIcons.habit_monthly_bulk,
+    'Online Delivery' => SleraIcons.habit_delivery,
+    'Farmer\'s Market' => SleraIcons.habit_farmers_market,
+    'Bulk Shopping' => SleraIcons.habit_bulk,
+    'Prep in Batches' => SleraIcons.habit_prep_batches,
+    'Budget Conscious' => SleraIcons.habit_budget,
+    'Organic Preferred' => SleraIcons.habit_organic,
+    _ => SleraIcons.cart,
+  };
+}
+
+String _dietarySvg(String value) {
+  return switch (value) {
+    'Balanced' => SleraIcons.diet_balanced,
+    'Vegetarian' => SleraIcons.diet_vegetarian,
+    'Vegan' => SleraIcons.diet_vegan,
+    'Keto' => SleraIcons.diet_keto,
+    'Paleo' => SleraIcons.diet_paleo,
+    'Low Carb' => SleraIcons.diet_low_carb,
+    'High Protein' => SleraIcons.diet_high_protein,
+    'Halal' => SleraIcons.diet_halal,
+    'Kosher' => SleraIcons.diet_kosher,
+    'Gluten-Free' => SleraIcons.diet_gluten_free,
+    'Dairy-Free' => SleraIcons.diet_dairy_free,
+    'Low-Fodmap' => SleraIcons.diet_low_fodmap,
+    'Pescatarian' => SleraIcons.diet_pescatarian,
+    'Jain' => SleraIcons.diet_jain,
+    'High Fiber' => SleraIcons.diet_high_fiber,
+    'Low Sodium' => SleraIcons.diet_low_sodium,
+    'Mediterranean' => SleraIcons.diet_mediterranean,
+    _ => SleraIcons.diet_balanced,
+  };
+}
+
+String _prohibitionSvg(String value) {
+  return switch (value) {
+    'Pork' => SleraIcons.prohibit_pork,
+    'Alcohol' => SleraIcons.prohibit_alcohol,
+    'Beef' => SleraIcons.prohibit_beef,
+    'Gluten' => SleraIcons.prohibit_gluten,
+    'Dairy' => SleraIcons.prohibit_dairy,
+    'Sugar' => SleraIcons.prohibit_sugar,
+    'Shellfish' => SleraIcons.prohibit_shellfish,
+    'Poultry' => SleraIcons.prohibit_poultry,
+    'Caffeine' => SleraIcons.prohibit_caffeine,
+    'Artificial Sweeteners' => SleraIcons.prohibit_sweeteners,
+    _ => SleraIcons.slash_circle,
+  };
+}
+
+String _allergySvg(String value) {
+  return switch (value) {
+    'Peanuts' => SleraIcons.allergy_peanuts,
+    'Tree Nuts' => SleraIcons.allergy_tree_nuts,
+    'Seafood' => SleraIcons.allergy_seafood,
+    'Soy' => SleraIcons.allergy_soy,
+    'Egg' => SleraIcons.allergy_egg,
+    'Sesame' => SleraIcons.allergy_sesame,
+    'Mustard' => SleraIcons.allergy_mustard,
+    'Celery' => SleraIcons.allergy_celery,
+    'Lupin' => SleraIcons.allergy_lupin,
+    'Sulphites' => SleraIcons.allergy_sulphites,
+    'Coriander / Cilantro' => SleraIcons.allergy_coriander,
+    _ => SleraIcons.exclamationmark_octagon,
+  };
+}
+
+String _cuisineSvg(String value) {
+  return switch (value) {
+    'Indonesian' => SleraIcons.cuisine_indonesian,
+    'Japanese' => SleraIcons.cuisine_japanese,
+    'Italian' => SleraIcons.cuisine_italian,
+    'Mexican' => SleraIcons.cuisine_mexican,
+    'Indian' => SleraIcons.cuisine_indian,
+    'Chinese' => SleraIcons.cuisine_chinese,
+    'French' => SleraIcons.cuisine_french,
+    'Thai' => SleraIcons.cuisine_thai,
+    'Mediterranean' => SleraIcons.cuisine_mediterranean,
+    'African' => SleraIcons.cuisine_african,
+    'Vietnamese' => SleraIcons.cuisine_vietnamese,
+    'Middle Eastern' => SleraIcons.cuisine_middle_eastern,
+    'Korean' => SleraIcons.cuisine_korean,
+    'Spanish' => SleraIcons.cuisine_spanish,
+    'Greek' => SleraIcons.cuisine_greek,
+    'Turkish' => SleraIcons.cuisine_turkish,
+    'Brazilian' => SleraIcons.cuisine_brazilian,
+    _ => SleraIcons.globe,
+  };
+}
+
+String _goalSvg(String value) {
+  return switch (value) {
+    'Save Money' => SleraIcons.goal_save_money,
+    'Save Time' => SleraIcons.goal_save_time,
+    'Learn to Cook' => SleraIcons.goal_learn_cook,
+    'Healthy Living' => SleraIcons.goal_healthy_living,
+    'Meal Prep' => SleraIcons.goal_meal_prep,
+    'Try New Flavors' => SleraIcons.goal_try_flavors,
+    'Reduce Waste' => SleraIcons.goal_reduce_waste,
+    'Cooking for Kids' => SleraIcons.goal_cooking_kids,
+    'Eat More Veggies' => SleraIcons.goal_eat_veggies,
+    'Build Muscle' => SleraIcons.goal_build_muscle,
+    'Reduce Sugar' => SleraIcons.goal_reduce_sugar,
+    'Master Techniques' => SleraIcons.goal_master_techniques,
+    _ => SleraIcons.star,
+  };
+}
+
+String _mealSvg(String value) {
+  return switch (value) {
+    'Breakfast' => SleraIcons.meal_breakfast,
+    'Brunch' => SleraIcons.meal_brunch,
+    'Lunch' => SleraIcons.meal_lunch,
+    'Dinner' => SleraIcons.meal_dinner,
+    'Snacks' => SleraIcons.meal_snacks,
+    'Desserts' => SleraIcons.meal_desserts,
+    'Appetizers' => SleraIcons.meal_appetizers,
+    'Drinks' => SleraIcons.meal_drinks,
+    'Baking' => SleraIcons.meal_baking,
+    'Midnight Snack' => SleraIcons.meal_midnight_snack,
+    'Pre-Workout' => SleraIcons.meal_pre_workout,
+    'Post-Workout' => SleraIcons.meal_post_workout,
+    _ => SleraIcons.flame,
   };
 }

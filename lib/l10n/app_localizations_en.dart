@@ -1621,11 +1621,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationCityTitle => 'City or Municipality';
 
   @override
-  String get personalizationCitySubtitle =>
-      'Enables hyper-local ingredient prices and market intelligence.';
+  String get personalizationCitySubtitle => 'Enables hyper-local ingredient prices and market intelligence.';
 
   @override
   String get personalizationCityCustomHint => 'Type custom city or district...';
+
+  @override
+  String get personalizationDetailedLocationTitle => 'Detailed Location (Optional)';
+
+  @override
+  String get personalizationDetailedLocationSubtitle => 'District, subdistrict, or address for precise local market intelligence.';
+
+  @override
+  String get personalizationDistrictLabel => 'District / Kecamatan';
+
+  @override
+  String get personalizationDistrictHint => 'e.g. Kebayoran Baru, Gubeng, Brooklyn';
+
+  @override
+  String get personalizationSubdistrictLabel => 'Subdistrict / Kelurahan';
+
+  @override
+  String get personalizationSubdistrictHint => 'e.g. Gandaria Utara, Baratajaya';
+
+  @override
+  String get personalizationAddressLabel => 'Street / Venue Address';
+
+  @override
+  String get personalizationAddressHint => 'e.g. Jl. Senopati No. 12, Apt 4B';
 
   @override
   String get quantityDisplayTitle => 'How should SLERA show quantities?';
@@ -2610,6 +2633,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatCamera => 'Camera';
 
   @override
+  String get callAnswer => 'Answer';
+
+  @override
+  String get callDecline => 'Decline';
+
+  @override
+  String get callMute => 'Mute';
+
+  @override
+  String get callUnmute => 'Unmute';
+
+  @override
+  String get callSpeaker => 'Speaker';
+
+  @override
+  String get callEarpiece => 'Earpiece';
+
+  @override
+  String get callFlipCamera => 'Flip';
+
+  @override
+  String get callMinimize => 'Minimize';
+
+  @override
+  String get callIncomingAudio => 'Incoming audio call...';
+
+  @override
+  String get callIncomingVideo => 'Incoming video call...';
+
+  @override
+  String get callIncoming => 'Incoming call...';
+
+  @override
+  String get callGroupAudio => 'Group Audio Call';
+
+  @override
+  String get callGroupVideo => 'Group Video Call';
+
+  @override
+  String callParticipantsConnected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants connected',
+      one: '1 participant connected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get callAlreadyActive => 'You are already on another call.';
+
+  @override
+  String get callMissed => 'Missed Call';
+
+  @override
+  String get callDeclined => 'Declined Call';
+
+  @override
+  String get callEnded => 'Call Ended';
+
+  @override
+  String get callBack => 'Call Back';
+
+  @override
+  String callDuration(String duration) {
+    return 'Duration: $duration';
+  }
+
+  @override
   String get chatGroupName => 'Group Name';
 
   @override
@@ -3418,6 +3511,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get owner => 'Owner';
+
+  @override
+  String get leaveHousehold => 'Leave Household';
+
+  @override
+  String get leaveHouseholdConfirmTitle => 'Leave this household?';
+
+  @override
+  String get leaveHouseholdConfirmMessage => 'You will return to your own private kitchen.';
+
+  @override
+  String get leaveHouseholdSuccess => 'Left household';
+
+  @override
+  String get renameHousehold => 'Rename Kitchen';
+
+  @override
+  String get renameHouseholdHint => 'Enter kitchen name';
+
+  @override
+  String get renameHouseholdSuccess => 'Kitchen renamed successfully';
+
+  @override
+  String get joinHousehold => 'Join a Kitchen';
+
+  @override
+  String get joinHouseholdCodeHint => 'Enter household code';
+
+  @override
+  String get joinHouseholdSuccess => 'Joined kitchen successfully!';
+
+  @override
+  String get pendingInvitations => 'Pending Invitations';
+
+  @override
+  String invitedBy(String name) {
+    return 'Invited by $name';
+  }
+
+  @override
+  String get acceptInvite => 'Accept';
+
+  @override
+  String get declineInvite => 'Decline';
+
+  @override
+  String get cancelInvite => 'Cancel';
+
+  @override
+  String get inviteSent => 'Invitation sent!';
+
+  @override
+  String inviteAccepted(String name) {
+    return 'Joined $name successfully!';
+  }
+
+  @override
+  String get inviteDeclined => 'Invitation declined';
+
+  @override
+  String get inviteCancelled => 'Invitation cancelled';
+
+  @override
+  String get kitchenInviteBannerTitle => 'Kitchen Invitation';
+
+  @override
+  String kitchenInviteBannerBody(String name, String household) {
+    return '$name invited you to join \"$household\"';
+  }
+
+  @override
+  String get alreadyMember => 'User is already a member';
+
+  @override
+  String get switchKitchen => 'Switch Kitchen';
+
+  @override
+  String get yourKitchens => 'Your Kitchens';
+
+  @override
+  String get createKitchen => 'Create New Kitchen';
+
+  @override
+  String get createKitchenHint => 'Enter kitchen name (e.g. Vacation Home)';
+
+  @override
+  String get createKitchenSuccess => 'Kitchen created successfully!';
+
+  @override
+  String get deleteKitchen => 'Delete Kitchen';
+
+  @override
+  String get deleteKitchenConfirmTitle => 'Delete this Kitchen?';
+
+  @override
+  String get deleteKitchenConfirmBody => 'This will permanently remove this kitchen and its separate inventory. This action cannot be undone.';
+
+  @override
+  String get deleteKitchenSuccess => 'Kitchen deleted successfully';
+
+  @override
+  String get cannotDeleteSoleKitchen => 'You cannot delete your only kitchen';
+
+  @override
+  String get multiKitchenProTitle => 'Manage Multiple Kitchens';
+
+  @override
+  String get multiKitchenProDescription => 'Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.';
+
+  @override
+  String get upgradeToPro => 'Upgrade to Pro';
+
+  @override
+  String get activeKitchen => 'Active';
+
+  @override
+  String get kitchenLimitReached => 'Kitchen limit reached for your plan';
 
   @override
   String get cameraPermissionRequired => 'Camera Access Needed';
@@ -5011,6 +5221,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get callMicrophonePermissionRequired => 'Microphone Permission Required';
+
+  @override
+  String get callMicrophonePermissionExplanation => 'Slera requires microphone access to make audio and video calls. Please enable microphone permission in device settings.';
+
+  @override
+  String get callCameraPermissionRequired => 'Camera Permission Required';
+
+  @override
+  String get callCameraPermissionExplanation => 'Slera requires camera access for video calls. Please enable camera permission in device settings.';
+
+  @override
   String get noSharedDocuments => 'No shared documents';
 
   @override
@@ -5373,8 +5595,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kitchenToolsTitle => 'Kitchen Tools';
 
   @override
-  String get kitchenToolsSubtitle =>
-      'AI chef, market radar, and smart integrations';
+  String get kitchenToolsSubtitle => 'AI chef, market radar, and smart integrations';
 
   @override
   String get kitchenInsightsTitle => 'Kitchen Insights';
@@ -5394,7 +5615,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recipeTabCook => 'Cook';
 
   @override
-  String get recipeTabCost => 'Cost & Nutrition';
+  String get recipeTabCost => 'Cost';
 
   @override
   String get recipeTabVariations => 'Variations';
@@ -6178,4 +6399,177 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSearchHistory => 'No recent searches';
+
+  @override
+  String get leaveGroupConfirmTitle => 'Leave Group';
+
+  @override
+  String get leaveGroupConfirmMessage => 'Are you sure you want to leave this group? You will no longer receive new messages.';
+
+  @override
+  String get deleteGroupConfirmTitle => 'Delete Group';
+
+  @override
+  String get deleteGroupConfirmMessage => 'Are you sure you want to delete this group? All messages and media will be removed for everyone.';
+
+  @override
+  String get sharingRestrictedToast => 'Sharing restricted in this chat';
+
+  @override
+  String get sharingEnabledToast => 'Sharing enabled for this chat';
+
+  @override
+  String get householdCodeCopied => 'Household code copied to clipboard';
+
+  @override
+  String get addFromHousehold => 'Add from Household';
+
+  @override
+  String get noBlockedUsers => 'No blocked users';
+
+  @override
+  String get failedToLoadBlockedUsers => 'Failed to load blocked users';
+
+  @override
+  String userUnblockSuccess(String name) {
+    return '$name has been unblocked.';
+  }
+
+  @override
+  String failedToUnblockUser(String error) {
+    return 'Failed to unblock user: $error';
+  }
+
+  @override
+  String get unblock => 'Unblock';
+
+  @override
+  String get noReportsSubmitted => 'No reports submitted';
+
+  @override
+  String get failedToLoadReports => 'Failed to load reports';
+
+  @override
+  String reportReasonPrefix(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get soundAndHaptics => 'Sound & Haptics';
+
+  @override
+  String get soundHapticsSubtitle => 'Polite auditory feedback and tactile cues for shopping, pantry, cooking, and calling.';
+
+  @override
+  String get soundEffectsTitle => 'Sound Effects';
+
+  @override
+  String get soundEffectsSubtitle => 'Play audio cues for taps, items, alarms, and messages';
+
+  @override
+  String get hapticFeedbackTitle => 'Haptic Feedback';
+
+  @override
+  String get hapticFeedbackSubtitle => 'Vibrate lightly on selections, toggles, and completed actions';
+
+  @override
+  String get browseOtherAppsDesc => 'Choose File Manager, Google Drive, Gallery...';
+
+  @override
+  String get selectAlbum => 'Select Album';
+
+  @override
+  String get ephemeralPickerDesc => 'Choose how long the recipient can view or listen to this media.';
+
+  @override
+  String failedToPickImage(String error) {
+    return 'Failed to pick image: $error';
+  }
+
+  @override
+  String failedToCreateGroup(String error) {
+    return 'Failed to create group: $error';
+  }
+
+  @override
+  String get collabListSubtitle => 'Allow others to add recipes and bites to this list.';
+
+  @override
+  String get householdListSubtitle => 'Household members will automatically get edit access.';
+
+  @override
+  String get noListsYet => 'No lists yet. Create your first list above!';
+
+  @override
+  String get creatingAction => 'Creating...';
+
+  @override
+  String get noFlexibleMealsQueued => 'No flexible meals queued. Save recipes as flexible plans to cook anytime without setting a specific date.';
+
+  @override
+  String get specificDate => 'Specific Date';
+
+  @override
+  String get addedToFlexibleQueue => 'Added to flexible cook-anytime queue. You can schedule a specific date whenever you are ready.';
+
+  @override
+  String get noPantryItemsInStock => 'No pantry items in stock. Add items to your pantry to cook!';
+
+  @override
+  String get biteTitle => 'Bite Title';
+
+  @override
+  String get biteCategory => 'Category';
+
+  @override
+  String get captionAndKitchenTips => 'Caption & Kitchen Tips';
+
+  @override
+  String get captionKitchenTipsHint => 'Share the secret techniques, substitutions, or cooking tips for this Bite...';
+
+  @override
+  String get uploadVideo => 'Upload Video';
+
+  @override
+  String get uploadVideoSubtitle => 'Record or select a video from gallery (Max 3 min)';
+
+  @override
+  String get videoSelected => 'Video Selected';
+
+  @override
+  String get attachedRecipe => 'Attached Recipe';
+
+  @override
+  String get linkStructuredRecipe => 'Link a Structured Recipe';
+
+  @override
+  String get linkRecipeExplanation => 'Allows viewers to cook, shop ingredients, and follow steps';
+
+  @override
+  String get upgradeAdFree => 'Upgrade for Ad-Free Experience';
+
+  @override
+  String get switchedBadge => 'SWITCHED';
+
+  @override
+  String get swappableBadge => 'SWAPPABLE';
+
+  @override
+  String originallyWithIngredient(String name) {
+    return 'Originally: $name';
+  }
+
+  @override
+  String get costDriversSubtitle => 'The following ingredients contribute most to the total cost. Negotiating or substituting these has the largest impact on margin.';
+
+  @override
+  String costDriversCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ingredients',
+      one: '1 ingredient',
+    );
+    return '$_temp0';
+  }
 }

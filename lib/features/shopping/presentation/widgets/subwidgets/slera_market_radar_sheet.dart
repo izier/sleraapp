@@ -21,6 +21,7 @@ import '../../../../search/domain/entities/search_history_entry.dart';
 import '../../../../search/presentation/providers/search_history_provider.dart';
 import '../../../../search/presentation/widgets/search_suggestions_view.dart';
 import '../../../../../services/audio/sound_service.dart';
+import '../../../../recipe/presentation/widgets/price_contribution_sheet.dart';
 
 class SleraMarketRadarSheet extends ConsumerStatefulWidget {
   const SleraMarketRadarSheet({super.key});
@@ -646,97 +647,117 @@ class _RegionalPriceIndexCard extends StatelessWidget {
         ? '+${item.priceTrendDeltaPercent}%'
         : (isFalling ? '${item.priceTrendDeltaPercent}%' : t.marketRadarStableBadge);
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          PriceContributionSheet.show(context, item.ingredient, item.unit);
+        },
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      item.ingredient,
-                      style: AppTypography.subheadlineEmphasized,
-                    ),
-                    if (item.isStrategic) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
-                        ),
-                        child: Text(
-                          t.marketRadarStrategicBadge,
-                          style: AppTypography.caption2Emphasized.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  t.marketRadarRangeLabel(
-                    _formatCurrency(item.minPrice, currency, personalization),
-                    _formatCurrency(item.maxPrice, currency, personalization),
-                    item.unit,
-                  ),
-                  style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: appTheme.cardColor,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          child: Row(
             children: [
-              Text(
-                _formatCurrency(item.averagePrice, currency, personalization),
-                style: AppTypography.subheadline.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: trendColor.withValues(alpha: 0.12),
-                  borderRadius: AppRadius.pillRadius,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(trendIcon, size: 10, color: trendColor),
-                    const SizedBox(width: 3),
+                    Row(
+                      children: [
+                        Text(
+                          item.ingredient,
+                          style: AppTypography.subheadlineEmphasized,
+                        ),
+                        if (item.isStrategic) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
+                            ),
+                            child: Text(
+                              t.marketRadarStrategicBadge,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: theme.colorScheme.onPrimaryContainer,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
                     Text(
-                      trendLabel,
-                      style: AppTypography.caption2Emphasized.copyWith(
-                        color: trendColor,
+                      t.marketRadarRangeLabel(
+                        _formatCurrency(item.minPrice, currency, personalization),
+                        _formatCurrency(item.maxPrice, currency, personalization),
+                        item.unit,
+                      ),
+                      style: AppTypography.caption2.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _formatCurrency(item.averagePrice, currency, personalization),
+                    style: AppTypography.subheadline.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: trendColor.withValues(alpha: 0.12),
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(trendIcon, size: 10, color: trendColor),
+                            const SizedBox(width: 3),
+                            Text(
+                              trendLabel,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: trendColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        CupertinoIcons.pencil_circle_fill,
+                        size: 14,
+                        color: theme.colorScheme.primary.withValues(alpha: 0.6),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -885,83 +906,103 @@ class _CommodityCard extends StatelessWidget {
         ? '+${item.trendDeltaPercent}%'
         : (isFalling ? '${item.trendDeltaPercent}%' : t.marketRadarStableBadge);
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: appTheme.cardColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          PriceContributionSheet.show(context, item.name, item.unit);
+        },
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: appTheme.cardColor,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.name,
-                      style: AppTypography.subheadlineEmphasized,
+                    Row(
+                      children: [
+                        Text(
+                          item.name,
+                          style: AppTypography.subheadlineEmphasized,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '/${item.unit}',
+                          style: AppTypography.caption2.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
-                      '/${item.unit}',
+                      t.marketRadarRangeNoUnitLabel(
+                        _formatCurrency(item.minPrice, currency, personalization),
+                        _formatCurrency(item.maxPrice, currency, personalization),
+                      ),
                       style: AppTypography.caption2.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  t.marketRadarRangeNoUnitLabel(
-                    _formatCurrency(item.minPrice, currency, personalization),
-                    _formatCurrency(item.maxPrice, currency, personalization),
-                  ),
-                  style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _formatCurrency(item.averagePrice, currency, personalization),
-                style: AppTypography.subheadline.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
-                ),
               ),
-              const SizedBox(height: 2),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: trendColor.withValues(alpha: 0.12),
-                  borderRadius: AppRadius.pillRadius,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(trendIcon, size: 10, color: trendColor),
-                    const SizedBox(width: 3),
-                    Text(
-                      trendLabel,
-                      style: AppTypography.caption2Emphasized.copyWith(
-                        color: trendColor,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _formatCurrency(item.averagePrice, currency, personalization),
+                    style: AppTypography.subheadline.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onSurface,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: trendColor.withValues(alpha: 0.12),
+                          borderRadius: AppRadius.pillRadius,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(trendIcon, size: 10, color: trendColor),
+                            const SizedBox(width: 3),
+                            Text(
+                              trendLabel,
+                              style: AppTypography.caption2Emphasized.copyWith(
+                                color: trendColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        CupertinoIcons.pencil_circle_fill,
+                        size: 14,
+                        color: theme.colorScheme.primary.withValues(alpha: 0.6),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

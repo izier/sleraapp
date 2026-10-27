@@ -256,7 +256,6 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
-                                    tooltip: isExpanded ? 'Collapse' : 'Expand',
                                     onPressed: () {
                                       _toggleExpand(
                                         screenSize,
@@ -272,18 +271,20 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                                 .arrow_up_left_arrow_down_right,
                                       size: 15,
                                       color: secondaryTextColor,
+                                      semanticLabel:
+                                          isExpanded ? 'Collapse' : 'Expand',
                                     ),
                                   ),
                                   // Fullscreen button
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
-                                    tooltip: t.openCookingModeTooltip,
                                     onPressed: () => _openCookingPage(recipe),
                                     icon: Icon(
                                       CupertinoIcons.fullscreen,
                                       size: 15,
                                       color: secondaryTextColor,
+                                      semanticLabel: t.openCookingModeTooltip,
                                     ),
                                   ),
                                   // Close PiP button

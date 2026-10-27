@@ -1,0 +1,65 @@
+{
+  "region": "id_jawa_tengah",
+  "city": "surakarta",
+  "venues": [
+    {
+      "venueId": "pasar_gede",
+      "venueName": "Pasar Gede Harjonagoro",
+      "district": "jebres",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional tertua dan termegah di Solo pusat bumbu dapur, rempah, dan kuliner legendaris",
+      "coordinates": { "latitude": -7.5705, "longitude": 110.8315 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_legi_solo",
+      "venueName": "Pasar Legi Solo",
+      "district": "banjarsari",
+      "venueType": "traditional_market",
+      "description": "Pasar induk grosir hasil bumi, cabai, bawang, dan sayuran 24 jam terbesar di Solo Raya",
+      "coordinates": { "latitude": -7.5582, "longitude": 110.8241 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_nusukan",
+      "venueName": "Pasar Nusukan",
+      "district": "banjarsari",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai di Solo Utara untuk kebutuhan harian sayur, daging ayam, dan tahu-tempe",
+      "coordinates": { "latitude": -7.5451, "longitude": 110.8228 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "luwes",
+      "venueName": "Luwes Toserba",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan toserba dan supermarket legendaris Solo Raya dengan harga sembako paling terjangkau",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "superindo",
+      "venueName": "Super Indo",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket modern keluarga untuk produk segar berkualitas dan ayam broiler",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk beras, minyak goreng, dan bumbu dapur",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat sembako dan kebutuhan harian",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

@@ -271,7 +271,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
                 // Title Input
                 Text(
-                  'Bite Title',
+                  t.biteTitle,
                   style: AppTypography.headline.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -286,7 +286,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
                 // Caption / Description Input
                 Text(
-                  'Caption & Kitchen Tips',
+                  t.captionAndKitchenTips,
                   style: AppTypography.headline.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -296,14 +296,13 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                   controller: _captionController,
                   maxLines: 3,
                   maxLength: 500,
-                  hintText:
-                      'Share the secret techniques, substitutions, or cooking tips for this Bite...',
+                  hintText: t.captionKitchenTipsHint,
                 ),
                 const SizedBox(height: AppSpacing.md),
 
                 // Category Selector
                 Text(
-                  'Category',
+                  t.biteCategory,
                   style: AppTypography.headline.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -356,6 +355,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   }
 
   Widget _buildVideoSection(ThemeData theme, bool isDark) {
+    final t = AppLocalizations.of(context)!;
     if (_videoPath == null) {
       return InkWell(
         onTap: _showVideoSourceDialog,
@@ -389,14 +389,14 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Upload Video',
+                t.uploadVideo,
                 style: AppTypography.headline.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Record or select a video from gallery (Max 3 min)',
+                t.uploadVideoSubtitle,
                 style: AppTypography.caption1.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
@@ -443,7 +443,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Video Selected',
+                  t.videoSelected,
                   style: AppTypography.subheadline.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -479,6 +479,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   }
 
   Widget _buildRecipeSection(ThemeData theme, bool isDark) {
+    final t = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -486,7 +487,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Attached Recipe',
+              t.attachedRecipe,
               style: AppTypography.headline.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -494,7 +495,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
             if (_selectedRecipe != null)
               TextButton(
                 onPressed: _selectRecipe,
-                child: Text(AppLocalizations.of(context)!.changeAction),
+                child: Text(t.changeAction),
               ),
           ],
         ),
@@ -526,13 +527,13 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Link a Structured Recipe',
+                          t.linkStructuredRecipe,
                           style: AppTypography.subheadline.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         Text(
-                          'Allows viewers to cook, shop ingredients, and follow steps',
+                          t.linkRecipeExplanation,
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurface.withValues(
                               alpha: 0.6,

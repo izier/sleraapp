@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../loading/loading_widgets.dart';
@@ -10,14 +11,19 @@ import '../loading/loading_widgets.dart';
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.svgAsset,
+    this.iconPair,
     required this.title,
     this.message,
     this.action,
     this.compact = false,
     this.isFullPage = false,
     this.useSliver = false,
-  });
+  }) : assert(
+         icon != null || svgAsset != null || iconPair != null,
+         'Must provide an icon, svgAsset, or iconPair',
+       );
 
   const AppEmptyState.loading({
     super.key,
@@ -26,6 +32,8 @@ class AppEmptyState extends StatelessWidget {
     this.compact = true,
     this.useSliver = false,
   }) : icon = CupertinoIcons.hourglass,
+       svgAsset = null,
+       iconPair = null,
        action = null,
        isFullPage = false;
 
@@ -36,10 +44,14 @@ class AppEmptyState extends StatelessWidget {
     this.action,
     this.compact = true,
     this.useSliver = false,
-  }) : icon = CupertinoIcons.exclamationmark_circle,
+  }) : icon = null,
+       svgAsset = null,
+       iconPair = AppIcons.error,
        isFullPage = false;
 
-  final IconData icon;
+  final IconData? icon;
+  final String? svgAsset;
+  final AppIconPair? iconPair;
   final String title;
   final String? message;
   final Widget? action;
@@ -73,9 +85,21 @@ class AppEmptyState extends StatelessWidget {
       children: [
         if (_isLoading)
           const AppleLoadingIndicator()
-        else
+        else if (iconPair != null)
+          AppIcon(
+            iconPair!,
+            size: isFullPage ? 36 : 48,
+            color: theme.colorScheme.primary,
+          )
+        else if (svgAsset != null)
+          AppIcon.svg(
+            svgAsset!,
+            size: isFullPage ? 36 : 48,
+            color: theme.colorScheme.primary,
+          )
+        else if (icon != null)
           Icon(
-            icon,
+            icon!,
             size: isFullPage ? 36 : 48,
             color: theme.colorScheme.primary,
           ),

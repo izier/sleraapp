@@ -11,6 +11,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/culinary_quantity_terms.dart';
+import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
@@ -61,49 +62,7 @@ class ShoppingListTabContent extends ConsumerStatefulWidget {
       title: t.shoppingQuickAddTitle,
       type: UnifiedItemType.shopping,
       useNavbarPadding: true,
-      unitOptions: const [
-        'g',
-        'kg',
-        'ml',
-        'l',
-        'pcs',
-        'tbsp',
-        'tsp',
-        'cup',
-        'lb',
-        'oz',
-        'pt',
-        'qt',
-        'gal',
-        'pinch',
-        'dash',
-        'handful',
-        'clove',
-        'bunch',
-        'pack',
-        'bag',
-        'sack',
-        'sachet',
-        'pouch',
-        'carton',
-        'box',
-        'bulb',
-        'head',
-        'dozen',
-        'can',
-        'jar',
-        'bottle',
-        'slice',
-        'butir',
-        'siung',
-        'ikat',
-        'bungkus',
-        'potong',
-        'kaleng',
-        'botol',
-        'cubit',
-        'genggam',
-      ],
+      unitOptions: UnitConverter.allKitchenUnits,
     );
 
     if (data == null) return;
@@ -287,10 +246,11 @@ class _ShoppingListTabContentState
                         ? null
                         : () {
                             ref
-                                .read(
-                                  selectedShoppingItemIdsProvider.notifier,
-                                )
-                                .state = {};
+                                    .read(
+                                      selectedShoppingItemIdsProvider.notifier,
+                                    )
+                                    .state =
+                                {};
                           },
                     child: Text(t.cancel),
                   ),
@@ -414,6 +374,7 @@ class _ShoppingListTabContentState
                     itemBuilder: (context, index) {
                       final item = unchecked[index];
                       return _ShoppingItemTile(
+                        key: ValueKey(item.id),
                         item: item,
                         priceEstimate: priceEstimateByItemId[item.id],
                         isSelected: selectedIds.contains(item.id),
@@ -449,6 +410,7 @@ class _ShoppingListTabContentState
                     itemBuilder: (context, index) {
                       final item = checked[index];
                       return _ShoppingItemTile(
+                        key: ValueKey(item.id),
                         item: item,
                         priceEstimate: priceEstimateByItemId[item.id],
                         isSelected: selectedIds.contains(item.id),
@@ -469,6 +431,7 @@ class _ShoppingListTabContentState
                       itemBuilder: (context, index) {
                         final item = group.value[index];
                         return _ShoppingItemTile(
+                          key: ValueKey(item.id),
                           item: item,
                           priceEstimate: priceEstimateByItemId[item.id],
                           isSelected: selectedIds.contains(item.id),
@@ -497,10 +460,9 @@ class _ShoppingListTabContentState
           .clearBoughtItemsToPantry();
       if (!mounted) return;
       if (added.addedToPantry > 0) {
-        ref.read(soundServiceProvider).play(
-              SleraSound.inventoryTransfer,
-              haptic: SleraHaptic.medium,
-            );
+        ref
+            .read(soundServiceProvider)
+            .play(SleraSound.inventoryTransfer, haptic: SleraHaptic.medium);
       }
       final message = added.keptForRetry > 0
           ? t.shoppingBoughtPartiallyClearedToPantry(
@@ -672,6 +634,7 @@ class _ShoppingSectionState extends State<_ShoppingSection> {
 
 class _ShoppingItemTile extends ConsumerStatefulWidget {
   const _ShoppingItemTile({
+    super.key,
     required this.item,
     this.priceEstimate,
     this.isSelected = false,
@@ -697,7 +660,8 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
   @override
   void didUpdateWidget(_ShoppingItemTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.item.isChecked != widget.item.isChecked) {
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.isChecked != widget.item.isChecked) {
       _optimisticChecked = null;
     }
   }
@@ -805,9 +769,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         icon: isChecked
             ? CupertinoIcons.check_mark_circled
             : CupertinoIcons.cart,
-        statusLabel: isChecked
-            ? t.shoppingStatusBought
-            : t.shoppingStatusToBuy,
+        statusLabel: isChecked ? t.shoppingStatusBought : t.shoppingStatusToBuy,
         statusColor: statusColor,
         priceLabel: priceLabel,
         attributionLabel: attributionLabel,
@@ -821,14 +783,16 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (widget.selectionMode)
-              Checkbox(value: widget.isSelected, onChanged: widget.onSelectionChanged)
+              Checkbox(
+                value: widget.isSelected,
+                onChanged: widget.onSelectionChanged,
+              )
             else
               Transform.scale(
                 scale: 1.2,
                 child: Checkbox.adaptive(
                   value: isChecked,
-                  onChanged: (value) =>
-                      _toggle(context, t, value ?? false),
+                  onChanged: (value) => _toggle(context, t, value ?? false),
                 ),
               ),
           ],
@@ -842,10 +806,9 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
     AppLocalizations t,
     bool isChecked,
   ) async {
-    ref.read(soundServiceProvider).play(
-          SleraSound.actionPop,
-          haptic: SleraHaptic.selection,
-        );
+    ref
+        .read(soundServiceProvider)
+        .play(SleraSound.actionPop, haptic: SleraHaptic.selection);
     setState(() => _optimisticChecked = isChecked);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -854,7 +817,9 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
           .toggleItem(widget.item.id, isChecked);
       if (!context.mounted || !addedToPantry) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(t.shoppingBoughtAddedToPantry(widget.item.name))),
+        SnackBar(
+          content: Text(t.shoppingBoughtAddedToPantry(widget.item.name)),
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -881,9 +846,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
             if (item.needsMapping)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  CupertinoIcons.sparkles,
-                ),
+                leading: const Icon(CupertinoIcons.sparkles),
                 title: Text(
                   t.shoppingMapToGenericIngredient,
                   style: AppTypography.subheadlineEmphasized,
@@ -906,7 +869,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
                     items: [
                       item.quantity.isNotEmpty
                           ? '${item.quantity} ${item.name}'
-                          : item.name
+                          : item.name,
                     ],
                   ),
                 );
@@ -951,7 +914,10 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
               ),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                Navigator.of(menuContext, rootNavigator: true).pop(); // Dismiss options immediately
+                Navigator.of(
+                  menuContext,
+                  rootNavigator: true,
+                ).pop(); // Dismiss options immediately
                 try {
                   await ref
                       .read(shoppingListControllerProvider)
@@ -1004,49 +970,7 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       initialDistrict: item.district,
       initialSubdistrict: item.subdistrict,
       useNavbarPadding: true,
-      unitOptions: const [
-        'g',
-        'kg',
-        'ml',
-        'l',
-        'pcs',
-        'tbsp',
-        'tsp',
-        'cup',
-        'lb',
-        'oz',
-        'pt',
-        'qt',
-        'gal',
-        'pinch',
-        'dash',
-        'handful',
-        'clove',
-        'bunch',
-        'pack',
-        'bag',
-        'sack',
-        'sachet',
-        'pouch',
-        'carton',
-        'box',
-        'bulb',
-        'head',
-        'dozen',
-        'can',
-        'jar',
-        'bottle',
-        'slice',
-        'butir',
-        'siung',
-        'ikat',
-        'bungkus',
-        'potong',
-        'kaleng',
-        'botol',
-        'cubit',
-        'genggam',
-      ],
+      unitOptions: UnitConverter.allKitchenUnits,
       isEditing: true,
     );
 
@@ -1162,5 +1086,3 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
 
 // Extracted sub-widgets (ShoppingSummaryCard, ProductMappingSheet, formatShoppingCurrency)
 // are imported from subwidgets/shopping_summary_card.dart and subwidgets/shopping_product_mapping_sheet.dart
-
-

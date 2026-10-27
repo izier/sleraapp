@@ -516,6 +516,23 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
             'needsMoreContent': true,
             'reason': _localizationsFor(locale).errorLinkUnavailable,
           };
+        } catch (e, st) {
+          Logger.warn('Parser client AI processing error: $e\n$st');
+          if (jsonLd != null && _hasSufficientStructuredRecipe(jsonLd)) {
+            Logger.log(
+              'PARSER: AI processing failed, recovering via local Schema.org JSON-LD.',
+            );
+            result = _recipeMapFromSchemaOrgJsonLd(
+              jsonLd,
+              detectedSourceUrl: sourceUrl,
+              fallbackLanguage: locale ?? 'en',
+            );
+          } else {
+            result = {
+              'needsMoreContent': true,
+              'reason': _localizationsFor(locale).errorLinkUnavailable,
+            };
+          }
         }
       } else {
         // Fallback: Local scrape failed or lacks evidence (e.g. Web CORS proxy blocked, or anti-bot).
@@ -1873,7 +1890,7 @@ Map<String, dynamic> _parseStructuredIngredientLine(String line) {
   }
 
   final measureRegex = RegExp(
-    r'^([\d\/\.,\s\-]+)?\s*(sdm|sdt|sm|st|kg|gram|gr|g|ons|ml|liter|l|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$',
+    r'^([\d\/\.,\s\-]+)?\s*(?:(sdm|sdt|kg|gram|gr|g|ons|oz|ounce|ounces|lb|lbs|pound|pounds|ml|liter|l|cup|cups|tbsp|tablespoon|tablespoons|tsp|teaspoon|teaspoons|can|cans|clove|cloves|stalk|stalks|pinch|pinches|dash|piece|pieces|pcs|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris|sm|st)\b)?\s*(?:(?:dari|of)\s+)?(.*)$',
     caseSensitive: false,
   );
 

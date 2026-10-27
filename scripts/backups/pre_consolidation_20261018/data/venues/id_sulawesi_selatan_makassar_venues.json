@@ -1,0 +1,74 @@
+{
+  "region": "id_sulawesi_selatan",
+  "city": "makassar",
+  "venues": [
+    {
+      "venueId": "pasar_terong",
+      "venueName": "Pasar Terong",
+      "district": "bontoala",
+      "venueType": "traditional_market",
+      "description": "Pasar induk sayur mayur, cabai rawit, bumbu coto/konro, dan komoditas sembako terbesar di Sulawesi Selatan",
+      "coordinates": { "latitude": -5.1321, "longitude": 119.4285 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_pabaeng_baeng",
+      "venueName": "Pasar Pa'baeng-baeng",
+      "district": "tamalate",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional 24 jam pusat sayur mayur segar dari Malino dan daging sapi lokal",
+      "coordinates": { "latitude": -5.1742, "longitude": 119.4218 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_butung",
+      "venueName": "Pasar Butung",
+      "district": "wajo",
+      "venueType": "traditional_market",
+      "description": "Pusat grosir perdagangan tertua di Makassar kawasan pelabuhan dengan aneka bumbu rempah",
+      "coordinates": { "latitude": -5.1185, "longitude": 119.4121 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_sentral_makassar",
+      "venueName": "Pasar Sentral Makassar (Makassar Mall)",
+      "district": "wajo",
+      "venueType": "traditional_market",
+      "description": "Pasar pusat kota untuk ikan segar, bumbu masak khas Makassar, dan sembako",
+      "coordinates": { "latitude": -5.1245, "longitude": 119.4158 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "bintang",
+      "venueName": "Bintang Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket legendaris lokal Makassar dengan pilihan bumbu, daging, dan kebutuhan pangan lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "gelael",
+      "venueName": "Gelael Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket terpercaya keluarga Makassar untuk produk makanan segar dan bahan dapur berkualitas",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

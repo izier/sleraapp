@@ -729,7 +729,7 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'SPONSORED',
+                          t.homeSponsoredBadge,
                           style: AppTypography.caption2.copyWith(
                             color: AppColors.textPrimary,
                             fontWeight: FontWeight.bold,
@@ -747,12 +747,12 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                       vertical: 6,
                     ),
                     color: AppColors.dividerDark,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: AppRadius.pillRadius,
                     onPressed: () {
                       context.push(RouteNames.billingPlansSettings);
                     },
                     child: Text(
-                      'Upgrade for Ad-Free Experience',
+                      t.upgradeAdFree,
                       style: AppTypography.caption1Emphasized.copyWith(
                         color: AppColors.textOnDark,
                       ),

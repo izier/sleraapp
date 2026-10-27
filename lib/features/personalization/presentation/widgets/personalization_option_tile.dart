@@ -4,6 +4,8 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 
+import '../../../../app/theme/tokens/app_icons.dart';
+
 enum SelectionType { checkbox, radio }
 
 class PersonalizationOptionTile extends StatelessWidget {
@@ -13,6 +15,8 @@ class PersonalizationOptionTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.icon,
+    this.iconPair,
+    this.svgAsset,
     this.emoji,
     this.type = SelectionType.checkbox,
   });
@@ -21,6 +25,8 @@ class PersonalizationOptionTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final IconData? icon;
+  final AppIconPair? iconPair;
+  final String? svgAsset;
   final String? emoji;
   final SelectionType type;
 
@@ -54,6 +60,25 @@ class PersonalizationOptionTile extends StatelessWidget {
             children: [
               if (emoji != null) ...[
                 Text(emoji!, style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: AppSpacing.md),
+              ] else if (iconPair != null) ...[
+                AppIcon(
+                  iconPair!,
+                  selected: isSelected,
+                  size: AppIconSize.control,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ] else if (svgAsset != null) ...[
+                AppIcon.svg(
+                  svgAsset!,
+                  size: AppIconSize.control,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: AppSpacing.md),
               ] else if (icon != null) ...[
                 Icon(

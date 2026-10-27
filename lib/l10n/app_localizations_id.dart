@@ -1621,12 +1621,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get personalizationCityTitle => 'Kota atau Kabupaten';
 
   @override
-  String get personalizationCitySubtitle =>
-      'Mengaktifkan akurasi harga pasar hiper-lokal dan intelijen bahan pangan.';
+  String get personalizationCitySubtitle => 'Mengaktifkan akurasi harga pasar hiper-lokal dan intelijen bahan pangan.';
 
   @override
-  String get personalizationCityCustomHint =>
-      'Ketik nama kota atau kabupaten lain...';
+  String get personalizationCityCustomHint => 'Ketik nama kota atau kabupaten lain...';
+
+  @override
+  String get personalizationDetailedLocationTitle => 'Lokasi Detail (Opsional)';
+
+  @override
+  String get personalizationDetailedLocationSubtitle => 'Kecamatan, kelurahan, atau alamat untuk akurasi intelijen pasar lokal.';
+
+  @override
+  String get personalizationDistrictLabel => 'Kecamatan / District';
+
+  @override
+  String get personalizationDistrictHint => 'contoh: Kebayoran Baru, Gubeng';
+
+  @override
+  String get personalizationSubdistrictLabel => 'Kelurahan / Desa';
+
+  @override
+  String get personalizationSubdistrictHint => 'contoh: Gandaria Utara, Baratajaya';
+
+  @override
+  String get personalizationAddressLabel => 'Alamat Jalan / Tempat';
+
+  @override
+  String get personalizationAddressHint => 'contoh: Jl. Senopati No. 12';
 
   @override
   String get quantityDisplayTitle => 'Bagaimana SLERA menampilkan takaran?';
@@ -2605,6 +2627,76 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatCamera => 'Kamera';
 
   @override
+  String get callAnswer => 'Terima';
+
+  @override
+  String get callDecline => 'Tolak';
+
+  @override
+  String get callMute => 'Bisukan';
+
+  @override
+  String get callUnmute => 'Bunyikan';
+
+  @override
+  String get callSpeaker => 'Speaker';
+
+  @override
+  String get callEarpiece => 'Speaker Dalam';
+
+  @override
+  String get callFlipCamera => 'Putar';
+
+  @override
+  String get callMinimize => 'Minimalkan';
+
+  @override
+  String get callIncomingAudio => 'Panggilan audio masuk...';
+
+  @override
+  String get callIncomingVideo => 'Panggilan video masuk...';
+
+  @override
+  String get callIncoming => 'Panggilan masuk...';
+
+  @override
+  String get callGroupAudio => 'Panggilan Audio Grup';
+
+  @override
+  String get callGroupVideo => 'Panggilan Video Grup';
+
+  @override
+  String callParticipantsConnected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count peserta terhubung',
+      one: '1 peserta terhubung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get callAlreadyActive => 'Anda sedang dalam panggilan lain.';
+
+  @override
+  String get callMissed => 'Panggilan Tak Terjawab';
+
+  @override
+  String get callDeclined => 'Panggilan Ditolak';
+
+  @override
+  String get callEnded => 'Panggilan Berakhir';
+
+  @override
+  String get callBack => 'Panggil Balik';
+
+  @override
+  String callDuration(String duration) {
+    return 'Durasi: $duration';
+  }
+
+  @override
   String get chatGroupName => 'Nama Grup';
 
   @override
@@ -3395,6 +3487,123 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get owner => 'Pemilik';
+
+  @override
+  String get leaveHousehold => 'Keluar dari Rumah Tangga';
+
+  @override
+  String get leaveHouseholdConfirmTitle => 'Keluar dari rumah tangga ini?';
+
+  @override
+  String get leaveHouseholdConfirmMessage => 'Kamu akan kembali ke dapur pribadimu.';
+
+  @override
+  String get leaveHouseholdSuccess => 'Berhasil keluar dari rumah tangga';
+
+  @override
+  String get renameHousehold => 'Ubah Nama Dapur';
+
+  @override
+  String get renameHouseholdHint => 'Masukkan nama dapur';
+
+  @override
+  String get renameHouseholdSuccess => 'Nama dapur berhasil diubah';
+
+  @override
+  String get joinHousehold => 'Gabung ke Dapur';
+
+  @override
+  String get joinHouseholdCodeHint => 'Masukkan kode rumah tangga';
+
+  @override
+  String get joinHouseholdSuccess => 'Berhasil bergabung ke dapur!';
+
+  @override
+  String get pendingInvitations => 'Undangan Tertunda';
+
+  @override
+  String invitedBy(String name) {
+    return 'Diundang oleh $name';
+  }
+
+  @override
+  String get acceptInvite => 'Terima';
+
+  @override
+  String get declineInvite => 'Tolak';
+
+  @override
+  String get cancelInvite => 'Batal';
+
+  @override
+  String get inviteSent => 'Undangan terkirim!';
+
+  @override
+  String inviteAccepted(String name) {
+    return 'Berhasil bergabung dengan $name!';
+  }
+
+  @override
+  String get inviteDeclined => 'Undangan ditolak';
+
+  @override
+  String get inviteCancelled => 'Undangan dibatalkan';
+
+  @override
+  String get kitchenInviteBannerTitle => 'Undangan Dapur';
+
+  @override
+  String kitchenInviteBannerBody(String name, String household) {
+    return '$name mengundangmu bergabung ke \"$household\"';
+  }
+
+  @override
+  String get alreadyMember => 'Pengguna sudah menjadi anggota';
+
+  @override
+  String get switchKitchen => 'Ganti Dapur';
+
+  @override
+  String get yourKitchens => 'Dapur Anda';
+
+  @override
+  String get createKitchen => 'Buat Dapur Baru';
+
+  @override
+  String get createKitchenHint => 'Masukkan nama dapur (misal: Rumah Liburan)';
+
+  @override
+  String get createKitchenSuccess => 'Dapur baru berhasil dibuat!';
+
+  @override
+  String get deleteKitchen => 'Hapus Dapur';
+
+  @override
+  String get deleteKitchenConfirmTitle => 'Hapus Dapur Ini?';
+
+  @override
+  String get deleteKitchenConfirmBody => 'Tindakan ini akan menghapus dapur ini dan inventarisnya secara permanen. Tindakan tidak dapat dibatalkan.';
+
+  @override
+  String get deleteKitchenSuccess => 'Dapur berhasil dihapus';
+
+  @override
+  String get cannotDeleteSoleKitchen => 'Anda tidak dapat menghapus satu-satunya dapur Anda';
+
+  @override
+  String get multiKitchenProTitle => 'Kelola Banyak Dapur';
+
+  @override
+  String get multiKitchenProDescription => 'Pengguna Pro dapat mengelola hingga 2 dapur berbeda dengan pantri terpisah sembari berbagi kuota kredit AI.';
+
+  @override
+  String get upgradeToPro => 'Tingkatkan ke Pro';
+
+  @override
+  String get activeKitchen => 'Aktif';
+
+  @override
+  String get kitchenLimitReached => 'Batas jumlah dapur telah tercapai untuk paket Anda';
 
   @override
   String get cameraPermissionRequired => 'Akses Kamera Diperlukan';
@@ -4988,6 +5197,18 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get callMicrophonePermissionRequired => 'Izin Mikrofon Diperlukan';
+
+  @override
+  String get callMicrophonePermissionExplanation => 'Slera memerlukan akses mikrofon untuk melakukan panggilan audio dan video. Silakan aktifkan izin mikrofon di pengaturan perangkat.';
+
+  @override
+  String get callCameraPermissionRequired => 'Izin Kamera Diperlukan';
+
+  @override
+  String get callCameraPermissionExplanation => 'Slera memerlukan akses kamera untuk panggilan video. Silakan aktifkan izin kamera di pengaturan perangkat.';
+
+  @override
   String get noSharedDocuments => 'Belum ada dokumen yang dibagikan';
 
   @override
@@ -5350,8 +5571,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get kitchenToolsTitle => 'Menu & Alat Dapur';
 
   @override
-  String get kitchenToolsSubtitle =>
-      'Chef AI, radar pasar pangan, dan integrasi pintar';
+  String get kitchenToolsSubtitle => 'Chef AI, radar pasar pangan, dan integrasi pintar';
 
   @override
   String get kitchenInsightsTitle => 'Wawasan Dapur';
@@ -5371,7 +5591,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get recipeTabCook => 'Masak';
 
   @override
-  String get recipeTabCost => 'Biaya & Nutrisi';
+  String get recipeTabCost => 'Biaya';
 
   @override
   String get recipeTabVariations => 'Variasi';
@@ -6155,4 +6375,171 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get noSearchHistory => 'Belum ada riwayat pencarian';
+
+  @override
+  String get leaveGroupConfirmTitle => 'Keluar dari Grup';
+
+  @override
+  String get leaveGroupConfirmMessage => 'Apakah kamu yakin ingin keluar dari grup ini? Kamu tidak akan lagi menerima pesan baru.';
+
+  @override
+  String get deleteGroupConfirmTitle => 'Hapus Grup';
+
+  @override
+  String get deleteGroupConfirmMessage => 'Apakah kamu yakin ingin menghapus grup ini? Semua pesan dan media akan dihapus untuk semua orang.';
+
+  @override
+  String get sharingRestrictedToast => 'Penerusan pesan dibatasi di chat ini';
+
+  @override
+  String get sharingEnabledToast => 'Penerusan pesan diaktifkan untuk chat ini';
+
+  @override
+  String get householdCodeCopied => 'Kode dapur disalin ke papan klip';
+
+  @override
+  String get addFromHousehold => 'Tambah dari Dapur';
+
+  @override
+  String get noBlockedUsers => 'Tidak ada pengguna yang diblokir';
+
+  @override
+  String get failedToLoadBlockedUsers => 'Gagal memuat pengguna yang diblokir';
+
+  @override
+  String userUnblockSuccess(String name) {
+    return '$name telah dibuka blokirnya.';
+  }
+
+  @override
+  String failedToUnblockUser(String error) {
+    return 'Gagal membuka blokir pengguna: $error';
+  }
+
+  @override
+  String get unblock => 'Buka Blokir';
+
+  @override
+  String get noReportsSubmitted => 'Belum ada laporan yang dikirim';
+
+  @override
+  String get failedToLoadReports => 'Gagal memuat laporan';
+
+  @override
+  String reportReasonPrefix(String reason) {
+    return 'Alasan: $reason';
+  }
+
+  @override
+  String get soundAndHaptics => 'Suara & Haptik';
+
+  @override
+  String get soundHapticsSubtitle => 'Umpan balik suara dan getaran halus untuk belanja, dapur, memasak, dan panggilan.';
+
+  @override
+  String get soundEffectsTitle => 'Efek Suara';
+
+  @override
+  String get soundEffectsSubtitle => 'Putar nada audio untuk ketukan, item, alarm, dan pesan';
+
+  @override
+  String get hapticFeedbackTitle => 'Umpan Balik Haptik';
+
+  @override
+  String get hapticFeedbackSubtitle => 'Getar halus pada pilihan, tombol, dan tindakan yang selesai';
+
+  @override
+  String get browseOtherAppsDesc => 'Pilih Pengelola File, Google Drive, Galeri...';
+
+  @override
+  String get selectAlbum => 'Pilih Album';
+
+  @override
+  String get ephemeralPickerDesc => 'Pilih berapa lama penerima dapat melihat atau mendengarkan media ini.';
+
+  @override
+  String failedToPickImage(String error) {
+    return 'Gagal memilih gambar: $error';
+  }
+
+  @override
+  String failedToCreateGroup(String error) {
+    return 'Gagal membuat grup: $error';
+  }
+
+  @override
+  String get collabListSubtitle => 'Izinkan orang lain menambahkan resep dan bite ke daftar ini.';
+
+  @override
+  String get householdListSubtitle => 'Anggota dapur akan otomatis mendapatkan akses edit.';
+
+  @override
+  String get noListsYet => 'Belum ada daftar. Buat daftar pertamamu di atas!';
+
+  @override
+  String get creatingAction => 'Membuat...';
+
+  @override
+  String get noFlexibleMealsQueued => 'Tidak ada rencana makan fleksibel dalam antrean. Simpan resep sebagai rencana fleksibel untuk dimasak kapan saja tanpa tanggal tertentu.';
+
+  @override
+  String get specificDate => 'Tanggal Tertentu';
+
+  @override
+  String get addedToFlexibleQueue => 'Ditambahkan ke antrean masak fleksibel. Kamu bisa menjadwalkan tanggal tertentu kapan saja saat siap.';
+
+  @override
+  String get noPantryItemsInStock => 'Tidak ada bahan dapur yang tersedia. Tambahkan bahan ke dapurmu untuk mulai memasak!';
+
+  @override
+  String get biteTitle => 'Judul Bite';
+
+  @override
+  String get biteCategory => 'Kategori';
+
+  @override
+  String get captionAndKitchenTips => 'Keterangan & Tips Dapur';
+
+  @override
+  String get captionKitchenTipsHint => 'Bagikan teknik rahasia, substitusi, atau tips memasak untuk Bite ini...';
+
+  @override
+  String get uploadVideo => 'Unggah Video';
+
+  @override
+  String get uploadVideoSubtitle => 'Rekam atau pilih video dari galeri (Maks. 3 menit)';
+
+  @override
+  String get videoSelected => 'Video Dipilih';
+
+  @override
+  String get attachedRecipe => 'Resep Tertaut';
+
+  @override
+  String get linkStructuredRecipe => 'Tautkan Resep Terstruktur';
+
+  @override
+  String get linkRecipeExplanation => 'Memungkinkan penonton memasak, berbelanja bahan, dan mengikuti langkah resep';
+
+  @override
+  String get upgradeAdFree => 'Tingkatkan untuk Pengalaman Bebas Iklan';
+
+  @override
+  String get switchedBadge => 'DIGANTI';
+
+  @override
+  String get swappableBadge => 'BISA DIGANTI';
+
+  @override
+  String originallyWithIngredient(String name) {
+    return 'Semula: $name';
+  }
+
+  @override
+  String get costDriversSubtitle => 'Bahan berikut memiliki kontribusi biaya tertinggi. Negosiasi atau substitusi bahan ini berdampak paling besar pada margin.';
+
+  @override
+  String costDriversCount(int count) {
+    return '$count bahan';
+  }
 }

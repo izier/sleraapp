@@ -250,9 +250,9 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                                   item.completedByUserName != null)
                                 Text(
                                   'Completed by ${item.completedByUserName}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
-                                    color: AppColors.success,
+                                    color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),

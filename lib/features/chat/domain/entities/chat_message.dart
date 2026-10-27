@@ -7,16 +7,19 @@ class PollOption {
   });
 
   factory PollOption.fromMap(Map<String, dynamic> map) => PollOption(
-        id: map['id'] ?? '',
-        text: map['text'] ?? '',
-        voterIds: (map['voterIds'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            const [],
-        voterNames: (map['voterNames'] as Map<String, dynamic>?)
-                ?.map((k, v) => MapEntry(k, v.toString())) ??
-            const {},
-      );
+    id: map['id'] ?? '',
+    text: map['text'] ?? '',
+    voterIds:
+        (map['voterIds'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const [],
+    voterNames:
+        (map['voterNames'] as Map<String, dynamic>?)?.map(
+          (k, v) => MapEntry(k, v.toString()),
+        ) ??
+        const {},
+  );
 
   final String id;
   final String text;
@@ -24,11 +27,11 @@ class PollOption {
   final Map<String, String> voterNames;
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'text': text,
-        'voterIds': voterIds,
-        'voterNames': voterNames,
-      };
+    'id': id,
+    'text': text,
+    'voterIds': voterIds,
+    'voterNames': voterNames,
+  };
 }
 
 class ChecklistItem {
@@ -42,15 +45,15 @@ class ChecklistItem {
   });
 
   factory ChecklistItem.fromMap(Map<String, dynamic> map) => ChecklistItem(
-        id: map['id']?.toString() ?? '',
-        text: map['text']?.toString() ?? '',
-        isCompleted: map['isCompleted'] == true,
-        completedByUserId: map['completedByUserId']?.toString(),
-        completedByUserName: map['completedByUserName']?.toString(),
-        completedAt: map['completedAt'] != null
-            ? DateTime.tryParse(map['completedAt'].toString())
-            : null,
-      );
+    id: map['id']?.toString() ?? '',
+    text: map['text']?.toString() ?? '',
+    isCompleted: map['isCompleted'] == true,
+    completedByUserId: map['completedByUserId']?.toString(),
+    completedByUserName: map['completedByUserName']?.toString(),
+    completedAt: map['completedAt'] != null
+        ? DateTime.tryParse(map['completedAt'].toString())
+        : null,
+  );
 
   final String id;
   final String text;
@@ -60,13 +63,13 @@ class ChecklistItem {
   final DateTime? completedAt;
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'text': text,
-        'isCompleted': isCompleted,
-        'completedByUserId': completedByUserId,
-        'completedByUserName': completedByUserName,
-        'completedAt': completedAt?.toIso8601String(),
-      };
+    'id': id,
+    'text': text,
+    'isCompleted': isCompleted,
+    'completedByUserId': completedByUserId,
+    'completedByUserName': completedByUserName,
+    'completedAt': completedAt?.toIso8601String(),
+  };
 
   ChecklistItem copyWith({
     String? id,
@@ -148,6 +151,10 @@ class ChatMessage {
     this.historySubtitle,
     this.historyTotalCost,
     this.historyItems = const [],
+    this.callId,
+    this.callType,
+    this.callStatus,
+    this.callDurationSeconds,
     this.isViewOnce = false,
     this.ephemeralSeconds,
     this.isOpened = false,
@@ -252,11 +259,25 @@ class ChatMessage {
   final double? historyTotalCost;
   final List<String> historyItems;
 
+  /// Call record fields
+  final String? callId;
+  final String? callType;
+  final String? callStatus;
+  final int? callDurationSeconds;
+
   String get previewSnippet {
     if (isViewOnce) return '🔒 View Once';
     if (ephemeralSeconds != null) return '⏱️ Timed message';
 
     switch (type) {
+      case 'call':
+        final isVideo = callType == 'video';
+        final isMissed = callStatus == 'missed' || callStatus == 'declined';
+        final icon = isVideo ? '🎥' : '📞';
+        if (isMissed) {
+          return '$icon Missed Call';
+        }
+        return '$icon ${isVideo ? 'Video' : 'Audio'} Call';
       case 'image':
         return text.trim().isNotEmpty ? '📷 ${text.trim()}' : '📷 Photo';
       case 'media_group':
@@ -327,6 +348,9 @@ class ChatRoom {
     required this.participantNames,
     this.lastMessage,
     this.lastMessageTime,
+    this.lastMessageSenderId,
+    this.lastMessageSenderName,
+    this.lastMessageStatus,
     this.isHouseholdRoom = false,
     this.unreadCounts = const {},
     this.isGroup = false,
@@ -354,6 +378,9 @@ class ChatRoom {
   final Map<String, String> participantNames;
   final String? lastMessage;
   final DateTime? lastMessageTime;
+  final String? lastMessageSenderId;
+  final String? lastMessageSenderName;
+  final String? lastMessageStatus;
   final bool isHouseholdRoom;
   final Map<String, int> unreadCounts;
 
@@ -403,6 +430,28 @@ class ChatRoom {
     return lastMessage;
   }
 
+  /// Returns the effective last message sender ID for [userId].
+  String? lastMessageSenderIdFor(String userId) {
+    final userCleared = clearedAt[userId];
+    if (userCleared != null && lastMessageTime != null) {
+      if (!lastMessageTime!.isAfter(userCleared)) {
+        return null;
+      }
+    }
+    return lastMessageSenderId;
+  }
+
+  /// Returns the effective last message sender name for [userId].
+  String? lastMessageSenderNameFor(String userId) {
+    final userCleared = clearedAt[userId];
+    if (userCleared != null && lastMessageTime != null) {
+      if (!lastMessageTime!.isAfter(userCleared)) {
+        return null;
+      }
+    }
+    return lastMessageSenderName;
+  }
+
   /// Returns the effective last message timestamp for [userId],
   /// or null if the chat was cleared after the last message.
   DateTime? lastMessageTimeFor(String userId) {
@@ -432,6 +481,9 @@ class ChatRoom {
     Map<String, String>? participantNames,
     String? lastMessage,
     DateTime? lastMessageTime,
+    String? lastMessageSenderId,
+    String? lastMessageSenderName,
+    String? lastMessageStatus,
     Map<String, int>? unreadCounts,
     bool? isGroup,
     String? groupName,
@@ -459,14 +511,19 @@ class ChatRoom {
       participantNames: participantNames ?? this.participantNames,
       lastMessage: lastMessage ?? this.lastMessage,
       lastMessageTime: lastMessageTime ?? this.lastMessageTime,
+      lastMessageSenderId: lastMessageSenderId ?? this.lastMessageSenderId,
+      lastMessageSenderName:
+          lastMessageSenderName ?? this.lastMessageSenderName,
+      lastMessageStatus: lastMessageStatus ?? this.lastMessageStatus,
       unreadCounts: unreadCounts ?? this.unreadCounts,
       isGroup: isGroup ?? this.isGroup,
       groupName: groupName ?? this.groupName,
       groupAvatarUrl: groupAvatarUrl ?? this.groupAvatarUrl,
       groupDescription: groupDescription ?? this.groupDescription,
       createdBy: createdBy ?? this.createdBy,
-      activeCallId:
-          clearActiveCallId ? null : (activeCallId ?? this.activeCallId),
+      activeCallId: clearActiveCallId
+          ? null
+          : (activeCallId ?? this.activeCallId),
       adminUserIds: adminUserIds ?? this.adminUserIds,
       pinnedMessageId: pinnedMessageId ?? this.pinnedMessageId,
       pinnedMessageIds: pinnedMessageIds ?? this.pinnedMessageIds,

@@ -11,6 +11,7 @@ import '../services/firebase/notification_service.dart';
 import '../shared/providers/app_settings_provider.dart';
 import '../services/sharing/shared_recipe_intent_provider.dart';
 import '../features/cooking/presentation/widgets/cooking_pip_overlay.dart';
+import '../features/chat/presentation/widgets/call_pip_overlay.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme_data.dart';
 import 'theme/app_theme_extension.dart';
@@ -68,7 +69,9 @@ class _SleraAppState extends ConsumerState<SleraApp> {
       if (initialUri != null) {
         _handleHomeWidgetUri(initialUri);
       }
-      _homeWidgetSubscription = HomeWidget.widgetClicked.listen(_handleHomeWidgetUri);
+      _homeWidgetSubscription = HomeWidget.widgetClicked.listen(
+        _handleHomeWidgetUri,
+      );
     } catch (e) {
       Logger.log('HomeWidget deep link init skipped on platform: $e');
     }
@@ -122,6 +125,7 @@ class _SleraAppState extends ConsumerState<SleraApp> {
           children: [
             _SharedRecipeIntentListener(child: child ?? const SizedBox()),
             const CookingPipOverlay(),
+            const CallPipOverlay(),
           ],
         );
       },

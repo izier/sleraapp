@@ -2,6 +2,7 @@ import '../../../pantry/domain/entities/pantry_line.dart';
 import '../entities/generated_ingredient_price_estimate.dart';
 import '../entities/regional_price_index.dart';
 
+import '../../../../shared/utils/culinary_quantity_terms.dart';
 import '../../../../shared/utils/unit_converter.dart';
 
 enum IngredientCostSource {
@@ -168,6 +169,7 @@ class IngredientCostResolver {
       sourceId: index.id,
       pricedAt: index.updatedAt,
       index: index,
+      referenceGrams: index.referenceGrams?.toDouble(),
     );
   }
 
@@ -204,6 +206,7 @@ class IngredientCostResolver {
       sourceId: parentIndex.id,
       pricedAt: parentIndex.updatedAt,
       index: parentIndex,
+      referenceGrams: parentIndex.referenceGrams?.toDouble(),
     );
 
     if (resolution == null) return null;
@@ -275,6 +278,7 @@ class IngredientCostResolver {
     DateTime? pricedAt,
     DateTime? expiresAt,
     RegionalPriceIndex? index,
+    double? referenceGrams,
   }) {
     if (estimatedPrice <= 0 || pricedQuantity <= 0) return null;
 
@@ -287,6 +291,7 @@ class IngredientCostResolver {
       pricedQuantity: pricedQuantity,
       pricedUnit: safePricedUnit,
       confidence: confidence,
+      referenceGrams: referenceGrams,
     );
     if (conversion == null) return null;
 
@@ -349,6 +354,7 @@ class IngredientCostResolver {
     required double pricedQuantity,
     required String pricedUnit,
     required double confidence,
+    double? referenceGrams,
   }) {
     final requested = requestedUnit.toLowerCase().trim();
     final priced = pricedUnit.toLowerCase().trim();
@@ -365,7 +371,123 @@ class IngredientCostResolver {
       );
     }
 
+    if (CulinaryQuantityTerms.isAsNeededUnit(requested) ||
+        requested == 'secukupnya' ||
+        requested == 'to taste' ||
+        requested == 'as needed') {
+      final nominalScale = priced == 'kg' ? 0.01 : 0.05;
+      return _IngredientPricingConversion(
+        scale: nominalScale,
+        canonicalQuantity: 1,
+        canonicalUnit: 'pinch',
+        kind: 'as_needed_nominal',
+        confidence: (confidence * 0.70).clamp(0, 1).toDouble(),
+        requiresReview: false,
+      );
+    }
+
     if (requestedFamily == null || pricedFamily == null) return null;
+
+    // Cross-family count <-> mass conversion using referenceGrams (or culinary produce defaults)
+    final effectiveReferenceGrams =
+        referenceGrams ?? _fallbackReferenceGrams(requested, priced);
+    if (effectiveReferenceGrams != null && effectiveReferenceGrams > 0) {
+      if (requestedFamily == 'count' && pricedFamily == 'mass') {
+        final totalGrams = requestedQuantity * effectiveReferenceGrams;
+        final convertedToPriced = UnitConverter.convert(
+          totalGrams,
+          'g',
+          priced,
+        );
+        if (convertedToPriced != null && convertedToPriced > 0) {
+          final normalized = UnitConverter.normalize(
+            requestedQuantity,
+            requestedUnit,
+          );
+          final adjustedConfidence = (confidence * 0.85).clamp(0, 1).toDouble();
+          return _IngredientPricingConversion(
+            scale: convertedToPriced / pricedQuantity,
+            canonicalQuantity: normalized.quantity,
+            canonicalUnit: normalized.unit,
+            kind: 'reference_grams_scaling',
+            confidence: adjustedConfidence,
+            requiresReview: adjustedConfidence < 0.6,
+          );
+        }
+      } else if (requestedFamily == 'mass' && pricedFamily == 'count') {
+        final requestedGrams = UnitConverter.convert(
+          requestedQuantity,
+          requested,
+          'g',
+        );
+        if (requestedGrams != null && requestedGrams > 0) {
+          final countUnits = requestedGrams / effectiveReferenceGrams;
+          final normalized = UnitConverter.normalize(
+            requestedQuantity,
+            requestedUnit,
+          );
+          final adjustedConfidence = (confidence * 0.85).clamp(0, 1).toDouble();
+          return _IngredientPricingConversion(
+            scale: countUnits / pricedQuantity,
+            canonicalQuantity: normalized.quantity,
+            canonicalUnit: normalized.unit,
+            kind: 'reference_grams_scaling',
+            confidence: adjustedConfidence,
+            requiresReview: adjustedConfidence < 0.6,
+          );
+        }
+      }
+    }
+
+    // Cross-family mass <-> volume conversion (culinary density ~1.0 g/ml)
+    if ((requestedFamily == 'mass' && pricedFamily == 'volume') ||
+        (requestedFamily == 'volume' && pricedFamily == 'mass')) {
+      final double? convertedGramsOrMl = requestedFamily == 'volume'
+          ? UnitConverter.convert(requestedQuantity, requestedUnit, 'ml')
+          : UnitConverter.convert(requestedQuantity, requestedUnit, 'g');
+      if (convertedGramsOrMl != null && convertedGramsOrMl > 0) {
+        final double? convertedToPriced = pricedFamily == 'mass'
+            ? UnitConverter.convert(convertedGramsOrMl, 'g', pricedUnit)
+            : UnitConverter.convert(convertedGramsOrMl, 'ml', pricedUnit);
+        if (convertedToPriced != null && convertedToPriced > 0) {
+          final normalized = UnitConverter.normalize(
+            requestedQuantity,
+            requestedUnit,
+          );
+          final adjustedConfidence = (confidence * 0.7).clamp(0, 1).toDouble();
+          return _IngredientPricingConversion(
+            scale: convertedToPriced / pricedQuantity,
+            canonicalQuantity: normalized.quantity,
+            canonicalUnit: normalized.unit,
+            kind: 'density_heuristic',
+            confidence: adjustedConfidence,
+            requiresReview: adjustedConfidence < 0.6,
+          );
+        }
+      }
+    }
+
+    // Volume <-> Pack / Bungkus conversion (e.g. 1.5 tbsp butter against 200g pack)
+    if (requestedFamily == 'volume' &&
+        (priced == 'pack' || priced == 'bungkus' || priced == 'kotak')) {
+      final ml = UnitConverter.convert(requestedQuantity, requestedUnit, 'ml');
+      if (ml != null && ml > 0) {
+        const standardPackMl = 200.0;
+        final scale = (ml / standardPackMl) / pricedQuantity;
+        final normalized = UnitConverter.normalize(
+          requestedQuantity,
+          requestedUnit,
+        );
+        return _IngredientPricingConversion(
+          scale: scale,
+          canonicalQuantity: normalized.quantity,
+          canonicalUnit: normalized.unit,
+          kind: 'pack_volume_heuristic',
+          confidence: (confidence * 0.75).clamp(0, 1).toDouble(),
+          requiresReview: true,
+        );
+      }
+    }
 
     if (requestedFamily == 'count' || pricedFamily == 'count') {
       if (!_canScaleCountUnits(requested, priced)) return null;
@@ -392,21 +514,26 @@ class IngredientCostResolver {
       );
     }
 
-    final massVolume =
-        (requestedFamily == 'mass' && pricedFamily == 'volume') ||
-        (requestedFamily == 'volume' && pricedFamily == 'mass');
-    if (massVolume) {
-      final adjustedConfidence = (confidence * 0.7).clamp(0, 1).toDouble();
-      return _IngredientPricingConversion(
-        scale: convertedQuantity / pricedQuantity,
-        canonicalQuantity: normalized.quantity,
-        canonicalUnit: normalized.unit,
-        kind: 'density_heuristic',
-        confidence: adjustedConfidence,
-        requiresReview: adjustedConfidence < 0.6,
-      );
-    }
+    return null;
+  }
 
+  static double? _fallbackReferenceGrams(String requested, String priced) {
+    if (requested == 'pcs' ||
+        requested == 'piece' ||
+        requested == 'buah' ||
+        requested == 'butir' ||
+        requested == 'item') {
+      return 120.0;
+    }
+    if (requested == 'clove' || requested == 'siung') {
+      return 5.0;
+    }
+    if (requested == 'bulb' || requested == 'bonggol') {
+      return 40.0;
+    }
+    if (requested == 'pack' || requested == 'bungkus') {
+      return 250.0;
+    }
     return null;
   }
 
@@ -420,11 +547,53 @@ class IngredientCostResolver {
       'butir',
       'item',
       'items',
+      'siung',
+      'clove',
+      'stalk',
+      'batang',
+      'lembar',
+      'leaf',
+      'leaves',
+      'cluster',
+      'dompolan',
+      'ruas',
+      'tangkai',
+      'sprig',
+      'sprigs',
+      'papan',
+      'sisir',
+      'comb',
+      'tongkol',
+      'ear',
+      'bulb',
+      'bonggol',
+      'head',
+      'slice',
+      'potong',
+      'ekor',
+      'whole',
+      'pack',
+      'bungkus',
+      'ikat',
+      'bunch',
     };
     const dozenUnits = {'dozen', 'lusin'};
-    return (eachUnits.contains(requested) && eachUnits.contains(priced)) ||
-        (eachUnits.contains(requested) && dozenUnits.contains(priced)) ||
-        (dozenUnits.contains(requested) && eachUnits.contains(priced));
+    const trayUnits = {'tray', 'rak'};
+
+    final isEachR = eachUnits.contains(requested);
+    final isEachP = eachUnits.contains(priced);
+    final isDozenR = dozenUnits.contains(requested);
+    final isDozenP = dozenUnits.contains(priced);
+    final isTrayR = trayUnits.contains(requested);
+    final isTrayP = trayUnits.contains(priced);
+
+    return (isEachR && isEachP) ||
+        (isEachR && isDozenP) ||
+        (isDozenR && isEachP) ||
+        (isEachR && isTrayP) ||
+        (isTrayR && isEachP) ||
+        (isDozenR && isTrayP) ||
+        (isTrayR && isDozenP);
   }
 }
 

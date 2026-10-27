@@ -76,8 +76,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final controller = ref.read(chatControllerProvider);
     final currentUser = ref.read(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
-    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
-    final anyUnpinned = selectedRooms.any((r) => !r.pinnedByUsers.contains(currentUserId));
+    final selectedRooms = allRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
+    final anyUnpinned = selectedRooms.any(
+      (r) => !r.pinnedByUsers.contains(currentUserId),
+    );
 
     for (final room in selectedRooms) {
       await controller.togglePinChat(roomId: room.id, isPinned: anyUnpinned);
@@ -89,7 +93,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final controller = ref.read(chatControllerProvider);
     final currentUser = ref.read(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
-    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final selectedRooms = allRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
     final anyUnmuted = selectedRooms.any((r) => !r.isMutedFor(currentUserId));
 
     if (!anyUnmuted) {
@@ -115,10 +121,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     }
   }
 
-  Future<void> _batchToggleRead(List<ChatRoom> allRooms, String currentUserId) async {
+  Future<void> _batchToggleRead(
+    List<ChatRoom> allRooms,
+    String currentUserId,
+  ) async {
     final controller = ref.read(chatControllerProvider);
-    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
-    final anyUnread = selectedRooms.any((r) => r.unreadCountFor(currentUserId) > 0);
+    final selectedRooms = allRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
+    final anyUnread = selectedRooms.any(
+      (r) => r.unreadCountFor(currentUserId) > 0,
+    );
 
     for (final room in selectedRooms) {
       if (anyUnread) {
@@ -132,7 +145,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _batchClear(List<ChatRoom> allRooms) async {
     final t = AppLocalizations.of(context)!;
-    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final selectedRooms = allRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
 
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
@@ -151,7 +166,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.clearedHistoryForCount(selectedRooms.length))),
+          SnackBar(
+            content: Text(t.clearedHistoryForCount(selectedRooms.length)),
+          ),
         );
         _exitSelectionMode();
       }
@@ -161,7 +178,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   Future<void> _batchDelete(List<ChatRoom> allRooms) async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final selectedRooms = allRooms.where((r) => _selectedRoomIds.contains(r.id)).toList();
+    final selectedRooms = allRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
 
     ChatDeleteModal.show(
       context,
@@ -192,9 +211,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             await controller.deleteChatForMe(roomId: room.id);
           }
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.chatDeleteForMe)),
-            );
+            messenger.showSnackBar(SnackBar(content: Text(t.chatDeleteForMe)));
           }
           _exitSelectionMode();
         } catch (e) {
@@ -280,9 +297,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'pin',
                       child: Row(
                         children: [
-                          Icon(CupertinoIcons.pin, color: theme.colorScheme.onSurface, size: 20),
+                          Icon(
+                            CupertinoIcons.pin,
+                            color: theme.colorScheme.onSurface,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
-                          Text(t.pinUnpinAction, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
+                          Text(
+                            t.pinUnpinAction,
+                            style: AppTypography.subheadline.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -290,9 +316,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'mute',
                       child: Row(
                         children: [
-                          Icon(CupertinoIcons.bell_slash, color: theme.colorScheme.onSurface, size: 20),
+                          Icon(
+                            CupertinoIcons.bell_slash,
+                            color: theme.colorScheme.onSurface,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
-                          Text(t.muteAction, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
+                          Text(
+                            t.muteAction,
+                            style: AppTypography.subheadline.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -300,9 +335,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'read',
                       child: Row(
                         children: [
-                          Icon(CupertinoIcons.checkmark_circle, color: theme.colorScheme.onSurface, size: 20),
+                          Icon(
+                            CupertinoIcons.checkmark_circle,
+                            color: theme.colorScheme.onSurface,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
-                          Text(t.markReadUnread, style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface)),
+                          Text(
+                            t.markReadUnread,
+                            style: AppTypography.subheadline.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -311,11 +355,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'clear',
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.clear_thick, color: AppColors.warning, size: 20),
+                          const Icon(
+                            CupertinoIcons.clear_thick,
+                            color: AppColors.warning,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
                           Text(
                             t.chatClearHistory,
-                            style: AppTypography.subheadline.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
+                            style: AppTypography.subheadline.copyWith(
+                              color: AppColors.warning,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -324,11 +375,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.delete, color: AppColors.error, size: 20),
+                          const Icon(
+                            CupertinoIcons.delete,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
                           Text(
                             t.delete,
-                            style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
+                            style: AppTypography.subheadline.copyWith(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -390,16 +448,36 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         final displayTitle = isGroup
                             ? (room.groupName ?? t.chatGroupChat)
                             : (room.participantNames[otherParticipantId] ??
-                                t.unknownUser);
+                                  t.unknownUser);
                         final otherAvatarAsync = ref.watch(
                           userProfileProvider(otherParticipantId),
                         );
 
                         final unreadCount = room.unreadCountFor(currentUserId);
-                        final effectiveLastMessage = room.lastMessageFor(currentUserId);
-                        final effectiveLastMessageTime = room.lastMessageTimeFor(currentUserId);
+                        final effectiveLastMessage = room.lastMessageFor(
+                          currentUserId,
+                        );
+                        final effectiveLastMessageTime = room
+                            .lastMessageTimeFor(currentUserId);
+                        final lastSenderId = room.lastMessageSenderIdFor(
+                          currentUserId,
+                        );
+                        final lastSenderName = room.lastMessageSenderNameFor(
+                          currentUserId,
+                        );
+                        final isLastSenderMe =
+                            lastSenderId != null &&
+                            lastSenderId == currentUserId;
+                        final isLastMessageRead = isGroup
+                            ? false
+                            : (otherParticipantId.isNotEmpty &&
+                                  (room.unreadCounts[otherParticipantId] ??
+                                          0) ==
+                                      0);
 
-                        final isPinned = room.pinnedByUsers.contains(currentUser?.id);
+                        final isPinned = room.pinnedByUsers.contains(
+                          currentUser?.id,
+                        );
                         final isMuted = room.isMutedFor(currentUser?.id ?? '');
                         final isSelected = _selectedRoomIds.contains(room.id);
 
@@ -414,8 +492,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                   extra: {
                                     'roomId': room.id,
                                     'otherParticipantName': displayTitle,
-                                    'otherParticipantId':
-                                        isGroup ? null : otherParticipantId,
+                                    'otherParticipantId': isGroup
+                                        ? null
+                                        : otherParticipantId,
                                   },
                                 );
                               }
@@ -442,25 +521,32 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                     vertical: 10,
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
                                     children: [
                                       if (_isSelectionMode) ...[
                                         Checkbox(
                                           value: isSelected,
-                                          onChanged: (_) => _toggleRoomSelection(room.id),
+                                          onChanged: (_) =>
+                                              _toggleRoomSelection(room.id),
                                           shape: const CircleBorder(),
-                                          activeColor: theme.colorScheme.primary,
+                                          activeColor:
+                                              theme.colorScheme.primary,
                                         ),
                                         const SizedBox(width: AppSpacing.xs),
                                       ],
                                       if (isGroup)
                                         CircleAvatar(
                                           radius: 28,
-                                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                                          backgroundColor: theme
+                                              .colorScheme
+                                              .surfaceContainerHighest,
                                           child: Icon(
                                             CupertinoIcons.group_solid,
                                             size: 24,
-                                            color: theme.colorScheme.onSurfaceVariant,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
                                           ),
                                         )
                                       else
@@ -487,9 +573,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                               displayTitle.isNotEmpty
                                                   ? displayTitle[0]
                                                   : '?',
-                                              style: AppTypography.title3Emphasized.copyWith(
-                                                color: theme.colorScheme.onSurfaceVariant,
-                                              ),
+                                              style: AppTypography
+                                                  .title3Emphasized
+                                                  .copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
                                             ),
                                           ),
                                         ),
@@ -505,38 +595,81 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                                   child: Text(
                                                     displayTitle,
                                                     maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: AppTypography.headline.copyWith(
-                                                      color: theme.colorScheme.onSurface,
-                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppTypography
+                                                        .headline
+                                                        .copyWith(
+                                                          color: theme
+                                                              .colorScheme
+                                                              .onSurface,
+                                                        ),
                                                   ),
                                                 ),
                                                 if (isMuted) ...[
                                                   const SizedBox(width: 4),
                                                   Icon(
-                                                    CupertinoIcons.bell_slash_fill,
+                                                    CupertinoIcons
+                                                        .bell_slash_fill,
                                                     size: 14,
-                                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.6),
                                                   ),
                                                 ],
                                               ],
                                             ),
                                             const SizedBox(height: 4),
-                                            Text(
-                                              _formatRoomLastMessage(
-                                                effectiveLastMessage,
-                                                t,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: (unreadCount > 0
-                                                      ? AppTypography.subheadlineEmphasized
-                                                      : AppTypography.subheadline)
-                                                  .copyWith(
-                                                color: unreadCount > 0
-                                                    ? theme.colorScheme.onSurface
-                                                    : theme.colorScheme.onSurfaceVariant,
-                                              ),
+                                            Row(
+                                              children: [
+                                                if (isLastSenderMe) ...[
+                                                  Icon(
+                                                    isLastMessageRead
+                                                        ? CupertinoIcons.check_mark_circled_solid
+                                                        : CupertinoIcons.check_mark,
+                                                    size: 13,
+                                                    color: isLastMessageRead
+                                                        ? (theme.brightness == Brightness.dark
+                                                            ? AppColors.primaryLight
+                                                            : theme.colorScheme.primary)
+                                                        : theme.colorScheme.onSurfaceVariant
+                                                            .withValues(alpha: 0.7),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                ],
+                                                Expanded(
+                                                  child: Text(
+                                                    _formatRoomLastMessage(
+                                                      effectiveLastMessage,
+                                                      t,
+                                                      isGroup: isGroup,
+                                                      lastSenderId: lastSenderId,
+                                                      lastSenderName: lastSenderName,
+                                                      currentUserId: currentUserId,
+                                                      participantNames:
+                                                          room.participantNames,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style:
+                                                        (unreadCount > 0
+                                                                ? AppTypography
+                                                                      .subheadlineEmphasized
+                                                                : AppTypography
+                                                                      .subheadline)
+                                                            .copyWith(
+                                                              color: unreadCount > 0
+                                                                  ? theme
+                                                                        .colorScheme
+                                                                        .onSurface
+                                                                  : theme
+                                                                        .colorScheme
+                                                                        .onSurfaceVariant,
+                                                            ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
@@ -545,7 +678,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                       _RoomMeta(
                                         time: effectiveLastMessageTime == null
                                             ? null
-                                            : _formatTime(effectiveLastMessageTime),
+                                            : _formatTime(
+                                                effectiveLastMessageTime,
+                                              ),
                                         unreadCount: unreadCount,
                                         isPinned: isPinned,
                                       ),
@@ -575,27 +710,65 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  String _formatRoomLastMessage(String? raw, AppLocalizations t) {
+  String _formatRoomLastMessage(
+    String? raw,
+    AppLocalizations t, {
+    bool isGroup = false,
+    String? lastSenderId,
+    String? lastSenderName,
+    String? currentUserId,
+    Map<String, String>? participantNames,
+  }) {
     if (raw == null || raw.trim().isEmpty) return t.chatNoMessagesYet;
     final trimmed = raw.trim();
+    String formatted;
     switch (trimmed.toLowerCase()) {
       case 'photo':
-        return '📷 Photo';
+        formatted = '📷 Photo';
+        break;
       case 'photos':
       case 'medias':
-        return '🖼️ Medias';
+        formatted = '🖼️ Medias';
+        break;
       case 'video':
-        return '🎥 Video';
+        formatted = '🎥 Video';
+        break;
       case 'voice message':
       case 'voice note':
-        return '🎤 Voice note';
+        formatted = '🎤 Voice note';
+        break;
       case 'view once':
-        return '🔒 View Once';
+        formatted = '🔒 View Once';
+        break;
       case 'timed message':
-        return '⏱️ Timed message';
+        formatted = '⏱️ Timed message';
+        break;
       default:
-        return trimmed;
+        formatted = trimmed;
+        break;
     }
+
+    if (isGroup) {
+      String? senderLabel;
+      if (lastSenderId != null && lastSenderId == currentUserId) {
+        senderLabel = t.you;
+      } else if (lastSenderName != null && lastSenderName.trim().isNotEmpty) {
+        senderLabel = lastSenderName.trim();
+      } else if (lastSenderId != null &&
+          participantNames != null &&
+          participantNames.containsKey(lastSenderId)) {
+        senderLabel = participantNames[lastSenderId];
+      }
+
+      if (senderLabel != null && senderLabel.isNotEmpty) {
+        if (!formatted.startsWith('$senderLabel: ') &&
+            !formatted.startsWith(senderLabel)) {
+          return '$senderLabel: $formatted';
+        }
+      }
+    }
+
+    return formatted;
   }
 
   String _formatTime(DateTime dt) {
@@ -636,7 +809,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
     final currentUser = ref.read(authStateProvider).value;
     final isOwner = room.createdBy == currentUser?.id;
-    final isAdmin = isOwner || room.adminUserIds.contains(currentUser?.id ?? '');
+    final isAdmin =
+        isOwner || room.adminUserIds.contains(currentUser?.id ?? '');
 
     AppBottomSheet.show<void>(
       context: context,
@@ -653,7 +827,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 isPinned ? t.chatUnpinChat : t.chatPinToTop,
-                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
               trailing: isPinned
                   ? Container(
@@ -697,7 +873,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 isMuted ? t.chatUnmuteNotifications : t.chatMuteNotifications,
-                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
               trailing: isMuted
                   ? Container(
@@ -706,8 +884,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme
-                            .surfaceContainerHighest,
+                        color: theme.colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -716,16 +893,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           Icon(
                             CupertinoIcons.bell_slash_fill,
                             size: 12,
-                            color: theme.colorScheme
-                                .onSurfaceVariant,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             t.mutedLabel,
                             style: AppTypography.caption2.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: theme.colorScheme
-                                  .onSurfaceVariant,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -758,10 +933,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.chatMarkAsRead,
-                  style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
+                  style: AppTypography.subheadline.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary,
                     borderRadius: BorderRadius.circular(12),
@@ -787,7 +967,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.markAsUnreadAction,
-                  style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
+                  style: AppTypography.subheadline.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -801,7 +983,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 t.selectAction,
-                style: AppTypography.subheadline.copyWith(color: theme.colorScheme.onSurface),
+                style: AppTypography.subheadline.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -815,7 +999,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ),
               title: Text(
                 t.chatClearHistory,
-                style: AppTypography.subheadline.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
+                style: AppTypography.subheadline.copyWith(
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -831,7 +1018,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.leaveGroupAction,
-                  style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
+                  style: AppTypography.subheadline.copyWith(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -846,7 +1036,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                   title: Text(
                     t.deleteGroupAction,
-                    style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
+                    style: AppTypography.subheadline.copyWith(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -861,7 +1054,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ),
                 title: Text(
                   t.delete,
-                  style: AppTypography.subheadline.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
+                  style: AppTypography.subheadline.copyWith(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -874,11 +1070,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  Future<void> _confirmLeaveGroup(BuildContext context, WidgetRef ref, ChatRoom room) async {
+  Future<void> _confirmLeaveGroup(
+    BuildContext context,
+    WidgetRef ref,
+    ChatRoom room,
+  ) async {
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
       title: 'Leave Group',
-      message: 'Are you sure you want to leave this group? You will no longer receive new messages.',
+      message:
+          'Are you sure you want to leave this group? You will no longer receive new messages.',
       confirmText: 'Leave',
       isDestructive: true,
     );
@@ -886,17 +1087,24 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       await ref.read(chatControllerProvider).leaveGroup(roomId: room.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.leftGroupSuccess)),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.leftGroupSuccess),
+          ),
         );
       }
     }
   }
 
-  Future<void> _confirmDeleteGroup(BuildContext context, WidgetRef ref, ChatRoom room) async {
+  Future<void> _confirmDeleteGroup(
+    BuildContext context,
+    WidgetRef ref,
+    ChatRoom room,
+  ) async {
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
       title: 'Delete Group',
-      message: 'Are you sure you want to delete this group? All messages and media will be removed for everyone.',
+      message:
+          'Are you sure you want to delete this group? All messages and media will be removed for everyone.',
       confirmText: 'Delete',
       isDestructive: true,
     );
@@ -904,13 +1112,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       await ref.read(chatControllerProvider).deleteGroup(roomId: room.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.groupDeletedSuccess)),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.groupDeletedSuccess),
+          ),
         );
       }
     }
   }
 
-  Future<void> _confirmClearHistory(BuildContext context, WidgetRef ref, ChatRoom room) async {
+  Future<void> _confirmClearHistory(
+    BuildContext context,
+    WidgetRef ref,
+    ChatRoom room,
+  ) async {
     final t = AppLocalizations.of(context)!;
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
@@ -920,13 +1134,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       isDestructive: true,
     );
     if (confirm == true && context.mounted) {
-      await ref
-          .read(chatControllerProvider)
-          .clearChatHistory(roomId: room.id);
+      await ref.read(chatControllerProvider).clearChatHistory(roomId: room.id);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.chatClearHistory)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
       }
     }
   }
@@ -950,7 +1162,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         } catch (e) {
           if (context.mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -961,14 +1173,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               .read(chatControllerProvider)
               .deleteChatForMe(roomId: room.id);
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.chatDeleteForMe)),
-            );
+            messenger.showSnackBar(SnackBar(content: Text(t.chatDeleteForMe)));
           }
         } catch (e) {
           if (context.mounted) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Failed to delete chat')),
+              SnackBar(content: Text(t.failedToDeleteChat)),
             );
           }
         }
@@ -1150,14 +1360,15 @@ class _RoomMeta extends StatelessWidget {
         if (time != null)
           Text(
             time!,
-            style: (hasUnread
-                    ? AppTypography.caption1Emphasized
-                    : AppTypography.caption1)
-                .copyWith(
-              color: hasUnread
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
+            style:
+                (hasUnread
+                        ? AppTypography.caption1Emphasized
+                        : AppTypography.caption1)
+                    .copyWith(
+                      color: hasUnread
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
           ),
         const SizedBox(height: 4),
         Row(

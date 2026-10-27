@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_icons.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
@@ -14,12 +15,16 @@ class SleraTabItem<T extends Object> {
     required this.value,
     required this.label,
     this.icon,
+    this.svgAsset,
+    this.iconPair,
     this.badge,
   });
 
   final T value;
   final String label;
   final IconData? icon;
+  final String? svgAsset;
+  final AppIconPair? iconPair;
   final String? badge;
 }
 
@@ -232,7 +237,10 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                   final double tabActivation = controller != null
                       ? (1.0 - (animValue - i).abs()).clamp(0.0, 1.0)
                       : (i == activeIndex ? 1.0 : 0.0);
-                  final canCollapse = shouldCollapse && items[i].icon != null;
+                  final hasIcon = items[i].icon != null ||
+                      items[i].svgAsset != null ||
+                      items[i].iconPair != null;
+                  final canCollapse = shouldCollapse && hasIcon;
 
                   if (controller != null) {
                     return SizedBox(
@@ -314,11 +322,16 @@ class SleraTabBar<T extends Object> extends StatelessWidget
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (item.icon != null) ...[
+            if (item.iconPair != null) ...[
+              AppIcon(item.iconPair!, size: 16, color: effectiveColor),
+            ] else if (item.svgAsset != null) ...[
+              AppIcon.svg(item.svgAsset!, size: 16, color: effectiveColor),
+            ] else if (item.icon != null) ...[
               Icon(item.icon, size: 16, color: effectiveColor),
             ],
             if (!canCollapse) ...[
-              if (item.icon != null) const SizedBox(width: AppSpacing.xs),
+              if (item.icon != null || item.svgAsset != null || item.iconPair != null)
+                const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
                   item.label,
@@ -342,7 +355,9 @@ class SleraTabBar<T extends Object> extends StatelessWidget
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (item.icon != null)
+                          if (item.icon != null ||
+                              item.svgAsset != null ||
+                              item.iconPair != null)
                             const SizedBox(width: AppSpacing.xs),
                           Flexible(
                             child: Text(

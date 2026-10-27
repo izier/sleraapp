@@ -21,7 +21,9 @@ import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../domain/entities/chat_message.dart';
+import '../utils/call_permission_helper.dart';
 import '../providers/chat_provider.dart';
+import '../providers/call_overlay_provider.dart';
 import '../widgets/add_group_members_sheet.dart';
 import '../widgets/chat_mute_modal.dart';
 import '../widgets/media_gallery_viewer.dart';
@@ -183,10 +185,40 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   }
 
   void _startGroupCall(CallType type, ChatRoom room) async {
+    final t = AppLocalizations.of(context)!;
+    if (ref.read(callOverlayProvider).hasActiveCall) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t.callAlreadyActive),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final hasPermission = await CallPermissionHelper.requestCallPermissions(
+      context: context,
+      isVideo: type == CallType.video,
+    );
+    if (!hasPermission || !mounted) return;
+
     try {
       final callId = await ref
           .read(chatControllerProvider)
           .initiateGroupCall(roomId: widget.roomId, type: type);
+
+      ref
+          .read(callOverlayProvider.notifier)
+          .initCall(
+            callId: callId,
+            roomId: widget.roomId,
+            isCaller: true,
+            receiverName: room.groupName ?? widget.groupName,
+            receiverAvatarUrl: room.groupAvatarUrl,
+            isVideo: type == CallType.video,
+            isGroupCall: true,
+          );
+
       if (mounted) {
         context.push(
           RouteNames.callScreen,
@@ -204,9 +236,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     } catch (e) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(t.failedToStartCall(e.toString()))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.failedToStartCall(e.toString()))),
+        );
       }
     }
   }
@@ -710,7 +742,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                     const SizedBox(width: 12),
                     Text(
                       t.leaveGroupAction,
-                      style: const TextStyle(color: AppColors.error, fontSize: 14),
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -728,7 +763,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                       const SizedBox(width: 12),
                       Text(
                         t.deleteGroupAction,
-                        style: const TextStyle(color: AppColors.error, fontSize: 14),
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -1025,12 +1063,11 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                 CachedNetworkImage(
                                   imageUrl: item.url,
                                   fit: BoxFit.cover,
-                                  placeholder: (context, url) =>
-                                      Container(
-                                        color: theme.brightness == Brightness.dark
-                                            ? AppColors.surfaceAltDark
-                                            : AppColors.surfaceAlt,
-                                      ),
+                                  placeholder: (context, url) => Container(
+                                    color: theme.brightness == Brightness.dark
+                                        ? AppColors.surfaceAltDark
+                                        : AppColors.surfaceAlt,
+                                  ),
                                   errorWidget: (context, url, error) =>
                                       const Icon(CupertinoIcons.photo),
                                 ),
@@ -1300,7 +1337,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 TextButton.icon(
                   onPressed: () => AddGroupMembersSheet.show(context, room),
                   icon: const Icon(CupertinoIcons.person_badge_plus, size: 16),
-                  label: Text(t.addMembersButton, style: const TextStyle(fontSize: 13)),
+                  label: Text(
+                    t.addMembersButton,
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
               ],
             ),
@@ -1558,7 +1598,9 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
             child: Icon(
               icon,
               size: 22,
-              color: isActive ? AppColors.textOnPrimary : theme.colorScheme.primary,
+              color: isActive
+                  ? AppColors.textOnPrimary
+                  : theme.colorScheme.primary,
             ),
           ),
           const SizedBox(height: 6),

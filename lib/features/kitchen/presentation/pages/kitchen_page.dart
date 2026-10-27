@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
@@ -25,6 +27,9 @@ import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
 import '../widgets/kitchen_action_hub_sheet.dart';
 import '../widgets/kitchen_tools_sheet.dart';
+import '../widgets/kitchen_switcher_sheet.dart';
+import '../widgets/pending_household_invite_banner.dart';
+import '../../../profile/presentation/providers/household_invitation_provider.dart';
 
 bool kitchenUsesSplitWorkspaceForWidth(double width) {
   return SleraBreakpoints.supportsTwoPane(width);
@@ -200,11 +205,28 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final theme = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final useSplitWorkspace = kitchenUsesSplitWorkspaceForWidth(width);
+    final user = ref.watch(authStateProvider).value;
+    final householdId = user?.currentHouseholdId ??
+        (user != null ? 'private_${user.id}' : null);
+
+    final titleWidget = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(t.kitchen),
+        if (householdId != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          _KitchenHouseholdBadge(
+            householdId: householdId,
+            onTap: () => KitchenSwitcherSheet.show(context),
+          ),
+        ],
+      ],
+    );
 
     if (useSplitWorkspace) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(t.kitchen),
+          title: titleWidget,
           backgroundColor: theme.scaffoldBackgroundColor,
           surfaceTintColor: AppColors.transparent,
           actions: _kitchenActions(context, t, showAllActions: true),
@@ -223,11 +245,12 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         controller: _scrollController,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar.large(
-            title: Text(t.kitchen),
+            title: titleWidget,
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: AppColors.transparent,
             actions: _kitchenActions(context, t),
           ),
+          const _PendingHouseholdInviteSliver(),
           SliverPersistentHeader(
             pinned: true,
             delegate: SliverSleraTabBarDelegate(
@@ -383,6 +406,11 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }) {
     return [
       IconButton(
+        tooltip: t.householdSettings,
+        icon: const Icon(CupertinoIcons.person_2),
+        onPressed: () => context.push(RouteNames.householdSettings),
+      ),
+      IconButton(
         tooltip: t.openFoodFactsSearch,
         icon: const Icon(CupertinoIcons.search),
         onPressed: () => OpenFoodFactsSearchSheet.show(context),
@@ -430,15 +458,17 @@ String _receiptStageLabel(AppLocalizations t, ReceiptProcessingStage stage) {
   };
 }
 
-class _KitchenSplitWorkspace extends StatelessWidget {
+class _KitchenSplitWorkspace extends ConsumerWidget {
   const _KitchenSplitWorkspace({required this.sidePadding});
 
   final double sidePadding;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final dividerColor = Theme.of(context).dividerColor.withValues(alpha: 0.45);
+    final invites =
+        ref.watch(pendingHouseholdInvitationsProvider).value ?? const [];
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -447,27 +477,41 @@ class _KitchenSplitWorkspace extends StatelessWidget {
         sidePadding,
         AppSpacing.md,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Column(
         children: [
-          Expanded(
-            child: _KitchenWorkspacePane(
-              title: t.pantry,
-              child: const PantryListContent(
-                topSpacerHeight: 0,
-                showInlineActions: false,
-                primary: false,
+          if (invites.isNotEmpty) ...[
+            for (final invite in invites)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: PendingHouseholdInviteBanner(invite: invite),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: VerticalDivider(width: 1, color: dividerColor),
-          ),
+          ],
           Expanded(
-            child: _KitchenWorkspacePane(
-              title: t.shopping,
-              child: const ShoppingListTabContent(primary: false),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _KitchenWorkspacePane(
+                    title: t.pantry,
+                    child: const PantryListContent(
+                      topSpacerHeight: 0,
+                      showInlineActions: false,
+                      primary: false,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: VerticalDivider(width: 1, color: dividerColor),
+                ),
+                Expanded(
+                  child: _KitchenWorkspacePane(
+                    title: t.shopping,
+                    child: const ShoppingListTabContent(primary: false),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -514,4 +558,125 @@ String _aiCreditMessage(AppLocalizations t, AiCreditDenialReason reason) {
     AiCreditDenialReason.unavailable => t.aiCreditsUnavailable,
     _ => t.aiCreditsInsufficient,
   };
+}
+
+class _KitchenHouseholdBadge extends StatelessWidget {
+  const _KitchenHouseholdBadge({
+    required this.householdId,
+    required this.onTap,
+  });
+
+  final String? householdId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (householdId == null) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('households')
+          .doc(householdId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data();
+        final name = data?['name']?.toString() ?? 'My Kitchen';
+        final memberCount = (data?['memberIds'] as List?)?.length ?? 1;
+
+        return Material(
+          color: AppColors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 3,
+              ),
+              decoration: BoxDecoration(
+                color: appTheme.surfaceAltColor,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(
+                  color: theme.dividerColor.withValues(alpha: 0.15),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    memberCount > 1
+                        ? CupertinoIcons.person_2_fill
+                        : CupertinoIcons.house_fill,
+                    size: 13,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 120),
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption1Emphasized.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    CupertinoIcons.chevron_down,
+                    size: 10,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PendingHouseholdInviteSliver extends ConsumerWidget {
+  const _PendingHouseholdInviteSliver();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invites =
+        ref.watch(pendingHouseholdInvitationsProvider).value ?? const [];
+    if (invites.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+
+    final width = MediaQuery.sizeOf(context).width;
+    final sidePadding = SleraBreakpoints.contentSidePaddingForWidth(
+      width,
+      compactPadding: AppSpacing.screenPadding,
+    );
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          sidePadding,
+          0,
+          sidePadding,
+          AppSpacing.sm,
+        ),
+        child: Column(
+          children: [
+            for (final invite in invites)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: PendingHouseholdInviteBanner(invite: invite),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

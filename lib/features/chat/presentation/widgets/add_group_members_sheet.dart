@@ -197,9 +197,9 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
             child: Consumer(
               builder: (context, ref, child) {
                 if (currentUser == null) return const SizedBox.shrink();
-                final followingAsync = ref.watch(followingProvider(currentUser.id));
+                final followersAsync = ref.watch(followersProvider(currentUser.id));
 
-                return followingAsync.when(
+                return followersAsync.when(
                   data: (users) {
                     final availableUsers = users.where((u) {
                       if (widget.room.participantIds.contains(u.id)) return false;

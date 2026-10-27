@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -227,6 +228,18 @@ class UserPersonalization {
 
   bool get isMetric => unitSystem == 'Metric';
 
+  /// Formatted location string (e.g., "Gubeng, Surabaya, Indonesia" or "Surabaya, Indonesia").
+  String get displayLocation {
+    final parts = <String>[
+      if (subdistrict != null && subdistrict!.trim().isNotEmpty)
+        subdistrict!.trim(),
+      if (district != null && district!.trim().isNotEmpty) district!.trim(),
+      if (city != null && city!.trim().isNotEmpty) city!.trim(),
+      if (region.trim().isNotEmpty) region.trim(),
+    ];
+    return parts.join(', ');
+  }
+
   Map<String, dynamic> toMap({required bool complete, required bool skipped}) {
     return {
       'region': region,
@@ -344,15 +357,37 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
     final user = authState.value;
     if (user == null) return UserPersonalization.empty();
 
+    UserPersonalization? cachedPersonalization;
+    try {
+      if (Hive.isBoxOpen('settings')) {
+        final box = Hive.box('settings');
+        final raw = box.get('user_personalization_${user.id}');
+        if (raw is Map) {
+          final mapped = Map<String, dynamic>.from(raw);
+          cachedPersonalization = UserPersonalization.fromMap(
+            mapped,
+            userId: user.id,
+          );
+        }
+      }
+    } catch (_) {}
+
     try {
       final doc = await FirebaseFirestore.instance
           .collection('preferences')
           .doc(user.id)
           .get(const GetOptions(source: Source.serverAndCache))
-          .timeout(const Duration(milliseconds: 2500));
+          .timeout(const Duration(milliseconds: 3500));
 
-      if (!doc.exists) return UserPersonalization.empty(userId: user.id);
-      return UserPersonalization.fromMap(doc.data(), userId: user.id);
+      if (doc.exists && doc.data() != null) {
+        final fresh = UserPersonalization.fromMap(doc.data(), userId: user.id);
+        _saveToLocalBox(user.id, doc.data()!);
+        return fresh;
+      }
+      if (cachedPersonalization != null) {
+        return cachedPersonalization;
+      }
+      return UserPersonalization.empty(userId: user.id);
     } catch (e) {
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'Personalization',
@@ -360,6 +395,9 @@ class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
         path: 'preferences/${user.id}',
         error: e,
       );
+      if (cachedPersonalization != null) {
+        return cachedPersonalization;
+      }
       return UserPersonalization.empty(userId: user.id);
     }
   }
@@ -436,13 +474,12 @@ class PersonalizationController {
 
   Future<void> markAsSeen() async {
     _dismissForCurrentUser();
-    final uid = _ref.read(authStateProvider).value?.id ??
+    final uid =
+        _ref.read(authStateProvider).value?.id ??
         FirebaseAuth.instance.currentUser?.uid;
     final current =
         _ref.read(personalizationProvider).asData?.value ??
-        UserPersonalization.empty(
-          userId: uid,
-        );
+        UserPersonalization.empty(userId: uid);
     await _write({
       'wasSeen': true,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -455,10 +492,10 @@ class PersonalizationController {
   ) async {
     final user = _ref.read(authStateProvider).value;
     final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
+    _saveToLocalBox(uid, data);
+
     if (uid == null) {
-      _ref
-          .read(personalizationProvider.notifier)
-          .setLocal(localValue);
+      _ref.read(personalizationProvider.notifier).setLocal(localValue);
       return;
     }
 
@@ -491,4 +528,35 @@ class PersonalizationController {
     final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
     _ref.read(personalizationDismissedUserProvider.notifier).state = uid;
   }
+}
+
+dynamic _sanitizeForHive(dynamic value) {
+  if (value is FieldValue) return null;
+  if (value is Timestamp) return value.millisecondsSinceEpoch;
+  if (value is DateTime) return value.millisecondsSinceEpoch;
+  if (value is Map) {
+    final cleanMap = <String, dynamic>{};
+    value.forEach((k, v) {
+      final sanitized = _sanitizeForHive(v);
+      if (sanitized != null) cleanMap[k.toString()] = sanitized;
+    });
+    return cleanMap;
+  }
+  if (value is List) {
+    return value.map(_sanitizeForHive).where((e) => e != null).toList();
+  }
+  return value;
+}
+
+void _saveToLocalBox(String? uid, Map<String, dynamic> data) {
+  if (uid == null || uid.isEmpty) return;
+  try {
+    if (Hive.isBoxOpen('settings')) {
+      final box = Hive.box('settings');
+      final serializable = _sanitizeForHive(data) as Map<String, dynamic>? ?? {};
+      box.put('user_personalization_$uid', serializable);
+      final isDone = data['isComplete'] == true || data['wasSkipped'] == true;
+      box.put('personalization_completed_$uid', isDone);
+    }
+  } catch (_) {}
 }

@@ -84,14 +84,20 @@ final regionalMarketBasketProvider =
         'white_rice',
         'shallot',
         'garlic',
+        'bird_eye_chili',
+        'curly_red_chili',
+        'chicken_egg',
+        'chicken',
+        'beef',
+        'cooking_oil',
+        'wheat_flour',
+        'sugar',
+        // Legacy fallbacks:
         'red_bird_eye_chili',
         'large_red_chili',
-        'beef',
         'chicken_meat',
-        'chicken_egg',
         'palm_cooking_oil',
         'white_sugar',
-        'wheat_flour',
       ];
 
       final sembakoItems = allIndices
@@ -154,9 +160,48 @@ final regionalMarketBasketProvider =
       );
     });
 
-/// Provider fetching all food commodity price indices for the user's active region.
-final allRegionalPriceIndicesProvider =
-    FutureProvider<List<RegionalPriceIndex>>((ref) async {
+/// Local real-time price observation submitted by the user.
+class UserPriceObservation {
+  const UserPriceObservation({
+    required this.ingredientId,
+    required this.price,
+    required this.unit,
+    required this.timestamp,
+    this.storeName,
+    this.storeType = 'unknown',
+  });
+
+  final String ingredientId;
+  final double price;
+  final String unit;
+  final DateTime timestamp;
+  final String? storeName;
+  final String storeType;
+}
+
+class LocalPriceObservationsNotifier
+    extends Notifier<Map<String, UserPriceObservation>> {
+  @override
+  Map<String, UserPriceObservation> build() => const {};
+
+  void recordObservation(UserPriceObservation observation) {
+    state = {
+      ...state,
+      observation.ingredientId.toLowerCase(): observation,
+    };
+  }
+
+  void clear() => state = const {};
+}
+
+final localPriceObservationsProvider =
+    NotifierProvider<LocalPriceObservationsNotifier, Map<String, UserPriceObservation>>(
+      LocalPriceObservationsNotifier.new,
+    );
+
+/// StreamProvider that listens in real time to Firestore price updates for the active region.
+final rawRegionalPriceIndexStreamProvider =
+    StreamProvider<List<RegionalPriceIndex>>((ref) {
       final firestore = FirebaseFirestore.instance;
       final personalization =
           ref.watch(personalizationProvider).asData?.value ??
@@ -169,73 +214,161 @@ final allRegionalPriceIndicesProvider =
 
       final coll = firestore.collection('ingredient_price_index');
 
-      try {
-        QuerySnapshot<Map<String, dynamic>> snap;
-        try {
-          snap = await coll
-              .where('region', isEqualTo: target.region)
-              .get(const GetOptions(source: Source.serverAndCache));
-        } catch (_) {
-          snap = await coll
-              .where('region', isEqualTo: target.region)
-              .get(const GetOptions(source: Source.cache));
-        }
-
-        if (snap.docs.isNotEmpty) {
-          final docs = snap.docs;
-          final byIngredient = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-          for (final d in docs) {
-            final data = d.data();
-            final ingId = data['ingredientId']?.toString() ?? d.id;
-            final isCity = data['city'] != null && data['city'] == target.city;
-            if (!byIngredient.containsKey(ingId) || isCity) {
-              byIngredient[ingId] = d;
+      return coll
+          .where('region', isEqualTo: target.region)
+          .snapshots()
+          .map((snap) {
+            if (snap.docs.isEmpty) return const <RegionalPriceIndex>[];
+            final byIngredient = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+            for (final d in snap.docs) {
+              final data = d.data();
+              final ingId = data['ingredientId']?.toString() ?? d.id;
+              final isCity = data['city'] != null && data['city'] == target.city;
+              if (!byIngredient.containsKey(ingId) || isCity) {
+                byIngredient[ingId] = d;
+              }
             }
+            return byIngredient.values
+                .map(
+                  (d) => RegionalPriceIndex.fromMap(
+                    d.id,
+                    d.data()!,
+                    isFromCache: d.metadata.isFromCache,
+                  ),
+                )
+                .toList();
+          })
+          .handleError((e) {
+            FirestorePermissionLogger.logIfPermissionDenied(
+              feature: 'MarketTrends',
+              operation: 'rawRegionalPriceIndexStream',
+              path: 'ingredient_price_index',
+              error: e,
+            );
+            return const <RegionalPriceIndex>[];
+          });
+    });
+
+/// Provider fetching all food commodity price indices for the user's active region.
+/// Subscribes to real-time Firestore stream and overlays real-time user price observations.
+final allRegionalPriceIndicesProvider =
+    FutureProvider<List<RegionalPriceIndex>>((ref) async {
+      final firestore = FirebaseFirestore.instance;
+      final personalization =
+          ref.watch(personalizationProvider).asData?.value ??
+          UserPersonalization.empty();
+
+      final target = RegionalPriceIndexService.resolveCanonicalFoodIntelligenceTarget(
+        personalization.region,
+        city: personalization.city,
+      );
+
+      List<RegionalPriceIndex> baseList = const [];
+
+      // Check real-time stream state first
+      final streamAsync = ref.watch(rawRegionalPriceIndexStreamProvider);
+      if (streamAsync.asData != null && streamAsync.asData!.value.isNotEmpty) {
+        baseList = streamAsync.asData!.value;
+      } else {
+        final coll = firestore.collection('ingredient_price_index');
+        try {
+          QuerySnapshot<Map<String, dynamic>> snap;
+          try {
+            snap = await coll
+                .where('region', isEqualTo: target.region)
+                .get(const GetOptions(source: Source.serverAndCache));
+          } catch (_) {
+            snap = await coll
+                .where('region', isEqualTo: target.region)
+                .get(const GetOptions(source: Source.cache));
           }
 
-          return byIngredient.values
-              .map(
-                (d) => RegionalPriceIndex.fromMap(
-                  d.id,
-                  d.data()!,
-                  isFromCache: d.metadata.isFromCache,
-                ),
-              )
-              .toList();
-        }
+          if (snap.docs.isNotEmpty) {
+            final byIngredient = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+            for (final d in snap.docs) {
+              final data = d.data();
+              final ingId = data['ingredientId']?.toString() ?? d.id;
+              final isCity = data['city'] != null && data['city'] == target.city;
+              if (!byIngredient.containsKey(ingId) || isCity) {
+                byIngredient[ingId] = d;
+              }
+            }
+            baseList = byIngredient.values
+                .map(
+                  (d) => RegionalPriceIndex.fromMap(
+                    d.id,
+                    d.data()!,
+                    isFromCache: d.metadata.isFromCache,
+                  ),
+                )
+                .toList();
+          } else {
+            // Global national fallback query (DKI Jakarta baseline)
+            QuerySnapshot<Map<String, dynamic>> nationalSnap;
+            try {
+              nationalSnap = await coll
+                  .where('region', isEqualTo: 'id_dki_jakarta')
+                  .limit(50)
+                  .get(const GetOptions(source: Source.serverAndCache));
+            } catch (_) {
+              nationalSnap = await coll
+                  .where('region', isEqualTo: 'id_dki_jakarta')
+                  .limit(50)
+                  .get(const GetOptions(source: Source.cache));
+            }
 
-        // Global national fallback query (DKI Jakarta baseline)
-        QuerySnapshot<Map<String, dynamic>> nationalSnap;
-        try {
-          nationalSnap = await coll
-              .where('region', isEqualTo: 'id_dki_jakarta')
-              .limit(50)
-              .get(const GetOptions(source: Source.serverAndCache));
-        } catch (_) {
-          nationalSnap = await coll
-              .where('region', isEqualTo: 'id_dki_jakarta')
-              .limit(50)
-              .get(const GetOptions(source: Source.cache));
+            baseList = nationalSnap.docs
+                .map(
+                  (d) => RegionalPriceIndex.fromMap(
+                    d.id,
+                    d.data(),
+                    isFromCache: d.metadata.isFromCache,
+                  ),
+                )
+                .toList();
+          }
+        } catch (e) {
+          FirestorePermissionLogger.logIfPermissionDenied(
+            feature: 'MarketTrends',
+            operation: 'allRegionalPriceIndices',
+            path: 'ingredient_price_index',
+            error: e,
+          );
         }
-
-        return nationalSnap.docs
-            .map(
-              (d) => RegionalPriceIndex.fromMap(
-                d.id,
-                d.data(),
-                isFromCache: d.metadata.isFromCache,
-              ),
-            )
-            .toList();
-      } catch (e) {
-        FirestorePermissionLogger.logIfPermissionDenied(
-          feature: 'MarketTrends',
-          operation: 'allRegionalPriceIndices',
-          path: 'ingredient_price_index',
-          error: e,
-        );
-        return const <RegionalPriceIndex>[];
       }
+
+      // Merge user real-time local price observations for instantaneous UI calculation & trend update
+      final localObservations = ref.watch(localPriceObservationsProvider);
+      if (localObservations.isNotEmpty && baseList.isNotEmpty) {
+        baseList = baseList.map((item) {
+          final obs = localObservations[item.ingredientId.toLowerCase()];
+          if (obs != null) {
+            final effectivePrice = obs.price;
+            final newSampleCount = item.sampleCount + 1;
+            // Immediate real-time Bayesian update preview
+            final newAvg = item.averagePrice > 0
+                ? double.parse(((0.25 * effectivePrice) + (0.75 * item.averagePrice)).toStringAsFixed(2))
+                : effectivePrice;
+            final newMin = item.minPrice > 0 ? (effectivePrice < item.minPrice ? effectivePrice : item.minPrice) : effectivePrice;
+            final newMax = item.maxPrice > 0 ? (effectivePrice > item.maxPrice ? effectivePrice : item.maxPrice) : effectivePrice;
+
+            return item.copyWith(
+              lastPrice: effectivePrice,
+              averagePrice: newAvg,
+              minPrice: newMin,
+              maxPrice: newMax,
+              sampleCount: newSampleCount,
+              provenanceSource: 'community_price_contribution',
+              provenanceKind: 'user_confirmed',
+              trustLevel: 'growing',
+              updatedAt: obs.timestamp,
+            );
+          }
+          return item;
+        }).toList();
+      }
+
+      return baseList;
     });
 
 /// Provider for top moving commodities (top spikes & top drops like stock/crypto movers).
@@ -325,29 +458,35 @@ final filteredFoodIndexProvider = Provider<List<RegionalPriceIndex>>((ref) {
         break;
       case 'protein':
         final cat = item.category.toLowerCase();
-        if (!cat.contains('protein') &&
-            !cat.contains('meat') &&
-            !cat.contains('poultry') &&
-            !cat.contains('fish')) {
-          return false;
-        }
+        final isProtein = cat.contains('protein') ||
+            cat.contains('meat') ||
+            cat.contains('poultry') ||
+            cat.contains('fish') ||
+            cat.contains('tofu') ||
+            cat.contains('tempeh') ||
+            item.ingredientId.contains('egg');
+        if (!isProtein) return false;
         break;
       case 'produce':
         final cat = item.category.toLowerCase();
-        if (!cat.contains('produce') &&
-            !cat.contains('vegetable') &&
-            !cat.contains('fruit')) {
-          return false;
-        }
+        final isProduce = cat.contains('produce') ||
+            cat.contains('vegetable') ||
+            cat.contains('fruit') ||
+            cat.contains('aromatic') ||
+            cat.contains('chili') ||
+            cat.contains('chilies');
+        if (!isProduce) return false;
         break;
       case 'pantry':
         final cat = item.category.toLowerCase();
-        if (!cat.contains('pantry') &&
-            !cat.contains('spice') &&
-            !cat.contains('oil') &&
-            !cat.contains('grain')) {
-          return false;
-        }
+        final isPantry = cat.contains('pantry') ||
+            cat.contains('spice') ||
+            cat.contains('oil') ||
+            cat.contains('grain') ||
+            cat.contains('staple') ||
+            cat.contains('seasoning') ||
+            cat.contains('packaged');
+        if (!isPantry) return false;
         break;
       default:
         break;

@@ -1,0 +1,65 @@
+{
+  "region": "id_kalimantan_timur",
+  "city": "balikpapan",
+  "venues": [
+    {
+      "venueId": "pasar_klandasan",
+      "venueName": "Pasar Klandasan",
+      "district": "balikpapan_kota",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional legendaris tepi pantai pusat hasil laut segar, kepiting, dan sayur mayur Kota Balikpapan",
+      "coordinates": { "latitude": -1.2782, "longitude": 116.8315 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_pandansari",
+      "venueName": "Pasar Pandansari",
+      "district": "balikpapan_barat",
+      "venueType": "traditional_market",
+      "description": "Pasar induk tradisional terbesar di Balikpapan untuk grosir sembako, cabai tiung, dan rempah",
+      "coordinates": { "latitude": -1.2421, "longitude": 116.8218 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_sepinggan",
+      "venueName": "Pasar Sepinggan",
+      "district": "balikpapan_selatan",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional kawasan Balikpapan Selatan untuk belanja harian ayam potong, sayur, dan bumbu basah",
+      "coordinates": { "latitude": -1.2615, "longitude": 116.8924 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "maxi",
+      "venueName": "Maxi Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan supermarket lokal terkemuka Kalimantan Timur dengan harga sembako hemat dan produk lengkap",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "yova",
+      "venueName": "Yova Mart Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket 24 jam lokal andalan keluarga Balikpapan untuk produk makanan segar dan sembako",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

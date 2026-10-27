@@ -210,6 +210,15 @@ class PurchaseUnitResolver {
     'kunyit',
     'kaldu',
     'slera',
+    'andaliman',
+    'batak pepper',
+    'lada batak',
+    'merica batak',
+    'sichuan pepper',
+    'cengkeh',
+    'clove',
+    'pala',
+    'nutmeg',
   ];
 
   static const _dryStapleKeywords = [
@@ -241,6 +250,19 @@ class PurchaseUnitResolver {
     'daun bawang',
     'seledri',
     'kemangi',
+    'lemongrass',
+    'serai',
+    'sereh',
+    'daun jeruk',
+    'kaffir lime leaf',
+    'daun salam',
+    'bay leaf',
+    'pandan',
+    'pandan leaf',
+    'kangkung',
+    'bayam',
+    'water spinach',
+    'spinach',
   ];
 
   static const _cannedKeywords = [

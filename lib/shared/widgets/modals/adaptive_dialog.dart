@@ -183,10 +183,15 @@ class AdaptiveDialogAction extends StatelessWidget {
     final theme = Theme.of(context);
     final errorColor = theme.colorScheme.error;
 
+    final neutralColor = theme.colorScheme.onSurfaceVariant;
+    final primaryColor = theme.colorScheme.primary;
+
     return TextButton(
       onPressed: effectiveOnPressed,
       style: TextButton.styleFrom(
-        foregroundColor: isDestructive ? errorColor : null,
+        foregroundColor: isDestructive
+            ? errorColor
+            : (isDefault ? primaryColor : neutralColor),
         textStyle: TextStyle(
           fontWeight: isDefault ? FontWeight.bold : FontWeight.normal,
         ),

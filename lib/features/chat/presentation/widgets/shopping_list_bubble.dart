@@ -92,7 +92,9 @@ class ShoppingListBubble extends ConsumerWidget {
             // Title & Estimated Cost
             Text(
               title,
-              style: AppTypography.headline,
+              style: AppTypography.headline.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
             ),
             if (estimatedCost != null && estimatedCost > 0) ...[
               const SizedBox(height: 2),
@@ -100,7 +102,7 @@ class ShoppingListBubble extends ConsumerWidget {
                 t.chatEstTotal('$currency${estimatedCost.toStringAsFixed(2)}'),
                 style: AppTypography.caption1.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: AppColors.success,
+                  color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
                 ),
               ),
             ],
@@ -111,16 +113,18 @@ class ShoppingListBubble extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         CupertinoIcons.checkmark_circle,
                         size: 14,
-                        color: AppColors.success,
+                        color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           item,
-                          style: AppTypography.subheadline,
+                          style: AppTypography.subheadline.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

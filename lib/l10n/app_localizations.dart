@@ -3137,6 +3137,54 @@ abstract class AppLocalizations {
   /// **'Type custom city or district...'**
   String get personalizationCityCustomHint;
 
+  /// No description provided for @personalizationDetailedLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed Location (Optional)'**
+  String get personalizationDetailedLocationTitle;
+
+  /// No description provided for @personalizationDetailedLocationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'District, subdistrict, or address for precise local market intelligence.'**
+  String get personalizationDetailedLocationSubtitle;
+
+  /// No description provided for @personalizationDistrictLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'District / Kecamatan'**
+  String get personalizationDistrictLabel;
+
+  /// No description provided for @personalizationDistrictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Kebayoran Baru, Gubeng, Brooklyn'**
+  String get personalizationDistrictHint;
+
+  /// No description provided for @personalizationSubdistrictLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Subdistrict / Kelurahan'**
+  String get personalizationSubdistrictLabel;
+
+  /// No description provided for @personalizationSubdistrictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Gandaria Utara, Baratajaya'**
+  String get personalizationSubdistrictHint;
+
+  /// No description provided for @personalizationAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Street / Venue Address'**
+  String get personalizationAddressLabel;
+
+  /// No description provided for @personalizationAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Jl. Senopati No. 12, Apt 4B'**
+  String get personalizationAddressHint;
+
   /// No description provided for @quantityDisplayTitle.
   ///
   /// In en, this message translates to:
@@ -5009,6 +5057,126 @@ abstract class AppLocalizations {
   /// **'Camera'**
   String get chatCamera;
 
+  /// No description provided for @callAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get callAnswer;
+
+  /// No description provided for @callDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get callDecline;
+
+  /// No description provided for @callMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get callMute;
+
+  /// No description provided for @callUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get callUnmute;
+
+  /// No description provided for @callSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker'**
+  String get callSpeaker;
+
+  /// No description provided for @callEarpiece.
+  ///
+  /// In en, this message translates to:
+  /// **'Earpiece'**
+  String get callEarpiece;
+
+  /// No description provided for @callFlipCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get callFlipCamera;
+
+  /// No description provided for @callMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get callMinimize;
+
+  /// No description provided for @callIncomingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming audio call...'**
+  String get callIncomingAudio;
+
+  /// No description provided for @callIncomingVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming video call...'**
+  String get callIncomingVideo;
+
+  /// No description provided for @callIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming call...'**
+  String get callIncoming;
+
+  /// No description provided for @callGroupAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Audio Call'**
+  String get callGroupAudio;
+
+  /// No description provided for @callGroupVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Video Call'**
+  String get callGroupVideo;
+
+  /// No description provided for @callParticipantsConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 participant connected} other{{count} participants connected}}'**
+  String callParticipantsConnected(int count);
+
+  /// No description provided for @callAlreadyActive.
+  ///
+  /// In en, this message translates to:
+  /// **'You are already on another call.'**
+  String get callAlreadyActive;
+
+  /// No description provided for @callMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed Call'**
+  String get callMissed;
+
+  /// No description provided for @callDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined Call'**
+  String get callDeclined;
+
+  /// No description provided for @callEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Call Ended'**
+  String get callEnded;
+
+  /// No description provided for @callBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Call Back'**
+  String get callBack;
+
+  /// No description provided for @callDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration: {duration}'**
+  String callDuration(String duration);
+
   /// No description provided for @chatGroupName.
   ///
   /// In en, this message translates to:
@@ -6400,6 +6568,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Owner'**
   String get owner;
+
+  /// No description provided for @leaveHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Household'**
+  String get leaveHousehold;
+
+  /// No description provided for @leaveHouseholdConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this household?'**
+  String get leaveHouseholdConfirmTitle;
+
+  /// No description provided for @leaveHouseholdConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You will return to your own private kitchen.'**
+  String get leaveHouseholdConfirmMessage;
+
+  /// No description provided for @leaveHouseholdSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Left household'**
+  String get leaveHouseholdSuccess;
+
+  /// No description provided for @renameHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Kitchen'**
+  String get renameHousehold;
+
+  /// No description provided for @renameHouseholdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter kitchen name'**
+  String get renameHouseholdHint;
+
+  /// No description provided for @renameHouseholdSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen renamed successfully'**
+  String get renameHouseholdSuccess;
+
+  /// No description provided for @joinHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a Kitchen'**
+  String get joinHousehold;
+
+  /// No description provided for @joinHouseholdCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter household code'**
+  String get joinHouseholdCodeHint;
+
+  /// No description provided for @joinHouseholdSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined kitchen successfully!'**
+  String get joinHouseholdSuccess;
+
+  /// No description provided for @pendingInvitations.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Invitations'**
+  String get pendingInvitations;
+
+  /// No description provided for @invitedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited by {name}'**
+  String invitedBy(String name);
+
+  /// No description provided for @acceptInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get acceptInvite;
+
+  /// No description provided for @declineInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get declineInvite;
+
+  /// No description provided for @cancelInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelInvite;
+
+  /// No description provided for @inviteSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation sent!'**
+  String get inviteSent;
+
+  /// No description provided for @inviteAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined {name} successfully!'**
+  String inviteAccepted(String name);
+
+  /// No description provided for @inviteDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation declined'**
+  String get inviteDeclined;
+
+  /// No description provided for @inviteCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation cancelled'**
+  String get inviteCancelled;
+
+  /// No description provided for @kitchenInviteBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen Invitation'**
+  String get kitchenInviteBannerTitle;
+
+  /// No description provided for @kitchenInviteBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} invited you to join \"{household}\"'**
+  String kitchenInviteBannerBody(String name, String household);
+
+  /// No description provided for @alreadyMember.
+  ///
+  /// In en, this message translates to:
+  /// **'User is already a member'**
+  String get alreadyMember;
+
+  /// No description provided for @switchKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Kitchen'**
+  String get switchKitchen;
+
+  /// No description provided for @yourKitchens.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kitchens'**
+  String get yourKitchens;
+
+  /// No description provided for @createKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create New Kitchen'**
+  String get createKitchen;
+
+  /// No description provided for @createKitchenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter kitchen name (e.g. Vacation Home)'**
+  String get createKitchenHint;
+
+  /// No description provided for @createKitchenSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen created successfully!'**
+  String get createKitchenSuccess;
+
+  /// No description provided for @deleteKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Kitchen'**
+  String get deleteKitchen;
+
+  /// No description provided for @deleteKitchenConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this Kitchen?'**
+  String get deleteKitchenConfirmTitle;
+
+  /// No description provided for @deleteKitchenConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently remove this kitchen and its separate inventory. This action cannot be undone.'**
+  String get deleteKitchenConfirmBody;
+
+  /// No description provided for @deleteKitchenSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen deleted successfully'**
+  String get deleteKitchenSuccess;
+
+  /// No description provided for @cannotDeleteSoleKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot delete your only kitchen'**
+  String get cannotDeleteSoleKitchen;
+
+  /// No description provided for @multiKitchenProTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Multiple Kitchens'**
+  String get multiKitchenProTitle;
+
+  /// No description provided for @multiKitchenProDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.'**
+  String get multiKitchenProDescription;
+
+  /// No description provided for @upgradeToPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Pro'**
+  String get upgradeToPro;
+
+  /// No description provided for @activeKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get activeKitchen;
+
+  /// No description provided for @kitchenLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen limit reached for your plan'**
+  String get kitchenLimitReached;
 
   /// No description provided for @cameraPermissionRequired.
   ///
@@ -9359,6 +9749,30 @@ abstract class AppLocalizations {
   /// **'Failed to start group call: {error}'**
   String failedToStartGroupCall(String error);
 
+  /// No description provided for @callMicrophonePermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone Permission Required'**
+  String get callMicrophonePermissionRequired;
+
+  /// No description provided for @callMicrophonePermissionExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera requires microphone access to make audio and video calls. Please enable microphone permission in device settings.'**
+  String get callMicrophonePermissionExplanation;
+
+  /// No description provided for @callCameraPermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera Permission Required'**
+  String get callCameraPermissionRequired;
+
+  /// No description provided for @callCameraPermissionExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Slera requires camera access for video calls. Please enable camera permission in device settings.'**
+  String get callCameraPermissionExplanation;
+
   /// No description provided for @noSharedDocuments.
   ///
   /// In en, this message translates to:
@@ -10058,7 +10472,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeTabCost.
   ///
   /// In en, this message translates to:
-  /// **'Cost & Nutrition'**
+  /// **'Cost'**
   String get recipeTabCost;
 
   /// No description provided for @recipeTabVariations.
@@ -11422,6 +11836,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recent searches'**
   String get noSearchHistory;
+
+  /// No description provided for @leaveGroupConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Group'**
+  String get leaveGroupConfirmTitle;
+
+  /// No description provided for @leaveGroupConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to leave this group? You will no longer receive new messages.'**
+  String get leaveGroupConfirmMessage;
+
+  /// No description provided for @deleteGroupConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Group'**
+  String get deleteGroupConfirmTitle;
+
+  /// No description provided for @deleteGroupConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this group? All messages and media will be removed for everyone.'**
+  String get deleteGroupConfirmMessage;
+
+  /// No description provided for @sharingRestrictedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing restricted in this chat'**
+  String get sharingRestrictedToast;
+
+  /// No description provided for @sharingEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing enabled for this chat'**
+  String get sharingEnabledToast;
+
+  /// No description provided for @householdCodeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Household code copied to clipboard'**
+  String get householdCodeCopied;
+
+  /// No description provided for @addFromHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Add from Household'**
+  String get addFromHousehold;
+
+  /// No description provided for @noBlockedUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'No blocked users'**
+  String get noBlockedUsers;
+
+  /// No description provided for @failedToLoadBlockedUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load blocked users'**
+  String get failedToLoadBlockedUsers;
+
+  /// No description provided for @userUnblockSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has been unblocked.'**
+  String userUnblockSuccess(String name);
+
+  /// No description provided for @failedToUnblockUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to unblock user: {error}'**
+  String failedToUnblockUser(String error);
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @noReportsSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'No reports submitted'**
+  String get noReportsSubmitted;
+
+  /// No description provided for @failedToLoadReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load reports'**
+  String get failedToLoadReports;
+
+  /// No description provided for @reportReasonPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String reportReasonPrefix(String reason);
+
+  /// No description provided for @soundAndHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound & Haptics'**
+  String get soundAndHaptics;
+
+  /// No description provided for @soundHapticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Polite auditory feedback and tactile cues for shopping, pantry, cooking, and calling.'**
+  String get soundHapticsSubtitle;
+
+  /// No description provided for @soundEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound Effects'**
+  String get soundEffectsTitle;
+
+  /// No description provided for @soundEffectsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio cues for taps, items, alarms, and messages'**
+  String get soundEffectsSubtitle;
+
+  /// No description provided for @hapticFeedbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic Feedback'**
+  String get hapticFeedbackTitle;
+
+  /// No description provided for @hapticFeedbackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate lightly on selections, toggles, and completed actions'**
+  String get hapticFeedbackSubtitle;
+
+  /// No description provided for @browseOtherAppsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose File Manager, Google Drive, Gallery...'**
+  String get browseOtherAppsDesc;
+
+  /// No description provided for @selectAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Album'**
+  String get selectAlbum;
+
+  /// No description provided for @ephemeralPickerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how long the recipient can view or listen to this media.'**
+  String get ephemeralPickerDesc;
+
+  /// No description provided for @failedToPickImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to pick image: {error}'**
+  String failedToPickImage(String error);
+
+  /// No description provided for @failedToCreateGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create group: {error}'**
+  String failedToCreateGroup(String error);
+
+  /// No description provided for @collabListSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow others to add recipes and bites to this list.'**
+  String get collabListSubtitle;
+
+  /// No description provided for @householdListSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Household members will automatically get edit access.'**
+  String get householdListSubtitle;
+
+  /// No description provided for @noListsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No lists yet. Create your first list above!'**
+  String get noListsYet;
+
+  /// No description provided for @creatingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating...'**
+  String get creatingAction;
+
+  /// No description provided for @noFlexibleMealsQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'No flexible meals queued. Save recipes as flexible plans to cook anytime without setting a specific date.'**
+  String get noFlexibleMealsQueued;
+
+  /// No description provided for @specificDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Specific Date'**
+  String get specificDate;
+
+  /// No description provided for @addedToFlexibleQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to flexible cook-anytime queue. You can schedule a specific date whenever you are ready.'**
+  String get addedToFlexibleQueue;
+
+  /// No description provided for @noPantryItemsInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'No pantry items in stock. Add items to your pantry to cook!'**
+  String get noPantryItemsInStock;
+
+  /// No description provided for @biteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bite Title'**
+  String get biteTitle;
+
+  /// No description provided for @biteCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get biteCategory;
+
+  /// No description provided for @captionAndKitchenTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption & Kitchen Tips'**
+  String get captionAndKitchenTips;
+
+  /// No description provided for @captionKitchenTipsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the secret techniques, substitutions, or cooking tips for this Bite...'**
+  String get captionKitchenTipsHint;
+
+  /// No description provided for @uploadVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Video'**
+  String get uploadVideo;
+
+  /// No description provided for @uploadVideoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record or select a video from gallery (Max 3 min)'**
+  String get uploadVideoSubtitle;
+
+  /// No description provided for @videoSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Selected'**
+  String get videoSelected;
+
+  /// No description provided for @attachedRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached Recipe'**
+  String get attachedRecipe;
+
+  /// No description provided for @linkStructuredRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Link a Structured Recipe'**
+  String get linkStructuredRecipe;
+
+  /// No description provided for @linkRecipeExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows viewers to cook, shop ingredients, and follow steps'**
+  String get linkRecipeExplanation;
+
+  /// No description provided for @upgradeAdFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade for Ad-Free Experience'**
+  String get upgradeAdFree;
+
+  /// No description provided for @switchedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SWITCHED'**
+  String get switchedBadge;
+
+  /// No description provided for @swappableBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SWAPPABLE'**
+  String get swappableBadge;
+
+  /// No description provided for @originallyWithIngredient.
+  ///
+  /// In en, this message translates to:
+  /// **'Originally: {name}'**
+  String originallyWithIngredient(String name);
+
+  /// No description provided for @costDriversSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The following ingredients contribute most to the total cost. Negotiating or substituting these has the largest impact on margin.'**
+  String get costDriversSubtitle;
+
+  /// No description provided for @costDriversCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ingredient} other{{count} ingredients}}'**
+  String costDriversCount(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -370,6 +370,19 @@ describe('H5 Firestore data contract mismatch rules', function () {
         priceContribution(),
       ),
     );
+    await assertSucceeds(
+      setDoc(
+        doc(aliceDb, 'ingredient_price_contributions/price_with_venue'),
+        priceContribution({
+          venueId: 'id_bali_denpasar_pasar_badung',
+          storeChain: 'pasar_badung',
+          receiptId: 'rcpt_12345',
+          provenanceKind: 'receipt',
+          storeType: 'minimarket',
+          receiptTimestamp: Timestamp.fromDate(new Date('2026-06-04T00:00:00Z')),
+        }),
+      ),
+    );
     await assertFails(
       setDoc(
         doc(aliceDb, 'ingredient_price_contributions/price_status'),
@@ -399,6 +412,15 @@ describe('H5 Firestore data contract mismatch rules', function () {
         doc(aliceDb, 'products_canonical/indomie_goreng'),
         productCanonicalDocument(),
       ),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'venues/id_bali_denpasar_pasar_badung'),
+        { venueName: 'Test Market' },
+      ),
+    );
+    await assertSucceeds(
+      getDoc(doc(aliceDb, 'venues/id_bali_denpasar_pasar_badung')),
     );
     await assertSucceeds(
       setDoc(

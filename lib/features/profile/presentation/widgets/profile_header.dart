@@ -128,7 +128,7 @@ class ProfileHeader extends ConsumerWidget {
             const SizedBox(width: AppSpacing.sm),
             SleraIconButton.tonal(
               icon: CupertinoIcons.share,
-              tooltip: 'Share Profile',
+              tooltip: t.shareProfile,
               onPressed: () {
                 final handle =
                     user.username.isNotEmpty ? user.username : user.id;
@@ -136,9 +136,9 @@ class ProfileHeader extends ConsumerWidget {
                   ClipboardData(text: 'https://slera.app/@$handle'),
                 );
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Profile link copied to clipboard'),
-                    duration: Duration(seconds: 2),
+                  SnackBar(
+                    content: Text(t.profileLinkCopied),
+                    duration: const Duration(seconds: 2),
                   ),
                 );
               },

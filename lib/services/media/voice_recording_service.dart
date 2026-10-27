@@ -1,7 +1,10 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
+import 'dart:io' show File;
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
 
@@ -25,7 +28,7 @@ class VoiceRecordingResult {
 
 class VoiceRecordingService {
   VoiceRecordingService({AudioRecorder? recorder})
-      : _recorder = recorder ?? AudioRecorder();
+    : _recorder = recorder ?? AudioRecorder();
 
   final AudioRecorder _recorder;
   String? _currentRecordingPath;
@@ -33,6 +36,15 @@ class VoiceRecordingService {
 
   Future<bool> hasPermission() async {
     try {
+      if (!kIsWeb) {
+        final status = await Permission.microphone.status;
+        if (!status.isGranted) {
+          final result = await Permission.microphone.request();
+          if (!result.isGranted) {
+            return false;
+          }
+        }
+      }
       return await _recorder.hasPermission();
     } catch (e) {
       debugPrint('[VoiceRecordingService] hasPermission error: $e');
@@ -90,9 +102,12 @@ class VoiceRecordingService {
       throw Exception('Microphone permission not granted');
     }
 
-    final tempDir = await getTemporaryDirectory();
-    final fileName = 'voice_${const Uuid().v4()}.m4a';
-    final filePath = '${tempDir.path}${Platform.pathSeparator}$fileName';
+    String filePath = '';
+    if (!kIsWeb) {
+      final tempDir = await getTemporaryDirectory();
+      final fileName = 'voice_${const Uuid().v4()}.m4a';
+      filePath = '${tempDir.path}/$fileName';
+    }
     _currentRecordingPath = filePath;
     _recordingStartTime = DateTime.now();
 
@@ -118,19 +133,39 @@ class VoiceRecordingService {
       final targetPath = path ?? _currentRecordingPath;
       if (targetPath == null) return null;
 
-      final file = File(targetPath);
-      if (!await file.exists()) return null;
+      Uint8List bytes;
+      if (kIsWeb) {
+        if (targetPath.startsWith('blob:') || targetPath.startsWith('http')) {
+          final response = await Dio().get<List<int>>(
+            targetPath,
+            options: Options(responseType: ResponseType.bytes),
+          );
+          bytes = Uint8List.fromList(response.data!);
+        } else if (targetPath.startsWith('data:')) {
+          final commaIndex = targetPath.indexOf(',');
+          final base64Str = commaIndex != -1
+              ? targetPath.substring(commaIndex + 1)
+              : targetPath;
+          bytes = base64Decode(base64Str);
+        } else {
+          bytes = Uint8List(0);
+        }
+      } else {
+        final file = File(targetPath);
+        if (!await file.exists()) return null;
 
-      final bytes = await file.readAsBytes();
+        bytes = await file.readAsBytes();
+
+        if (!keepFile) {
+          try {
+            await file.delete();
+          } catch (_) {}
+        }
+      }
+
       final duration = _recordingStartTime != null
           ? DateTime.now().difference(_recordingStartTime!).inSeconds
           : 1;
-
-      if (!keepFile) {
-        try {
-          await file.delete();
-        } catch (_) {}
-      }
 
       _currentRecordingPath = null;
       _recordingStartTime = null;
@@ -151,14 +186,16 @@ class VoiceRecordingService {
     try {
       if (await _recorder.isRecording()) {
         final path = await _recorder.stop();
-        if (path != null) {
+        if (!kIsWeb && path != null) {
           final file = File(path);
           if (await file.exists()) {
             await file.delete();
           }
         }
       }
-      if (_currentRecordingPath != null) {
+      if (!kIsWeb &&
+          _currentRecordingPath != null &&
+          _currentRecordingPath!.isNotEmpty) {
         final file = File(_currentRecordingPath!);
         if (await file.exists()) {
           await file.delete();
@@ -169,6 +206,17 @@ class VoiceRecordingService {
     } finally {
       _currentRecordingPath = null;
       _recordingStartTime = null;
+    }
+  }
+
+  void deleteFile(String? path) {
+    if (!kIsWeb && path != null && path.isNotEmpty) {
+      try {
+        final file = File(path);
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
+      } catch (_) {}
     }
   }
 

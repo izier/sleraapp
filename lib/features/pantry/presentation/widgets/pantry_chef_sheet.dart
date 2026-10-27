@@ -191,9 +191,9 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: inStockLines.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'No pantry items in stock. Add items to your pantry to cook!',
+                        t.noPantryItemsInStock,
                         style: AppTypography.caption2,
                       ),
                     )

@@ -619,9 +619,8 @@ service cloud.firestore {
         'lastActorId'
       ])
         && request.resource.data.householdId == householdId
-        && numberInRange('itemCount', 0, 5000)
-        && numberInRange('checkedCount', 0, 5000)
-        && request.resource.data.checkedCount <= request.resource.data.itemCount
+        && optionalNumberInRange('itemCount', -5000, 5000)
+        && optionalNumberInRange('checkedCount', -5000, 5000)
         && validOptionalTimestamp('updatedAt')
         && request.resource.data.lastActorId == request.auth.uid;
     }
@@ -809,6 +808,11 @@ service cloud.firestore {
         'storeName',
         'storeType',
         'barcode',
+        'venueId',
+        'storeChain',
+        'receiptId',
+        'provenanceKind',
+        'receiptTimestamp',
         'userId',
         'createdAt'
       ])
@@ -830,6 +834,20 @@ service cloud.firestore {
       && validString('currency', 10)
       && validString('storeName', 160)
       && validString('barcode', 80)
+      && validString('venueId', 120)
+      && validString('storeChain', 80)
+      && validString('receiptId', 120)
+      && (
+        !('provenanceKind' in request.resource.data) ||
+        request.resource.data.provenanceKind == null ||
+        request.resource.data.provenanceKind in [
+          'receipt',
+          'manual',
+          'telemetry',
+          'user_submission'
+        ]
+      )
+      && validOptionalTimestamp('receiptTimestamp')
       && (
         !('storeType' in request.resource.data) ||
         request.resource.data.storeType == null ||
@@ -839,6 +857,7 @@ service cloud.firestore {
           'specialty',
           'online',
           'wholesale',
+          'minimarket',
           'unknown'
         ]
       )
@@ -1874,6 +1893,14 @@ service cloud.firestore {
       && (request.resource.data.get('isEnabled', true) is bool);
     }
 
+    match /household_invitations/{inviteId} {
+      allow read: if signedIn() && (
+        resource.data.invitedUserId == request.auth.uid ||
+        resource.data.inviterId == request.auth.uid
+      );
+      allow write: if false;
+    }
+
     match /households/{householdId} {
       allow create: if signedIn()
         && (!householdId.matches('^private_.*') || householdId == 'private_' + request.auth.uid)
@@ -1884,7 +1911,11 @@ service cloud.firestore {
         )
         && (!householdId.matches('^private_.*') || request.resource.data.memberIds == [request.auth.uid]);
 
-      allow read: if isHouseholdMember(householdId);
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.memberIds ||
+        resource.data.ownerId == request.auth.uid ||
+        isHouseholdMember(householdId)
+      );
 
       // Safer:
       // - Owner can manage household.
@@ -2174,6 +2205,11 @@ service cloud.firestore {
     match /products_canonical/{id} {
       allow read: if true;
       allow write: if false;
+    }
+
+    match /venues/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     match /ingredient_prices/{id} {
@@ -2537,11 +2573,8 @@ service cloud.firestore {
         allow delete: if signedIn()
                       && (
                         resource.data.senderId == request.auth.uid ||
-                        isAdmin() ||
-                        (
-                          exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
-                          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.get('adminUserIds', [])
-                        )
+                        isRoomParticipant(roomId) ||
+                        isAdmin()
                       );
       }
     }
@@ -2784,11 +2817,106 @@ service cloud.firestore {
     }
 
     // --------------------
+    // Group Cook Sessions
+    // --------------------
+    match /group_cook_sessions/{sessionId} {
+      allow read: if signedIn()
+                  && (
+                    resource.data.hostUserId == request.auth.uid ||
+                    isHouseholdMember(resource.data.get('householdId', '')) ||
+                    isAdmin()
+                  );
+
+      allow create: if signedIn()
+                    && request.resource.data.hostUserId == request.auth.uid;
+
+      allow update: if signedIn()
+                    && (
+                      resource.data.hostUserId == request.auth.uid ||
+                      isHouseholdMember(resource.data.get('householdId', '')) ||
+                      isAdmin()
+                    );
+
+      allow delete: if signedIn()
+                    && (
+                      resource.data.hostUserId == request.auth.uid ||
+                      isAdmin()
+                    );
+    }
+
+    // --------------------
     // Home Feed Cache
     // --------------------
     match /home/{docId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Food Intelligence & Canonical Knowledge Graph
+    // --------------------
+    match /ingredients/{ingredientId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /venues/{venueId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Regional & Municipal Price Benchmark Indices
+    // --------------------
+    match /ingredient_price_index/{indexId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /market_trends_aggregated/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // --------------------
+    // Secure Crowdsourced Price Contributions & Observations
+    // --------------------
+    match /ingredient_price_contributions/{contributionId} {
+      allow read: if signedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isAdmin()
+      );
+
+      allow create: if signedIn()
+                    && request.resource.data.userId == request.auth.uid
+                    && requiredString('ingredientId', 120)
+                    && requiredPositiveNumber('price', 100000000)
+                    && requiredPositiveNumber('quantity', 10000)
+                    && validString('unit', 40)
+                    && validString('region', 80)
+                    && validString('city', 80)
+                    && validString('storeName', 160)
+                    && validString('storeType', 60)
+                    && validString('currency', 10);
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /product_mapping_contributions/{contributionId} {
+      allow read: if signedIn() && (
+        request.auth.uid == resource.data.userId ||
+        isAdmin()
+      );
+      allow create: if signedIn()
+                    && request.resource.data.userId == request.auth.uid
+                    && requiredString('productId', 160)
+                    && requiredString('ingredientId', 120);
+      allow update, delete: if isAdmin();
     }
   }
 }

@@ -741,7 +741,7 @@ function parseStructuredIngredientLine(line) {
   }
 
   const measureRegex =
-    /^([\d/.,\s-]+)?\s*(sdm|sdt|sm|st|kg|gram|gr|g|ons|ml|liter|l|cup|tbsp|tsp|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris)?\s*(?:(?:dari|of)\s+)?(.*)$/i;
+    /^([\d/.,\s-]+)?\s*(?:(sdm|sdt|kg|gram|gr|g|ons|oz|ounce|ounces|lb|lbs|pound|pounds|ml|liter|l|cup|cups|tbsp|tablespoon|tablespoons|tsp|teaspoon|teaspoons|can|cans|clove|cloves|stalk|stalks|pinch|pinches|dash|piece|pieces|pcs|siung|buah|lembar|lbr|batang|btg|bks|bungkus|butir|ekor|ruas|ikat|jumput|potong|iris|sm|st)\b)?\s*(?:(?:dari|of)\s+)?(.*)$/i;
   const match = trimmed.match(measureRegex);
   if (match) {
     const qtyStr = (match[1] || "").trim();
@@ -1377,7 +1377,7 @@ const scrapevideometadata = onRequest(
         let result;
         const candidateModels = [
           MODEL_NAME,
-          "gemini-2.5-flash",
+          "gemini-2.0-flash",
           "gemini-1.5-flash",
         ];
         let lastModelError = null;

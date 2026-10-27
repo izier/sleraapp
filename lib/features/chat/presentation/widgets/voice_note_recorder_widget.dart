@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -20,7 +21,8 @@ class VoiceNoteRecorderWidget extends StatefulWidget {
   final VoidCallback onCancel;
 
   @override
-  State<VoiceNoteRecorderWidget> createState() => _VoiceNoteRecorderWidgetState();
+  State<VoiceNoteRecorderWidget> createState() =>
+      _VoiceNoteRecorderWidgetState();
 }
 
 class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
@@ -39,6 +41,7 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
   int _seconds = 0;
   bool _isInitializing = true;
   String? _errorMessage;
+  bool _isPermanentlyDenied = false;
 
   // Active waveform amplitudes (sliding window of 16 normalized floats)
   final List<double> _liveAmplitudes = List.filled(16, 0.2, growable: true);
@@ -106,6 +109,43 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
 
   Future<void> _initAndStartRecording() async {
     try {
+      if (!kIsWeb) {
+        final status = await Permission.microphone.status;
+        if (status.isPermanentlyDenied) {
+          if (mounted) {
+            setState(() {
+              _isPermanentlyDenied = true;
+              _errorMessage = 'Microphone permission required';
+              _isInitializing = false;
+            });
+          }
+          return;
+        }
+        if (!status.isGranted) {
+          final res = await Permission.microphone.request();
+          if (res.isPermanentlyDenied) {
+            if (mounted) {
+              setState(() {
+                _isPermanentlyDenied = true;
+                _errorMessage = 'Microphone permission required';
+                _isInitializing = false;
+              });
+            }
+            return;
+          }
+          if (!res.isGranted) {
+            if (mounted) {
+              setState(() {
+                _isPermanentlyDenied = false;
+                _errorMessage = 'Microphone permission required';
+                _isInitializing = false;
+              });
+            }
+            return;
+          }
+        }
+      }
+
       final path = await _recordingService.startRecording();
       if (path == null) {
         if (mounted) {
@@ -119,7 +159,11 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
 
       if (!mounted) return;
 
-      setState(() => _isInitializing = false);
+      setState(() {
+        _isPermanentlyDenied = false;
+        _errorMessage = null;
+        _isInitializing = false;
+      });
 
       _startTimers();
     } catch (e) {
@@ -148,7 +192,9 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         });
 
     _amplitudeTimer?.cancel();
-    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 75), (_) async {
+    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 75), (
+      _,
+    ) async {
       if (!mounted || _isPreviewMode) return;
       final amp = await _recordingService.getAmplitude();
       _updateAmplitude(amp.current);
@@ -175,14 +221,8 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
     _playerStateSub?.cancel();
     _pulseAnimController.dispose();
     _audioPlayer.dispose();
+    _recordingService.deleteFile(_recordingResult?.path);
     _recordingService.dispose();
-
-    if (_recordingResult != null) {
-      try {
-        final file = File(_recordingResult!.path);
-        if (file.existsSync()) file.deleteSync();
-      } catch (_) {}
-    }
     super.dispose();
   }
 
@@ -266,7 +306,12 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
         await _audioPlayer.seek(Duration.zero);
       }
       await _audioPlayer.setPlaybackRate(_speed);
-      await _audioPlayer.play(DeviceFileSource(_recordingResult!.path));
+      final source = (_recordingResult?.bytes.isNotEmpty ?? false)
+          ? BytesSource(_recordingResult!.bytes)
+          : (kIsWeb
+                ? UrlSource(_recordingResult!.path)
+                : DeviceFileSource(_recordingResult!.path));
+      await _audioPlayer.play(source);
     }
   }
 
@@ -363,6 +408,27 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
                 ),
               ),
             ),
+            TextButton(
+              onPressed: () async {
+                if (_isPermanentlyDenied && !kIsWeb) {
+                  await openAppSettings();
+                } else {
+                  setState(() {
+                    _errorMessage = null;
+                    _isInitializing = true;
+                  });
+                  _initAndStartRecording();
+                }
+              },
+              child: Text(
+                _isPermanentlyDenied ? t.openSettings : t.grantPermission,
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ),
             IconButton(
               icon: const Icon(CupertinoIcons.clear, size: 18),
               onPressed: widget.onCancel,
@@ -397,9 +463,11 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
       final totalMs = _duration.inMilliseconds > 0
           ? _duration.inMilliseconds
           : ((_recordingResult?.durationSeconds ?? 1) * 1000);
-      final currentRatio = (totalMs > 0
-          ? (_position.inMilliseconds / totalMs)
-          : 0.0).clamp(0.0, 1.0);
+      final currentRatio =
+          (totalMs > 0 ? (_position.inMilliseconds / totalMs) : 0.0).clamp(
+            0.0,
+            1.0,
+          );
       final waveform = _recordingResult?.waveform ?? _getResampledWaveform(28);
 
       return Container(
@@ -480,7 +548,9 @@ class _VoiceNoteRecorderWidgetState extends State<VoiceNoteRecorderWidget>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
+                  color: isDark
+                      ? AppColors.dividerDark
+                      : AppColors.dividerLight,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

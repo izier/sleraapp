@@ -70,7 +70,8 @@ class StorageService {
     final bytes = await xFile.readAsBytes();
 
     final info = _resolveFileInfo(filePath);
-    final fileName = 'avatar_${DateTime.now().millisecondsSinceEpoch}.${info.extension}';
+    final fileName =
+        'avatar_${DateTime.now().millisecondsSinceEpoch}.${info.extension}';
     final ref = _storage.ref().child('chat_rooms/$roomId/$fileName');
 
     final metadata = SettableMetadata(contentType: info.mimeType);
@@ -83,13 +84,18 @@ class StorageService {
     required String userId,
     required String roomId,
     required String filePath,
+    Uint8List? fileBytes,
   }) async {
-    if (filePath.isEmpty) {
-      throw Exception('Cannot upload chat image: filePath is empty');
+    final Uint8List bytes;
+    if (fileBytes != null && fileBytes.isNotEmpty) {
+      bytes = fileBytes;
+    } else {
+      if (filePath.isEmpty) {
+        throw Exception('Cannot upload chat image: filePath is empty');
+      }
+      final xFile = XFile(filePath);
+      bytes = await xFile.readAsBytes();
     }
-
-    final xFile = XFile(filePath);
-    final bytes = await xFile.readAsBytes();
 
     final info = _resolveFileInfo(filePath);
     final fileName = '${const Uuid().v4()}.${info.extension}';
@@ -107,10 +113,30 @@ class StorageService {
     required Uint8List bytes,
     String extension = 'm4a',
   }) async {
-    final fileName = '${const Uuid().v4()}.$extension';
-    final ref = _storage.ref().child('chat_rooms/$roomId/$userId/audio/$fileName');
+    final isWebM =
+        bytes.length >= 4 &&
+        bytes[0] == 0x1A &&
+        bytes[1] == 0x45 &&
+        bytes[2] == 0xDF &&
+        bytes[3] == 0xA3;
+    final effectiveExt = isWebM ? 'webm' : extension.toLowerCase();
+    String contentType;
+    if (isWebM || effectiveExt == 'webm') {
+      contentType = 'audio/webm';
+    } else if (effectiveExt == 'm4a' || effectiveExt == 'mp4') {
+      contentType = 'audio/mp4';
+    } else if (effectiveExt == 'mp3') {
+      contentType = 'audio/mpeg';
+    } else {
+      contentType = 'audio/$effectiveExt';
+    }
 
-    final metadata = SettableMetadata(contentType: 'audio/$extension');
+    final fileName = '${const Uuid().v4()}.$effectiveExt';
+    final ref = _storage.ref().child(
+      'chat_rooms/$roomId/$userId/audio/$fileName',
+    );
+
+    final metadata = SettableMetadata(contentType: contentType);
     await ref.putData(bytes, metadata);
 
     return await ref.getDownloadURL();
@@ -149,7 +175,9 @@ class StorageService {
   }
 
   Future<void> deleteFile(String url) async {
-    if (url.trim().isEmpty || !url.startsWith('https://firebasestorage')) return;
+    if (url.trim().isEmpty || !url.startsWith('https://firebasestorage')) {
+      return;
+    }
     try {
       final ref = _storage.refFromURL(url);
       await ref.delete();

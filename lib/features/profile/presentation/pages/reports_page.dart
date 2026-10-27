@@ -98,7 +98,7 @@ class ReportsPage extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'No reports submitted',
+                        t.noReportsSubmitted,
                         style: AppTypography.subheadline.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -130,7 +130,7 @@ class ReportsPage extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Reason: ${report.reason}',
+                            t.reportReasonPrefix(report.reason),
                             style: AppTypography.bodyEmphasized,
                           ),
                         ),
@@ -175,7 +175,7 @@ class ReportsPage extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: Text(
-                'Failed to load reports',
+                t.failedToLoadReports,
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),

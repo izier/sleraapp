@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,10 +21,13 @@ class _SplashPageState extends ConsumerState<SplashPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(soundServiceProvider).play(
-            SleraSound.brandSonicLogo,
-            haptic: SleraHaptic.light,
-          );
+      // Web browsers enforce Autoplay Policy requiring a user gesture before playing audio
+      if (!kIsWeb) {
+        ref.read(soundServiceProvider).play(
+              SleraSound.brandSonicLogo,
+              haptic: SleraHaptic.light,
+            );
+      }
     });
   }
 

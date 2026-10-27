@@ -43,12 +43,13 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     SleraList list,
     String currentUserId,
   ) {
+    final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final user = ref.read(authStateProvider).value;
 
     AppBottomSheet.show(
       context: context,
-      title: 'Collaborators',
+      title: t.collaboratorsTitle,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,7 +158,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             const Divider(),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Add from Household',
+              t.addFromHousehold,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),

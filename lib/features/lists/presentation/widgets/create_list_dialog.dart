@@ -160,8 +160,8 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
                       : theme.colorScheme.onSurfaceVariant,
                 ),
                 title: Text(t.collaborativeCollectionTitle),
-                subtitle: const Text(
-                  'Allow others to add recipes and bites to this list.',
+                subtitle: Text(
+                  t.collabListSubtitle,
                 ),
                 value: _isCollaborative,
                 onChanged: (val) => setState(() => _isCollaborative = val),
@@ -173,8 +173,8 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(CupertinoIcons.house),
                   title: Text(t.shareWithHouseholdTitle),
-                  subtitle: const Text(
-                    'Household members will automatically get edit access.',
+                  subtitle: Text(
+                    t.householdListSubtitle,
                   ),
                   value: _includeHousehold,
                   onChanged: (val) =>
@@ -194,7 +194,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(CupertinoIcons.checkmark_alt),
-                label: Text(_isSubmitting ? 'Creating...' : t.newCollectionAction),
+                label: Text(_isSubmitting ? t.creatingAction : t.newCollectionAction),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   shape: const RoundedRectangleBorder(

@@ -52,6 +52,61 @@ class IngredientAnalyzer {
     );
   }
 
+  /// Universal supermarket department resolver.
+  /// Maps canonical category (and optional subCategory/ingredientId) to user-facing UI department.
+  static String toDepartment(
+    String category, {
+    String? subCategory,
+    String? ingredientId,
+  }) {
+    final cat = category.trim().toLowerCase();
+    final sub = subCategory?.trim().toLowerCase() ?? '';
+    final id = ingredientId?.trim().toLowerCase() ?? '';
+
+    if (category == 'Produce' ||
+        category == 'Protein' ||
+        category == 'Dairy' ||
+        category == 'Pantry' ||
+        category == 'Beverages' ||
+        category == 'Frozen' ||
+        category == 'Other') {
+      return category;
+    }
+
+    if (cat == 'protein' || cat == 'proteins' || cat == 'tofu_tempeh') {
+      return 'Protein';
+    }
+    if (cat == 'dairy_eggs' || cat == 'dairy') {
+      if (id.contains('egg') || sub.contains('egg')) {
+        return 'Protein';
+      }
+      return 'Dairy';
+    }
+    if (cat == 'produce' ||
+        cat == 'vegetables' ||
+        cat == 'fruits' ||
+        cat == 'chilies') {
+      return 'Produce';
+    }
+    if (cat == 'aromatics') {
+      if (sub == 'dry_spices') return 'Pantry';
+      return 'Produce';
+    }
+    if (cat == 'pantry' || cat == 'staples' || cat == 'seasonings') {
+      return 'Pantry';
+    }
+    if (cat == 'packaged') {
+      if (sub == 'beverages' || id == 'tea' || id == 'ground_coffee') {
+        return 'Beverages';
+      }
+      return 'Pantry';
+    }
+    if (cat == 'beverages' || cat == 'beverage') return 'Beverages';
+    if (cat == 'frozen') return 'Frozen';
+
+    return 'Other';
+  }
+
   static String _resolveCategory(String name, String canonicalId) {
     // A. Direct canonical ontology ID resolution
     if (_proteinCanonicalIds.contains(canonicalId)) return 'Protein';
@@ -451,6 +506,7 @@ class IngredientAnalyzer {
         // Room temp / Pantry
         if (canonicalId.contains('uht') ||
             canonicalId.contains('condensed') ||
+            name.contains('uht') ||
             name.contains('bubuk')) {
           return 180;
         }
@@ -487,7 +543,11 @@ class IngredientAnalyzer {
         canonicalId == 'shallot' ||
         canonicalId == 'onion' ||
         canonicalId == 'red_onion' ||
-        canonicalId == 'potato') {
+        canonicalId == 'shallot_onion' ||
+        canonicalId == 'dayak_onion' ||
+        canonicalId == 'potato' ||
+        canonicalId == 'taro' ||
+        canonicalId == 'cassava') {
       return true;
     }
     return _matchesWord(name, [
@@ -502,12 +562,23 @@ class IngredientAnalyzer {
       'kentang',
       'ubi',
       'singkong',
+      'talas',
     ]);
   }
 
   static bool _isLeafyOrBerryOrMushroom(String canonicalId, String name) {
     if (canonicalId == 'spinach' ||
         canonicalId == 'water_spinach' ||
+        canonicalId == 'bok_choy' ||
+        canonicalId == 'mustard_greens' ||
+        canonicalId == 'napa_cabbage' ||
+        canonicalId == 'cassava_leaves' ||
+        canonicalId == 'papaya_leaves' ||
+        canonicalId == 'gedi_leaf' ||
+        canonicalId == 'pohpohan_leaf' ||
+        canonicalId == 'button_mushroom' ||
+        canonicalId == 'ear_mushroom' ||
+        canonicalId == 'enoki_mushroom' ||
         canonicalId == 'mushroom' ||
         canonicalId == 'strawberry' ||
         canonicalId == 'lettuce' ||
@@ -539,18 +610,29 @@ class IngredientAnalyzer {
       'salt',
       'white_sugar',
       'palm_sugar',
+      'coconut_palm_sugar',
+      'tabanan_palm_sugar',
+      'kusamba_sea_salt',
       'pepper',
       'black_pepper',
       'white_pepper',
       'coriander',
+      'coriander_leaves',
       'cumin',
       'nutmeg',
       'clove',
       'cardamom',
       'cinnamon',
       'star_anise',
+      'fennel_seed',
+      'caraway_seed',
       'candlenut',
+      'black_nut',
+      'andaliman',
+      'asam_kandis',
+      'asam_gelugur',
       'shrimp_paste',
+      'kusamba_shrimp_paste',
     };
     if (spiceIds.contains(canonicalId)) return true;
 
@@ -613,159 +695,288 @@ class IngredientAnalyzer {
   // --- Canonical Ontology Sets ---
 
   static const _proteinCanonicalIds = {
-    'chicken',
-    'chicken_breast',
-    'chicken_thigh',
-    'chicken_drumstick',
-    'chicken_wings',
-    'chicken_egg',
-    'duck_egg',
-    'quail_egg',
-    'duck',
-    'turkey',
     'beef',
-    'ground_beef',
+    'beef_liver',
+    'beef_ribs',
+    'beef_sausage',
+    'beef_shank',
     'beef_sirloin',
     'beef_tenderloin',
-    'oxtail',
+    'beef_tendon',
+    'black_soybean',
+    'catfish',
+    'chicken',
+    'chicken_breast',
+    'chicken_drumstick',
+    'chicken_egg',
+    'chicken_feet',
+    'chicken_liver_gizzard',
+    'chicken_nugget',
+    'chicken_sausage',
+    'chicken_thigh',
+    'chicken_wings',
+    'clam',
+    'crab',
+    'dori_fillet',
+    'dory',
+    'dried_anchovy',
+    'dried_squid',
+    'duck',
+    'duck_egg',
+    'gonggong_sea_snail',
+    'gourami',
+    'ground_beef',
+    'haruan_fish',
+    'karimun_anchovy',
+    'kediri_tofu',
+    'kidney_bean',
+    'krecek',
     'lamb',
+    'lobster',
+    'mackerel',
+    'mackerel_tuna',
+    'meatball',
+    'milkfish',
+    'mung_bean',
     'mutton',
+    'octopus',
+    'omega_egg',
+    'oncom_black',
+    'oncom_red',
+    'oxtail',
+    'patin_fish',
+    'peanut',
+    'petai',
     'pork',
     'pork_belly',
-    'fish',
+    'quail_egg',
     'salmon',
-    'tuna',
-    'mackerel',
-    'tilapia',
-    'snapper',
-    'catfish',
-    'dory',
+    'salted_duck_egg',
+    'salted_fish',
     'shrimp',
+    'skipjack_tuna',
+    'smoked_beef',
+    'smoked_skipjack',
+    'snakehead_fish',
+    'snapper',
+    'soybean',
+    'spanish_mackerel',
     'squid',
-    'crab',
-    'lobster',
-    'octopus',
-    'clam',
-    'tofu',
+    'tahu_pong',
     'tempeh',
-    'meatball',
+    'tilapia',
+    'tofu',
+    'tofu_skin',
+    'tuna',
+    'turkey',
+    'white_tofu',
+    'whole_chicken',
+    'yellow_tofu',
   };
 
   static const _produceCanonicalIds = {
-    'tomato',
-    'carrot',
-    'potato',
-    'cabbage',
-    'spinach',
-    'water_spinach',
-    'bean_sprouts',
-    'cucumber',
-    'green_beans',
-    'long_beans',
-    'broccoli',
-    'cauliflower',
-    'eggplant',
-    'chayote',
-    'corn',
-    'mushroom',
-    'lettuce',
-    'bitter_melon',
-    'zucchini',
-    'bell_pepper',
-    'lime',
-    'lemon',
-    'calamansi',
     'apple',
-    'banana',
-    'orange',
-    'watermelon',
-    'melon',
-    'mango',
-    'pineapple',
+    'aromatic_ginger',
     'avocado',
-    'papaya',
-    'strawberry',
-    'grape',
+    'bamboo_shoot',
+    'banana',
+    'banana_blossom',
+    'bay_leaf',
+    'bean_sprouts',
+    'bell_pepper',
+    'beras_kencur_herb',
+    'bird_eye_chili',
+    'bitter_melon',
+    'bok_choy',
+    'broccoli',
+    'button_mushroom',
+    'cabbage',
+    'calamansi',
+    'carrot',
+    'cassava',
+    'cassava_leaves',
+    'cauliflower',
+    'cayenne_pepper',
+    'celery',
+    'chayote',
+    'chili',
+    'chives',
+    'corn',
+    'cucumber',
+    'curly_chili',
+    'curly_green_chili',
+    'curly_red_chili',
+    'curry_leaves',
+    'daun_ruku_ruku',
+    'dayak_onion',
+    'ear_mushroom',
+    'edamame',
+    'eggplant',
+    'enoki_mushroom',
+    'fingerroot',
+    'galangal',
     'garlic',
-    'shallot',
+    'gedi_leaf',
+    'ginger',
+    'gorontalo_chili',
+    'grape',
+    'green_beans',
+    'green_bird_eye_chili',
+    'green_chili',
+    'green_tomato',
+    'jengkol',
+    'kaffir_lime',
+    'kaffir_lime_leaf',
+    'large_green_chili',
+    'large_red_chili',
+    'leek',
+    'lemon',
+    'lemon_basil',
+    'lemon_cui',
+    'lemongrass',
+    'lettuce',
+    'leunca',
+    'lime',
+    'long_beans',
+    'malang_apple',
+    'mango',
+    'melon',
+    'mushroom',
+    'mustard_greens',
+    'napa_cabbage',
+    'okra',
     'onion',
+    'orange',
+    'pandan_leaf',
+    'papaya',
+    'papaya_leaves',
+    'pineapple',
+    'pohpohan_leaf',
+    'potato',
+    'pumpkin',
+    'radish',
+    'red_bird_eye_chili',
     'red_onion',
     'scallion',
-    'chives',
-    'leek',
-    'chili',
-    'bird_eye_chili',
-    'curly_chili',
-    'green_chili',
-    'large_red_chili',
-    'ginger',
-    'galangal',
+    'shallot',
+    'shallot_onion',
+    'spinach',
+    'strawberry',
+    'sweet_basil',
+    'taro',
+    'tomato',
+    'torch_ginger',
     'turmeric',
-    'lemongrass',
-    'kaffir_lime_leaf',
-    'bay_leaf',
-    'pandan_leaf',
-    'celery',
+    'water_spinach',
+    'watermelon',
+    'winged_bean',
+    'young_coconut',
+    'young_jackfruit',
+    'young_papaya',
+    'zucchini',
   };
 
   static const _dairyCanonicalIds = {
-    'milk',
-    'uht_milk',
-    'fresh_milk',
-    'condensed_milk',
-    'cheese',
+    'butter',
     'cheddar_cheese',
+    'cheese',
+    'condensed_milk',
+    'cream',
+    'fresh_milk',
+    'heavy_cream',
+    'margarine',
+    'milk',
     'mozzarella_cheese',
     'parmesan_cheese',
-    'butter',
-    'margarine',
-    'cream',
-    'heavy_cream',
     'sour_cream',
+    'uht_milk',
     'yogurt',
   };
 
   static const _pantryCanonicalIds = {
-    'white_rice',
-    'rice',
+    'andaliman',
+    'asam_gelugur',
+    'asam_kandis',
+    'baking_powder',
+    'baking_soda',
+    'black_nut',
+    'black_pepper',
+    'black_sticky_rice',
+    'bread',
     'brown_rice',
+    'candlenut',
+    'caraway_seed',
+    'cardamom',
+    'chili_oil',
+    'chili_sauce',
+    'cinnamon',
+    'clove',
+    'cocoa_powder',
+    'coconut_milk',
+    'coconut_oil',
+    'coconut_palm_sugar',
+    'cooking_oil',
+    'coriander',
+    'coriander_leaves',
+    'cornstarch',
+    'crackers',
+    'cumin',
+    'egg_noodles',
+    'fermented_cassava',
+    'fish_sauce',
+    'flour',
+    'fried_shallots',
+    'glass_noodles',
     'glutinous_rice',
     'instant_noodles',
-    'egg_noodles',
-    'vermicelli',
-    'flour',
-    'wheat_flour',
-    'tapioca_flour',
-    'rice_flour',
-    'cornstarch',
-    'cooking_oil',
-    'palm_oil',
+    'jatiluwih_red_rice',
+    'kusamba_sea_salt',
+    'kusamba_shrimp_paste',
+    'madura_petis',
+    'mayonnaise',
+    'nutmeg',
+    'oatmeal',
+    'old_coconut',
     'olive_oil',
-    'coconut_oil',
-    'sesame_oil',
-    'coconut_milk',
-    'salt',
-    'sugar',
-    'palm_sugar',
-    'pepper',
-    'black_pepper',
-    'white_pepper',
-    'sweet_soy_sauce',
-    'soy_sauce',
     'oyster_sauce',
-    'fish_sauce',
+    'palm_oil',
+    'palm_sugar',
+    'palu_shallot',
+    'pasta',
+    'pepper',
+    'red_rice',
+    'rice',
+    'rice_flour',
+    'salt',
+    'sesame_oil',
     'shrimp_paste',
-    'chili_sauce',
+    'soy_sauce',
+    'spring_roll_skin',
+    'star_anise',
+    'sticky_rice',
+    'sugar',
+    'sweet_soy_sauce',
+    'tabanan_palm_sugar',
+    'tapioca_flour',
+    'tauco_medan',
+    'tempoyak',
     'tomato_sauce',
+    'vermicelli',
+    'wheat_flour',
+    'white_pepper',
+    'white_rice',
+    'white_sugar',
+    'wonton_skin',
   };
 
   static const _beverageCanonicalIds = {
     'coffee',
-    'tea',
     'green_tea',
-    'water',
+    'ground_coffee',
     'mineral_water',
     'syrup',
+    'tea',
+    'water',
   };
 
   static const _frozenCanonicalIds = {

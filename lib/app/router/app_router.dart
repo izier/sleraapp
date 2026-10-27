@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:slera/features/activity/presentation/pages/notification_page.dart';
 import 'package:slera/features/activity/presentation/pages/activity_stats_page.dart';
@@ -26,6 +27,7 @@ import 'package:slera/features/profile/presentation/pages/social_user_list_page.
 import 'package:slera/features/profile/presentation/pages/blocked_users_page.dart';
 import 'package:slera/features/profile/presentation/pages/reports_page.dart';
 import 'package:slera/features/profile/presentation/pages/privacy_policy_page.dart';
+import 'package:slera/features/profile/presentation/pages/household_settings_page.dart';
 import 'package:slera/features/profile/domain/entities/user_profile.dart';
 import 'package:slera/features/profile/presentation/settings/profile_settings_page_factory.dart';
 import 'package:slera/features/search/presentation/pages/search_page.dart';
@@ -179,6 +181,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final dismissedUserId = ref.read(personalizationDismissedUserProvider);
       final isFromSettings = state.uri.queryParameters['source'] == 'settings';
 
+      final isLocallyComplete = user != null &&
+          Hive.isBoxOpen('settings') &&
+          Hive.box('settings').get('personalization_completed_${user.id}') == true;
+
       return appRedirectLocation(
         authIsLoading: false,
         isLoggedIn: user != null,
@@ -187,12 +193,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         location: location,
         personalizationKnown:
             user == null ||
+            isLocallyComplete ||
             (personalizationAsync.hasValue && personalizationBelongsToUser),
-        personalizationComplete: personalization?.isComplete ?? false,
+        personalizationComplete:
+            (personalization?.isComplete ?? false) || isLocallyComplete,
         personalizationSkipped: personalization?.wasSkipped ?? false,
-        personalizationSeen: personalization?.wasSeen ?? false,
+        personalizationSeen:
+            (personalization?.wasSeen ?? false) || isLocallyComplete,
         personalizationDismissedForUser:
-            user != null && dismissedUserId == user.id,
+            (user != null && dismissedUserId == user.id) || isLocallyComplete,
         isFromSettings: isFromSettings,
       );
     },
@@ -251,6 +260,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.householdSettings,
         builder: (context, state) =>
             profileSettingsPageForRoute(state.matchedLocation),
+      ),
+      GoRoute(
+        path: RouteNames.householdJoin,
+        builder: (context, state) {
+          final joinId = state.uri.queryParameters['id'];
+          return HouseholdSettingsPage(joinHouseholdId: joinId);
+        },
       ),
       GoRoute(
         path: RouteNames.accountSettings,

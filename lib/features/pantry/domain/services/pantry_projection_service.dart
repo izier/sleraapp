@@ -180,9 +180,9 @@ class PantryProjectionService {
       if (!isDecayed) continue;
 
       final categoryWeight = switch (line.category) {
-        'Protein' => 3,
-        'Produce' => 2,
-        'Dairy' => 2,
+        'Protein' || 'proteins' || 'tofu_tempeh' => 3,
+        'Produce' || 'vegetables' || 'fruits' || 'aromatics' || 'chilies' => 2,
+        'Dairy' || 'dairy_eggs' => 2,
         _ => 1,
       };
 

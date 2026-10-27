@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../shared/utils/ingredient_analyzer.dart';
 
 class IngredientLookupResult {
   const IngredientLookupResult({
@@ -15,12 +16,36 @@ class IngredientLookupResult {
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final data = doc.data();
-    final name = data['name']?.toString().trim();
-    final category = data['category']?.toString().trim();
+    final names = data['names'];
+    String? name;
+    if (names is Map) {
+      name = (names['en'] ?? names['id'] ?? (names.values.isNotEmpty ? names.values.first : null))
+          ?.toString()
+          .trim();
+    } else {
+      final rawName = data['primaryDisplayName'] ?? data['name'];
+      if (rawName is String) {
+        name = rawName.trim();
+      } else if (rawName is Map) {
+        name = (rawName['en'] ?? rawName['id'] ?? (rawName.values.isNotEmpty ? rawName.values.first : null))
+            ?.toString()
+            .trim();
+      } else if (rawName != null) {
+        name = rawName.toString().trim();
+      }
+    }
+    final rawCategory = (data['department'] ?? data['category'])?.toString().trim();
+    final category = rawCategory != null && rawCategory.isNotEmpty
+        ? IngredientAnalyzer.toDepartment(
+            rawCategory,
+            subCategory: data['subCategory']?.toString().trim(),
+            ingredientId: doc.id,
+          )
+        : 'Pantry';
     return IngredientLookupResult(
       id: doc.id,
       displayName: name != null && name.isNotEmpty ? name : doc.id,
-      category: category != null && category.isNotEmpty ? category : 'Pantry',
+      category: category,
     );
   }
 }
@@ -42,7 +67,7 @@ class IngredientLookupService {
     if (normalized.isEmpty) {
       final snapshot = await _db
           .collection('ingredients')
-          .orderBy('name')
+          .orderBy('names.en')
           .limit(limit)
           .get();
       for (final doc in snapshot.docs) {
@@ -64,7 +89,7 @@ class IngredientLookupService {
       if (merged.length >= limit) break;
       final snapshot = await _db
           .collection('ingredients')
-          .orderBy('name')
+          .orderBy('names.en')
           .startAt([prefix])
           .endAt(['$prefix\uf8ff'])
           .limit(limit)

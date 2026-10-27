@@ -1,0 +1,65 @@
+{
+  "region": "id_kepulauan_riau",
+  "city": "batam",
+  "venues": [
+    {
+      "venueId": "pasar_toss_3000",
+      "venueName": "Pasar Toss 3000 Jodoh",
+      "district": "lubuk_baja",
+      "venueType": "traditional_market",
+      "description": "Pasar induk tradisional terbesar di Batam untuk grosir sayur-mayur, rempah, dan komoditas sembako",
+      "coordinates": { "latitude": 1.1524, "longitude": 104.0085 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_mitra_raya",
+      "venueName": "Pasar Mitra Raya Batam Centre",
+      "district": "batam_kota",
+      "venueType": "traditional_market",
+      "description": "Pasar basah modern tertata bersih di Batam Centre untuk hasil laut segar, daging sapi, dan ayam",
+      "coordinates": { "latitude": 1.1281, "longitude": 104.0492 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_mega_legenda",
+      "venueName": "Pasar Mega Legenda",
+      "district": "batam_kota",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional permukiman ramai untuk belanja sayuran harian dan aneka bumbu masakan",
+      "coordinates": { "latitude": 1.1145, "longitude": 104.0678 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "top_100",
+      "venueName": "TOP 100 Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan supermarket legendaris Batam dengan aneka produk impor, sembako, dan bahan pangan segar",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "jc_supermarket",
+      "venueName": "JC Supermarket",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket lokal favorit warga Batam untuk kebutuhan dapur harian dan bahan masakan segar",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

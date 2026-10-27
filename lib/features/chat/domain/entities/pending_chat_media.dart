@@ -1,8 +1,11 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class PendingChatMedia {
   const PendingChatMedia({
-    required this.file,
+    this.file,
+    this.bytes,
+    this.fileName,
     this.isVideo = false,
     this.isViewOnce = false,
     this.ephemeralSeconds,
@@ -12,7 +15,9 @@ class PendingChatMedia {
     this.endSeconds,
   });
 
-  final File file;
+  final File? file;
+  final Uint8List? bytes;
+  final String? fileName;
   final bool isVideo;
   final bool isViewOnce;
   final int? ephemeralSeconds;
@@ -21,8 +26,22 @@ class PendingChatMedia {
   final double? startSeconds;
   final double? endSeconds;
 
+  String get path => file?.path ?? '';
+
+  Future<Uint8List> getBytes() async {
+    if (bytes != null && bytes!.isNotEmpty) {
+      return bytes!;
+    }
+    if (file != null) {
+      return await file!.readAsBytes();
+    }
+    return Uint8List(0);
+  }
+
   PendingChatMedia copyWith({
     File? file,
+    Uint8List? bytes,
+    String? fileName,
     bool? isVideo,
     bool? isViewOnce,
     int? ephemeralSeconds,
@@ -34,6 +53,8 @@ class PendingChatMedia {
   }) {
     return PendingChatMedia(
       file: file ?? this.file,
+      bytes: bytes ?? this.bytes,
+      fileName: fileName ?? this.fileName,
       isVideo: isVideo ?? this.isVideo,
       isViewOnce: clearEphemeral ? false : (isViewOnce ?? this.isViewOnce),
       ephemeralSeconds: clearEphemeral ? null : (ephemeralSeconds ?? this.ephemeralSeconds),

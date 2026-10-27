@@ -121,7 +121,7 @@ class SaveToListSheet extends ConsumerWidget {
                       ),
                       child: Center(
                         child: Text(
-                          'No lists yet. Create your first list above!',
+                          t.noListsYet,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,

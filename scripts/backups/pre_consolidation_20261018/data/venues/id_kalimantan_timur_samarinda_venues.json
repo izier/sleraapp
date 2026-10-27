@@ -1,0 +1,65 @@
+{
+  "region": "id_kalimantan_timur",
+  "city": "samarinda",
+  "venues": [
+    {
+      "venueId": "pasar_segiri",
+      "venueName": "Pasar Segiri",
+      "district": "samarinda_ulu",
+      "venueType": "traditional_market",
+      "description": "Pasar induk komoditas pangan dan sembako 24 jam terbesar di Samarinda dan Kalimantan Timur",
+      "coordinates": { "latitude": -0.4851, "longitude": 117.1482 },
+      "primaryTag": "BEST_BULK"
+    },
+    {
+      "venueId": "pasar_pagi_samarinda",
+      "venueName": "Pasar Pagi Samarinda",
+      "district": "samarinda_kota",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional bersejarah tepi Sungai Mahakam pusat bumbu dapur, ikan air tawar, dan rempah",
+      "coordinates": { "latitude": -0.5042, "longitude": 117.1495 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "pasar_sungai_dama",
+      "venueName": "Pasar Sungai Dama",
+      "district": "samarinda_ilir",
+      "venueType": "traditional_market",
+      "description": "Pasar tradisional ramai Samarinda Ilir untuk belanja sayuran harian dan hasil laut/sungai segar",
+      "coordinates": { "latitude": -0.5015, "longitude": 117.1681 },
+      "primaryTag": "DAILY_FRESH"
+    },
+    {
+      "venueId": "era_mart",
+      "venueName": "Era Mart",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Jaringan toserba dan minimarket lokal kebanggaan warga Samarinda untuk sembako dan kebutuhan harian",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "maxi",
+      "venueName": "Maxi Swalayan",
+      "venueType": "supermarket",
+      "isBrand": true,
+      "description": "Supermarket keluarga untuk aneka produk pangan segar dan kebutuhan bulanan",
+      "primaryTag": "CONSISTENT_QUALITY"
+    },
+    {
+      "venueId": "indomaret",
+      "venueName": "Indomaret",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket terdekat untuk bumbu praktis, beras, minyak goreng, dan sembako",
+      "primaryTag": "CONVENIENCE"
+    },
+    {
+      "venueId": "alfamart",
+      "venueName": "Alfamart",
+      "venueType": "minimarket",
+      "isBrand": true,
+      "description": "Minimarket lingkungan untuk belanja cepat kebutuhan rumah tangga",
+      "primaryTag": "CONVENIENCE"
+    }
+  ]
+}

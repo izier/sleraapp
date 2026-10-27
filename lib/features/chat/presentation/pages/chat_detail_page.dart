@@ -21,7 +21,9 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/presentation/providers/social_provider.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../domain/entities/chat_message.dart';
+import '../utils/call_permission_helper.dart';
 import '../providers/chat_provider.dart';
+import '../providers/call_overlay_provider.dart';
 import '../widgets/media_gallery_viewer.dart';
 import '../widgets/voice_note_bubble.dart';
 import '../widgets/chat_delete_modal.dart';
@@ -87,9 +89,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       ref
           .read(chatControllerProvider)
           .toggleMuteChat(roomId: widget.roomId, isMuted: false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.notificationsUnmuted)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.notificationsUnmuted),
+        ),
+      );
       return;
     }
 
@@ -103,9 +107,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
               isMuted: true,
               duration: duration,
             );
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.notificationsMuted)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.notificationsMuted),
+          ),
+        );
       },
     );
   }
@@ -177,6 +183,24 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   void _startCall({required bool isVideo}) async {
     if (widget.otherParticipantId == null) return;
+
+    final t = AppLocalizations.of(context)!;
+    if (ref.read(callOverlayProvider).hasActiveCall) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t.callAlreadyActive),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final hasPermission = await CallPermissionHelper.requestCallPermissions(
+      context: context,
+      isVideo: isVideo,
+    );
+    if (!hasPermission || !mounted) return;
+
     try {
       final callId = await ref
           .read(chatControllerProvider)
@@ -186,6 +210,18 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             receiverName: widget.otherParticipantName,
             type: isVideo ? CallType.video : CallType.audio,
           );
+
+      ref
+          .read(callOverlayProvider.notifier)
+          .initCall(
+            callId: callId,
+            roomId: widget.roomId,
+            isCaller: true,
+            receiverName: widget.otherParticipantName,
+            isVideo: isVideo,
+            isGroupCall: false,
+          );
+
       if (mounted) {
         context.push(
           RouteNames.callScreen,
@@ -201,9 +237,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.failedToStartCall(e.toString()))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.failedToStartCall(e.toString()),
+            ),
+          ),
+        );
       }
     }
   }
@@ -747,7 +787,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                                   item.isVideo
                                       ? CupertinoIcons.film
                                       : CupertinoIcons.photo,
-                                  color: isDark ? AppColors.textTertiaryDark : AppColors.textTertiary,
+                                  color: isDark
+                                      ? AppColors.textTertiaryDark
+                                      : AppColors.textTertiary,
                                 ),
                               ),
                             ),
@@ -893,7 +935,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                               : AppColors.bgLight,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
+                            color: isDark
+                                ? AppColors.dividerDark
+                                : AppColors.dividerLight,
                           ),
                         ),
                         child: Column(
@@ -1104,6 +1148,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
   }
 
   void _showGoToMessageDialog(BuildContext context, String messageId) {
+    final t = AppLocalizations.of(context)!;
     AppBottomSheet.show<void>(
       context: context,
       showDragHandle: true,
@@ -1115,7 +1160,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
               CupertinoIcons.bubble_left,
               color: Theme.of(context).colorScheme.primary,
             ),
-            title: const Text('Go to message'),
+            title: Text(t.goToMessage),
             onTap: () {
               Navigator.pop(context);
               Navigator.of(context).pop(messageId);

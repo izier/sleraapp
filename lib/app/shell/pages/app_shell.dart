@@ -1,10 +1,10 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../shell/widgets/floating_nav_bar.dart';
+import '../../theme/tokens/app_icons.dart';
 import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet.dart';
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../features/recipe_parser/domain/entities/recipe_import_job.dart';
@@ -14,8 +14,11 @@ import '../../../services/firebase/notification_service.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
 import '../../router/app_router.dart';
 import '../../router/route_names.dart';
+import '../../../services/audio/sound_service.dart';
+import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../features/chat/domain/entities/chat_message.dart';
 import '../../../features/chat/presentation/providers/chat_provider.dart';
+import '../../../features/chat/presentation/providers/call_overlay_provider.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -110,9 +113,41 @@ class AppShell extends ConsumerWidget {
     });
 
     // Listen for incoming audio/video calls
-    ref.listen<AsyncValue<CallSession?>>(incomingCallStreamProvider, (previous, next) {
+    ref.listen<AsyncValue<CallSession?>>(incomingCallStreamProvider, (
+      previous,
+      next,
+    ) {
       final call = next.value;
       if (call != null && call.status == CallStatus.calling) {
+        // Singular Call Rule: If already on another call, reject incoming call as busy
+        final overlayState = ref.read(callOverlayProvider);
+        if (overlayState.hasActiveCall && overlayState.callId != call.id) {
+          ref
+              .read(chatControllerProvider)
+              .declineCall(call.id, roomId: call.roomId);
+          return;
+        }
+
+        final calleeName = call.isGroupCall
+            ? (call.groupName ?? 'Group Call')
+            : call.callerName;
+        final calleeAvatar = call.isGroupCall
+            ? call.groupAvatarUrl
+            : call.callerAvatarUrl;
+
+        // Initialize active call state
+        ref
+            .read(callOverlayProvider.notifier)
+            .initCall(
+              callId: call.id,
+              roomId: call.roomId,
+              isCaller: false,
+              receiverName: calleeName,
+              receiverAvatarUrl: calleeAvatar,
+              isVideo: call.type == CallType.video,
+              isGroupCall: call.isGroupCall,
+            );
+
         final targetContext = rootNavigatorKey.currentContext ?? context;
         if (!targetContext.mounted) return;
 
@@ -122,16 +157,48 @@ class AppShell extends ConsumerWidget {
             'callId': call.id,
             'roomId': call.roomId,
             'isCaller': false,
-            'receiverName': call.isGroupCall
-                ? (call.groupName ?? 'Group Call')
-                : call.callerName,
-            'receiverAvatarUrl': call.isGroupCall
-                ? call.groupAvatarUrl
-                : call.callerAvatarUrl,
+            'receiverName': calleeName,
+            'receiverAvatarUrl': calleeAvatar,
             'isVideo': call.type == CallType.video,
             'isGroupCall': call.isGroupCall,
           },
         );
+      }
+    });
+
+    // Listen for incoming chat messages across all rooms to play receive sound when outside active room
+    ref.listen<AsyncValue<List<ChatRoom>>>(chatRoomsProvider, (previous, next) {
+      final prevRooms = previous?.value;
+      final nextRooms = next.value;
+      if (prevRooms == null || nextRooms == null) return;
+
+      final currentUser = ref.read(authStateProvider).value;
+      if (currentUser == null) return;
+
+      final activeRoomId = ref.read(activeChatRoomIdProvider);
+
+      for (final nextRoom in nextRooms) {
+        if (nextRoom.id == activeRoomId) continue;
+        if (nextRoom.isMutedFor(currentUser.id)) continue;
+
+        final prevRoom = prevRooms.firstWhere(
+          (r) => r.id == nextRoom.id,
+          orElse: () => ChatRoom(
+            id: nextRoom.id,
+            participantIds: const [],
+            participantNames: const {},
+          ),
+        );
+
+        final prevUnread = prevRoom.unreadCountFor(currentUser.id);
+        final nextUnread = nextRoom.unreadCountFor(currentUser.id);
+
+        if (nextUnread > prevUnread) {
+          ref
+              .read(soundServiceProvider)
+              .play(SleraSound.messageReceived, haptic: SleraHaptic.light);
+          break;
+        }
       }
     });
 
@@ -155,25 +222,25 @@ List<BottomNavigationBarItem> appShellNavigationItems({
 }) {
   return [
     BottomNavigationBarItem(
-      icon: const Icon(CupertinoIcons.house),
-      activeIcon: const Icon(CupertinoIcons.house_fill),
+      icon: const AppIcon(AppIcons.home),
+      activeIcon: const AppIcon(AppIcons.home, selected: true),
       label: t.home,
     ),
     BottomNavigationBarItem(
-      icon: const Icon(CupertinoIcons.archivebox),
-      activeIcon: const Icon(CupertinoIcons.archivebox_fill),
+      icon: const AppIcon(AppIcons.kitchen),
+      activeIcon: const AppIcon(AppIcons.kitchen, selected: true),
       label: t.kitchen,
     ),
     BottomNavigationBarItem(
       icon: Badge.count(
         count: notificationCount,
         isLabelVisible: notificationCount > 0,
-        child: const Icon(CupertinoIcons.rectangle_stack),
+        child: const AppIcon(AppIcons.activity),
       ),
       activeIcon: Badge.count(
         count: notificationCount,
         isLabelVisible: notificationCount > 0,
-        child: const Icon(CupertinoIcons.rectangle_stack_fill),
+        child: const AppIcon(AppIcons.activity, selected: true),
       ),
       label: t.activity,
     ),
@@ -181,18 +248,18 @@ List<BottomNavigationBarItem> appShellNavigationItems({
       icon: Badge.count(
         count: chatCount,
         isLabelVisible: chatCount > 0,
-        child: const Icon(CupertinoIcons.chat_bubble),
+        child: const AppIcon(AppIcons.chat),
       ),
       activeIcon: Badge.count(
         count: chatCount,
         isLabelVisible: chatCount > 0,
-        child: const Icon(CupertinoIcons.chat_bubble_fill),
+        child: const AppIcon(AppIcons.chat, selected: true),
       ),
       label: t.chat,
     ),
     BottomNavigationBarItem(
-      icon: const Icon(CupertinoIcons.person),
-      activeIcon: const Icon(CupertinoIcons.person_fill),
+      icon: const AppIcon(AppIcons.profile),
+      activeIcon: const AppIcon(AppIcons.profile, selected: true),
       label: t.profile,
     ),
   ];

@@ -22,8 +22,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const REGIONS_DIR = path.join(__dirname, 'data', 'regions');
-const CATALOG_PATH = path.join(__dirname, 'data', 'canonical_100_ingredients.json');
+const BASELINES_PATH = path.join(__dirname, 'data', 'grounded_regional_baselines.json');
+const CATALOG_PATH = path.join(__dirname, 'data', 'ingredients.json');
+const PRODUCTS_PATH = path.join(__dirname, 'data', 'reference_products.json');
 const OUTPUT_DIR = path.join(__dirname, '..', 'functions', 'schemas');
 
 if (!fs.existsSync(OUTPUT_DIR)) {
@@ -38,14 +39,24 @@ function exportBigQueryStreams() {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   const catalogMap = new Map(catalog.map(i => [i.ingredientId, i]));
 
-  const regionFiles = fs.readdirSync(REGIONS_DIR).filter(f => f.endsWith('.json'));
+  const products = fs.existsSync(PRODUCTS_PATH)
+    ? JSON.parse(fs.readFileSync(PRODUCTS_PATH, 'utf8'))
+    : [];
+  const productsByIngredient = new Map();
+  for (const p of products) {
+    if (!productsByIngredient.has(p.ingredientId)) {
+      productsByIngredient.set(p.ingredientId, []);
+    }
+    productsByIngredient.get(p.ingredientId).push(p);
+  }
+
+  const regionalProfiles = JSON.parse(fs.readFileSync(BASELINES_PATH, 'utf8'));
 
   const foodSecurityStream = [];
   const fmcgBrandStream = [];
   const now = new Date().toISOString();
 
-  for (const file of regionFiles) {
-    const regionData = JSON.parse(fs.readFileSync(path.join(REGIONS_DIR, file), 'utf8'));
+  for (const regionData of regionalProfiles) {
     const { region, regionName, city, cityName, benchmarks, storeTypeMultipliers } = regionData;
 
     let criticalCount = 0;
@@ -57,9 +68,13 @@ function exportBigQueryStreams() {
       if (!item) continue;
 
       // 1. Badan Pangan Strategic Commodities Processing
-      if (item.badanPangan?.isStrategic) {
-        // Pseudo-grounded 7-day trend simulation based on volatility tier
-        const trendDelta = item.volatilityTier === 'high' ? 8.5 : (item.volatilityTier === 'medium' ? 2.1 : -0.5);
+      const isStrategic = Boolean(
+        item.commodityClassification?.isStrategicCommodity ||
+        item.badanPangan?.isStrategic
+      );
+
+      if (isStrategic) {
+        const trendDelta = item.priceVolatility === 'high' ? 8.5 : (item.priceVolatility === 'medium' ? 2.1 : -0.5);
         let alertLevel = 'aman';
         if (trendDelta >= 15.0) {
           alertLevel = 'siaga';
@@ -73,14 +88,14 @@ function exportBigQueryStreams() {
         const kAnonymityMet = sampleCount >= 50;
 
         strategicItems.push({
-          commodityCode: item.badanPangan.commodityCode,
+          commodityCode: item.commodityClassification?.hsCode || '0000.00',
           ingredientId: id,
-          name: item.name.id,
-          unit: item.baseUnit,
+          name: item.name?.id || item.primaryDisplayName || id,
+          unit: item.defaultUnit || 'kg',
           averagePrice: bm.averagePrice,
           minPrice: bm.minPrice,
           maxPrice: bm.maxPrice,
-          hetPriceEstimate: item.badanPangan.hetPriceEstimate,
+          hetPriceEstimate: bm.averagePrice,
           trendDeltaPercent: trendDelta,
           alertLevel: alertLevel,
           sampleCount: sampleCount,
@@ -89,9 +104,9 @@ function exportBigQueryStreams() {
       }
 
       // 2. FMCG Brand Share Processing for items with SKUs
-      if (item.skus && item.skus.length > 0) {
-        const totalBaskets = 1200; // Simulated aggregated monthly category purchases
-        item.skus.forEach((sku, idx) => {
+      const itemProducts = productsByIngredient.get(id) || [];
+      if (itemProducts.length > 0) {
+        itemProducts.forEach((sku, idx) => {
           const share = idx === 0 ? 42.5 : (idx === 1 ? 28.0 : (idx === 2 ? 18.5 : 11.0));
           fmcgBrandStream.push({
             timestamp: now,
@@ -102,12 +117,12 @@ function exportBigQueryStreams() {
             category: item.category,
             ingredientId: id,
             brand: sku.brand,
-            tier: sku.tier,
-            skuId: sku.skuId,
-            productName: sku.productName,
-            ean13: sku.ean13 || null,
+            tier: sku.brandTier || 'standard',
+            skuId: sku.productId,
+            productName: sku.displayName || sku.name,
+            ean13: sku.barcode || null,
             marketSharePercent: share,
-            averagePackagePrice: Math.round(bm.averagePrice * (sku.packageKg || sku.packageL || 1) * 1.05),
+            averagePackagePrice: Math.round(bm.averagePrice * ((sku.packageGrams || 1000) / 1000.0) * 1.05),
             kAnonymityMet: true,
           });
         });

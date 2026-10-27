@@ -530,12 +530,12 @@ class PreferencesSettingsPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Sound & Haptics',
+                t.soundAndHaptics,
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Polite auditory feedback and tactile cues for shopping, pantry, cooking, and calling.',
+                t.soundHapticsSubtitle,
                 style: AppTypography.footnote.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -543,8 +543,8 @@ class PreferencesSettingsPage extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               _SettingsSwitchTile(
                 icon: CupertinoIcons.speaker_2,
-                title: 'Sound Effects',
-                subtitle: 'Play audio cues for taps, items, alarms, and messages',
+                title: t.soundEffectsTitle,
+                subtitle: t.soundEffectsSubtitle,
                 value: settings.soundEffectsEnabled,
                 onChanged: (val) {
                   settingsNotifier.setSoundEffectsEnabled(val);
@@ -559,8 +559,8 @@ class PreferencesSettingsPage extends ConsumerWidget {
               const Divider(height: 1, indent: 56),
               _SettingsSwitchTile(
                 icon: CupertinoIcons.waveform,
-                title: 'Haptic Feedback',
-                subtitle: 'Vibrate lightly on selections, toggles, and completed actions',
+                title: t.hapticFeedbackTitle,
+                subtitle: t.hapticFeedbackSubtitle,
                 value: settings.hapticsEnabled,
                 onChanged: (val) {
                   settingsNotifier.setHapticsEnabled(val);

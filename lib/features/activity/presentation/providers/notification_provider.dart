@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../domain/entities/user_notification.dart';
 
 const _notificationStreamLimit = 100;
@@ -86,8 +87,14 @@ final unreadNotificationsCountProvider = Provider<int>((ref) {
 });
 
 final unreadChatsCountProvider = Provider<int>((ref) {
-  final chats = ref.watch(chatNotificationsProvider).value ?? [];
-  return chats.where((n) => !n.isRead).length;
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return 0;
+
+  final rooms = ref.watch(chatRoomsProvider).value ?? [];
+  return rooms.fold<int>(
+    0,
+    (total, room) => total + room.unreadCountFor(user.id),
+  );
 });
 
 class NotificationController {

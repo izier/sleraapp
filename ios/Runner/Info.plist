@@ -79,5 +79,9 @@
 		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Slera needs access to your location to share your place in chat and discover nearby markets.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Slera requires camera access for video calls, barcode scanning, and recipe photo uploads.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Slera requires microphone access for audio and video calls, voice control, and voice notes.</string>
 	</dict>
 </plist>

@@ -527,6 +527,14 @@
   "personalizationCityTitle": "City or Municipality",
   "personalizationCitySubtitle": "Enables hyper-local ingredient prices and market intelligence.",
   "personalizationCityCustomHint": "Type custom city or district...",
+  "personalizationDetailedLocationTitle": "Detailed Location (Optional)",
+  "personalizationDetailedLocationSubtitle": "District, subdistrict, or address for precise local market intelligence.",
+  "personalizationDistrictLabel": "District / Kecamatan",
+  "personalizationDistrictHint": "e.g. Kebayoran Baru, Gubeng, Brooklyn",
+  "personalizationSubdistrictLabel": "Subdistrict / Kelurahan",
+  "personalizationSubdistrictHint": "e.g. Gandaria Utara, Baratajaya",
+  "personalizationAddressLabel": "Street / Venue Address",
+  "personalizationAddressHint": "e.g. Jl. Senopati No. 12, Apt 4B",
   "quantityDisplayTitle": "How should SLERA show quantities?",
   "quantityDisplaySubtitle": "Choose the style that feels easiest while cooking.",
   "quantityDisplayFraction": "Fractions (1 1/2 cups)",
@@ -893,6 +901,40 @@
   "chatSpeaker": "Speaker",
   "chatEndCall": "End Call",
   "chatCamera": "Camera",
+  "callAnswer": "Answer",
+  "callDecline": "Decline",
+  "callMute": "Mute",
+  "callUnmute": "Unmute",
+  "callSpeaker": "Speaker",
+  "callEarpiece": "Earpiece",
+  "callFlipCamera": "Flip",
+  "callMinimize": "Minimize",
+  "callIncomingAudio": "Incoming audio call...",
+  "callIncomingVideo": "Incoming video call...",
+  "callIncoming": "Incoming call...",
+  "callGroupAudio": "Group Audio Call",
+  "callGroupVideo": "Group Video Call",
+  "callParticipantsConnected": "{count, plural, =1{1 participant connected} other{{count} participants connected}}",
+  "@callParticipantsConnected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "callAlreadyActive": "You are already on another call.",
+  "callMissed": "Missed Call",
+  "callDeclined": "Declined Call",
+  "callEnded": "Call Ended",
+  "callBack": "Call Back",
+  "callDuration": "Duration: {duration}",
+  "@callDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "chatGroupName": "Group Name",
   "chatGroupNameHint": "e.g. Weekend Cooking Club",
   "chatSelectParticipants": "Select Participants",
@@ -1191,6 +1233,67 @@
   "memberAdded": "Member added!",
   "householdMemberLimitReached": "Your current plan supports up to {count} accounts in this kitchen.",
   "owner": "Owner",
+  "leaveHousehold": "Leave Household",
+  "leaveHouseholdConfirmTitle": "Leave this household?",
+  "leaveHouseholdConfirmMessage": "You will return to your own private kitchen.",
+  "leaveHouseholdSuccess": "Left household",
+  "renameHousehold": "Rename Kitchen",
+  "renameHouseholdHint": "Enter kitchen name",
+  "renameHouseholdSuccess": "Kitchen renamed successfully",
+  "joinHousehold": "Join a Kitchen",
+  "joinHouseholdCodeHint": "Enter household code",
+  "joinHouseholdSuccess": "Joined kitchen successfully!",
+  "pendingInvitations": "Pending Invitations",
+  "invitedBy": "Invited by {name}",
+  "@invitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptInvite": "Accept",
+  "declineInvite": "Decline",
+  "cancelInvite": "Cancel",
+  "inviteSent": "Invitation sent!",
+  "inviteAccepted": "Joined {name} successfully!",
+  "@inviteAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteDeclined": "Invitation declined",
+  "inviteCancelled": "Invitation cancelled",
+  "kitchenInviteBannerTitle": "Kitchen Invitation",
+  "kitchenInviteBannerBody": "{name} invited you to join \"{household}\"",
+  "@kitchenInviteBannerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyMember": "User is already a member",
+  "switchKitchen": "Switch Kitchen",
+  "yourKitchens": "Your Kitchens",
+  "createKitchen": "Create New Kitchen",
+  "createKitchenHint": "Enter kitchen name (e.g. Vacation Home)",
+  "createKitchenSuccess": "Kitchen created successfully!",
+  "deleteKitchen": "Delete Kitchen",
+  "deleteKitchenConfirmTitle": "Delete this Kitchen?",
+  "deleteKitchenConfirmBody": "This will permanently remove this kitchen and its separate inventory. This action cannot be undone.",
+  "deleteKitchenSuccess": "Kitchen deleted successfully",
+  "cannotDeleteSoleKitchen": "You cannot delete your only kitchen",
+  "multiKitchenProTitle": "Manage Multiple Kitchens",
+  "multiKitchenProDescription": "Pro members can manage up to 2 distinct kitchens (e.g. Home & Studio) with isolated pantries while pooling AI credits.",
+  "upgradeToPro": "Upgrade to Pro",
+  "activeKitchen": "Active",
+  "kitchenLimitReached": "Kitchen limit reached for your plan",
   "cameraPermissionRequired": "Camera Access Needed",
   "cameraPermissionExplanation": "Slera uses your camera to scan barcodes and receipts. Please enable camera access in your device settings to continue.",
   "openSettings": "Open Settings",
@@ -2017,6 +2120,10 @@
       }
     }
   },
+  "callMicrophonePermissionRequired": "Microphone Permission Required",
+  "callMicrophonePermissionExplanation": "Slera requires microphone access to make audio and video calls. Please enable microphone permission in device settings.",
+  "callCameraPermissionRequired": "Camera Permission Required",
+  "callCameraPermissionExplanation": "Slera requires camera access for video calls. Please enable camera permission in device settings.",
   "noSharedDocuments": "No shared documents",
   "noInteractiveItems": "No interactive items",
   "goToMessage": "Go to message",
@@ -2253,7 +2360,7 @@
     }
   },
   "recipeTabCook": "Cook",
-  "recipeTabCost": "Cost & Nutrition",
+  "recipeTabCost": "Cost",
   "recipeTabVariations": "Variations",
   "recipeTabReviews": "Reviews",
   "recipeAddMissingToShopping": "Add Missing ({count}) to Shopping",
@@ -2862,5 +2969,105 @@
   "clearHistory": "Clear History",
   "searchSuggestions": "Suggestions",
   "popularSearches": "Popular Searches",
-  "noSearchHistory": "No recent searches"
+  "noSearchHistory": "No recent searches",
+  "leaveGroupConfirmTitle": "Leave Group",
+  "leaveGroupConfirmMessage": "Are you sure you want to leave this group? You will no longer receive new messages.",
+  "deleteGroupConfirmTitle": "Delete Group",
+  "deleteGroupConfirmMessage": "Are you sure you want to delete this group? All messages and media will be removed for everyone.",
+  "sharingRestrictedToast": "Sharing restricted in this chat",
+  "sharingEnabledToast": "Sharing enabled for this chat",
+  "householdCodeCopied": "Household code copied to clipboard",
+  "addFromHousehold": "Add from Household",
+  "noBlockedUsers": "No blocked users",
+  "failedToLoadBlockedUsers": "Failed to load blocked users",
+  "userUnblockSuccess": "{name} has been unblocked.",
+  "@userUnblockSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUnblockUser": "Failed to unblock user: {error}",
+  "@failedToUnblockUser": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "unblock": "Unblock",
+  "noReportsSubmitted": "No reports submitted",
+  "failedToLoadReports": "Failed to load reports",
+  "reportReasonPrefix": "Reason: {reason}",
+  "@reportReasonPrefix": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "soundAndHaptics": "Sound & Haptics",
+  "soundHapticsSubtitle": "Polite auditory feedback and tactile cues for shopping, pantry, cooking, and calling.",
+  "soundEffectsTitle": "Sound Effects",
+  "soundEffectsSubtitle": "Play audio cues for taps, items, alarms, and messages",
+  "hapticFeedbackTitle": "Haptic Feedback",
+  "hapticFeedbackSubtitle": "Vibrate lightly on selections, toggles, and completed actions",
+  "browseOtherAppsDesc": "Choose File Manager, Google Drive, Gallery...",
+  "selectAlbum": "Select Album",
+  "ephemeralPickerDesc": "Choose how long the recipient can view or listen to this media.",
+  "failedToPickImage": "Failed to pick image: {error}",
+  "@failedToPickImage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToCreateGroup": "Failed to create group: {error}",
+  "@failedToCreateGroup": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "collabListSubtitle": "Allow others to add recipes and bites to this list.",
+  "householdListSubtitle": "Household members will automatically get edit access.",
+  "noListsYet": "No lists yet. Create your first list above!",
+  "creatingAction": "Creating...",
+  "noFlexibleMealsQueued": "No flexible meals queued. Save recipes as flexible plans to cook anytime without setting a specific date.",
+  "specificDate": "Specific Date",
+  "addedToFlexibleQueue": "Added to flexible cook-anytime queue. You can schedule a specific date whenever you are ready.",
+  "noPantryItemsInStock": "No pantry items in stock. Add items to your pantry to cook!",
+  "biteTitle": "Bite Title",
+  "biteCategory": "Category",
+  "captionAndKitchenTips": "Caption & Kitchen Tips",
+  "captionKitchenTipsHint": "Share the secret techniques, substitutions, or cooking tips for this Bite...",
+  "uploadVideo": "Upload Video",
+  "uploadVideoSubtitle": "Record or select a video from gallery (Max 3 min)",
+  "videoSelected": "Video Selected",
+  "attachedRecipe": "Attached Recipe",
+  "linkStructuredRecipe": "Link a Structured Recipe",
+  "linkRecipeExplanation": "Allows viewers to cook, shop ingredients, and follow steps",
+  "upgradeAdFree": "Upgrade for Ad-Free Experience",
+  "switchedBadge": "SWITCHED",
+  "swappableBadge": "SWAPPABLE",
+  "originallyWithIngredient": "Originally: {name}",
+  "@originallyWithIngredient": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "costDriversSubtitle": "The following ingredients contribute most to the total cost. Negotiating or substituting these has the largest impact on margin.",
+  "costDriversCount": "{count, plural, =1{1 ingredient} other{{count} ingredients}}",
+  "@costDriversCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

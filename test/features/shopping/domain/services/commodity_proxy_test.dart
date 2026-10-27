@@ -121,5 +121,91 @@ void main() {
       expect(estimate.requiresReview, true);
       expect(estimate.estimatedPrice, 42000 * 0.95);
     });
+
+    test('identifies proxies for western recipe items and produce varieties', () {
+      final filetMignon = CommodityProxyRegistry.findProxy('filet_mignon');
+      expect(filetMignon, isNotNull);
+      expect(filetMignon!.targetIngredientId, 'beef');
+      expect(filetMignon.priceMultiplier, 1.45);
+
+      final yukon = CommodityProxyRegistry.findProxy('yukon_gold_potatoes');
+      expect(yukon, isNotNull);
+      expect(yukon!.targetIngredientId, 'potato');
+      expect(yukon.priceMultiplier, 1.15);
+
+      final potatoes = CommodityProxyRegistry.findProxy('potatoes');
+      expect(potatoes, isNotNull);
+      expect(potatoes!.targetIngredientId, 'potato');
+
+      final whiteOnion = CommodityProxyRegistry.findProxy('white_onion');
+      expect(whiteOnion, isNotNull);
+      expect(whiteOnion!.targetIngredientId, 'shallot_onion');
+      expect(whiteOnion.priceMultiplier, 1.05);
+
+      final vineTomato = CommodityProxyRegistry.findProxy('vine_tomato');
+      expect(vineTomato, isNotNull);
+      expect(vineTomato!.targetIngredientId, 'tomato');
+      expect(vineTomato.priceMultiplier, 1.20);
+
+      final sweetPeppers = CommodityProxyRegistry.findProxy('sweet_peppers');
+      expect(sweetPeppers, isNotNull);
+      expect(sweetPeppers!.targetIngredientId, 'bell_pepper');
+
+      final smallSweetPeppers = CommodityProxyRegistry.findProxy('small_sweet_peppers');
+      expect(smallSweetPeppers, isNotNull);
+      expect(smallSweetPeppers!.targetIngredientId, 'bell_pepper');
+
+      final bbqSauce = CommodityProxyRegistry.findProxy('bbq_sauce');
+      expect(bbqSauce, isNotNull);
+      expect(bbqSauce!.targetIngredientId, 'chili_sauce');
+      expect(bbqSauce.priceMultiplier, 1.35);
+
+      final barbecueSauce = CommodityProxyRegistry.findProxy('barbecue_sauce');
+      expect(barbecueSauce, isNotNull);
+      expect(barbecueSauce!.targetIngredientId, 'chili_sauce');
+    });
+
+    test('resolves nominal seasoning cost for "to taste" / "secukupnya" without rejecting', () {
+      const saltIndex = RegionalPriceIndex(
+        id: 'id_dki_jakarta_salt_table',
+        ingredientId: 'salt_table',
+        ingredient: 'Garam Dapur',
+        region: 'id_dki_jakarta',
+        city: 'jakarta',
+        averagePrice: 12000, // Rp 12,000 / kg
+        minPrice: 10000,
+        maxPrice: 15000,
+        unit: 'kg',
+        currency: 'IDR',
+        sampleCount: 15,
+        confidence: 'high',
+      );
+
+      final resolution = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'item_salt',
+        itemName: 'Salt and pepper to taste',
+        quantity: 1,
+        unit: 'to taste',
+        index: saltIndex,
+      );
+
+      expect(resolution, isNotNull);
+      expect(resolution!.conversionKind, 'as_needed_nominal');
+      // 12000 * 0.01 = 120 IDR
+      expect(resolution.estimatedPrice, 120);
+      expect(resolution.minPrice, 100);
+      expect(resolution.maxPrice, 150);
+
+      // Also Indonesian 'secukupnya'
+      final resolutionSecukupnya = IngredientCostResolver.fromRegionalIndex(
+        itemId: 'item_salt',
+        itemName: 'Garam secukupnya',
+        quantity: 1,
+        unit: 'secukupnya',
+        index: saltIndex,
+      );
+      expect(resolutionSecukupnya, isNotNull);
+      expect(resolutionSecukupnya!.estimatedPrice, 120);
+    });
   });
 }
