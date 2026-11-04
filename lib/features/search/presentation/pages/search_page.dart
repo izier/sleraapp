@@ -1096,20 +1096,21 @@ class _AccountsTabBody extends StatelessWidget {
         final trimmed = query.trim();
         if (trimmed.isEmpty) {
           return _searchMessageShell(
-            child: AppEmptyState(
+            child: AppEmptyState.initial(
               icon: CupertinoIcons.person_2,
-              title: t.searchTitle,
-              message: t.searchCreatorsEngage,
+              title: t.searchCreatorsInitialTitle,
+              message: t.searchCreatorsInitialMessage,
             ),
           );
         }
         final users = filter(profiles);
         if (users.isEmpty) {
           return _searchMessageShell(
-            child: AppEmptyState(
+            child: AppEmptyState.searchEmpty(
+              query: trimmed,
+              title: t.noSearchResultsForQuery(trimmed),
+              message: t.noSearchResultsHint,
               icon: CupertinoIcons.person_crop_circle_badge_xmark,
-              title: t.noSearchResults,
-              message: t.searchCreatorsEngage,
             ),
           );
         }
@@ -1169,9 +1170,9 @@ class _RecipesTabBody extends StatelessWidget {
     final trimmed = query.trim();
     if (trimmed.isEmpty && recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
-        child: AppEmptyState(
-          icon: CupertinoIcons.book,
-          title: t.searchTitle,
+        child: AppEmptyState.initial(
+          icon: CupertinoIcons.sparkles,
+          title: t.searchLoadedRecipes,
           message: t.searchRecipesEngage,
         ),
       );
@@ -1189,8 +1190,8 @@ class _RecipesTabBody extends StatelessWidget {
 
     if (recipes.isEmpty && !isLoading) {
       return _searchMessageShell(
-        child: AppEmptyState(
-          icon: CupertinoIcons.doc_text_search,
+        child: AppEmptyState.searchEmpty(
+          query: trimmed,
           title: t.noRecipesFound,
           message: t.tryAnotherSearchOrAddRecipe,
         ),
@@ -1455,11 +1456,21 @@ class _BitesTabBody extends ConsumerWidget {
         }).toList();
 
         if (filtered.isEmpty) {
+          if (q.isEmpty) {
+            return Center(
+              child: AppEmptyState.initial(
+                icon: CupertinoIcons.play_circle,
+                title: t.searchBitesInitialTitle,
+                message: t.searchBitesInitialMessage,
+              ),
+            );
+          }
           return Center(
-            child: AppEmptyState(
-              icon: CupertinoIcons.play_circle,
+            child: AppEmptyState.searchEmpty(
+              query: query.trim(),
               title: t.noSleraBitesFound,
-              message: 'Try looking for other kitchen bites or accounts.',
+              message: t.noSearchResultsHint,
+              icon: CupertinoIcons.play_circle,
             ),
           );
         }
@@ -1603,11 +1614,21 @@ class _CollectionsTabBody extends ConsumerWidget {
         }).toList();
 
         if (filtered.isEmpty) {
+          if (q.isEmpty) {
+            return _searchMessageShell(
+              child: AppEmptyState.initial(
+                icon: CupertinoIcons.folder_badge_plus,
+                title: t.searchCollectionsInitialTitle,
+                message: t.searchCollectionsInitialMessage,
+              ),
+            );
+          }
           return _searchMessageShell(
-            child: AppEmptyState(
-              icon: CupertinoIcons.folder_badge_minus,
+            child: AppEmptyState.searchEmpty(
+              query: query.trim(),
               title: t.noPublicCollectionsFound,
-              message: t.searchCollections,
+              message: t.noSearchResultsHint,
+              icon: CupertinoIcons.folder_badge_minus,
             ),
           );
         }

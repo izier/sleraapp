@@ -14,6 +14,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../providers/chat_provider.dart';
 import 'chat_emoji_picker_sheet.dart';
@@ -208,25 +209,9 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
   }
 
   Future<void> _saveMediaToGallery(ChatMediaItem item) async {
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     try {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: AppleLoadingIndicator(size: 16, color: AppColors.textOnDark),
-              ),
-              const SizedBox(width: 12),
-              Text(t.savingToGalleryWait),
-            ],
-          ),
-          duration: const Duration(seconds: 1),
-        ),
-      );
+      SleraToast.loading(context, t.savingToGalleryWait);
 
       File? fileToSave;
       if (item.url.startsWith('http')) {
@@ -248,32 +233,17 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
             );
           }
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    const Icon(CupertinoIcons.checkmark_alt, color: AppColors.textOnDark, size: 18),
-                    const SizedBox(width: 8),
-                    Text(t.savedToPhotos),
-                  ],
-                ),
-                duration: const Duration(seconds: 2),
-              ),
-            );
+            SleraToast.success(context, t.savedToPhotos);
           }
         } else {
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.storagePermissionDenied)),
-            );
+            SleraToast.warning(context, t.storagePermissionDenied);
           }
         }
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.failedToSaveMedia(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToSaveMedia(e.toString()));
       }
     }
   }
@@ -306,7 +276,6 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
   }
 
   Future<void> _copyImage(ChatMediaItem item) async {
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     try {
       File? file;
@@ -319,20 +288,20 @@ class _MediaGalleryViewerState extends ConsumerState<MediaGalleryViewer> {
         ref.read(copiedChatImageProvider.notifier).state = file.path;
         await Clipboard.setData(ClipboardData(text: file.path));
         if (mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(t.imageCopied)));
+          SleraToast.success(context, t.imageCopied);
         }
       } else {
         ref.read(copiedChatImageProvider.notifier).state = item.url;
         await Clipboard.setData(ClipboardData(text: item.url));
         if (mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(t.imageCopied)));
+          SleraToast.success(context, t.imageCopied);
         }
       }
     } catch (_) {
       ref.read(copiedChatImageProvider.notifier).state = item.url;
       await Clipboard.setData(ClipboardData(text: item.url));
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(t.imageCopied)));
+        SleraToast.success(context, t.imageCopied);
       }
     }
   }

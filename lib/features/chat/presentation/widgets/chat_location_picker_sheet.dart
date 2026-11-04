@@ -611,14 +611,14 @@ class _ChatLocationPickerSheetState extends State<ChatLocationPickerSheet> {
                                   color: AppColors.overlayMid,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    AppleLoadingIndicator(size: 12),
-                                    SizedBox(width: 6),
+                                    const AppleLoadingIndicator(size: 12),
+                                    const SizedBox(width: 6),
                                     Text(
-                                      'Locating...',
-                                      style: TextStyle(color: AppColors.textOnDark, fontSize: 11),
+                                      t.locating,
+                                      style: const TextStyle(color: AppColors.textOnDark, fontSize: 11),
                                     ),
                                   ],
                                 ),

@@ -2,13 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/router/route_names.dart';
 import '../../app/theme/app_theme_extension.dart';
 import '../../app/theme/tokens/app_radius.dart';
 import '../../app/theme/tokens/app_spacing.dart';
 import '../../app/theme/tokens/app_typography.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/ads/ad_service.dart';
+import '../../services/feature_flags/feature_flag_service.dart';
+import '../../shared/widgets/feedback/slera_toast.dart';
 import '../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../feature_flags/app_features.dart';
 
 Future<bool> confirmAiCreditSpend(
   BuildContext context, {
@@ -143,24 +147,26 @@ class _AiCreditConfirmationSheet extends ConsumerWidget {
           icon: const Icon(CupertinoIcons.sparkles),
           label: Text(t.aiCreditConfirmUse(cost)),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        OutlinedButton.icon(
-          onPressed: () {
-            ref.read(adServiceProvider).showRewardedAd(
-              onUserRewarded: (amount) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(t.earnedBonusCredits(amount)),
-                    backgroundColor: theme.colorScheme.primary,
-                  ),
-                );
-              },
-              onAdDismissedOrFailed: () {},
-            );
-          },
-          icon: const Icon(CupertinoIcons.play_circle_fill),
-          label: Text(t.watchAdForBonusCredits),
-        ),
+        if (ref.watch(isFeatureEnabledProvider(AppFeature.ads))) ...[
+          const SizedBox(height: AppSpacing.xs),
+          OutlinedButton.icon(
+            onPressed: () {
+              ref.read(adServiceProvider).showRewardedAd(
+                onUserRewarded: (amount) {
+                  SleraToast.success(
+                    context,
+                    t.earnedBonusCredits(amount),
+                    actionLabel: t.tapToView,
+                    openRoute: RouteNames.aiCreditsSettings,
+                  );
+                },
+                onAdDismissedOrFailed: () {},
+              );
+            },
+            icon: const Icon(CupertinoIcons.play_circle_fill),
+            label: Text(t.watchAdForBonusCredits),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xs),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

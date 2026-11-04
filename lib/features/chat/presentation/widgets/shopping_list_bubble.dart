@@ -2,10 +2,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/chat_message.dart';
 
@@ -164,10 +166,10 @@ class ShoppingListBubble extends ConsumerWidget {
                     await controller.addItem(name: item);
                   }
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(t.chatImportedShoppingList(items.length)),
-                      ),
+                    SleraToast.success(
+                      context,
+                      t.chatImportedShoppingList(items.length),
+                      openRoute: '${RouteNames.kitchen}?tab=shopping',
                     );
                   }
                 },

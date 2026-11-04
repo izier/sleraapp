@@ -7,6 +7,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -72,24 +73,15 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
 
       if (mounted) {
         final t = AppLocalizations.of(context)!;
+        final addedCount = _selectedUsers.length;
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.addedMembersCount(_selectedUsers.length)),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-          ),
-        );
+        SleraToast.success(context, t.addedMembersCount(addedCount));
       }
     } catch (e) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
         setState(() => _isAdding = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.failedToAddMembers(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.failedToAddMembers(e.toString()));
       }
     }
   }
@@ -109,7 +101,7 @@ class _AddGroupMembersSheetState extends ConsumerState<AddGroupMembersSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               child: Text(
-                'Selected (${_selectedUsers.length})',
+                t.selectedCount(_selectedUsers.length),
                 style: AppTypography.subheadline.copyWith(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.onSurfaceVariant,

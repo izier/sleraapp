@@ -1899,8 +1899,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get translatingRecipe => 'Menerjemahkan resep...';
 
   @override
-  String byAuthor(Object author) {
-    return 'oleh $author';
+  String byAuthor(String authorName) {
+    return 'oleh $authorName';
   }
 
   @override
@@ -6541,5 +6541,343 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String costDriversCount(int count) {
     return '$count bahan';
+  }
+
+  @override
+  String get clearSearch => 'Hapus pencarian';
+
+  @override
+  String noSearchResultsForQuery(String query) {
+    return 'Tidak ada hasil ditemukan untuk \"$query\"';
+  }
+
+  @override
+  String get noSearchResultsHint => 'Periksa ejaan atau coba gunakan kata kunci yang lebih umum.';
+
+  @override
+  String get searchBitesInitialTitle => 'Jelajahi Slera Bites';
+
+  @override
+  String get searchBitesInitialMessage => 'Tonton video masak singkat dan tips dapur dari komunitas.';
+
+  @override
+  String get searchCollectionsInitialTitle => 'Jelajahi Koleksi Resep';
+
+  @override
+  String get searchCollectionsInitialMessage => 'Temukan rencana makan pilihan, menu pesta, dan buku resep tematik.';
+
+  @override
+  String get searchCreatorsInitialTitle => 'Temukan Kreator & Foodie';
+
+  @override
+  String get searchCreatorsInitialMessage => 'Cari teman masak, food blogger, dan chef untuk diikuti.';
+
+  @override
+  String pantrySearchEmpty(String query) {
+    return 'Tidak ada bahan dapur yang cocok dengan \"$query\"';
+  }
+
+  @override
+  String shoppingSearchEmpty(String query) {
+    return 'Tidak ada item belanja yang cocok dengan \"$query\"';
+  }
+
+  @override
+  String featureTemporarilyUnavailable(String feature) {
+    return '$feature sementara tidak tersedia.';
+  }
+
+  @override
+  String subscriptionUpgradeSuccess(String tier) {
+    return 'Berhasil meningkatkan ke $tier!';
+  }
+
+  @override
+  String get errorMustAgreeTerms => 'Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.';
+
+  @override
+  String savedToCollectionNamed(String name) {
+    return 'Disimpan ke \"$name\"';
+  }
+
+  @override
+  String receiptInboxAppliedToast(int count, String storeName) {
+    return '$count bahan dari $storeName berhasil ditambahkan!';
+  }
+
+  @override
+  String get openChat => 'Buka chat';
+
+  @override
+  String get highQualitySendingEnabled => 'Pengiriman kualitas tinggi diaktifkan';
+
+  @override
+  String get standardCompressionEnabled => 'Kompresi standar diaktifkan';
+
+  @override
+  String get photoUnavailable => 'Foto tidak tersedia';
+
+  @override
+  String get messageEdited => 'diedit';
+
+  @override
+  String get noVoiceNotes => 'Tidak ada pesan suara';
+
+  @override
+  String get adminRole => 'Admin';
+
+  @override
+  String selectedCount(int count) {
+    return 'Dipilih ($count)';
+  }
+
+  @override
+  String get reactions => 'Reaksi';
+
+  @override
+  String get locating => 'Mencari lokasi...';
+
+  @override
+  String get noItemsYet => 'Belum ada item';
+
+  @override
+  String completedByName(String name) {
+    return 'Diselesaikan oleh $name';
+  }
+
+  @override
+  String get tasksAndItems => 'Tugas & Item';
+
+  @override
+  String get setGroupIcon => 'Atur Ikon Grup';
+
+  @override
+  String get recentChats => 'Chat Terbaru';
+
+  @override
+  String get contactsAndFollowing => 'Kontak & Mengikuti';
+
+  @override
+  String get pollAnonymous => 'Anonim';
+
+  @override
+  String get pollClosed => 'Ditutup';
+
+  @override
+  String stepCurrentOfTotal(int current, int total) {
+    return 'Langkah $current dari $total';
+  }
+
+  @override
+  String get errorPlayingVideo => 'Gagal memutar video';
+
+  @override
+  String get listCollaboratorsDescription => 'Orang yang dapat menambah dan menghapus resep & bites di daftar ini.';
+
+  @override
+  String get privateList => 'Daftar Pribadi';
+
+  @override
+  String get sharedLabel => 'Dibagikan';
+
+  @override
+  String get flexibleAnytime => 'Fleksibel (Kapan saja)';
+
+  @override
+  String get flexiblePlansCookAnytime => 'Rencana Fleksibel (Masak Kapan Saja)';
+
+  @override
+  String matchesYourRestrictions(String violations) {
+    return 'Sesuai dengan batasan Anda: $violations';
+  }
+
+  @override
+  String get commonAlternatives => 'Alternatif umum:';
+
+  @override
+  String get presetBatchScale => 'Preset Skala Batch:';
+
+  @override
+  String priceChangePercent(String percent) {
+    return 'Perubahan: $percent%';
+  }
+
+  @override
+  String priceComparisonLabel(String baseline, String entered, String unit) {
+    return 'Rata-rata: $baseline ➔ Baru: $entered / $unit';
+  }
+
+  @override
+  String get unableToLoadReviews => 'Gagal memuat ulasan. Periksa indeks database.';
+
+  @override
+  String cookedCountTimes(int count) {
+    return 'Memasak ini $count kali';
+  }
+
+  @override
+  String get failedToLoadVideoFeed => 'Gagal memuat feed video';
+
+  @override
+  String get createRecipeOrSearchToLink => 'Buat resep terlebih dahulu atau cari resep yang ada untuk ditautkan ke Bite Anda.';
+
+  @override
+  String get consumeAction => 'Konsumsi';
+
+  @override
+  String get addToCartAction => 'Tambah ke Keranjang';
+
+  @override
+  String regionalPriceAdjustment(String regionName, int discount) {
+    return 'Harga Regional untuk $regionName (Penyesuaian Daya Beli $discount%)';
+  }
+
+  @override
+  String everythingIncludedInTier(String tier) {
+    return 'Semua fitur termasuk dalam $tier';
+  }
+
+  @override
+  String get riskFreeCancelAnytime => 'Bebas risiko. Batalkan kapan saja di App Store atau Google Play.';
+
+  @override
+  String addedByAuthor(String authorName) {
+    return 'Ditambahkan oleh $authorName';
+  }
+
+  @override
+  String get errorDisplayingSection => 'Terjadi kesalahan saat menampilkan bagian ini.';
+
+  @override
+  String attachMediaCount(int count, String mediaType) {
+    return 'Lampirkan $count $mediaType';
+  }
+
+  @override
+  String pantryContextCount(int count) {
+    return 'Konteks Dapur ($count bahan)';
+  }
+
+  @override
+  String totalAmount(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String startTimeLabel(String time) {
+    return 'Mulai: $time';
+  }
+
+  @override
+  String endTimeLabel(String time) {
+    return 'Selesai: $time';
+  }
+
+  @override
+  String barcodeLabel(String barcode) {
+    return 'Barcode: $barcode';
+  }
+
+  @override
+  String typeLabel(String type) {
+    return 'Tipe: $type';
+  }
+
+  @override
+  String errorWithDetails(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String effectiveDatePrefix(String date) {
+    return 'Tanggal Berlaku: $date';
+  }
+
+  @override
+  String get groupLabel => 'Grup';
+
+  @override
+  String participantsCount(int count) {
+    return 'Peserta ($count)';
+  }
+
+  @override
+  String get noRecipesAvailable => 'Belum ada resep tersedia';
+
+  @override
+  String get shoppingTripTitle => 'Riwayat Belanja';
+
+  @override
+  String get sendInHighQuality => 'Kirim Kualitas Tinggi';
+
+  @override
+  String get highQualityActive => 'Kualitas Tinggi (Aktif)';
+
+  @override
+  String get enableSharing => 'Aktifkan berbagi';
+
+  @override
+  String get disableSharing => 'Nonaktifkan berbagi';
+
+  @override
+  String get paywallFeatureAiCredits => '⚡ Anggaran Kredit AI Generatif Bulanan';
+
+  @override
+  String get paywallFeatureAdFree => '🚫 100% Bebas Iklan & Panduan Memasak';
+
+  @override
+  String get paywallFeatureHousehold => '👨‍👩‍👧 Dapur Bersama & Penggabungan Kredit';
+
+  @override
+  String get paywallFeaturePriceRadar => '📊 Radar Harga Keranjang Belanja Real-Time';
+
+  @override
+  String get paywallFeatureVoicePantry => '🎙️ Smart Pantry AI Offline & Asisten Suara';
+
+  @override
+  String attachSelectedItems(int count) {
+    return 'Lampirkan $count item';
+  }
+
+  @override
+  String privacyPolicyContact(String email) {
+    return 'Untuk pertanyaan, hubungi: $email';
+  }
+
+  @override
+  String get simulateScan => 'Simulasi Pindai';
+
+  @override
+  String get scannerActive => 'PEMINDAI AKTIF';
+
+  @override
+  String get barcodeScannerSimulationMode => 'Pemindai Barcode (Mode Simulasi)';
+
+  @override
+  String get simulateScannedProduct => 'Simulasi Produk Terpindai';
+
+  @override
+  String get viewOnceOption => '1x Sekali Lihat';
+
+  @override
+  String secondsTimerOption(int seconds) {
+    return 'Timer $seconds Detik';
+  }
+
+  @override
+  String get alarmFinishedBanner => '🔔 ALARM SELESAI!';
+
+  @override
+  String get addOneMinuteAction => '+1m';
+
+  @override
+  String get addShoppingAction => '+ Belanja';
+
+  @override
+  String get cookableNow100 => '100% Siap Dimasak';
+
+  @override
+  String pantryMatchNeedsItems(int pct, int count) {
+    return '$pct% Cocok • Butuh $count item';
   }
 }

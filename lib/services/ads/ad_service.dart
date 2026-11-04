@@ -1,17 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../../core/feature_flags/app_features.dart';
 import '../../core/monetization/ai_credit_policy.dart';
+import '../../core/monetization/feature_entitlement_policy.dart';
 import '../../features/auth/domain/entities/app_user.dart';
+import '../feature_flags/feature_flag_service.dart';
 
-final adServiceProvider = Provider<AdService>((ref) => AdService());
+final adServiceProvider = Provider<AdService>((ref) => AdService(ref));
 
 class AdService {
-  AdService();
+  AdService([this._ref]);
+
+  final Ref? _ref;
 
   static bool _isInitialized = false;
+  static Future<void>? _initFuture;
 
   /// Official Google Mobile Ads Test Unit IDs
   static const String _testAndroidBannerId =
@@ -37,19 +45,41 @@ class AdService {
       return;
     }
 
-    try {
-      await MobileAds.instance.initialize();
-      _isInitialized = true;
-    } catch (_) {
-      // Gracefully ignore initialization failure on desktop/emulators
+    final ref = _ref;
+    if (ref != null &&
+        !ref.read(featureFlagServiceProvider).isGloballyEnabled(AppFeature.ads)) {
+      return;
     }
+
+    if (_initFuture != null) {
+      return _initFuture;
+    }
+
+    _initFuture = () async {
+      try {
+        await MobileAds.instance.initialize();
+        _isInitialized = true;
+      } catch (_) {
+        // Gracefully ignore initialization failure on desktop/emulators
+      } finally {
+        _initFuture = null;
+      }
+    }();
+
+    return _initFuture;
   }
 
   /// Returns whether ads should be displayed to the specified user.
-  /// Users with Plus or Pro subscription tiers receive a 100% ad-free experience.
+  /// Users with Plus or Pro subscription tiers receive a 100% ad-free experience,
+  /// and the global Remote Config kill-switch (`feature_ads_enabled`) can disable ads for all users.
   bool shouldShowAds(AppUser? user) {
-    if (user == null) return true;
-    return user.subscriptionTier == SubscriptionTier.free;
+    final ref = _ref;
+    if (ref != null &&
+        !ref.read(featureFlagServiceProvider).isGloballyEnabled(AppFeature.ads)) {
+      return false;
+    }
+    final tier = user?.subscriptionTier ?? SubscriptionTier.free;
+    return FeatureEntitlementPolicy.isTierEntitled(AppFeature.ads, tier);
   }
 
   /// Returns production or test Banner Ad Unit ID based on platform.
@@ -106,6 +136,9 @@ class AdService {
     }
 
     try {
+      if (!_isInitialized) {
+        unawaited(initialize());
+      }
       final rewardAdId = defaultTargetPlatform == TargetPlatform.android
           ? (dotenv.env['ADMOB_ANDROID_REWARDED_ID'] ?? _testAndroidRewardedId)
           : (dotenv.env['ADMOB_IOS_REWARDED_ID'] ?? _testIosRewardedId);
@@ -146,12 +179,20 @@ class AdService {
     }
   }
 
-  /// Shows Interstitial Ad for free users, bypasses for Pro/Plus users
+  /// Shows Interstitial Ad for free users, bypasses for Pro/Plus users or when globally disabled
   void showInterstitialAd({
     SubscriptionTier? userTier,
     VoidCallback? onAdDismissed,
   }) {
-    if (userTier == SubscriptionTier.plus || userTier == SubscriptionTier.pro) {
+    final ref = _ref;
+    if (ref != null &&
+        !ref.read(featureFlagServiceProvider).isGloballyEnabled(AppFeature.ads)) {
+      onAdDismissed?.call();
+      return;
+    }
+
+    final effectiveTier = userTier ?? SubscriptionTier.free;
+    if (!FeatureEntitlementPolicy.isTierEntitled(AppFeature.ads, effectiveTier)) {
       onAdDismissed?.call();
       return;
     }
@@ -164,6 +205,9 @@ class AdService {
     }
 
     try {
+      if (!_isInitialized) {
+        unawaited(initialize());
+      }
       InterstitialAd.load(
         adUnitId: interstitialAdUnitId,
         request: const AdRequest(),

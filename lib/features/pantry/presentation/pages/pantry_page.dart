@@ -2,8 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/adaptive_app_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_scaffold.dart';
@@ -80,6 +83,9 @@ class PantryPage extends ConsumerWidget {
   void openScanner(BuildContext context, WidgetRef ref) => _scanBarcode(context, ref);
 
   static void openScannerStatic(BuildContext context, WidgetRef ref) {
+    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.barcodeScanner)) {
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => BarcodeScannerView(
@@ -99,41 +105,37 @@ class PantryPage extends ConsumerWidget {
     String barcode,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final off = ref.read(openFoodFactsServiceProvider);
     final user = ref.read(authStateProvider).value;
 
     if (user == null) return;
 
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(t.lookingUpProduct(barcode)),
-        duration: const Duration(seconds: 1),
-      ),
+    SleraToast.loading(
+      context,
+      t.lookingUpProduct(barcode),
+      duration: const Duration(seconds: 2),
     );
 
     final product = await off.lookupBarcode(barcode);
+    SleraToast.dismiss();
 
     if (product != null) {
       if (!context.mounted) return;
       ScannedProductModal.show(context, product);
     } else {
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.productNotFoundTryManual),
-          duration: const Duration(seconds: 6),
-          action: SnackBarAction(
-            label: t.shoppingAddItem,
-            onPressed: () {
-              PantryListContent.showAddSheet(
-                context,
-                ref,
-                initialBarcode: barcode,
-              );
-            },
-          ),
-        ),
+      SleraToast.warning(
+        context,
+        t.productNotFoundTryManual,
+        duration: const Duration(seconds: 6),
+        actionLabel: t.shoppingAddItem,
+        onAction: () {
+          PantryListContent.showAddSheet(
+            context,
+            ref,
+            initialBarcode: barcode,
+          );
+        },
       );
     }
   }

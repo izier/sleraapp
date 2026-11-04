@@ -13,6 +13,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -165,11 +166,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         await controller.clearChatHistory(roomId: room.id);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.clearedHistoryForCount(selectedRooms.length)),
-          ),
-        );
+        SleraToast.info(context, t.clearedHistoryForCount(selectedRooms.length));
         _exitSelectionMode();
       }
     }
@@ -177,7 +174,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _batchDelete(List<ChatRoom> allRooms) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final selectedRooms = allRooms
         .where((r) => _selectedRoomIds.contains(r.id))
         .toList();
@@ -191,16 +187,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             await controller.deleteChatForBoth(roomId: room.id);
           }
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.chatDeleteForEveryone)),
-            );
+            SleraToast.info(context, t.chatDeleteForEveryone);
           }
           _exitSelectionMode();
         } catch (e) {
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -211,14 +203,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             await controller.deleteChatForMe(roomId: room.id);
           }
           if (mounted) {
-            messenger.showSnackBar(SnackBar(content: Text(t.chatDeleteForMe)));
+            SleraToast.info(context, t.chatDeleteForMe);
           }
           _exitSelectionMode();
         } catch (e) {
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -428,13 +418,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 FloatingNavBar.totalHeight(context),
               ),
               sliver: rooms.isEmpty
-                  ? SliverFillRemaining(
-                      child: AppEmptyState(
-                        isFullPage: true,
-                        icon: CupertinoIcons.chat_bubble_2,
-                        title: t.chatNoMessagesYet,
-                        message: t.chatNoMessagesYetMessage,
-                      ),
+                  ? AppEmptyState.initial(
+                      useSliver: true,
+                      icon: CupertinoIcons.chat_bubble_2,
+                      title: t.chatNoMessagesYet,
+                      message: t.chatNoMessagesYetMessage,
                     )
                   : SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
@@ -1086,11 +1074,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (confirm == true && context.mounted) {
       await ref.read(chatControllerProvider).leaveGroup(roomId: room.id);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.leftGroupSuccess),
-          ),
-        );
+        SleraToast.info(context, AppLocalizations.of(context)!.leftGroupSuccess);
       }
     }
   }
@@ -1111,10 +1095,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (confirm == true && context.mounted) {
       await ref.read(chatControllerProvider).deleteGroup(roomId: room.id);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.groupDeletedSuccess),
-          ),
+        SleraToast.success(
+          context,
+          AppLocalizations.of(context)!.groupDeletedSuccess,
         );
       }
     }
@@ -1136,16 +1119,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (confirm == true && context.mounted) {
       await ref.read(chatControllerProvider).clearChatHistory(roomId: room.id);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
+        SleraToast.info(context, t.chatClearHistory);
       }
     }
   }
 
   void _confirmDeleteChat(BuildContext context, WidgetRef ref, ChatRoom room) {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     ChatDeleteModal.show(
       context,
@@ -1155,15 +1135,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               .read(chatControllerProvider)
               .deleteChatForBoth(roomId: room.id);
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.chatDeleteForEveryone)),
-            );
+            SleraToast.info(context, t.chatDeleteForEveryone);
           }
         } catch (e) {
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -1173,13 +1149,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               .read(chatControllerProvider)
               .deleteChatForMe(roomId: room.id);
           if (context.mounted) {
-            messenger.showSnackBar(SnackBar(content: Text(t.chatDeleteForMe)));
+            SleraToast.info(context, t.chatDeleteForMe);
           }
         } catch (e) {
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },

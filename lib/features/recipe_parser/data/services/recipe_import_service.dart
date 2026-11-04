@@ -198,7 +198,10 @@ class RecipeImportService {
     return recipeId;
   }
 
-  Future<Map<String, dynamic>> scrapeVideoMetadata(String url) async {
+  Future<Map<String, dynamic>> scrapeVideoMetadata(
+    String url, {
+    String? sharedText,
+  }) async {
     final startTime = DateTime.now();
     await _metricsTracker?.trackImportStarted(
       url: url,
@@ -218,8 +221,16 @@ class RecipeImportService {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         CloudFunctionsConfig.endpoint('scrapevideometadata'),
-        data: {'url': url},
-        options: Options(headers: await _headers(idToken)),
+        data: {
+          'url': url,
+          if (sharedText != null && sharedText.trim().isNotEmpty)
+            'sharedText': sharedText.trim(),
+        },
+        options: Options(
+          headers: await _headers(idToken),
+          receiveTimeout: const Duration(seconds: 180),
+          sendTimeout: const Duration(seconds: 60),
+        ),
       );
 
       final data = response.data ?? const {};

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -88,38 +89,32 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
                 ),
 
               if (filtered.isEmpty && _query.isNotEmpty)
-                SliverFillRemaining(
-                  child: AppEmptyState(
-                    icon: CupertinoIcons.search,
-                    title: t.noBitesFound,
-                    message: t.noBitesFoundQuery(_query),
-                  ),
+                AppEmptyState.searchEmpty(
+                  useSliver: true,
+                  query: _query,
+                  title: t.noBitesFound,
+                  message: t.noBitesFoundQuery(_query),
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 )
               else if (bites.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenPadding,
-                      ),
-                      child: AppEmptyState(
-                        icon: CupertinoIcons.play_rectangle,
-                        title: t.noBitesYet,
-                        message: isMe
-                            ? t.noBitesYetMe
-                            : t.noBitesYetCreator,
-                        action: isMe
-                            ? OutlinedButton.icon(
-                                onPressed: () =>
-                                    context.push(RouteNames.bitesUpload),
-                                icon: const Icon(CupertinoIcons.plus_circle),
-                                label: Text(t.uploadBite),
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
+                AppEmptyState.empty(
+                  useSliver: true,
+                  icon: CupertinoIcons.play_rectangle,
+                  title: t.noBitesYet,
+                  message: isMe
+                      ? t.noBitesYetMe
+                      : t.noBitesYetCreator,
+                  action: isMe
+                      ? SleraButton.outlined(
+                          onPressed: () =>
+                              context.push(RouteNames.bitesUpload),
+                          icon: const Icon(CupertinoIcons.plus_circle, size: 16),
+                          label: t.uploadBite,
+                        )
+                      : null,
                 )
               else
                 SliverPadding(

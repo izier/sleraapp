@@ -11,9 +11,11 @@ import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 import '../../../app/theme/tokens/app_typography.dart';
+import '../../../core/feature_flags/app_features.dart';
 import '../../../core/utils/logger.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../services/audio/sound_service.dart';
+import '../gates/feature_gate.dart';
 import '../modals/app_bottom_sheet.dart';
 
 class VoiceItemCaptureSheet extends ConsumerStatefulWidget {
@@ -24,7 +26,13 @@ class VoiceItemCaptureSheet extends ConsumerStatefulWidget {
   static Future<String?> show({
     required BuildContext context,
     required String languageCode,
-  }) {
+  }) async {
+    if (!FeatureGate.checkContextOrPrompt(
+      context,
+      AppFeature.voiceItemCapture,
+    )) {
+      return null;
+    }
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<String>(
       context: context,

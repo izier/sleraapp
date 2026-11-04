@@ -6,6 +6,7 @@ import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_radius.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:slera/features/shopping/domain/entities/regional_price_index.dart';
 import 'package:slera/features/shopping/domain/entities/shopping_item.dart';
@@ -15,6 +16,7 @@ import 'package:slera/features/shopping/presentation/providers/shopping_price_es
 import 'package:slera/features/shopping/presentation/widgets/grocery_cart_export_sheet.dart';
 import 'package:slera/features/shopping/presentation/widgets/subwidgets/slera_market_radar_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
+import 'package:slera/shared/widgets/gates/feature_gate.dart';
 
 class ShoppingSummaryCard extends ConsumerWidget {
   const ShoppingSummaryCard({super.key, required this.items});
@@ -314,9 +316,12 @@ class ShoppingSummaryCard extends ConsumerWidget {
                       ],
                       if (estimate.hasPrices) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        _StorePriceSpreadComparison(
-                          estimate: estimate,
-                          personalization: personalization,
+                        FeatureGate(
+                          feature: AppFeature.storePriceComparison,
+                          child: _StorePriceSpreadComparison(
+                            estimate: estimate,
+                            personalization: personalization,
+                          ),
                         ),
                       ],
                     ],

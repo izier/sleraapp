@@ -10,6 +10,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
@@ -669,7 +670,6 @@ class _CookingPageState extends ConsumerState<CookingPage>
     RecipeCookingState session,
     List<dynamic> steps,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final t = AppLocalizations.of(context)!;
     final recipeId = widget.recipe.id;
@@ -696,12 +696,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
     if (completionResult == null) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.cookingFinishFailed),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        SleraToast.error(context, t.cookingFinishFailed);
       }
       return;
     }
@@ -728,9 +723,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
               );
         } catch (_) {
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.leftoversSaveFailed)),
-            );
+            SleraToast.error(context, t.leftoversSaveFailed);
           }
         }
       }
@@ -738,64 +731,59 @@ class _CookingPageState extends ConsumerState<CookingPage>
 
     if (mounted) {
       router.pop();
-      messenger.hideCurrentSnackBar();
+      SleraToast.dismiss();
 
       if (completionResult.depletedIngredientNames.isNotEmpty) {
         final depletedList =
             completionResult.depletedIngredientNames.join(', ');
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              t.depletionCalibratedToast(depletedList, t.depletionStatusEmpty),
-            ),
-            action: SnackBarAction(
-              label: t.shoppingAddItem,
-              onPressed: () async {
-                for (final name in completionResult.depletedIngredientNames) {
-                  try {
-                    await ref.read(shoppingListControllerProvider).addItem(
-                          name: name,
-                          quantity: '1',
-                        );
-                  } catch (_) {}
-                }
-                if (messenger.mounted) {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(t.shoppingItemAdded),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-            ),
-            duration: const Duration(seconds: 4),
-          ),
+        SleraToast.info(
+          context,
+          t.depletionCalibratedToast(depletedList, t.depletionStatusEmpty),
+          duration: const Duration(seconds: 4),
+          actionLabel: t.shoppingAddItem,
+          onAction: () async {
+            for (final name in completionResult.depletedIngredientNames) {
+              try {
+                await ref.read(shoppingListControllerProvider).addItem(
+                      name: name,
+                      quantity: '1',
+                    );
+              } catch (_) {}
+            }
+            final navContext = router.configuration.navigatorKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              SleraToast.success(
+                navContext,
+                t.shoppingItemAdded,
+                actionLabel: t.tapToView,
+                openRoute: '${RouteNames.kitchen}?tab=shopping',
+              );
+            }
+          },
         );
       } else {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.cookingFinished),
-            action: completionResult.pantryChanged
-                ? SnackBarAction(
-                    label: t.undo,
-                    onPressed: () async {
-                      final restored = await ref
-                          .read(cookingProvider.notifier)
-                          .undoPantryDeductions(completionResult.historyId);
-                      if (!restored || !messenger.mounted) {
-                        return;
-                      }
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(t.pantryChangesRestored)),
-                      );
-                    },
-                  )
-                : SnackBarAction(
-                    label: t.tapToView,
-                    onPressed: () => router.go(RouteNames.activity),
-                  ),
-          ),
+        SleraToast.success(
+          context,
+          t.cookingFinished,
+          actionLabel: completionResult.pantryChanged ? t.undo : t.tapToView,
+          onAction: completionResult.pantryChanged
+              ? () async {
+                  final restored = await ref
+                      .read(cookingProvider.notifier)
+                      .undoPantryDeductions(completionResult.historyId);
+                  if (!restored) return;
+                  final navContext =
+                      router.configuration.navigatorKey.currentContext;
+                  if (navContext != null && navContext.mounted) {
+                    SleraToast.info(
+                      navContext,
+                      t.pantryChangesRestored,
+                      actionLabel: t.tapToView,
+                      openRoute: '${RouteNames.kitchen}?tab=pantry',
+                    );
+                  }
+                }
+              : () => router.go(RouteNames.activity),
         );
       }
       // Show rating sheet after a small delay
@@ -961,12 +949,7 @@ class _CookingPageState extends ConsumerState<CookingPage>
                           recipeTitle: widget.recipe.title,
                         );
                     if (id != null && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(t.groupCookStarted),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
+                      SleraToast.success(context, t.groupCookStarted);
                     }
                   },
                 );

@@ -55,7 +55,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'People who can add and remove recipes & bites in this list.',
+            t.listCollaboratorsDescription,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -118,7 +118,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'Owner',
+                          t.owner,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.primary,
                             fontSize: 10,
@@ -481,7 +481,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Private List',
+                              t.privateList,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -489,7 +489,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                           ],
                           const Spacer(),
                           Text(
-                            '${list.itemCount} items',
+                            t.chatItemsCount(list.itemCount),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -532,14 +532,17 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
 
               // Items Grid / List
               if (filteredItems.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: AppEmptyState(
-                    icon: CupertinoIcons.tray,
-                    title: t.noItemsInFilter,
-                    message:
-                        'Add recipes or video bites to this list to see them here.',
-                  ),
+                AppEmptyState.empty(
+                  useSliver: true,
+                  icon: list.items.isEmpty
+                      ? CupertinoIcons.tray
+                      : CupertinoIcons.slider_horizontal_3,
+                  title: list.items.isEmpty
+                      ? t.collectionNotFoundTitle
+                      : t.noItemsInFilter,
+                  message: list.items.isEmpty
+                      ? 'Add recipes or video bites to this list to see them here.'
+                      : t.noSearchResultsHint,
                 )
               else
                 SliverPadding(
@@ -589,7 +592,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           );
         },
         loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(t.errorWithDetails(e.toString()))),
       ),
     );
   }
@@ -609,6 +612,7 @@ class _ListItemCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final isBite = item.type == SleraListItemType.bite;
 
     return SleraCard.elevated(
@@ -733,7 +737,7 @@ class _ListItemCard extends ConsumerWidget {
                       item.authorName!.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'by ${item.authorName}',
+                      t.byAuthor(item.authorName!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -756,7 +760,7 @@ class _ListItemCard extends ConsumerWidget {
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
-                            'Added by ${item.addedByName}',
+                            t.addedByAuthor(item.addedByName!),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(

@@ -9,8 +9,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/config/cloud_functions_config.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -337,12 +340,9 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
                                         text: user.currentHouseholdId!,
                                       ),
                                     );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          t.householdCodeCopied,
-                                        ),
-                                      ),
+                                    SleraToast.success(
+                                      context,
+                                      t.householdCodeCopied,
                                     );
                                   },
                                 ),
@@ -507,15 +507,11 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
           'updatedAt': FieldValue.serverTimestamp(),
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.renameHouseholdSuccess)),
-          );
+          SleraToast.success(context, t.renameHouseholdSuccess);
         }
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.errorSomethingWentWrong)),
-          );
+          SleraToast.error(context, t.errorSomethingWentWrong);
         }
       }
     }
@@ -552,9 +548,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       if (success && mounted) {
         await ref.read(authStateProvider.notifier).refreshProfile();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.leaveHouseholdSuccess)),
-          );
+          SleraToast.info(context, t.leaveHouseholdSuccess);
         }
       }
     }
@@ -593,15 +587,11 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
             .deleteHousehold(householdId);
         await ref.read(authStateProvider.notifier).refreshProfile();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.deleteKitchenSuccess)),
-          );
+          SleraToast.info(context, t.deleteKitchenSuccess);
         }
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.cannotDeleteSoleKitchen)),
-          );
+          SleraToast.warning(context, t.cannotDeleteSoleKitchen);
         }
       }
     }
@@ -635,9 +625,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       if (mounted) {
         await ref.read(authStateProvider.notifier).refreshProfile();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.joinHouseholdSuccess)),
-          );
+          SleraToast.success(context, t.joinHouseholdSuccess);
         }
       }
     } on DioException catch (e) {
@@ -652,14 +640,10 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         'household-not-found' => t.householdNoHousehold,
         _ => t.errorSomethingWentWrong,
       };
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      SleraToast.error(context, message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      SleraToast.error(context, t.errorSomethingWentWrong);
     }
   }
 
@@ -717,6 +701,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     List<String> memberIds,
     SubscriptionTier tier,
   ) async {
+    if (!FeatureGate.checkOrPrompt(
+      context,
+      ref,
+      AppFeature.multiKitchenHousehold,
+    )) {
+      return;
+    }
+
     final input = _inviteController.text.trim();
     final t = AppLocalizations.of(context)!;
 
@@ -733,9 +725,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
       if (userQuery.docs.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(t.errorUserNotFound)));
+          SleraToast.error(context, t.errorUserNotFound);
         }
         return;
       }
@@ -743,21 +733,16 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       final invitedUserId = userQuery.docs.first.id;
       if (memberIds.contains(invitedUserId)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.alreadyMember)),
-          );
+          SleraToast.warning(context, t.alreadyMember);
         }
         return;
       }
 
       if (memberIds.length >= entitlement.maxAccounts) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                t.householdMemberLimitReached(entitlement.maxAccounts),
-              ),
-            ),
+          SleraToast.warning(
+            context,
+            t.householdMemberLimitReached(entitlement.maxAccounts),
           );
         }
         return;
@@ -784,9 +769,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
 
       _inviteController.clear();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(t.inviteSent)));
+        SleraToast.success(context, t.inviteSent);
       }
     } on DioException catch (e) {
       if (!mounted) return;
@@ -800,9 +783,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
         'already-member' => t.alreadyMember,
         _ => t.errorSomethingWentWrong,
       };
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      SleraToast.error(context, message);
     } finally {
       if (mounted) setState(() => _isInviting = false);
     }
@@ -832,9 +813,7 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
       return true;
     } catch (_) {
       if (!mounted) return false;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      SleraToast.error(context, t.errorSomethingWentWrong);
       return false;
     }
   }
@@ -1061,17 +1040,14 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
           .acceptInvite(widget.invite.id);
       await ref.read(authStateProvider.notifier).refreshProfile();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.inviteAccepted(widget.invite.householdName)),
-          ),
+        SleraToast.success(
+          context,
+          t.inviteAccepted(widget.invite.householdName),
         );
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -1088,15 +1064,11 @@ class _IncomingInviteTileState extends ConsumerState<_IncomingInviteTile> {
           .read(householdInvitationServiceProvider)
           .declineInvite(widget.invite.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.inviteDeclined)),
-        );
+        SleraToast.info(context, t.inviteDeclined);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -1238,15 +1210,11 @@ class _OutgoingInviteTileState extends ConsumerState<_OutgoingInviteTile> {
           .read(householdInvitationServiceProvider)
           .cancelInvite(widget.invite.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.inviteCancelled)),
-        );
+        SleraToast.info(context, t.inviteCancelled);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _isCancelling = false);

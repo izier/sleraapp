@@ -161,7 +161,7 @@ class _CreateChecklistSheetState extends ConsumerState<CreateChecklistSheet> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'TASKS & ITEMS',
+                      t.tasksAndItems,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.5,

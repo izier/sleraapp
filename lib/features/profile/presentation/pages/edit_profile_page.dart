@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/router/route_names.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -128,9 +129,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     ref
                         .read(signInStateProvider.notifier)
                         .sendEmailVerification();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.verificationEmailSent)),
-                    );
+                    SleraToast.info(context, t.verificationEmailSent);
                   },
                   child: Text(t.verifyEmail),
                 ),
@@ -296,7 +295,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     String? currentAvatarUrl,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     var username = UsernamePolicy.normalize(_usernameController.text);
     final displayName = _displayNameController.text.trim();
     final usernameChanged =
@@ -370,25 +368,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       await ref.read(authStateProvider.notifier).refreshProfile();
 
       if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(t.profileUpdated)));
+      SleraToast.success(context, t.profileUpdated);
       context.pop();
     } on DioException catch (e) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       final statusCode = e.response?.statusCode;
       if (statusCode == 409) {
         setState(() => _usernameError = t.errorUsernameAlreadyUsed);
       } else if (statusCode == 400) {
         setState(() => _usernameError = t.errorUsernameMinLength);
       } else {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _saving = false);

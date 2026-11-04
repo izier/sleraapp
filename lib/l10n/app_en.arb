@@ -3069,5 +3069,343 @@
         "type": "int"
       }
     }
+  },
+  "clearSearch": "Clear search",
+  "noSearchResultsForQuery": "No results found for \"{query}\"",
+  "@noSearchResultsForQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSearchResultsHint": "Check spelling or try searching with simpler keywords.",
+  "searchBitesInitialTitle": "Explore Cooking Bites",
+  "searchBitesInitialMessage": "Watch short cooking videos and kitchen tips from the community.",
+  "searchCollectionsInitialTitle": "Explore Recipe Collections",
+  "searchCollectionsInitialMessage": "Browse curated meal plans, party menus, and themed cookbooks.",
+  "searchCreatorsInitialTitle": "Discover Creators & Foodies",
+  "searchCreatorsInitialMessage": "Find home cooks, food bloggers, and chefs to follow.",
+  "pantrySearchEmpty": "No pantry ingredients match \"{query}\"",
+  "@pantrySearchEmpty": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingSearchEmpty": "No shopping items match \"{query}\"",
+  "@shoppingSearchEmpty": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "featureTemporarilyUnavailable": "{feature} is temporarily unavailable.",
+  "@featureTemporarilyUnavailable": {
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionUpgradeSuccess": "Successfully upgraded to {tier}!",
+  "@subscriptionUpgradeSuccess": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "errorMustAgreeTerms": "You must agree to the Terms of Service and Privacy Policy.",
+  "savedToCollectionNamed": "Saved to \"{name}\"",
+  "@savedToCollectionNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInboxAppliedToast": "{count} items from {storeName} added!",
+  "@receiptInboxAppliedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "storeName": {
+        "type": "String"
+      }
+    }
+  },
+  "openChat": "Open chat",
+  "highQualitySendingEnabled": "High quality sending enabled",
+  "standardCompressionEnabled": "Standard compression enabled",
+  "photoUnavailable": "Photo unavailable",
+  "messageEdited": "edited",
+  "noVoiceNotes": "No voice notes",
+  "adminRole": "Admin",
+  "selectedCount": "Selected ({count})",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reactions": "Reactions",
+  "locating": "Locating...",
+  "noItemsYet": "No items yet",
+  "completedByName": "Completed by {name}",
+  "@completedByName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksAndItems": "Tasks & Items",
+  "setGroupIcon": "Set Group Icon",
+  "recentChats": "Recent Chats",
+  "contactsAndFollowing": "Contacts & Following",
+  "pollAnonymous": "Anonymous",
+  "pollClosed": "Closed",
+  "stepCurrentOfTotal": "Step {current} of {total}",
+  "@stepCurrentOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errorPlayingVideo": "Error playing video",
+  "listCollaboratorsDescription": "People who can add and remove recipes & bites in this list.",
+  "privateList": "Private List",
+  "sharedLabel": "Shared",
+  "flexibleAnytime": "Flexible (Anytime)",
+  "flexiblePlansCookAnytime": "Flexible Plans (Cook Anytime)",
+  "matchesYourRestrictions": "Matches your restrictions: {violations}",
+  "@matchesYourRestrictions": {
+    "placeholders": {
+      "violations": {
+        "type": "String"
+      }
+    }
+  },
+  "commonAlternatives": "Common alternatives:",
+  "presetBatchScale": "Batch Scale Presets:",
+  "priceChangePercent": "Change: {percent}%",
+  "@priceChangePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "priceComparisonLabel": "Avg: {baseline} ➔ New: {entered} / {unit}",
+  "@priceComparisonLabel": {
+    "placeholders": {
+      "baseline": {
+        "type": "String"
+      },
+      "entered": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToLoadReviews": "Unable to load reviews. Check console for index requirement.",
+  "cookedCountTimes": "Cooked this {count} times",
+  "@cookedCountTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToLoadVideoFeed": "Failed to load video feed",
+  "createRecipeOrSearchToLink": "Create a recipe first or search existing ones to link to your Bite.",
+  "consumeAction": "Consume",
+  "addToCartAction": "Add to Cart",
+  "regionalPriceAdjustment": "Regional Price for {regionName} ({discount}% Purchasing Power Adjustment)",
+  "@regionalPriceAdjustment": {
+    "placeholders": {
+      "regionName": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "int"
+      }
+    }
+  },
+  "everythingIncludedInTier": "Everything included in {tier}",
+  "@everythingIncludedInTier": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "riskFreeCancelAnytime": "Risk-free. Cancel anytime in App Store or Google Play.",
+  "byAuthor": "by {authorName}",
+  "@byAuthor": {
+    "placeholders": {
+      "authorName": {
+        "type": "String"
+      }
+    }
+  },
+  "addedByAuthor": "Added by {authorName}",
+  "@addedByAuthor": {
+    "placeholders": {
+      "authorName": {
+        "type": "String"
+      }
+    }
+  },
+  "errorDisplayingSection": "Something went wrong displaying this section.",
+  "attachMediaCount": "Attach {count} {mediaType}",
+  "@attachMediaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "mediaType": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryContextCount": "Pantry Context ({count} items)",
+  "@pantryContextCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "totalAmount": "Total: {amount}",
+  "@totalAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "startTimeLabel": "Start: {time}",
+  "@startTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "endTimeLabel": "End: {time}",
+  "@endTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "barcodeLabel": "Barcode: {barcode}",
+  "@barcodeLabel": {
+    "placeholders": {
+      "barcode": {
+        "type": "String"
+      }
+    }
+  },
+  "typeLabel": "Type: {type}",
+  "@typeLabel": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "errorWithDetails": "Error: {error}",
+  "@errorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "effectiveDatePrefix": "Effective Date: {date}",
+  "@effectiveDatePrefix": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLabel": "Group",
+  "participantsCount": "Participants ({count})",
+  "@participantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noRecipesAvailable": "No recipes available",
+  "shoppingTripTitle": "Shopping Trip",
+  "sendInHighQuality": "Send in High Quality",
+  "highQualityActive": "High Quality (Active)",
+  "enableSharing": "Enable sharing",
+  "disableSharing": "Disable sharing",
+  "paywallFeatureAiCredits": "⚡ Monthly Generative AI Credits Budget",
+  "paywallFeatureAdFree": "🚫 100% Ad-Free Feed & Cooking Guidance",
+  "paywallFeatureHousehold": "👨‍👩‍👧 Shared Household Kitchen & Pooled Credits",
+  "paywallFeaturePriceRadar": "📊 Real-Time Grocery Basket Price Radar",
+  "paywallFeatureVoicePantry": "🎙️ Offline AI Smart Pantry & Voice Assistant",
+  "attachSelectedItems": "{count, plural, =1{Attach 1 item} other{Attach {count} items}}",
+  "@attachSelectedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "privacyPolicyContact": "For questions, contact: {email}",
+  "@privacyPolicyContact": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "simulateScan": "Simulate Scan",
+  "scannerActive": "SCANNER ACTIVE",
+  "barcodeScannerSimulationMode": "Barcode Scanner (Simulation Mode)",
+  "simulateScannedProduct": "Simulate Scanned Product",
+  "viewOnceOption": "1x View Once",
+  "secondsTimerOption": "{seconds} Seconds Timer",
+  "@secondsTimerOption": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "alarmFinishedBanner": "🔔 ALARM FINISHED!",
+  "addOneMinuteAction": "+1m",
+  "addShoppingAction": "+ Shopping",
+  "cookableNow100": "100% Cookable Now",
+  "pantryMatchNeedsItems": "{pct}% Match • Needs {count} items",
+  "@pantryMatchNeedsItems": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

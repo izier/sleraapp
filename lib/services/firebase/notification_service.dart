@@ -489,10 +489,6 @@ class NotificationService {
     }
   }
 
-  Future<String?> getToken() async {
-    return await _messaging.getToken();
-  }
-
   Future<void> checkExpiringItems(List<PantryLine> items) async {
     final now = DateTime.now();
     final expiringItems = expiringPantryItems(items: items, now: now);

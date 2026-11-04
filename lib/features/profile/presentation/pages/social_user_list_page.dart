@@ -60,21 +60,17 @@ class SocialUserListPage extends ConsumerWidget {
             sliver: usersAsync.when(
               data: (users) {
                 if (users.isEmpty) {
-                  return SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: AppEmptyState(
-                        icon: type == SocialListType.followers
-                            ? CupertinoIcons.person_2
-                            : CupertinoIcons.person_add,
-                        title: type == SocialListType.followers
-                            ? t.noFollowersYet
-                            : t.noFollowingYet,
-                        message: type == SocialListType.followers
-                            ? t.userHasNoFollowers
-                            : t.userFollowsNoOne,
-                      ),
-                    ),
+                  return AppEmptyState.empty(
+                    useSliver: true,
+                    icon: type == SocialListType.followers
+                        ? CupertinoIcons.person_2
+                        : CupertinoIcons.person_add,
+                    title: type == SocialListType.followers
+                        ? t.noFollowersYet
+                        : t.noFollowingYet,
+                    message: type == SocialListType.followers
+                        ? t.userHasNoFollowers
+                        : t.userFollowsNoOne,
                   );
                 }
                 return SliverList.builder(

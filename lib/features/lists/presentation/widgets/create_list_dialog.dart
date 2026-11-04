@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -107,9 +108,7 @@ class _CreateListDialogState extends ConsumerState<CreateListDialog> {
         final errText = t != null
             ? t.errorCreatingCollection(e.toString())
             : 'Error creating list: $e';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errText)),
-        );
+        SleraToast.error(context, errText);
       }
     } finally {
       if (mounted) {

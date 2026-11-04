@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -187,7 +188,7 @@ class _PriceContributionSheetState
                             Icon(trendIcon, size: 16, color: trendColor),
                             const SizedBox(width: 6),
                             Text(
-                              'Perubahan: $deltaSign$deltaPercent%',
+                              t.priceChangePercent('$deltaSign$deltaPercent'),
                               style: AppTypography.caption1Emphasized.copyWith(color: trendColor),
                             ),
                           ],
@@ -199,7 +200,7 @@ class _PriceContributionSheetState
                             borderRadius: AppRadius.pillRadius,
                           ),
                           child: Text(
-                            isRising ? 'Harga Naik' : (isFalling ? 'Hemat (Turun)' : 'Stabil'),
+                            isRising ? t.trendRising : (isFalling ? t.trendFalling : t.trendStable),
                             style: AppTypography.caption2Emphasized.copyWith(
                               color: trendColor,
                               fontSize: 9,
@@ -210,7 +211,11 @@ class _PriceContributionSheetState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Rata-rata: ${_formatCurrency(baselinePrice, currency)}  →  Baru: ${_formatCurrency(enteredPrice, currency)} / ${widget.defaultUnit}',
+                      t.priceComparisonLabel(
+                        _formatCurrency(baselinePrice, currency),
+                        _formatCurrency(enteredPrice, currency),
+                        widget.defaultUnit,
+                      ),
                       style: AppTypography.caption2.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
@@ -344,15 +349,11 @@ class _PriceContributionSheetState
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.priceContributionThanksPending)),
-        );
+        SleraToast.success(context, t.priceContributionThanksPending);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.priceContributionError(e.toString()))),
-        );
+        SleraToast.error(context, t.priceContributionError(e.toString()));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

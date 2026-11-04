@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/shell/widgets/floating_nav_bar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -15,9 +16,11 @@ import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/string_utils.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../../shared/models/integrated_ingredient.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/list_items/ingredient_status_card.dart';
@@ -133,9 +136,7 @@ class _ShoppingListTabContentState
         if (mounted) {
           ref.read(selectedShoppingItemIdsProvider.notifier).state =
               selectedSnapshot;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(_shoppingErrorMessage(e, t))));
+          SleraToast.error(context, _shoppingErrorMessage(e, t));
         }
       } finally {
         if (mounted) setState(() => _isDeletingSelected = false);
@@ -353,17 +354,28 @@ class _ShoppingListTabContentState
             ),
             const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
-              AppEmptyState(
+              AppEmptyState.empty(
                 icon: CupertinoIcons.cart,
                 title: t.shoppingEmptyTitle,
                 message: t.shoppingEmptyMessage,
                 isFullPage: true,
-                action: FilledButton.icon(
+                action: SleraButton.filled(
                   onPressed: () =>
                       ref.read(shoppingListControllerProvider).seedEssentials(),
-                  icon: const Icon(CupertinoIcons.sparkles),
-                  label: Text(t.shoppingAddEssentials),
+                  icon: const Icon(CupertinoIcons.sparkles, size: 16),
+                  label: t.shoppingAddEssentials,
                 ),
+              )
+            else if (filteredItems.isEmpty && _searchQuery.isNotEmpty)
+              AppEmptyState.searchEmpty(
+                query: _searchQuery,
+                title: t.shoppingSearchEmpty(_searchQuery),
+                message: t.noSearchResultsHint,
+                isFullPage: true,
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
               )
             else ...[
               if (_groupBy == 'Status') ...[
@@ -453,7 +465,6 @@ class _ShoppingListTabContentState
   Future<void> _clearBought(AppLocalizations t) async {
     if (_isPuttingAway) return;
     setState(() => _isPuttingAway = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final added = await ref
           .read(shoppingListControllerProvider)
@@ -470,12 +481,15 @@ class _ShoppingListTabContentState
               added.keptForRetry,
             )
           : t.shoppingBoughtClearedToPantry(added.addedToPantry);
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      SleraToast.success(
+        context,
+        message,
+        actionLabel: t.tapToView,
+        openRoute: '${RouteNames.kitchen}?tab=pantry',
+      );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
-      );
+      SleraToast.error(context, _shoppingErrorMessage(e, t));
     } finally {
       if (mounted) {
         setState(() => _isPuttingAway = false);
@@ -810,25 +824,23 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
         .read(soundServiceProvider)
         .play(SleraSound.actionPop, haptic: SleraHaptic.selection);
     setState(() => _optimisticChecked = isChecked);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final addedToPantry = await ref
           .read(shoppingListControllerProvider)
           .toggleItem(widget.item.id, isChecked);
       if (!context.mounted || !addedToPantry) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.shoppingBoughtAddedToPantry(widget.item.name)),
-        ),
+      SleraToast.success(
+        context,
+        t.shoppingBoughtAddedToPantry(widget.item.name),
+        actionLabel: t.tapToView,
+        openRoute: '${RouteNames.kitchen}?tab=pantry',
       );
     } catch (e) {
       if (mounted) {
         setState(() => _optimisticChecked = null);
       }
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
-      );
+      SleraToast.error(context, _shoppingErrorMessage(e, t));
     }
   }
 
@@ -913,7 +925,6 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
                 ),
               ),
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
                 Navigator.of(
                   menuContext,
                   rootNavigator: true,
@@ -923,9 +934,9 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
                       .read(shoppingListControllerProvider)
                       .deleteItem(item.id);
                 } catch (e) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(_shoppingErrorMessage(e, t))),
-                  );
+                  if (context.mounted) {
+                    SleraToast.error(context, _shoppingErrorMessage(e, t));
+                  }
                 }
               },
             ),
@@ -994,13 +1005,12 @@ class _ShoppingItemTileState extends ConsumerState<_ShoppingItemTile> {
       subdistrict: data.subdistrict,
     );
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(shoppingListControllerProvider).updateItem(updated);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(_shoppingErrorMessage(e, t))),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, _shoppingErrorMessage(e, t));
+      }
     }
   }
 

@@ -10,19 +10,25 @@ import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../services/billing/in_app_billing_service.dart';
 import '../../../../services/monetization/regional_pricing_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../feedback/slera_toast.dart';
 import 'app_bottom_sheet.dart';
 
 class AppPaywallSheet extends ConsumerStatefulWidget {
-  const AppPaywallSheet({super.key, this.reason});
+  const AppPaywallSheet({super.key, this.reason, this.initialTier});
 
   final String? reason;
+  final SubscriptionTier? initialTier;
 
-  static Future<bool?> show(BuildContext context, {String? reason}) {
+  static Future<bool?> show(
+    BuildContext context, {
+    String? reason,
+    SubscriptionTier? initialTier,
+  }) {
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show<bool>(
       context: context,
       title: t.sleraPremiumTitle,
-      child: AppPaywallSheet(reason: reason),
+      child: AppPaywallSheet(reason: reason, initialTier: initialTier),
     );
   }
 
@@ -32,7 +38,10 @@ class AppPaywallSheet extends ConsumerStatefulWidget {
 
 class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
   bool _isAnnual = true;
-  SubscriptionTier _selectedTier = SubscriptionTier.plus;
+  late SubscriptionTier _selectedTier =
+      widget.initialTier == SubscriptionTier.pro
+      ? SubscriptionTier.pro
+      : SubscriptionTier.plus;
   bool _isSubscribing = false;
 
   @override
@@ -88,7 +97,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Regional Price for ${pricingConfig.regionName} (${pricingConfig.pppDiscountPercentage}% Purchasing Power Adjustment)',
+                    t.regionalPriceAdjustment(pricingConfig.regionName, pricingConfig.pppDiscountPercentage),
                     style: AppTypography.caption1Emphasized.copyWith(
                       color: theme.colorScheme.primary,
                     ),
@@ -267,15 +276,15 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Everything Included in ${_selectedTier == SubscriptionTier.plus ? "Plus" : "Pro"}',
+                t.everythingIncludedInTier(_selectedTier == SubscriptionTier.plus ? 'Plus' : 'Pro'),
                 style: AppTypography.caption1Emphasized,
               ),
               const SizedBox(height: AppSpacing.sm),
-              const _FeatureRow(text: '⚡ Monthly Generative AI Credits Budget'),
-              const _FeatureRow(text: '🚫 100% Ad-Free Feed & Cooking Guidance'),
-              const _FeatureRow(text: '👨‍👩‍👧 Shared Household Kitchen & Pooled Credits'),
-              const _FeatureRow(text: '🌍 Free Unlimited Recipe Translations'),
-              const _FeatureRow(text: '🛡️ Receipt OCR & Price Estimate Reconciliation'),
+              _FeatureRow(text: t.paywallFeatureAiCredits),
+              _FeatureRow(text: t.paywallFeatureAdFree),
+              _FeatureRow(text: t.paywallFeatureHousehold),
+              _FeatureRow(text: t.paywallFeaturePriceRadar),
+              _FeatureRow(text: t.paywallFeatureVoicePantry),
             ],
           ),
         ),
@@ -313,7 +322,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
 
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Risk-free. Cancel anytime in App Store or Google Play.',
+          t.riskFreeCancelAnytime,
           textAlign: TextAlign.center,
           style: AppTypography.caption2.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -326,7 +335,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
             visualDensity: VisualDensity.compact,
           ),
           child: Text(
-            'Restore Purchases',
+            t.restorePurchasesAction,
             style: AppTypography.caption1.copyWith(
               color: theme.colorScheme.primary,
             ),
@@ -342,11 +351,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
     final billing = ref.read(inAppBillingServiceProvider);
     if (!billing.isAvailable) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.storeBillingNotAvailable),
-          ),
-        );
+        SleraToast.warning(context, t.storeBillingNotAvailable);
       }
       return;
     }
@@ -354,11 +359,7 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
     try {
       await billing.restorePurchases();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.restoringPurchasesWait),
-          ),
-        );
+        SleraToast.info(context, t.restoringPurchasesWait);
       }
     } catch (_) {}
   }
@@ -398,13 +399,13 @@ class _AppPaywallSheetState extends ConsumerState<AppPaywallSheet> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Successfully upgraded to ${_selectedTier == SubscriptionTier.plus ? "Slera Plus" : "Slera Pro"}!',
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-          ),
+        final t = AppLocalizations.of(context)!;
+        final tierName = _selectedTier == SubscriptionTier.plus
+            ? 'Slera Plus'
+            : 'Slera Pro';
+        SleraToast.success(
+          context,
+          t.subscriptionUpgradeSuccess(tierName),
         );
         Navigator.of(context).pop(true);
       }

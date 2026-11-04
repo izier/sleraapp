@@ -1,1 +1,185 @@
-{}
+{
+  "parameters": {
+    "prompt_recipe_parser": {
+      "defaultValue": {
+        "value": "recipe-parser"
+      },
+      "valueType": "STRING",
+      "description": "Vertex AI prompt template ID for web recipe parser"
+    },
+    "prompt_recipe_translator": {
+      "defaultValue": {
+        "value": "recipe-translator"
+      },
+      "valueType": "STRING",
+      "description": "Vertex AI prompt template ID for recipe translation"
+    },
+    "prompt_recipe_adapter": {
+      "defaultValue": {
+        "value": "recipe-adapter"
+      },
+      "valueType": "STRING",
+      "description": "Vertex AI prompt template ID for dietary recipe adaptation"
+    },
+    "prompt_receipt_parser": {
+      "defaultValue": {
+        "value": "receipt-parser"
+      },
+      "valueType": "STRING",
+      "description": "Vertex AI prompt template ID for OCR receipt parsing"
+    },
+    "prompt_recipe_price_estimator": {
+      "defaultValue": {
+        "value": "recipe-price-estimator"
+      },
+      "valueType": "STRING",
+      "description": "Vertex AI prompt template ID for recipe price estimation"
+    },
+
+    "feature_ai_recipe_parser_web": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Web Recipe Scraper and Parser"
+    },
+    "feature_ai_recipe_parser_video": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Video Recipe Import (TikTok / Reels / Shorts)"
+    },
+    "feature_ai_receipt_ocr": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Receipt OCR Camera/Photo Scanner"
+    },
+    "feature_ai_recipe_adaptation": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Dietary & Allergen Recipe Adaptation"
+    },
+    "feature_ai_recipe_translation": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Multilingual Recipe Translation"
+    },
+    "feature_ai_meal_suggestions": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AI Pantry Chef Smart Meal Suggestions"
+    },
+
+    "feature_live_video_calling": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global kill-switch for live WebRTC video calling in chat"
+    },
+    "feature_live_audio_calling": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global kill-switch for hands-free audio calling in chat"
+    },
+    "feature_voice_notes": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for voice audio notes in chat"
+    },
+    "feature_voice_item_capture": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for voice item batch capture in kitchen"
+    },
+
+    "feature_bites_video_feed": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global kill-switch for TikTok-style Bites vertical video feed"
+    },
+    "feature_bites_upload": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global kill-switch for Bites video creator and Cloud Storage upload"
+    },
+
+    "feature_market_radar_trends": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for 9 Bahan Pokok commodity radar and price movers"
+    },
+    "feature_basket_optimization": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for multi-store basket route optimization"
+    },
+    "feature_store_price_comparison": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for traditional market vs supermarket price comparison"
+    },
+
+    "feature_multi_kitchen_household": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for multi-account household kitchen sharing"
+    },
+    "feature_offline_recipe_cache": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for offline recipe caching for offline cooking"
+    },
+    "feature_barcode_scanner": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for barcode scanner linked to Open Food Facts"
+    },
+    "feature_auto_replenish": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for automated staple restock evaluator"
+    },
+
+    "feature_ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN",
+      "description": "Global toggle for AdMob advertisements for Free tier"
+    }
+  }
+}

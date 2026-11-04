@@ -2,9 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
@@ -178,8 +180,10 @@ class PantryItemBubble extends ConsumerWidget {
                             ),
                           );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.addedItemToPantryToast(name))),
+                        SleraToast.success(
+                          context,
+                          t.addedItemToPantryToast(name),
+                          openRoute: '${RouteNames.kitchen}?tab=pantry',
                         );
                       }
                     },
@@ -201,8 +205,10 @@ class PantryItemBubble extends ConsumerWidget {
                             quantity: amount != null ? '$amount $unit' : unit,
                           );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.addedItemToShoppingToast(name))),
+                        SleraToast.success(
+                          context,
+                          t.addedItemToShoppingToast(name),
+                          openRoute: '${RouteNames.kitchen}?tab=shopping',
                         );
                       }
                     },

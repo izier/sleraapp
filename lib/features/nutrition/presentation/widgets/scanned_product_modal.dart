@@ -15,6 +15,7 @@ import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/open_food_facts_product.dart';
 import 'nutriscore_badge.dart';
@@ -35,7 +36,6 @@ class ScannedProductModal extends ConsumerWidget {
 
   Future<void> _addToPantry(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
@@ -58,22 +58,22 @@ class ScannedProductModal extends ConsumerWidget {
           );
       if (context.mounted) {
         Navigator.of(context).pop();
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.addedProductToPantry(product.displayName))),
+        SleraToast.success(
+          context,
+          t.addedProductToPantry(product.displayName),
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=pantry',
         );
       }
     } catch (_) {
       if (context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     }
   }
 
   Future<void> _addToShoppingList(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     try {
       await ref
@@ -87,13 +87,16 @@ class ScannedProductModal extends ConsumerWidget {
           );
       if (context.mounted) {
         Navigator.of(context).pop();
-        messenger.showSnackBar(SnackBar(content: Text(t.shoppingItemAdded)));
+        SleraToast.success(
+          context,
+          t.shoppingItemAdded,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
       }
     } catch (_) {
       if (context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     }
   }

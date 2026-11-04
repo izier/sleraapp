@@ -94,7 +94,7 @@ class PollBubble extends ConsumerWidget {
                       children: [
                         if (isAnonymous)
                           Text(
-                            'Anonymous · ',
+                            '${t.pollAnonymous} · ',
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -115,9 +115,9 @@ class PollBubble extends ConsumerWidget {
                               color: AppColors.error.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
-                            child: const Text(
-                              'Closed',
-                              style: TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
+                            child: Text(
+                              t.pollClosed,
+                              style: const TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],

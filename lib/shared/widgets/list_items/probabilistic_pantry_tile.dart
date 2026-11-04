@@ -123,13 +123,13 @@ class ProbabilisticPantryTile extends StatelessWidget {
           color: AppColors.success.withValues(alpha: 0.85),
           borderRadius: AppRadius.cardRadius,
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(CupertinoIcons.check_mark_circled_solid, color: AppColors.textOnPrimary, size: 24),
-            SizedBox(width: AppSpacing.sm),
+            const Icon(CupertinoIcons.check_mark_circled_solid, color: AppColors.textOnPrimary, size: 24),
+            const SizedBox(width: AppSpacing.sm),
             Text(
-              'Consume',
-              style: TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+              t.consumeAction,
+              style: const TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -141,15 +141,15 @@ class ProbabilisticPantryTile extends StatelessWidget {
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
           borderRadius: AppRadius.cardRadius,
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
-              'Add to Cart',
-              style: TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
+              t.addToCartAction,
+              style: const TextStyle(color: AppColors.textOnPrimary, fontWeight: FontWeight.bold),
             ),
-            SizedBox(width: AppSpacing.sm),
-            Icon(CupertinoIcons.cart_badge_plus, color: AppColors.textOnPrimary, size: 24),
+            const SizedBox(width: AppSpacing.sm),
+            const Icon(CupertinoIcons.cart_badge_plus, color: AppColors.textOnPrimary, size: 24),
           ],
         ),
       ),

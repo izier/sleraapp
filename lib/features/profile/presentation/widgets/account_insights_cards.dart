@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
@@ -10,6 +11,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_snapshot_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../providers/reward_summary_provider.dart';
 
@@ -186,8 +188,11 @@ class _AiCreditMeter extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(t.billingProviderNotConfigured)),
+              SleraToast.info(
+                context,
+                t.billingProviderNotConfigured,
+                actionLabel: t.tapToView,
+                openRoute: RouteNames.billingPlansSettings,
               );
             },
             icon: const Icon(CupertinoIcons.creditcard),

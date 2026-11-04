@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/call_overlay_provider.dart';
 import '../providers/chat_provider.dart';
@@ -36,12 +37,7 @@ class CallBubble extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final overlayState = ref.read(callOverlayProvider);
     if (overlayState.hasActiveCall) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.callAlreadyActive),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      SleraToast.warning(context, t.callAlreadyActive);
       return;
     }
 
@@ -105,12 +101,7 @@ class CallBubble extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.failedToStartCall(e.toString())),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        SleraToast.error(context, t.failedToStartCall(e.toString()));
       }
     }
   }

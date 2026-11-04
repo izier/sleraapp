@@ -10,6 +10,10 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/navigation/slera_back_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -62,6 +66,20 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final feedStatus = ref.watch(
+      featureAccessStatusProvider(AppFeature.bitesVideoFeed),
+    );
+    if (feedStatus.isGloballyDisabled) {
+      return Scaffold(
+        backgroundColor: AppColors.bgDark,
+        appBar: AppBar(
+          backgroundColor: AppColors.bgDark,
+          leading: const SleraBackButton(color: AppColors.textOnDark),
+        ),
+        body: const FeatureDisabledView(feature: AppFeature.bitesVideoFeed),
+      );
+    }
+
     final reelsAsync = ref.watch(filteredVideoPostsProvider);
     final currentFilter = ref.watch(videoFeedFilterProvider);
 
@@ -121,13 +139,16 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
                   },
                 ),
               ),
-              IconButton(
-                icon: const Icon(
-                  CupertinoIcons.plus_circle,
-                  color: AppColors.textOnDark,
-                  size: 28,
+              FeatureGate(
+                feature: AppFeature.bitesUpload,
+                child: IconButton(
+                  icon: const Icon(
+                    CupertinoIcons.plus_circle,
+                    color: AppColors.textOnDark,
+                    size: 28,
+                  ),
+                  onPressed: () => _showUploadSheet(context),
                 ),
-                onPressed: () => _showUploadSheet(context),
               ),
             ],
           ),
@@ -245,7 +266,7 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
         ),
         error: (err, _) => Center(
           child: Text(
-            'Failed to load video feed',
+            t.failedToLoadVideoFeed,
             style: AppTypography.caption1.copyWith(color: AppColors.error),
           ),
         ),
@@ -255,6 +276,9 @@ class _VideoFeedPageState extends ConsumerState<VideoFeedPage> {
   }
 
   Future<void> _showUploadSheet(BuildContext context) async {
+    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.bitesUpload)) {
+      return;
+    }
     context.push(RouteNames.bitesUpload);
   }
 }
@@ -304,12 +328,7 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
           _isLiked = currentlyLiked;
           _likesCount += currentlyLiked ? 1 : -1;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.likeBiteFailed),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, AppLocalizations.of(context)!.likeBiteFailed);
       }
     }
   }
@@ -332,12 +351,7 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
         setState(() {
           _isSaved = currentlySaved;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.saveBiteFailed),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, AppLocalizations.of(context)!.saveBiteFailed);
       }
     }
   }
@@ -531,15 +545,16 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                               originalAuthorName: widget.post.creatorName,
                             );
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                added
-                                    ? t.repostBiteSuccess
-                                    : t.repostRemoved,
-                              ),
-                            ),
-                          );
+                          if (added) {
+                            SleraToast.success(
+                              context,
+                              t.repostBiteSuccess,
+                              actionLabel: t.tapToView,
+                              openRoute: RouteNames.profile,
+                            );
+                          } else {
+                            SleraToast.info(context, t.repostRemoved);
+                          }
                         }
                       },
                       child: Column(
@@ -568,9 +583,7 @@ class _VideoReelItemState extends ConsumerState<_VideoReelItem> {
                         widget.post.recipeId!.isNotEmpty) {
                       context.push('/recipe/${widget.post.recipeId}');
                     } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(t.biteCommentsAttachedRecipe)),
-                      );
+                      SleraToast.info(context, t.biteCommentsAttachedRecipe);
                     }
                   },
                   child: Column(
@@ -816,6 +829,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
       pantry,
     );
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -866,8 +880,13 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   missingCount == 0
-                      ? '100% Cookable Now'
-                      : '${const RecipePantryMatcher().calculateMatchPercentage(recipe, pantry).round()}% Match • Needs $missingCount items',
+                      ? t.cookableNow100
+                      : t.pantryMatchNeedsItems(
+                          const RecipePantryMatcher()
+                              .calculateMatchPercentage(recipe, pantry)
+                              .round(),
+                          missingCount,
+                        ),
                   style: AppTypography.caption1.copyWith(
                     color: missingCount == 0
                         ? AppColors.success
@@ -890,7 +909,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                     context.push(RouteNames.recipeDetailPath(recipe.id));
                   },
                   child: Text(
-                    '+ Shopping',
+                    t.addShoppingAction,
                     style: AppTypography.caption2Emphasized.copyWith(
                       color: theme.colorScheme.onSecondaryContainer,
                     ),
@@ -905,7 +924,7 @@ class _AttachedRecipeOverlayCard extends ConsumerWidget {
                   context.push(RouteNames.recipeDetailPath(recipe.id));
                 },
                 child: Text(
-                  'Cook',
+                  t.cookAction,
                   style: AppTypography.caption1Emphasized.copyWith(
                     color: theme.colorScheme.onPrimary,
                   ),
@@ -1000,9 +1019,7 @@ class _BitesVideoUploadSheetState extends ConsumerState<_BitesVideoUploadSheet> 
       );
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.biteSubmittedForReview)),
-        );
+        SleraToast.success(context, t.biteSubmittedForReview);
       }
     } catch (e) {
       if (mounted) {

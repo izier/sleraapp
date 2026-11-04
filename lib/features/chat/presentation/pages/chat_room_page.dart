@@ -20,8 +20,11 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../services/firebase/storage_service.dart';
 import '../../../../services/media/voice_recording_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -103,8 +106,12 @@ Widget _buildMediaError({
   double? width,
   double? height,
   required ThemeData theme,
+  BuildContext? context,
 }) {
   final isDark = theme.brightness == Brightness.dark;
+  final label = context != null
+      ? AppLocalizations.of(context)?.photoUnavailable
+      : lookupAppLocalizations(PlatformDispatcher.instance.locale).photoUnavailable;
   return Container(
     width: width ?? 240,
     height: height ?? 160,
@@ -131,7 +138,7 @@ Widget _buildMediaError({
           ),
           const SizedBox(height: 6),
           Text(
-            'Photo unavailable',
+            label ?? 'Photo unavailable',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
@@ -338,13 +345,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           }
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.imageAttachedFromClipboard,
-              ),
-              duration: const Duration(seconds: 1),
-            ),
+          SleraToast.info(
+            context,
+            AppLocalizations.of(context)!.imageAttachedFromClipboard,
           );
         }
         return;
@@ -427,6 +430,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _startCall({required bool isVideo}) async {
     if (widget.otherParticipantId == null) return;
 
+    final requiredFeature = isVideo
+        ? AppFeature.liveVideoCalling
+        : AppFeature.liveAudioCalling;
+    if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
+      return;
+    }
+
     final overlayState = ref.read(callOverlayProvider);
     if (overlayState.hasActiveCall) {
       if (overlayState.roomId == widget.roomId) {
@@ -434,12 +444,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         return;
       }
       final t = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.callAlreadyActive),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      SleraToast.warning(context, t.callAlreadyActive);
       return;
     }
 
@@ -485,18 +490,22 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.failedToStartCall(e.toString()),
-            ),
-          ),
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.failedToStartCall(e.toString()),
         );
       }
     }
   }
 
   void _startGroupCall({required bool isVideo}) async {
+    final requiredFeature = isVideo
+        ? AppFeature.liveVideoCalling
+        : AppFeature.liveAudioCalling;
+    if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
+      return;
+    }
+
     final overlayState = ref.read(callOverlayProvider);
     if (overlayState.hasActiveCall) {
       if (overlayState.roomId == widget.roomId) {
@@ -504,12 +513,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         return;
       }
       final t = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.callAlreadyActive),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      SleraToast.warning(context, t.callAlreadyActive);
       return;
     }
 
@@ -561,14 +565,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(
-                context,
-              )!.failedToStartGroupCall(e.toString()),
-            ),
-          ),
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.failedToStartGroupCall(e.toString()),
         );
       }
     }
@@ -664,7 +663,6 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
   Future<void> _confirmClearHistory(BuildContext context) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
       title: t.chatClearHistory,
@@ -677,15 +675,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       await ref
           .read(chatControllerProvider)
           .clearChatHistory(roomId: widget.roomId);
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
+      if (context.mounted) {
+        SleraToast.info(context, t.chatClearHistory);
       }
     }
   }
 
   void _confirmDeleteChat(BuildContext context) {
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
 
     ChatDeleteModal.show(
@@ -699,10 +696,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             nav.pop();
           }
         } catch (e) {
-          if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+          if (context.mounted) {
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -715,10 +710,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             nav.pop();
           }
         } catch (e) {
-          if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+          if (context.mounted) {
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -873,12 +866,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             );
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.failedToEditMessage(e.toString()),
-              ),
-            ),
+          SleraToast.error(
+            context,
+            AppLocalizations.of(context)!.failedToEditMessage(e.toString()),
           );
         }
       }
@@ -999,12 +989,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             );
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.failedToUploadMedia(e.toString()),
-              ),
-            ),
+          SleraToast.error(
+            context,
+            AppLocalizations.of(context)!.failedToUploadMedia(e.toString()),
           );
         }
       } finally {
@@ -1033,14 +1020,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             );
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(
-                  context,
-                )!.failedToForwardMessage(e.toString()),
-              ),
-            ),
+          SleraToast.error(
+            context,
+            AppLocalizations.of(context)!.failedToForwardMessage(e.toString()),
           );
         }
       }
@@ -1063,9 +1045,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+        SleraToast.error(context, e.toString());
       }
     }
   }
@@ -1425,11 +1405,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                   isMuted: false,
                                 );
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(t.chatUnmuteNotifications),
-                                  duration: const Duration(seconds: 2),
-                                ),
+                              SleraToast.info(
+                                context,
+                                t.chatUnmuteNotifications,
                               );
                             }
                           } else {
@@ -1444,19 +1422,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                       duration: duration,
                                     );
                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(t.chatMuted),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
+                                  SleraToast.info(context, t.chatMuted);
                                 }
                               },
                             );
                           }
                           break;
                         case 'sharing':
-                          final messenger = ScaffoldMessenger.of(context);
                           final newRestricted =
                               !currentRoom.isSharingRestricted;
                           await ref
@@ -1465,15 +1437,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                 roomId: widget.roomId,
                                 isSharingRestricted: newRestricted,
                               );
-                          if (mounted) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  newRestricted
-                                      ? t.sharingRestrictedToast
-                                      : t.sharingEnabledToast,
-                                ),
-                              ),
+                          if (context.mounted) {
+                            SleraToast.info(
+                              context,
+                              newRestricted
+                                  ? t.sharingRestrictedToast
+                                  : t.sharingEnabledToast,
                             );
                           }
                           break;
@@ -1514,27 +1483,25 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           break;
                         case 'block':
                           if (widget.otherParticipantId != null) {
-                            final messenger = ScaffoldMessenger.of(context);
                             await ref
                                 .read(socialActionsProvider.notifier)
                                 .blockUser(widget.otherParticipantId!);
-                            if (mounted) {
-                              messenger.showSnackBar(
-                                SnackBar(content: Text(t.userBlocked)),
+                            if (context.mounted) {
+                              SleraToast.info(
+                                context,
+                                t.userBlocked,
+                                openRoute: RouteNames.blockedUsers,
                               );
                             }
                           }
                           break;
                         case 'unblock':
                           if (widget.otherParticipantId != null) {
-                            final messenger = ScaffoldMessenger.of(context);
                             await ref
                                 .read(socialActionsProvider.notifier)
                                 .unblockUser(widget.otherParticipantId!);
-                            if (mounted) {
-                              messenger.showSnackBar(
-                                SnackBar(content: Text(t.userUnblocked)),
-                              );
+                            if (context.mounted) {
+                              SleraToast.success(context, t.userUnblocked);
                             }
                           }
                           break;
@@ -1632,7 +1599,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
-                                    'Muted',
+                                    t.chatMuted,
                                     style: TextStyle(
                                       color:
                                           theme.colorScheme.onPrimaryContainer,
@@ -1659,8 +1626,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                               const SizedBox(width: 12),
                               Text(
                                 isSharingRestricted
-                                    ? 'Enable sharing'
-                                    : 'Disable sharing',
+                                    ? t.enableSharing
+                                    : t.disableSharing,
                                 style: TextStyle(
                                   color: theme.colorScheme.onSurface,
                                   fontSize: 14,
@@ -1691,19 +1658,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           ),
                         ),
                         if (currentRoom.isGroup) ...[
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'leave_group',
                             child: Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   CupertinoIcons.square_arrow_right,
                                   size: 18,
                                   color: AppColors.error,
                                 ),
-                                SizedBox(width: 12),
+                                const SizedBox(width: 12),
                                 Text(
-                                  'Leave group',
-                                  style: TextStyle(
+                                  t.leaveGroupAction,
+                                  style: const TextStyle(
                                     color: AppColors.error,
                                     fontSize: 14,
                                   ),
@@ -1712,19 +1679,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             ),
                           ),
                           if (isAdminOrOwner)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete_group',
                               child: Row(
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     CupertinoIcons.trash,
                                     size: 18,
                                     color: AppColors.error,
                                   ),
-                                  SizedBox(width: 12),
+                                  const SizedBox(width: 12),
                                   Text(
-                                    'Delete group',
-                                    style: TextStyle(
+                                    t.deleteGroupAction,
+                                    style: const TextStyle(
                                       color: AppColors.error,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -1889,12 +1856,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         onPressed: () async {
                           final t = AppLocalizations.of(context)!;
                           if (ref.read(callOverlayProvider).hasActiveCall) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(t.callAlreadyActive),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
+                            SleraToast.warning(context, t.callAlreadyActive);
                             return;
                           }
 
@@ -2315,7 +2277,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
-                                          'You have blocked this user.',
+                                          t.youHaveBlockedUser,
                                           style: AppTypography.subheadline
                                               .copyWith(
                                                 color: theme
@@ -2392,8 +2354,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                                   onEditMedia: _editPendingAttachment,
                                   onRemoveMedia: _removePendingAttachment,
                                   isRecordingVoice: _isRecordingVoice,
-                                  onStartVoiceNote: () =>
-                                      setState(() => _isRecordingVoice = true),
+                                  onStartVoiceNote: () {
+                                    if (!FeatureGate.checkOrPrompt(
+                                      context,
+                                      ref,
+                                      AppFeature.voiceNotes,
+                                    )) {
+                                      return;
+                                    }
+                                    setState(() => _isRecordingVoice = true);
+                                  },
                                   onRecordingComplete: (result) =>
                                       _sendVoiceNote(result),
                                   onCancelVoiceNote: () =>
@@ -2587,12 +2557,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             });
       } else {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.chatMessageNotFound),
-            duration: const Duration(seconds: 1),
-          ),
-        );
+        SleraToast.info(context, t.chatMessageNotFound);
       }
     }
   }
@@ -2898,10 +2863,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.failedToSendVoiceNote),
-        ),
+      SleraToast.error(
+        context,
+        AppLocalizations.of(context)!.failedToSendVoiceNote,
       );
     } finally {
       ref
@@ -2965,14 +2929,11 @@ Future<void> _openImageEditorForMessage(
     }
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(
-              context,
-            )!.failedToLoadImageForEditing(e.toString()),
-          ),
-        ),
+      SleraToast.error(
+        context,
+        AppLocalizations.of(
+          context,
+        )!.failedToLoadImageForEditing(e.toString()),
       );
     }
   }
@@ -3085,6 +3046,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     if (widget.message.isSystemMessage || widget.message.type == 'system') {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -3356,7 +3318,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          'Pinned',
+                                          t.pinnedLabel,
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -3633,26 +3595,10 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
   }
 
   Future<void> _saveMessageMedia() async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: AppleLoadingIndicator(
-                  size: 16,
-                  color: AppColors.textOnDark,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(AppLocalizations.of(context)!.savingToGalleryWait),
-            ],
-          ),
-          duration: const Duration(seconds: 1),
-        ),
+      SleraToast.loading(
+        context,
+        AppLocalizations.of(context)!.savingToGalleryWait,
       );
 
       final urls = <String>[];
@@ -3671,12 +3617,9 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       final perm = await PhotoManager.requestPermissionExtend();
       if (!perm.isAuth && !perm.hasAccess) {
         if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.storagePermissionDenied,
-              ),
-            ),
+          SleraToast.warning(
+            context,
+            AppLocalizations.of(context)!.storagePermissionDenied,
           );
         }
         return;
@@ -3714,38 +3657,19 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       }
 
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  CupertinoIcons.checkmark_alt,
-                  color: AppColors.textOnDark,
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Text(AppLocalizations.of(context)!.savedToPhotos),
-              ],
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        SleraToast.success(context, AppLocalizations.of(context)!.savedToPhotos);
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.failedToSaveMedia(e.toString()),
-            ),
-          ),
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.failedToSaveMedia(e.toString()),
         );
       }
     }
   }
 
   Future<void> _copyMessageImage() async {
-    final messenger = ScaffoldMessenger.of(context);
     final url =
         widget.message.imageUrl ??
         (widget.message.mediaUrls.isNotEmpty
@@ -3767,18 +3691,15 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
         await Clipboard.setData(ClipboardData(text: url));
       }
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.imageCopied)),
-        );
+        SleraToast.success(context, AppLocalizations.of(context)!.imageCopied);
       }
     } catch (_) {
       ref.read(copiedChatImageProvider.notifier).state = url;
       await Clipboard.setData(ClipboardData(text: url));
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.imageLinkCopied),
-          ),
+        SleraToast.success(
+          context,
+          AppLocalizations.of(context)!.imageLinkCopied,
         );
       }
     }
@@ -3870,7 +3791,6 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
 
   void _showMessageActions(BuildContext context, WidgetRef ref) {
     HapticFeedback.mediumImpact();
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     final isPinned = widget.message.isPinned;
     final isMedia =
@@ -3937,8 +3857,8 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             ? widget.message.text
             : widget.message.previewSnippet;
         await Clipboard.setData(ClipboardData(text: textToCopy));
-        if (mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(t.messageCopied)));
+        if (context.mounted) {
+          SleraToast.success(context, t.messageCopied);
         }
       },
       onCopyImage: (isMedia && !isVideo) ? _copyMessageImage : null,
@@ -4023,6 +3943,7 @@ class _MessageMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final muted = forceWhiteText
         ? AppColors.textOnDark.withValues(alpha: 0.85)
         : (isMe
@@ -4042,7 +3963,7 @@ class _MessageMeta extends StatelessWidget {
       children: [
         if (isEdited) ...[
           Text(
-            'edited ',
+            '${t.messageEdited} ',
             style: theme.textTheme.labelSmall?.copyWith(
               fontSize: 10,
               fontStyle: FontStyle.italic,
@@ -6250,7 +6171,7 @@ class _ElevatedMessageActionModal extends StatelessWidget {
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
-                                                'Pinned',
+                                                t.pinnedLabel,
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w600,

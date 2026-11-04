@@ -417,7 +417,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                                       vertical: 8,
                                     ),
                                     child: Text(
-                                      '🔔 ALARM FINISHED!',
+                                      t.alarmFinishedBanner,
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -475,6 +475,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
     required Color primaryTextColor,
     required Color secondaryTextColor,
   }) {
+    final t = AppLocalizations.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -508,7 +509,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
           )
         else
           Text(
-            'Step ${stepIndex + 1}/$totalSteps',
+            t.stepCurrentOfTotal(stepIndex + 1, totalSteps),
             style: theme.textTheme.labelSmall?.copyWith(
               color: secondaryTextColor,
             ),
@@ -542,7 +543,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Text(
-            'Step ${stepIndex + 1} of $totalSteps',
+            t.stepCurrentOfTotal(stepIndex + 1, totalSteps),
             style: theme.textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onPrimaryContainer,
@@ -637,7 +638,7 @@ class _CookingPipOverlayState extends ConsumerState<CookingPipOverlay>
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '+1m',
+                      t.addOneMinuteAction,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.primary,

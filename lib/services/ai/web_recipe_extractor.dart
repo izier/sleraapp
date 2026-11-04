@@ -1123,6 +1123,7 @@ class WebRecipeExtractor {
         lower.contains('tiktok.com') ||
         lower.contains('instagram.com') ||
         lower.contains('facebook.com') ||
+        lower.contains('fb.watch') ||
         lower.contains('x.com') ||
         lower.contains('twitter.com');
   }
@@ -1134,7 +1135,9 @@ class WebRecipeExtractor {
     }
     if (lower.contains('tiktok')) return 'tiktok';
     if (lower.contains('instagram')) return 'instagram';
-    if (lower.contains('facebook')) return 'facebook';
+    if (lower.contains('facebook') || lower.contains('fb.watch')) {
+      return 'facebook';
+    }
     if (lower.contains('x.com') || lower.contains('twitter')) return 'x';
     return null;
   }
@@ -1189,26 +1192,32 @@ class WebRecipeExtractor {
       final html = response.data;
       if (html == null || html.isEmpty) return null;
 
-      final title = _firstNonEmpty([
+      final metaTitle = _firstNonEmpty([
         _metaContent(html, 'og:title'),
         _metaNameContent(html, 'twitter:title'),
         _tagText(html, 'title'),
       ]);
 
-      final description = _firstNonEmpty([
+      final metaDescription = _firstNonEmpty([
         _metaNameContent(html, 'description'),
         _metaContent(html, 'og:description'),
       ]);
 
-      const marker = 'ytInitialPlayerResponse =';
+      final defaultImages = <String>[
+        'https://i.ytimg.com/vi/$videoId/maxresdefault.jpg',
+        'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
+      ];
+
+      const marker = 'ytInitialPlayerResponse';
       final markerIndex = html.indexOf(marker);
       if (markerIndex == -1) {
         return WebRecipeExtraction(
           sourceUrl: url,
-          title: title,
-          pageText: description,
+          title: metaTitle,
+          pageText: metaDescription,
           videoPlatform: 'youtube',
           videoId: videoId,
+          metaImages: defaultImages,
         );
       }
 
@@ -1216,10 +1225,11 @@ class WebRecipeExtractor {
       if (start == -1) {
         return WebRecipeExtraction(
           sourceUrl: url,
-          title: title,
-          pageText: description,
+          title: metaTitle,
+          pageText: metaDescription,
           videoPlatform: 'youtube',
           videoId: videoId,
+          metaImages: defaultImages,
         );
       }
 
@@ -1260,14 +1270,27 @@ class WebRecipeExtractor {
       if (jsonStr == null) {
         return WebRecipeExtraction(
           sourceUrl: url,
-          title: title,
-          pageText: description,
+          title: metaTitle,
+          pageText: metaDescription,
           videoPlatform: 'youtube',
           videoId: videoId,
+          metaImages: defaultImages,
         );
       }
 
       final playerResponse = json.decode(jsonStr) as Map<String, dynamic>;
+      final details = playerResponse['videoDetails'] as Map<String, dynamic>?;
+      final title = _firstNonEmpty([
+        details?['title']?.toString(),
+        metaTitle,
+      ]);
+      final author = _firstNonEmpty([
+        details?['author']?.toString(),
+      ]);
+      final description = _firstNonEmpty([
+        details?['shortDescription']?.toString(),
+        metaDescription,
+      ]);
       final captions = playerResponse['captions'];
       final renderer = captions?['playerCaptionsTracklistRenderer'];
       final tracks = renderer?['captionTracks'];
@@ -1285,40 +1308,46 @@ class WebRecipeExtractor {
 
         final baseUrl = chosenTrack?['baseUrl']?.toString();
         if (baseUrl != null) {
-          final captionUrl = Uri.parse(baseUrl)
-              .replace(
-                queryParameters: {
-                  ...Uri.parse(baseUrl).queryParameters,
-                  'fmt': 'json3',
-                },
-              )
-              .toString();
+          try {
+            final captionUrl = Uri.parse(baseUrl)
+                .replace(
+                  queryParameters: {
+                    ...Uri.parse(baseUrl).queryParameters,
+                    'fmt': 'json3',
+                  },
+                )
+                .toString();
 
-          final captionRequestUrl = kIsWeb
-              ? 'https://api.allorigins.win/raw?url=${Uri.encodeComponent(captionUrl)}'
-              : captionUrl;
+            final captionRequestUrl = kIsWeb
+                ? 'https://api.allorigins.win/raw?url=${Uri.encodeComponent(captionUrl)}'
+                : captionUrl;
 
-          final captionResponse = await _dio.get<Map<String, dynamic>>(
-            captionRequestUrl,
-            options: Options(responseType: ResponseType.json),
-          );
+            final captionResponse = await _dio.get<Map<String, dynamic>>(
+              captionRequestUrl,
+              options: Options(responseType: ResponseType.json),
+            );
 
-          final events = captionResponse.data?['events'];
-          if (events is List) {
-            final parts = <String>[];
-            for (final event in events) {
-              if (event is! Map) continue;
-              final segs = event['segs'];
-              if (segs is List) {
-                final startMs = event['tStartMs'] ?? 0;
-                final timestampLabel = '[${(startMs ~/ 1000)}s]';
-                final segText = segs.map((s) => s['utf8'] ?? '').join('');
-                if (segText.trim().isNotEmpty) {
-                  parts.add('$timestampLabel $segText');
+            final events = captionResponse.data?['events'];
+            if (events is List) {
+              final parts = <String>[];
+              for (final event in events) {
+                if (event is! Map) continue;
+                final segs = event['segs'];
+                if (segs is List) {
+                  final startMs = event['tStartMs'] ?? 0;
+                  final timestampLabel = '[${(startMs ~/ 1000)}s]';
+                  final segText = segs.map((s) => s['utf8'] ?? '').join('');
+                  if (segText.trim().isNotEmpty) {
+                    parts.add('$timestampLabel $segText');
+                  }
                 }
               }
+              transcript = parts.join('\n');
             }
-            transcript = parts.join('\n');
+          } catch (captionError) {
+            Logger.warn(
+              'WebRecipeExtractor: YouTube caption track fetch failed: $captionError',
+            );
           }
         }
       }
@@ -1326,10 +1355,12 @@ class WebRecipeExtractor {
       return WebRecipeExtraction(
         sourceUrl: url,
         title: title,
+        author: author,
         pageText: description,
         videoPlatform: 'youtube',
         videoId: videoId,
         transcript: transcript,
+        metaImages: defaultImages,
       );
     } catch (e) {
       Logger.error('WebRecipeExtractor: _extractYouTubeData failed', e);

@@ -23,7 +23,7 @@ class PrivacyPolicyPage extends StatelessWidget {
               Text(t.privacyPolicyTitle, style: AppTypography.headline),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Effective Date: May 19, 2026',
+                t.effectiveDatePrefix('May 19, 2026'),
                 style: AppTypography.caption1.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -69,7 +69,7 @@ class PrivacyPolicyPage extends StatelessWidget {
               const SizedBox(height: AppSpacing.xl),
               Center(
                 child: Text(
-                  'For questions, contact: support@slera.app',
+                  t.privacyPolicyContact('support@slera.app'),
                   style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

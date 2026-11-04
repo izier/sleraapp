@@ -142,7 +142,7 @@ class ReportsPage extends ConsumerWidget {
                       children: [
                         const SizedBox(height: 4),
                         Text(
-                          'Type: ${report.contentType} • $formattedDate',
+                          '${t.typeLabel(report.contentType)} • $formattedDate',
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

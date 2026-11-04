@@ -10,9 +10,12 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme_extension.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/smart_parser_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
@@ -72,11 +75,22 @@ class _RecipeImportSheetState extends ConsumerState<RecipeImportSheet> {
     final t = AppLocalizations.of(context)!;
     final sourceUrl = recipeImportUrlFromInput(input.trim());
     if (sourceUrl != null) {
+      final isVideoUrl = isVideoRecipeSourceUrl(sourceUrl);
+      final requiredFeature = isVideoUrl
+          ? AppFeature.aiRecipeParserVideo
+          : AppFeature.aiRecipeParserWeb;
+      if (!FeatureGate.checkOrPrompt(context, ref, requiredFeature)) {
+        return;
+      }
+
+      final creditAction = isVideoUrl
+          ? AiCreditAction.recipeVideoImport
+          : AiCreditAction.recipeWebImport;
       final confirmed = await confirmAiCreditSpend(
         context,
         t: t,
         action: t.recipeParser,
-        cost: AiCreditPolicy.costFor(AiCreditAction.recipeWebImport),
+        cost: AiCreditPolicy.costFor(creditAction),
         detail: t.recipeCostGenerateCreditHint(
           AiCreditPolicy.costFor(AiCreditAction.recipePriceEstimate),
         ),
@@ -498,9 +512,7 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       } catch (e, st) {
                         Logger.error('Manual recipe import failed', e, st);
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.errorSomethingWentWrong)),
-                        );
+                        SleraToast.error(context, t.errorSomethingWentWrong);
                         setState(() => _isImporting = false);
                         return;
                       }
@@ -510,11 +522,13 @@ class _ParsedRecipePreviewState extends ConsumerState<_ParsedRecipePreview> {
                       if (!context.mounted) return;
 
                       final router = GoRouter.of(context);
-                      final messenger = ScaffoldMessenger.of(context);
-                      Navigator.of(context).pop();
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(t.recipeImported)),
+                      SleraToast.success(
+                        context,
+                        t.recipeImported,
+                        actionLabel: t.openRecipe,
+                        openRoute: RouteNames.recipeDetailPath(id),
                       );
+                      Navigator.of(context).pop();
                       router.push(RouteNames.recipeDetailPath(id));
                     },
               icon: isSaving

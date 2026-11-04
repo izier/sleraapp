@@ -7,6 +7,8 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
+import '../../../../app/router/route_names.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -764,9 +766,16 @@ class _StandardRecipeMenu extends ConsumerWidget {
                       .read(chatControllerProvider)
                       .sendRecipe(roomId: room.id, recipe: recipe);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(
+                    SleraToast.success(
                       context,
-                    ).showSnackBar(SnackBar(content: Text(t.chatSharedToChat)));
+                      t.chatSharedToChat,
+                      actionLabel: t.openChat,
+                      openRoute: RouteNames.chatRoom,
+                      openExtra: {
+                        'roomId': room.id,
+                        'otherParticipantName': otherParticipantName,
+                      },
+                    );
                   }
                 },
               );

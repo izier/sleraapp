@@ -7,6 +7,7 @@ import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/media/recipe_image.dart';
 
 class StepVideoSync extends StatefulWidget {
@@ -309,6 +310,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final controller = _controller;
 
     if (_hasError) {
@@ -329,7 +331,7 @@ class _StepVideoPlayerState extends State<_StepVideoPlayer> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Error playing video',
+              t.errorPlayingVideo,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),

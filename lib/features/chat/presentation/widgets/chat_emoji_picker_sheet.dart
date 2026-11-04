@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 
 class ChatEmojiPickerSheet extends StatefulWidget {
@@ -121,6 +122,7 @@ class _ChatEmojiPickerSheetState extends State<ChatEmojiPickerSheet>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.55,
@@ -132,7 +134,7 @@ class _ChatEmojiPickerSheetState extends State<ChatEmojiPickerSheet>
             child: Row(
               children: [
                 Text(
-                  'Reactions',
+                  t.reactions,
                   style: AppTypography.headline.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

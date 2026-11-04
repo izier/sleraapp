@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../app/router/route_names.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../shared/widgets/buttons/slera_button.dart';
@@ -163,7 +164,9 @@ class _ReceiptInboxBatchCard extends ConsumerWidget {
               if (context.mounted) {
                 SleraToast.success(
                   context,
-                  '${batch.itemCount} bahan dari ${batch.storeName} berhasil ditambahkan!',
+                  t.receiptInboxAppliedToast(batch.itemCount, batch.storeName),
+                  actionLabel: t.tapToView,
+                  openRoute: '${RouteNames.kitchen}?tab=shopping',
                 );
               }
             },

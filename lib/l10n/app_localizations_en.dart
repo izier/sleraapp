@@ -1899,8 +1899,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get translatingRecipe => 'Translating recipe...';
 
   @override
-  String byAuthor(Object author) {
-    return 'by $author';
+  String byAuthor(String authorName) {
+    return 'by $authorName';
   }
 
   @override
@@ -6571,5 +6571,349 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 ingredient',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String noSearchResultsForQuery(String query) {
+    return 'No results found for \"$query\"';
+  }
+
+  @override
+  String get noSearchResultsHint => 'Check spelling or try searching with simpler keywords.';
+
+  @override
+  String get searchBitesInitialTitle => 'Explore Cooking Bites';
+
+  @override
+  String get searchBitesInitialMessage => 'Watch short cooking videos and kitchen tips from the community.';
+
+  @override
+  String get searchCollectionsInitialTitle => 'Explore Recipe Collections';
+
+  @override
+  String get searchCollectionsInitialMessage => 'Browse curated meal plans, party menus, and themed cookbooks.';
+
+  @override
+  String get searchCreatorsInitialTitle => 'Discover Creators & Foodies';
+
+  @override
+  String get searchCreatorsInitialMessage => 'Find home cooks, food bloggers, and chefs to follow.';
+
+  @override
+  String pantrySearchEmpty(String query) {
+    return 'No pantry ingredients match \"$query\"';
+  }
+
+  @override
+  String shoppingSearchEmpty(String query) {
+    return 'No shopping items match \"$query\"';
+  }
+
+  @override
+  String featureTemporarilyUnavailable(String feature) {
+    return '$feature is temporarily unavailable.';
+  }
+
+  @override
+  String subscriptionUpgradeSuccess(String tier) {
+    return 'Successfully upgraded to $tier!';
+  }
+
+  @override
+  String get errorMustAgreeTerms => 'You must agree to the Terms of Service and Privacy Policy.';
+
+  @override
+  String savedToCollectionNamed(String name) {
+    return 'Saved to \"$name\"';
+  }
+
+  @override
+  String receiptInboxAppliedToast(int count, String storeName) {
+    return '$count items from $storeName added!';
+  }
+
+  @override
+  String get openChat => 'Open chat';
+
+  @override
+  String get highQualitySendingEnabled => 'High quality sending enabled';
+
+  @override
+  String get standardCompressionEnabled => 'Standard compression enabled';
+
+  @override
+  String get photoUnavailable => 'Photo unavailable';
+
+  @override
+  String get messageEdited => 'edited';
+
+  @override
+  String get noVoiceNotes => 'No voice notes';
+
+  @override
+  String get adminRole => 'Admin';
+
+  @override
+  String selectedCount(int count) {
+    return 'Selected ($count)';
+  }
+
+  @override
+  String get reactions => 'Reactions';
+
+  @override
+  String get locating => 'Locating...';
+
+  @override
+  String get noItemsYet => 'No items yet';
+
+  @override
+  String completedByName(String name) {
+    return 'Completed by $name';
+  }
+
+  @override
+  String get tasksAndItems => 'Tasks & Items';
+
+  @override
+  String get setGroupIcon => 'Set Group Icon';
+
+  @override
+  String get recentChats => 'Recent Chats';
+
+  @override
+  String get contactsAndFollowing => 'Contacts & Following';
+
+  @override
+  String get pollAnonymous => 'Anonymous';
+
+  @override
+  String get pollClosed => 'Closed';
+
+  @override
+  String stepCurrentOfTotal(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get errorPlayingVideo => 'Error playing video';
+
+  @override
+  String get listCollaboratorsDescription => 'People who can add and remove recipes & bites in this list.';
+
+  @override
+  String get privateList => 'Private List';
+
+  @override
+  String get sharedLabel => 'Shared';
+
+  @override
+  String get flexibleAnytime => 'Flexible (Anytime)';
+
+  @override
+  String get flexiblePlansCookAnytime => 'Flexible Plans (Cook Anytime)';
+
+  @override
+  String matchesYourRestrictions(String violations) {
+    return 'Matches your restrictions: $violations';
+  }
+
+  @override
+  String get commonAlternatives => 'Common alternatives:';
+
+  @override
+  String get presetBatchScale => 'Batch Scale Presets:';
+
+  @override
+  String priceChangePercent(String percent) {
+    return 'Change: $percent%';
+  }
+
+  @override
+  String priceComparisonLabel(String baseline, String entered, String unit) {
+    return 'Avg: $baseline ➔ New: $entered / $unit';
+  }
+
+  @override
+  String get unableToLoadReviews => 'Unable to load reviews. Check console for index requirement.';
+
+  @override
+  String cookedCountTimes(int count) {
+    return 'Cooked this $count times';
+  }
+
+  @override
+  String get failedToLoadVideoFeed => 'Failed to load video feed';
+
+  @override
+  String get createRecipeOrSearchToLink => 'Create a recipe first or search existing ones to link to your Bite.';
+
+  @override
+  String get consumeAction => 'Consume';
+
+  @override
+  String get addToCartAction => 'Add to Cart';
+
+  @override
+  String regionalPriceAdjustment(String regionName, int discount) {
+    return 'Regional Price for $regionName ($discount% Purchasing Power Adjustment)';
+  }
+
+  @override
+  String everythingIncludedInTier(String tier) {
+    return 'Everything included in $tier';
+  }
+
+  @override
+  String get riskFreeCancelAnytime => 'Risk-free. Cancel anytime in App Store or Google Play.';
+
+  @override
+  String addedByAuthor(String authorName) {
+    return 'Added by $authorName';
+  }
+
+  @override
+  String get errorDisplayingSection => 'Something went wrong displaying this section.';
+
+  @override
+  String attachMediaCount(int count, String mediaType) {
+    return 'Attach $count $mediaType';
+  }
+
+  @override
+  String pantryContextCount(int count) {
+    return 'Pantry Context ($count items)';
+  }
+
+  @override
+  String totalAmount(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String startTimeLabel(String time) {
+    return 'Start: $time';
+  }
+
+  @override
+  String endTimeLabel(String time) {
+    return 'End: $time';
+  }
+
+  @override
+  String barcodeLabel(String barcode) {
+    return 'Barcode: $barcode';
+  }
+
+  @override
+  String typeLabel(String type) {
+    return 'Type: $type';
+  }
+
+  @override
+  String errorWithDetails(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String effectiveDatePrefix(String date) {
+    return 'Effective Date: $date';
+  }
+
+  @override
+  String get groupLabel => 'Group';
+
+  @override
+  String participantsCount(int count) {
+    return 'Participants ($count)';
+  }
+
+  @override
+  String get noRecipesAvailable => 'No recipes available';
+
+  @override
+  String get shoppingTripTitle => 'Shopping Trip';
+
+  @override
+  String get sendInHighQuality => 'Send in High Quality';
+
+  @override
+  String get highQualityActive => 'High Quality (Active)';
+
+  @override
+  String get enableSharing => 'Enable sharing';
+
+  @override
+  String get disableSharing => 'Disable sharing';
+
+  @override
+  String get paywallFeatureAiCredits => '⚡ Monthly Generative AI Credits Budget';
+
+  @override
+  String get paywallFeatureAdFree => '🚫 100% Ad-Free Feed & Cooking Guidance';
+
+  @override
+  String get paywallFeatureHousehold => '👨‍👩‍👧 Shared Household Kitchen & Pooled Credits';
+
+  @override
+  String get paywallFeaturePriceRadar => '📊 Real-Time Grocery Basket Price Radar';
+
+  @override
+  String get paywallFeatureVoicePantry => '🎙️ Offline AI Smart Pantry & Voice Assistant';
+
+  @override
+  String attachSelectedItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Attach $count items',
+      one: 'Attach 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String privacyPolicyContact(String email) {
+    return 'For questions, contact: $email';
+  }
+
+  @override
+  String get simulateScan => 'Simulate Scan';
+
+  @override
+  String get scannerActive => 'SCANNER ACTIVE';
+
+  @override
+  String get barcodeScannerSimulationMode => 'Barcode Scanner (Simulation Mode)';
+
+  @override
+  String get simulateScannedProduct => 'Simulate Scanned Product';
+
+  @override
+  String get viewOnceOption => '1x View Once';
+
+  @override
+  String secondsTimerOption(int seconds) {
+    return '$seconds Seconds Timer';
+  }
+
+  @override
+  String get alarmFinishedBanner => '🔔 ALARM FINISHED!';
+
+  @override
+  String get addOneMinuteAction => '+1m';
+
+  @override
+  String get addShoppingAction => '+ Shopping';
+
+  @override
+  String get cookableNow100 => '100% Cookable Now';
+
+  @override
+  String pantryMatchNeedsItems(int pct, int count) {
+    return '$pct% Match • Needs $count items';
   }
 }

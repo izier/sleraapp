@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 
 class ProfilePictureViewerPage extends StatefulWidget {
@@ -59,7 +60,6 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
   Future<void> _saveToPhotos() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
 
     try {
@@ -78,36 +78,17 @@ class _ProfilePictureViewerPageState extends State<ProfilePictureViewerPage> {
             title: 'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
           );
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    const Icon(
-                      CupertinoIcons.checkmark_alt,
-                      color: AppColors.textOnPrimary,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(t.savedToPhotos),
-                  ],
-                ),
-                duration: const Duration(seconds: 2),
-              ),
-            );
+            SleraToast.success(context, t.savedToPhotos);
           }
         } else {
           if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.storagePermissionDenied)),
-            );
+            SleraToast.warning(context, t.storagePermissionDenied);
           }
         }
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.failedToSaveMedia(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToSaveMedia(e.toString()));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

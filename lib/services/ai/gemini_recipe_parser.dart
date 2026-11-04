@@ -16,7 +16,15 @@ class GeminiRecipeParser implements AIService {
   final String _templateId;
   final FirebaseAI _ai;
 
+  static const primaryModelName = 'gemini-3.8-flash';
+  static const _candidateModels = <String>[
+    primaryModelName,
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+  ];
+
   static const modelAttemptTimeout = Duration(seconds: 24);
+  static const videoModelAttemptTimeout = Duration(seconds: 45);
 
   static const _systemPrompt = '''
 You are a recipe parser for the SLERA app. Convert any input into structured JSON.
@@ -55,43 +63,52 @@ JSON SCHEMA (output must match exactly):
 
   @override
   Future<Map<String, dynamic>> process(String input, {String? locale}) async {
-    // 1. Try prompt template first if available
-    try {
-      Logger.log('PARSER: Using recipe template ID: $_templateId');
+    final isBareUrl = _isSingleUrl(input);
+    final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
+    final isYouTubeWithoutTranscript =
+        youtubeWatchUrl != null && !input.contains('VIDEO TRANSCRIPT:');
 
-      final response = await _model
-          .generateContent(
-            _templateId,
-            inputs: {
-              'recipeEvidence': input,
-              'locale':
-                  (locale != null && locale.trim().isNotEmpty) ? locale : 'en',
-            },
-          )
-          .timeout(modelAttemptTimeout);
+    // 1. Try prompt template first when we have text evidence (skip for bare URLs
+    // or YouTube links lacking a transcript so native multimodal video inspection runs).
+    if (!isBareUrl && !isYouTubeWithoutTranscript) {
+      try {
+        Logger.log('PARSER: Using recipe template ID: $_templateId');
 
-      final text = response.text;
-      if (kDebugMode) {
-        print('PARSER: Gemini template raw text: $text');
-      }
-      if (text != null && text.trim().isNotEmpty) {
-        final decoded = _decodeJsonObject(text);
-        if (decoded['needsMoreContent'] != true) {
-          return decoded;
+        final response = await _model
+            .generateContent(
+              _templateId,
+              inputs: {
+                'recipeEvidence': input,
+                'locale': (locale != null && locale.trim().isNotEmpty)
+                    ? locale
+                    : 'en',
+              },
+            )
+            .timeout(modelAttemptTimeout);
+
+        final text = response.text;
+        if (kDebugMode) {
+          print('PARSER: Gemini template raw text: $text');
         }
-        Logger.warn(
-          'PARSER: Template returned needsMoreContent: true (reason: ${decoded['reason']}). Trying direct model fallback...',
+        if (text != null && text.trim().isNotEmpty) {
+          final decoded = _decodeJsonObject(text);
+          if (_hasCompleteRecipePayload(decoded)) {
+            return decoded;
+          }
+          Logger.warn(
+            'PARSER: Template returned incomplete/needsMoreContent (reason: ${decoded['reason']}). Trying direct model fallback...',
+          );
+        }
+      } catch (e, st) {
+        Logger.error(
+          'GeminiRecipeParser template failed; using direct model fallback',
+          e,
+          st,
         );
       }
-    } catch (e, st) {
-      Logger.error(
-        'GeminiRecipeParser template failed; using direct model fallback',
-        e,
-        st,
-      );
     }
 
-    // 2. Direct model fallback
+    // 2. Direct model fallback (supports native YouTube video FileData, Search Grounding, and JSON mode)
     return _processWithDirectModel(input, locale: locale);
   }
 
@@ -100,6 +117,7 @@ JSON SCHEMA (output must match exactly):
     String? locale,
   }) async {
     final isUrl = _isSingleUrl(input);
+    final youtubeWatchUrl = _extractYouTubeWatchUrl(input);
     final targetLocale =
         (locale != null && locale.trim().isNotEmpty) ? locale : 'en';
 
@@ -120,42 +138,116 @@ JSON SCHEMA (output must match exactly):
         ..writeln(input);
     }
 
-    if (isUrl) {
-      try {
-        final searchModel = _ai.generativeModel(
-          model: 'gemini-3.8-flash',
-          tools: [Tool.googleSearch()],
-        );
-        final response = await searchModel
-            .generateContent([Content.text(prompt.toString())])
-            .timeout(modelAttemptTimeout);
-        final text = response.text;
-        if (text != null && text.trim().isNotEmpty) {
-          return _decodeJsonObject(text);
+    // 2a. Native YouTube video understanding via FileDataPart
+    if (youtubeWatchUrl != null) {
+      final videoPrompt =
+          '$prompt\n\nA YouTube video is attached via URI. Inspect the visual frames, on-screen text, and spoken audio in addition to the evidence above to extract all ingredients, quantities, timers, and cooking steps.';
+      for (final modelName in _candidateModels) {
+        try {
+          final videoModel = _ai.generativeModel(
+            model: modelName,
+            generationConfig: GenerationConfig(
+              responseMimeType: 'application/json',
+            ),
+          );
+          final response = await videoModel
+              .generateContent([
+                Content.multi([
+                  FileData('video/mp4', youtubeWatchUrl),
+                  TextPart(videoPrompt),
+                ]),
+              ])
+              .timeout(videoModelAttemptTimeout);
+          final text = response.text;
+          if (text != null && text.trim().isNotEmpty) {
+            final decoded = _decodeJsonObject(text);
+            if (_hasCompleteRecipePayload(decoded)) {
+              return decoded;
+            }
+          }
+        } catch (e) {
+          Logger.warn(
+            'PARSER: Native YouTube video mode ($modelName) failed: $e',
+          );
         }
-      } catch (e, st) {
-        Logger.warn('PARSER: Direct model with search grounding failed: $e\n$st');
       }
     }
 
-    // Direct JSON model (for evidence text or fallback)
-    final fallbackModel = _ai.generativeModel(
-      model: 'gemini-3.8-flash',
-      generationConfig: GenerationConfig(
-        responseMimeType: 'application/json',
-      ),
-    );
-
-    final response = await fallbackModel
-        .generateContent([Content.text(prompt.toString())])
-        .timeout(modelAttemptTimeout);
-
-    final text = response.text;
-    if (text == null || text.trim().isEmpty) {
-      throw const FormatException('Empty response from AI direct fallback');
+    // 2b. Google Search Grounding for bare URLs
+    if (isUrl) {
+      for (final modelName in _candidateModels) {
+        try {
+          final searchModel = _ai.generativeModel(
+            model: modelName,
+            tools: [Tool.googleSearch()],
+          );
+          final response = await searchModel
+              .generateContent([Content.text(prompt.toString())])
+              .timeout(modelAttemptTimeout);
+          final text = response.text;
+          if (text != null && text.trim().isNotEmpty) {
+            final decoded = _decodeJsonObject(text);
+            if (_hasCompleteRecipePayload(decoded)) {
+              return decoded;
+            }
+          }
+        } catch (e) {
+          Logger.warn(
+            'PARSER: Direct model ($modelName) with search grounding failed: $e',
+          );
+        }
+      }
     }
 
-    return _decodeJsonObject(text);
+    // 2c. Direct JSON model (for evidence text or final fallback)
+    Object? lastError;
+    for (final modelName in _candidateModels) {
+      try {
+        final fallbackModel = _ai.generativeModel(
+          model: modelName,
+          generationConfig: GenerationConfig(
+            responseMimeType: 'application/json',
+          ),
+        );
+
+        final response = await fallbackModel
+            .generateContent([Content.text(prompt.toString())])
+            .timeout(modelAttemptTimeout);
+
+        final text = response.text;
+        if (text == null || text.trim().isEmpty) {
+          throw const FormatException('Empty response from AI direct fallback');
+        }
+
+        return _decodeJsonObject(text);
+      } catch (e) {
+        lastError = e;
+        Logger.warn('PARSER: Direct JSON model ($modelName) failed: $e');
+      }
+    }
+
+    if (lastError is Exception) throw lastError;
+    throw const FormatException('All Gemini model candidates failed');
+  }
+
+  static bool _hasCompleteRecipePayload(Map<String, dynamic> decoded) {
+    if (decoded['needsMoreContent'] == true) return false;
+    final ingredients = decoded['ingredients'];
+    final steps = decoded['steps'];
+    return ingredients is List &&
+        ingredients.isNotEmpty &&
+        steps is List &&
+        steps.isNotEmpty;
+  }
+
+  static String? _extractYouTubeWatchUrl(String input) {
+    final match = RegExp(
+      r'(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})',
+      caseSensitive: false,
+    ).firstMatch(input);
+    final videoId = match?.group(1);
+    if (videoId == null || videoId.isEmpty) return null;
+    return 'https://www.youtube.com/watch?v=$videoId';
   }
 
   static bool _isSingleUrl(String input) {
@@ -206,36 +298,38 @@ Return ONLY a JSON array of strings.
       );
     }
 
-    try {
-      final fallbackModel = _ai.generativeModel(
-        model: 'gemini-3.8-flash',
-        generationConfig: GenerationConfig(
-          responseMimeType: 'application/json',
-        ),
-      );
+    for (final modelName in _candidateModels) {
+      try {
+        final fallbackModel = _ai.generativeModel(
+          model: modelName,
+          generationConfig: GenerationConfig(
+            responseMimeType: 'application/json',
+          ),
+        );
 
-      final response = await fallbackModel
-          .generateContent([
-            Content.text(
-              '''
+        final response = await fallbackModel
+            .generateContent([
+              Content.text(
+                '''
 Generate tags for this recipe.
 Title: $title
 Description: $description
 Return ONLY a JSON array of strings.
 Example: ["Beginner", "Indonesian", "Quick", "Comfort Food"]
 ''',
-            ),
-          ])
-          .timeout(modelAttemptTimeout);
+              ),
+            ])
+            .timeout(modelAttemptTimeout);
 
-      final text = response.text;
-      if (text != null && text.trim().isNotEmpty) {
-        final decoded = _decodeAnyJson(text);
-        if (decoded is List) {
-          return decoded.map((e) => e.toString()).toList();
+        final text = response.text;
+        if (text != null && text.trim().isNotEmpty) {
+          final decoded = _decodeAnyJson(text);
+          if (decoded is List) {
+            return decoded.map((e) => e.toString()).toList();
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     return const [];
   }

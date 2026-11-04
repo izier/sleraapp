@@ -13,6 +13,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../providers/auth_provider.dart';
 
 bool verificationWaitingUsesBoundedCardForWidth(double width) {
@@ -214,17 +215,18 @@ class _VerificationWaitingPageState
                                   vertical: AppSpacing.md,
                                   horizontal: AppSpacing.lg,
                                 ),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.04),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                    border: Border.all(
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.08),
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.onSurface.withValues(
+                                    alpha: 0.04,
                                   ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  border: Border.all(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.08),
+                                  ),
+                                ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -257,13 +259,15 @@ class _VerificationWaitingPageState
 
                               // Manual Check Button
                               AdaptiveButton(
-                                  onPressed: _isChecking ? null : _triggerManualCheck,
-                                  child: _isChecking
-                                      ? const AppleLoadingIndicator(
-                                          size: 16,
-                                          color: AppColors.textOnPrimary,
-                                        )
-                                      : Text(t.checkVerificationStatus),
+                                onPressed: _isChecking
+                                    ? null
+                                    : _triggerManualCheck,
+                                child: _isChecking
+                                    ? const AppleLoadingIndicator(
+                                        size: 16,
+                                        color: AppColors.textOnPrimary,
+                                      )
+                                    : Text(t.checkVerificationStatus),
                               ),
                               const SizedBox(height: AppSpacing.md),
 
@@ -278,35 +282,14 @@ class _VerificationWaitingPageState
                                             .sendEmailVerification();
                                         if (!context.mounted) return;
                                         _startCooldown();
-                                        ScaffoldMessenger.of(
+                                        SleraToast.success(
                                           context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            behavior:
-                                                SnackBarBehavior.floating,
-                                            backgroundColor:
-                                                AppColors.success,
-                                            content: Row(
-                                              children: [
-                                                const Icon(
-                                                  CupertinoIcons
-                                                      .check_mark_circled_solid,
-                                                  color: AppColors.textOnPrimary,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  t.verificationEmailSent,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
+                                          t.verificationEmailSent,
                                         );
                                       },
                                 child: Text(
                                   _cooldownSeconds > 0
-                                      ? t.resendEmailCountdown(
-                                          _cooldownSeconds,
-                                        )
+                                      ? t.resendEmailCountdown(_cooldownSeconds)
                                       : t.resendVerificationEmail,
                                   style: AppTypography.buttonMedium.copyWith(
                                     fontWeight: FontWeight.bold,

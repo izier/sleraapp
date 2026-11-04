@@ -15,6 +15,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../social/domain/entities/slera_repost.dart';
@@ -105,32 +106,26 @@ class _ProfileRepostsTabState extends ConsumerState<ProfileRepostsTab> {
                   ),
                 ),
               if (filtered.isEmpty && _query.isNotEmpty)
-                SliverFillRemaining(
-                  child: AppEmptyState(
-                    icon: CupertinoIcons.search,
-                    title: t.noRepostsTitle,
-                    message: t.tryAnotherSearchOrAddRecipe,
-                  ),
+                AppEmptyState.searchEmpty(
+                  useSliver: true,
+                  query: _query,
+                  title: t.noRepostsTitle,
+                  message: t.tryAnotherSearchOrAddRecipe,
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 )
               else if (reposts.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenPadding,
-                      ),
-                      child: AppEmptyState(
-                        icon: CupertinoIcons.arrow_2_squarepath,
-                        title: t.noRepostsTitle,
-                        message: isSelf
-                            ? t.noRepostsSelfSubtitle
-                            : t.noRepostsOtherSubtitle(
-                                widget.userDisplayName ?? 'Chef',
-                              ),
-                      ),
-                    ),
-                  ),
+                AppEmptyState.empty(
+                  useSliver: true,
+                  icon: CupertinoIcons.arrow_2_squarepath,
+                  title: t.noRepostsTitle,
+                  message: isSelf
+                      ? t.noRepostsSelfSubtitle
+                      : t.noRepostsOtherSubtitle(
+                          widget.userDisplayName ?? 'Chef',
+                        ),
                 )
               else
                 SliverPadding(
@@ -221,9 +216,7 @@ class _RepostCard extends ConsumerWidget {
                           targetTitle: repost.targetTitle,
                         );
                     if (!removed && context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(t.repostRemoved)));
+                      SleraToast.info(context, t.repostRemoved);
                     }
                   },
                   child: Padding(
@@ -330,7 +323,7 @@ class _RepostCard extends ConsumerWidget {
                       if (repost.originalAuthorName != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'by @${repost.originalAuthorName}',
+                          t.byAuthor('@${repost.originalAuthorName}'),
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

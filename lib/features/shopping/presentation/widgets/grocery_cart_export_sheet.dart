@@ -7,6 +7,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../services/grocery/grocery_ecommerce_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/shopping_item.dart';
@@ -128,20 +129,16 @@ class GroceryCartExportSheet extends ConsumerWidget {
                 subtitle: Text(p.subtitle, style: AppTypography.footnote),
                 trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final success = await service.exportCart(context, p.platform, items);
                   if (context.mounted) {
                     Navigator.pop(context);
+                    SleraToast.success(
+                      context,
+                      success
+                          ? t.shoppingCartCopiedOpening(p.title)
+                          : t.shoppingCartCopied,
+                    );
                   }
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        success
-                            ? t.shoppingCartCopiedOpening(p.title)
-                            : t.shoppingCartCopied,
-                      ),
-                    ),
-                  );
                 },
               ),
             );

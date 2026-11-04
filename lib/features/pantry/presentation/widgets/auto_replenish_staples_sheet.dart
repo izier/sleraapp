@@ -6,6 +6,8 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -19,7 +21,10 @@ import '../../../../l10n/app_localizations.dart';
 class AutoReplenishStaplesSheet extends ConsumerStatefulWidget {
   const AutoReplenishStaplesSheet({super.key});
 
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(BuildContext context) async {
+    if (!FeatureGate.checkContextOrPrompt(context, AppFeature.autoReplenish)) {
+      return;
+    }
     final t = AppLocalizations.of(context);
     return AppBottomSheet.show<void>(
       context: context,

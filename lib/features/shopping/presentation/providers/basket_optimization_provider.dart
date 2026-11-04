@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import '../../../../core/monetization/ai_credit_policy.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../domain/entities/basket_optimization_result.dart';
 import '../../domain/services/basket_optimization_service.dart';
@@ -23,10 +23,11 @@ final activeBasketOptimizationProvider =
       final personalization =
           ref.watch(personalizationProvider).value ??
           UserPersonalization.empty();
-      final user = ref.watch(authStateProvider).value;
       final service = ref.watch(basketOptimizationServiceProvider);
+      final accessStatus = ref.watch(
+        featureAccessStatusProvider(AppFeature.basketOptimization),
+      );
 
-      final isPlusUser = user != null && user.subscriptionTier != SubscriptionTier.free;
       final region = personalization.region.trim().isNotEmpty
           ? personalization.region.trim()
           : 'id_dki_jakarta';
@@ -34,10 +35,24 @@ final activeBasketOptimizationProvider =
           ? personalization.currency
           : 'IDR';
 
+      if (accessStatus.isGloballyDisabled) {
+        return BasketOptimizationResult(
+          region: region,
+          currency: currency,
+          originalEstimatedTotal: 0.0,
+          storeComparisons: const [],
+          cheapestStoreChain: '',
+          brandTradeDowns: const [],
+          optimizedWithBrandsTotal: 0.0,
+          maxBrandSavings: 0.0,
+          isPlusUnlocked: false,
+        );
+      }
+
       return service.optimizeBasket(
         items: items,
         region: region,
         currency: currency,
-        isPlusUser: isPlusUser,
+        isPlusUser: accessStatus.isAvailable,
       );
     });

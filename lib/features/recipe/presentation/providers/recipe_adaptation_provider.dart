@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/services/public_variation_service.dart';
 import '../../domain/entities/recipe.dart';
@@ -128,6 +130,22 @@ class RecipeAdaptationController extends StateNotifier<RecipeAdaptationState> {
           );
           return;
         }
+      }
+
+      final accessStatus = ref
+          .read(featureFlagServiceProvider)
+          .checkAccess(
+            AppFeature.aiRecipeAdaptation,
+            userTier: user.subscriptionTier,
+          );
+      if (!accessStatus.isAvailable) {
+        state = state.copyWith(
+          isAdapting: false,
+          error: accessStatus.isGloballyDisabled
+              ? 'feature_unavailable'
+              : 'tier_locked',
+        );
+        return;
       }
 
       final creditResult = await ref

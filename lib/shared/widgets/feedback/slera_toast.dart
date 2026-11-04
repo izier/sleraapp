@@ -1,32 +1,41 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router/app_router.dart';
+import '../../../app/router/route_names.dart';
+import '../../../app/theme/app_theme_extension.dart';
 import '../../../app/theme/tokens/app_animations.dart';
 import '../../../app/theme/tokens/app_colors.dart';
+import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
+import '../../../app/theme/tokens/app_typography.dart';
+import '../../../l10n/app_localizations.dart';
+import '../loading/apple_loading_indicator.dart';
 
 /// Semantic variants for [SleraToast].
-enum SleraToastVariant {
-  success,
-  error,
-  warning,
-  info,
-}
+enum SleraToastVariant { success, error, warning, info, loading }
 
 /// A floating top HUD capsule toast for Slera.
 ///
-/// Designed to eliminate bottom-nav occlusion caused by legacy SnackBars:
-/// - Floats at the top beneath the system status bar.
-/// - Capsule geometry with Cupertino semantic icons.
-/// - Dismissible via swipe-up gesture or automatic timer.
-/// - Haptic feedback on presentation.
+/// Unified transient feedback component aligned with Slera design tokens,
+/// full localization, and openable context navigation:
+/// - Floats at the top beneath the system status bar (no bottom-nav occlusion).
+/// - Capsule geometry (`SleraShapes.pill`) with `AppColors`, `AppTypography`,
+///   and `AppSpacing` tokens.
+/// - Supports contextual openable actions (`onAction` or `openRoute` + `openExtra`)
+///   with full-capsule tap and trailing action pill.
+/// - Safe across route pops (falls back to `rootNavigatorKey` overlay) and
+///   widget test teardown (timer owned by widget state and cancelled on dispose).
 class SleraToast {
-  static OverlayEntry? _currentEntry;
-  static Timer? _dismissTimer;
+  SleraToast._();
 
-  /// Show a toast with customizable variant.
+  static OverlayEntry? _currentEntry;
+  static VoidCallback? _cancelCurrentTimer;
+
+  /// Show a toast with customizable variant and optional openable context.
   static void show(
     BuildContext context, {
     required String message,
@@ -34,31 +43,82 @@ class SleraToast {
     Duration duration = const Duration(milliseconds: 2800),
     String? actionLabel,
     VoidCallback? onAction,
+    String? openRoute,
+    Object? openExtra,
   }) {
     dismiss();
 
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) return;
+    final effectiveContext = context.mounted
+        ? context
+        : (rootNavigatorKey.currentContext ?? context);
+
+    final overlay =
+        (context.mounted
+            ? Overlay.maybeOf(context, rootOverlay: true)
+            : null) ??
+        rootNavigatorKey.currentState?.overlay ??
+        (effectiveContext.mounted
+            ? Overlay.maybeOf(effectiveContext, rootOverlay: true)
+            : null);
+
+    final resolvedAction =
+        onAction ??
+        (openRoute != null
+            ? () => _navigateToRoute(effectiveContext, openRoute, openExtra)
+            : null);
+
+    final resolvedLabel =
+        actionLabel ??
+        (resolvedAction != null
+            ? (effectiveContext.mounted
+                  ? (AppLocalizations.of(effectiveContext)?.tapToView ?? 'View')
+                  : 'View')
+            : null);
+
+    if (overlay == null) {
+      if (effectiveContext.mounted) {
+        final messenger = ScaffoldMessenger.maybeOf(effectiveContext);
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: duration,
+            action: (resolvedLabel != null && resolvedAction != null)
+                ? SnackBarAction(
+                    label: resolvedLabel,
+                    onPressed: resolvedAction,
+                  )
+                : null,
+          ),
+        );
+      }
+      return;
+    }
 
     HapticFeedback.lightImpact();
 
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (context) => _SleraToastWidget(
+      builder: (overlayContext) => _SleraToastWidget(
         message: message,
         variant: variant,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        onDismiss: () => dismiss(),
+        duration: duration,
+        actionLabel: resolvedLabel,
+        onAction: resolvedAction,
+        isRouteAction: openRoute != null || actionLabel == null,
+        onRegisterTimerCancel: (cancelFn) {
+          _cancelCurrentTimer = cancelFn;
+        },
+        onDismiss: () {
+          if (_currentEntry == entry) {
+            dismiss();
+          }
+        },
       ),
     );
 
     _currentEntry = entry;
     overlay.insert(entry);
-
-    _dismissTimer = Timer(duration, () {
-      dismiss();
-    });
   }
 
   /// Show a success toast.
@@ -68,6 +128,8 @@ class SleraToast {
     Duration duration = const Duration(milliseconds: 2800),
     String? actionLabel,
     VoidCallback? onAction,
+    String? openRoute,
+    Object? openExtra,
   }) {
     show(
       context,
@@ -76,6 +138,8 @@ class SleraToast {
       duration: duration,
       actionLabel: actionLabel,
       onAction: onAction,
+      openRoute: openRoute,
+      openExtra: openExtra,
     );
   }
 
@@ -86,6 +150,8 @@ class SleraToast {
     Duration duration = const Duration(milliseconds: 3200),
     String? actionLabel,
     VoidCallback? onAction,
+    String? openRoute,
+    Object? openExtra,
   }) {
     show(
       context,
@@ -94,6 +160,8 @@ class SleraToast {
       duration: duration,
       actionLabel: actionLabel,
       onAction: onAction,
+      openRoute: openRoute,
+      openExtra: openExtra,
     );
   }
 
@@ -104,6 +172,8 @@ class SleraToast {
     Duration duration = const Duration(milliseconds: 3000),
     String? actionLabel,
     VoidCallback? onAction,
+    String? openRoute,
+    Object? openExtra,
   }) {
     show(
       context,
@@ -112,6 +182,8 @@ class SleraToast {
       duration: duration,
       actionLabel: actionLabel,
       onAction: onAction,
+      openRoute: openRoute,
+      openExtra: openExtra,
     );
   }
 
@@ -122,6 +194,8 @@ class SleraToast {
     Duration duration = const Duration(milliseconds: 2800),
     String? actionLabel,
     VoidCallback? onAction,
+    String? openRoute,
+    Object? openExtra,
   }) {
     show(
       context,
@@ -130,15 +204,66 @@ class SleraToast {
       duration: duration,
       actionLabel: actionLabel,
       onAction: onAction,
+      openRoute: openRoute,
+      openExtra: openExtra,
+    );
+  }
+
+  /// Show a loading/progress toast.
+  static void loading(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 30),
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    show(
+      context,
+      message: message,
+      variant: SleraToastVariant.loading,
+      duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
   /// Dismiss currently displayed toast if present.
   static void dismiss() {
-    _dismissTimer?.cancel();
-    _dismissTimer = null;
-    _currentEntry?.remove();
-    _currentEntry = null;
+    _cancelCurrentTimer?.call();
+    _cancelCurrentTimer = null;
+    if (_currentEntry != null) {
+      try {
+        _currentEntry?.remove();
+      } catch (_) {}
+      _currentEntry = null;
+    }
+  }
+
+  static void _navigateToRoute(
+    BuildContext fallbackContext,
+    String route,
+    Object? extra,
+  ) {
+    final navContext =
+        rootNavigatorKey.currentContext ??
+        (fallbackContext.mounted ? fallbackContext : null);
+    if (navContext == null || !navContext.mounted) return;
+
+    try {
+      final router = GoRouter.of(navContext);
+      final isShellBranchRoot =
+          route == RouteNames.home ||
+          route.startsWith('${RouteNames.kitchen}?') ||
+          route == RouteNames.kitchen ||
+          route == RouteNames.activity ||
+          route == RouteNames.chat ||
+          route == RouteNames.profile;
+      if (isShellBranchRoot) {
+        router.go(route, extra: extra);
+      } else {
+        router.push(route, extra: extra);
+      }
+    } catch (_) {}
   }
 }
 
@@ -146,16 +271,22 @@ class _SleraToastWidget extends StatefulWidget {
   const _SleraToastWidget({
     required this.message,
     required this.variant,
+    required this.duration,
     required this.onDismiss,
+    required this.onRegisterTimerCancel,
     this.actionLabel,
     this.onAction,
+    this.isRouteAction = false,
   });
 
   final String message;
   final SleraToastVariant variant;
+  final Duration duration;
   final VoidCallback onDismiss;
+  final ValueChanged<VoidCallback> onRegisterTimerCancel;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool isRouteAction;
 
   @override
   State<_SleraToastWidget> createState() => _SleraToastWidgetState();
@@ -166,13 +297,14 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  Timer? _dismissTimer;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: AppAnimations.medium,
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -180,52 +312,68 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
       curve: AppAnimations.enter,
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, -0.4),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: AppAnimations.springCurve,
-    ));
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, -0.4), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: AppAnimations.springCurve,
+          ),
+        );
+
+    widget.onRegisterTimerCancel(_cancelTimer);
+    _dismissTimer = Timer(widget.duration, () {
+      if (mounted) {
+        widget.onDismiss();
+      }
+    });
 
     _controller.forward();
   }
 
+  void _cancelTimer() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+  }
+
   @override
   void dispose() {
+    _cancelTimer();
     _controller.dispose();
     super.dispose();
   }
 
-  void _dismissWithAnimation() {
-    _controller.reverse().then((_) {
-      if (mounted) widget.onDismiss();
-    });
+  void _triggerAction() {
+    if (widget.onAction == null) return;
+    _cancelTimer();
+    final callback = widget.onAction!;
+    widget.onDismiss();
+    callback();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final appTheme = theme.extension<AppThemeExtension>();
     final topPadding = MediaQuery.paddingOf(context).top;
 
-    final iconData = _resolveIcon();
-    final iconColor = _resolveIconColor();
-
-    final bgColor = isDark
-        ? const Color(0xFF1E1E20)
-        : const Color(0xFFFFFFFF);
+    final bgColor =
+        appTheme?.cardColor ??
+        (isDark ? AppColors.surfaceAltDark : AppColors.cardLight);
     final textColor = isDark
         ? AppColors.textPrimaryDark
         : AppColors.textPrimary;
-    final borderColor = isDark
-        ? AppColors.borderDark
-        : AppColors.borderLight;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final shadowColor = isDark
+        ? AppColors.cardShadowDark
+        : AppColors.cardShadowLight;
+
+    final hasAction = widget.actionLabel != null && widget.onAction != null;
 
     return Positioned(
-      top: topPadding + 8.0,
-      left: 16.0,
-      right: 16.0,
+      top: topPadding + AppSpacing.sm,
+      left: AppSpacing.md,
+      right: AppSpacing.md,
       child: Align(
         alignment: Alignment.topCenter,
         child: FadeTransition(
@@ -237,68 +385,82 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
               direction: DismissDirection.up,
               onDismissed: (_) => widget.onDismiss(),
               child: Material(
-                color: Colors.transparent,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    maxWidth: 420.0,
-                    minHeight: AppSpacing.hitTarget,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 10.0,
-                  ),
-                  decoration: ShapeDecoration(
-                    color: bgColor,
-                    shape: StadiumBorder(
-                      side: BorderSide(color: borderColor, width: 0.5),
+                color: AppColors.transparent,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: hasAction ? _triggerAction : null,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      maxWidth: 440.0,
+                      minHeight: AppSpacing.hitTarget,
                     ),
-                    shadows: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.08),
-                        blurRadius: 16.0,
-                        offset: const Offset(0, 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm + 2,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: bgColor,
+                      shape: SleraShapes.pill(
+                        side: BorderSide(color: borderColor, width: 0.5),
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(iconData, color: iconColor, size: 20.0),
-                      const SizedBox(width: 10.0),
-                      Flexible(
-                        child: Text(
-                          widget.message,
-                          style: TextStyle(
-                            fontSize: 14.0,
-                            fontWeight: FontWeight.w600,
-                            color: textColor,
-                            letterSpacing: -0.1,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (widget.actionLabel != null && widget.onAction != null) ...[
-                        const SizedBox(width: 8.0),
-                        GestureDetector(
-                          onTap: () {
-                            _dismissWithAnimation();
-                            widget.onAction!();
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Text(
-                              widget.actionLabel!,
-                              style: const TextStyle(
-                                fontSize: 14.0,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
+                      shadows: [
+                        BoxShadow(
+                          color: shadowColor,
+                          blurRadius: AppSpacing.md,
+                          offset: const Offset(0, AppSpacing.xs),
                         ),
                       ],
-                    ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildLeadingIndicator(),
+                        const SizedBox(width: AppSpacing.sm + 2),
+                        Flexible(
+                          child: Text(
+                            widget.message,
+                            style: AppTypography.subheadlineEmphasized.copyWith(
+                              color: textColor,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (hasAction) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm + 2,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: AppColors.primary.withValues(
+                                alpha: isDark ? 0.18 : 0.10,
+                              ),
+                              shape: SleraShapes.pill(),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.actionLabel!,
+                                  style: AppTypography.footnoteEmphasized
+                                      .copyWith(color: AppColors.primary),
+                                ),
+                                if (widget.isRouteAction) ...[
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 12,
+                                    color: AppColors.primary,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -307,6 +469,17 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
         ),
       ),
     );
+  }
+
+  Widget _buildLeadingIndicator() {
+    if (widget.variant == SleraToastVariant.loading) {
+      return const SizedBox(
+        width: 20,
+        height: 20,
+        child: Center(child: AppleSmallLoadingIndicator()),
+      );
+    }
+    return Icon(_resolveIcon(), color: _resolveIconColor(), size: 20.0);
   }
 
   IconData _resolveIcon() {
@@ -318,6 +491,7 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
       case SleraToastVariant.warning:
         return CupertinoIcons.exclamationmark_triangle_fill;
       case SleraToastVariant.info:
+      case SleraToastVariant.loading:
         return CupertinoIcons.info_circle_fill;
     }
   }
@@ -331,6 +505,7 @@ class _SleraToastWidgetState extends State<_SleraToastWidget>
       case SleraToastVariant.warning:
         return AppColors.warning;
       case SleraToastVariant.info:
+      case SleraToastVariant.loading:
         return AppColors.info;
     }
   }

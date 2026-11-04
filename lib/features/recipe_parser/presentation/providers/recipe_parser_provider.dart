@@ -12,7 +12,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -202,6 +204,26 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       return;
     }
 
+    final requiredFeature = isVideoRecipeSourceUrl(sourceUrl)
+        ? AppFeature.aiRecipeParserVideo
+        : AppFeature.aiRecipeParserWeb;
+    final accessStatus = ref
+        .read(featureFlagServiceProvider)
+        .checkAccess(requiredFeature, userTier: user.subscriptionTier);
+    if (!accessStatus.isAvailable) {
+      final message = accessStatus.isGloballyDisabled
+          ? '${requiredFeature.displayName} is temporarily unavailable.'
+          : 'Upgrade your plan to use ${requiredFeature.displayName}.';
+      await _rejectBeforeSpend(
+        user.id,
+        trimmed,
+        sourceUrl,
+        message,
+        status: RecipeImportStatus.error,
+      );
+      return;
+    }
+
     final creditResult = await ref
         .read(aiCreditServiceProvider)
         .spend(
@@ -268,6 +290,7 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
 
     try {
       var parserInput = trimmed;
+      final sharedText = recipeImportAdditionalContextFromInput(trimmed);
       Map<String, dynamic>? jsonLd;
 
       if (kDebugMode) print('PARSER: Processing Source URL: $sourceUrl');
@@ -278,122 +301,137 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
       );
 
       if (_isVideoOnlyRecipeSource(sourceUrl)) {
-        // Try client-side metadata & transcript extraction first.
+        // 1. Try client-side metadata, transcript, or native YouTube video inspection first.
         final extraction = await ref
             .read(webRecipeExtractorProvider)
             .extract(sourceUrl);
 
-        if (extraction != null && extraction.hasRecipeEvidence) {
+        final canTryClientVideoParse =
+            (extraction != null &&
+                (extraction.hasRecipeEvidence ||
+                    extraction.videoPlatform == 'youtube')) ||
+            (sharedText != null && sharedText.isNotEmpty);
+
+        if (canTryClientVideoParse) {
           if (kDebugMode) {
             print(
-              'PARSER: Video source local extraction succeeded. Processing with client Gemini...',
+              'PARSER: Attempting client Gemini video/evidence parse for $sourceUrl...',
             );
           }
           final parser = ref.read(aiServiceProvider);
-          Map<String, dynamic> result;
+          final evidenceBuffer = StringBuffer();
+          if (extraction != null) {
+            evidenceBuffer.writeln(extraction.toPromptEvidence());
+          } else {
+            evidenceBuffer.writeln('SOURCE URL: $sourceUrl');
+          }
+          if (sharedText != null && sharedText.isNotEmpty) {
+            evidenceBuffer
+              ..writeln('USER SHARED CAPTION / TEXT:')
+              ..writeln(sharedText);
+          }
+
+          Map<String, dynamic>? clientResult;
           try {
-            result = await parser.process(
-              extraction.toPromptEvidence(),
+            clientResult = await parser.process(
+              evidenceBuffer.toString(),
               locale: locale,
             );
-          } on FormatException catch (e) {
-            Logger.log('Parser client process returned non-JSON text: $e');
-            result = {
-              'needsMoreContent': true,
-              'reason': _localizationsFor(locale).errorLinkUnavailable,
-            };
-          }
-
-          if (result['needsMoreContent'] == true) {
-            final reason = result['reason']?.toString();
-            final fallback = _localizationsFor(locale).errorLinkUnavailable;
-
-            await _refundCredit(creditSpend);
-            await service.updateJobStatus(
-              userId,
-              jobId,
-              RecipeImportStatus.needsMoreContent,
-              error: reason ?? fallback,
+          } catch (e) {
+            Logger.warn(
+              'PARSER: Client video parse attempt failed; falling back to backend: $e',
             );
-            return;
           }
 
-          final recipe = _recipeFromResult(
-            result,
-            input: trimmed,
-            detectedSourceUrl: sourceUrl,
-            fallbackLanguage: locale ?? 'en',
-          );
-
-          if (recipe.ingredients.isEmpty || recipe.steps.isEmpty) {
-            await _refundCredit(creditSpend);
-            await service.updateJobStatus(
-              userId,
-              jobId,
-              RecipeImportStatus.error,
-              error: _localizationsFor(locale).errorNoRecipeContent,
+          if (clientResult != null && clientResult['needsMoreContent'] != true) {
+            final recipe = _recipeFromResult(
+              clientResult,
+              input: trimmed,
+              detectedSourceUrl: sourceUrl,
+              fallbackLanguage: locale ?? 'en',
             );
-            return;
+
+            if (recipe.ingredients.isNotEmpty && recipe.steps.isNotEmpty) {
+              final model = RecipeModel(
+                id: '',
+                title: recipe.title,
+                description: recipe.description,
+                ingredients: recipe.ingredients,
+                steps: recipe.steps,
+                authorId: recipe.authorId,
+                createdAt: recipe.createdAt,
+                servings: recipe.servings,
+                sourceType: 'imported',
+                sourceUrl: recipe.sourceUrl,
+                sourceAuthor: recipe.sourceAuthor ?? extraction?.author,
+                originalLanguage: recipe.originalLanguage,
+                visibility: 'public',
+                tags: recipe.tags,
+                imageUrls: recipe.imageUrls,
+                videoUrl: recipe.videoUrl,
+                mainImageUrl:
+                    recipe.mainImageUrl ??
+                    (extraction?.metaImages?.isNotEmpty == true
+                        ? extraction!.metaImages!.first
+                        : null),
+                thumbnailUrl:
+                    recipe.thumbnailUrl ??
+                    (extraction?.metaImages?.isNotEmpty == true
+                        ? extraction!.metaImages!.first
+                        : null),
+                hardware: recipe.hardware,
+                originRegion: recipe.originRegion,
+              );
+              final priceEstimates = await _estimateNationalPricesForJob(
+                recipe: model,
+                userId: userId,
+              );
+
+              await _completeParsedRecipeImport(
+                userId: userId,
+                jobId: jobId,
+                recipe: model,
+                nationalPriceEstimates: priceEstimates,
+                locale: locale,
+              );
+
+              unawaited(
+                FirebaseFirestore.instance
+                    .collection('parsed_cache')
+                    .doc(inputHash)
+                    .set(parsedRecipeCachePayload(model))
+                    .catchError((e) {
+                      Logger.error('Parser cache write failed', e, null, {
+                        'sourceUrl': sourceUrl,
+                        'cacheHashPrefix': inputHash.substring(0, 8),
+                      });
+                    }),
+              );
+              return;
+            }
           }
-
-          final model = RecipeModel(
-            id: '',
-            title: recipe.title,
-            description: recipe.description,
-            ingredients: recipe.ingredients,
-            steps: recipe.steps,
-            authorId: recipe.authorId,
-            createdAt: recipe.createdAt,
-            servings: recipe.servings,
-            sourceType: 'imported',
-            sourceUrl: recipe.sourceUrl,
-            sourceAuthor: recipe.sourceAuthor,
-            originalLanguage: recipe.originalLanguage,
-            visibility: 'public',
-            tags: recipe.tags,
-            imageUrls: recipe.imageUrls,
-            videoUrl: recipe.videoUrl,
-            mainImageUrl: recipe.mainImageUrl,
-            thumbnailUrl: recipe.thumbnailUrl,
-            hardware: recipe.hardware,
-            originRegion: recipe.originRegion,
-          );
-          final priceEstimates = await _estimateNationalPricesForJob(
-            recipe: model,
-            userId: userId,
-          );
-
-          await _completeParsedRecipeImport(
-            userId: userId,
-            jobId: jobId,
-            recipe: model,
-            nationalPriceEstimates: priceEstimates,
-            locale: locale,
-          );
-
-          unawaited(
-            FirebaseFirestore.instance
-                .collection('parsed_cache')
-                .doc(inputHash)
-                .set(parsedRecipeCachePayload(model))
-                .catchError((e) {
-                  Logger.error('Parser cache write failed', e, null, {
-                    'sourceUrl': sourceUrl,
-                    'cacheHashPrefix': inputHash.substring(0, 8),
-                  });
-                }),
-          );
-          return;
         }
 
-        // If local extraction fails or returns insufficient evidence,
-        // fall back to Cloud Function pipeline (handles YouTube, Shorts, TikTok, Instagram, Reddit, and web scraping).
+        // 2. Fall back to Cloud Function pipeline (handles YouTube, Shorts, TikTok, Instagram, Facebook, X, Reddit).
         await service.updateJobStatus(
           userId,
           jobId,
           RecipeImportStatus.processing,
         );
-        final result = await service.scrapeVideoMetadata(sourceUrl);
+        var result = await service.scrapeVideoMetadata(
+          sourceUrl,
+          sharedText: sharedText,
+        );
+
+        if (result['needsMoreContent'] == true &&
+            result['rawEvidence'] is String &&
+            (result['rawEvidence'] as String).trim().isNotEmpty) {
+          final rawEvidence = result['rawEvidence'] as String;
+          try {
+            final parser = ref.read(aiServiceProvider);
+            result = await parser.process(rawEvidence, locale: locale);
+          } catch (_) {}
+        }
 
         if (result['needsMoreContent'] == true) {
           final reason = result['reason']?.toString();
@@ -438,14 +476,22 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
           servings: recipe.servings,
           sourceType: 'imported',
           sourceUrl: recipe.sourceUrl,
-          sourceAuthor: recipe.sourceAuthor,
+          sourceAuthor: recipe.sourceAuthor ?? extraction?.author,
           originalLanguage: recipe.originalLanguage,
           visibility: 'public',
           tags: recipe.tags,
           imageUrls: recipe.imageUrls,
           videoUrl: recipe.videoUrl,
-          mainImageUrl: recipe.mainImageUrl,
-          thumbnailUrl: recipe.thumbnailUrl,
+          mainImageUrl:
+              recipe.mainImageUrl ??
+              (extraction?.metaImages?.isNotEmpty == true
+                  ? extraction!.metaImages!.first
+                  : null),
+          thumbnailUrl:
+              recipe.thumbnailUrl ??
+              (extraction?.metaImages?.isNotEmpty == true
+                  ? extraction!.metaImages!.first
+                  : null),
           hardware: recipe.hardware,
           originRegion: recipe.originRegion,
         );
@@ -504,6 +550,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
         }
         promptBuffer.writeln('RAW CONTEXT / SCRAPE EVIDENCE:');
         promptBuffer.writeln(parserInput);
+        if (sharedText != null && sharedText.isNotEmpty) {
+          promptBuffer.writeln('USER SHARED CAPTION / TEXT:');
+          promptBuffer.writeln(sharedText);
+        }
 
         try {
           result = await parser.process(
@@ -543,7 +593,10 @@ class RecipeParserController extends AsyncNotifier<RecipeImportJob?> {
               'PARSER: Local scrape failed or lacks evidence. Attempting backend scraper Cloud Function...',
             );
           }
-          backendResult = await service.scrapeVideoMetadata(sourceUrl);
+          backendResult = await service.scrapeVideoMetadata(
+            sourceUrl,
+            sharedText: sharedText,
+          );
         } catch (e, st) {
           Logger.warn('PARSER: Backend scraper fallback error: $e\n$st');
         }
@@ -1691,6 +1744,9 @@ AiCreditAction _creditActionForSourceUrl(String sourceUrl) {
       : AiCreditAction.recipeWebImport;
 }
 
+bool isVideoRecipeSourceUrl(String sourceUrl) =>
+    _isVideoOnlyRecipeSource(sourceUrl);
+
 bool _isVideoOnlyRecipeSource(String sourceUrl) {
   final host =
       Uri.tryParse(sourceUrl)?.host.toLowerCase() ?? sourceUrl.toLowerCase();
@@ -1699,6 +1755,7 @@ bool _isVideoOnlyRecipeSource(String sourceUrl) {
       host.contains('tiktok.com') ||
       host.contains('instagram.com') ||
       host.contains('facebook.com') ||
+      host.contains('fb.watch') ||
       host == 'x.com' ||
       host.endsWith('.x.com') ||
       host.contains('twitter.com');
@@ -1730,12 +1787,108 @@ String _importErrorMessage(Object error) {
 }
 
 bool _hasSufficientStructuredRecipe(Map<String, dynamic> jsonLd) {
-  final ingredients = jsonLd['recipeIngredient'];
-  final instructions = jsonLd['recipeInstructions'];
+  final ingredients = jsonLd['recipeIngredient'] ?? jsonLd['ingredients'];
+  final instructions =
+      jsonLd['recipeInstructions'] ??
+      jsonLd['instructions'] ??
+      jsonLd['directions'] ??
+      jsonLd['steps'];
   final hasIngredients = ingredients is List && ingredients.isNotEmpty;
-  final hasInstructions = (instructions is List && instructions.isNotEmpty) ||
-      (instructions is String && instructions.trim().isNotEmpty);
-  return hasIngredients && hasInstructions;
+  final extractedSteps = _extractSchemaOrgSteps(instructions);
+  return hasIngredients && extractedSteps.isNotEmpty;
+}
+
+List<Map<String, dynamic>> _extractSchemaOrgSteps(dynamic rawSteps) {
+  final stepsList = <Map<String, dynamic>>[];
+
+  void addInstruction(String rawText, List<String> stepImages) {
+    final instruction = _decodeBasicHtmlEntities(rawText).trim();
+    if (instruction.isEmpty) return;
+    stepsList.add({
+      'instruction': instruction,
+      'timers': _extractTimersFromText(instruction),
+      'imageUrls': stepImages,
+      'videoTimestamp': null,
+    });
+  }
+
+  List<String> extractStepImages(dynamic rawImg) {
+    final images = <String>[];
+    if (rawImg is String && rawImg.trim().isNotEmpty) {
+      images.add(rawImg.trim());
+    } else if (rawImg is Map) {
+      final url =
+          rawImg['url']?.toString() ??
+          rawImg['contentUrl']?.toString() ??
+          rawImg['thumbnailUrl']?.toString();
+      if (url != null && url.trim().isNotEmpty) images.add(url.trim());
+    } else if (rawImg is List) {
+      for (final item in rawImg) {
+        images.addAll(extractStepImages(item));
+      }
+    }
+    return images;
+  }
+
+  void visitStepNode(dynamic node) {
+    if (node == null) return;
+    if (node is String) {
+      final lines = node
+          .split(RegExp(r'\r?\n'))
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty);
+      for (final line in lines) {
+        addInstruction(line, <String>[]);
+      }
+      return;
+    }
+    if (node is List) {
+      for (final item in node) {
+        visitStepNode(item);
+      }
+      return;
+    }
+    if (node is Map) {
+      final itemList = node['itemListElement'];
+      if (itemList is List && itemList.isNotEmpty) {
+        visitStepNode(itemList);
+        return;
+      }
+      final instruction =
+          (node['text'] ??
+                  node['instruction'] ??
+                  node['description'] ??
+                  node['name'] ??
+                  '')
+              .toString()
+              .trim();
+      if (instruction.isNotEmpty) {
+        addInstruction(instruction, extractStepImages(node['image']));
+      }
+    }
+  }
+
+  visitStepNode(rawSteps);
+  return stepsList;
+}
+
+String _decodeBasicHtmlEntities(String input) {
+  return input
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&#x27;', "'")
+      .replaceAll('&apos;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&#160;', ' ')
+      .replaceAll('&frac12;', '1/2')
+      .replaceAll('&frac14;', '1/4')
+      .replaceAll('&frac34;', '3/4')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
 Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
@@ -1743,10 +1896,14 @@ Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
   String? detectedSourceUrl,
   String fallbackLanguage = 'en',
 }) {
-  final title = jsonLd['name']?.toString() ??
-      jsonLd['headline']?.toString() ??
-      'Imported Recipe';
-  final description = jsonLd['description']?.toString() ?? '';
+  final title = _decodeBasicHtmlEntities(
+    jsonLd['name']?.toString() ??
+        jsonLd['headline']?.toString() ??
+        'Imported Recipe',
+  );
+  final description = _decodeBasicHtmlEntities(
+    jsonLd['description']?.toString() ?? '',
+  );
 
   String? author;
   final rawAuthor = jsonLd['author'];
@@ -1779,7 +1936,7 @@ Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
   }
 
   int servings = 1;
-  final rawYield = jsonLd['recipeYield'];
+  final rawYield = jsonLd['recipeYield'] ?? jsonLd['yield'];
   if (rawYield is num) {
     servings = rawYield.toInt().clamp(1, 100);
   } else if (rawYield is String) {
@@ -1787,63 +1944,29 @@ Map<String, dynamic> _recipeMapFromSchemaOrgJsonLd(
     if (match != null) {
       servings = int.tryParse(match.group(0)!)?.clamp(1, 100) ?? 1;
     }
+  } else if (rawYield is List && rawYield.isNotEmpty) {
+    final match = RegExp(r'\d+').firstMatch(rawYield.first.toString());
+    if (match != null) {
+      servings = int.tryParse(match.group(0)!)?.clamp(1, 100) ?? 1;
+    }
   }
 
   final ingredientsList = <Map<String, dynamic>>[];
-  final rawIngredients = jsonLd['recipeIngredient'];
+  final rawIngredients = jsonLd['recipeIngredient'] ?? jsonLd['ingredients'];
   if (rawIngredients is List) {
     for (final raw in rawIngredients) {
-      final line = raw?.toString().trim();
-      if (line == null || line.isEmpty) continue;
+      final line = _decodeBasicHtmlEntities(raw?.toString() ?? '');
+      if (line.isEmpty) continue;
       ingredientsList.add(_parseStructuredIngredientLine(line));
     }
   }
 
-  final stepsList = <Map<String, dynamic>>[];
-  final rawSteps = jsonLd['recipeInstructions'];
-  if (rawSteps is List) {
-    for (var i = 0; i < rawSteps.length; i++) {
-      final step = rawSteps[i];
-      String instruction = '';
-      final stepImages = <String>[];
-
-      if (step is String) {
-        instruction = step.trim();
-      } else if (step is Map) {
-        instruction = (step['text'] ?? step['name'] ?? '').toString().trim();
-        final img = step['image'];
-        if (img is String && img.isNotEmpty) {
-          stepImages.add(img);
-        } else if (img is List) {
-          for (final item in img) {
-            if (item is String && item.isNotEmpty) stepImages.add(item);
-          }
-        }
-      }
-
-      if (instruction.isNotEmpty) {
-        stepsList.add({
-          'instruction': instruction,
-          'timers': _extractTimersFromText(instruction),
-          'imageUrls': stepImages,
-          'videoTimestamp': null,
-        });
-      }
-    }
-  } else if (rawSteps is String && rawSteps.trim().isNotEmpty) {
-    final lines = rawSteps
-        .split(RegExp(r'\r?\n'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty);
-    for (final line in lines) {
-      stepsList.add({
-        'instruction': line,
-        'timers': _extractTimersFromText(line),
-        'imageUrls': <String>[],
-        'videoTimestamp': null,
-      });
-    }
-  }
+  final rawSteps =
+      jsonLd['recipeInstructions'] ??
+      jsonLd['instructions'] ??
+      jsonLd['directions'] ??
+      jsonLd['steps'];
+  final stepsList = _extractSchemaOrgSteps(rawSteps);
 
   String originalLanguage = fallbackLanguage;
   final inLanguage = jsonLd['inLanguage']?.toString();

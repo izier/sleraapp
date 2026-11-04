@@ -1072,7 +1072,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '15 mins',
+                                      t.minuteCountOther(15),
                                       style: AppTypography.caption1.copyWith(
                                         color:
                                             theme.colorScheme.onSurfaceVariant,
@@ -1087,7 +1087,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '2 servings',
+                                      t.servingCountOther(2),
                                       style: AppTypography.caption1.copyWith(
                                         color:
                                             theme.colorScheme.onSurfaceVariant,

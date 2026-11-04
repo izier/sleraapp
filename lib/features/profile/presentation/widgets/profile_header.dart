@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
@@ -135,12 +136,7 @@ class ProfileHeader extends ConsumerWidget {
                 Clipboard.setData(
                   ClipboardData(text: 'https://slera.app/@$handle'),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(t.profileLinkCopied),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
+                SleraToast.success(context, t.profileLinkCopied);
               },
             ),
           ],

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
@@ -107,9 +109,12 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                       );
                   if (!context.mounted) return;
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(
+                  SleraToast.success(
                     context,
-                  ).showSnackBar(SnackBar(content: Text(t.reportThankYou)));
+                    t.reportThankYou,
+                    actionLabel: t.tapToView,
+                    openRoute: RouteNames.reports,
+                  );
                 },
           child: _isSubmitting
               ? SizedBox(

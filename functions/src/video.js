@@ -489,16 +489,149 @@ function findDirectVideoUrl(value) {
 }
 
 /**
+ * Zero-key fallback extractor for TikTok, Instagram, Facebook, and X/Twitter.
+ * Uses public oEmbed endpoints, TikWM public API, and social crawler OpenGraph
+ * tags (facebookexternalhit / TelegramBot) that return full captions & streams.
+ *
+ * @param {string} url Target social/video URL.
+ * @return {Promise<Object|null>}
+ */
+async function fetchZeroKeySocialMetadata(url) {
+  const lower = String(url || "").toLowerCase();
+  const result = {
+    title: "",
+    description: "",
+    caption: "",
+    author: "",
+    thumbnailUrl: "",
+    videoUrl: "",
+  };
+
+  if (lower.includes("tiktok.com")) {
+    try {
+      const oembedRes = await axios.get("https://www.tiktok.com/oembed", {
+        params: {url},
+        timeout: 10000,
+      });
+      if (oembedRes.data) {
+        result.title = oembedRes.data.title || result.title;
+        result.caption = oembedRes.data.title || result.caption;
+        result.author = oembedRes.data.author_name || result.author;
+        result.thumbnailUrl =
+          oembedRes.data.thumbnail_url || result.thumbnailUrl;
+      }
+    } catch (err) {
+      logger.warn("TikTok oEmbed fallback failed", {message: err.message});
+    }
+
+    try {
+      const tikwmRes = await axios.get("https://www.tikwm.com/api/", {
+        params: {url, hd: 0},
+        timeout: 15000,
+      });
+      const data = tikwmRes.data && tikwmRes.data.data;
+      if (data) {
+        result.title = data.title || result.title;
+        result.caption = data.title || result.caption;
+        if (data.author) {
+          result.author =
+            data.author.nickname || data.author.unique_id || result.author;
+        }
+        result.thumbnailUrl =
+          data.origin_cover || data.cover || result.thumbnailUrl;
+        result.videoUrl = data.play || data.wmplay || result.videoUrl;
+      }
+    } catch (err) {
+      logger.warn("TikWM metadata fallback failed", {message: err.message});
+    }
+  }
+
+  const botAgents = [
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "TelegramBot (like TwitterBot)",
+  ];
+
+  for (const ua of botAgents) {
+    if (result.caption && result.videoUrl) break;
+    try {
+      const botRes = await axios.get(url, {
+        timeout: 12000,
+        maxRedirects: 5,
+        headers: {
+          "User-Agent": ua,
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+        },
+      });
+      if (typeof botRes.data === "string" && botRes.data.trim()) {
+        const $ = cheerio.load(botRes.data);
+        const ogTitle =
+          $("meta[property=\"og:title\"]").attr("content") ||
+          $("meta[name=\"twitter:title\"]").attr("content") ||
+          $("title").text() ||
+          "";
+        const ogDesc =
+          $("meta[property=\"og:description\"]").attr("content") ||
+          $("meta[name=\"description\"]").attr("content") ||
+          $("meta[name=\"twitter:description\"]").attr("content") ||
+          "";
+        const ogImage =
+          $("meta[property=\"og:image\"]").attr("content") ||
+          $("meta[name=\"twitter:image\"]").attr("content") ||
+          "";
+        const ogVideo =
+          $("meta[property=\"og:video:secure_url\"]").attr("content") ||
+          $("meta[property=\"og:video\"]").attr("content") ||
+          $("meta[property=\"og:video:url\"]").attr("content") ||
+          "";
+
+        if (ogTitle && !result.title) {
+          result.title = decodeHtmlEntities(ogTitle.trim());
+        }
+        if (ogDesc && ogDesc.length > result.description.length) {
+          result.description = decodeHtmlEntities(ogDesc.trim());
+        }
+        if (ogImage && !result.thumbnailUrl) {
+          result.thumbnailUrl = ogImage.trim();
+        }
+        if (ogVideo && !result.videoUrl && ogVideo.startsWith("http")) {
+          result.videoUrl = ogVideo.trim();
+        }
+      }
+    } catch (botErr) {
+      logger.warn("Bot UA metadata fetch failed", {
+        ua,
+        message: botErr.message,
+      });
+    }
+  }
+
+  const hasAny =
+    result.title ||
+    result.description ||
+    result.caption ||
+    result.author ||
+    result.thumbnailUrl ||
+    result.videoUrl;
+
+  return hasAny ? result : null;
+}
+
+/**
  * @param {string} url Target social/video URL.
  * @return {Promise<Object|null>}
  */
 async function fetchProxyMetadata(url) {
+  const zeroKeyData = await fetchZeroKeySocialMetadata(url);
+
   try {
     const rapidApiKey = process.env.RAPIDAPI_KEY || "";
 
     if (!rapidApiKey) {
-      logger.warn("RAPIDAPI_KEY is not set. Skipping proxy fallback.");
-      return null;
+      logger.info(
+          "RAPIDAPI_KEY is not set; using zero-key social metadata extractor.",
+      );
+      return zeroKeyData;
     }
 
     logger.info("Triggering proxy metadata API fallback.");
@@ -516,13 +649,13 @@ async function fetchProxyMetadata(url) {
         },
     );
 
-    return response.data;
+    return Object.assign({}, zeroKeyData || {}, response.data || {});
   } catch (error) {
     logger.warn("Proxy metadata scraper failed", {
       message: error.message,
     });
 
-    return null;
+    return zeroKeyData;
   }
 }
 
@@ -640,14 +773,16 @@ function isYouTubeUrl(url) {
  * @return {boolean}
  */
 function isVideoSocialUrl(url) {
-  const lower = url.toLowerCase();
+  const lower = String(url || "").toLowerCase();
 
   return (
     isYouTubeUrl(lower) ||
     lower.includes("tiktok.com") ||
     lower.includes("instagram.com") ||
-    lower.includes("facebook.com/reel") ||
-    lower.includes("fb.watch")
+    lower.includes("facebook.com") ||
+    lower.includes("fb.watch") ||
+    lower.includes("x.com") ||
+    lower.includes("twitter.com")
   );
 }
 
@@ -671,6 +806,8 @@ function proxyDataToEvidence(proxyData) {
   pushField("PROXY CAPTION", proxyData.caption);
   pushField("PROXY AUTHOR", proxyData.author);
   pushField("PROXY AUTHOR", proxyData.author_name);
+  pushField("THUMBNAIL", proxyData.thumbnailUrl);
+  pushField("THUMBNAIL", proxyData.thumbnail_url);
 
   return parts.join("\n");
 }
@@ -1121,7 +1258,7 @@ const scrapevideometadata = onRequest(
         });
       }
 
-      const {url} = req.body || {};
+      const {url, sharedText} = req.body || {};
 
       if (!url) {
         return res.status(400).json({
@@ -1156,6 +1293,7 @@ const scrapevideometadata = onRequest(
       const tempVideoPath = path.join(os.tmpdir(), `vid_${Date.now()}.mp4`);
 
       let uploadedFile = null;
+      let useNativeYouTubeUri = false;
       let scrapedStandard = null;
       let promptEvidence = `SOURCE URL: ${normalizedUrl}\n`;
 
@@ -1163,6 +1301,11 @@ const scrapevideometadata = onRequest(
         let hasReadableEvidence = false;
         let hasVideoEvidence = false;
         let proxyData = null;
+
+        if (sharedText && typeof sharedText === "string" && sharedText.trim()) {
+          promptEvidence += `USER SHARED CAPTION:\n${sharedText.trim()}\n`;
+          hasReadableEvidence = true;
+        }
 
         if (isYouTube) {
           logger.info(
@@ -1255,33 +1398,11 @@ const scrapevideometadata = onRequest(
           logger.info("TIER 2 Proxy metadata/video fallback triggered.");
 
           if (isYouTube && videoId) {
-            try {
-              logger.info("Direct YouTube video download triggered.");
-              await downloadYouTubeVideoDirectly(videoId, tempVideoPath);
-              uploadedFile = await fileManager.uploadFile(tempVideoPath, {
-                mimeType: "video/mp4",
-                displayName: "recipe_video",
-              });
-
-              let file = await fileManager.getFile(uploadedFile.file.name);
-              while (file.state === "PROCESSING") {
-                await new Promise((resolve) => setTimeout(resolve, 5000));
-                file = await fileManager.getFile(uploadedFile.file.name);
-              }
-
-              if (file.state === "FAILED") {
-                throw new Error("Gemini video file processing failed.");
-              }
-
-              hasVideoEvidence = true;
-              logger.info(
-                  "YouTube video downloaded and uploaded successfully to Gemini File API.",
-              );
-            } catch (ytdlError) {
-              logger.warn("Direct YouTube video download/upload failed", {
-                message: ytdlError.message,
-              });
-            }
+            useNativeYouTubeUri = true;
+            hasVideoEvidence = true;
+            logger.info(
+                "Using native Gemini YouTube fileUri for direct video/audio inspection.",
+            );
           }
 
           if (!hasVideoEvidence) {
@@ -1353,6 +1474,13 @@ const scrapevideometadata = onRequest(
               fileUri: uploadedFile.file.uri,
             },
           });
+        } else if (useNativeYouTubeUri) {
+          content.push({
+            fileData: {
+              mimeType: "video/mp4",
+              fileUri: normalizedUrl,
+            },
+          });
         }
 
         const sanitizedEvidence = promptEvidence
@@ -1363,9 +1491,9 @@ const scrapevideometadata = onRequest(
         let finalPrompt =
           `${SYSTEM_PROMPT}\n\nEVIDENCE:\n${sanitizedEvidence}`;
 
-        if (uploadedFile) {
+        if (uploadedFile || useNativeYouTubeUri) {
           finalPrompt +=
-            "\n\nA video file is attached. Inspect it for visible recipe " +
+            "\n\nA video is attached. Inspect it for visible recipe " +
             "text, spoken instructions, ingredients, quantities, timers, " +
             "and cooking steps. Only use what is visible or audible.";
         }
@@ -1377,8 +1505,8 @@ const scrapevideometadata = onRequest(
         let result;
         const candidateModels = [
           MODEL_NAME,
+          "gemini-2.5-flash",
           "gemini-2.0-flash",
-          "gemini-1.5-flash",
         ];
         let lastModelError = null;
 
@@ -1394,6 +1522,46 @@ const scrapevideometadata = onRequest(
             logger.warn(
                 `Model ${candidateModel} failed: ${modelErr.message}`,
             );
+          }
+        }
+
+        if (!result && useNativeYouTubeUri) {
+          logger.info(
+              "Native YouTube fileUri failed across models; trying ytdl / text-only fallback.",
+          );
+          try {
+            await downloadYouTubeVideoDirectly(videoId, tempVideoPath);
+            uploadedFile = await fileManager.uploadFile(tempVideoPath, {
+              mimeType: "video/mp4",
+              displayName: "recipe_video",
+            });
+          } catch (ytdlError) {
+            logger.warn("Direct YouTube video download fallback failed", {
+              message: ytdlError.message,
+            });
+          }
+
+          const fallbackContent = [];
+          if (uploadedFile && uploadedFile.file) {
+            fallbackContent.push({
+              fileData: {
+                mimeType: uploadedFile.file.mimeType,
+                fileUri: uploadedFile.file.uri,
+              },
+            });
+          }
+          fallbackContent.push({text: finalPrompt});
+
+          for (const candidateModel of candidateModels) {
+            try {
+              const model = genAI.getGenerativeModel({
+                model: candidateModel,
+              });
+              result = await model.generateContent(fallbackContent);
+              if (result) break;
+            } catch (modelErr) {
+              lastModelError = modelErr;
+            }
           }
         }
 
@@ -1491,5 +1659,7 @@ module.exports = {
   extractTimersFromText,
   parseSchemaOrgRecipe,
   scrapeStandardPageEvidence,
+  isVideoSocialUrl,
+  extractYouTubeVideoId,
 };
 

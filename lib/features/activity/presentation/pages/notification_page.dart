@@ -60,7 +60,7 @@ class NotificationPage extends ConsumerWidget {
           notificationsAsync.when(
             data: (notifications) {
               if (notifications.isEmpty) {
-                return AppEmptyState(
+                return AppEmptyState.empty(
                   icon: CupertinoIcons.bell_slash,
                   title: t.noNotificationsYet,
                   message: t.noNotificationsYetMessage,

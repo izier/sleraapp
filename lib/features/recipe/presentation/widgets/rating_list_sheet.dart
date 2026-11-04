@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -63,7 +64,7 @@ class RatingListSheet extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: Text(
-                'Unable to load reviews. Check console for index requirement.',
+                t.unableToLoadReviews,
                 textAlign: TextAlign.center,
                 style: AppTypography.subheadline.copyWith(
                   color: theme.colorScheme.error,
@@ -141,6 +142,7 @@ class _RatingItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
     final profileAsync = ref.watch(userProfileProvider(rating.userId));
 
     return Padding(
@@ -255,7 +257,7 @@ class _RatingItem extends ConsumerWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Notes',
+                              t.notes,
                               style: AppTypography.footnoteEmphasized.copyWith(
                                 color: theme.colorScheme.primary,
                               ),
@@ -305,7 +307,7 @@ class _RatingItem extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Cooked this ${rating.cookCountAtTime} ${rating.cookCountAtTime == 1 ? 'time' : 'times'}',
+                      t.cookedCountTimes(rating.cookCountAtTime),
                       style: AppTypography.footnoteEmphasized.copyWith(
                         color: theme.colorScheme.secondary,
                         fontStyle: FontStyle.italic,
@@ -379,9 +381,12 @@ class _RatingMenuButton extends ConsumerWidget {
               .read(socialActionsProvider.notifier)
               .blockUser(rating.userId);
           if (context.mounted) {
-            ScaffoldMessenger.of(
+            SleraToast.info(
               context,
-            ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
+              t.userBlocked,
+              actionLabel: t.blockedUsers,
+              openRoute: RouteNames.blockedUsers,
+            );
           }
         }
       },

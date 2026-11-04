@@ -148,10 +148,11 @@ class _SavedRecipesList extends ConsumerWidget {
             .toList();
 
         if (filtered.isEmpty && query.isNotEmpty) {
-          return AppEmptyState(
-            icon: CupertinoIcons.search,
+          return AppEmptyState.searchEmpty(
+            query: query,
             title: t.noRecipesFound,
             message: t.tryAnotherSearchOrAddRecipe,
+            isFullPage: true,
           );
         }
 
@@ -161,20 +162,11 @@ class _SavedRecipesList extends ConsumerWidget {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding,
-                    ),
-                    child: AppEmptyState(
-                      icon: CupertinoIcons.bookmark,
-                      title: t.noSavedRecipes,
-                      message: t.yourRecipesWillAppearHere,
-                    ),
-                  ),
-                ),
+              AppEmptyState.initial(
+                useSliver: true,
+                icon: CupertinoIcons.bookmark,
+                title: t.noSavedRecipes,
+                message: t.yourRecipesWillAppearHere,
               ),
             ],
           );
@@ -283,16 +275,17 @@ class _SavedBitesList extends ConsumerWidget {
         }).toList();
 
         if (filtered.isEmpty && query.isNotEmpty) {
-          return AppEmptyState(
-            icon: CupertinoIcons.search,
+          return AppEmptyState.searchEmpty(
+            query: query,
             title: t.noSavedBitesFound,
             message: t.noSavedBitesFoundQuery(query),
+            isFullPage: true,
           );
         }
 
         if (bites.isEmpty) {
           return Center(
-            child: AppEmptyState(
+            child: AppEmptyState.initial(
               icon: CupertinoIcons.play_rectangle,
               title: t.noSavedBites,
               message: t.noSavedBitesDesc,
@@ -567,6 +560,7 @@ class _CollectionFolderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return SleraCard.elevated(
       borderRadius: AppRadius.card,
@@ -622,7 +616,7 @@ class _CollectionFolderCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${collection.collaboratorIds.length} Members',
+                              t.chatMembersCount(collection.collaboratorIds.length),
                               style: const TextStyle(
                                 color: AppColors.textOnDark,
                                 fontSize: 10,
@@ -656,14 +650,14 @@ class _CollectionFolderCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${collection.itemCount} items',
+                        t.chatItemsCount(collection.itemCount),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       if (collection.isCollaborative)
                         Text(
-                          'by ${collection.ownerName}',
+                          t.byAuthor(collection.ownerName),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(

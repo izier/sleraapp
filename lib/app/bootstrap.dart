@@ -87,20 +87,20 @@ void _registerGlobalErrorHandlers() {
     if (kDebugMode) {
       return ErrorWidget(details.exception);
     }
-    return const Material(
+    return Material(
       type: MaterialType.transparency,
       child: Center(
         child: Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(CupertinoIcons.exclamationmark_circle, size: 28, color: AppColors.aiProcessing),
-              SizedBox(height: AppSpacing.xs),
+              const Icon(CupertinoIcons.exclamationmark_circle, size: 28, color: AppColors.aiProcessing),
+              const SizedBox(height: AppSpacing.xs),
               Text(
-                'Something went wrong displaying this section.',
+                lookupAppLocalizations(PlatformDispatcher.instance.locale).errorDisplayingSection,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.aiProcessing),
+                style: const TextStyle(fontSize: 12, color: AppColors.aiProcessing),
               ),
             ],
           ),

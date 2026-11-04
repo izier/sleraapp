@@ -8,13 +8,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/utils/unit_converter.dart';
 import '../../../../shared/utils/allergen_dictionary.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -74,7 +77,6 @@ class PantryListContent extends ConsumerStatefulWidget {
     String? initialBarcode,
   }) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     final data = await UnifiedItemSheet.show(
       context,
@@ -89,7 +91,9 @@ class PantryListContent extends ConsumerStatefulWidget {
 
     final user = ref.read(authStateProvider).value;
     if (user == null) {
-      messenger.showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+      if (context.mounted) {
+        SleraToast.error(context, t.notAuthenticated);
+      }
       return;
     }
 
@@ -109,12 +113,14 @@ class PantryListContent extends ConsumerStatefulWidget {
             ),
             barcode: data.barcode ?? initialBarcode,
           );
-      messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+      if (context.mounted) {
+        SleraToast.success(context, t.pantryItemAdded);
+      }
     } catch (e, st) {
       debugPrint('[PantryListContent] showAddSheet error: $e\n$st');
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -124,10 +130,9 @@ class PantryListContent extends ConsumerStatefulWidget {
     String lineId,
     AppLocalizations t,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final user = ref.read(authStateProvider).asData?.value;
     if (user == null) {
-      messenger.showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+      SleraToast.error(context, t.notAuthenticated);
       return;
     }
     try {
@@ -142,9 +147,7 @@ class PantryListContent extends ConsumerStatefulWidget {
     } catch (e, st) {
       debugPrint('[PantryListContent] _confirm error: $e\n$st');
       if (context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     }
   }
@@ -198,7 +201,6 @@ class PantryListContent extends ConsumerStatefulWidget {
                 ),
               ),
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
                 final user = ref.read(authStateProvider).value;
                 Navigator.of(menuContext, rootNavigator: true).pop(); // Dismiss menu immediately
                 if (user != null) {
@@ -208,9 +210,9 @@ class PantryListContent extends ConsumerStatefulWidget {
                         .read(pantryRepositoryProvider)
                         .deleteLine(householdId: householdId, lineId: item.id);
                   } catch (e) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(e.toString())),
-                    );
+                    if (context.mounted) {
+                      SleraToast.error(context, e.toString());
+                    }
                   }
                 }
               },
@@ -276,7 +278,6 @@ class PantryListContent extends ConsumerStatefulWidget {
       lastUpdatedAt: DateTime.now(),
     );
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final householdId = await resolvePantryHouseholdId(user);
       await ref
@@ -287,11 +288,13 @@ class PantryListContent extends ConsumerStatefulWidget {
             expectedLastUpdatedAt: line.lastUpdatedAt,
           );
     } on PantryWriteConflictException {
-      messenger.showSnackBar(SnackBar(content: Text(t.pantryUpdateConflict)));
+      if (context.mounted) {
+        SleraToast.warning(context, t.pantryUpdateConflict);
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 }
@@ -364,9 +367,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
           if (mounted) {
             ref.read(selectedPantryItemIdsProvider.notifier).state =
                 selectedSnapshot;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(e.toString())));
+            SleraToast.error(context, e.toString());
           }
         } finally {
           if (mounted) setState(() => _isDeletingSelected = false);
@@ -380,7 +381,6 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
     final t = AppLocalizations.of(context)!;
     final controller = ref.read(shoppingListControllerProvider);
-    final messenger = ScaffoldMessenger.of(context);
 
     try {
       for (final line in emptyLines) {
@@ -391,15 +391,18 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
               : '1',
         );
       }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.shoppingRecipeIngredientsAdded(emptyLines.length)),
-        ),
-      );
+      if (mounted) {
+        SleraToast.success(
+          context,
+          t.shoppingRecipeIngredientsAdded(emptyLines.length),
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -407,7 +410,6 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final prevLine = line;
 
     final newQty = (line.quantityValue > 1.0) ? line.quantityValue - 1.0 : 0.0;
@@ -442,34 +444,32 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             haptic: newQty <= 0 ? SleraHaptic.medium : SleraHaptic.light,
           );
 
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.pantryConsumedToast(line.displayName)),
-          action: SnackBarAction(
-            label: t.undo,
-            onPressed: () async {
-              try {
-                await ref
-                    .read(pantryRepositoryProvider)
-                    .updateLine(
-                      householdId: householdId,
-                      line: prevLine,
-                      expectedLastUpdatedAt: updated.lastUpdatedAt,
-                    );
-              } catch (e, st) {
-                debugPrint('[PantryListContent] undo quickConsume error: $e\n$st');
-              }
-            },
-          ),
+      if (mounted) {
+        SleraToast.info(
+          context,
+          t.pantryConsumedToast(line.displayName),
           duration: const Duration(seconds: 4),
-        ),
-      );
+          actionLabel: t.undo,
+          onAction: () async {
+            try {
+              await ref
+                  .read(pantryRepositoryProvider)
+                  .updateLine(
+                    householdId: householdId,
+                    line: prevLine,
+                    expectedLastUpdatedAt: updated.lastUpdatedAt,
+                  );
+            } catch (e, st) {
+              debugPrint('[PantryListContent] undo quickConsume error: $e\n$st');
+            }
+          },
+        );
+      }
     } catch (e, st) {
       debugPrint('[PantryListContent] _quickConsume error: $e\n$st');
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -519,7 +519,6 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
 
   Future<void> _quickAddToShopping(PantryLine line) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(shoppingListControllerProvider)
@@ -535,17 +534,18 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             SleraSound.actionPop,
             haptic: SleraHaptic.selection,
           );
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.shoppingItemAdded),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (mounted) {
+        SleraToast.success(
+          context,
+          t.shoppingItemAdded,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -774,9 +774,7 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
                       onPressed:
                           widget.onScanBarcode ??
                           () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(t.pantryScanComingSoon)),
-                            );
+                            SleraToast.info(context, t.pantryScanComingSoon);
                           },
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -1016,10 +1014,27 @@ class _PantryListContentState extends ConsumerState<PantryListContent> {
             ],
             if (rawLines.isEmpty) ...[
               const SizedBox(height: AppSpacing.lg),
-              AppEmptyState(
+              AppEmptyState.empty(
                 icon: CupertinoIcons.archivebox,
                 title: t.pantryEmptyTitle,
                 message: t.pantryEmptyMessage,
+                isFullPage: true,
+                action: SleraButton.filled(
+                  onPressed: () => PantryListContent.showAddSheet(context, ref),
+                  label: t.pantryAddSheetTitle,
+                  icon: const Icon(CupertinoIcons.plus, size: 16),
+                ),
+              ),
+            ] else if (filteredLines.isEmpty && _searchQuery.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              AppEmptyState.searchEmpty(
+                query: _searchQuery,
+                title: t.pantrySearchEmpty(_searchQuery),
+                message: t.noSearchResultsHint,
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
                 isFullPage: true,
               ),
             ],

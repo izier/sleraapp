@@ -367,8 +367,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     borderRadius: AppRadius.buttonRadius,
                   ),
                 ),
-                child: const Text(
-                  'Simulate Scan',
+                child: Text(
+                  t.simulateScan,
                   style: AppTypography.buttonLarge,
                 ),
               ),
@@ -388,6 +388,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
   }
 
   Widget _buildHeaderControls(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return Positioned(
       top: MediaQuery.paddingOf(context).top + AppSpacing.md,
       left: AppSpacing.screenPadding,
@@ -441,9 +442,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                const Text(
-                  'SCANNER ACTIVE',
-                  style: TextStyle(
+                Text(
+                  t.scannerActive,
+                  style: const TextStyle(
                     color: AppColors.textOnDark,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -486,9 +487,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
         backgroundColor: AppColors.transparent,
         elevation: 0,
         leading: const SleraBackButton(color: AppColors.textOnDark),
-        title: const Text(
-          'Barcode Scanner (Simulation Mode)',
-          style: TextStyle(color: AppColors.textOnDark),
+        title: Text(
+          t.barcodeScannerSimulationMode,
+          style: const TextStyle(color: AppColors.textOnDark),
         ),
       ),
       body: SafeArea(
@@ -569,8 +570,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView>
                     borderRadius: AppRadius.buttonRadius,
                   ),
                 ),
-                child: const Text(
-                  'Simulate Scanned Product',
+                child: Text(
+                  t.simulateScannedProduct,
                   style: AppTypography.buttonLarge,
                 ),
               ),

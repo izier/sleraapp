@@ -8,6 +8,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../shared/widgets/modals/app_paywall_sheet.dart';
@@ -52,9 +53,7 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
     } catch (_) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _switchingId = null);
@@ -112,16 +111,17 @@ class _KitchenSwitcherSheetState extends ConsumerState<KitchenSwitcherSheet> {
             .createHousehold(name);
         await ref.read(authStateProvider.notifier).refreshProfile();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.createKitchenSuccess)),
+          SleraToast.success(
+            context,
+            t.createKitchenSuccess,
+            actionLabel: t.tapToView,
+            openRoute: RouteNames.householdSettings,
           );
           Navigator.pop(context);
         }
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.errorSomethingWentWrong)),
-          );
+          SleraToast.error(context, t.errorSomethingWentWrong);
         }
       } finally {
         if (mounted) setState(() => _isCreating = false);

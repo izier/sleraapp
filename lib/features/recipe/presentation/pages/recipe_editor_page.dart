@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -230,7 +231,7 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
     final validationError = _recipeValidationError(t);
     if (validationError != null) {
-      _showSnackBar(validationError);
+      SleraToast.warning(context, validationError);
       return;
     }
 
@@ -251,12 +252,12 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
       if (id == null) {
         final error = ref.read(recipeControllerProvider).error;
-        _showSnackBar(error?.toString() ?? t.errorSomethingWentWrong);
+        SleraToast.error(context, error?.toString() ?? t.errorSomethingWentWrong);
         return;
       }
 
       ref.read(recipeDraftProvider.notifier).clearDraft();
-      _showSnackBar(t.recipeSaved);
+      SleraToast.success(context, t.recipeSaved);
       context.pushReplacement(RouteNames.recipeDetailPath(id));
       return;
     }
@@ -266,11 +267,11 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
 
     final state = ref.read(recipeControllerProvider);
     if (state.hasError) {
-      _showSnackBar(state.error?.toString() ?? t.errorSomethingWentWrong);
+      SleraToast.error(context, state.error?.toString() ?? t.errorSomethingWentWrong);
       return;
     }
 
-    _showSnackBar(t.recipeUpdated);
+    SleraToast.success(context, t.recipeUpdated);
     context.pop();
   }
 
@@ -279,12 +280,6 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     if (ingredients.isEmpty) return t.errorEmptyIngredients;
     if (steps.isEmpty) return t.errorEmptySteps;
     return null;
-  }
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _removeIngredient(int index) {

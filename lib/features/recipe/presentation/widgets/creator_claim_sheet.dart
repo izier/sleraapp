@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -74,13 +75,9 @@ class _CreatorClaimSheetState extends ConsumerState<CreatorClaimSheet> {
       if (mounted) {
         if (success) {
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                t?.recipeClaimedSuccess ?? '👑 Recipe successfully claimed! Authorship updated.',
-              ),
-              backgroundColor: AppColors.success,
-            ),
+          SleraToast.success(
+            context,
+            t?.recipeClaimedSuccess ?? '👑 Recipe successfully claimed! Authorship updated.',
           );
         } else {
           setState(() {

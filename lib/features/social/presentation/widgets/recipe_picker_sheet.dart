@@ -98,12 +98,12 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                           Text(
                             _query.isNotEmpty
                                 ? t.noRecipesFound
-                                : 'No recipes available',
+                                : t.noRecipesAvailable,
                             style: AppTypography.headline,
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Create a recipe first or search existing ones to link to your Bite.',
+                            t.createRecipeOrSearchToLink,
                             textAlign: TextAlign.center,
                             style: AppTypography.caption1.copyWith(
                               color: theme.colorScheme.onSurface.withValues(

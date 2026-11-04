@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../presentation/providers/social_provider.dart';
@@ -141,11 +141,9 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
           .unblockUser(widget.profile.id);
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.userUnblockSuccess(widget.profile.displayName)),
-            backgroundColor: AppColors.success,
-          ),
+        SleraToast.success(
+          context,
+          t.userUnblockSuccess(widget.profile.displayName),
         );
       }
     } catch (e) {

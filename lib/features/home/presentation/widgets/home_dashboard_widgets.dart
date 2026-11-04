@@ -14,12 +14,15 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/tabs/slera_tabs.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/domain/entities/pantry_line.dart';
@@ -50,7 +53,6 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
 
   void _addPantryItem(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     final data = await UnifiedItemSheet.show(
       context,
@@ -79,17 +81,23 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
               confidence: ConfidenceLevel.high,
             ),
           );
-      messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+      if (context.mounted) {
+        SleraToast.success(
+          context,
+          t.pantryItemAdded,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=pantry',
+        );
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
   void _addShoppingItem(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     final data = await UnifiedItemSheet.show(
       context,
@@ -112,11 +120,18 @@ class _KitchenGlanceWidgetState extends ConsumerState<KitchenGlanceWidget> {
             category: data.category ?? 'Other',
             storageType: data.storageType ?? 'Pantry',
           );
-      messenger.showSnackBar(SnackBar(content: Text(t.shoppingItemAdded)));
+      if (context.mounted) {
+        SleraToast.success(
+          context,
+          t.shoppingItemAdded,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -1035,8 +1050,7 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final user = ref.watch(authStateProvider).value;
-    final tier = user?.subscriptionTier ?? SubscriptionTier.free;
+    final showAds = ref.watch(isFeatureEnabledProvider(AppFeature.ads));
 
     final List<Widget> cards = [];
     for (int i = 0; i < recipes.length; i++) {
@@ -1055,8 +1069,8 @@ class ShortRecipeRecommendationWidget extends ConsumerWidget {
         ),
       );
 
-      // Intersperse sponsored recipe at index 1 for free tier users
-      if (tier == SubscriptionTier.free && i == 0 && recipes.length > 1) {
+      // Intersperse sponsored recipe at index 1 for free tier users when ads are enabled
+      if (showAds && i == 0 && recipes.length > 1) {
         final sponsoredRecipe = Recipe(
           id: 'sponsored_recipe_home_1',
           title: 'Kecap Bango Chicken Wings',

@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:slera/app/theme/tokens/app_colors.dart';
 import 'package:slera/app/theme/tokens/app_spacing.dart';
 import 'package:slera/app/theme/tokens/app_typography.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
@@ -16,6 +15,7 @@ import 'package:slera/features/shopping/domain/services/ingredient_lookup_servic
 import 'package:slera/features/shopping/presentation/providers/shopping_list_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
 import 'package:slera/shared/utils/string_utils.dart';
+import 'package:slera/shared/widgets/feedback/slera_toast.dart';
 import 'package:slera/shared/widgets/loading/loading_widgets.dart';
 
 class ProductMappingSheet extends ConsumerStatefulWidget {
@@ -194,7 +194,6 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
     if (sku == null) return;
 
     setState(() => _isSubmitting = true);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     final user = ref.read(authStateProvider).value;
 
@@ -220,21 +219,11 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
 
       if (mounted) {
         Navigator.pop(context);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.storeFormatSavedSuccess),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        SleraToast.success(context, t.storeFormatSavedSuccess);
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.resolveMappingError(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.resolveMappingError(e.toString()));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -243,7 +232,6 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
 
   Future<void> _mapItem(String ingredientId) async {
     setState(() => _isSubmitting = true);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     try {
       await ref
@@ -251,21 +239,11 @@ class _ProductMappingSheetState extends ConsumerState<ProductMappingSheet> {
           .resolveMapping(item: widget.item, ingredientId: ingredientId);
       if (mounted) {
         Navigator.pop(context);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.resolveMappingSuccess),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        SleraToast.success(context, t.resolveMappingSuccess);
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(t.resolveMappingError(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.resolveMappingError(e.toString()));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

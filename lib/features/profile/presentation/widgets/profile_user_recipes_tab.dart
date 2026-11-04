@@ -7,6 +7,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
@@ -88,33 +89,27 @@ class _UserRecipeListTabState extends ConsumerState<UserRecipeListTab> {
                 ),
 
               if (filtered.isEmpty && _query.isNotEmpty)
-                SliverFillRemaining(
-                  child: AppEmptyState(
-                    icon: CupertinoIcons.search,
-                    title: t.noRecipesFound,
-                    message: t.tryAnotherSearchOrAddRecipe,
-                  ),
+                AppEmptyState.searchEmpty(
+                  useSliver: true,
+                  query: _query,
+                  title: t.noRecipesFound,
+                  message: t.tryAnotherSearchOrAddRecipe,
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 )
               else if (recipes.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenPadding,
-                      ),
-                      child: AppEmptyState(
-                        icon: CupertinoIcons.doc_text,
-                        title: t.profileNoRecipesYetTitle,
-                        message: t.profileNoRecipesYetBody,
-                        action: OutlinedButton.icon(
-                          onPressed: () =>
-                              context.push(RouteNames.recipeEditor),
-                          icon: const Icon(CupertinoIcons.add),
-                          label: Text(t.createRecipe),
-                        ),
-                      ),
-                    ),
+                AppEmptyState.empty(
+                  useSliver: true,
+                  icon: CupertinoIcons.doc_text,
+                  title: t.profileNoRecipesYetTitle,
+                  message: t.profileNoRecipesYetBody,
+                  action: SleraButton.outlined(
+                    onPressed: () =>
+                        context.push(RouteNames.recipeEditor),
+                    icon: const Icon(CupertinoIcons.add, size: 16),
+                    label: t.createRecipe,
                   ),
                 )
               else

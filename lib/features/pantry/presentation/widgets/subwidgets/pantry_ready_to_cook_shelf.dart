@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../app/router/route_names.dart';
 import '../../../../../app/theme/app_theme_extension.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../recipe/presentation/providers/pantry_recipe_matcher_provider.dart';
 import '../../../../shopping/presentation/providers/shopping_list_provider.dart';
 
@@ -357,14 +359,11 @@ class _PantryMatchCard extends ConsumerWidget {
                                 : '',
                           );
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '${missingIng.name} ditambahkan ke daftar belanja',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                                duration: const Duration(seconds: 2),
-                              ),
+                            SleraToast.success(
+                              context,
+                              t.addedItemToShoppingToast(missingIng.name),
+                              actionLabel: t.tapToView,
+                              openRoute: '${RouteNames.kitchen}?tab=shopping',
                             );
                           }
                         },

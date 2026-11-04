@@ -8,7 +8,9 @@ import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
+import '../../../../../core/feature_flags/app_features.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -26,7 +28,13 @@ import '../../../../recipe/presentation/widgets/price_contribution_sheet.dart';
 class SleraMarketRadarSheet extends ConsumerStatefulWidget {
   const SleraMarketRadarSheet({super.key});
 
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(BuildContext context) async {
+    if (!FeatureGate.checkContextOrPrompt(
+      context,
+      AppFeature.marketRadarTrends,
+    )) {
+      return;
+    }
     final t = AppLocalizations.of(context)!;
     return AppBottomSheet.show(
       context: context,
@@ -309,7 +317,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
             if (filteredItems.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: AppEmptyState(
+                child: AppEmptyState.searchEmpty(
                   icon: CupertinoIcons.chart_bar_alt_fill,
                   title: t.marketRadarEmptyCommodityTitle,
                   message: t.marketRadarEmptyCommodityMsg,
@@ -384,7 +392,7 @@ class _SleraMarketRadarSheetState extends ConsumerState<SleraMarketRadarSheet> {
         if (trend.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: AppEmptyState(
+            child: AppEmptyState.empty(
               icon: CupertinoIcons.cart_badge_plus,
               title: t.marketRadarEmptySembakoTitle,
               message: t.marketRadarEmptySembakoMsg,

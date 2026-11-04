@@ -7,10 +7,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../../../../shared/widgets/inputs/voice_item_capture_sheet.dart';
@@ -68,6 +71,17 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
+    if (tab == 'shopping' && _tabController.index != 1) {
+      _tabController.animateTo(1);
+    } else if (tab == 'pantry' && _tabController.index != 0) {
+      _tabController.animateTo(0);
+    }
+  }
+
+  @override
   void didUpdateWidget(KitchenPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     final tab = GoRouterState.of(context).uri.queryParameters['tab'];
@@ -92,8 +106,10 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
 
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
     if (_isProcessingReceipt) return;
+    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.aiReceiptOcr)) {
+      return;
+    }
 
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
     final shoppingController = ref.read(shoppingListControllerProvider);
     final confirmed = await confirmAiCreditSpend(
@@ -118,12 +134,10 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       if (!mounted || !context.mounted) return;
       final message = _receiptStageLabel(t, stage);
       setState(() => _receiptStageMessage = message);
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(milliseconds: 1200),
-        ),
+      SleraToast.loading(
+        context,
+        message,
+        duration: const Duration(milliseconds: 1200),
       );
     }
 
@@ -135,15 +149,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       );
       if (!context.mounted) return;
       if (receiptBatch == null || receiptBatch.drafts.isEmpty) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              t.receiptNoItemsFound,
-              style: const TextStyle(color: AppColors.textOnPrimary),
-            ),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.receiptNoItemsFound);
         return;
       }
 
@@ -168,27 +174,23 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         receiptBatch,
         reviewedItems,
       );
+      if (!context.mounted) return;
       if (addedCount > 0) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.receiptItemsAdded(addedCount))),
+        SleraToast.success(
+          context,
+          t.receiptItemsAdded(addedCount),
+          actionLabel: t.tapToView,
+          onAction: () => _tabController.animateTo(1),
         );
       } else {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              t.receiptNoItemsFound,
-              style: const TextStyle(color: AppColors.textOnPrimary),
-            ),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.receiptNoItemsFound);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final message = e is AiCreditException
           ? _aiCreditMessage(t, e.reason)
           : t.receiptProcessingError(e.toString());
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      SleraToast.error(context, message);
     } finally {
       if (mounted) {
         setState(() {
@@ -309,8 +311,10 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
   }
 
   Future<void> _startVoiceAdd(BuildContext context) async {
+    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.voiceItemCapture)) {
+      return;
+    }
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final locale = Localizations.localeOf(context);
 
     final transcript = await VoiceItemCaptureSheet.show(
@@ -358,15 +362,20 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
         );
         added++;
       }
-      if (mounted && added > 0) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(added))),
+      if (mounted && context.mounted && added > 0) {
+        SleraToast.success(
+          context,
+          t.shoppingRecipeIngredientsAdded(added),
+          actionLabel: t.tapToView,
+          onAction: () => _tabController.animateTo(1),
         );
       }
     } else {
       final user = ref.read(authStateProvider).value;
       if (user == null) {
-        messenger.showSnackBar(SnackBar(content: Text(t.notAuthenticated)));
+        if (context.mounted) {
+          SleraToast.error(context, t.notAuthenticated);
+        }
         return;
       }
       try {
@@ -388,12 +397,17 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           );
           added++;
         }
-        if (mounted && added > 0) {
-          messenger.showSnackBar(SnackBar(content: Text(t.pantryItemAdded)));
+        if (mounted && context.mounted && added > 0) {
+          SleraToast.success(
+            context,
+            t.pantryItemAdded,
+            actionLabel: t.tapToView,
+            onAction: () => _tabController.animateTo(0),
+          );
         }
       } catch (_) {
-        if (mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+        if (mounted && context.mounted) {
+          SleraToast.error(context, t.errorSomethingWentWrong);
         }
       }
     }

@@ -20,6 +20,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../services/audio/sound_service.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../activity/presentation/providers/notification_provider.dart';
@@ -138,15 +139,11 @@ class AccountSettingsPage extends ConsumerWidget {
     try {
       await notifier.deleteAccount();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.deleteAccountSuccess)));
+      SleraToast.success(context, t.deleteAccountSuccess);
       context.go(RouteNames.landing);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.errorSomethingWentWrong)));
+      SleraToast.error(context, t.errorSomethingWentWrong);
     }
   }
 }
@@ -950,19 +947,11 @@ class BillingPlansSettingsPage extends ConsumerWidget {
                     if (billing.isAvailable) {
                       await billing.restorePurchases();
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(t.restoringPurchasesWait),
-                          ),
-                        );
+                        SleraToast.info(context, t.restoringPurchasesWait);
                       }
                     } else {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(t.storeBillingNotAvailable),
-                          ),
-                        );
+                        SleraToast.warning(context, t.storeBillingNotAvailable);
                       }
                     }
                   },

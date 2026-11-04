@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../profile/domain/entities/household_invitation.dart';
@@ -37,17 +39,16 @@ class _PendingHouseholdInviteBannerState
           .acceptInvite(widget.invite.id);
       await ref.read(authStateProvider.notifier).refreshProfile();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.inviteAccepted(widget.invite.householdName)),
-          ),
+        SleraToast.success(
+          context,
+          t.inviteAccepted(widget.invite.householdName),
+          actionLabel: t.tapToView,
+          openRoute: RouteNames.householdSettings,
         );
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -64,15 +65,11 @@ class _PendingHouseholdInviteBannerState
           .read(householdInvitationServiceProvider)
           .declineInvite(widget.invite.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.inviteDeclined)),
-        );
+        SleraToast.info(context, t.inviteDeclined);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.errorSomethingWentWrong)),
-        );
+        SleraToast.error(context, t.errorSomethingWentWrong);
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);

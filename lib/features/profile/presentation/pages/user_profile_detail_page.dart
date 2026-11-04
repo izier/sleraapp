@@ -14,6 +14,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -366,8 +367,11 @@ class _PublicProfileHeader extends ConsumerWidget {
 
                   final blockedIds = ref.read(blockedUsersProvider).value ?? {};
                   if (blockedIds.contains(profile.id)) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.youHaveBlockedUser)),
+                    SleraToast.warning(
+                      context,
+                      t.youHaveBlockedUser,
+                      actionLabel: t.blockedUsers,
+                      openRoute: RouteNames.blockedUsers,
                     );
                     return;
                   }
@@ -418,12 +422,7 @@ class _PublicProfileHeader extends ConsumerWidget {
                   Clipboard.setData(
                     ClipboardData(text: 'https://slera.app/@$handle'),
                   );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(t.profileLinkCopied),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
+                  SleraToast.success(context, t.profileLinkCopied);
                 },
               ),
             ],
@@ -675,16 +674,17 @@ class _ProfileMenuButton extends ConsumerWidget {
           if (isBlocked) {
             await social.unblockUser(userId);
             if (context.mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(t.userUnblocked)));
+              SleraToast.success(context, t.userUnblocked);
             }
           } else {
             await social.blockUser(userId);
             if (context.mounted) {
-              ScaffoldMessenger.of(
+              SleraToast.info(
                 context,
-              ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
+                t.userBlocked,
+                actionLabel: t.blockedUsers,
+                openRoute: RouteNames.blockedUsers,
+              );
             }
           }
         } else if (value == 'report') {

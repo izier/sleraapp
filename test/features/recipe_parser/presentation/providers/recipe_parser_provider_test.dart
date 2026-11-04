@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('recipeImportUrlFromInput', () {
-    test('accepts exactly one http or https URL', () {
+    test('accepts bare http or https URL', () {
       expect(
         recipeImportUrlFromInput(' https://example.com/recipe '),
         'https://example.com/recipe',
@@ -22,19 +22,21 @@ void main() {
       );
     });
 
-    test('rejects text-only and mixed text plus URL input', () {
-      expect(recipeImportUrlFromInput('2 eggs and flour'), isNull);
+    test('extracts URL and shared caption from mixed social share payloads', () {
       expect(
         recipeImportUrlFromInput('Recipe: https://example.com/recipe'),
-        isNull,
+        'https://example.com/recipe',
       );
       expect(
-        recipeImportUrlFromInput('https://example.com/recipe ingredients'),
-        isNull,
+        recipeImportAdditionalContextFromInput(
+          'Resep Ayam Crispy! https://vt.tiktok.com/ZS12345/ Bahan: 500g ayam',
+        ),
+        'Resep Ayam Crispy! Bahan: 500g ayam',
       );
     });
 
-    test('rejects unsupported URL schemes', () {
+    test('rejects text-only and unsupported URL schemes', () {
+      expect(recipeImportUrlFromInput('2 eggs and flour'), isNull);
       expect(recipeImportUrlFromInput('ftp://example.com/recipe'), isNull);
       expect(recipeImportUrlFromInput('example.com/recipe'), isNull);
     });
@@ -328,6 +330,63 @@ void main() {
       expect(steps, hasLength(2));
       expect(steps[0]['timers'], [1800]); // 30 mins
       expect(steps[0]['imageUrls'], ['https://img-global.cpcdn.com/steps/1.jpg']);
+    });
+
+    test('recipeMapFromSchemaOrgJsonLd unwraps HowToSection and decodes HTML entities', () {
+      final blogJsonLd = {
+        '@context': 'https://schema.org',
+        '@type': ['Recipe', 'Article'],
+        'name': 'Mom&#39;s Mac &amp; Cheese',
+        'description': 'Creamy &amp; cheesy pasta.',
+        'recipeYield': ['6 servings'],
+        'recipeIngredient': [
+          '250 g macaroni &amp; cheese pasta',
+          '&frac12; cup cheddar',
+        ],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToSection',
+            'name': 'Sauce Prep',
+            'itemListElement': [
+              {
+                '@type': 'HowToStep',
+                'text': '<p>Melt butter &amp; whisk flour for 2 minutes.</p>',
+                'image': {'url': 'https://example.com/step-sauce.jpg'},
+              },
+              {
+                '@type': 'HowToStep',
+                'text': 'Bake for 20 minutes until golden.',
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(hasSufficientStructuredRecipeForTesting(blogJsonLd), isTrue);
+
+      final map = recipeMapFromSchemaOrgJsonLdForTesting(
+        blogJsonLd,
+        detectedSourceUrl: 'https://example.com/mac-and-cheese',
+      );
+
+      expect(map['title'], "Mom's Mac & Cheese");
+      expect(map['description'], 'Creamy & cheesy pasta.');
+      expect(map['servings'], 6);
+
+      final ingredients = map['ingredients'] as List;
+      expect(ingredients, hasLength(2));
+      expect(ingredients[1]['quantity'], 0.5);
+      expect(ingredients[1]['unit'], 'cup');
+
+      final steps = map['steps'] as List;
+      expect(steps, hasLength(2));
+      expect(
+        steps[0]['instruction'],
+        'Melt butter & whisk flour for 2 minutes.',
+      );
+      expect(steps[0]['timers'], [120]);
+      expect(steps[0]['imageUrls'], ['https://example.com/step-sauce.jpg']);
+      expect(steps[1]['timers'], [1200]);
     });
   });
 }

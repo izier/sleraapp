@@ -22,10 +22,13 @@ import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../core/monetization/ai_credit_confirmation.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../providers/creator_claim_provider.dart';
 import '../widgets/creator_claim_sheet.dart';
 import '../../../../shared/utils/tag_translator.dart';
@@ -2154,13 +2157,11 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                       originalAuthorName: recipe.authorName,
                     );
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        added ? t.repostRecipeSuccess : t.repostRemoved,
-                      ),
-                    ),
-                  );
+                  if (added) {
+                    SleraToast.success(context, t.repostRecipeSuccess);
+                  } else {
+                    SleraToast.info(context, t.repostRemoved);
+                  }
                 }
               },
             ),
@@ -2211,16 +2212,17 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                 if (isBlocked) {
                   await social.unblockUser(recipe.authorId);
                   if (mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(t.userUnblocked)));
+                    SleraToast.success(context, t.userUnblocked);
                   }
                 } else {
                   await social.blockUser(recipe.authorId);
                   if (mounted) {
-                    ScaffoldMessenger.of(
+                    SleraToast.info(
                       context,
-                    ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
+                      t.userBlocked,
+                      actionLabel: t.blockedUsers,
+                      openRoute: RouteNames.blockedUsers,
+                    );
                   }
                 }
               },
@@ -2235,7 +2237,6 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
   Future<void> _addMissingIngredients(Recipe recipe) async {
     if (!mounted) return;
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
 
     try {
       final pantryLines = ref
@@ -2253,25 +2254,25 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
           );
       if (!mounted) return;
 
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            added == 0
-                ? t.shoppingRecipeAlreadyCovered
-                : t.shoppingRecipeIngredientsAdded(added),
-          ),
-          action: SnackBarAction(
-            label: t.tapToView,
-            onPressed: () => context.go('${RouteNames.kitchen}?tab=shopping'),
-          ),
-        ),
-      );
+      if (added == 0) {
+        SleraToast.info(
+          context,
+          t.shoppingRecipeAlreadyCovered,
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      } else {
+        SleraToast.success(
+          context,
+          t.shoppingRecipeIngredientsAdded(added),
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      }
     } catch (e, st) {
       debugPrint('[RecipeDetailPage] Error adding recipe to shopping: $e\n$st');
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      SleraToast.error(context, t.errorSomethingWentWrong);
     }
   }
 
@@ -2290,6 +2291,15 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
       return;
     }
 
+    if (!recipe.translations.containsKey(locale) &&
+        !FeatureGate.checkOrPrompt(
+          context,
+          ref,
+          AppFeature.aiRecipeTranslation,
+        )) {
+      return;
+    }
+
     final t = AppLocalizations.of(context)!;
 
     await translationController.translate(recipe, locale);
@@ -2298,9 +2308,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
 
     final newState = ref.read(recipeTranslationProvider(widget.id));
     if (newState.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.translationFailed(newState.error!))),
-      );
+      SleraToast.error(context, t.translationFailed(newState.error!));
     } else if (newState.translatedRecipe != null) {
       setState(() => _showTranslated = true);
     }
@@ -2343,11 +2351,18 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     String? goalKey,
   }) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final normalizedKey = goalKey ?? normalizedVariationGoalKey(goal);
 
     if (recipe.variations.containsKey(normalizedKey)) {
       setState(() => _showAdapted = true);
+      return;
+    }
+
+    if (!FeatureGate.checkOrPrompt(
+      context,
+      ref,
+      AppFeature.aiRecipeAdaptation,
+    )) {
       return;
     }
 
@@ -2359,18 +2374,10 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     );
     if (!confirmed || !mounted) return;
 
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(minutes: 2),
-        content: Row(
-          children: [
-            const AppleSmallLoadingIndicator(),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text(t.variationGenerationStarted)),
-          ],
-        ),
-      ),
+    SleraToast.loading(
+      context,
+      t.variationGenerationStarted,
+      duration: const Duration(minutes: 2),
     );
 
     final adaptationController = ref.read(
@@ -2381,32 +2388,25 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
     if (!mounted) return;
 
     final newState = ref.read(recipeAdaptationProvider(widget.id));
-    messenger.hideCurrentSnackBar();
+    SleraToast.dismiss();
     if (newState.error != null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.adaptationFailed(newState.error!)),
-          action: SnackBarAction(
-            label: t.retry,
-            onPressed: () => _adaptRecipe(recipe, goal, goalKey: goalKey),
-          ),
-        ),
+      SleraToast.error(
+        context,
+        t.adaptationFailed(newState.error!),
+        actionLabel: t.retry,
+        onAction: () => _adaptRecipe(recipe, goal, goalKey: goalKey),
       );
     } else if (newState.adaptedRecipe != null) {
       final adapted = newState.adaptedRecipe!;
       setState(() => _showAdapted = true);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(t.variationGenerationFinished(adapted.title)),
-          action: adapted.id.isNotEmpty && adapted.id != recipe.id
-              ? SnackBarAction(
-                  label: t.openRecipe,
-                  onPressed: () {
-                    context.push(RouteNames.recipeDetailPath(adapted.id));
-                  },
-                )
-              : null,
-        ),
+      final canOpenAdapted = adapted.id.isNotEmpty && adapted.id != recipe.id;
+      SleraToast.success(
+        context,
+        t.variationGenerationFinished(adapted.title),
+        actionLabel: canOpenAdapted ? t.openRecipe : null,
+        openRoute: canOpenAdapted
+            ? RouteNames.recipeDetailPath(adapted.id)
+            : null,
       );
     }
   }
@@ -2429,7 +2429,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
         children: [
           if (violations.isNotEmpty) ...[
             Text(
-              'Matches your restrictions: ${violations.join(', ')}',
+              t.matchesYourRestrictions(violations.join(', ')),
               style: AppTypography.footnote.copyWith(
                 color: theme.colorScheme.error,
                 fontWeight: FontWeight.w600,
@@ -2438,8 +2438,8 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
             const SizedBox(height: AppSpacing.md),
           ],
           if (alternatives.isNotEmpty) ...[
-            const Text(
-              'Common alternatives:',
+            Text(
+              t.commonAlternatives,
               style: AppTypography.labelMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -3193,7 +3193,6 @@ class _IngredientListItem extends ConsumerWidget {
                   color: theme.colorScheme.primary,
                   onPressed: () async {
                     final t = AppLocalizations.of(context)!;
-                    final messenger = ScaffoldMessenger.of(context);
                     try {
                       await ref
                           .read(shoppingListControllerProvider)
@@ -3203,16 +3202,17 @@ class _IngredientListItem extends ConsumerWidget {
                                 ? '${ingredient.quantity == ingredient.quantity.toInt() ? ingredient.quantity.toInt() : ingredient.quantity}${ingredient.unit.isNotEmpty ? ' ${ingredient.unit}' : ''}'
                                 : '',
                           );
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(t.shoppingRecipeIngredientsAdded(1)),
-                        ),
+                      if (!context.mounted) return;
+                      SleraToast.success(
+                        context,
+                        t.shoppingRecipeIngredientsAdded(1),
+                        actionLabel: t.tapToView,
+                        openRoute: '${RouteNames.kitchen}?tab=shopping',
                       );
                     } catch (e, st) {
                       debugPrint('[RecipeDetailPage] Error adding single item to shopping: $e\n$st');
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(t.errorSomethingWentWrong)),
-                      );
+                      if (!context.mounted) return;
+                      SleraToast.error(context, t.errorSomethingWentWrong);
                     }
                   },
                 ),
@@ -3343,23 +3343,19 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           label: '',
           color: widget.recipe.isSavedByMe ? theme.colorScheme.primary : null,
           onTap: () async {
-            final messenger = ScaffoldMessenger.of(context);
             final wasSaved = widget.recipe.isSavedByMe;
             await social.toggleSave(widget.recipe.id, wasSaved);
             if (context.mounted) {
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    wasSaved ? t.removedFromSaved : t.savedToCollection,
-                  ),
-                  action: wasSaved
-                      ? null
-                      : SnackBarAction(
-                          label: t.tapToView,
-                          onPressed: () => context.go(RouteNames.profile),
-                        ),
-                ),
-              );
+              if (wasSaved) {
+                SleraToast.info(context, t.removedFromSaved);
+              } else {
+                SleraToast.success(
+                  context,
+                  t.savedToCollection,
+                  actionLabel: t.tapToView,
+                  openRoute: RouteNames.saved,
+                );
+              }
             }
           },
         ),
@@ -3493,9 +3489,17 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                       .read(chatControllerProvider)
                       .sendRecipe(roomId: room.id, recipe: widget.recipe);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(
+                    SleraToast.success(
                       context,
-                    ).showSnackBar(SnackBar(content: Text(t.chatSharedToChat)));
+                      t.chatSharedToChat,
+                      actionLabel: t.openChat,
+                      openRoute: RouteNames.chatRoom,
+                      openExtra: {
+                        'roomId': room.id,
+                        'otherParticipantName': otherParticipantName,
+                        'otherParticipantId': otherParticipantId,
+                      },
+                    );
                   }
                 },
               );
@@ -3573,14 +3577,11 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                 await social.togglePlan(widget.recipe.id, false, type: 'asap');
                 if (context.mounted) {
                   Navigator.pop(menuContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(t.markedAsCookAsap),
-                      action: SnackBarAction(
-                        label: t.tapToView,
-                        onPressed: () => router.go(RouteNames.activity),
-                      ),
-                    ),
+                  SleraToast.success(
+                    context,
+                    t.markedAsCookAsap,
+                    actionLabel: t.tapToView,
+                    openRoute: RouteNames.activity,
                   );
                 }
               },
@@ -3597,14 +3598,11 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                 );
                 if (context.mounted) {
                   Navigator.pop(menuContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(t.addedToMealPlan),
-                      action: SnackBarAction(
-                        label: t.tapToView,
-                        onPressed: () => router.go(RouteNames.activity),
-                      ),
-                    ),
+                  SleraToast.success(
+                    context,
+                    t.addedToMealPlan,
+                    actionLabel: t.tapToView,
+                    openRoute: RouteNames.activity,
                   );
                 }
               },
@@ -3631,14 +3629,11 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                     leftoverServings: result.leftoverServings,
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(t.addedToMealPlan),
-                        action: SnackBarAction(
-                          label: t.tapToView,
-                          onPressed: () => router.go(RouteNames.activity),
-                        ),
-                      ),
+                    SleraToast.success(
+                      context,
+                      t.addedToMealPlan,
+                      actionLabel: t.tapToView,
+                      openRoute: RouteNames.activity,
                     );
                   }
                 }
@@ -3660,9 +3655,7 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
                   await social.togglePlan(widget.recipe.id, true);
                   if (context.mounted) {
                     Navigator.pop(menuContext);
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(t.removedFromPlan)));
+                    SleraToast.info(context, t.removedFromPlan);
                   }
                 },
               ),
@@ -4165,9 +4158,12 @@ class _CommentMenuButton extends ConsumerWidget {
         } else if (value == 'block') {
           await social.blockUser(comment.userId);
           if (context.mounted) {
-            ScaffoldMessenger.of(
+            SleraToast.info(
               context,
-            ).showSnackBar(SnackBar(content: Text(t.userBlocked)));
+              t.userBlocked,
+              actionLabel: t.blockedUsers,
+              openRoute: RouteNames.blockedUsers,
+            );
           }
         }
       },
@@ -4794,7 +4790,6 @@ class _RecipeCostMissingPriceAction extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     final personalization =
         ref.read(personalizationProvider).asData?.value ??
         UserPersonalization.empty();
@@ -4809,11 +4804,14 @@ class _RecipeCostMissingPriceAction extends ConsumerWidget {
     if (!context.mounted) return;
 
     final latest = ref.read(recipeCostProvider(costRequest));
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(_recipeCostGenerationSnack(t, latest, generatedCount)),
-      ),
-    );
+    final msg = _recipeCostGenerationSnack(t, latest, generatedCount);
+    if (generatedCount > 0) {
+      SleraToast.success(context, msg);
+    } else if (latest.generationDeniedReason != null) {
+      SleraToast.warning(context, msg);
+    } else {
+      SleraToast.info(context, msg);
+    }
   }
 }
 
@@ -5235,7 +5233,7 @@ class _CommercialServingsDialogContentState
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Preset Skala Batch:',
+            t.presetBatchScale,
             style: AppTypography.caption2.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,

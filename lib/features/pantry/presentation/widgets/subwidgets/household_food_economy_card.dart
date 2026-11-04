@@ -2,12 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../app/router/route_names.dart';
 import '../../../../../app/theme/tokens/app_colors.dart';
 import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../providers/pantry_economy_provider.dart';
@@ -348,17 +350,11 @@ class _StapleStatusChip extends ConsumerWidget {
                     .read(shoppingListControllerProvider)
                     .addItem(name: status.suggestedName);
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        t.stapleAddedToast(status.suggestedName),
-                        style: AppTypography.subheadline.copyWith(
-                          color: AppColors.textOnDark,
-                        ),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                    ),
+                  SleraToast.success(
+                    context,
+                    t.stapleAddedToast(status.suggestedName),
+                    actionLabel: t.tapToView,
+                    openRoute: '${RouteNames.kitchen}?tab=shopping',
                   );
                 }
               },

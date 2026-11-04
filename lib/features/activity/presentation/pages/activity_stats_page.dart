@@ -239,7 +239,7 @@ class _ActivityStatsPageState extends ConsumerState<ActivityStatsPage> {
 
                 if (!hasAnyActivity) ...[
                   const SizedBox(height: AppSpacing.xl),
-                  AppEmptyState(
+                  AppEmptyState.empty(
                     icon: CupertinoIcons.chart_bar_alt_fill,
                     title: t.activityStatsNoData,
                   ),

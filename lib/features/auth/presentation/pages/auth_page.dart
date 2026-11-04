@@ -19,6 +19,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/glass_container.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -110,14 +111,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
         final message = error is AuthException
             ? localizeAuthError(error, t)
             : t.errorUnknown;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        SleraToast.error(context, message);
       }
     });
 
@@ -859,16 +853,8 @@ class _AuthPageState extends ConsumerState<AuthPage>
       await notifier.signInEmail(email, password);
     } else {
       if (!_agreeToTerms) {
-        final locale = ref.read(localeProvider);
-        final errorMsg = locale.languageCode == 'id'
-            ? 'Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.'
-            : 'You must agree to the Terms of Service and Privacy Policy.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        final t = AppLocalizations.of(context)!;
+        SleraToast.error(context, t.errorMustAgreeTerms);
         return;
       }
       await notifier.registerEmail(

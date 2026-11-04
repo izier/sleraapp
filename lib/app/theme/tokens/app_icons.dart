@@ -8,12 +8,7 @@ export 'slera_icons.dart';
 /// Backed by the custom Slera kitchen-native vector system with graceful Cupertino fallback.
 @immutable
 class AppIconPair {
-  const AppIconPair(
-    this.outline,
-    this.fill, {
-    this.svgOutline,
-    this.svgFill,
-  });
+  const AppIconPair(this.outline, this.fill, {this.svgOutline, this.svgFill});
 
   /// Const constructor creating a pair directly from SVG asset paths
   const AppIconPair.svg({
@@ -423,7 +418,10 @@ class AppIcon extends StatelessWidget {
     final asset = svgAssetPath ?? iconPair?.resolveSvg(selected: selected);
     if (asset != null) {
       final iconTheme = IconTheme.of(context);
-      final effectiveColor = color ?? iconTheme.color ?? CupertinoColors.label.resolveFrom(context);
+      final effectiveColor =
+          color ??
+          iconTheme.color ??
+          CupertinoColors.label.resolveFrom(context);
       return SvgPicture.asset(
         asset,
         width: size,
@@ -441,30 +439,5 @@ class AppIcon extends StatelessWidget {
     }
 
     return SizedBox(width: size, height: size);
-  }
-}
-
-class _SvgIcon extends StatelessWidget {
-  const _SvgIcon({
-    super.key,
-    required this.assetPath,
-    required this.size,
-    this.color,
-  });
-
-  final String assetPath;
-  final double size;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final iconTheme = IconTheme.of(context);
-    final effectiveColor = color ?? iconTheme.color ?? CupertinoColors.label.resolveFrom(context);
-    return SvgPicture.asset(
-      assetPath,
-      width: size,
-      height: size,
-      colorFilter: ColorFilter.mode(effectiveColor, BlendMode.srcIn),
-    );
   }
 }

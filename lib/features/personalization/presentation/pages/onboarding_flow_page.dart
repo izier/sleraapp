@@ -10,6 +10,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -84,12 +85,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.personalizationSaveFailed(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.personalizationSaveFailed(e.toString()));
         if (isFromSettings) {
           context.pop();
         } else {

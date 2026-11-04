@@ -9,6 +9,7 @@ import '../../../../../app/theme/tokens/app_radius.dart';
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../app/theme/tokens/app_typography.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../providers/pantry_providers.dart';
@@ -144,13 +145,7 @@ class _ReceiptForwarderPairingSheetState
                 TextButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(t.receiptForwarderCodeCopied),
-                        duration: const Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    SleraToast.success(context, t.receiptForwarderCodeCopied);
                   },
                   icon: const Icon(CupertinoIcons.doc_on_doc, size: 14),
                   label: Text(t.receiptForwarderCopyCode),

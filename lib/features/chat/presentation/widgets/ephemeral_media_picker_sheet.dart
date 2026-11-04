@@ -87,7 +87,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                title: const Text('1x View Once'),
+                title: Text(t.viewOnceOption),
                 subtitle: Text(t.disappearsImmediately),
                 trailing: isViewOnce
                     ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
@@ -100,7 +100,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
 
               ListTile(
                 leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: const Text('3 Seconds Timer'),
+                title: Text(t.secondsTimerOption(3)),
                 subtitle: Text(t.disappearsAfterSeconds(3)),
                 trailing: ephemeralSeconds == 3
                     ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
@@ -113,7 +113,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
 
               ListTile(
                 leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: const Text('10 Seconds Timer'),
+                title: Text(t.secondsTimerOption(10)),
                 subtitle: Text(t.disappearsAfterSeconds(10)),
                 trailing: ephemeralSeconds == 10
                     ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)
@@ -126,7 +126,7 @@ class EphemeralMediaPickerSheet extends StatelessWidget {
 
               ListTile(
                 leading: const Icon(CupertinoIcons.timer, color: AppColors.warning),
-                title: const Text('30 Seconds Timer'),
+                title: Text(t.secondsTimerOption(30)),
                 subtitle: Text(t.disappearsAfterSeconds(30)),
                 trailing: ephemeralSeconds == 30
                     ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.primary)

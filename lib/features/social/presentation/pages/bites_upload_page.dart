@@ -10,8 +10,12 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../../shared/widgets/buttons/adaptive_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
@@ -123,6 +127,9 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   }
 
   Future<void> _handleSubmit() async {
+    if (!FeatureGate.checkOrPrompt(context, ref, AppFeature.bitesUpload)) {
+      return;
+    }
     final t = AppLocalizations.of(context)!;
     final user = ref.read(authStateProvider).value;
     if (user == null) {
@@ -170,24 +177,7 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
 
       if (mounted) {
         HapticFeedback.heavyImpact();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: AppColors.success,
-            content: Row(
-              children: [
-                const Icon(
-                  CupertinoIcons.check_mark_circled_solid,
-                  color: AppColors.textOnPrimary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(t.bitePublishedSuccess),
-                ),
-              ],
-            ),
-          ),
-        );
+        SleraToast.success(context, t.bitePublishedSuccess);
         context.pop();
       }
     } catch (e) {
@@ -203,6 +193,22 @@ class _BitesUploadPageState extends ConsumerState<BitesUploadPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final uploadStatus = ref.watch(
+      featureAccessStatusProvider(AppFeature.bitesUpload),
+    );
+    if (uploadStatus.isGloballyDisabled) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(t.createBiteTitle),
+          leading: IconButton(
+            icon: const Icon(CupertinoIcons.back),
+            onPressed: () => context.pop(),
+          ),
+        ),
+        body: const FeatureDisabledView(feature: AppFeature.bitesUpload),
+      );
+    }
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final width = MediaQuery.sizeOf(context).width;

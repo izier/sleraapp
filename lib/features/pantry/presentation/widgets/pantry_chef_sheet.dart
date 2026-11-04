@@ -8,6 +8,9 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../core/feature_flags/app_features.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
+import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -23,6 +26,12 @@ class PantryChefSheet extends ConsumerStatefulWidget {
   const PantryChefSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
+    if (!FeatureGate.checkContextOrPrompt(
+      context,
+      AppFeature.aiMealSuggestions,
+    )) {
+      return;
+    }
     final t = AppLocalizations.of(context);
     await AppBottomSheet.show<void>(
       context: context,
@@ -161,7 +170,7 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
-                    'Pantry Context (${chefState.selectedPantryItemIds.isEmpty ? inStockLines.length : chefState.selectedPantryItemIds.length} items)',
+                    t.pantryContextCount(chefState.selectedPantryItemIds.isEmpty ? inStockLines.length : chefState.selectedPantryItemIds.length),
                     style: AppTypography.caption1.copyWith(
                       fontWeight: FontWeight.bold,
                       color: theme.colorScheme.primary,
@@ -534,15 +543,19 @@ class _RecipeCandidateCard extends ConsumerWidget {
                               .saveRecipeToLibrary(recipe);
 
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  success
-                                      ? t.recipeSaved
-                                      : t.errorSomethingWentWrong,
-                                ),
-                              ),
-                            );
+                            if (success) {
+                              SleraToast.success(
+                                context,
+                                t.recipeSaved,
+                                actionLabel: t.tapToView,
+                                openRoute: RouteNames.saved,
+                              );
+                            } else {
+                              SleraToast.error(
+                                context,
+                                t.errorSomethingWentWrong,
+                              );
+                            }
                           }
                         },
                       ),

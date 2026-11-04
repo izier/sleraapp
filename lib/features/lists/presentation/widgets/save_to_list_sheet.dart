@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../domain/entities/slera_list_item.dart';
@@ -91,11 +93,11 @@ class SaveToListSheet extends ConsumerWidget {
                 );
 
                 if (createdId != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(t.createdCollectionAndSaved),
-                      behavior: SnackBarBehavior.floating,
-                    ),
+                  SleraToast.success(
+                    context,
+                    t.createdCollectionAndSaved,
+                    actionLabel: t.tapToView,
+                    openRoute: RouteNames.listDetailPath(createdId),
                   );
                   Navigator.of(context).pop();
                 }
@@ -195,7 +197,7 @@ class SaveToListSheet extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  'Shared',
+                                  t.sharedLabel,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color:
                                         theme.colorScheme.onPrimaryContainer,
@@ -245,13 +247,11 @@ class SaveToListSheet extends ConsumerWidget {
                                 authorName: authorName,
                               );
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Saved to "${list.title}"',
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
+                                SleraToast.success(
+                                  context,
+                                  t.savedToCollectionNamed(list.title),
+                                  actionLabel: t.tapToView,
+                                  openRoute: RouteNames.listDetailPath(list.id),
                                 );
                               }
                             }

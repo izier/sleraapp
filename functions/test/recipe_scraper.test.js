@@ -5,6 +5,8 @@ const {
   parseStructuredIngredientLine,
   extractTimersFromText,
   parseSchemaOrgRecipe,
+  isVideoSocialUrl,
+  extractYouTubeVideoId,
 } = require("../src/video");
 
 describe("Schema.org Recipe Parser Unit Tests", () => {
@@ -122,5 +124,21 @@ describe("Schema.org Recipe Parser Unit Tests", () => {
     assert.equal(parsed.steps.length, 2);
     assert.deepEqual(parsed.steps[0].timers, [1800]);
     assert.deepEqual(parsed.steps[0].imageUrls, ["https://example.com/step1.jpg"]);
+  });
+
+  it("isVideoSocialUrl and extractYouTubeVideoId detect social and video platforms", () => {
+    assert.equal(
+        extractYouTubeVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share"),
+        "dQw4w9WgXcQ",
+    );
+    assert.equal(
+        extractYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=abc"),
+        "dQw4w9WgXcQ",
+    );
+    assert.equal(isVideoSocialUrl("https://vt.tiktok.com/ZS12345/"), true);
+    assert.equal(isVideoSocialUrl("https://www.instagram.com/reel/C12345/"), true);
+    assert.equal(isVideoSocialUrl("https://www.facebook.com/share/r/12345/"), true);
+    assert.equal(isVideoSocialUrl("https://x.com/chef/status/12345"), true);
+    assert.equal(isVideoSocialUrl("https://cookpad.com/id/resep/123"), false);
   });
 });

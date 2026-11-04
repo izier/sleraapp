@@ -26,7 +26,7 @@ class HistoryItemBubble extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final isCooking = message.historyType == 'cooking';
-    final title = message.historyTitle ?? (isCooking ? 'Cooking History' : 'Shopping Trip');
+    final title = message.historyTitle ?? (isCooking ? t.cookingHistory : t.shoppingTripTitle);
     final subtitle = message.historySubtitle;
     final totalCost = message.historyTotalCost;
     final items = message.historyItems;
@@ -107,7 +107,7 @@ class HistoryItemBubble extends StatelessWidget {
             if (totalCost != null && totalCost > 0) ...[
               const SizedBox(height: 4),
               Text(
-                'Total: \$${totalCost.toStringAsFixed(2)}',
+                t.totalAmount('\$${totalCost.toStringAsFixed(2)}'),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,

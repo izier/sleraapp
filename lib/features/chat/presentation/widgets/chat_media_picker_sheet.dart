@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -613,15 +614,11 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                         _pickWithSystemAppChooser();
                       } else if (val == 'quality') {
                         setState(() => _sendInHighQuality = !_sendInHighQuality);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              _sendInHighQuality
-                                  ? 'High quality sending enabled'
-                                  : 'Standard compression enabled',
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
+                        SleraToast.info(
+                          context,
+                          _sendInHighQuality
+                              ? t.highQualitySendingEnabled
+                              : t.standardCompressionEnabled,
                         );
                       }
                     },
@@ -650,8 +647,8 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                             const SizedBox(width: 10),
                             Text(
                               _sendInHighQuality
-                                  ? 'High Quality (Active)'
-                                  : 'Send in High Quality',
+                                  ? t.highQualityActive
+                                  : t.sendInHighQuality,
                             ),
                           ],
                         ),
@@ -1028,7 +1025,7 @@ class _ChatMediaPickerSheetState extends ConsumerState<ChatMediaPickerSheet> {
                                   onPressed: _submitSelectedMedia,
                                   icon: const Icon(CupertinoIcons.paperplane_fill, size: 18),
                                   label: Text(
-                                    'Attach ${_selectedAssets.length} ${_selectedAssets.length == 1 ? 'item' : 'items'}',
+                                    t.attachSelectedItems(_selectedAssets.length),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 15,

@@ -9,6 +9,7 @@ import '../../../features/recipe_parser/presentation/widgets/recipe_import_sheet
 import '../../../features/recipe_parser/presentation/providers/recipe_parser_provider.dart';
 import '../../../features/recipe_parser/domain/entities/recipe_import_job.dart';
 import '../../../shared/providers/shared_intent_provider.dart';
+import '../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../services/firebase/notification_service.dart';
 import '../../../features/activity/presentation/providers/notification_provider.dart';
@@ -87,21 +88,13 @@ class AppShell extends ConsumerWidget {
             Navigator.of(targetContext).pop();
           }
 
-          // 3. Show SnackBar
-          final messenger = ScaffoldMessenger.of(targetContext);
-          messenger.clearSnackBars();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(t.recipeImported),
-              duration: const Duration(seconds: 5),
-              action: SnackBarAction(
-                label: t.openRecipe,
-                onPressed: () {
-                  final ctx = rootNavigatorKey.currentContext ?? targetContext;
-                  GoRouter.of(ctx).push(RouteNames.recipeDetailPath(recipeId));
-                },
-              ),
-            ),
+          // 3. Show SleraToast with openable recipe context
+          SleraToast.success(
+            targetContext,
+            t.recipeImported,
+            duration: const Duration(seconds: 5),
+            actionLabel: t.openRecipe,
+            openRoute: RouteNames.recipeDetailPath(recipeId),
           );
 
           // 4. Automatically navigate to recipe detail page

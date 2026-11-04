@@ -3055,5 +3055,343 @@
         "type": "int"
       }
     }
+  },
+  "clearSearch": "Hapus pencarian",
+  "noSearchResultsForQuery": "Tidak ada hasil ditemukan untuk \"{query}\"",
+  "@noSearchResultsForQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSearchResultsHint": "Periksa ejaan atau coba gunakan kata kunci yang lebih umum.",
+  "searchBitesInitialTitle": "Jelajahi Slera Bites",
+  "searchBitesInitialMessage": "Tonton video masak singkat dan tips dapur dari komunitas.",
+  "searchCollectionsInitialTitle": "Jelajahi Koleksi Resep",
+  "searchCollectionsInitialMessage": "Temukan rencana makan pilihan, menu pesta, dan buku resep tematik.",
+  "searchCreatorsInitialTitle": "Temukan Kreator & Foodie",
+  "searchCreatorsInitialMessage": "Cari teman masak, food blogger, dan chef untuk diikuti.",
+  "pantrySearchEmpty": "Tidak ada bahan dapur yang cocok dengan \"{query}\"",
+  "@pantrySearchEmpty": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingSearchEmpty": "Tidak ada item belanja yang cocok dengan \"{query}\"",
+  "@shoppingSearchEmpty": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "featureTemporarilyUnavailable": "{feature} sementara tidak tersedia.",
+  "@featureTemporarilyUnavailable": {
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionUpgradeSuccess": "Berhasil meningkatkan ke {tier}!",
+  "@subscriptionUpgradeSuccess": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "errorMustAgreeTerms": "Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.",
+  "savedToCollectionNamed": "Disimpan ke \"{name}\"",
+  "@savedToCollectionNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInboxAppliedToast": "{count} bahan dari {storeName} berhasil ditambahkan!",
+  "@receiptInboxAppliedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "storeName": {
+        "type": "String"
+      }
+    }
+  },
+  "openChat": "Buka chat",
+  "highQualitySendingEnabled": "Pengiriman kualitas tinggi diaktifkan",
+  "standardCompressionEnabled": "Kompresi standar diaktifkan",
+  "photoUnavailable": "Foto tidak tersedia",
+  "messageEdited": "diedit",
+  "noVoiceNotes": "Tidak ada pesan suara",
+  "adminRole": "Admin",
+  "selectedCount": "Dipilih ({count})",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reactions": "Reaksi",
+  "locating": "Mencari lokasi...",
+  "noItemsYet": "Belum ada item",
+  "completedByName": "Diselesaikan oleh {name}",
+  "@completedByName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksAndItems": "Tugas & Item",
+  "setGroupIcon": "Atur Ikon Grup",
+  "recentChats": "Chat Terbaru",
+  "contactsAndFollowing": "Kontak & Mengikuti",
+  "pollAnonymous": "Anonim",
+  "pollClosed": "Ditutup",
+  "stepCurrentOfTotal": "Langkah {current} dari {total}",
+  "@stepCurrentOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errorPlayingVideo": "Gagal memutar video",
+  "listCollaboratorsDescription": "Orang yang dapat menambah dan menghapus resep & bites di daftar ini.",
+  "privateList": "Daftar Pribadi",
+  "sharedLabel": "Dibagikan",
+  "flexibleAnytime": "Fleksibel (Kapan saja)",
+  "flexiblePlansCookAnytime": "Rencana Fleksibel (Masak Kapan Saja)",
+  "matchesYourRestrictions": "Sesuai dengan batasan Anda: {violations}",
+  "@matchesYourRestrictions": {
+    "placeholders": {
+      "violations": {
+        "type": "String"
+      }
+    }
+  },
+  "commonAlternatives": "Alternatif umum:",
+  "presetBatchScale": "Preset Skala Batch:",
+  "priceChangePercent": "Perubahan: {percent}%",
+  "@priceChangePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "priceComparisonLabel": "Rata-rata: {baseline} ➔ Baru: {entered} / {unit}",
+  "@priceComparisonLabel": {
+    "placeholders": {
+      "baseline": {
+        "type": "String"
+      },
+      "entered": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToLoadReviews": "Gagal memuat ulasan. Periksa indeks database.",
+  "cookedCountTimes": "Memasak ini {count} kali",
+  "@cookedCountTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToLoadVideoFeed": "Gagal memuat feed video",
+  "createRecipeOrSearchToLink": "Buat resep terlebih dahulu atau cari resep yang ada untuk ditautkan ke Bite Anda.",
+  "consumeAction": "Konsumsi",
+  "addToCartAction": "Tambah ke Keranjang",
+  "regionalPriceAdjustment": "Harga Regional untuk {regionName} (Penyesuaian Daya Beli {discount}%)",
+  "@regionalPriceAdjustment": {
+    "placeholders": {
+      "regionName": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "int"
+      }
+    }
+  },
+  "everythingIncludedInTier": "Semua fitur termasuk dalam {tier}",
+  "@everythingIncludedInTier": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "riskFreeCancelAnytime": "Bebas risiko. Batalkan kapan saja di App Store atau Google Play.",
+  "byAuthor": "oleh {authorName}",
+  "@byAuthor": {
+    "placeholders": {
+      "authorName": {
+        "type": "String"
+      }
+    }
+  },
+  "addedByAuthor": "Ditambahkan oleh {authorName}",
+  "@addedByAuthor": {
+    "placeholders": {
+      "authorName": {
+        "type": "String"
+      }
+    }
+  },
+  "errorDisplayingSection": "Terjadi kesalahan saat menampilkan bagian ini.",
+  "attachMediaCount": "Lampirkan {count} {mediaType}",
+  "@attachMediaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "mediaType": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryContextCount": "Konteks Dapur ({count} bahan)",
+  "@pantryContextCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "totalAmount": "Total: {amount}",
+  "@totalAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "startTimeLabel": "Mulai: {time}",
+  "@startTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "endTimeLabel": "Selesai: {time}",
+  "@endTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "barcodeLabel": "Barcode: {barcode}",
+  "@barcodeLabel": {
+    "placeholders": {
+      "barcode": {
+        "type": "String"
+      }
+    }
+  },
+  "typeLabel": "Tipe: {type}",
+  "@typeLabel": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "errorWithDetails": "Error: {error}",
+  "@errorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "effectiveDatePrefix": "Tanggal Berlaku: {date}",
+  "@effectiveDatePrefix": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLabel": "Grup",
+  "participantsCount": "Peserta ({count})",
+  "@participantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noRecipesAvailable": "Belum ada resep tersedia",
+  "shoppingTripTitle": "Riwayat Belanja",
+  "sendInHighQuality": "Kirim Kualitas Tinggi",
+  "highQualityActive": "Kualitas Tinggi (Aktif)",
+  "enableSharing": "Aktifkan berbagi",
+  "disableSharing": "Nonaktifkan berbagi",
+  "paywallFeatureAiCredits": "⚡ Anggaran Kredit AI Generatif Bulanan",
+  "paywallFeatureAdFree": "🚫 100% Bebas Iklan & Panduan Memasak",
+  "paywallFeatureHousehold": "👨‍👩‍👧 Dapur Bersama & Penggabungan Kredit",
+  "paywallFeaturePriceRadar": "📊 Radar Harga Keranjang Belanja Real-Time",
+  "paywallFeatureVoicePantry": "🎙️ Smart Pantry AI Offline & Asisten Suara",
+  "attachSelectedItems": "Lampirkan {count} item",
+  "@attachSelectedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "privacyPolicyContact": "Untuk pertanyaan, hubungi: {email}",
+  "@privacyPolicyContact": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "simulateScan": "Simulasi Pindai",
+  "scannerActive": "PEMINDAI AKTIF",
+  "barcodeScannerSimulationMode": "Pemindai Barcode (Mode Simulasi)",
+  "simulateScannedProduct": "Simulasi Produk Terpindai",
+  "viewOnceOption": "1x Sekali Lihat",
+  "secondsTimerOption": "Timer {seconds} Detik",
+  "@secondsTimerOption": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "alarmFinishedBanner": "🔔 ALARM SELESAI!",
+  "addOneMinuteAction": "+1m",
+  "addShoppingAction": "+ Belanja",
+  "cookableNow100": "100% Siap Dimasak",
+  "pantryMatchNeedsItems": "{pct}% Cocok • Butuh {count} item",
+  "@pantryMatchNeedsItems": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

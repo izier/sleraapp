@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -90,9 +91,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       } catch (e) {
         if (mounted) {
           final t = AppLocalizations.of(context)!;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.failedToUpdateGroupImage(e.toString()))),
-          );
+          SleraToast.error(context, t.failedToUpdateGroupImage(e.toString()));
         }
       }
     }
@@ -106,9 +105,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     } catch (e) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.failedToRemoveGroupImage(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToRemoveGroupImage(e.toString()));
       }
     }
   }
@@ -187,12 +184,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
   void _startGroupCall(CallType type, ChatRoom room) async {
     final t = AppLocalizations.of(context)!;
     if (ref.read(callOverlayProvider).hasActiveCall) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.callAlreadyActive),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      SleraToast.warning(context, t.callAlreadyActive);
       return;
     }
 
@@ -236,9 +228,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
     } catch (e) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.failedToStartCall(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToStartCall(e.toString()));
       }
     }
   }
@@ -252,9 +242,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       ref
           .read(chatControllerProvider)
           .toggleMuteChat(roomId: widget.roomId, isMuted: false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.notificationsUnmuted)));
+      SleraToast.info(context, t.notificationsUnmuted);
       return;
     }
 
@@ -268,16 +256,13 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               isMuted: true,
               duration: duration,
             );
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(t.notificationsMuted)));
+        SleraToast.info(context, t.notificationsMuted);
       },
     );
   }
 
   Future<void> _confirmClearHistory(BuildContext context) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
       title: t.chatClearHistory,
@@ -290,8 +275,8 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       await ref
           .read(chatControllerProvider)
           .clearChatHistory(roomId: widget.roomId);
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
+      if (context.mounted) {
+        SleraToast.info(context, t.chatClearHistory);
       }
     }
   }
@@ -332,9 +317,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
       if (context.mounted) {
         GoRouter.of(context).pop(); // Pop info page
         GoRouter.of(context).pop(); // Pop room page back to chat list
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(t.groupDeletedSuccess)));
+        SleraToast.success(context, t.groupDeletedSuccess);
       }
     }
   }
@@ -889,7 +872,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
 
                 // Subtitle
                 Text(
-                  'Group · ${t.chatMembersCount(room.participantIds.length)}',
+                  '${t.groupLabel} · ${t.chatMembersCount(room.participantIds.length)}',
                   style: AppTypography.caption1.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1150,7 +1133,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                 audioMessages.isEmpty
                     ? Center(
                         child: Text(
-                          'No voice notes',
+                          t.noVoiceNotes,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -1329,7 +1312,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Participants (${room.participantIds.length})',
+                  t.participantsCount(room.participantIds.length),
                   style: AppTypography.headline.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1432,7 +1415,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               borderRadius: AppRadius.pillRadius,
                             ),
                             child: Text(
-                              'You',
+                              t.you,
                               style: AppTypography.caption2.copyWith(
                                 color: theme.colorScheme.onSecondaryContainer,
                                 fontWeight: FontWeight.bold,
@@ -1484,7 +1467,7 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                               borderRadius: AppRadius.pillRadius,
                             ),
                             child: Text(
-                              'Admin',
+                              t.adminRole,
                               style: AppTypography.caption2.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: theme.colorScheme.onSurfaceVariant,

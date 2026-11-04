@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -80,9 +81,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
       } catch (e) {
         if (mounted) {
           final t = AppLocalizations.of(context)!;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.failedToPickImage(e.toString()))),
-          );
+          SleraToast.error(context, t.failedToPickImage(e.toString()));
         }
       }
     }
@@ -128,12 +127,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
         setState(() => _isCreating = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.failedToCreateGroup(e.toString())),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        SleraToast.error(context, t.failedToCreateGroup(e.toString()));
       }
     }
   }
@@ -204,7 +198,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
           const SizedBox(height: AppSpacing.sm),
           Center(
             child: Text(
-              'Set Group Icon',
+              t.setGroupIcon,
               style: AppTypography.caption1.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.w600,

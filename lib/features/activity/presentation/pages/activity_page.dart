@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/widgets/buttons/slera_icon_button.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -1114,7 +1115,6 @@ class _ShoppingHistoryCard extends ConsumerWidget {
     List items,
   ) async {
     final controller = ref.read(shoppingListControllerProvider);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
 
     try {
@@ -1124,13 +1124,18 @@ class _ShoppingHistoryCard extends ConsumerWidget {
           quantity: item['quantity'] ?? '',
         );
       }
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.shoppingRecipeIngredientsAdded(items.length))),
-      );
+      if (context.mounted) {
+        SleraToast.success(
+          context,
+          t.shoppingRecipeIngredientsAdded(items.length),
+          actionLabel: t.tapToView,
+          openRoute: '${RouteNames.kitchen}?tab=shopping',
+        );
+      }
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.errorSomethingWentWrong)),
-      );
+      if (context.mounted) {
+        SleraToast.error(context, t.errorSomethingWentWrong);
+      }
     }
   }
 
@@ -1494,7 +1499,7 @@ class _UnscheduledPlanShelf extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      'Flexible Plans (Cook Anytime)',
+                      t.flexiblePlansCookAnytime,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),

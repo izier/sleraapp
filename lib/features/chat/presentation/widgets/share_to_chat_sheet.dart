@@ -1,11 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
@@ -254,31 +253,22 @@ class _ShareToChatSheetState extends ConsumerState<ShareToChatSheet> {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.sentToRoomToast(roomName)),
-            action: SnackBarAction(
-              label: 'Open Chat',
-              onPressed: () {
-                context.push(
-                  RouteNames.chatRoom,
-                  extra: {
-                    'roomId': roomId,
-                    'otherParticipantName': roomName,
-                  },
-                );
-              },
-            ),
-          ),
+        SleraToast.success(
+          context,
+          t.sentToRoomToast(roomName),
+          actionLabel: t.openChat,
+          openRoute: RouteNames.chatRoom,
+          openExtra: {
+            'roomId': roomId,
+            'otherParticipantName': roomName,
+          },
         );
       }
     } catch (e) {
       if (mounted) {
         final t = AppLocalizations.of(context)!;
         setState(() => _isSending = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.failedToForwardMessage(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToForwardMessage(e.toString()));
       }
     }
   }

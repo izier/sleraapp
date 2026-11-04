@@ -177,7 +177,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'No items yet',
+                  t.noItemsYet,
                   style: TextStyle(
                     fontSize: 12,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -249,7 +249,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                               if (item.isCompleted &&
                                   item.completedByUserName != null)
                                 Text(
-                                  'Completed by ${item.completedByUserName}',
+                                  t.completedByName(item.completedByUserName!),
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: isDark ? const Color(0xFF4ADE80) : AppColors.success,

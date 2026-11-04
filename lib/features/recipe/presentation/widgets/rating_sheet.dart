@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cooking/presentation/providers/cooking_provider.dart';
@@ -266,10 +267,9 @@ class _RatingSheetState extends ConsumerState<RatingSheet> {
                     if (context.mounted) {
                       // Item 10 Fix: Sanitize error message to avoid type errors with non-Dart exceptions
                       final errorMessage = e.toString();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(t.failedToSaveRating(errorMessage)),
-                        ),
+                      SleraToast.error(
+                        context,
+                        t.failedToSaveRating(errorMessage),
                       );
                     }
                   } finally {

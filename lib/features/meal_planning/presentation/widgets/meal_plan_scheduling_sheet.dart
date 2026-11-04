@@ -160,7 +160,7 @@ class _MealPlanSchedulingSheetState extends State<MealPlanSchedulingSheet> {
             false: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
               child: Text(
-                'Flexible (Anytime)',
+                t.flexibleAnytime,
                 style: AppTypography.footnote.copyWith(
                   fontWeight: !_isSpecificDate ? FontWeight.bold : FontWeight.normal,
                 ),

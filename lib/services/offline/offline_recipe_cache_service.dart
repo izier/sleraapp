@@ -1,17 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:slera/core/feature_flags/app_features.dart';
 import 'package:slera/core/utils/logger.dart';
 import 'package:slera/features/recipe/data/models/recipe_model.dart';
 import 'package:slera/features/recipe/domain/entities/recipe.dart';
+import 'package:slera/services/feature_flags/feature_flag_service.dart';
 
 const String kOfflineRecipeBoxName = 'saved_recipes_offline_cache';
+const int kFreeTierOfflineRecipeLimit = 5;
 
 final offlineRecipeCacheServiceProvider = Provider((ref) {
-  return OfflineRecipeCacheService();
+  return OfflineRecipeCacheService(ref);
 });
 
 class OfflineRecipeCacheService {
+  OfflineRecipeCacheService([this._ref]);
+
+  final Ref? _ref;
   Box? _box;
 
   Future<Box> _getBox() async {
@@ -26,7 +32,35 @@ class OfflineRecipeCacheService {
 
   Future<void> cacheRecipe(Recipe recipe) async {
     try {
+      final ref = _ref;
       final box = await _getBox();
+      if (ref != null) {
+        final status = ref.read(
+          featureAccessStatusProvider(AppFeature.offlineRecipeCache),
+        );
+        if (status.isGloballyDisabled) {
+          return;
+        }
+        if (status.isTierLocked &&
+            !box.containsKey(recipe.id) &&
+            box.length >= kFreeTierOfflineRecipeLimit) {
+          dynamic oldestKey;
+          int? oldestTimestamp;
+          for (final key in box.keys) {
+            final entry = box.get(key);
+            final cachedAt = entry is Map && entry['cachedAt'] is int
+                ? entry['cachedAt'] as int
+                : 0;
+            if (oldestTimestamp == null || cachedAt < oldestTimestamp) {
+              oldestTimestamp = cachedAt;
+              oldestKey = key;
+            }
+          }
+          if (oldestKey != null) {
+            await box.delete(oldestKey);
+          }
+        }
+      }
       final model = recipe is RecipeModel ? recipe : RecipeModel.fromRecipe(recipe);
       final sanitizedData = _sanitizeForHive(model.toMap());
       await box.put(recipe.id, {

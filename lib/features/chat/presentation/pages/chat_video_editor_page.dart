@@ -370,7 +370,7 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'Start: ${_formatDuration(_startSeconds, showTenths: true)}',
+                                t.startTimeLabel(_formatDuration(_startSeconds, showTenths: true)),
                                 style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
                               ),
                               const SizedBox(width: 4),
@@ -390,7 +390,7 @@ class _ChatVideoEditorPageState extends State<ChatVideoEditorPage> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'End: ${_formatDuration(_endSeconds, showTenths: true)}',
+                                t.endTimeLabel(_formatDuration(_endSeconds, showTenths: true)),
                                 style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 11),
                               ),
                               const SizedBox(width: 4),

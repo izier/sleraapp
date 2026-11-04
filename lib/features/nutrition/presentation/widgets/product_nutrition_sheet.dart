@@ -189,7 +189,7 @@ class ProductNutritionSheet extends StatelessWidget {
                 // Barcode Identifier Footer
                 Center(
                   child: Text(
-                    'Barcode: ${product.barcode} • OpenFoodFacts',
+                    '${t.barcodeLabel(product.barcode)} • OpenFoodFacts',
                     style: AppTypography.caption2.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

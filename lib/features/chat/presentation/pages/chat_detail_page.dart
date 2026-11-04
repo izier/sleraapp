@@ -12,6 +12,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
@@ -89,10 +90,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       ref
           .read(chatControllerProvider)
           .toggleMuteChat(roomId: widget.roomId, isMuted: false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.notificationsUnmuted),
-        ),
+      SleraToast.info(
+        context,
+        AppLocalizations.of(context)!.notificationsUnmuted,
       );
       return;
     }
@@ -107,10 +107,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
               isMuted: true,
               duration: duration,
             );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.notificationsMuted),
-          ),
+        SleraToast.info(
+          context,
+          AppLocalizations.of(context)!.notificationsMuted,
         );
       },
     );
@@ -118,7 +117,6 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
   Future<void> _confirmClearHistory(BuildContext context) async {
     final t = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     final confirm = await AdaptiveDialog.showConfirmation(
       context: context,
       title: t.chatClearHistory,
@@ -131,15 +129,14 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       await ref
           .read(chatControllerProvider)
           .clearChatHistory(roomId: widget.roomId);
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(t.chatClearHistory)));
+      if (context.mounted) {
+        SleraToast.info(context, t.chatClearHistory);
       }
     }
   }
 
   void _confirmDeleteChat(BuildContext context) {
     final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final t = AppLocalizations.of(context)!;
 
     ChatDeleteModal.show(
@@ -154,10 +151,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             router.pop(); // Pop room page back to chat list
           }
         } catch (e) {
-          if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+          if (context.mounted) {
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -171,10 +166,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
             router.pop(); // Pop room page back to chat list
           }
         } catch (e) {
-          if (mounted) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(t.failedToDeleteChat)),
-            );
+          if (context.mounted) {
+            SleraToast.error(context, t.failedToDeleteChat);
           }
         }
       },
@@ -186,12 +179,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
 
     final t = AppLocalizations.of(context)!;
     if (ref.read(callOverlayProvider).hasActiveCall) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.callAlreadyActive),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      SleraToast.warning(context, t.callAlreadyActive);
       return;
     }
 
@@ -237,12 +225,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.failedToStartCall(e.toString()),
-            ),
-          ),
+        SleraToast.error(
+          context,
+          AppLocalizations.of(context)!.failedToStartCall(e.toString()),
         );
       }
     }
@@ -380,7 +365,6 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   _showMuteDialog(context, currentRoom);
                   break;
                 case 'sharing':
-                  final messenger = ScaffoldMessenger.of(context);
                   final newRestricted = !currentRoom.isSharingRestricted;
                   await ref
                       .read(chatControllerProvider)
@@ -388,15 +372,12 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                         roomId: widget.roomId,
                         isSharingRestricted: newRestricted,
                       );
-                  if (mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          newRestricted
-                              ? 'Sharing restricted in this chat'
-                              : 'Sharing enabled for this chat',
-                        ),
-                      ),
+                  if (context.mounted) {
+                    SleraToast.info(
+                      context,
+                      newRestricted
+                          ? t.sharingRestrictedToast
+                          : t.sharingEnabledToast,
                     );
                   }
                   break;
@@ -405,27 +386,25 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage>
                   break;
                 case 'block':
                   if (widget.otherParticipantId != null) {
-                    final messenger = ScaffoldMessenger.of(context);
                     await ref
                         .read(socialActionsProvider.notifier)
                         .blockUser(widget.otherParticipantId!);
-                    if (mounted) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(t.userBlocked)),
+                    if (context.mounted) {
+                      SleraToast.info(
+                        context,
+                        t.userBlocked,
+                        openRoute: RouteNames.blockedUsers,
                       );
                     }
                   }
                   break;
                 case 'unblock':
                   if (widget.otherParticipantId != null) {
-                    final messenger = ScaffoldMessenger.of(context);
                     await ref
                         .read(socialActionsProvider.notifier)
                         .unblockUser(widget.otherParticipantId!);
-                    if (mounted) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(t.userUnblocked)),
-                      );
+                    if (context.mounted) {
+                      SleraToast.success(context, t.userUnblocked);
                     }
                   }
                   break;

@@ -8,6 +8,7 @@ import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/media/media_cache_service.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import 'settings_detail_pages.dart';
@@ -37,21 +38,11 @@ class _StorageManagementPageState
       await clearFn();
       ref.invalidate(storageBreakdownProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.storageClearedSuccess(label)),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        SleraToast.success(context, t.storageClearedSuccess(label));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.failedToClearCache(label, e.toString())),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        SleraToast.error(context, t.failedToClearCache(label, e.toString()));
       }
     } finally {
       if (mounted) setState(() => _isClearing = false);

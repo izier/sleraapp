@@ -450,18 +450,19 @@ ThemeData get appLightTheme {
 
     // ── Snack Bar ─────────────────────────────────────────────────────────
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: Colors.grey[900],
-      contentTextStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: Colors.white,
+      backgroundColor: AppColors.surfaceDark,
+      contentTextStyle: AppTypography.subheadlineEmphasized.copyWith(
+        color: AppColors.textPrimaryDark,
       ),
       actionTextColor: AppColors.primary,
       behavior: SnackBarBehavior.floating,
-      elevation: 8,
+      elevation: 4,
       showCloseIcon: true,
-      closeIconColor: Colors.white70,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      closeIconColor: AppColors.textSecondaryDark,
+      shape: SleraShapes.card(
+        radius: AppRadius.md,
+        side: const BorderSide(color: AppColors.borderDark, width: 0.5),
+      ),
     ),
 
     // ── Progress Indicators ───────────────────────────────────────────────
@@ -970,18 +971,19 @@ ThemeData get appDarkTheme {
 
     // ── Snack Bar (Dark) ──────────────────────────────────────────────────
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: Colors.grey[100],
-      contentTextStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: Colors.black,
+      backgroundColor: AppColors.surfaceAltDark,
+      contentTextStyle: AppTypography.subheadlineEmphasized.copyWith(
+        color: AppColors.textPrimaryDark,
       ),
       actionTextColor: AppColors.primary,
       behavior: SnackBarBehavior.floating,
-      elevation: 8,
+      elevation: 4,
       showCloseIcon: true,
-      closeIconColor: Colors.black54,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      closeIconColor: AppColors.textSecondaryDark,
+      shape: SleraShapes.card(
+        radius: AppRadius.md,
+        side: const BorderSide(color: AppColors.borderDark, width: 0.5),
+      ),
     ),
     canvasColor: AppColors.surfaceDark,
     brightness: Brightness.dark,

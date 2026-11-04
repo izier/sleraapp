@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../providers/chat_provider.dart';
@@ -68,9 +69,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
     final t = AppLocalizations.of(context)!;
     final question = _questionController.text.trim();
     if (question.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.pleaseEnterPollQuestion)),
-      );
+      SleraToast.warning(context, t.pleaseEnterPollQuestion);
       return;
     }
 
@@ -80,9 +79,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
         .toList();
 
     if (validOptions.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.pleaseProvideAtLeastTwoOptions)),
-      );
+      SleraToast.warning(context, t.pleaseProvideAtLeastTwoOptions);
       return;
     }
 
@@ -103,9 +100,7 @@ class _CreatePollSheetState extends ConsumerState<CreatePollSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.failedToCreatePoll(e.toString()))),
-        );
+        SleraToast.error(context, t.failedToCreatePoll(e.toString()));
       }
     }
   }

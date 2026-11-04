@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../../core/feature_flags/app_features.dart';
 import '../../../../services/ai/ai_providers.dart';
+import '../../../../services/feature_flags/feature_flag_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/ingredient.dart';
@@ -117,6 +119,22 @@ class RecipeTranslationController
           );
           return;
         }
+      }
+
+      final accessStatus = ref
+          .read(featureFlagServiceProvider)
+          .checkAccess(
+            AppFeature.aiRecipeTranslation,
+            userTier: user.subscriptionTier,
+          );
+      if (!accessStatus.isAvailable) {
+        state = state.copyWith(
+          isTranslating: false,
+          error: accessStatus.isGloballyDisabled
+              ? 'feature_unavailable'
+              : 'tier_locked',
+        );
+        return;
       }
 
       final service = ref.read(recipeTranslationServiceProvider);

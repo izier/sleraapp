@@ -238,7 +238,7 @@ class _ForwardChatPickerSheetState
                           AppSpacing.xs,
                         ),
                         child: Text(
-                          'Recent Chats',
+                          t.recentChats,
                           style: AppTypography.caption1.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.bold,
@@ -322,7 +322,7 @@ class _ForwardChatPickerSheetState
                                 AppSpacing.xs,
                               ),
                               child: Text(
-                                'Contacts & Following',
+                                t.contactsAndFollowing,
                                 style: AppTypography.caption1.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.bold,
