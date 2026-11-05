@@ -388,6 +388,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
 
     final double width = MediaQuery.sizeOf(context).width;
     final bool isWide = landingUsesBoundedWalkthroughForWidth(width);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final double descHeight = textScaler.scale(80.0).clamp(78.0, 100.0);
 
     if (isWide) {
       return Scaffold(
@@ -416,11 +418,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                 child: Row(
                   children: [
                     Container(
-                      width: 340,
+                      width: 360,
                       padding: const EdgeInsets.all(AppSpacing.cardPadding),
                       child: Center(
                         child: SizedBox(
-                          width: 240,
+                          width: 280,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +452,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               SizedBox(
-                                height: 52,
+                                height: descHeight,
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 300),
                                   child: Text(
@@ -756,7 +758,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(
-                          height: 52,
+                          height: descHeight,
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 300),
                             transitionBuilder: (child, animation) {
