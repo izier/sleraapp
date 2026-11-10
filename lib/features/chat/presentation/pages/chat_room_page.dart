@@ -1765,26 +1765,44 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     vertical: 8,
                   ),
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: TextField(
-                    controller: _searchController,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: t.chatSearchConversationHint,
-                      prefixIcon: const Icon(CupertinoIcons.search, size: 20),
-                      suffixIcon: IconButton(
-                        icon: const Icon(
-                          CupertinoIcons.clear_circled,
-                          size: 18,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          decoration: InputDecoration(
+                            hintText: t.chatSearchConversationHint,
+                            prefixIcon: const Icon(CupertinoIcons.search, size: 20),
+                            suffixIcon: _searchController.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(
+                                      CupertinoIcons.clear_circled,
+                                      size: 18,
+                                    ),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {});
+                                    },
+                                  )
+                                : null,
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
+                          onChanged: (val) => setState(() {}),
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(CupertinoIcons.xmark, size: 18),
+                        tooltip: t.cancel,
                         onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
+                          setState(() {
+                            _isSearching = false;
+                            _searchController.clear();
+                          });
                         },
                       ),
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                    onChanged: (val) => setState(() {}),
+                    ],
                   ),
                 ),
               if (currentRoom.isGroup && currentRoom.activeCallId != null)
@@ -2153,7 +2171,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         data: (messages) {
                           final clearedAt =
                               currentRoom.clearedAt[currentUser?.id];
-                          final filteredMessages = messages.where((m) {
+                          var filteredMessages = messages.where((m) {
                             if (clearedAt != null &&
                                 !m.timestamp.isAfter(clearedAt)) {
                               return false;
@@ -2161,7 +2179,43 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             return true;
                           }).toList();
 
+                          final searchQuery = _isSearching
+                              ? _searchController.text.trim().toLowerCase()
+                              : '';
+                          if (searchQuery.isNotEmpty) {
+                            filteredMessages = filteredMessages.where((m) {
+                              return m.text.toLowerCase().contains(searchQuery);
+                            }).toList();
+                          }
+
                           if (filteredMessages.isEmpty) {
+                            if (searchQuery.isNotEmpty) {
+                              final theme = Theme.of(context);
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.xl),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        CupertinoIcons.search,
+                                        size: 48,
+                                        color: theme.colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      Text(
+                                        t.chatMessageNotFound,
+                                        style: theme.textTheme.titleMedium?.copyWith(
+                                          color: theme.colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
                             return Center(child: Text(t.chatStartConversation));
                           }
 

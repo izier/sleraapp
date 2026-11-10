@@ -211,19 +211,12 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
     final householdId = user?.currentHouseholdId ??
         (user != null ? 'private_${user.id}' : null);
 
-    final titleWidget = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(t.kitchen),
-        if (householdId != null) ...[
-          const SizedBox(width: AppSpacing.sm),
-          _KitchenHouseholdBadge(
+    final titleWidget = householdId != null
+        ? _KitchenHouseholdBadge(
             householdId: householdId,
             onTap: () => KitchenSwitcherSheet.show(context),
-          ),
-        ],
-      ],
-    );
+          )
+        : Text(t.kitchen);
 
     if (useSplitWorkspace) {
       return Scaffold(
@@ -608,8 +601,8 @@ class _KitchenHouseholdBadge extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.full),
             child: Container(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 3,
+                horizontal: AppSpacing.sm + 4,
+                vertical: 5,
               ),
               decoration: BoxDecoration(
                 color: appTheme.surfaceAltColor,
@@ -625,25 +618,25 @@ class _KitchenHouseholdBadge extends StatelessWidget {
                     memberCount > 1
                         ? CupertinoIcons.person_2_fill
                         : CupertinoIcons.house_fill,
-                    size: 13,
+                    size: 14,
                     color: theme.colorScheme.primary,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 120),
+                    constraints: const BoxConstraints(maxWidth: 160),
                     child: Text(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption1Emphasized.copyWith(
+                      style: AppTypography.subheadlineEmphasized.copyWith(
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                   Icon(
                     CupertinoIcons.chevron_down,
-                    size: 10,
+                    size: 11,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ],

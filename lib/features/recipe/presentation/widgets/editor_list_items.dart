@@ -21,6 +21,7 @@ List<Widget> buildIngredientTiles({
   required List<Ingredient> ingredients,
   required ValueChanged<int> onRemove,
   required ValueChanged<int> onEdit,
+  VoidCallback? onNote,
   bool showRemoveButton = true,
   bool isMetric = true,
   String region = '',
@@ -32,6 +33,13 @@ List<Widget> buildIngredientTiles({
       AppEmptyState(
         icon: CupertinoIcons.info,
         title: t.noIngredients,
+        action: onNote != null
+            ? OutlinedButton.icon(
+                onPressed: onNote,
+                icon: const Icon(CupertinoIcons.doc_text, size: 16),
+                label: const Text('Paste / Note'),
+              )
+            : null,
         compact: true,
       ),
     ];
@@ -64,11 +72,23 @@ List<Widget> buildStepTiles({
   required List<Step> steps,
   required ValueChanged<int> onRemove,
   required ValueChanged<int> onEdit,
+  VoidCallback? onNote,
   bool showRemoveButton = true,
 }) {
   if (steps.isEmpty) {
     return [
-      AppEmptyState(icon: CupertinoIcons.info, title: t.noSteps, compact: true),
+      AppEmptyState(
+        icon: CupertinoIcons.info,
+        title: t.noSteps,
+        action: onNote != null
+            ? OutlinedButton.icon(
+                onPressed: onNote,
+                icon: const Icon(CupertinoIcons.doc_text, size: 16),
+                label: const Text('Paste / Note'),
+              )
+            : null,
+        compact: true,
+      ),
     ];
   }
 

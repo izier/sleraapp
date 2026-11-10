@@ -382,7 +382,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       }
     } catch (e) {
       if (context.mounted) {
-        SleraToast.error(context, t.errorSomethingWentWrong);
+        SleraToast.error(
+          context,
+          e is FirebaseException && e.message != null && e.message!.isNotEmpty
+              ? e.message!
+              : t.errorSomethingWentWrong,
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);

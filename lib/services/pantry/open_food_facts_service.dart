@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -17,6 +18,57 @@ class OpenFoodFactsService {
 
   final Map<String, OpenFoodFactsProduct> _barcodeCache = {};
 
+  Future<dynamic> _fetchJson(
+    String directUrl, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final uri = Uri.parse(directUrl).replace(
+      queryParameters: queryParameters?.map((k, v) => MapEntry(k, v.toString())),
+    );
+    final targetUrl = uri.toString();
+
+    if (!kIsWeb) {
+      final response = await _dio.get(
+        directUrl,
+        queryParameters: queryParameters,
+      );
+      return response.data;
+    }
+
+    // On Flutter Web, use CORS proxies to bypass browser XMLHttpRequest/CORS restrictions
+    final encoded = Uri.encodeComponent(targetUrl);
+    final candidateUrls = [
+      'https://corsproxy.io/?$encoded',
+      'https://api.allorigins.win/raw?url=$encoded',
+      targetUrl,
+    ];
+
+    for (final candidate in candidateUrls) {
+      try {
+        final response = await _dio.get(
+          candidate,
+          options: Options(
+            responseType: ResponseType.plain,
+            receiveTimeout: const Duration(seconds: 15),
+            validateStatus: (status) => status != null && status < 400,
+          ),
+        );
+        final raw = response.data;
+        if (raw == null) continue;
+        if (raw is Map<String, dynamic>) return raw;
+        if (raw is String && raw.trim().isNotEmpty) {
+          try {
+            final parsed = jsonDecode(raw);
+            if (parsed is Map<String, dynamic>) return parsed;
+          } catch (_) {}
+        }
+      } catch (e) {
+        if (kDebugMode) print('OpenFoodFacts proxy attempt failed ($candidate): $e');
+      }
+    }
+    return null;
+  }
+
   /// Looks up a product by barcode from OpenFoodFacts with in-memory caching.
   Future<OpenFoodFactsProduct?> lookupBarcode(String barcode) async {
     final cleanBarcode = barcode.trim();
@@ -27,10 +79,7 @@ class OpenFoodFactsService {
     }
 
     try {
-      final response = await _dio.get('$_productBaseUrl/$cleanBarcode.json');
-      if (response.statusCode != 200) return null;
-
-      final data = response.data;
+      final data = await _fetchJson('$_productBaseUrl/$cleanBarcode.json');
       if (data is! Map<String, dynamic> || data['status'] != 1) return null;
 
       final productJson = data['product'];
@@ -58,7 +107,7 @@ class OpenFoodFactsService {
     if (cleanQuery.isEmpty) return [];
 
     try {
-      final response = await _dio.get(
+      final data = await _fetchJson(
         _searchBaseUrl,
         queryParameters: {
           'search_terms': cleanQuery,
@@ -70,9 +119,6 @@ class OpenFoodFactsService {
         },
       );
 
-      if (response.statusCode != 200) return [];
-
-      final data = response.data;
       if (data is! Map<String, dynamic>) return [];
 
       final productsJson = data['products'] as List<dynamic>? ?? [];

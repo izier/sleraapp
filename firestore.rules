@@ -707,7 +707,8 @@ service cloud.firestore {
         'location',
         'website',
         'socialLinks',
-        'subscriptionTier'
+        'subscriptionTier',
+        'allowChatFrom'
       ])
       && requiredString('username', 50)
       && validUsernameValue(request.resource.data.username)
@@ -718,6 +719,7 @@ service cloud.firestore {
       && validString('website', 500)
       && validOptionalMap('socialLinks', 20)
       && validOptionalTimestamp('updatedAt')
+      && validString('allowChatFrom', 20)
       && (
         !('subscriptionTier' in request.resource.data) ||
         request.resource.data.subscriptionTier in ['free', 'plus', 'pro']
@@ -1695,6 +1697,7 @@ service cloud.firestore {
         'username',
         'displayName',
         'createdAt',
+        'updatedAt',
         'dailyAiUsage',
         'lastQuotaReset',
         'subscriptionTier',
@@ -1713,6 +1716,7 @@ service cloud.firestore {
       && validUsernameValue(request.resource.data.username)
       && validString('displayName', 100)
       && request.resource.data.createdAt is timestamp
+      && validOptionalTimestamp('updatedAt')
       && (
         !('dailyAiUsage' in request.resource.data) ||
         request.resource.data.dailyAiUsage == 0
@@ -1746,6 +1750,7 @@ service cloud.firestore {
         'username',
         'displayName',
         'createdAt',
+        'updatedAt',
         'dailyAiUsage',
         'lastQuotaReset',
         'subscriptionTier',
@@ -1764,6 +1769,7 @@ service cloud.firestore {
       && validUsernameValue(request.resource.data.username)
       && validString('displayName', 100)
       && request.resource.data.createdAt is timestamp
+      && validOptionalTimestamp('updatedAt')
       && optionalNumberInRange('dailyAiUsage', 0, 1000000)
       && validOptionalTimestamp('lastQuotaReset')
       && (
@@ -2282,8 +2288,7 @@ service cloud.firestore {
 
       allow update: if isSelf(userId)
         && validPublicProfile()
-        && publicUsernameMatchesPrivateUser(userId)
-        && request.resource.data.username == resource.data.username;
+        && publicUsernameMatchesPrivateUser(userId);
 
       allow delete: if isSelf(userId);
     }

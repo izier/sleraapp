@@ -250,6 +250,19 @@ class SleraToast {
     if (navContext == null || !navContext.mounted) return;
 
     try {
+      // Pop any active modal dialogs or modal bottom sheets (PopupRoute)
+      // so the destination screen/tab is immediately visible to the user.
+      final rootNavState = rootNavigatorKey.currentState;
+      if (rootNavState != null && rootNavState.canPop()) {
+        rootNavState.popUntil((r) => r is! PopupRoute);
+      } else if (fallbackContext.mounted) {
+        final fallbackNav =
+            Navigator.maybeOf(fallbackContext, rootNavigator: true);
+        if (fallbackNav != null && fallbackNav.canPop()) {
+          fallbackNav.popUntil((r) => r is! PopupRoute);
+        }
+      }
+
       final router = GoRouter.of(navContext);
       final isShellBranchRoot =
           route == RouteNames.home ||
@@ -263,7 +276,9 @@ class SleraToast {
       } else {
         router.push(route, extra: extra);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('SleraToast _navigateToRoute failed: $e');
+    }
   }
 }
 

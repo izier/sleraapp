@@ -58,7 +58,6 @@ class _AuthPageState extends ConsumerState<AuthPage>
   bool _isObscured = true;
   bool _agreeToTerms = false;
   bool _isGoogleLoading = false;
-  bool _isAppleLoading = false;
 
   @override
   void didChangeDependencies() {
@@ -543,57 +542,26 @@ class _AuthPageState extends ConsumerState<AuthPage>
                             ),
                             const SizedBox(height: AppSpacing.md),
 
-                            // SOCIAL BUTTONS in glassmorphic rows
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildSocialButton(
-                                    iconPath: AppConstants.google,
-                                    label: t.brandGoogle,
-                                    isLoading: _isGoogleLoading,
-                                    onPressed: isLoading
-                                        ? null
-                                        : () async {
-                                            HapticFeedback.lightImpact();
-                                            setState(() => _isGoogleLoading = true);
-                                            try {
-                                              await notifier.signInGoogle();
-                                            } finally {
-                                              if (mounted) {
-                                                setState(
-                                                  () => _isGoogleLoading = false,
-                                                );
-                                              }
-                                            }
-                                          },
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: _buildSocialButton(
-                                    iconPath: isDarkMode
-                                        ? AppConstants.appleDark
-                                        : AppConstants.appleLight,
-                                    label: t.brandApple,
-                                    isLoading: _isAppleLoading,
-                                    onPressed: isLoading
-                                        ? null
-                                        : () async {
-                                            HapticFeedback.lightImpact();
-                                            setState(() => _isAppleLoading = true);
-                                            try {
-                                              await notifier.signInApple();
-                                            } finally {
-                                              if (mounted) {
-                                                setState(
-                                                  () => _isAppleLoading = false,
-                                                );
-                                              }
-                                            }
-                                          },
-                                  ),
-                                ),
-                              ],
+                            // SOCIAL BUTTONS (Apple Sign-In hidden pending Apple credentials)
+                            _buildSocialButton(
+                              iconPath: AppConstants.google,
+                              label: t.brandGoogle,
+                              isLoading: _isGoogleLoading,
+                              onPressed: isLoading
+                                  ? null
+                                  : () async {
+                                      HapticFeedback.lightImpact();
+                                      setState(() => _isGoogleLoading = true);
+                                      try {
+                                        await notifier.signInGoogle();
+                                      } finally {
+                                        if (mounted) {
+                                          setState(
+                                            () => _isGoogleLoading = false,
+                                          );
+                                        }
+                                      }
+                                    },
                             ),
                             const SizedBox(height: AppSpacing.lg),
 

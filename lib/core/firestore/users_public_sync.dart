@@ -16,7 +16,6 @@ class UsersPublicSync {
       final Map<String, dynamic> data = {
         'username': private['username']?.toString() ?? '',
         'displayName': private['displayName']?.toString() ?? '',
-        'email': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 

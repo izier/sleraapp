@@ -32,6 +32,8 @@ class RecipeEditorBody extends StatelessWidget {
     required this.onServingsChanged,
     required this.onAddIngredient,
     required this.onAddStep,
+    this.onNoteIngredient,
+    this.onNoteStep,
     required this.onRemoveIngredient,
     required this.onRemoveStep,
     required this.onEditIngredient,
@@ -57,6 +59,8 @@ class RecipeEditorBody extends StatelessWidget {
   final ValueChanged<int> onServingsChanged;
   final VoidCallback onAddIngredient;
   final VoidCallback onAddStep;
+  final VoidCallback? onNoteIngredient;
+  final VoidCallback? onNoteStep;
   final ValueChanged<int> onRemoveIngredient;
   final ValueChanged<int> onRemoveStep;
   final ValueChanged<int> onEditIngredient;
@@ -221,6 +225,8 @@ class RecipeEditorBody extends StatelessWidget {
             count: ingredients.length,
             tooltip: t.addIngredient,
             onAdd: isSaving ? null : onAddIngredient,
+            onNote: isSaving ? null : onNoteIngredient,
+            noteTooltip: 'Note / Paste Ingredients',
           ),
           const SizedBox(height: AppSpacing.base),
           ...buildIngredientTiles(
@@ -229,6 +235,7 @@ class RecipeEditorBody extends StatelessWidget {
             ingredients: ingredients,
             onRemove: onRemoveIngredient,
             onEdit: onEditIngredient,
+            onNote: isSaving ? null : onNoteIngredient,
           ),
           const SizedBox(height: AppSpacing.sectionSpacing),
           EditorSectionHeader(
@@ -236,6 +243,8 @@ class RecipeEditorBody extends StatelessWidget {
             count: steps.length,
             tooltip: t.addStep,
             onAdd: isSaving ? null : onAddStep,
+            onNote: isSaving ? null : onNoteStep,
+            noteTooltip: 'Note / Paste Steps',
           ),
           const SizedBox(height: AppSpacing.base),
           ...buildStepTiles(
@@ -244,6 +253,7 @@ class RecipeEditorBody extends StatelessWidget {
             steps: steps,
             onRemove: onRemoveStep,
             onEdit: onEditStep,
+            onNote: isSaving ? null : onNoteStep,
           ),
         ],
       ),

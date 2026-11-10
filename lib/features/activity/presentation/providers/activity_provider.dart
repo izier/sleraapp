@@ -62,10 +62,11 @@ final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
 ) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
+  final householdId = user.currentHouseholdId ?? 'private_${user.id}';
 
   return FirebaseFirestore.instance
       .collection('shopping_history')
-      .where('userId', isEqualTo: user.id)
+      .where('householdId', isEqualTo: householdId)
       .orderBy('completedAt', descending: true)
       .limit(30)
       .snapshots()
@@ -85,10 +86,11 @@ final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
 ) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
+  final householdId = user.currentHouseholdId ?? 'private_${user.id}';
 
   return FirebaseFirestore.instance
       .collection('cooking_history')
-      .where('userId', isEqualTo: user.id)
+      .where('householdId', isEqualTo: householdId)
       .orderBy('completedAt', descending: true)
       .limit(30)
       .snapshots()

@@ -27,6 +27,8 @@ import 'package:go_router/go_router.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 
+import '../../../recipe/domain/entities/recipe.dart';
+import '../../../cooking/presentation/providers/cooking_provider.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../chat/presentation/widgets/share_to_chat_sheet.dart';
@@ -190,6 +192,7 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     final shoppingAsync = ref.watch(shoppingHistoryProvider);
     final cookingAsync = ref.watch(cookingHistoryProvider);
     final plansAsync = ref.watch(cookingPlansProvider);
+    final cookingState = ref.watch(cookingProvider);
     final t = AppLocalizations.of(context)!;
 
     return shoppingAsync.when(
@@ -201,6 +204,7 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
               shopping: shopping,
               cooking: cooking,
               plans: plans,
+              activeSessions: cookingState.sessions,
             );
             final days = ActivityCalendarBuilder.monthDays(
               month: _visibleMonth,
@@ -312,8 +316,25 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     required List<Map<String, dynamic>> shopping,
     required List<Map<String, dynamic>> cooking,
     required List<PlannedRecipe> plans,
+    Map<String, RecipeCookingState> activeSessions = const {},
   }) {
     return [
+      for (final entry in activeSessions.entries)
+        ActivityCalendarItem(
+          id: 'active_cooking:${entry.key}',
+          type: ActivityCalendarItemType.cooking,
+          date: entry.value.updatedAt,
+          title: entry.value.recipe.title,
+          subtitle:
+              'Active Cooking • Step ${entry.value.currentStepIndex + 1}/${entry.value.recipe.steps.length}',
+          route: RouteNames.cooking,
+          extra: {
+            'isActive': true,
+            'recipe': entry.value.recipe,
+            'currentStepIndex': entry.value.currentStepIndex,
+            'totalSteps': entry.value.recipe.steps.length,
+          },
+        ),
       for (final plan in plans)
         if (plan.plannedFor != null)
           ActivityCalendarItem(
@@ -836,6 +857,7 @@ class _CalendarEntryTile extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final isActiveCooking = item.extra['isActive'] == true;
     final amount = item.amount > 0 && item.currency.isNotEmpty
         ? NumberFormat.currency(
             symbol: item.currency,
@@ -850,24 +872,70 @@ class _CalendarEntryTile extends StatelessWidget {
         borderRadius: AppRadius.card,
         child: ListTile(
             leading: Icon(
-              _iconFor(item.type),
-              color: _colorFor(item.type, theme),
+              isActiveCooking ? CupertinoIcons.flame_fill : _iconFor(item.type),
+              color: isActiveCooking ? AppColors.error : _colorFor(item.type, theme),
             ),
-            title: Text(item.title),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isActiveCooking)
+                  Container(
+                    margin: const EdgeInsets.only(left: AppSpacing.xs),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.button),
+                    ),
+                    child: Text(
+                      'Cooking Now',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             subtitle: Text(
-              [
-                DateFormat.Hm().format(item.date),
-                if (item.subtitle.isNotEmpty) item.subtitle,
-                if (amount.isNotEmpty) amount,
-              ].join(' · '),
+              isActiveCooking
+                  ? item.subtitle
+                  : [
+                      DateFormat.Hm().format(item.date),
+                      if (item.subtitle.isNotEmpty) item.subtitle,
+                      if (amount.isNotEmpty) amount,
+                    ].join(' · '),
             ),
-            trailing: item.route == null
-                ? null
-                : const Icon(CupertinoIcons.chevron_right, size: 16),
+            trailing: isActiveCooking
+                ? FilledButton.tonal(
+                    onPressed: () {
+                      final recipe = item.extra['recipe'];
+                      if (recipe is Recipe) {
+                        context.push(RouteNames.cooking, extra: recipe);
+                      } else if (item.route != null) {
+                        context.push(item.route!, extra: item.extra);
+                      }
+                    },
+                    child: const Text('Resume'),
+                  )
+                : (item.route == null
+                    ? null
+                    : const Icon(CupertinoIcons.chevron_right, size: 16)),
             onTap: item.route == null
                 ? null
                 : () {
-                    if (item.route!.startsWith('/kitchen')) {
+                    final recipe = item.extra['recipe'];
+                    if (item.route == RouteNames.cooking && recipe is Recipe) {
+                      context.push(RouteNames.cooking, extra: recipe);
+                    } else if (item.route!.startsWith('/kitchen')) {
                       context.go(item.route!, extra: item.extra);
                     } else {
                       context.push(item.route!, extra: item.extra);
@@ -1098,6 +1166,9 @@ class _ShoppingHistoryCard extends ConsumerWidget {
                               personalization,
                               languageCode,
                             ),
+                            price: (shopItem['price'] as num?)?.toDouble(),
+                            currency:
+                                shopItem['currency']?.toString() ?? currency,
                           ),
                     ],
                   ),
@@ -1291,15 +1362,28 @@ String _formatHistoryCost(double total, String currency) {
 }
 
 class _HistoryQuantityRow extends StatelessWidget {
-  const _HistoryQuantityRow({required this.name, required this.quantity});
+  const _HistoryQuantityRow({
+    required this.name,
+    required this.quantity,
+    this.price,
+    this.currency,
+  });
 
   final String name;
   final String quantity;
+  final double? price;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (name.isEmpty && quantity.isEmpty) return const SizedBox.shrink();
+    if (name.isEmpty && quantity.isEmpty && price == null) {
+      return const SizedBox.shrink();
+    }
+
+    final formattedPrice = (price != null && price! > 0)
+        ? _formatHistoryCost(price!, currency ?? 'IDR')
+        : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -1319,6 +1403,16 @@ class _HistoryQuantityRow extends StatelessWidget {
               quantity,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (formattedPrice != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              formattedPrice,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

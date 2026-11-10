@@ -25,6 +25,7 @@ import '../providers/recipe_provider.dart';
 import '../../../../shared/widgets/inputs/unified_item_sheet.dart';
 import '../widgets/recipe_editor_body.dart';
 import '../widgets/step_sheet.dart';
+import '../widgets/recipe_bulk_note_sheet.dart';
 import '../providers/recipe_draft_provider.dart';
 
 bool recipeEditorUsesBoundedContentForWidth(double width) {
@@ -224,6 +225,29 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
     _updateDraft();
   }
 
+  Future<void> _openBulkNoteIngredients() async {
+    final results = await RecipeBulkNoteSheet.showIngredients(context);
+    if (!mounted || results == null || results.isEmpty) return;
+    setState(() {
+      ingredients = [...ingredients, ...results];
+    });
+    _updateDraft();
+    SleraToast.success(context, 'Added ${results.length} ingredients from notes');
+  }
+
+  Future<void> _openBulkNoteSteps() async {
+    final results = await RecipeBulkNoteSheet.showSteps(
+      context,
+      startStepIndex: steps.length,
+    );
+    if (!mounted || results == null || results.isEmpty) return;
+    setState(() {
+      steps = normalizedSteps([...steps, ...results]);
+    });
+    _updateDraft();
+    SleraToast.success(context, 'Added ${results.length} steps from notes');
+  }
+
   Future<void> _saveRecipe(AppLocalizations t, String authorId) async {
     FocusScope.of(context).unfocus();
 
@@ -406,6 +430,8 @@ class _RecipeEditorPageState extends ConsumerState<RecipeEditorPage> {
                   onServingsChanged: (v) => setState(() => _servings = v),
                   onAddIngredient: () => _openIngredientSheet(t),
                   onAddStep: () => _openStepSheet(t),
+                  onNoteIngredient: _openBulkNoteIngredients,
+                  onNoteStep: _openBulkNoteSteps,
                   onRemoveIngredient: _removeIngredient,
                   onRemoveStep: _removeStep,
                   onEditIngredient: (index) => _openIngredientSheet(t, index),
