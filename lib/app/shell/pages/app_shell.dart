@@ -114,10 +114,12 @@ class AppShell extends ConsumerWidget {
       if (call != null && call.status == CallStatus.calling) {
         // Singular Call Rule: If already on another call, reject incoming call as busy
         final overlayState = ref.read(callOverlayProvider);
-        if (overlayState.hasActiveCall && overlayState.callId != call.id) {
-          ref
-              .read(chatControllerProvider)
-              .declineCall(call.id, roomId: call.roomId);
+        if (overlayState.hasActiveCall) {
+          if (overlayState.callId != call.id) {
+            ref
+                .read(chatControllerProvider)
+                .declineCall(call.id, roomId: call.roomId);
+          }
           return;
         }
 

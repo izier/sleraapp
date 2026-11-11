@@ -6916,4 +6916,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String pantryMatchNeedsItems(int pct, int count) {
     return '$pct% Match • Needs $count items';
   }
+
+  @override
+  String get searchEmoji => 'Search emoji';
+
+  @override
+  String get stickers => 'Stickers';
+
+  @override
+  String get addSticker => 'Add Sticker';
+
+  @override
+  String get customStickers => 'Custom Stickers';
+
+  @override
+  String get searchStickers => 'Search stickers';
+
+  @override
+  String get gifs => 'GIFs';
+
+  @override
+  String get searchGifs => 'Search GIFs';
+
+  @override
+  String get savedGifs => 'Saved GIFs';
 }

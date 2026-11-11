@@ -654,7 +654,9 @@ final incomingCallStreamProvider = StreamProvider.autoDispose<CallSession?>((
       groupName: data['groupName'],
       groupAvatarUrl: data['groupAvatarUrl'],
     );
-  });
+  }).distinct(
+    (prev, next) => prev?.id == next?.id && prev?.status == next?.status,
+  );
 });
 
 final chatSearchResultsProvider = FutureProvider.autoDispose
@@ -2496,6 +2498,12 @@ class ChatController {
         case 'image':
           formattedLast = '📷 Photo';
           break;
+        case 'sticker':
+          formattedLast = '🏷️ Sticker';
+          break;
+        case 'gif':
+          formattedLast = '👾 GIF';
+          break;
         case 'media_group':
           formattedLast = '🖼️ Medias';
           break;
@@ -2769,12 +2777,15 @@ class ChatController {
   }
 
   Future<void> answerCall(String callId) async {
+    final user = _ref.read(authStateProvider).value;
     final callRef = FirebaseFirestore.instance
         .collection('call_sessions')
         .doc(callId);
     await callRef.update({
       'status': 'connected',
       'connectedAt': FieldValue.serverTimestamp(),
+      if (user != null)
+        'activeParticipantIds': FieldValue.arrayUnion([user.id]),
     });
   }
 

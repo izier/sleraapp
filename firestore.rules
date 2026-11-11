@@ -1451,6 +1451,33 @@ service cloud.firestore {
       && optionalNumberInRange('durationSeconds', 0, 86400);
     }
 
+    function validCallSignalDocument() {
+      return request.resource.data.keys().hasOnly([
+        'senderId',
+        'targetId',
+        'type',
+        'sdp',
+        'sdpType',
+        'candidate',
+        'sdpMid',
+        'sdpMLineIndex',
+        'videoEnabled',
+        'audioMuted',
+        'createdAt'
+      ])
+      && requiredString('senderId', 128)
+      && requiredString('targetId', 128)
+      && requiredString('type', 32)
+      && validString('sdp', 65536)
+      && validString('sdpType', 32)
+      && validString('candidate', 4096)
+      && validString('sdpMid', 128)
+      && optionalNumberInRange('sdpMLineIndex', -1, 128)
+      && validOptionalBool('videoEnabled')
+      && validOptionalBool('audioMuted')
+      && validOptionalTimestamp('createdAt');
+    }
+
     function validFollowCreate(followId) {
       return request.resource.data.keys().hasOnly([
         'followerId',
@@ -2657,6 +2684,31 @@ service cloud.firestore {
           request.auth.uid in resource.data.get('participantIds', []) ||
           isAdmin()
         );
+
+      match /signals/{signalId} {
+        allow read: if signedIn()
+          && (
+            resource.data.get('targetId', '') == request.auth.uid ||
+            resource.data.get('senderId', '') == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow create: if signedIn()
+          && request.resource.data.get('senderId', '') == request.auth.uid
+          && validCallSignalDocument();
+
+        allow update: if signedIn()
+          && request.resource.data.get('senderId', '') == request.auth.uid
+          && resource.data.get('senderId', '') == request.auth.uid
+          && validCallSignalDocument();
+
+        allow delete: if signedIn()
+          && (
+            resource.data.get('targetId', '') == request.auth.uid ||
+            resource.data.get('senderId', '') == request.auth.uid ||
+            isAdmin()
+          );
+      }
     }
 
     // --------------------

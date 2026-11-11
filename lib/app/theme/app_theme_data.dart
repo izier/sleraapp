@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'tokens/app_animations.dart';
 import 'tokens/app_colors.dart';
+import 'tokens/app_icons.dart';
 import 'tokens/app_radius.dart';
 import 'tokens/app_spacing.dart';
 import 'tokens/app_typography.dart';
@@ -82,6 +83,18 @@ ThemeData get appLightTheme {
         systemNavigationBarColor: AppColors.bgLight,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+    ),
+
+    // ── Action Icon Theme ──────────────────────────────────────────────────
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (BuildContext context) => const AppIcon(
+        AppIcons.back,
+        size: AppIconSize.control,
+      ),
+      closeButtonIconBuilder: (BuildContext context) => const AppIcon(
+        AppIcons.close,
+        size: AppIconSize.control,
       ),
     ),
 
@@ -1039,6 +1052,18 @@ ThemeData get appDarkTheme {
         systemNavigationBarColor: AppColors.bgDark,
         systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    ),
+
+    // ── Action Icon Theme (Dark) ───────────────────────────────────────────
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (BuildContext context) => const AppIcon(
+        AppIcons.back,
+        size: AppIconSize.control,
+      ),
+      closeButtonIconBuilder: (BuildContext context) => const AppIcon(
+        AppIcons.close,
+        size: AppIconSize.control,
       ),
     ),
 

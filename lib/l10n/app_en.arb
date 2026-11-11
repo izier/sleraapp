@@ -3407,5 +3407,13 @@
         "type": "int"
       }
     }
-  }
+  },
+  "searchEmoji": "Search emoji",
+  "stickers": "Stickers",
+  "addSticker": "Add Sticker",
+  "customStickers": "Custom Stickers",
+  "searchStickers": "Search stickers",
+  "gifs": "GIFs",
+  "searchGifs": "Search GIFs",
+  "savedGifs": "Saved GIFs"
 }

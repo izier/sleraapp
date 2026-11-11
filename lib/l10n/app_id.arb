@@ -3393,5 +3393,13 @@
         "type": "int"
       }
     }
-  }
+  },
+  "searchEmoji": "Cari emoji",
+  "stickers": "Stiker",
+  "addSticker": "Tambah Stiker",
+  "customStickers": "Stiker Kustom",
+  "searchStickers": "Cari stiker",
+  "gifs": "GIF",
+  "searchGifs": "Cari GIF",
+  "savedGifs": "GIF Tersimpan"
 }

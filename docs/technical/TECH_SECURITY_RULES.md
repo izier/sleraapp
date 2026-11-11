@@ -105,7 +105,7 @@ A full static analysis and red-team penetration test review resolved the followi
 5. **Deletion Request Integrity**: `validDeletionRequest()` enforces that all provided identity fields (`userId` and `uid`) match `request.auth.uid`.
 6. **Video Posts Moderation Enforcement**: `video_posts` create enforces status `'pending_review'`, initial 0 counters, and creator identity. Updates prohibit changing status, viewsCount, or likesCount client-side.
 7. **Reviews & Collaborator Escalation**: `recipes/{id}/reviews` prevents updating `userId`. `lists/{id}` and `collections/{id}` restrict non-owner collaborators to content modifications without mutating `visibility`, `collaboratorIds`, or `householdId`.
-8. **Call & Cooking Sessions**: Prevented callers from initiating calls to users who blocked them. Enforced immutability of `callerId` and `receiverId` on call updates. Enforced household verification and `hostUserId` immutability on `group_cook_sessions`.
+8. **Call & Cooking Sessions**: Prevented callers from initiating calls to users who blocked them. Enforced immutability of `callerId` and `receiverId` on call updates, and added `call_sessions/{callId}/signals/{signalId}` rules (`validCallSignalDocument()`) restricting WebRTC SDP/ICE signaling reads and writes to the authenticated sender/target peers. Enforced household verification and `hostUserId` immutability on `group_cook_sessions`.
 9. **Rule Hygiene**: Consolidated duplicate `notifications`, `ingredient_prices`, and `ingredient_price_index` match blocks. Removed unused helper functions. Safe custom claim access via `token.get('admin', false)` prevents runtime evaluation errors.
 
 ---

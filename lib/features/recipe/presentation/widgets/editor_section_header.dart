@@ -23,6 +23,8 @@ class EditorSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final actionCallback = onAdd ?? onNote;
+    final actionTooltip = tooltip ?? noteTooltip;
 
     return Row(
       children: [
@@ -36,19 +38,11 @@ class EditorSectionHeader extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
         ],
-        if (onNote != null) ...[
+        if (actionCallback != null)
           IconButton.filledTonal(
-            tooltip: noteTooltip ?? 'Paste or write as notes',
-            onPressed: onNote,
-            icon: const Icon(CupertinoIcons.doc_text, size: 18),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-        if (tooltip != null)
-          IconButton.filledTonal(
-            tooltip: tooltip!,
-            onPressed: onAdd,
-            icon: const Icon(CupertinoIcons.add),
+            tooltip: actionTooltip ?? 'Add from notes',
+            onPressed: actionCallback,
+            icon: const Icon(CupertinoIcons.plus),
           ),
       ],
     );

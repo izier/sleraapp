@@ -7,6 +7,8 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/slera_icons.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -236,13 +238,30 @@ class _SavedRecipeMenuButton extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
-        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.planned)),
+        SleraPopupMenuItem(
+          value: 'cooking',
+          text: t.activeCooking,
+          svgAsset: SleraIcons.flame,
+          color: AppColors.error,
+        ),
+        SleraPopupMenuItem(
+          value: 'asap',
+          text: t.cookAsap,
+          svgAsset: SleraIcons.timer,
+          color: AppColors.warning,
+        ),
+        SleraPopupMenuItem(
+          value: 'planned',
+          text: t.planned,
+          svgAsset: SleraIcons.calendar_schedule,
+          color: theme.colorScheme.primary,
+        ),
         const PopupMenuDivider(),
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'remove',
-          child: Text(t.remove, style: const TextStyle(color: AppColors.error)),
+          text: t.remove,
+          svgAsset: SleraIcons.trash,
+          isDestructive: true,
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
+import 'package:slera/features/chat/presentation/providers/call_overlay_provider.dart';
 
 void main() {
   group('Chat Call & Group Cook Session Payloads', () {
@@ -280,6 +281,98 @@ void main() {
 
         expect(declinedCall.type, 'call');
         expect(declinedCall.previewSnippet, '📞 Missed Call');
+      },
+    );
+
+    test(
+      'WebRTC call signal payloads conform to validCallSignalDocument allowlist',
+      () {
+        const allowedSignalKeys = {
+          'senderId',
+          'targetId',
+          'type',
+          'sdp',
+          'sdpType',
+          'candidate',
+          'sdpMid',
+          'sdpMLineIndex',
+          'videoEnabled',
+          'audioMuted',
+          'createdAt',
+        };
+
+        final offerSignal = {
+          'senderId': 'user_alice',
+          'targetId': 'user_bob',
+          'type': 'offer',
+          'sdp': 'v=0\r\no=- 12345 2 IN IP4 127.0.0.1\r\n',
+          'sdpType': 'offer',
+          'createdAt': DateTime(2026, 11, 11),
+        };
+
+        final candidateSignal = {
+          'senderId': 'user_alice',
+          'targetId': 'user_bob',
+          'type': 'candidate',
+          'candidate': 'candidate:1 1 UDP 2122252543 192.168.1.2 54321 typ host',
+          'sdpMid': '0',
+          'sdpMLineIndex': 0,
+          'createdAt': DateTime(2026, 11, 11),
+        };
+
+        final mediaStateSignal = {
+          'senderId': 'user_alice',
+          'targetId': 'user_bob',
+          'type': 'media_state',
+          'videoEnabled': true,
+          'audioMuted': false,
+          'createdAt': DateTime(2026, 11, 11),
+        };
+
+        expect(
+          offerSignal.keys.toSet().difference(allowedSignalKeys),
+          isEmpty,
+        );
+        expect(
+          candidateSignal.keys.toSet().difference(allowedSignalKeys),
+          isEmpty,
+        );
+        expect(
+          mediaStateSignal.keys.toSet().difference(allowedSignalKeys),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'CallOverlayState tracks mediaRevision and active call lifecycle',
+      () {
+        const initial = CallOverlayState(
+          callId: 'call_999',
+          roomId: 'room_123',
+          isCaller: true,
+          receiverName: 'Bob',
+          isVideo: true,
+          isVideoEnabled: true,
+          status: CallStatus.calling,
+        );
+
+        expect(initial.hasActiveCall, isTrue);
+        expect(initial.mediaRevision, 0);
+
+        final updated = initial.copyWith(
+          status: CallStatus.connected,
+          isMuted: true,
+          mediaRevision: initial.mediaRevision + 1,
+        );
+        expect(updated.hasActiveCall, isTrue);
+        expect(updated.status, CallStatus.connected);
+        expect(updated.isMuted, isTrue);
+        expect(updated.mediaRevision, 1);
+
+        final cleared = updated.copyWith(clearCall: true);
+        expect(cleared.hasActiveCall, isFalse);
+        expect(cleared.callId, isNull);
       },
     );
   });

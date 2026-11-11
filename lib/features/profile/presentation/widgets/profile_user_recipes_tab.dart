@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/slera_icons.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/buttons/slera_button.dart';
 import '../../../../shared/widgets/inputs/app_search_bar.dart';
@@ -13,6 +13,7 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
 import '../../../../shared/widgets/modals/adaptive_dialog.dart';
 import '../../../home/presentation/widgets/recipe_card.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -184,29 +185,16 @@ class _UserRecipeMenuButton extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'edit',
-          child: Row(
-            children: [
-              const Icon(CupertinoIcons.pencil, size: 18),
-              const SizedBox(width: 8),
-              Text(t.editRecipe.split(' ').first),
-            ],
-          ),
+          text: t.editRecipe.split(' ').first,
+          svgAsset: SleraIcons.pencil,
         ),
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'delete',
-          child: Row(
-            children: [
-              const Icon(
-                CupertinoIcons.trash,
-                size: 18,
-                color: AppColors.error,
-              ),
-              const SizedBox(width: 8),
-              Text(t.delete, style: const TextStyle(color: AppColors.error)),
-            ],
-          ),
+          text: t.delete,
+          svgAsset: SleraIcons.trash,
+          isDestructive: true,
         ),
       ],
     );

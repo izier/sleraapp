@@ -280,6 +280,10 @@ class ChatMessage {
         return '$icon ${isVideo ? 'Video' : 'Audio'} Call';
       case 'image':
         return text.trim().isNotEmpty ? '📷 ${text.trim()}' : '📷 Photo';
+      case 'sticker':
+        return text.trim().isNotEmpty ? '🏷️ ${text.trim()}' : '🏷️ Sticker';
+      case 'gif':
+        return text.trim().isNotEmpty ? '👾 ${text.trim()}' : '👾 GIF';
       case 'media_group':
         return text.trim().isNotEmpty ? '🖼️ ${text.trim()}' : '🖼️ Medias';
       case 'video':

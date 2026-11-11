@@ -6880,4 +6880,28 @@ class AppLocalizationsId extends AppLocalizations {
   String pantryMatchNeedsItems(int pct, int count) {
     return '$pct% Cocok • Butuh $count item';
   }
+
+  @override
+  String get searchEmoji => 'Cari emoji';
+
+  @override
+  String get stickers => 'Stiker';
+
+  @override
+  String get addSticker => 'Tambah Stiker';
+
+  @override
+  String get customStickers => 'Stiker Kustom';
+
+  @override
+  String get searchStickers => 'Cari stiker';
+
+  @override
+  String get gifs => 'GIF';
+
+  @override
+  String get searchGifs => 'Cari GIF';
+
+  @override
+  String get savedGifs => 'GIF Tersimpan';
 }

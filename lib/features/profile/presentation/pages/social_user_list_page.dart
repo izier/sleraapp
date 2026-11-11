@@ -92,7 +92,7 @@ class SocialUserListPage extends ConsumerWidget {
                         leading: UserAvatar(url: user.avatarUrl, radius: 20),
                         title: Row(
                           children: [
-                            Expanded(
+                            Flexible(
                               child: Text(
                                 user.displayName,
                                 maxLines: 1,

@@ -556,6 +556,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                             ),
                                       ),
                                     ),
+                                    const SizedBox(width: AppSpacing.xs),
                                     UserTierBadge(
                                       tier: currentUser.subscriptionTier,
                                       size: 16,
@@ -593,6 +594,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                                     ),
                                               ),
                                             ),
+                                            const SizedBox(width: AppSpacing.xs),
                                             UserTierBadge(
                                               tier: author.subscriptionTier,
                                               size: 16,
@@ -1321,6 +1323,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                                 ),
                                           ),
                                         ),
+                                        const SizedBox(width: AppSpacing.xs),
                                         UserTierBadge(
                                           tier: currentUser.subscriptionTier,
                                           size: 16,
@@ -1369,6 +1372,7 @@ class _RecipeDetailPageState extends ConsumerState<RecipeDetailPage>
                                                         ),
                                                   ),
                                                 ),
+                                                const SizedBox(width: AppSpacing.xs),
                                                 UserTierBadge(
                                                   tier: author.subscriptionTier,
                                                   size: 16,
@@ -3306,6 +3310,7 @@ class _SocialInteractionRow extends ConsumerStatefulWidget {
 class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
   bool? _isLikedOptimistic;
   int? _likesCountOptimistic;
+  bool? _isRepostedOptimistic;
 
   @override
   Widget build(BuildContext context) {
@@ -3315,9 +3320,12 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
 
     final isLiked = _isLikedOptimistic ?? widget.recipe.isLikedByMe;
     final likesCount = _likesCountOptimistic ?? widget.recipe.likesCount;
+    final isRepostedAsync = ref.watch(isItemRepostedProvider(widget.recipe.id));
+    final isReposted =
+        _isRepostedOptimistic ?? (isRepostedAsync.value ?? false);
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         _SocialButton(
           svgAsset: isLiked ? SleraIcons.heartFill : SleraIcons.heart,
@@ -3335,6 +3343,37 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           svgAsset: SleraIcons.chat_bubble,
           label: '${widget.recipe.commentsCount}',
           onTap: () => _showComments(context, widget.recipe),
+        ),
+        _SocialButton(
+          svgAsset: isReposted ? SleraIcons.repostFill : SleraIcons.repost,
+          label: '',
+          color: isReposted ? AppColors.success : null,
+          onTap: () async {
+            final previous = isReposted;
+            setState(() => _isRepostedOptimistic = !previous);
+            final added = await ref
+                .read(repostControllerProvider)
+                .toggleRepost(
+                  targetId: widget.recipe.id,
+                  targetType: 'recipe',
+                  targetTitle: widget.recipe.title,
+                  targetImageUrl: widget.recipe.mainImageUrl ??
+                      (widget.recipe.imageUrls.isNotEmpty
+                          ? widget.recipe.imageUrls.first
+                          : null),
+                  originalAuthorId: widget.recipe.authorId,
+                  originalAuthorName: widget.recipe.authorName ??
+                      widget.recipe.sourceAuthor,
+                );
+            if (mounted && context.mounted) {
+              setState(() => _isRepostedOptimistic = added);
+              if (added) {
+                SleraToast.success(context, t.repostRecipeSuccess);
+              } else {
+                SleraToast.info(context, t.repostRemoved);
+              }
+            }
+          },
         ),
         _SocialButton(
           svgAsset: widget.recipe.isSavedByMe
@@ -3367,9 +3406,10 @@ class _SocialInteractionRowState extends ConsumerState<_SocialInteractionRow> {
           color: widget.recipe.isPlanned ? AppColors.secondary : null,
           onTap: () => _showPlanOptions(context, ref, t),
         ),
-        IconButton(
-          icon: const AppIcon(AppIcons.share, size: 20),
-          onPressed: () => _shareRecipe(context, ref),
+        _SocialButton(
+          svgAsset: SleraIcons.share,
+          label: '',
+          onTap: () => _shareRecipe(context, ref),
         ),
       ],
     );

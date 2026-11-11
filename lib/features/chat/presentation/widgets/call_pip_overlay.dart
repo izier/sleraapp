@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
@@ -118,6 +119,7 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
     final isConnected = callState.status == CallStatus.connected;
     final isIncoming =
         callState.status == CallStatus.ringing && !callState.isCaller;
+    final remoteRenderers = notifier.remoteRenderers;
 
     return Container(
       width: width,
@@ -150,6 +152,25 @@ class _CallPipOverlayState extends ConsumerState<CallPipOverlay>
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Row(
                 children: [
+                  // Keep remote WebRTC audio/video renderers mounted while minimized
+                  if (remoteRenderers.isNotEmpty)
+                    SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: Opacity(
+                        opacity: 0.01,
+                        child: Stack(
+                          children: remoteRenderers.entries
+                              .map(
+                                (entry) => RTCVideoView(
+                                  entry.value,
+                                  key: ValueKey('pip_rtc_${entry.key}'),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                    ),
                   // Avatar with status ring
                   Stack(
                     alignment: Alignment.center,

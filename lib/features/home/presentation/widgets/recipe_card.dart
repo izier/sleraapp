@@ -31,6 +31,8 @@ import '../../../recipe/presentation/widgets/rating_list_sheet.dart';
 import '../../../recipe/presentation/widgets/recipe_trust_labels.dart';
 import '../../../social/presentation/providers/social_actions_provider.dart';
 import '../../../meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 
 class RecipeCard extends ConsumerWidget {
   const RecipeCard({
@@ -224,7 +226,7 @@ class RecipeCard extends ConsumerWidget {
                         children: [
                           UserAvatar(url: authorProfile!.avatarUrl, radius: 10),
                           const SizedBox(width: 6),
-                          Expanded(
+                          Flexible(
                             child: Text(
                               authorProfile!.displayName,
                               maxLines: 1,
@@ -234,6 +236,7 @@ class RecipeCard extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          const SizedBox(width: AppSpacing.xs),
                           UserTierBadge(
                             tier: authorProfile!.subscriptionTier,
                             size: 13,
@@ -247,7 +250,7 @@ class RecipeCard extends ConsumerWidget {
                                 children: [
                                   UserAvatar(url: author.avatarUrl, radius: 10),
                                   const SizedBox(width: 6),
-                                  Expanded(
+                                  Flexible(
                                     child: Text(
                                       author.displayName,
                                       maxLines: 1,
@@ -258,6 +261,7 @@ class RecipeCard extends ConsumerWidget {
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: AppSpacing.xs),
                                   UserTierBadge(
                                     tier: author.subscriptionTier,
                                     size: 13,
@@ -402,7 +406,7 @@ class RecipeCard extends ConsumerWidget {
                         padding: const EdgeInsets.only(bottom: 2),
                         child: Row(
                           children: [
-                            Expanded(
+                            Flexible(
                               child: Text(
                                 authorProfile!.displayName,
                                 maxLines: 1,
@@ -413,6 +417,7 @@ class RecipeCard extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                            const SizedBox(width: AppSpacing.xs),
                             UserTierBadge(
                               tier: authorProfile!.subscriptionTier,
                               size: 12,
@@ -427,7 +432,7 @@ class RecipeCard extends ConsumerWidget {
                                 padding: const EdgeInsets.only(bottom: 2),
                                 child: Row(
                                   children: [
-                                    Expanded(
+                                    Flexible(
                                       child: Text(
                                         author.displayName,
                                         maxLines: 1,
@@ -438,6 +443,7 @@ class RecipeCard extends ConsumerWidget {
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(width: AppSpacing.xs),
                                     UserTierBadge(
                                       tier: author.subscriptionTier,
                                       size: 12,
@@ -631,27 +637,44 @@ class _StandardRecipeMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'save',
-          child: Text(
-            recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
-          ),
+          text: recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
+          svgAsset: recipe.isSavedByMe
+              ? SleraIcons.bookmarkFill
+              : SleraIcons.bookmark,
+          color: recipe.isSavedByMe ? theme.colorScheme.primary : null,
         ),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
-        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.quickPlan)),
-        PopupMenuItem(value: 'schedule', child: Text(t.scheduleMeal)),
+        SleraPopupMenuItem(
+          value: 'cooking',
+          text: t.activeCooking,
+          svgAsset: SleraIcons.flame,
+          color: AppColors.error,
+        ),
+        SleraPopupMenuItem(
+          value: 'asap',
+          text: t.cookAsap,
+          svgAsset: SleraIcons.timer,
+          color: AppColors.warning,
+        ),
+        SleraPopupMenuItem(
+          value: 'planned',
+          text: t.quickPlan,
+          svgAsset: SleraIcons.calendar_schedule,
+          color: theme.colorScheme.primary,
+        ),
+        SleraPopupMenuItem(
+          value: 'schedule',
+          text: t.scheduleMeal,
+          svgAsset: SleraIcons.calendar,
+          color: theme.colorScheme.secondary,
+        ),
         const PopupMenuDivider(),
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'share',
-          child: Row(
-            children: [
-              const Icon(CupertinoIcons.share, size: 18),
-              const SizedBox(width: 8),
-              Text(t.share),
-            ],
-          ),
+          text: t.share,
+          svgAsset: SleraIcons.share,
         ),
       ],
     );

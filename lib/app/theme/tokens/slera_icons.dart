@@ -1328,4 +1328,7 @@ abstract final class SleraIcons {
   static const String arrow_left = '$basePath/outline/arrow_left.svg';
   static const String arrow_leftFill = '$basePath/fill/arrow_left_fill.svg';
 
+  /// [Social] Repost / Retweet / Share to profile feed
+  static const String repost = '$basePath/outline/arrow_2_squarepath.svg';
+  static const String repostFill = '$basePath/fill/arrow_2_squarepath_fill.svg';
 }

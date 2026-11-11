@@ -13,7 +13,9 @@ class OpenFoodFactsService {
   final Dio _dio;
 
   static const _productBaseUrl = 'https://world.openfoodfacts.org/api/v2/product';
-  static const _searchBaseUrl = 'https://world.openfoodfacts.org/cgi/search.pl';
+  static const _searchBaseUrl = 'https://world.openfoodfacts.org/api/v2/search';
+  static const _legacySearchBaseUrl = 'https://world.openfoodfacts.org/cgi/search.pl';
+  static const _userAgent = 'Slera - CrossPlatform - Version 1.0.0 - https://slera.app';
   static const int _maxCacheSize = 150;
 
   final Map<String, OpenFoodFactsProduct> _barcodeCache = {};
@@ -31,30 +33,51 @@ class OpenFoodFactsService {
       final response = await _dio.get(
         directUrl,
         queryParameters: queryParameters,
+        options: Options(
+          headers: {'User-Agent': _userAgent},
+          receiveTimeout: const Duration(seconds: 15),
+          validateStatus: (status) => status != null && status < 400,
+        ),
       );
       return response.data;
     }
 
-    // On Flutter Web, use CORS proxies to bypass browser XMLHttpRequest/CORS restrictions
+    // On Flutter Web:
+    // 1. Direct targetUrl first (OpenFoodFacts API v2 endpoints natively supply Access-Control-Allow-Origin: *)
+    // 2. AllOrigins JSON get endpoint (returns { "contents": "<json>" } with reliable CORS headers)
+    // 3. CodeTabs CORS proxy
     final encoded = Uri.encodeComponent(targetUrl);
     final candidateUrls = [
-      'https://corsproxy.io/?$encoded',
-      'https://api.allorigins.win/raw?url=$encoded',
       targetUrl,
+      'https://api.allorigins.win/get?url=$encoded',
+      'https://api.codetabs.com/v1/proxy?quest=$encoded',
     ];
 
     for (final candidate in candidateUrls) {
       try {
+        final isAllOriginsGet = candidate.contains('api.allorigins.win/get');
         final response = await _dio.get(
           candidate,
           options: Options(
-            responseType: ResponseType.plain,
-            receiveTimeout: const Duration(seconds: 15),
-            validateStatus: (status) => status != null && status < 400,
+            responseType: isAllOriginsGet ? ResponseType.json : ResponseType.plain,
+            receiveTimeout: const Duration(seconds: 12),
+            validateStatus: (status) => status != null && status < 500,
           ),
         );
-        final raw = response.data;
-        if (raw == null) continue;
+        if (response.statusCode != 200 || response.data == null) continue;
+
+        dynamic raw = response.data;
+        if (isAllOriginsGet && raw is Map<String, dynamic>) {
+          final contents = raw['contents'];
+          if (contents is String && contents.trim().isNotEmpty) {
+            try {
+              final parsed = jsonDecode(contents);
+              if (parsed is Map<String, dynamic>) return parsed;
+            } catch (_) {}
+          }
+          continue;
+        }
+
         if (raw is Map<String, dynamic>) return raw;
         if (raw is String && raw.trim().isNotEmpty) {
           try {
@@ -107,17 +130,32 @@ class OpenFoodFactsService {
     if (cleanQuery.isEmpty) return [];
 
     try {
-      final data = await _fetchJson(
+      // Primary: Modern v2 search endpoint with native CORS support
+      var data = await _fetchJson(
         _searchBaseUrl,
         queryParameters: {
           'search_terms': cleanQuery,
-          'search_simple': 1,
-          'action': 'process',
-          'json': 1,
+          'fields':
+              'code,product_name,product_name_en,product_name_id,brands,categories,image_url,image_front_url,image_small_url,quantity,ingredients_text,allergens_tags,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,nutriments,serving_size,stores,labels_tags',
           'page_size': limit,
           'page': page,
         },
       );
+
+      // Fallback: Legacy search if v2 returns no products or is unavailable
+      if (data is! Map<String, dynamic> || data['products'] == null) {
+        data = await _fetchJson(
+          _legacySearchBaseUrl,
+          queryParameters: {
+            'search_terms': cleanQuery,
+            'search_simple': 1,
+            'action': 'process',
+            'json': 1,
+            'page_size': limit,
+            'page': page,
+          },
+        );
+      }
 
       if (data is! Map<String, dynamic>) return [];
 

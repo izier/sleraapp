@@ -12694,6 +12694,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pct}% Match • Needs {count} items'**
   String pantryMatchNeedsItems(int pct, int count);
+
+  /// No description provided for @searchEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Search emoji'**
+  String get searchEmoji;
+
+  /// No description provided for @stickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Stickers'**
+  String get stickers;
+
+  /// No description provided for @addSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Sticker'**
+  String get addSticker;
+
+  /// No description provided for @customStickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Stickers'**
+  String get customStickers;
+
+  /// No description provided for @searchStickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Search stickers'**
+  String get searchStickers;
+
+  /// No description provided for @gifs.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFs'**
+  String get gifs;
+
+  /// No description provided for @searchGifs.
+  ///
+  /// In en, this message translates to:
+  /// **'Search GIFs'**
+  String get searchGifs;
+
+  /// No description provided for @savedGifs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved GIFs'**
+  String get savedGifs;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

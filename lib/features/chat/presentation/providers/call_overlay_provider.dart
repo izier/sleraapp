@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../services/audio/sound_service.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
+import '../../domain/services/call_webrtc_service.dart';
 import 'chat_provider.dart';
 
 class CallOverlayState {
@@ -25,6 +28,7 @@ class CallOverlayState {
     this.isVideoEnabled = false,
     this.isFrontCamera = true,
     this.isMinimized = false,
+    this.mediaRevision = 0,
   });
 
   final String? callId;
@@ -41,6 +45,7 @@ class CallOverlayState {
   final bool isVideoEnabled;
   final bool isFrontCamera;
   final bool isMinimized;
+  final int mediaRevision;
 
   bool get hasActiveCall =>
       callId != null &&
@@ -64,6 +69,7 @@ class CallOverlayState {
     bool? isVideoEnabled,
     bool? isFrontCamera,
     bool? isMinimized,
+    int? mediaRevision,
     bool clearCall = false,
   }) {
     if (clearCall) {
@@ -84,6 +90,7 @@ class CallOverlayState {
       isVideoEnabled: isVideoEnabled ?? this.isVideoEnabled,
       isFrontCamera: isFrontCamera ?? this.isFrontCamera,
       isMinimized: isMinimized ?? this.isMinimized,
+      mediaRevision: mediaRevision ?? this.mediaRevision,
     );
   }
 }
@@ -91,13 +98,43 @@ class CallOverlayState {
 class CallOverlayNotifier extends Notifier<CallOverlayState> {
   Timer? _durationTimer;
   ProviderSubscription<AsyncValue<CallSession?>>? _sessionSubscription;
+  CallWebRtcService? _webRtcService;
+
+  CallWebRtcService get webRtcService =>
+      _webRtcService ??= CallWebRtcService(
+        onStateChanged: () {
+          state = state.copyWith(mediaRevision: state.mediaRevision + 1);
+        },
+      );
+
+  RTCVideoRenderer get localRenderer => webRtcService.localRenderer;
+  bool get isLocalRendererReady => webRtcService.isLocalRendererReady;
+  RTCVideoRenderer? get primaryRemoteRenderer =>
+      webRtcService.primaryRemoteRenderer;
+  bool get hasPrimaryRemoteVideo => webRtcService.hasPrimaryRemoteVideo;
+  Map<String, RTCVideoRenderer> get remoteRenderers =>
+      webRtcService.remoteRenderers;
+  bool hasRemoteVideoFor(String userId) =>
+      webRtcService.hasRemoteVideoFor(userId);
+  bool isRemoteAudioMuted(String userId) =>
+      webRtcService.remoteAudioMuted[userId] ?? false;
 
   @override
   CallOverlayState build() {
+    _webRtcService ??= CallWebRtcService(
+      onStateChanged: () {
+        state = state.copyWith(mediaRevision: state.mediaRevision + 1);
+      },
+    );
     ref.onDispose(() {
       _durationTimer?.cancel();
       _sessionSubscription?.close();
       _sessionSubscription = null;
+      final rtc = _webRtcService;
+      _webRtcService = null;
+      if (rtc != null) {
+        unawaited(rtc.dispose());
+      }
     });
     return const CallOverlayState();
   }
@@ -121,11 +158,28 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
 
     _durationTimer?.cancel();
     _sessionSubscription?.close();
+
+    final currentUserId = ref.read(authStateProvider).value?.id ?? '';
+    unawaited(
+      webRtcService.initCall(
+        callId: callId,
+        currentUserId: currentUserId,
+        isCaller: isCaller,
+        isVideo: isVideo,
+        isGroupCall: isGroupCall,
+        isFrontCamera: true,
+        isMuted: false,
+        isSpeakerOn: true,
+      ),
+    );
+
     _sessionSubscription = ref.listen<AsyncValue<CallSession?>>(
       callSessionDocStreamProvider(callId),
       (previous, next) {
         final session = next.value;
         if (session != null) {
+          unawaited(webRtcService.onCallSessionUpdated(session));
+
           if (session.status == CallStatus.connected &&
               state.status != CallStatus.connected) {
             _onConnected();
@@ -138,6 +192,7 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
           }
         }
       },
+      fireImmediately: true,
     );
 
     final initialStatus = isCaller ? CallStatus.calling : CallStatus.ringing;
@@ -153,7 +208,7 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
       status: initialStatus,
       callSeconds: 0,
       isMuted: false,
-      isSpeakerOn: isVideo ? true : true, // Default to loudspeaker
+      isSpeakerOn: true,
       isVideoEnabled: isVideo,
       isFrontCamera: true,
       isMinimized: false,
@@ -161,6 +216,7 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
 
     // Apply audio routing
     ref.read(soundServiceProvider).setSpeakerphoneOn(true);
+    unawaited(webRtcService.setSpeakerphoneOn(true));
   }
 
   void minimize() {
@@ -204,25 +260,33 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
   }
 
   void toggleMute() {
-    state = state.copyWith(isMuted: !state.isMuted);
+    final nextMuted = !state.isMuted;
+    state = state.copyWith(isMuted: nextMuted);
+    unawaited(webRtcService.setMuted(nextMuted));
   }
 
   void toggleSpeaker() {
     final nextSpeaker = !state.isSpeakerOn;
     state = state.copyWith(isSpeakerOn: nextSpeaker);
     ref.read(soundServiceProvider).setSpeakerphoneOn(nextSpeaker);
+    unawaited(webRtcService.setSpeakerphoneOn(nextSpeaker));
   }
 
-  void setVideoEnabled(bool enabled) {
+  Future<void> setVideoEnabled(bool enabled) async {
     state = state.copyWith(isVideoEnabled: enabled);
+    await webRtcService.setVideoEnabled(enabled);
   }
 
-  void toggleCamera() {
-    state = state.copyWith(isVideoEnabled: !state.isVideoEnabled);
+  Future<void> toggleCamera() async {
+    final nextEnabled = !state.isVideoEnabled;
+    state = state.copyWith(isVideoEnabled: nextEnabled);
+    await webRtcService.setVideoEnabled(nextEnabled);
   }
 
-  void flipCamera() {
-    state = state.copyWith(isFrontCamera: !state.isFrontCamera);
+  Future<void> flipCamera() async {
+    final nextFront = !state.isFrontCamera;
+    state = state.copyWith(isFrontCamera: nextFront);
+    await webRtcService.flipCamera(nextFront);
   }
 
   void setCallStatus(CallStatus nextStatus) {
@@ -239,12 +303,14 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
   }
 
   void _onConnected() {
+    if (state.status == CallStatus.connected) return;
     state = state.copyWith(status: CallStatus.connected);
 
     final soundService = ref.read(soundServiceProvider);
     soundService.stopLoop();
     soundService.play(SleraSound.callConnected);
     soundService.setSpeakerphoneOn(state.isSpeakerOn);
+    unawaited(webRtcService.setSpeakerphoneOn(state.isSpeakerOn));
 
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -260,6 +326,8 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
     _durationTimer?.cancel();
     _sessionSubscription?.close();
     _sessionSubscription = null;
+    unawaited(webRtcService.disposeCall());
+
     final soundService = ref.read(soundServiceProvider);
     soundService.stopLoop();
     soundService.play(SleraSound.callEnded);
@@ -280,6 +348,7 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
     final roomId = state.roomId;
     if (callId == null) return;
 
+    await webRtcService.onLocalUserAnswered();
     _onConnected();
 
     if (state.isGroupCall && roomId != null) {
@@ -336,6 +405,7 @@ class CallOverlayNotifier extends Notifier<CallOverlayState> {
     _durationTimer?.cancel();
     _sessionSubscription?.close();
     _sessionSubscription = null;
+    unawaited(webRtcService.disposeCall());
     ref.read(soundServiceProvider).stopLoop();
     state = const CallOverlayState();
   }

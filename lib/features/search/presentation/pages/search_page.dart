@@ -26,6 +26,8 @@ import '../../../../shared/widgets/buttons/slera_icon_button.dart';
 import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/badges/user_tier_badge.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
+import '../../../../shared/widgets/menus/slera_menu_item.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../shared/widgets/tabs/sliver_tab_bar_delegate.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../collections/presentation/providers/collections_provider.dart';
@@ -1335,17 +1337,39 @@ class _RecipeQuickMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        SleraPopupMenuItem(
           value: 'save',
-          child: Text(
-            recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
-          ),
+          text: recipe.isSavedByMe ? t.removedFromSaved : t.saveToCollection,
+          svgAsset: recipe.isSavedByMe
+              ? SleraIcons.bookmarkFill
+              : SleraIcons.bookmark,
+          color: recipe.isSavedByMe ? theme.colorScheme.primary : null,
         ),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'cooking', child: Text(t.activeCooking)),
-        PopupMenuItem(value: 'asap', child: Text(t.cookAsap)),
-        PopupMenuItem(value: 'planned', child: Text(t.quickPlan)),
-        PopupMenuItem(value: 'schedule', child: Text(t.scheduleMeal)),
+        SleraPopupMenuItem(
+          value: 'cooking',
+          text: t.activeCooking,
+          svgAsset: SleraIcons.flame,
+          color: AppColors.error,
+        ),
+        SleraPopupMenuItem(
+          value: 'asap',
+          text: t.cookAsap,
+          svgAsset: SleraIcons.timer,
+          color: AppColors.warning,
+        ),
+        SleraPopupMenuItem(
+          value: 'planned',
+          text: t.quickPlan,
+          svgAsset: SleraIcons.calendar_schedule,
+          color: theme.colorScheme.primary,
+        ),
+        SleraPopupMenuItem(
+          value: 'schedule',
+          text: t.scheduleMeal,
+          svgAsset: SleraIcons.calendar,
+          color: theme.colorScheme.secondary,
+        ),
       ],
     );
   }

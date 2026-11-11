@@ -6,6 +6,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../shared/utils/unit_converter.dart';
+import '../../../../shared/utils/step_timer_parser.dart';
 import '../../../../shared/widgets/layout/slera_card.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
 import '../../../pantry/domain/services/pantry_ingredient.dart';
@@ -141,10 +142,13 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
 
     final results = <Step>[];
     for (var i = 0; i < parsed.length; i++) {
+      final text = parsed[i];
+      final timers = StepTimerParser.detectTimers(text);
       results.add(
         Step(
           index: widget.startStepIndex + i,
-          instruction: parsed[i],
+          instruction: text,
+          timers: timers,
         ),
       );
     }
@@ -264,11 +268,46 @@ class _RecipeBulkNoteSheetState extends State<RecipeBulkNoteSheet> {
                         for (var i = 0; i < _parsedSteps.length; i++)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text(
-                              '${widget.startStepIndex + i + 1}. ${_parsedSteps[i]}',
-                              style: theme.textTheme.bodySmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${widget.startStepIndex + i + 1}. ${_parsedSteps[i]}',
+                                    style: theme.textTheme.bodySmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Builder(
+                                  builder: (context) {
+                                    final timers = StepTimerParser.detectTimers(_parsedSteps[i]);
+                                    if (timers.isEmpty) return const SizedBox.shrink();
+                                    return Container(
+                                      margin: const EdgeInsets.only(left: 4),
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(AppRadius.button),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(CupertinoIcons.timer, size: 11, color: theme.colorScheme.primary),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            timers.map(StepTimerParser.formatDuration).join(', '),
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                     ],

@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../../../app/theme/tokens/app_icons.dart';
 
 class SleraBackButton extends StatelessWidget {
   const SleraBackButton({super.key, this.onPressed, this.color, this.tooltip});
@@ -11,7 +12,11 @@ class SleraBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(CupertinoIcons.back, color: color),
+      icon: AppIcon(
+        AppIcons.back,
+        color: color ?? Theme.of(context).colorScheme.onSurface,
+        size: 20,
+      ),
       tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );

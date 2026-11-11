@@ -187,6 +187,12 @@ abstract final class AppIcons {
     svgOutline: SleraIcons.share,
     svgFill: SleraIcons.shareFill,
   );
+  static const repost = AppIconPair(
+    CupertinoIcons.arrow_2_squarepath,
+    CupertinoIcons.arrow_2_squarepath,
+    svgOutline: SleraIcons.repost,
+    svgFill: SleraIcons.repostFill,
+  );
   static const filter = AppIconPair(
     CupertinoIcons.slider_horizontal_3,
     CupertinoIcons.slider_horizontal_3,
@@ -384,6 +390,48 @@ abstract final class AppIcons {
   static const castIron = AppIconPair.svg(
     svgOutline: SleraIcons.appliance_cast_iron,
     svgFill: SleraIcons.appliance_cast_ironFill,
+  );
+  static const smiley = AppIconPair(
+    CupertinoIcons.smiley,
+    CupertinoIcons.smiley_fill,
+    svgOutline: SleraIcons.smiley,
+    svgFill: SleraIcons.smileyFill,
+  );
+  static const paperclip = AppIconPair(
+    CupertinoIcons.paperclip,
+    CupertinoIcons.paperclip,
+    svgOutline: SleraIcons.paperclip,
+    svgFill: SleraIcons.paperclipFill,
+  );
+  static const history = AppIconPair(
+    CupertinoIcons.clock,
+    CupertinoIcons.clock_fill,
+    svgOutline: SleraIcons.clock_expiry,
+    svgFill: SleraIcons.clock_expiryFill,
+  );
+  static const sticker = AppIconPair(
+    CupertinoIcons.photo,
+    CupertinoIcons.photo_fill,
+    svgOutline: SleraIcons.photo,
+    svgFill: SleraIcons.photoFill,
+  );
+  static const gif = AppIconPair(
+    CupertinoIcons.play_circle,
+    CupertinoIcons.play_circle_fill,
+    svgOutline: SleraIcons.play_circle,
+    svgFill: SleraIcons.play_circleFill,
+  );
+  static const send = AppIconPair(
+    CupertinoIcons.paperplane,
+    CupertinoIcons.paperplane_fill,
+    svgOutline: SleraIcons.paperplane,
+    svgFill: SleraIcons.paperplaneFill,
+  );
+  static const keyboard = AppIconPair(
+    CupertinoIcons.keyboard,
+    CupertinoIcons.keyboard,
+    svgOutline: SleraIcons.textbox,
+    svgFill: SleraIcons.textboxFill,
   );
 }
 

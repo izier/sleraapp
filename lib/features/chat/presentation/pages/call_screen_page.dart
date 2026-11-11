@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
@@ -56,10 +56,6 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   bool _isFrontCamera = true;
   CallStatus _status = CallStatus.calling;
 
-  CameraController? _cameraController;
-  List<CameraDescription> _availableCameras = [];
-  bool _isCameraInitializing = false;
-
   late final SoundService _soundService;
   late final CallOverlayNotifier _callOverlayNotifier;
   bool _isExiting = false;
@@ -92,6 +88,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       _isFrontCamera = overlayState.isFrontCamera;
       _status = overlayState.status;
       _callSeconds = overlayState.callSeconds;
+      if (_status == CallStatus.connected) {
+        _startDurationTimer();
+      }
     } else {
       _isVideoEnabled = widget.isVideo;
       _status = widget.isCaller ? CallStatus.calling : CallStatus.ringing;
@@ -112,10 +111,6 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       duration: const Duration(seconds: 2),
     )..repeat();
 
-    if (_isVideoEnabled) {
-      _initCamera();
-    }
-
     // Set hardware audio routing
     _soundService.setSpeakerphoneOn(_isSpeakerOn);
 
@@ -129,57 +124,13 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     });
   }
 
-  Future<void> _initCamera() async {
-    if (_isCameraInitializing) return;
-    setState(() => _isCameraInitializing = true);
-
-    try {
-      final hasPermission = await CallPermissionHelper.requestCallPermissions(
-        context: context,
-        isVideo: true,
-      );
-      if (!hasPermission) {
-        if (mounted) setState(() => _isCameraInitializing = false);
-        return;
+  void _startDurationTimer() {
+    _durationTimer?.cancel();
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) {
+        setState(() => _callSeconds++);
       }
-
-      if (_availableCameras.isEmpty) {
-        _availableCameras = await availableCameras();
-      }
-
-      if (_availableCameras.isNotEmpty) {
-        final targetLens = _isFrontCamera
-            ? CameraLensDirection.front
-            : CameraLensDirection.back;
-
-        final selectedCamera = _availableCameras.firstWhere(
-          (c) => c.lensDirection == targetLens,
-          orElse: () => _availableCameras.first,
-        );
-
-        await _cameraController?.dispose();
-
-        // enableAudio is set to false to prevent the camera plugin from muting device audio output
-        final controller = CameraController(
-          selectedCamera,
-          ResolutionPreset.medium,
-          enableAudio: false,
-        );
-
-        await controller.initialize();
-        if (mounted) {
-          setState(() {
-            _cameraController = controller;
-            _isCameraInitializing = false;
-          });
-        }
-      } else {
-        if (mounted) setState(() => _isCameraInitializing = false);
-      }
-    } catch (e) {
-      debugPrint('[CallScreenPage] Camera init error: $e');
-      if (mounted) setState(() => _isCameraInitializing = false);
-    }
+    });
   }
 
   Future<void> _toggleCamera() async {
@@ -193,21 +144,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     }
 
     setState(() => _isVideoEnabled = nextState);
-    _callOverlayNotifier.setVideoEnabled(nextState);
-    if (nextState) {
-      await _initCamera();
-    } else {
-      await _cameraController?.dispose();
-      _cameraController = null;
-      if (mounted) setState(() {});
-    }
+    await _callOverlayNotifier.setVideoEnabled(nextState);
   }
 
   Future<void> _flipCamera() async {
-    if (_availableCameras.isEmpty) return;
     setState(() => _isFrontCamera = !_isFrontCamera);
-    _callOverlayNotifier.flipCamera();
-    await _initCamera();
+    await _callOverlayNotifier.flipCamera();
   }
 
   void _minimize() {
@@ -230,7 +172,6 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     }
     _durationTimer?.cancel();
     _rippleController.dispose();
-    _cameraController?.dispose();
     super.dispose();
   }
 
@@ -244,23 +185,20 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     _soundService.play(SleraSound.callConnected);
     _soundService.setSpeakerphoneOn(_isSpeakerOn);
 
-    _durationTimer?.cancel();
-    _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        setState(() => _callSeconds++);
-      }
-    });
+    _startDurationTimer();
   }
 
   Future<void> _answerCall() async {
     final hasPermission = await CallPermissionHelper.requestCallPermissions(
       context: context,
-      isVideo: widget.isVideo,
+      isVideo: widget.isVideo || _isVideoEnabled,
     );
     if (!hasPermission || !mounted) return;
 
-    _onCallConnected();
     await _callOverlayNotifier.answerCall();
+    if (mounted) {
+      _onCallConnected();
+    }
   }
 
   Future<void> _endCall() async {
@@ -292,6 +230,13 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     final currentUser = ref.watch(authStateProvider).value;
     final currentUserId = currentUser?.id ?? '';
 
+    // Watch overlay state (including mediaRevision) so WebRTC track updates rebuild UI
+    final overlayState = ref.watch(callOverlayProvider);
+    _isMuted = overlayState.isMuted;
+    _isSpeakerOn = overlayState.isSpeakerOn;
+    _isVideoEnabled = overlayState.isVideoEnabled;
+    _isFrontCamera = overlayState.isFrontCamera;
+
     final sessionAsync = ref.watch(callSessionDocStreamProvider(widget.callId));
     final session = sessionAsync.value;
 
@@ -321,6 +266,22 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
         session?.activeParticipantIds ??
         (widget.isCaller ? [currentUserId] : <String>[]);
 
+    final primaryRemoteRenderer = _callOverlayNotifier.primaryRemoteRenderer;
+    final hasPrimaryRemoteVideo = _callOverlayNotifier.hasPrimaryRemoteVideo;
+    final isLocalRendererReady = _callOverlayNotifier.isLocalRendererReady;
+
+    final showDirectRemoteVideo =
+        !widget.isGroupCall &&
+        _status == CallStatus.connected &&
+        hasPrimaryRemoteVideo &&
+        primaryRemoteRenderer != null;
+
+    final showDirectLocalPreCallVideo =
+        !widget.isGroupCall &&
+        _status != CallStatus.connected &&
+        _isVideoEnabled &&
+        isLocalRendererReady;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -331,19 +292,22 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
         backgroundColor: AppColors.bgDark,
         body: Stack(
           children: [
-            // Background (for 1-on-1 video or gradient)
-            if (!widget.isGroupCall &&
-                _isVideoEnabled &&
-                _cameraController != null &&
-                _cameraController!.value.isInitialized)
+            // Background (Remote video in connected 1-on-1 call, Local preview pre-call, or radial gradient)
+            if (showDirectRemoteVideo)
               Positioned.fill(
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: _cameraController!.value.previewSize?.height ?? 1,
-                    height: _cameraController!.value.previewSize?.width ?? 1,
-                    child: CameraPreview(_cameraController!),
-                  ),
+                child: RTCVideoView(
+                  primaryRemoteRenderer,
+                  key: const ValueKey('direct_remote_video'),
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                ),
+              )
+            else if (showDirectLocalPreCallVideo)
+              Positioned.fill(
+                child: RTCVideoView(
+                  _callOverlayNotifier.localRenderer,
+                  key: const ValueKey('direct_precall_local_video'),
+                  mirror: _isFrontCamera,
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                 ),
               )
             else
@@ -357,121 +321,193 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
               ),
 
+            // Keep 1-on-1 remote audio renderer mounted when remote video is not shown
+            if (!widget.isGroupCall &&
+                !showDirectRemoteVideo &&
+                primaryRemoteRenderer != null)
+              Positioned(
+                left: 0,
+                top: 0,
+                width: 1,
+                height: 1,
+                child: Opacity(
+                  opacity: 0.01,
+                  child: RTCVideoView(
+                    primaryRemoteRenderer,
+                    key: const ValueKey('direct_remote_audio_only'),
+                  ),
+                ),
+              ),
+
             // Main Call Overlay
             SafeArea(
-              child: Column(
+              child: Stack(
                 children: [
-                  // Top App Bar / Header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            CupertinoIcons.chevron_down,
-                            color: AppColors.textSecondaryDark,
-                            size: 26,
-                          ),
-                          tooltip: t.callMinimize,
-                          onPressed: _minimize,
+                  Column(
+                    children: [
+                      // Top App Bar / Header
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                        const Spacer(),
-                        if (_status == CallStatus.connected)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.overlayMid,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              border: Border.all(color: AppColors.dividerDark),
-                            ),
-                            child: Text(
-                              _formatDuration(_callSeconds),
-                              style: const TextStyle(
-                                color: AppColors.success,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                fontFamily: 'Courier',
+                        child: Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                CupertinoIcons.chevron_down,
+                                color: AppColors.textSecondaryDark,
+                                size: 26,
                               ),
+                              tooltip: t.callMinimize,
+                              onPressed: _minimize,
                             ),
+                            const Spacer(),
+                            if (_status == CallStatus.connected)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.overlayMid,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.dividerDark,
+                                  ),
+                                ),
+                                child: Text(
+                                  _formatDuration(_callSeconds),
+                                  style: const TextStyle(
+                                    color: AppColors.success,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: 'Courier',
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      // Call Mode & Title
+                      Text(
+                        widget.isGroupCall
+                            ? (_isVideoEnabled
+                                  ? t.callGroupVideo
+                                  : t.callGroupAudio)
+                            : (_isVideoEnabled
+                                  ? t.chatVideoCall
+                                  : t.chatAudioCall),
+                        style: const TextStyle(
+                          color: AppColors.textSecondaryDark,
+                          fontSize: 13,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+
+                      // Party or Group Name
+                      Text(
+                        widget.receiverName,
+                        style: const TextStyle(
+                          color: AppColors.textOnDark,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+
+                      // Subtitle: Status / Active Count
+                      if (_status != CallStatus.connected)
+                        Text(
+                          widget.isCaller
+                              ? t.chatCalling
+                              : (_isVideoEnabled
+                                    ? t.callIncomingVideo
+                                    : t.callIncomingAudio),
+                          style: TextStyle(
+                            color: AppColors.textSecondaryDark.withValues(
+                              alpha: 0.7,
+                            ),
+                            fontSize: 14,
                           ),
-                      ],
-                    ),
-                  ),
-
-                  // Call Mode & Title
-                  Text(
-                    widget.isGroupCall
-                        ? (_isVideoEnabled
-                              ? t.callGroupVideo
-                              : t.callGroupAudio)
-                        : (_isVideoEnabled ? t.chatVideoCall : t.chatAudioCall),
-                    style: const TextStyle(
-                      color: AppColors.textSecondaryDark,
-                      fontSize: 13,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Party or Group Name
-                  Text(
-                    widget.receiverName,
-                    style: const TextStyle(
-                      color: AppColors.textOnDark,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Subtitle: Status / Active Count
-                  if (_status != CallStatus.connected)
-                    Text(
-                      widget.isCaller
-                          ? t.chatCalling
-                          : (_isVideoEnabled
-                                ? t.callIncomingVideo
-                                : t.callIncomingAudio),
-                      style: TextStyle(
-                        color: AppColors.textSecondaryDark.withValues(
-                          alpha: 0.7,
+                        )
+                      else if (widget.isGroupCall)
+                        Text(
+                          t.callParticipantsConnected(
+                            activeParticipantIds.length,
+                          ),
+                          style: TextStyle(
+                            color: AppColors.textSecondaryDark.withValues(
+                              alpha: 0.7,
+                            ),
+                            fontSize: 13,
+                          ),
                         ),
-                        fontSize: 14,
-                      ),
-                    )
-                  else if (widget.isGroupCall)
-                    Text(
-                      t.callParticipantsConnected(activeParticipantIds.length),
-                      style: TextStyle(
-                        color: AppColors.textSecondaryDark.withValues(
-                          alpha: 0.7,
-                        ),
-                        fontSize: 13,
-                      ),
-                    ),
 
-                  // Body Content: 1-on-1 vs Multi-Participant Group View
-                  Expanded(
-                    child: widget.isGroupCall && _status == CallStatus.connected
-                        ? _buildGroupCallContent(
-                            activeIds: activeParticipantIds,
-                            currentUserId: currentUserId,
-                          )
-                        : _buildDirectCallCenterView(theme),
+                      // Body Content: 1-on-1 vs Multi-Participant Group View
+                      Expanded(
+                        child:
+                            widget.isGroupCall &&
+                                _status == CallStatus.connected
+                            ? _buildGroupCallContent(
+                                activeIds: activeParticipantIds,
+                                currentUserId: currentUserId,
+                              )
+                            : _buildDirectCallCenterView(
+                                theme,
+                                hideCenterAvatar: showDirectRemoteVideo,
+                              ),
+                      ),
+
+                      // Bottom Action Controls
+                      if (_status == CallStatus.ringing && !widget.isCaller)
+                        _buildIncomingAnswerBar(t)
+                      else
+                        _buildConnectedControlsBar(theme, t),
+                    ],
                   ),
 
-                  // Bottom Action Controls
-                  if (_status == CallStatus.ringing && !widget.isCaller)
-                    _buildIncomingAnswerBar(t)
-                  else
-                    _buildConnectedControlsBar(theme, t),
+                  // Floating Local Camera PiP Preview for 1-on-1 Calls when connected
+                  if (!widget.isGroupCall &&
+                      _status == CallStatus.connected &&
+                      _isVideoEnabled &&
+                      isLocalRendererReady)
+                    Positioned(
+                      top: 56,
+                      right: 16,
+                      child: Container(
+                        width: 112,
+                        height: 158,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceDark,
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          border: Border.all(
+                            color: AppColors.dividerDark,
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: RTCVideoView(
+                          _callOverlayNotifier.localRenderer,
+                          key: const ValueKey('direct_connected_local_pip'),
+                          mirror: _isFrontCamera,
+                          objectFit:
+                              RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -482,8 +518,11 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
   }
 
   /// 1-on-1 Center Avatar / Pulsating Waves View
-  Widget _buildDirectCallCenterView(ThemeData theme) {
-    if (_isVideoEnabled && _status == CallStatus.connected) {
+  Widget _buildDirectCallCenterView(
+    ThemeData theme, {
+    required bool hideCenterAvatar,
+  }) {
+    if (hideCenterAvatar) {
       return const SizedBox.shrink();
     }
 
@@ -534,7 +573,12 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     required List<String> activeIds,
     required String currentUserId,
   }) {
-    if (_isVideoEnabled) {
+    final remoteRenderers = _callOverlayNotifier.remoteRenderers;
+    final anyRemoteVideo = remoteRenderers.keys.any(
+      _callOverlayNotifier.hasRemoteVideoFor,
+    );
+
+    if (_isVideoEnabled || anyRemoteVideo) {
       // Multi-participant Video Grid
       final allParticipants = activeIds.isNotEmpty
           ? activeIds
@@ -560,23 +604,47 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
         ),
       );
     } else {
-      // Multi-participant Audio View
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.lg,
-            children: activeIds.map((userId) {
-              final isLocal = userId == currentUserId;
-              return _buildAudioParticipantBubble(
-                userId: userId,
-                isLocal: isLocal,
-              );
-            }).toList(),
+      // Multi-participant Audio View (with hidden remote renderers mounted for Web audio playback)
+      return Stack(
+        children: [
+          if (remoteRenderers.isNotEmpty)
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 1,
+              height: 1,
+              child: Opacity(
+                opacity: 0.01,
+                child: Stack(
+                  children: remoteRenderers.entries
+                      .map(
+                        (entry) => RTCVideoView(
+                          entry.value,
+                          key: ValueKey('group_audio_rtc_${entry.key}'),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.lg,
+                runSpacing: AppSpacing.lg,
+                children: activeIds.map((userId) {
+                  final isLocal = userId == currentUserId;
+                  return _buildAudioParticipantBubble(
+                    userId: userId,
+                    isLocal: isLocal,
+                  );
+                }).toList(),
+              ),
+            ),
           ),
-        ),
+        ],
       );
     }
   }
@@ -586,6 +654,16 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     required bool isLocal,
   }) {
     final profileAsync = ref.watch(userProfileProvider(userId));
+    final remoteRenderer = _callOverlayNotifier.remoteRenderers[userId];
+    final showRemoteVideo =
+        !isLocal &&
+        remoteRenderer != null &&
+        _callOverlayNotifier.hasRemoteVideoFor(userId);
+    final showLocalVideo =
+        isLocal && _isVideoEnabled && _callOverlayNotifier.isLocalRendererReady;
+    final isPeerMuted = isLocal
+        ? _isMuted
+        : _callOverlayNotifier.isRemoteAudioMuted(userId);
 
     return Container(
       decoration: BoxDecoration(
@@ -596,20 +674,38 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          if (isLocal &&
-              _cameraController != null &&
-              _cameraController!.value.isInitialized)
+          if (showLocalVideo)
             Positioned.fill(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: _cameraController!.value.previewSize?.height ?? 1,
-                  height: _cameraController!.value.previewSize?.width ?? 1,
-                  child: CameraPreview(_cameraController!),
-                ),
+              child: RTCVideoView(
+                _callOverlayNotifier.localRenderer,
+                key: const ValueKey('group_tile_local_video'),
+                mirror: _isFrontCamera,
+                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
               ),
             )
-          else
+          else if (showRemoteVideo)
+            Positioned.fill(
+              child: RTCVideoView(
+                remoteRenderer,
+                key: ValueKey('group_tile_remote_video_$userId'),
+                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+              ),
+            )
+          else ...[
+            if (!isLocal && remoteRenderer != null)
+              Positioned(
+                left: 0,
+                top: 0,
+                width: 1,
+                height: 1,
+                child: Opacity(
+                  opacity: 0.01,
+                  child: RTCVideoView(
+                    remoteRenderer,
+                    key: ValueKey('group_tile_remote_audio_$userId'),
+                  ),
+                ),
+              ),
             Center(
               child: profileAsync.when(
                 data: (profile) =>
@@ -622,6 +718,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
               ),
             ),
+          ],
 
           // Name Tag & Mic Indicator at Bottom
           Positioned(
@@ -637,12 +734,10 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isLocal && _isMuted
+                    isPeerMuted
                         ? CupertinoIcons.mic_off
                         : CupertinoIcons.mic_fill,
-                    color: isLocal && _isMuted
-                        ? AppColors.error
-                        : AppColors.success,
+                    color: isPeerMuted ? AppColors.error : AppColors.success,
                     size: 12,
                   ),
                   const SizedBox(width: 4),
@@ -687,6 +782,9 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
     required bool isLocal,
   }) {
     final profileAsync = ref.watch(userProfileProvider(userId));
+    final isPeerMuted = isLocal
+        ? _isMuted
+        : _callOverlayNotifier.isRemoteAudioMuted(userId);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -731,7 +829,7 @@ class _CallScreenPageState extends ConsumerState<CallScreenPage>
                 ),
               ),
             ),
-            if (isLocal && _isMuted)
+            if (isPeerMuted)
               Positioned(
                 bottom: 0,
                 right: 0,
