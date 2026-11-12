@@ -1,10 +1,12 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -31,26 +33,25 @@ class ShoppingListBubble extends ConsumerWidget {
     final items = message.shoppingListItems;
     final estimatedCost = message.shoppingListEstimatedCost;
     final currency = message.shoppingListCurrency ?? '\$';
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 290),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-          width: 1.5,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -59,103 +60,121 @@ class ShoppingListBubble extends ConsumerWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
+                    color: AppColors.success.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(CupertinoIcons.cart_fill, size: 12, color: AppColors.success),
-                      const SizedBox(width: 4),
-                      Text(
-                        t.chatSharedShoppingList.toUpperCase(),
-                        style: AppTypography.caption2.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.success,
-                        ),
-                      ),
-                    ],
+                  alignment: Alignment.center,
+                  child: const AppIcon.svg(
+                    SleraIcons.cartFill,
+                    size: AppIconSize.inline,
+                    color: AppColors.success,
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    t.chatSharedShoppingList,
+                    style: AppTypography.caption1.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 Text(
                   t.chatItemsCount(items.length),
                   style: AppTypography.caption1.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
 
             // Title & Estimated Cost
             Text(
               title,
-              style: AppTypography.headline.copyWith(
-                color: theme.colorScheme.onSurface,
-              ),
+              style: AppTypography.headline.copyWith(color: textPrimary),
             ),
             if (estimatedCost != null && estimatedCost > 0) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 t.chatEstTotal('$currency${estimatedCost.toStringAsFixed(2)}'),
                 style: AppTypography.caption1.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
+                  color: AppColors.success,
                 ),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
 
             // Items Preview (up to 5 items shown)
-            ...items.take(5).map((item) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        CupertinoIcons.checkmark_circle,
-                        size: 14,
-                        color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          item,
-                          style: AppTypography.subheadline.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+            ...items
+                .take(5)
+                .map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs / 2,
+                    ),
+                    child: Row(
+                      children: [
+                        const AppIcon.svg(
+                          SleraIcons.checkmark_circle,
+                          size: AppIconSize.inline,
+                          color: AppColors.success,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: AppTypography.subheadline.copyWith(
+                              color: textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                )),
+                ),
 
             if (items.length > 5) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 t.chatMoreItemsCount(items.length - 5),
-                style: AppTypography.caption1.copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: AppTypography.caption1.copyWith(color: textSecondary),
               ),
             ],
 
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
 
             // Import All Action Button
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                icon: const Icon(CupertinoIcons.arrow_down_doc_fill, size: 16),
-                label: Text(t.chatAddToShopping),
+                icon: const AppIcon.svg(
+                  SleraIcons.arrow_down_docFill,
+                  size: AppIconSize.control,
+                  color: AppColors.textOnPrimary,
+                ),
+                label: Text(
+                  t.chatAddToShopping,
+                  style: AppTypography.footnote.copyWith(
+                    color: AppColors.textOnPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   shape: const RoundedRectangleBorder(
                     borderRadius: AppRadius.buttonRadius,
                   ),

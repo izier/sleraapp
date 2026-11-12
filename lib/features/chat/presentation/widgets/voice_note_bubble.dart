@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
 import '../../domain/entities/chat_message.dart';
 
 class VoiceNoteBubble extends StatefulWidget {
@@ -87,7 +92,6 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
   Future<void> _togglePlayPause() async {
     final url = targetAudioUrl;
     if (url == null || url.isEmpty) {
-      // If no URL (e.g. testing), simulate basic progress
       return;
     }
 
@@ -181,6 +185,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = AppLocalizations.of(context)!;
 
     final isDark = theme.brightness == Brightness.dark;
     final totalSec = _duration.inSeconds > 0
@@ -195,46 +200,37 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
         : 0.0;
 
     final bubbleColor = widget.isCurrentUser
-        ? (isDark
-              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.8)
-              : theme.colorScheme.primaryContainer)
-        : (isDark
-              ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.8)
-              : theme.colorScheme.surfaceContainerHighest);
+        ? (isDark ? AppColors.primaryDarker : AppColors.primarySurface)
+        : (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
     final textColor = widget.isCurrentUser
-        ? (isDark ? Colors.white : theme.colorScheme.onPrimaryContainer)
-        : (isDark ? AppColors.textOnDark : AppColors.textPrimary);
+        ? (isDark ? AppColors.textOnPrimary : AppColors.primaryDarker)
+        : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary);
     final activeWaveColor = widget.isCurrentUser
-        ? (isDark ? Colors.white : theme.colorScheme.primary)
-        : theme.colorScheme.primary;
+        ? (isDark ? AppColors.textOnPrimary : AppColors.primary)
+        : AppColors.primary;
     final inactiveWaveColor = widget.isCurrentUser
         ? (isDark
-              ? Colors.white.withValues(alpha: 0.35)
-              : theme.colorScheme.primary.withValues(alpha: 0.28))
+              ? AppColors.textOnPrimary.withValues(alpha: 0.35)
+              : AppColors.primary.withValues(alpha: 0.28))
         : (isDark
               ? AppColors.textSecondaryDark.withValues(alpha: 0.35)
               : AppColors.textSecondary.withValues(alpha: 0.35));
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       constraints: const BoxConstraints(minWidth: 220, maxWidth: 300),
       decoration: BoxDecoration(
         color: bubbleColor,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: widget.isCurrentUser
-              ? theme.colorScheme.primary.withValues(alpha: 0.2)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          width: 1,
+              ? AppColors.primary.withValues(alpha: 0.22)
+              : (isDark ? AppColors.dividerDark : AppColors.dividerLight),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? AppColors.overlayDark : AppColors.overlayLight)
-                .withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,30 +239,32 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
           if (widget.message?.isViewOnce == true ||
               widget.message?.ephemeralSeconds != null) ...[
             Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xs / 2,
+              ),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
+                color: AppColors.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  AppIcon.svg(
                     widget.message?.isViewOnce == true
-                        ? CupertinoIcons.viewfinder_circle_fill
-                        : CupertinoIcons.timer,
-                    size: 13,
+                        ? SleraIcons.viewfinder_circle_fill
+                        : SleraIcons.timer,
+                    size: AppIconSize.inline,
                     color: activeWaveColor,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     widget.message?.isViewOnce == true
-                        ? 'View Once'
-                        : '⏱️ ${widget.message?.ephemeralSeconds}s',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                        ? t.viewOnce
+                        : '${widget.message?.ephemeralSeconds}s',
+                    style: AppTypography.caption2.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: textColor,
                     ),
                   ),
@@ -282,25 +280,26 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                 child: Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
                     shape: BoxShape.circle,
                   ),
+                  alignment: Alignment.center,
                   child: _isLoading
-                      ? const CupertinoActivityIndicator(
+                      ? const AppleLoadingIndicator(
+                          size: 16,
                           color: AppColors.textOnPrimary,
-                          radius: 10,
                         )
-                      : Icon(
+                      : AppIcon.svg(
                           _isPlaying
-                              ? CupertinoIcons.pause_fill
-                              : CupertinoIcons.play_fill,
+                              ? SleraIcons.pauseFill
+                              : SleraIcons.playFill,
                           color: AppColors.textOnPrimary,
-                          size: 18,
+                          size: AppIconSize.control,
                         ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.sm),
 
               // Interactive Real Waveform Bars & Scrubber
               Expanded(
@@ -431,35 +430,24 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
 
               // Playback Speed Toggle (1.0x / 1.5x / 2.0x)
               GestureDetector(
                 onTap: _toggleSpeed,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.xs / 2,
                   ),
                   decoration: BoxDecoration(
-                    color: widget.isCurrentUser
-                        ? (isDark
-                              ? Colors.white.withValues(alpha: 0.15)
-                              : theme.colorScheme.onPrimaryContainer.withValues(
-                                  alpha: 0.12,
-                                ))
-                        : (isDark
-                              ? Colors.white.withValues(alpha: 0.1)
-                              : theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.06,
-                                )),
-                    borderRadius: BorderRadius.circular(10),
+                    color: textColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Text(
                     '${_speed}x',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.caption2.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: textColor,
                     ),
                   ),
@@ -467,7 +455,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
 
           // Duration display & Integrated Metadata
           Row(
@@ -476,10 +464,9 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble> {
             children: [
               Text(
                 '${_formatDuration(_position)} / ${_formatDuration(_duration > Duration.zero ? _duration : Duration(seconds: fallbackDuration))}',
-                style: TextStyle(
-                  fontSize: 11,
+                style: AppTypography.caption2.copyWith(
                   fontWeight: FontWeight.w500,
-                  color: textColor.withValues(alpha: isDark ? 0.85 : 0.75),
+                  color: textColor.withValues(alpha: 0.8),
                 ),
               ),
               if (widget.meta != null) widget.meta!,

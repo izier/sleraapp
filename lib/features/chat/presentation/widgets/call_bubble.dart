@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +5,10 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
@@ -118,13 +120,9 @@ class CallBubble extends ConsumerWidget {
     final duration = message.callDurationSeconds ?? 0;
 
     final Color statusColor = isMissed ? AppColors.error : AppColors.success;
-    final IconData callIcon = isVideo
-        ? (isMissed
-              ? CupertinoIcons.videocam_fill
-              : CupertinoIcons.videocam_fill)
-        : (isMissed
-              ? CupertinoIcons.phone_down_fill
-              : CupertinoIcons.phone_fill);
+    final String callIconAsset = isVideo
+        ? SleraIcons.videocamFill
+        : (isMissed ? SleraIcons.phone_down_fillFill : SleraIcons.phoneFill);
 
     String title;
     if (message.callStatus == 'declined') {
@@ -136,43 +134,24 @@ class CallBubble extends ConsumerWidget {
     }
 
     final timeStr = DateFormat('HH:mm').format(message.timestamp);
-    final bubbleColor = isCurrentUser
-        ? (isDark
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.8)
-            : theme.colorScheme.primaryContainer)
-        : (isDark
-            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.8)
-            : theme.colorScheme.surfaceContainerHighest);
-    final titleColor = isCurrentUser
-        ? (isDark ? Colors.white : theme.colorScheme.onPrimaryContainer)
-        : (isDark ? AppColors.textOnDark : AppColors.textPrimary);
-    final subtitleColor = isCurrentUser
-        ? (isDark ? Colors.white70 : theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.75))
-        : (isDark ? AppColors.textSecondaryDark : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75));
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 290),
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(12),
+      constraints: const BoxConstraints(maxWidth: 280),
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: bubbleColor,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: isMissed
-              ? AppColors.error.withValues(alpha: 0.3)
-              : (isCurrentUser
-                  ? theme.colorScheme.primary.withValues(alpha: 0.2)
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
-          width: 1,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? AppColors.overlayDark : AppColors.overlayLight)
-                .withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,15 +160,20 @@ class CallBubble extends ConsumerWidget {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.15),
+                  color: statusColor.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(callIcon, color: statusColor, size: 20),
+                alignment: Alignment.center,
+                child: AppIcon.svg(
+                  callIconAsset,
+                  color: statusColor,
+                  size: AppIconSize.nav,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,19 +181,19 @@ class CallBubble extends ConsumerWidget {
                     Text(
                       title,
                       style: AppTypography.subheadline.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: titleColor,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs / 2),
                     Text(
                       !isMissed && duration > 0
                           ? '${t.callDuration(_formatDuration(duration))} · $timeStr'
                           : timeStr,
                       style: AppTypography.caption1.copyWith(
-                        color: subtitleColor,
+                        color: textSecondary,
                       ),
                     ),
                   ],
@@ -217,40 +201,42 @@ class CallBubble extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
           Divider(
             height: 1,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           SizedBox(
             width: double.infinity,
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              color: isDark
-                  ? (isCurrentUser
-                      ? Colors.white.withValues(alpha: 0.18)
-                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6))
-                  : statusColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: isDark
+                    ? AppColors.surfaceDark
+                    : AppColors.surfaceAlt,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.buttonRadius,
+                ),
+              ),
               onPressed: () => _handleCallBack(context, ref),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  AppIcon.svg(
                     isVideo
-                        ? CupertinoIcons.videocam
-                        : CupertinoIcons.phone_arrow_up_right,
-                    size: 16,
-                    color: isDark ? Colors.white : statusColor,
+                        ? SleraIcons.videocam
+                        : SleraIcons.phone_arrow_up_right,
+                    size: AppIconSize.control,
+                    color: statusColor,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     t.callBack,
                     style: AppTypography.caption1.copyWith(
-                      color: isDark ? Colors.white : statusColor,
-                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

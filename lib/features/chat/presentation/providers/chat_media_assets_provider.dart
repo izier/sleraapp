@@ -6,8 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../data/services/chat_sticker_gif_service.dart';
 import '../../domain/entities/chat_gif.dart';
 import '../../domain/entities/chat_sticker.dart';
+import '../../domain/services/chat_emoji_dataset.dart';
+
+final chatStickerGifServiceProvider = Provider<ChatStickerGifService>((ref) {
+  return ChatStickerGifService();
+});
 
 class ChatMediaAssetsState {
   const ChatMediaAssetsState({
@@ -18,6 +24,12 @@ class ChatMediaAssetsState {
     this.recentStickerIds = const [],
     this.savedGifIds = const {},
     this.recentGifIds = const [],
+    this.cachedStickersById = const {},
+    this.cachedGifsById = const {},
+    this.remoteStickers = const [],
+    this.remoteGifs = const [],
+    this.isLoadingStickers = false,
+    this.isLoadingGifs = false,
   });
 
   final Set<String> favoriteEmojis;
@@ -27,6 +39,12 @@ class ChatMediaAssetsState {
   final List<String> recentStickerIds;
   final Set<String> savedGifIds;
   final List<String> recentGifIds;
+  final Map<String, ChatSticker> cachedStickersById;
+  final Map<String, ChatGif> cachedGifsById;
+  final List<ChatSticker> remoteStickers;
+  final List<ChatGif> remoteGifs;
+  final bool isLoadingStickers;
+  final bool isLoadingGifs;
 
   ChatMediaAssetsState copyWith({
     Set<String>? favoriteEmojis,
@@ -36,6 +54,12 @@ class ChatMediaAssetsState {
     List<String>? recentStickerIds,
     Set<String>? savedGifIds,
     List<String>? recentGifIds,
+    Map<String, ChatSticker>? cachedStickersById,
+    Map<String, ChatGif>? cachedGifsById,
+    List<ChatSticker>? remoteStickers,
+    List<ChatGif>? remoteGifs,
+    bool? isLoadingStickers,
+    bool? isLoadingGifs,
   }) {
     return ChatMediaAssetsState(
       favoriteEmojis: favoriteEmojis ?? this.favoriteEmojis,
@@ -45,225 +69,44 @@ class ChatMediaAssetsState {
       recentStickerIds: recentStickerIds ?? this.recentStickerIds,
       savedGifIds: savedGifIds ?? this.savedGifIds,
       recentGifIds: recentGifIds ?? this.recentGifIds,
+      cachedStickersById: cachedStickersById ?? this.cachedStickersById,
+      cachedGifsById: cachedGifsById ?? this.cachedGifsById,
+      remoteStickers: remoteStickers ?? this.remoteStickers,
+      remoteGifs: remoteGifs ?? this.remoteGifs,
+      isLoadingStickers: isLoadingStickers ?? this.isLoadingStickers,
+      isLoadingGifs: isLoadingGifs ?? this.isLoadingGifs,
     );
   }
 }
 
 class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
   static const _boxName = 'chat_assets';
-  static const _favEmojisKey = 'fav_emojis';
-  static const _recentEmojisKey = 'recent_emojis';
+  static const _favEmojisKey = 'fav_emojis_v2';
+  static const _recentEmojisKey = 'recent_emojis_v2';
   static const _customStickersKey = 'custom_stickers';
-  static const _favStickersKey = 'fav_stickers';
-  static const _recentStickersKey = 'recent_stickers';
-  static const _savedGifsKey = 'saved_gifs';
-  static const _recentGifsKey = 'recent_gifs';
+  static const _favStickersKey = 'fav_stickers_v2';
+  static const _recentStickersKey = 'recent_stickers_v2';
+  static const _savedGifsKey = 'saved_gifs_v2';
+  static const _recentGifsKey = 'recent_gifs_v2';
+  static const _cachedStickerObjectsKey = 'cached_sticker_objects_v2';
+  static const _cachedGifObjectsKey = 'cached_gif_objects_v2';
 
   Box? _box;
+  int _gifRequestToken = 0;
+  int _stickerRequestToken = 0;
 
-  static const List<ChatSticker> defaultStickers = [
-    // Slera Kitchen Chef Pack
-    ChatSticker(
-      id: 'slera_chef_hat',
-      name: 'Chef Hat Salute',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=300&q=80',
-      tags: ['chef', 'cook', 'cooking', 'hat', 'masak', 'koki'],
-    ),
-    ChatSticker(
-      id: 'slera_sizzle_pan',
-      name: 'Sizzling Wok',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=300&q=80',
-      tags: ['pan', 'fire', 'wok', 'sizzle', 'tumis', 'goreng'],
-    ),
-    ChatSticker(
-      id: 'slera_delicious_meal',
-      name: 'Chef Kiss Delicious',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=300&q=80',
-      tags: ['delicious', 'yummy', 'enak', 'lezat', 'salad', 'food'],
-    ),
-    ChatSticker(
-      id: 'slera_coffee_steam',
-      name: 'Steaming Coffee',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=300&q=80',
-      tags: ['coffee', 'warm', 'morning', 'kopi', 'santai'],
-    ),
-    ChatSticker(
-      id: 'slera_sweet_bakery',
-      name: 'Fresh Croissant',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=300&q=80',
-      tags: ['croissant', 'bread', 'bakery', 'roti', 'kue'],
-    ),
-    ChatSticker(
-      id: 'slera_spicy_chili',
-      name: 'Extra Hot Chili',
-      packName: 'Slera Chefs',
-      imageUrl:
-          'https://images.unsplash.com/photo-1588252303782-cb80119abd6d?w=300&q=80',
-      tags: ['spicy', 'hot', 'chili', 'pedas', 'cabai', 'sambal'],
-    ),
-    // Foodie Reactions Pack
-    ChatSticker(
-      id: 'foodie_yum_avocado',
-      name: 'Avocado Joy',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=300&q=80',
-      tags: ['avocado', 'happy', 'alpukat', 'healthy', 'sehat'],
-    ),
-    ChatSticker(
-      id: 'foodie_pizza_slice',
-      name: 'Cheesy Pizza Slice',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=300&q=80',
-      tags: ['pizza', 'cheese', 'party', 'makan', 'keju'],
-    ),
-    ChatSticker(
-      id: 'foodie_burger_stacked',
-      name: 'Juicy Burger',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=300&q=80',
-      tags: ['burger', 'beef', 'juicy', 'kenyang'],
-    ),
-    ChatSticker(
-      id: 'foodie_ramen_bowl',
-      name: 'Hot Ramen Soup',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300&q=80',
-      tags: ['ramen', 'soup', 'mie', 'kuah', 'hangat'],
-    ),
-    ChatSticker(
-      id: 'foodie_dessert_icecream',
-      name: 'Sweet Ice Cream',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?w=300&q=80',
-      tags: ['icecream', 'sweet', 'eskrim', 'manis', 'dingin'],
-    ),
-    ChatSticker(
-      id: 'foodie_cheers_drinks',
-      name: 'Celebration Toast',
-      packName: 'Foodie Reactions',
-      imageUrl:
-          'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=300&q=80',
-      tags: ['toast', 'cheers', 'drink', 'minum', 'selamat'],
-    ),
-  ];
+  /// Open-source sticker collection (Google Noto Animated Emoji + OpenMoji).
+  static List<ChatSticker> get defaultStickers =>
+      ChatStickerGifService.openSourceStickers;
 
-  static const List<ChatGif> defaultGifs = [
-    ChatGif(
-      id: 'gif_chef_cooking',
-      title: 'Chef Flambé Flame',
-      url: 'https://media.giphy.com/media/xUPGcl3ijl0vAEyIDK/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/xUPGcl3ijl0vAEyIDK/200w.gif',
-      category: 'Cooking',
-      tags: ['cooking', 'flame', 'chef', 'fire', 'masak', 'api'],
-    ),
-    ChatGif(
-      id: 'gif_salt_bae',
-      title: 'Seasoning with Style',
-      url: 'https://media.giphy.com/media/3o7P4F86TAI9Kz7XYk/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/3o7P4F86TAI9Kz7XYk/200w.gif',
-      category: 'Cooking',
-      tags: ['salt', 'seasoning', 'chef', 'garam', 'bumbu', 'style'],
-    ),
-    ChatGif(
-      id: 'gif_pizza_pull',
-      title: 'Melted Cheese Pull',
-      url: 'https://media.giphy.com/media/4ayiIWaq2VULC/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/4ayiIWaq2VULC/200w.gif',
-      category: 'Food',
-      tags: ['pizza', 'cheese', 'pull', 'keju', 'lezat', 'makan'],
-    ),
-    ChatGif(
-      id: 'gif_cat_chef',
-      title: 'Kitten Cooking Master',
-      url: 'https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/unQ3IJU2RG7DO/200w.gif',
-      category: 'Memes',
-      tags: ['cat', 'kitten', 'cook', 'kucing', 'lucu', 'cute'],
-    ),
-    ChatGif(
-      id: 'gif_mind_blown',
-      title: 'Mind Blown Explosion',
-      url: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/200w.gif',
-      category: 'Reactions',
-      tags: ['mind blown', 'shock', 'wow', 'kaget', 'gila', 'reaction'],
-    ),
-    ChatGif(
-      id: 'gif_celebrate_confetti',
-      title: 'Party Confetti Celebration',
-      url: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/200w.gif',
-      category: 'Celebration',
-      tags: ['party', 'confetti', 'yay', 'pesta', 'selamat', 'hore'],
-    ),
-    ChatGif(
-      id: 'gif_cheers_glasses',
-      title: 'Glasses Clink Cheers',
-      url: 'https://media.giphy.com/media/Zw3oBUuIg23EWuxv2C/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/Zw3oBUuIg23EWuxv2C/200w.gif',
-      category: 'Celebration',
-      tags: ['cheers', 'toast', 'drink', 'minum', 'tos', 'celebrate'],
-    ),
-    ChatGif(
-      id: 'gif_thumbs_up_great',
-      title: 'Approved Thumbs Up',
-      url: 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/111ebonMs90YLu/200w.gif',
-      category: 'Reactions',
-      tags: ['thumbs up', 'good', 'agree', 'mantap', 'setuju', 'keren'],
-    ),
-    ChatGif(
-      id: 'gif_drooling_homer',
-      title: 'Drooling for Food',
-      url: 'https://media.giphy.com/media/Zk9mW5OmXTz9e/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/Zk9mW5OmXTz9e/200w.gif',
-      category: 'Reactions',
-      tags: ['drool', 'hungry', 'food', 'ngiler', 'lapar', 'lezat'],
-    ),
-    ChatGif(
-      id: 'gif_baking_cookies',
-      title: 'Oven Fresh Cookies',
-      url: 'https://media.giphy.com/media/3oEdv5e5Zd2eeoxyeQ/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/3oEdv5e5Zd2eeoxyeQ/200w.gif',
-      category: 'Cooking',
-      tags: ['baking', 'cookies', 'oven', 'kue', 'cokelat', 'manis'],
-    ),
-    ChatGif(
-      id: 'gif_coffee_pour',
-      title: 'Satisfying Latte Art Pour',
-      url: 'https://media.giphy.com/media/d9NCTvsOC0D9adDVqQ/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/d9NCTvsOC0D9adDVqQ/200w.gif',
-      category: 'Food',
-      tags: ['coffee', 'latte', 'art', 'kopi', 'barista', 'santai'],
-    ),
-    ChatGif(
-      id: 'gif_dancing_taco',
-      title: 'Happy Dancing Food',
-      url: 'https://media.giphy.com/media/EsDCYBUQM0KlO/giphy.gif',
-      previewUrl: 'https://media.giphy.com/media/EsDCYBUQM0KlO/200w.gif',
-      category: 'Memes',
-      tags: ['dance', 'taco', 'happy', 'joget', 'lucu', 'taco'],
-    ),
-  ];
+  /// Curated fallback GIF collection when offline or before initial API response.
+  static const List<ChatGif> defaultGifs = ChatStickerGifService.fallbackGifs;
 
   @override
   ChatMediaAssetsState build() {
     _initBox();
+    // Kick off initial live trending GIFs fetch in background
+    Future.microtask(() => loadRemoteGifs(category: 'Trending'));
     return const ChatMediaAssetsState();
   }
 
@@ -285,13 +128,13 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     if (box == null) return;
 
     final favEmojis = Set<String>.from(
-      box.get(_favEmojisKey, defaultValue: ['❤️', '👍', '😂', '🔥', '🙏']),
+      box.get(_favEmojisKey, defaultValue: const <String>[]),
     );
     final recentEmojis = List<String>.from(
-      box.get(_recentEmojisKey, defaultValue: ['❤️', '👍', '😂', '😮', '😢']),
+      box.get(_recentEmojisKey, defaultValue: const <String>[]),
     );
 
-    final rawCustom = box.get(_customStickersKey, defaultValue: []);
+    final rawCustom = box.get(_customStickersKey, defaultValue: const []);
     final customStickers = (rawCustom as List)
         .map(
           (item) =>
@@ -300,26 +143,52 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
         .toList();
 
     final favStickers = Set<String>.from(
-      box.get(
-        _favStickersKey,
-        defaultValue: ['slera_chef_hat', 'slera_delicious_meal'],
-      ),
+      box.get(_favStickersKey, defaultValue: const <String>[]),
     );
     final recentStickers = List<String>.from(
-      box.get(_recentStickersKey, defaultValue: ['slera_chef_hat']),
+      box.get(_recentStickersKey, defaultValue: const <String>[]),
     );
 
     final savedGifs = Set<String>.from(
-      box.get(
-        _savedGifsKey,
-        defaultValue: ['gif_chef_cooking', 'gif_pizza_pull'],
-      ),
+      box.get(_savedGifsKey, defaultValue: const <String>[]),
     );
     final recentGifs = List<String>.from(
-      box.get(_recentGifsKey, defaultValue: ['gif_chef_cooking']),
+      box.get(_recentGifsKey, defaultValue: const <String>[]),
     );
 
-    state = ChatMediaAssetsState(
+    final rawCachedStickers = box.get(
+      _cachedStickerObjectsKey,
+      defaultValue: const <dynamic>[],
+    );
+    final cachedStickersById = <String, ChatSticker>{};
+    if (rawCachedStickers is List) {
+      for (final item in rawCachedStickers) {
+        if (item is Map) {
+          final sticker = ChatSticker.fromMap(Map<dynamic, dynamic>.from(item));
+          if (sticker.id.isNotEmpty) {
+            cachedStickersById[sticker.id] = sticker;
+          }
+        }
+      }
+    }
+
+    final rawCachedGifs = box.get(
+      _cachedGifObjectsKey,
+      defaultValue: const <dynamic>[],
+    );
+    final cachedGifsById = <String, ChatGif>{};
+    if (rawCachedGifs is List) {
+      for (final item in rawCachedGifs) {
+        if (item is Map) {
+          final gif = ChatGif.fromMap(Map<dynamic, dynamic>.from(item));
+          if (gif.id.isNotEmpty) {
+            cachedGifsById[gif.id] = gif;
+          }
+        }
+      }
+    }
+
+    state = state.copyWith(
       favoriteEmojis: favEmojis,
       recentEmojis: recentEmojis,
       customStickers: customStickers,
@@ -327,6 +196,8 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
       recentStickerIds: recentStickers,
       savedGifIds: savedGifs,
       recentGifIds: recentGifs,
+      cachedStickersById: cachedStickersById,
+      cachedGifsById: cachedGifsById,
     );
   }
 
@@ -361,15 +232,44 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     ...defaultStickers,
   ];
 
+  Map<String, ChatSticker> get _stickerLookupMap {
+    return {
+      ...state.cachedStickersById,
+      for (final s in state.remoteStickers) s.id: s,
+      for (final s in defaultStickers) s.id: s,
+      for (final s in state.customStickers) s.id: s,
+    };
+  }
+
   List<ChatSticker> get favoriteStickers {
     final favIds = state.favoriteStickerIds;
-    return allStickers.where((s) => favIds.contains(s.id)).toList();
+    final map = _stickerLookupMap;
+    return favIds.map((id) => map[id]).whereType<ChatSticker>().toList();
   }
 
   List<ChatSticker> get recentStickers {
     final recIds = state.recentStickerIds;
-    final map = {for (final s in allStickers) s.id: s};
+    final map = _stickerLookupMap;
     return recIds.map((id) => map[id]).whereType<ChatSticker>().toList();
+  }
+
+  List<ChatSticker> getStickersByPack(String packId) {
+    if (packId == 'all') return allStickers;
+    if (packId == 'fav') return favoriteStickers;
+    if (packId == 'recent') return recentStickers;
+    if (packId == 'custom') return state.customStickers;
+    return defaultStickers.where((s) => s.packName == packId).toList();
+  }
+
+  Future<void> _cacheStickerObjectIfNeeded(ChatSticker? sticker) async {
+    if (sticker == null || sticker.id.isEmpty) return;
+    final updatedCache = Map<String, ChatSticker>.from(state.cachedStickersById)
+      ..[sticker.id] = sticker;
+    state = state.copyWith(cachedStickersById: updatedCache);
+    await _box?.put(
+      _cachedStickerObjectsKey,
+      updatedCache.values.map((s) => s.toMap()).toList(),
+    );
   }
 
   Future<ChatSticker?> addCustomSticker({
@@ -435,7 +335,13 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     await _box?.put(_recentStickersKey, recUpdated);
   }
 
-  Future<void> toggleFavoriteSticker(String stickerId) async {
+  Future<void> toggleFavoriteSticker(
+    String stickerId, {
+    ChatSticker? sticker,
+  }) async {
+    final resolved = sticker ?? _stickerLookupMap[stickerId];
+    await _cacheStickerObjectIfNeeded(resolved);
+
     final updated = Set<String>.from(state.favoriteStickerIds);
     if (updated.contains(stickerId)) {
       updated.remove(stickerId);
@@ -446,7 +352,13 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     await _box?.put(_favStickersKey, updated.toList());
   }
 
-  Future<void> recordRecentSticker(String stickerId) async {
+  Future<void> recordRecentSticker(
+    String stickerId, {
+    ChatSticker? sticker,
+  }) async {
+    final resolved = sticker ?? _stickerLookupMap[stickerId];
+    await _cacheStickerObjectIfNeeded(resolved);
+
     final updated = List<String>.from(state.recentStickerIds);
     updated.remove(stickerId);
     updated.insert(0, stickerId);
@@ -457,33 +369,119 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     await _box?.put(_recentStickersKey, updated);
   }
 
+  /// Synchronous local + OpenMoji dynamic + cached remote sticker search.
   List<ChatSticker> searchStickers(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return allStickers;
 
-    return allStickers.where((s) {
+    final localMatches = allStickers.where((s) {
       if (s.name.toLowerCase().contains(q)) return true;
       if (s.packName.toLowerCase().contains(q)) return true;
       return s.tags.any((t) => t.toLowerCase().contains(q));
     }).toList();
+
+    final seenIds = localMatches.map((s) => s.id).toSet();
+    final seenUrls = localMatches.map((s) => s.imageUrl).toSet();
+
+    // Include remote sticker results if loaded for this query
+    final remoteMatches = <ChatSticker>[];
+    for (final s in state.remoteStickers) {
+      if (!seenIds.contains(s.id) && !seenUrls.contains(s.imageUrl)) {
+        seenIds.add(s.id);
+        seenUrls.add(s.imageUrl);
+        remoteMatches.add(s);
+      }
+    }
+
+    // Dynamically map matching emojis from ChatEmojiDataset (500+ emojis) to OpenMoji stickers
+    final emojiMatches = ChatEmojiDataset.search(q);
+    final openMojiMatches = <ChatSticker>[];
+    for (final emoji in emojiMatches.take(20)) {
+      final cp = ChatStickerGifService.emojiToOpenMojiCodepoint(emoji);
+      if (cp.isEmpty) continue;
+      final url = ChatStickerGifService.openMojiStickerUrl(cp);
+      final id = 'openmoji_$cp';
+      if (seenIds.contains(id) || seenUrls.contains(url)) continue;
+      seenIds.add(id);
+      seenUrls.add(url);
+      openMojiMatches.add(
+        ChatSticker(
+          id: id,
+          name: '$emoji $q',
+          packName: 'OpenMoji',
+          imageUrl: url,
+          tags: [q, emoji, 'openmoji'],
+        ),
+      );
+    }
+
+    return [...localMatches, ...remoteMatches, ...openMojiMatches];
+  }
+
+  /// Triggers an async live Sticker search against Tenor/Giphy + OpenMoji.
+  Future<void> loadRemoteStickers(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      state = state.copyWith(
+        remoteStickers: const [],
+        isLoadingStickers: false,
+      );
+      return;
+    }
+
+    final token = ++_stickerRequestToken;
+    state = state.copyWith(isLoadingStickers: true);
+    try {
+      final service = ref.read(chatStickerGifServiceProvider);
+      final results = await service.searchStickers(trimmed);
+      if (token != _stickerRequestToken) return;
+      state = state.copyWith(remoteStickers: results, isLoadingStickers: false);
+    } catch (_) {
+      if (token != _stickerRequestToken) return;
+      state = state.copyWith(isLoadingStickers: false);
+    }
   }
 
   // ── GIF Operations ────────────────────────────────────────────────
 
-  List<ChatGif> get allGifs => defaultGifs;
+  List<ChatGif> get allGifs =>
+      state.remoteGifs.isNotEmpty ? state.remoteGifs : defaultGifs;
+
+  Map<String, ChatGif> get _gifLookupMap {
+    return {
+      for (final g in defaultGifs) g.id: g,
+      for (final g in state.remoteGifs) g.id: g,
+      ...state.cachedGifsById,
+    };
+  }
 
   List<ChatGif> get savedGifs {
     final ids = state.savedGifIds;
-    return allGifs.where((g) => ids.contains(g.id)).toList();
+    final map = _gifLookupMap;
+    return ids.map((id) => map[id]).whereType<ChatGif>().toList();
   }
 
   List<ChatGif> get recentGifs {
     final ids = state.recentGifIds;
-    final map = {for (final g in allGifs) g.id: g};
+    final map = _gifLookupMap;
     return ids.map((id) => map[id]).whereType<ChatGif>().toList();
   }
 
-  Future<void> toggleSavedGif(String gifId) async {
+  Future<void> _cacheGifObjectIfNeeded(ChatGif? gif) async {
+    if (gif == null || gif.id.isEmpty) return;
+    final updatedCache = Map<String, ChatGif>.from(state.cachedGifsById)
+      ..[gif.id] = gif;
+    state = state.copyWith(cachedGifsById: updatedCache);
+    await _box?.put(
+      _cachedGifObjectsKey,
+      updatedCache.values.map((g) => g.toMap()).toList(),
+    );
+  }
+
+  Future<void> toggleSavedGif(String gifId, {ChatGif? gif}) async {
+    final resolved = gif ?? _gifLookupMap[gifId];
+    await _cacheGifObjectIfNeeded(resolved);
+
     final updated = Set<String>.from(state.savedGifIds);
     if (updated.contains(gifId)) {
       updated.remove(gifId);
@@ -494,7 +492,10 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     await _box?.put(_savedGifsKey, updated.toList());
   }
 
-  Future<void> recordRecentGif(String gifId) async {
+  Future<void> recordRecentGif(String gifId, {ChatGif? gif}) async {
+    final resolved = gif ?? _gifLookupMap[gifId];
+    await _cacheGifObjectIfNeeded(resolved);
+
     final updated = List<String>.from(state.recentGifIds);
     updated.remove(gifId);
     updated.insert(0, gifId);
@@ -509,7 +510,11 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return allGifs;
 
-    return allGifs.where((g) {
+    if (state.remoteGifs.isNotEmpty) {
+      return state.remoteGifs;
+    }
+
+    return defaultGifs.where((g) {
       if (g.title.toLowerCase().contains(q)) return true;
       if (g.category.toLowerCase().contains(q)) return true;
       return g.tags.any((t) => t.toLowerCase().contains(q));
@@ -517,10 +522,52 @@ class ChatMediaAssetsNotifier extends Notifier<ChatMediaAssetsState> {
   }
 
   List<ChatGif> getGifsByCategory(String category) {
-    if (category == 'All' || category == 'Trending') return allGifs;
-    return allGifs
+    if (state.remoteGifs.isNotEmpty) {
+      return state.remoteGifs;
+    }
+    if (category == 'All' || category == 'Trending') return defaultGifs;
+    return defaultGifs
         .where((g) => g.category.toLowerCase() == category.toLowerCase())
         .toList();
+  }
+
+  /// Fetches live GIFs from Tenor / Giphy API for the given search query or category.
+  Future<void> loadRemoteGifs({
+    String query = '',
+    String category = 'Trending',
+  }) async {
+    final trimmed = query.trim();
+    final token = ++_gifRequestToken;
+    state = state.copyWith(isLoadingGifs: true);
+
+    try {
+      final service = ref.read(chatStickerGifServiceProvider);
+      final List<ChatGif> results;
+      if (trimmed.isNotEmpty) {
+        results = await service.searchGifs(trimmed, category: 'Search');
+      } else if (category == 'Trending' ||
+          category == 'All' ||
+          category == 'fav' ||
+          category == 'recent') {
+        results = await service.fetchTrendingGifs();
+      } else {
+        // Category-specific live query (e.g. Cooking, Food, Reactions, Celebration)
+        final categoryQuery = switch (category) {
+          'Cooking' => 'cooking chef kitchen',
+          'Food' => 'delicious food eating',
+          'Reactions' => 'funny reaction',
+          'Celebration' => 'party celebration cheers',
+          _ => category,
+        };
+        results = await service.searchGifs(categoryQuery, category: category);
+      }
+
+      if (token != _gifRequestToken) return;
+      state = state.copyWith(remoteGifs: results, isLoadingGifs: false);
+    } catch (_) {
+      if (token != _gifRequestToken) return;
+      state = state.copyWith(isLoadingGifs: false);
+    }
   }
 }
 

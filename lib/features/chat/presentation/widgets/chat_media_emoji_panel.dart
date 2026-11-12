@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +15,7 @@ import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/loading/apple_loading_indicator.dart';
+import '../../data/services/chat_sticker_gif_service.dart';
 import '../../domain/entities/chat_gif.dart';
 import '../../domain/entities/chat_sticker.dart';
 import '../../domain/services/chat_emoji_dataset.dart';
@@ -45,15 +49,40 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  Timer? _searchDebounce;
 
-  String _emojiCategory = 'smileys';
+  // 'all' shows Telegram-style continuous scroll of Recent + Favorites + all categories
+  String _emojiCategory = 'all';
   String _stickerCategory = 'all';
   String _gifCategory = 'Trending';
 
+  static const List<({String query, String icon})> _quickMoodFilters = [
+    (query: 'heart', icon: SleraIcons.heart),
+    (query: 'thumbs up', icon: SleraIcons.hand_thumbsup),
+    (query: 'party', icon: SleraIcons.sparkles),
+    (query: 'fire', icon: SleraIcons.flame),
+    (query: 'smile', icon: SleraIcons.smiley),
+  ];
+
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchQueryChanged(String val) {
+    setState(() => _searchQuery = val);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 280), () {
+      if (!mounted) return;
+      final notifier = ref.read(chatMediaAssetsProvider.notifier);
+      if (_currentTab == ChatMediaPanelTab.stickers) {
+        notifier.loadRemoteStickers(val);
+      } else if (_currentTab == ChatMediaPanelTab.gifs) {
+        notifier.loadRemoteGifs(query: val, category: _gifCategory);
+      }
+    });
   }
 
   void _insertEmoji(String emoji) {
@@ -62,107 +91,99 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
 
     final text = widget.textController.text;
     final selection = widget.textController.selection;
-
-    if (!selection.isValid || selection.baseOffset < 0) {
-      widget.textController.text = text + emoji;
-      widget.textController.selection = TextSelection.collapsed(
-        offset: widget.textController.text.length,
-      );
-      return;
-    }
-
-    final newText = text.replaceRange(selection.start, selection.end, emoji);
-    final newOffset = selection.start + emoji.length;
-    widget.textController.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newOffset),
-    );
-  }
-
-  void _backspace() {
-    HapticFeedback.lightImpact();
-    final text = widget.textController.text;
-    final selection = widget.textController.selection;
-    if (text.isEmpty) return;
-
-    if (!selection.isValid || selection.baseOffset <= 0) {
-      final characters = text.characters;
-      if (characters.isNotEmpty) {
-        widget.textController.text = characters.skipLast(1).toString();
-        widget.textController.selection = TextSelection.collapsed(
-          offset: widget.textController.text.length,
-        );
-      }
-      return;
-    }
-
-    if (selection.start != selection.end) {
-      final newText = text.replaceRange(selection.start, selection.end, '');
+    if (selection.isValid && selection.start >= 0) {
+      final newText = text.replaceRange(selection.start, selection.end, emoji);
       widget.textController.value = TextEditingValue(
         text: newText,
-        selection: TextSelection.collapsed(offset: selection.start),
+        selection: TextSelection.collapsed(
+          offset: selection.start + emoji.length,
+        ),
       );
-      return;
-    }
-
-    final prefix = text.substring(0, selection.start).characters;
-    final suffix = text.substring(selection.end);
-    if (prefix.isNotEmpty) {
-      final updatedPrefix = prefix.skipLast(1).toString();
+    } else {
+      final newText = '$text$emoji';
       widget.textController.value = TextEditingValue(
-        text: updatedPrefix + suffix,
-        selection: TextSelection.collapsed(offset: updatedPrefix.length),
+        text: newText,
+        selection: TextSelection.collapsed(offset: newText.length),
       );
     }
   }
 
-  Future<void> _pickAndAddCustomSticker() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 600,
+  void _backspaceEmoji() {
+    final text = widget.textController.text;
+    if (text.isEmpty) return;
+    HapticFeedback.selectionClick();
+
+    final chars = text.characters;
+    if (chars.isEmpty) return;
+
+    final updated = chars.skipLast(1).toString();
+    widget.textController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: updated.length),
     );
+  }
 
-    if (picked == null || !mounted) return;
+  Future<void> _pickAndAddSticker(AppLocalizations l10n) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 90,
+      );
+      if (picked == null || !mounted) return;
 
-    final nameController = TextEditingController(text: 'My Sticker');
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Custom Sticker'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(
-            labelText: 'Sticker Name',
-            hintText: 'e.g. Delicious Meal',
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      final sticker = await ref
+      final name = picked.name.split('.').first;
+      final added = await ref
           .read(chatMediaAssetsProvider.notifier)
           .addCustomSticker(
-            name: nameController.text,
+            name: name.isNotEmpty ? name : l10n.customStickers,
             sourceFilePath: picked.path,
           );
-
-      if (sticker != null && mounted) {
-        SleraToast.success(context, 'Sticker added to collection!');
+      if (added != null && mounted) {
+        SleraToast.success(context, l10n.stickerAddedToast);
       }
+    } catch (e) {
+      if (mounted) {
+        SleraToast.error(context, l10n.failedToPickImage(e.toString()));
+      }
+    }
+  }
+
+  String _localizedEmojiCategoryTitle(AppLocalizations l10n, String id) {
+    switch (id) {
+      case 'recent':
+        return l10n.emojiCatRecent;
+      case 'fav':
+        return l10n.emojiCatFavorites;
+      case 'smileys':
+        return l10n.emojiCatSmileys;
+      case 'gestures':
+        return l10n.emojiCatGestures;
+      case 'food':
+        return l10n.emojiCatFood;
+      case 'animals':
+        return l10n.emojiCatAnimals;
+      case 'activities':
+        return l10n.emojiCatActivities;
+      case 'travel':
+        return l10n.emojiCatTravel;
+      case 'objects':
+        return l10n.emojiCatObjects;
+      default:
+        return l10n.emojiTab;
+    }
+  }
+
+  String _searchPlaceholder(AppLocalizations l10n) {
+    switch (_currentTab) {
+      case ChatMediaPanelTab.emojis:
+        return l10n.searchEmoji;
+      case ChatMediaPanelTab.stickers:
+        return l10n.searchStickers;
+      case ChatMediaPanelTab.gifs:
+        return l10n.searchGifs;
     }
   }
 
@@ -170,189 +191,670 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final t = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final mediaAssets = ref.watch(chatMediaAssetsProvider);
+
+    final bgColor = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
+    final dividerColor = isDark
+        ? AppColors.dividerDark
+        : AppColors.dividerLight;
 
     return Container(
       height: widget.height,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-        border: Border(
-          top: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-            width: 0.8,
-          ),
-        ),
+        color: bgColor,
+        border: Border(top: BorderSide(color: dividerColor, width: 1)),
       ),
       child: Column(
         children: [
-          // Top Navigation Bar: Search + Tab Switcher (Emojis, Stickers, GIFs)
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.2,
+          // 1. Top 3-Column Tab Header (Telegram PC style)
+          _buildTopTabBar(l10n, isDark, dividerColor),
+
+          // 2. Full-Width Search Bar with Quick Mood Filter Icons
+          _buildFullWidthSearchBar(l10n, isDark),
+
+          // 3. Main Content Body
+          Expanded(
+            child: switch (_currentTab) {
+              ChatMediaPanelTab.emojis => _buildEmojiBody(
+                l10n,
+                isDark,
+                mediaAssets,
+              ),
+              ChatMediaPanelTab.stickers => _buildStickerBody(
+                l10n,
+                isDark,
+                mediaAssets,
+              ),
+              ChatMediaPanelTab.gifs => _buildGifBody(
+                l10n,
+                isDark,
+                mediaAssets,
+              ),
+            },
+          ),
+
+          // 4. Bottom Category Dock Strip (for Emojis)
+          if (_currentTab == ChatMediaPanelTab.emojis)
+            _buildBottomEmojiDock(l10n, isDark, dividerColor),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopTabBar(
+    AppLocalizations l10n,
+    bool isDark,
+    Color dividerColor,
+  ) {
+    final tabs = [
+      (tab: ChatMediaPanelTab.emojis, label: l10n.emojiTab),
+      (tab: ChatMediaPanelTab.stickers, label: l10n.stickers),
+      (tab: ChatMediaPanelTab.gifs, label: l10n.gifs),
+    ];
+
+    final inactiveColor = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: dividerColor, width: 0.5)),
+      ),
+      child: Row(
+        children: tabs.map((item) {
+          final isSelected = _currentTab == item.tab;
+          return Expanded(
+            child: InkWell(
+              onTap: () {
+                if (_currentTab == item.tab) return;
+                HapticFeedback.selectionClick();
+                _searchDebounce?.cancel();
+                setState(() {
+                  _currentTab = item.tab;
+                  _searchController.clear();
+                  _searchQuery = '';
+                });
+                final notifier = ref.read(chatMediaAssetsProvider.notifier);
+                if (item.tab == ChatMediaPanelTab.gifs) {
+                  notifier.loadRemoteGifs(category: _gifCategory);
+                } else if (item.tab == ChatMediaPanelTab.stickers) {
+                  notifier.loadRemoteStickers('');
+                }
+              },
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Text(
+                    item.label,
+                    style: AppTypography.labelMedium.copyWith(
+                      color: isSelected ? AppColors.primary : inactiveColor,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
                   ),
+                  if (isSelected)
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        width: 44,
+                        height: 3,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(AppRadius.xs),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildFullWidthSearchBar(AppLocalizations l10n, bool isDark) {
+    final fieldBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
+    final iconColor = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    final textColor = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.base,
+        AppSpacing.sm,
+        AppSpacing.base,
+        AppSpacing.xs,
+      ),
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+        decoration: BoxDecoration(
+          color: fieldBg,
+          borderRadius: AppRadius.pillRadius,
+        ),
+        child: Row(
+          children: [
+            AppIcon.svg(
+              SleraIcons.search,
+              size: AppIconSize.inline,
+              color: iconColor,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                onChanged: _onSearchQueryChanged,
+                style: AppTypography.footnote.copyWith(color: textColor),
+                decoration: InputDecoration(
+                  hintText: _searchPlaceholder(l10n),
+                  hintStyle: AppTypography.footnote.copyWith(color: iconColor),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
                 ),
               ),
             ),
-            child: Row(
-              children: [
-                // 3 Mode Switchers (Telegram Style)
-                _buildModePill(
-                  tab: ChatMediaPanelTab.emojis,
-                  title: 'Emoji',
-                  icon: AppIcons.smiley,
-                  theme: theme,
-                ),
-                const SizedBox(width: 6),
-                _buildModePill(
-                  tab: ChatMediaPanelTab.stickers,
-                  title: t?.stickers ?? 'Stickers',
-                  icon: AppIcons.sticker,
-                  theme: theme,
-                ),
-                const SizedBox(width: 6),
-                _buildModePill(
-                  tab: ChatMediaPanelTab.gifs,
-                  title: t?.gifs ?? 'GIFs',
-                  icon: AppIcons.gif,
-                  theme: theme,
-                ),
-                const Spacer(),
-
-                // Search Bar Input Trigger
-                Expanded(
-                  flex: 3,
-                  child: Container(
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.6),
-                      borderRadius: AppRadius.pillRadius,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      children: [
-                        AppIcon(
-                          AppIcons.search,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            style: AppTypography.caption1,
-                            decoration: InputDecoration(
-                              hintText: _currentTab == ChatMediaPanelTab.emojis
-                                  ? (t?.searchEmoji ?? 'Search emoji...')
-                                  : (_currentTab == ChatMediaPanelTab.stickers
-                                        ? (t?.searchStickers ??
-                                              'Search stickers...')
-                                        : (t?.searchGifs ?? 'Search GIFs...')),
-                              hintStyle: AppTypography.caption1.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.6),
-                              ),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (val) {
-                              setState(() => _searchQuery = val);
-                            },
-                          ),
-                        ),
-                        if (_searchQuery.isNotEmpty)
-                          GestureDetector(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                            child: AppIcon(
-                              AppIcons.close,
-                              size: 14,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
+            if (_searchQuery.isNotEmpty)
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _searchController.clear();
+                  _onSearchQueryChanged('');
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.xs),
+                  child: AppIcon.svg(
+                    SleraIcons.xmark_circleFill,
+                    size: AppIconSize.inline,
+                    color: iconColor,
                   ),
                 ),
-              ],
+              )
+            else if (_currentTab == ChatMediaPanelTab.emojis)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: _quickMoodFilters.map((mood) {
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _searchController.text = mood.query;
+                      setState(() => _searchQuery = mood.query);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: AppSpacing.sm),
+                      child: AppIcon.svg(
+                        mood.icon,
+                        size: AppIconSize.inline,
+                        color: iconColor,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 1. EMOJI BODY & BOTTOM DOCK ────────────────────────────────────
+
+  Widget _buildEmojiBody(
+    AppLocalizations l10n,
+    bool isDark,
+    ChatMediaAssetsState mediaAssets,
+  ) {
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+
+    // 1. Search Results Mode
+    if (_searchQuery.trim().isNotEmpty) {
+      final results = ChatEmojiDataset.search(_searchQuery);
+      if (results.isEmpty) {
+        return _buildEmptyState(
+          iconSvg: SleraIcons.search,
+          message: l10n.emojiNoResults,
+          isDark: isDark,
+        );
+      }
+      return GridView.builder(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        physics: const BouncingScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 8,
+          mainAxisSpacing: AppSpacing.xs,
+          crossAxisSpacing: AppSpacing.xs,
+        ),
+        itemCount: results.length,
+        itemBuilder: (context, index) => _buildEmojiCell(results[index]),
+      );
+    }
+
+    // 2. Single Category Filter Mode (if user selected a specific tab in dock)
+    if (_emojiCategory != 'all') {
+      final List<String> emojis;
+      if (_emojiCategory == 'fav') {
+        emojis = mediaAssets.favoriteEmojis.toList();
+        if (emojis.isEmpty) {
+          return _buildEmptyState(
+            iconSvg: SleraIcons.star,
+            message: l10n.emojiEmptyFavorites,
+            isDark: isDark,
+          );
+        }
+      } else if (_emojiCategory == 'recent') {
+        emojis = mediaAssets.recentEmojis;
+        if (emojis.isEmpty) {
+          return _buildEmptyState(
+            iconSvg: SleraIcons.clock_expiry,
+            message: l10n.emojiEmptyRecent,
+            isDark: isDark,
+          );
+        }
+      } else {
+        final category = ChatEmojiDataset.categories.firstWhere(
+          (c) => c.id == _emojiCategory,
+          orElse: () => ChatEmojiDataset.categories.first,
+        );
+        emojis = category.emojis;
+      }
+
+      return CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.base,
+                AppSpacing.xs,
+                AppSpacing.base,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                _localizedEmojiCategoryTitle(l10n, _emojiCategory),
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
+          _buildSliverEmojiGrid(emojis),
+        ],
+      );
+    }
 
-          // Main View by Tab
+    // 3. Default Telegram PC Sectioned Scroll ('all'):
+    // Shows Recent (if any), Favorites (if any), then every Unicode Category with section headers.
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        if (mediaAssets.recentEmojis.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.base,
+                AppSpacing.xs,
+                AppSpacing.base,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                l10n.emojiCatRecent,
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverEmojiGrid(mediaAssets.recentEmojis.take(24).toList()),
+        ],
+        if (mediaAssets.favoriteEmojis.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.base,
+                AppSpacing.sm,
+                AppSpacing.base,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                l10n.emojiCatFavorites,
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverEmojiGrid(mediaAssets.favoriteEmojis.toList()),
+        ],
+        for (final category in ChatEmojiDataset.categories) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.base,
+                AppSpacing.sm,
+                AppSpacing.base,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                _localizedEmojiCategoryTitle(l10n, category.id),
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverEmojiGrid(category.emojis),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+      ],
+    );
+  }
+
+  Widget _buildSliverEmojiGrid(List<String> emojis) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 8,
+          mainAxisSpacing: AppSpacing.xs,
+          crossAxisSpacing: AppSpacing.xs,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _buildEmojiCell(emojis[index]),
+          childCount: emojis.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmojiCell(String emoji) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => _insertEmoji(emoji),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        ref.read(chatMediaAssetsProvider.notifier).toggleFavoriteEmoji(emoji);
+      },
+      child: Center(
+        child: Text(emoji, style: const TextStyle(fontSize: 26, height: 1.1)),
+      ),
+    );
+  }
+
+  Widget _buildBottomEmojiDock(
+    AppLocalizations l10n,
+    bool isDark,
+    Color dividerColor,
+  ) {
+    final dockItems = [
+      (id: 'all', icon: SleraIcons.clock_expiry),
+      (id: 'fav', icon: SleraIcons.star),
+      for (final cat in ChatEmojiDataset.categories)
+        (id: cat.id, icon: cat.iconSvg),
+    ];
+
+    final inactiveIconColor = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    final activeBgColor = isDark
+        ? AppColors.surfaceAltDark
+        : AppColors.surfaceAlt;
+
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: dividerColor, width: 0.5)),
+      ),
+      child: Row(
+        children: [
           Expanded(
-            child: switch (_currentTab) {
-              ChatMediaPanelTab.emojis => _buildEmojiView(theme, isDark),
-              ChatMediaPanelTab.stickers => _buildStickersView(theme, isDark),
-              ChatMediaPanelTab.gifs => _buildGifsView(theme, isDark),
-            },
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: dockItems.map((item) {
+                  final isSelected =
+                      _searchQuery.isEmpty && _emojiCategory == item.id;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: InkWell(
+                      borderRadius: AppRadius.pillRadius,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _searchController.clear();
+                          _searchQuery = '';
+                          _emojiCategory = item.id;
+                        });
+                      },
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? activeBgColor
+                              : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: AppIcon.svg(
+                            item.icon,
+                            size: AppIconSize.inline,
+                            color: isSelected
+                                ? AppColors.primary
+                                : inactiveIconColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          // Integrated Backspace Button on the Right
+          InkWell(
+            borderRadius: AppRadius.pillRadius,
+            onTap: _backspaceEmoji,
+            child: Container(
+              width: 36,
+              height: 32,
+              margin: const EdgeInsets.only(left: AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: activeBgColor,
+                borderRadius: AppRadius.pillRadius,
+              ),
+              child: Center(
+                child: AppIcon.svg(
+                  SleraIcons.arrow_left,
+                  size: AppIconSize.inline,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimary,
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildModePill({
-    required ChatMediaPanelTab tab,
-    required String title,
-    required AppIconPair icon,
-    required ThemeData theme,
-  }) {
-    final isSelected = _currentTab == tab;
+  // ── 2. STICKER BODY ────────────────────────────────────────────────
+
+  Widget _buildStickerBody(
+    AppLocalizations l10n,
+    bool isDark,
+    ChatMediaAssetsState mediaAssets,
+  ) {
+    final notifier = ref.read(chatMediaAssetsProvider.notifier);
+
+    final List<ChatSticker> stickers;
+    if (_searchQuery.trim().isNotEmpty) {
+      stickers = notifier.searchStickers(_searchQuery);
+    } else {
+      stickers = notifier.getStickersByPack(_stickerCategory);
+    }
+
+    final showAddCard =
+        _searchQuery.isEmpty &&
+        (_stickerCategory == 'all' || _stickerCategory == 'custom');
+
+    return Column(
+      children: [
+        // Sub-filter strip (Favorites, Recent, Custom + Open-Source Sticker Packs)
+        SizedBox(
+          height: 34,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _buildFilterChip(
+                  label: l10n.stickerAllPacks,
+                  isSelected: _stickerCategory == 'all',
+                  isDark: isDark,
+                  onTap: () => setState(() => _stickerCategory = 'all'),
+                ),
+                _buildFilterChip(
+                  label: l10n.emojiCatFavorites,
+                  iconSvg: SleraIcons.star,
+                  isSelected: _stickerCategory == 'fav',
+                  isDark: isDark,
+                  onTap: () => setState(() => _stickerCategory = 'fav'),
+                ),
+                _buildFilterChip(
+                  label: l10n.emojiCatRecent,
+                  iconSvg: SleraIcons.clock_expiry,
+                  isSelected: _stickerCategory == 'recent',
+                  isDark: isDark,
+                  onTap: () => setState(() => _stickerCategory = 'recent'),
+                ),
+                _buildFilterChip(
+                  label: l10n.stickerMyStickersCount(
+                    mediaAssets.customStickers.length,
+                  ),
+                  isSelected: _stickerCategory == 'custom',
+                  isDark: isDark,
+                  onTap: () => setState(() => _stickerCategory = 'custom'),
+                ),
+                ...ChatStickerGifService.stickerPacks.map(
+                  (pack) => _buildFilterChip(
+                    label: '${pack.iconEmoji} ${pack.title}',
+                    isSelected: _stickerCategory == pack.id,
+                    isDark: isDark,
+                    onTap: () => setState(() => _stickerCategory = pack.id),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Expanded(
+          child: (mediaAssets.isLoadingStickers && stickers.isEmpty)
+              ? const Center(
+                  child: AppleLoadingIndicator(size: AppIconSize.control),
+                )
+              : (stickers.isEmpty && !showAddCard)
+              ? _buildEmptyState(
+                  iconSvg: _stickerCategory == 'fav'
+                      ? SleraIcons.star
+                      : SleraIcons.photo,
+                  message: _stickerCategory == 'fav'
+                      ? l10n.stickerEmptyFavorites
+                      : _stickerCategory == 'recent'
+                      ? l10n.stickerEmptyRecent
+                      : l10n.stickerNoResults,
+                  isDark: isDark,
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.base,
+                    vertical: AppSpacing.xs,
+                  ),
+                  physics: const BouncingScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: AppSpacing.sm,
+                    crossAxisSpacing: AppSpacing.sm,
+                    childAspectRatio: 1.0,
+                  ),
+                  itemCount: stickers.length + (showAddCard ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (showAddCard && index == 0) {
+                      return _buildAddStickerCard(l10n, isDark);
+                    }
+                    final sticker = stickers[index - (showAddCard ? 1 : 0)];
+                    final isFav = mediaAssets.favoriteStickerIds.contains(
+                      sticker.id,
+                    );
+                    return _buildStickerTile(
+                      sticker: sticker,
+                      isFav: isFav,
+                      isDark: isDark,
+                      l10n: l10n,
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddStickerCard(AppLocalizations l10n, bool isDark) {
+    final cardBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
+    final borderColor = isDark ? AppColors.dividerDark : AppColors.dividerLight;
 
     return InkWell(
-      borderRadius: AppRadius.pillRadius,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          _currentTab = tab;
-          _searchController.clear();
-          _searchQuery = '';
-        });
-      },
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () => _pickAndAddSticker(l10n),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.primary.withValues(alpha: 0.16)
-              : AppColors.transparent,
-          borderRadius: AppRadius.pillRadius,
-          border: isSelected
-              ? Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
-                )
-              : null,
+          color: cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: borderColor, width: 1),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AppIcon(
-              icon,
-              size: 15,
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+            const AppIcon.svg(
+              SleraIcons.plus,
+              size: AppIconSize.control,
+              color: AppColors.primary,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
-              title,
-              style: AppTypography.caption1.copyWith(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
+              l10n.addSticker,
+              style: AppTypography.caption2.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
               ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -360,515 +862,186 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  // ── EMOJIS VIEW ───────────────────────────────────────────────────────────
+  Widget _buildStickerTile({
+    required ChatSticker sticker,
+    required bool isFav,
+    required bool isDark,
+    required AppLocalizations l10n,
+  }) {
+    final notifier = ref.read(chatMediaAssetsProvider.notifier);
+    final tileBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
 
-  Widget _buildEmojiView(ThemeData theme, bool isDark) {
-    final mediaAssets = ref.watch(chatMediaAssetsProvider);
-    final isSearching = _searchQuery.trim().isNotEmpty;
-
-    if (isSearching) {
-      final results = ChatEmojiDataset.search(_searchQuery);
-      if (results.isEmpty) {
-        return Center(
-          child: Text(
-            'No emoji found for "$_searchQuery"',
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        notifier.recordRecentSticker(sticker.id, sticker: sticker);
+        widget.onStickerSelected(sticker);
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        notifier.toggleFavoriteSticker(sticker.id, sticker: sticker);
+        SleraToast.info(
+          context,
+          isFav
+              ? l10n.stickerRemovedFromFavorites
+              : l10n.stickerAddedToFavorites,
         );
-      }
-      return _buildEmojiGrid(results, theme);
-    }
-
-    final List<String> currentEmojis;
-    if (_emojiCategory == 'fav') {
-      currentEmojis = mediaAssets.favoriteEmojis.toList();
-    } else if (_emojiCategory == 'recent') {
-      currentEmojis = mediaAssets.recentEmojis;
-    } else {
-      final cat = ChatEmojiDataset.categories.firstWhere(
-        (c) => c.id == _emojiCategory,
-        orElse: () => ChatEmojiDataset.categories.first,
-      );
-      currentEmojis = cat.emojis;
-    }
-
-    return Column(
-      children: [
-        // Category Navigation Row with Slera Icons
-        Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildCategoryIconButton(
-                  id: 'fav',
-                  icon: AppIcon(
-                    AppIcons.star,
-                    size: 16,
-                    color: _emojiCategory == 'fav' ? AppColors.warning : null,
-                  ),
-                  tooltip: 'Favorites',
-                  isSelected: _emojiCategory == 'fav',
-                  theme: theme,
-                ),
-                _buildCategoryIconButton(
-                  id: 'recent',
-                  icon: const AppIcon.svg(SleraIcons.clock_expiry, size: 16),
-                  tooltip: 'Recent',
-                  isSelected: _emojiCategory == 'recent',
-                  theme: theme,
-                ),
-                ...ChatEmojiDataset.categories.map((cat) {
-                  return _buildCategoryIconButton(
-                    id: cat.id,
-                    icon: AppIcon.svg(cat.iconSvg, size: 16),
-                    tooltip: cat.title,
-                    isSelected: _emojiCategory == cat.id,
-                    theme: theme,
-                  );
-                }),
-              ],
-            ),
-          ),
-        ),
-
-        // Emojis Grid + Fixed Backspace Button (Telegram Style)
-        Expanded(
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          color: tileBg,
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              _buildEmojiGrid(
-                currentEmojis,
-                theme,
-                emptyMessage: _emojiCategory == 'fav'
-                    ? 'No favorite emojis yet.\nLong-press any emoji to star it!'
-                    : (_emojiCategory == 'recent'
-                          ? 'No recent emojis yet.'
-                          : null),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                child: _buildStickerImage(sticker, isDark),
               ),
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: FloatingActionButton.small(
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  elevation: 4,
-                  onPressed: _backspace,
-                  child: AppIcon(
-                    AppIcons.close,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategoryIconButton({
-    required String id,
-    required Widget icon,
-    required String tooltip,
-    required bool isSelected,
-    required ThemeData theme,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: IconButton(
-        icon: icon,
-        tooltip: tooltip,
-        visualDensity: VisualDensity.compact,
-        style: IconButton.styleFrom(
-          backgroundColor: isSelected
-              ? theme.colorScheme.primary.withValues(alpha: 0.16)
-              : AppColors.transparent,
-          shape: const CircleBorder(),
-        ),
-        onPressed: () {
-          HapticFeedback.selectionClick();
-          setState(() => _emojiCategory = id);
-        },
-      ),
-    );
-  }
-
-  Widget _buildEmojiGrid(
-    List<String> emojis,
-    ThemeData theme, {
-    String? emptyMessage,
-  }) {
-    if (emojis.isEmpty && emptyMessage != null) {
-      return Center(
-        child: Text(
-          emptyMessage,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontSize: 13,
-          ),
-        ),
-      );
-    }
-
-    final favs = ref.watch(
-      chatMediaAssetsProvider.select((s) => s.favoriteEmojis),
-    );
-
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(10, 8, 54, 12),
-      physics: const BouncingScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 8,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: 1.0,
-      ),
-      itemCount: emojis.length,
-      itemBuilder: (context, index) {
-        final emoji = emojis[index];
-        final isFav = favs.contains(emoji);
-
-        return InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: () => _insertEmoji(emoji),
-          onLongPress: () {
-            HapticFeedback.mediumImpact();
-            ref
-                .read(chatMediaAssetsProvider.notifier)
-                .toggleFavoriteEmoji(emoji);
-          },
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 26)),
               if (isFav)
                 Positioned(
-                  top: 2,
-                  right: 2,
+                  top: AppSpacing.xs,
+                  right: AppSpacing.xs,
                   child: Container(
-                    width: 5,
-                    height: 5,
+                    padding: const EdgeInsets.all(3),
                     decoration: const BoxDecoration(
                       color: AppColors.warning,
                       shape: BoxShape.circle,
                     ),
+                    child: const AppIcon(
+                      AppIcons.star,
+                      size: 10,
+                      color: AppColors.textOnPrimary,
+                      selected: true,
+                    ),
                   ),
                 ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  // ── STICKERS VIEW ─────────────────────────────────────────────────────────
-
-  Widget _buildStickersView(ThemeData theme, bool isDark) {
-    final assetsNotifier = ref.read(chatMediaAssetsProvider.notifier);
-    final mediaAssets = ref.watch(chatMediaAssetsProvider);
-
-    final List<ChatSticker> stickers;
-    if (_searchQuery.trim().isNotEmpty) {
-      stickers = assetsNotifier.searchStickers(_searchQuery);
-    } else if (_stickerCategory == 'fav') {
-      stickers = assetsNotifier.favoriteStickers;
-    } else if (_stickerCategory == 'recent') {
-      stickers = assetsNotifier.recentStickers;
-    } else if (_stickerCategory == 'custom') {
-      stickers = mediaAssets.customStickers;
-    } else {
-      stickers = assetsNotifier.allStickers;
-    }
-
-    return Column(
-      children: [
-        // Sticker Pack Pills
-        Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildPill(
-                  id: 'all',
-                  label: 'All Packs',
-                  isSelected: _stickerCategory == 'all',
-                  onTap: () => setState(() => _stickerCategory = 'all'),
-                  theme: theme,
-                ),
-                _buildPill(
-                  id: 'fav',
-                  label: '⭐ Favorites',
-                  isSelected: _stickerCategory == 'fav',
-                  onTap: () => setState(() => _stickerCategory = 'fav'),
-                  theme: theme,
-                ),
-                _buildPill(
-                  id: 'recent',
-                  label: 'Recent',
-                  isSelected: _stickerCategory == 'recent',
-                  onTap: () => setState(() => _stickerCategory = 'recent'),
-                  theme: theme,
-                ),
-                _buildPill(
-                  id: 'custom',
-                  label: 'My Stickers (${mediaAssets.customStickers.length})',
-                  isSelected: _stickerCategory == 'custom',
-                  onTap: () => setState(() => _stickerCategory = 'custom'),
-                  theme: theme,
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Stickers Grid
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            physics: const BouncingScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.95,
-            ),
-            itemCount: stickers.length + 1, // +1 for "Add Custom Sticker" card
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                // Add Sticker Card
-                return InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  onTap: _pickAndAddCustomSticker,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.4,
-                        ),
-                        style: BorderStyle.solid,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppIcon(
-                          AppIcons.add,
-                          size: 26,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Add Sticker',
-                          style: AppTypography.caption2.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.primary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              final sticker = stickers[index - 1];
-              final isFav = mediaAssets.favoriteStickerIds.contains(sticker.id);
-
-              return InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  assetsNotifier.recordRecentSticker(sticker.id);
-                  widget.onStickerSelected(sticker);
-                },
-                onLongPress: () {
-                  _showStickerOptions(sticker, isFav);
-                },
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: CachedNetworkImage(
-                          imageUrl: sticker.imageUrl,
-                          fit: BoxFit.contain,
-                          placeholder: (_, _) => const Center(
-                            child: AppleLoadingIndicator(size: 16),
-                          ),
-                          errorWidget: (_, _, _) => Center(
-                            child: AppIcon(
-                              AppIcons.sticker,
-                              size: 32,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (isFav)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: AppColors.warning,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const AppIcon(
-                            AppIcons.star,
-                            size: 10,
-                            color: Colors.white,
-                            selected: true,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _showStickerOptions(ChatSticker sticker, bool isFav) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: AppIcon(
-                AppIcons.star,
-                color: isFav ? AppColors.warning : null,
-              ),
-              title: Text(isFav ? 'Remove from Favorites' : 'Add to Favorites'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                ref
-                    .read(chatMediaAssetsProvider.notifier)
-                    .toggleFavoriteSticker(sticker.id);
-              },
-            ),
-            if (sticker.isCustom)
-              ListTile(
-                leading: const AppIcon(AppIcons.delete, color: AppColors.error),
-                title: const Text(
-                  'Delete Custom Sticker',
-                  style: TextStyle(color: AppColors.error),
-                ),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  ref
-                      .read(chatMediaAssetsProvider.notifier)
-                      .deleteCustomSticker(sticker.id);
-                  SleraToast.info(context, 'Sticker deleted');
-                },
-              ),
-          ],
         ),
       ),
     );
   }
 
-  // ── GIFS VIEW ─────────────────────────────────────────────────────────────
+  Widget _buildStickerImage(ChatSticker sticker, bool isDark) {
+    final path = sticker.assetPath;
+    if (sticker.localPath != null && sticker.localPath!.isNotEmpty) {
+      return Image.file(
+        File(sticker.localPath!),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) =>
+            _buildMediaFallback(SleraIcons.photo, isDark),
+      );
+    }
+    if (path.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: path,
+        fit: BoxFit.contain,
+        placeholder: (_, _) => const Center(
+          child: AppleLoadingIndicator(size: AppIconSize.inline),
+        ),
+        errorWidget: (_, _, _) => _buildMediaFallback(SleraIcons.photo, isDark),
+      );
+    }
+    return Image.asset(
+      path,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => _buildMediaFallback(SleraIcons.photo, isDark),
+    );
+  }
 
-  Widget _buildGifsView(ThemeData theme, bool isDark) {
-    final assetsNotifier = ref.read(chatMediaAssetsProvider.notifier);
-    final mediaAssets = ref.watch(chatMediaAssetsProvider);
+  // ── 3. GIF BODY ────────────────────────────────────────────────────
+
+  Widget _buildGifBody(
+    AppLocalizations l10n,
+    bool isDark,
+    ChatMediaAssetsState mediaAssets,
+  ) {
+    final notifier = ref.read(chatMediaAssetsProvider.notifier);
 
     final List<ChatGif> gifs;
     if (_searchQuery.trim().isNotEmpty) {
-      gifs = assetsNotifier.searchGifs(_searchQuery);
+      gifs = notifier.searchGifs(_searchQuery);
     } else if (_gifCategory == 'fav') {
-      gifs = assetsNotifier.savedGifs;
+      gifs = notifier.savedGifs;
     } else if (_gifCategory == 'recent') {
-      gifs = assetsNotifier.recentGifs;
+      gifs = notifier.recentGifs;
     } else {
-      gifs = assetsNotifier.getGifsByCategory(_gifCategory);
+      gifs = notifier.getGifsByCategory(_gifCategory);
     }
+
+    final categories = [
+      (id: 'Trending', label: l10n.gifTrending, icon: null),
+      (id: 'fav', label: l10n.savedGifs, icon: SleraIcons.star),
+      (id: 'recent', label: l10n.emojiCatRecent, icon: SleraIcons.clock_expiry),
+      (id: 'Cooking', label: l10n.gifCatCooking, icon: null),
+      (id: 'Food', label: l10n.gifCatFood, icon: null),
+      (id: 'Reactions', label: l10n.gifCatReaction, icon: null),
+      (id: 'Celebration', label: l10n.gifCatCelebration, icon: null),
+    ];
 
     return Column(
       children: [
-        // Category Pills
-        Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        SizedBox(
+          height: 34,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             physics: const BouncingScrollPhysics(),
             child: Row(
-              children: [
-                _buildPill(
-                  id: 'fav',
-                  label: '⭐ Saved GIFs',
-                  isSelected: _gifCategory == 'fav',
-                  onTap: () => setState(() => _gifCategory = 'fav'),
-                  theme: theme,
-                ),
-                _buildPill(
-                  id: 'recent',
-                  label: 'Recent',
-                  isSelected: _gifCategory == 'recent',
-                  onTap: () => setState(() => _gifCategory = 'recent'),
-                  theme: theme,
-                ),
-                ...[
-                  'Trending',
-                  'Cooking',
-                  'Food',
-                  'Reactions',
-                  'Celebration',
-                  'Memes',
-                ].map(
-                  (cat) => _buildPill(
-                    id: cat,
-                    label: cat,
-                    isSelected: _gifCategory == cat,
-                    onTap: () => setState(() => _gifCategory = cat),
-                    theme: theme,
-                  ),
-                ),
-              ],
+              children: categories.map((cat) {
+                return _buildFilterChip(
+                  label: cat.label,
+                  iconSvg: cat.icon,
+                  isSelected: _gifCategory == cat.id,
+                  isDark: isDark,
+                  onTap: () {
+                    setState(() => _gifCategory = cat.id);
+                    if (cat.id != 'fav' && cat.id != 'recent') {
+                      notifier.loadRemoteGifs(
+                        query: _searchQuery,
+                        category: cat.id,
+                      );
+                    }
+                  },
+                );
+              }).toList(),
             ),
           ),
         ),
-
-        // GIFs Grid
+        const SizedBox(height: AppSpacing.xs),
         Expanded(
-          child: gifs.isEmpty
-              ? Center(
-                  child: Text(
-                    'No GIFs found.',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
+          child:
+              (mediaAssets.isLoadingGifs &&
+                  _gifCategory != 'fav' &&
+                  _gifCategory != 'recent')
+              ? const Center(
+                  child: AppleLoadingIndicator(size: AppIconSize.control),
+                )
+              : gifs.isEmpty
+              ? _buildEmptyState(
+                  iconSvg: _gifCategory == 'fav'
+                      ? SleraIcons.star
+                      : SleraIcons.play_circle,
+                  message: _gifCategory == 'fav'
+                      ? l10n.gifEmptySaved
+                      : _gifCategory == 'recent'
+                      ? l10n.gifEmptyRecent
+                      : l10n.gifNoResults,
+                  isDark: isDark,
                 )
               : GridView.builder(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.base,
+                    vertical: AppSpacing.xs,
+                  ),
                   physics: const BouncingScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 1.35,
+                    mainAxisSpacing: AppSpacing.sm,
+                    crossAxisSpacing: AppSpacing.sm,
+                    childAspectRatio: 1.45,
                   ),
                   itemCount: gifs.length,
                   itemBuilder: (context, index) {
@@ -879,17 +1052,17 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        assetsNotifier.recordRecentGif(gif.id);
+                        notifier.recordRecentGif(gif.id, gif: gif);
                         widget.onGifSelected(gif);
                       },
                       onLongPress: () {
                         HapticFeedback.mediumImpact();
-                        assetsNotifier.toggleSavedGif(gif.id);
+                        notifier.toggleSavedGif(gif.id, gif: gif);
                         SleraToast.info(
                           context,
                           isSaved
-                              ? 'Removed from Saved GIFs'
-                              : 'Added to Saved GIFs ⭐',
+                              ? l10n.gifRemovedFromSaved
+                              : l10n.gifAddedToSaved,
                         );
                       },
                       child: ClipRRect(
@@ -901,29 +1074,24 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                               imageUrl: gif.effectivePreviewUrl,
                               fit: BoxFit.cover,
                               placeholder: (_, _) => Container(
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
+                                color: isDark
+                                    ? AppColors.surfaceAltDark
+                                    : AppColors.surfaceAlt,
                                 child: const Center(
-                                  child: AppleLoadingIndicator(size: 16),
-                                ),
-                              ),
-                              errorWidget: (_, _, _) => Container(
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                                child: Center(
-                                  child: AppIcon(
-                                    AppIcons.gif,
-                                    size: 24,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  child: AppleLoadingIndicator(
+                                    size: AppIconSize.inline,
                                   ),
                                 ),
                               ),
+                              errorWidget: (_, _, _) => _buildMediaFallback(
+                                SleraIcons.play_circle,
+                                isDark,
+                              ),
                             ),
-                            // Saved Star Badge
                             if (isSaved)
                               Positioned(
-                                top: 6,
-                                right: 6,
+                                top: AppSpacing.xs,
+                                right: AppSpacing.xs,
                                 child: Container(
                                   padding: const EdgeInsets.all(3),
                                   decoration: const BoxDecoration(
@@ -932,58 +1100,33 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
                                   ),
                                   child: const AppIcon(
                                     AppIcons.star,
-                                    size: 11,
-                                    color: Colors.white,
+                                    size: 10,
+                                    color: AppColors.textOnPrimary,
                                     selected: true,
                                   ),
                                 ),
                               ),
-                            // Title & GIF Pill
                             Positioned(
-                              left: 6,
-                              bottom: 6,
-                              right: 6,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.65,
-                                      ),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text(
-                                      'GIF',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                              left: AppSpacing.xs,
+                              bottom: AppSpacing.xs,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xs,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.overlayMid,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.xs,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      gif.title,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        shadows: [
-                                          Shadow(
-                                            color: Colors.black,
-                                            blurRadius: 4,
-                                          ),
-                                        ],
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                ),
+                                child: Text(
+                                  l10n.gifBadgeLabel,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: AppColors.textOnPrimary,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ],
@@ -997,15 +1140,24 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
     );
   }
 
-  Widget _buildPill({
-    required String id,
+  // ── SHARED UI HELPERS ──────────────────────────────────────────────
+
+  Widget _buildFilterChip({
     required String label,
+    String? iconSvg,
     required bool isSelected,
+    required bool isDark,
     required VoidCallback onTap,
-    required ThemeData theme,
   }) {
+    final bgColor = isSelected
+        ? AppColors.primary
+        : (isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt);
+    final fgColor = isSelected
+        ? AppColors.textOnPrimary
+        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs / 2),
       child: InkWell(
         borderRadius: AppRadius.pillRadius,
         onTap: () {
@@ -1013,29 +1165,70 @@ class _ChatMediaEmojiPanelState extends ConsumerState<ChatMediaEmojiPanel> {
           onTap();
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.base,
+            vertical: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
-            color: isSelected
-                ? theme.colorScheme.primary.withValues(alpha: 0.16)
-                : theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.5,
-                  ),
+            color: bgColor,
             borderRadius: AppRadius.pillRadius,
-            border: isSelected
-                ? Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                  )
-                : null,
           ),
-          child: Text(
-            label,
-            style: AppTypography.caption2.copyWith(
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (iconSvg != null) ...[
+                AppIcon.svg(iconSvg, size: 12, color: fgColor),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Text(
+                label,
+                style: AppTypography.caption2.copyWith(
+                  color: fgColor,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({
+    required String iconSvg,
+    required String message,
+    required bool isDark,
+  }) {
+    final color = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon.svg(iconSvg, size: AppIconSize.feature, color: color),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              message,
+              style: AppTypography.caption1.copyWith(color: color),
+              textAlign: TextAlign.center,
             ),
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMediaFallback(String iconSvg, bool isDark) {
+    return Container(
+      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+      child: Center(
+        child: AppIcon.svg(
+          iconSvg,
+          size: AppIconSize.control,
+          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
         ),
       ),
     );

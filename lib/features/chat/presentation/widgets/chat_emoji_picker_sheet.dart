@@ -40,27 +40,22 @@ class ChatEmojiPickerSheet extends ConsumerStatefulWidget {
       _ChatEmojiPickerSheetState();
 }
 
-class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet>
-    with SingleTickerProviderStateMixin {
-  late final TextEditingController _searchController;
-  late final TabController _tabController;
+class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String _selectedCategory = 'all';
 
-  @override
-  void initState() {
-    super.initState();
-    _searchController = TextEditingController();
-    // 2 extra tabs: Favorites & Recents + Dataset categories
-    _tabController = TabController(
-      length: 2 + ChatEmojiDataset.categories.length,
-      vsync: this,
-    );
-  }
+  static const List<({String query, String icon})> _quickMoodFilters = [
+    (query: 'heart', icon: SleraIcons.heart),
+    (query: 'thumbs up', icon: SleraIcons.hand_thumbsup),
+    (query: 'party', icon: SleraIcons.sparkles),
+    (query: 'fire', icon: SleraIcons.flame),
+    (query: 'smile', icon: SleraIcons.smiley),
+  ];
 
   @override
   void dispose() {
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -75,291 +70,464 @@ class _ChatEmojiPickerSheetState extends ConsumerState<ChatEmojiPickerSheet>
     ref.read(chatMediaAssetsProvider.notifier).toggleFavoriteEmoji(emoji);
   }
 
+  String _localizedCategoryTitle(AppLocalizations l10n, String id) {
+    switch (id) {
+      case 'recent':
+        return l10n.emojiCatRecent;
+      case 'fav':
+        return l10n.emojiCatFavorites;
+      case 'smileys':
+        return l10n.emojiCatSmileys;
+      case 'gestures':
+        return l10n.emojiCatGestures;
+      case 'food':
+        return l10n.emojiCatFood;
+      case 'animals':
+        return l10n.emojiCatAnimals;
+      case 'activities':
+        return l10n.emojiCatActivities;
+      case 'travel':
+        return l10n.emojiCatTravel;
+      case 'objects':
+        return l10n.emojiCatObjects;
+      default:
+        return l10n.reactions;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final t = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context)!;
     final mediaAssets = ref.watch(chatMediaAssetsProvider);
 
-    final isSearching = _searchQuery.trim().isNotEmpty;
-    final searchResults = isSearching
-        ? ChatEmojiDataset.search(_searchQuery)
-        : const <String>[];
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    final fieldBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt;
+    final dividerColor = isDark
+        ? AppColors.dividerDark
+        : AppColors.dividerLight;
 
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.68,
+      height: MediaQuery.sizeOf(context).height * 0.66,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Bar
+          // 1. Header Row
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
+              AppSpacing.xs,
               AppSpacing.sm,
               AppSpacing.xs,
-              0,
             ),
             child: Row(
               children: [
-                Text(
-                  t.reactions,
-                  style: AppTypography.headline.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: AppIcon(
-                    AppIcons.close,
-                    size: AppIconSize.inline,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.7,
+                Expanded(
+                  child: Text(
+                    l10n.reactions,
+                    style: AppTypography.headline.copyWith(
+                      color: textPrimary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  tooltip: t.cancel,
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
+                  icon: AppIcon.svg(
+                    SleraIcons.xmark,
+                    size: AppIconSize.control,
+                    color: textSecondary,
+                  ),
                 ),
               ],
             ),
           ),
 
-          // Search Bar
+          // 2. Full-Width Search Bar with Quick Mood Filters (Telegram PC style)
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.sm,
             ),
             child: Container(
               height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.6,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                color: fieldBg,
+                borderRadius: AppRadius.pillRadius,
               ),
-              child: TextField(
-                controller: _searchController,
-                style: AppTypography.subheadline,
-                decoration: InputDecoration(
-                  hintText:
-                      AppLocalizations.of(context)?.searchEmoji ??
-                      'Search emoji',
-                  hintStyle: AppTypography.subheadline.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.6,
-                    ),
+              child: Row(
+                children: [
+                  AppIcon.svg(
+                    SleraIcons.search,
+                    size: AppIconSize.inline,
+                    color: textSecondary,
                   ),
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.all(9),
-                    child: AppIcon(
-                      AppIcons.search,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) =>
+                          setState(() => _searchQuery = value),
+                      style: AppTypography.footnote.copyWith(
+                        color: textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: l10n.searchEmoji,
+                        hintStyle: AppTypography.footnote.copyWith(
+                          color: textSecondary,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
                       ),
                     ),
                   ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? GestureDetector(
+                  if (_searchQuery.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: AppSpacing.xs),
+                        child: AppIcon.svg(
+                          SleraIcons.xmark_circleFill,
+                          size: AppIconSize.inline,
+                          color: textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: _quickMoodFilters.map((mood) {
+                        return GestureDetector(
                           onTap: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
+                            HapticFeedback.selectionClick();
+                            _searchController.text = mood.query;
+                            setState(() => _searchQuery = mood.query);
                           },
                           child: Padding(
-                            padding: const EdgeInsets.all(9),
-                            child: AppIcon(
-                              AppIcons.close,
-                              size: 16,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            padding: const EdgeInsets.only(left: AppSpacing.sm),
+                            child: AppIcon.svg(
+                              mood.icon,
+                              size: AppIconSize.inline,
+                              color: textSecondary,
                             ),
                           ),
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                ),
-                onChanged: (val) {
-                  setState(() => _searchQuery = val);
-                },
+                        );
+                      }).toList(),
+                    ),
+                ],
               ),
             ),
           ),
 
-          // Category Bar (Hidden while actively searching)
-          if (!isSearching) ...[
-            TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: theme.colorScheme.primary,
-              indicatorWeight: 2.5,
-              labelColor: theme.colorScheme.primary,
-              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-              tabs: [
-                // Favorites
-                Tab(
-                  icon: AppIcon(
-                    AppIcons.star,
-                    size: 18,
-                    color: mediaAssets.favoriteEmojis.isNotEmpty
-                        ? AppColors.warning
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  text: 'Favorites',
-                ),
-                // Recents
-                Tab(
-                  icon: AppIcon.svg(
-                    SleraIcons.clock_expiry,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  text: 'Recent',
-                ),
-                // Core Categories
-                ...ChatEmojiDataset.categories.map((cat) {
-                  return Tab(
-                    icon: AppIcon.svg(
-                      cat.iconSvg,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    text: cat.title.split(' ').first,
-                  );
-                }),
-              ],
-            ),
-            Divider(
-              height: 1,
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-            ),
-          ],
+          // 3. Sectioned Emoji Grid Body
+          Expanded(child: _buildEmojiBody(l10n, isDark, mediaAssets)),
 
-          // Content Area
-          Expanded(
-            child: isSearching
-                ? _buildSearchGrid(searchResults, isDark, theme)
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      // Favorites Tab
-                      _buildEmojiGrid(
-                        mediaAssets.favoriteEmojis.toList(),
-                        isDark,
-                        theme,
-                        emptyMessage:
-                            'No favorite emojis yet.\nLong-press any emoji to star it!',
-                      ),
-                      // Recents Tab
-                      _buildEmojiGrid(
-                        mediaAssets.recentEmojis,
-                        isDark,
-                        theme,
-                        emptyMessage: 'No recent emojis yet.',
-                      ),
-                      // Standard Categories
-                      ...ChatEmojiDataset.categories.map((cat) {
-                        return _buildEmojiGrid(cat.emojis, isDark, theme);
-                      }),
-                    ],
-                  ),
-          ),
+          // 4. Bottom Category Dock Strip
+          _buildBottomDock(isDark, dividerColor),
         ],
       ),
     );
   }
 
-  Widget _buildSearchGrid(List<String> emojis, bool isDark, ThemeData theme) {
-    if (emojis.isEmpty) {
-      return Center(
-        child: Text(
-          'No emojis found matching "$_searchQuery"',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
-      );
-    }
-    return _buildEmojiGrid(emojis, isDark, theme);
-  }
-
-  Widget _buildEmojiGrid(
-    List<String> emojis,
+  Widget _buildEmojiBody(
+    AppLocalizations l10n,
     bool isDark,
-    ThemeData theme, {
-    String? emptyMessage,
-  }) {
-    if (emojis.isEmpty && emptyMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Text(
-            emptyMessage,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 14,
-            ),
-          ),
+    ChatMediaAssetsState mediaAssets,
+  ) {
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+
+    if (_searchQuery.trim().isNotEmpty) {
+      final results = ChatEmojiDataset.search(_searchQuery);
+      if (results.isEmpty) {
+        return _buildEmptyState(
+          iconSvg: SleraIcons.search,
+          message: l10n.emojiNoResults,
+          isDark: isDark,
+        );
+      }
+      return GridView.builder(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.base,
+          vertical: AppSpacing.xs,
         ),
+        physics: const BouncingScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 8,
+          mainAxisSpacing: AppSpacing.xs,
+          crossAxisSpacing: AppSpacing.xs,
+        ),
+        itemCount: results.length,
+        itemBuilder: (context, index) => _buildEmojiCell(results[index]),
       );
     }
 
-    final favs = ref.watch(
-      chatMediaAssetsProvider.select((s) => s.favoriteEmojis),
-    );
+    if (_selectedCategory != 'all') {
+      final List<String> emojis;
+      if (_selectedCategory == 'fav') {
+        emojis = mediaAssets.favoriteEmojis.toList();
+        if (emojis.isEmpty) {
+          return _buildEmptyState(
+            iconSvg: SleraIcons.star,
+            message: l10n.emojiEmptyFavorites,
+            isDark: isDark,
+          );
+        }
+      } else if (_selectedCategory == 'recent') {
+        emojis = mediaAssets.recentEmojis;
+        if (emojis.isEmpty) {
+          return _buildEmptyState(
+            iconSvg: SleraIcons.clock_expiry,
+            message: l10n.emojiEmptyRecent,
+            isDark: isDark,
+          );
+        }
+      } else {
+        final category = ChatEmojiDataset.categories.firstWhere(
+          (c) => c.id == _selectedCategory,
+          orElse: () => ChatEmojiDataset.categories.first,
+        );
+        emojis = category.emojis;
+      }
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      physics: const BouncingScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.0,
-      ),
-      itemCount: emojis.length,
-      itemBuilder: (context, index) {
-        final emoji = emojis[index];
-        final isActive = widget.activeEmoji == emoji;
-        final isFav = favs.contains(emoji);
-
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              onTap: () => _onSelect(emoji),
-              onLongPress: () => _onToggleFavorite(emoji),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                      : AppColors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: isActive
-                      ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                      : null,
+      return CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                _localizedCategoryTitle(l10n, _selectedCategory),
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
                 ),
-                alignment: Alignment.center,
-                child: Text(emoji, style: const TextStyle(fontSize: 28)),
               ),
             ),
-            if (isFav)
-              Positioned(
-                top: 2,
-                right: 2,
+          ),
+          _buildSliverGrid(emojis),
+        ],
+      );
+    }
+
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        if (mediaAssets.recentEmojis.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                l10n.emojiCatRecent,
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverGrid(mediaAssets.recentEmojis.take(24).toList()),
+        ],
+        if (mediaAssets.favoriteEmojis.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                l10n.emojiCatFavorites,
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverGrid(mediaAssets.favoriteEmojis.toList()),
+        ],
+        for (final category in ChatEmojiDataset.categories) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                _localizedCategoryTitle(l10n, category.id),
+                style: AppTypography.caption1.copyWith(
+                  color: textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          _buildSliverGrid(category.emojis),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+      ],
+    );
+  }
+
+  Widget _buildSliverGrid(List<String> emojis) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 8,
+          mainAxisSpacing: AppSpacing.xs,
+          crossAxisSpacing: AppSpacing.xs,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _buildEmojiCell(emojis[index]),
+          childCount: emojis.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmojiCell(String emoji) {
+    final isSelected = widget.activeEmoji == emoji;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => _onSelect(emoji),
+      onLongPress: () => _onToggleFavorite(emoji),
+      child: Container(
+        decoration: isSelected
+            ? BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: AppColors.primary, width: 1.5),
+              )
+            : null,
+        alignment: Alignment.center,
+        child: Text(emoji, style: const TextStyle(fontSize: 26, height: 1.1)),
+      ),
+    );
+  }
+
+  Widget _buildBottomDock(bool isDark, Color dividerColor) {
+    final dockItems = [
+      (id: 'all', icon: SleraIcons.clock_expiry),
+      (id: 'fav', icon: SleraIcons.star),
+      for (final cat in ChatEmojiDataset.categories)
+        (id: cat.id, icon: cat.iconSvg),
+    ];
+
+    final inactiveIconColor = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    final activeBgColor = isDark
+        ? AppColors.surfaceAltDark
+        : AppColors.surfaceAlt;
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: dividerColor, width: 0.5)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: dockItems.map((item) {
+            final isSelected =
+                _searchQuery.isEmpty && _selectedCategory == item.id;
+            return Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs / 2,
+              ),
+              child: InkWell(
+                borderRadius: AppRadius.pillRadius,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _searchController.clear();
+                    _searchQuery = '';
+                    _selectedCategory = item.id;
+                  });
+                },
                 child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: AppColors.warning,
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: isSelected ? activeBgColor : Colors.transparent,
                     shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: AppIcon.svg(
+                      item.icon,
+                      size: AppIconSize.inline,
+                      color: isSelected ? AppColors.primary : inactiveIconColor,
+                    ),
                   ),
                 ),
               ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({
+    required String iconSvg,
+    required String message,
+    required bool isDark,
+  }) {
+    final color = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon.svg(iconSvg, size: AppIconSize.feature, color: color),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              message,
+              style: AppTypography.caption1.copyWith(color: color),
+              textAlign: TextAlign.center,
+            ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }

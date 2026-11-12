@@ -1015,8 +1015,8 @@
       }
     }
   },
-  "chatAddToPantry": "Tambah ke Dapur Saya",
-  "chatAddToShopping": "Tambah ke Daftar Belanja",
+  "chatAddToPantry": "+ Dapur",
+  "chatAddToShopping": "+ Daftar Belanja",
   "chatVote": "Pilih",
   "chatVotesCount": "{count} suara",
   "@chatVotesCount": {
@@ -3401,5 +3401,85 @@
   "searchStickers": "Cari stiker",
   "gifs": "GIF",
   "searchGifs": "Cari GIF",
-  "savedGifs": "GIF Tersimpan"
+  "savedGifs": "GIF Tersimpan",
+  "emojiTab": "Emoji",
+  "emojiCatRecent": "Terbaru",
+  "emojiCatFavorites": "Favorit",
+  "emojiCatSmileys": "Senyuman & Orang",
+  "emojiCatGestures": "Gerakan & Tubuh",
+  "emojiCatFood": "Makanan & Minuman",
+  "emojiCatAnimals": "Hewan & Alam",
+  "emojiCatActivities": "Aktivitas",
+  "emojiCatTravel": "Perjalanan & Tempat",
+  "emojiCatObjects": "Objek & Simbol",
+  "emojiEmptyFavorites": "Tekan lama emoji untuk menambahkan ke Favorit",
+  "emojiEmptyRecent": "Belum ada emoji yang baru digunakan",
+  "emojiNoResults": "Emoji tidak ditemukan",
+  "stickerAllPacks": "Semua Paket",
+  "stickerMyStickersCount": "Stiker Saya ({count})",
+  "@stickerMyStickersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerEmptyFavorites": "Tekan lama stiker untuk memfavoritkan",
+  "stickerEmptyRecent": "Belum ada stiker terbaru",
+  "stickerNoResults": "Stiker tidak ditemukan",
+  "stickerAddedToast": "Stiker kustom ditambahkan",
+  "stickerRemovedFromFavorites": "Dihapus dari Favorit",
+  "stickerAddedToFavorites": "Ditambahkan ke Favorit",
+  "stickerRemoveAction": "Hapus dari Favorit",
+  "stickerAddFavoriteAction": "Tambah ke Favorit",
+  "stickerDeleteCustomAction": "Hapus Stiker Kustom",
+  "stickerSendAction": "Kirim Stiker",
+  "gifTrending": "Tren",
+  "gifCatCooking": "Memasak",
+  "gifCatFood": "Makanan",
+  "gifCatReaction": "Reaksi",
+  "gifCatCelebration": "Perayaan",
+  "gifEmptySaved": "Tekan lama GIF untuk menyimpannya",
+  "gifEmptyRecent": "Belum ada GIF terbaru",
+  "gifNoResults": "GIF tidak ditemukan",
+  "gifRemovedFromSaved": "Dihapus dari GIF Tersimpan",
+  "gifAddedToSaved": "Disimpan ke GIF",
+  "gifUnsaveAction": "Hapus dari GIF Tersimpan",
+  "gifSaveAction": "Simpan GIF",
+  "gifSendAction": "Kirim GIF",
+  "gifBadgeLabel": "GIF",
+  "chatCookingActivity": "Aktivitas Memasak",
+  "chatGroceryTrip": "Belanja Dapur",
+  "chatPollMultipleChoice": "Pilihan ganda",
+  "chatPollSingleChoice": "Pilihan tunggal",
+  "chatOpenInMaps": "Buka di Peta",
+  "chatSharedRecipe": "Resep Dibagikan",
+  "chatViewRecipe": "Lihat Resep",
+  "chatVoiceMessage": "Pesan Suara",
+  "chatPantryLocation": "Lokasi: {location}",
+  "@chatPantryLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExpiresOn": "Kedaluwarsa {date}",
+  "@chatExpiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExpired": "Kedaluwarsa",
+  "chatExpiresInDay": "Kedaluwarsa dalam 1 hari",
+  "chatExpiresInDays": "Kedaluwarsa dalam {days} hari",
+  "@chatExpiresInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  }
 }

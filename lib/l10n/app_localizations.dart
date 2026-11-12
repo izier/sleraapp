@@ -12742,6 +12742,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved GIFs'**
   String get savedGifs;
+
+  /// No description provided for @emojiTab.
+  String get emojiTab;
+
+  /// No description provided for @emojiCatRecent.
+  String get emojiCatRecent;
+
+  /// No description provided for @emojiCatFavorites.
+  String get emojiCatFavorites;
+
+  /// No description provided for @emojiCatSmileys.
+  String get emojiCatSmileys;
+
+  /// No description provided for @emojiCatGestures.
+  String get emojiCatGestures;
+
+  /// No description provided for @emojiCatFood.
+  String get emojiCatFood;
+
+  /// No description provided for @emojiCatAnimals.
+  String get emojiCatAnimals;
+
+  /// No description provided for @emojiCatActivities.
+  String get emojiCatActivities;
+
+  /// No description provided for @emojiCatTravel.
+  String get emojiCatTravel;
+
+  /// No description provided for @emojiCatObjects.
+  String get emojiCatObjects;
+
+  /// No description provided for @emojiEmptyFavorites.
+  String get emojiEmptyFavorites;
+
+  /// No description provided for @emojiEmptyRecent.
+  String get emojiEmptyRecent;
+
+  /// No description provided for @emojiNoResults.
+  String get emojiNoResults;
+
+  /// No description provided for @stickerAllPacks.
+  String get stickerAllPacks;
+
+  /// No description provided for @stickerMyStickersCount.
+  String stickerMyStickersCount(int count);
+
+  /// No description provided for @stickerEmptyFavorites.
+  String get stickerEmptyFavorites;
+
+  /// No description provided for @stickerEmptyRecent.
+  String get stickerEmptyRecent;
+
+  /// No description provided for @stickerNoResults.
+  String get stickerNoResults;
+
+  /// No description provided for @stickerAddedToast.
+  String get stickerAddedToast;
+
+  /// No description provided for @stickerRemovedFromFavorites.
+  String get stickerRemovedFromFavorites;
+
+  /// No description provided for @stickerAddedToFavorites.
+  String get stickerAddedToFavorites;
+
+  /// No description provided for @stickerRemoveAction.
+  String get stickerRemoveAction;
+
+  /// No description provided for @stickerAddFavoriteAction.
+  String get stickerAddFavoriteAction;
+
+  /// No description provided for @stickerDeleteCustomAction.
+  String get stickerDeleteCustomAction;
+
+  /// No description provided for @stickerSendAction.
+  String get stickerSendAction;
+
+  /// No description provided for @gifTrending.
+  String get gifTrending;
+
+  /// No description provided for @gifCatCooking.
+  String get gifCatCooking;
+
+  /// No description provided for @gifCatFood.
+  String get gifCatFood;
+
+  /// No description provided for @gifCatReaction.
+  String get gifCatReaction;
+
+  /// No description provided for @gifCatCelebration.
+  String get gifCatCelebration;
+
+  /// No description provided for @gifEmptySaved.
+  String get gifEmptySaved;
+
+  /// No description provided for @gifEmptyRecent.
+  String get gifEmptyRecent;
+
+  /// No description provided for @gifNoResults.
+  String get gifNoResults;
+
+  /// No description provided for @gifRemovedFromSaved.
+  String get gifRemovedFromSaved;
+
+  /// No description provided for @gifAddedToSaved.
+  String get gifAddedToSaved;
+
+  /// No description provided for @gifUnsaveAction.
+  String get gifUnsaveAction;
+
+  /// No description provided for @gifSaveAction.
+  String get gifSaveAction;
+
+  /// No description provided for @gifSendAction.
+  String get gifSendAction;
+
+  /// No description provided for @gifBadgeLabel.
+  String get gifBadgeLabel;
+
+  /// No description provided for @chatCookingActivity.
+  String get chatCookingActivity;
+
+  /// No description provided for @chatGroceryTrip.
+  String get chatGroceryTrip;
+
+  /// No description provided for @chatPollMultipleChoice.
+  String get chatPollMultipleChoice;
+
+  /// No description provided for @chatPollSingleChoice.
+  String get chatPollSingleChoice;
+
+  /// No description provided for @chatOpenInMaps.
+  String get chatOpenInMaps;
+
+  /// No description provided for @chatSharedRecipe.
+  String get chatSharedRecipe;
+
+  /// No description provided for @chatViewRecipe.
+  String get chatViewRecipe;
+
+  /// No description provided for @chatVoiceMessage.
+  String get chatVoiceMessage;
+
+  /// No description provided for @chatPantryLocation.
+  String chatPantryLocation(String location);
+
+  /// No description provided for @chatExpiresOn.
+  String chatExpiresOn(String date);
+
+  /// No description provided for @chatExpired.
+  String get chatExpired;
+
+  /// No description provided for @chatExpiresInDay.
+  String get chatExpiresInDay;
+
+  /// No description provided for @chatExpiresInDays.
+  String chatExpiresInDays(int days);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -1,10 +1,13 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -34,124 +37,128 @@ class PantryItemBubble extends ConsumerWidget {
     final unit = message.pantryItemUnit ?? 'pcs';
     final location = message.pantryItemLocation;
     final expiryDays = message.pantryItemExpiryDays;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-          width: 1.5,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header: Category Pill & Expiry
+            // Header: Category Icon & Location
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        CupertinoIcons.cube_box_fill,
-                        size: 12,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        t.chatSharedPantryItem.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
+                  alignment: Alignment.center,
+                  child: const AppIcon.svg(
+                    SleraIcons.pantry_containerFill,
+                    size: AppIconSize.inline,
+                    color: AppColors.primary,
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    t.chatSharedPantryItem,
+                    style: AppTypography.caption1.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (location != null && location.isNotEmpty)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xs / 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                      color: isDark
+                          ? AppColors.surfaceDark
+                          : AppColors.surfaceAlt,
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: Text(
                       location,
-                      style: TextStyle(
-                        fontSize: 10,
+                      style: AppTypography.caption2.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: textSecondary,
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
 
             // Item Name & Quantity
             Text(
               name,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: AppTypography.headline.copyWith(color: textPrimary),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               amount != null ? '$amount $unit' : unit,
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTypography.subheadline.copyWith(
                 fontWeight: FontWeight.w600,
-                color: theme.colorScheme.primary,
+                color: AppColors.primary,
               ),
             ),
 
             if (expiryDays != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
-                  Icon(
+                  AppIcon.svg(
                     expiryDays <= 2
-                        ? CupertinoIcons.exclamationmark_triangle_fill
-                        : CupertinoIcons.time,
-                    size: 12,
-                    color: expiryDays <= 2 ? AppColors.error : AppColors.secondary,
+                        ? SleraIcons.exclamationmark_triangleFill
+                        : SleraIcons.clock_expiry,
+                    size: AppIconSize.inline,
+                    color: expiryDays <= 2
+                        ? AppColors.error
+                        : AppColors.secondary,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     expiryDays <= 0
-                        ? 'Expired'
-                        : 'Expires in $expiryDays ${expiryDays == 1 ? 'day' : 'days'}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: expiryDays <= 2 ? AppColors.error : AppColors.secondary,
-                      fontWeight: FontWeight.w500,
+                        ? t.chatExpired
+                        : (expiryDays == 1
+                              ? t.chatExpiresInDay
+                              : t.chatExpiresInDays(expiryDays)),
+                    style: AppTypography.caption1.copyWith(
+                      color: expiryDays <= 2
+                          ? AppColors.error
+                          : AppColors.secondary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ],
 
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
 
             // Action Buttons: Add to Pantry or Add to Shopping List
             Row(
@@ -159,7 +166,16 @@ class PantryItemBubble extends ConsumerWidget {
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      foregroundColor: textPrimary,
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.dividerDark
+                            : AppColors.dividerLight,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                        horizontal: AppSpacing.xs,
+                      ),
                       shape: const RoundedRectangleBorder(
                         borderRadius: AppRadius.buttonRadius,
                       ),
@@ -168,7 +184,9 @@ class PantryItemBubble extends ConsumerWidget {
                       final user = ref.read(authStateProvider).value;
                       if (user == null) return;
                       final householdId = await resolvePantryHouseholdId(user);
-                      await ref.read(pantryRepositoryProvider).appendSmartParseAdd(
+                      await ref
+                          .read(pantryRepositoryProvider)
+                          .appendSmartParseAdd(
                             userId: user.id,
                             householdId: householdId,
                             actorUserId: user.id,
@@ -187,20 +205,35 @@ class PantryItemBubble extends ConsumerWidget {
                         );
                       }
                     },
-                    child: Text(t.chatAddToPantry, style: const TextStyle(fontSize: 11)),
+                    child: Text(
+                      t.chatAddToPantry,
+                      style: AppTypography.caption1.copyWith(
+                        color: textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.textOnPrimary,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                        horizontal: AppSpacing.xs,
+                      ),
                       shape: const RoundedRectangleBorder(
                         borderRadius: AppRadius.buttonRadius,
                       ),
                     ),
                     onPressed: () async {
-                      await ref.read(shoppingListControllerProvider).addItem(
+                      await ref
+                          .read(shoppingListControllerProvider)
+                          .addItem(
                             name: name,
                             quantity: amount != null ? '$amount $unit' : unit,
                           );
@@ -212,7 +245,15 @@ class PantryItemBubble extends ConsumerWidget {
                         );
                       }
                     },
-                    child: Text(t.chatAddToShopping, style: const TextStyle(fontSize: 11)),
+                    child: Text(
+                      t.chatAddToShopping,
+                      style: AppTypography.caption1.copyWith(
+                        color: AppColors.textOnPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],

@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
@@ -33,6 +35,12 @@ class BiteBubble extends StatelessWidget {
     final authorName = message.videoPostAuthorName;
     final authorAvatarUrl = message.videoPostAuthorAvatarUrl;
     final durationSeconds = message.videoPostDurationSeconds;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return GestureDetector(
       onTap: () {
@@ -41,19 +49,12 @@ class BiteBubble extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(maxWidth: 260),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
           borderRadius: AppRadius.cardRadius,
           border: Border.all(
-            color: theme.colorScheme.primary.withValues(alpha: 0.3),
-            width: 1.5,
+            color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: AppShadows.card,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,62 +65,83 @@ class BiteBubble extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.card),
+                  ),
                   child: thumbnailUrl != null && thumbnailUrl.isNotEmpty
-                       ? CachedNetworkImage(
+                      ? CachedNetworkImage(
                           imageUrl: thumbnailUrl,
                           height: 150,
                           width: double.infinity,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
                             height: 150,
-                            color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
-                            child: const Center(child: AppleLoadingIndicator(size: 20)),
+                            color: isDark
+                                ? AppColors.surfaceDark
+                                : AppColors.surfaceAlt,
+                            child: const Center(
+                              child: AppleLoadingIndicator(size: 20),
+                            ),
                           ),
                           errorWidget: (context, url, error) => Container(
                             height: 150,
-                            color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                            color: isDark
+                                ? AppColors.surfaceDark
+                                : AppColors.surfaceAlt,
                             child: Center(
-                              child: Icon(CupertinoIcons.play_rectangle, size: 40, color: theme.colorScheme.onSurfaceVariant),
+                              child: AppIcon.svg(
+                                SleraIcons.play_rectangle,
+                                size: AppIconSize.hero,
+                                color: textSecondary,
+                              ),
                             ),
                           ),
                         )
                       : Container(
                           height: 150,
-                          color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceAlt,
+                          color: isDark
+                              ? AppColors.surfaceDark
+                              : AppColors.surfaceAlt,
                           child: Center(
-                            child: Icon(CupertinoIcons.play_rectangle, size: 40, color: theme.colorScheme.onSurfaceVariant),
+                            child: AppIcon.svg(
+                              SleraIcons.play_rectangle,
+                              size: AppIconSize.hero,
+                              color: textSecondary,
+                            ),
                           ),
                         ),
                 ),
                 // Play Icon Button overlay
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: const BoxDecoration(
                     color: AppColors.overlayMid,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.play_fill,
+                  child: const AppIcon.svg(
+                    SleraIcons.playFill,
                     color: AppColors.textOnDark,
-                    size: 24,
+                    size: AppIconSize.feature,
                   ),
                 ),
                 if (durationSeconds != null && durationSeconds > 0)
                   Positioned(
-                    bottom: 8,
-                    right: 8,
+                    bottom: AppSpacing.xs,
+                    right: AppSpacing.xs,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xs / 2,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.overlayDark,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Text(
                         '${durationSeconds ~/ 60}:${(durationSeconds % 60).toString().padLeft(2, '0')}',
                         style: AppTypography.caption2.copyWith(
                           color: AppColors.textOnDark,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -128,32 +150,30 @@ class BiteBubble extends StatelessWidget {
             ),
 
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
                     style: AppTypography.subheadline.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (authorName != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xs),
                     Row(
                       children: [
-                        UserAvatar(
-                          radius: 10,
-                          url: authorAvatarUrl,
-                        ),
-                        const SizedBox(width: 6),
+                        UserAvatar(radius: 10, url: authorAvatarUrl),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             '@$authorName',
                             style: AppTypography.caption1.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: textSecondary,
                               fontWeight: FontWeight.w500,
                             ),
                             maxLines: 1,

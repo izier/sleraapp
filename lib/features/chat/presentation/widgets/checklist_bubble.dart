@@ -1,10 +1,12 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
 import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_provider.dart';
@@ -38,7 +40,9 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
   void _submitNewItem() {
     final text = _addItemController.text.trim();
     if (text.isNotEmpty) {
-      ref.read(chatControllerProvider).addChecklistItem(
+      ref
+          .read(chatControllerProvider)
+          .addChecklistItem(
             roomId: widget.roomId,
             messageId: widget.message.id,
             itemText: text,
@@ -60,25 +64,23 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
     final totalCount = items.length;
     final progress = totalCount > 0 ? completedCount / totalCount : 0.0;
     final isAllCompleted = totalCount > 0 && completedCount == totalCount;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+    final accentColor = isAllCompleted ? AppColors.success : AppColors.primary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 300),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: isAllCompleted
-              ? AppColors.success.withValues(alpha: 0.4)
-              : AppColors.aiMagic.withValues(alpha: 0.3),
-          width: 1.5,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -86,73 +88,72 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header: Category Badge + Progress Counter
+            // Header: Category Icon + Progress Counter
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
-                    color: (isAllCompleted ? AppColors.success : AppColors.aiMagic)
-                        .withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    color: accentColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isAllCompleted
-                            ? CupertinoIcons.checkmark_seal_fill
-                            : CupertinoIcons.checkmark_square_fill,
-                        size: 13,
-                        color: isAllCompleted ? AppColors.success : AppColors.aiMagic,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        t.chatChecklist.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: isAllCompleted ? AppColors.success : AppColors.aiMagic,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ],
+                  alignment: Alignment.center,
+                  child: AppIcon.svg(
+                    isAllCompleted
+                        ? SleraIcons.seal_checkFill
+                        : SleraIcons.checkmark_squareFill,
+                    size: AppIconSize.inline,
+                    color: accentColor,
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    t.chatChecklist,
+                    style: AppTypography.caption1.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.xs / 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10),
+                    color: isDark
+                        ? AppColors.surfaceDark
+                        : AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                   child: Text(
-                    '$completedCount/$totalCount • ${(progress * 100).toInt()}%',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    '$completedCount/$totalCount · ${(progress * 100).toInt()}%',
+                    style: AppTypography.caption2.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
                     ),
                   ),
                 ),
               ],
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
 
             // Checklist Title
             Text(
               title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: AppTypography.headline.copyWith(color: textPrimary),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
 
             // Progress Bar
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppRadius.xs),
               child: TweenAnimationBuilder<double>(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeOutCubic,
@@ -161,79 +162,82 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                   return LinearProgressIndicator(
                     value: value,
                     minHeight: 5,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      isAllCompleted ? AppColors.success : AppColors.primary,
-                    ),
+                    backgroundColor: isDark
+                        ? AppColors.surfaceDark
+                        : AppColors.surfaceAlt,
+                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
                   );
                 },
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
 
             // Checklist Items
             if (items.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Text(
                   t.noItemsYet,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                  ),
+                  style: AppTypography.caption1.copyWith(color: textSecondary),
                 ),
               )
             else
               ...items.map((item) {
                 return InkWell(
                   onTap: () {
-                    ref.read(chatControllerProvider).toggleChecklistItem(
+                    ref
+                        .read(chatControllerProvider)
+                        .toggleChecklistItem(
                           roomId: widget.roomId,
                           messageId: widget.message.id,
                           itemId: item.id,
                         );
                   },
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs + 1,
+                      horizontal: AppSpacing.xs / 2,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
-                          width: 22,
-                          height: 22,
+                          width: 20,
+                          height: 20,
                           decoration: BoxDecoration(
                             color: item.isCompleted
                                 ? AppColors.success
                                 : AppColors.transparent,
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
                             border: Border.all(
                               color: item.isCompleted
                                   ? AppColors.success
-                                  : theme.colorScheme.outlineVariant,
-                              width: 1.8,
+                                  : (isDark
+                                        ? AppColors.dividerDark
+                                        : AppColors.dividerLight),
+                              width: 1.5,
                             ),
                           ),
+                          alignment: Alignment.center,
                           child: item.isCompleted
-                              ? const Icon(
-                                  CupertinoIcons.checkmark,
-                                  size: 14,
+                              ? const AppIcon.svg(
+                                  SleraIcons.checkmark,
+                                  size: AppIconSize.inline - 2,
                                   color: AppColors.textOnPrimary,
                                 )
                               : null,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 item.text,
-                                style: TextStyle(
-                                  fontSize: 14,
+                                style: AppTypography.subheadline.copyWith(
                                   fontWeight: item.isCompleted
                                       ? FontWeight.normal
                                       : FontWeight.w500,
@@ -241,18 +245,16 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                                       ? TextDecoration.lineThrough
                                       : null,
                                   color: item.isCompleted
-                                      ? theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.6)
-                                      : theme.colorScheme.onSurface,
+                                      ? textSecondary
+                                      : textPrimary,
                                 ),
                               ),
                               if (item.isCompleted &&
                                   item.completedByUserName != null)
                                 Text(
                                   t.completedByName(item.completedByUserName!),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: isDark ? const Color(0xFF4ADE80) : AppColors.success,
+                                  style: AppTypography.caption2.copyWith(
+                                    color: AppColors.success,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -267,24 +269,30 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
 
             // Celebration Badge if complete
             if (isAllCompleted) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.success.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.sparkles, size: 14, color: AppColors.success),
-                    const SizedBox(width: 6),
+                    const AppIcon.svg(
+                      SleraIcons.sparkles,
+                      size: AppIconSize.inline,
+                      color: AppColors.success,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         t.chatChecklistAllCompleted,
-                        style: const TextStyle(
+                        style: AppTypography.caption1.copyWith(
                           color: AppColors.success,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -293,7 +301,7 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
               ),
             ],
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
 
             // Inline Append Task Input / Button
             if (_isAddingItem)
@@ -303,27 +311,41 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
                     child: TextField(
                       controller: _addItemController,
                       autofocus: true,
+                      style: AppTypography.subheadline.copyWith(
+                        color: textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: t.chatChecklistAddItem,
+                        hintStyle: AppTypography.caption1.copyWith(
+                          color: textSecondary,
+                        ),
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                       ),
                       onSubmitted: (_) => _submitNewItem(),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xs),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.primary),
+                    icon: const AppIcon.svg(
+                      SleraIcons.checkmark_circleFill,
+                      size: AppIconSize.nav,
+                      color: AppColors.primary,
+                    ),
                     onPressed: _submitNewItem,
                   ),
                   IconButton(
-                    icon: Icon(CupertinoIcons.clear_circled, color: theme.colorScheme.onSurfaceVariant),
+                    icon: AppIcon.svg(
+                      SleraIcons.xmark_circle,
+                      size: AppIconSize.nav,
+                      color: textSecondary,
+                    ),
                     onPressed: () => setState(() => _isAddingItem = false),
                   ),
                 ],
@@ -331,14 +353,25 @@ class _ChecklistBubbleState extends ConsumerState<ChecklistBubble> {
             else
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.xs,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(CupertinoIcons.plus, size: 14),
+                icon: const AppIcon.svg(
+                  SleraIcons.plus,
+                  size: AppIconSize.inline,
+                  color: AppColors.primary,
+                ),
                 label: Text(
                   t.chatChecklistAddItem,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: AppTypography.caption1.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 onPressed: () => setState(() => _isAddingItem = true),
               ),

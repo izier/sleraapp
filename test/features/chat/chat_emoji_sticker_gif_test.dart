@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:slera/features/chat/data/services/chat_sticker_gif_service.dart';
 import 'package:slera/features/chat/domain/entities/chat_gif.dart';
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/features/chat/domain/entities/chat_sticker.dart';
@@ -8,7 +9,7 @@ import 'package:slera/features/chat/presentation/providers/chat_media_assets_pro
 void main() {
   group('Chat Emoji Dataset & Search Tests', () {
     test('Categories cover core Unicode classifications', () {
-      final categories = ChatEmojiDataset.categories;
+      const categories = ChatEmojiDataset.categories;
       expect(categories.length, greaterThanOrEqualTo(7));
 
       final categoryIds = categories.map((c) => c.id).toSet();
@@ -200,6 +201,176 @@ void main() {
         expect(gif.url.isNotEmpty, isTrue);
         expect(gif.effectivePreviewUrl.isNotEmpty, isTrue);
       }
+    });
+
+    test('ChatMediaAssetsState starts with empty favorites and recents', () {
+      const state = ChatMediaAssetsState();
+      expect(state.favoriteEmojis, isEmpty);
+      expect(state.recentEmojis, isEmpty);
+      expect(state.favoriteStickerIds, isEmpty);
+      expect(state.recentStickerIds, isEmpty);
+      expect(state.savedGifIds, isEmpty);
+      expect(state.recentGifIds, isEmpty);
+      expect(state.customStickers, isEmpty);
+      expect(state.remoteStickers, isEmpty);
+      expect(state.remoteGifs, isEmpty);
+      expect(state.cachedStickersById, isEmpty);
+      expect(state.cachedGifsById, isEmpty);
+    });
+  });
+
+  group('ChatStickerGifService Open-Source Packs & API Parsing Tests', () {
+    test('Converts emojis to Noto and OpenMoji codepoints accurately', () {
+      expect(ChatStickerGifService.emojiToNotoCodepoint('🔥'), '1f525');
+      expect(ChatStickerGifService.emojiToOpenMojiCodepoint('🔥'), '1F525');
+
+      // Handles variation selectors (FE0F)
+      expect(ChatStickerGifService.emojiToNotoCodepoint('❤️'), '2764');
+
+      // Handles ZWJ sequences (Chef)
+      expect(
+        ChatStickerGifService.emojiToNotoCodepoint('👨‍🍳'),
+        '1f468_200d_1f373',
+      );
+      expect(
+        ChatStickerGifService.emojiToOpenMojiCodepoint('👨‍🍳'),
+        '1F468-200D-1F373',
+      );
+
+      expect(
+        ChatStickerGifService.notoAnimatedStickerUrl('1f525'),
+        'https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif',
+      );
+      expect(
+        ChatStickerGifService.openMojiStickerUrl('1F355'),
+        'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@latest/color/618x618/1F355.png',
+      );
+    });
+
+    test(
+      'Provides 6 open-source sticker packs and 60+ transparent stickers',
+      () {
+        expect(ChatStickerGifService.stickerPacks.length, 6);
+        expect(
+          ChatStickerGifService.openSourceStickers.length,
+          greaterThanOrEqualTo(60),
+        );
+
+        for (final sticker in ChatStickerGifService.openSourceStickers) {
+          expect(sticker.id.isNotEmpty, isTrue);
+          expect(sticker.name.isNotEmpty, isTrue);
+          expect(
+            sticker.imageUrl.startsWith(
+                  'https://fonts.gstatic.com/s/e/notoemoji/latest/',
+                ) ||
+                sticker.imageUrl.startsWith(
+                  'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@latest/',
+                ),
+            isTrue,
+          );
+        }
+      },
+    );
+
+    test('Parses Tenor V1 GIF and Sticker JSON payloads', () {
+      final sampleTenorPayload = <String, dynamic>{
+        'results': [
+          {
+            'id': '998877',
+            'content_description': 'Chef Cooking Pasta',
+            'tags': ['chef', 'cooking', 'pasta'],
+            'media': [
+              {
+                'gif': {
+                  'url': 'https://media.tenor.com/abc/chef.gif',
+                  'dims': [498, 280],
+                },
+                'tinygif': {
+                  'url': 'https://media.tenor.com/abc/chef_tiny.gif',
+                  'dims': [220, 124],
+                },
+                'gif_transparent': {
+                  'url': 'https://media.tenor.com/abc/chef_trans.gif',
+                },
+              },
+            ],
+          },
+        ],
+      };
+
+      final parsedGifs = ChatStickerGifService.parseTenorGifResponse(
+        sampleTenorPayload,
+        category: 'Cooking',
+      );
+      expect(parsedGifs.length, 1);
+      expect(parsedGifs.first.id, 'tenor_998877');
+      expect(parsedGifs.first.title, 'Chef Cooking Pasta');
+      expect(parsedGifs.first.url, 'https://media.tenor.com/abc/chef.gif');
+      expect(
+        parsedGifs.first.previewUrl,
+        'https://media.tenor.com/abc/chef_tiny.gif',
+      );
+      expect(parsedGifs.first.category, 'Cooking');
+
+      final parsedStickers = ChatStickerGifService.parseTenorStickerResponse(
+        sampleTenorPayload,
+      );
+      expect(parsedStickers.length, 1);
+      expect(parsedStickers.first.id, 'tenor_stk_998877');
+      expect(parsedStickers.first.name, 'Chef Cooking Pasta');
+      expect(
+        parsedStickers.first.imageUrl,
+        'https://media.tenor.com/abc/chef_trans.gif',
+      );
+    });
+
+    test('Parses Giphy V1 GIF and Sticker JSON payloads', () {
+      final sampleGiphyPayload = <String, dynamic>{
+        'data': [
+          {
+            'id': 'xUPGcl3ijl0vAEyIDK',
+            'title': 'Pizza Time GIF',
+            'images': {
+              'original': {
+                'url': 'https://media.giphy.com/media/xUPG/giphy.gif',
+                'width': '480',
+                'height': '360',
+              },
+              'fixed_width': {
+                'url': 'https://media.giphy.com/media/xUPG/200w.gif',
+                'width': '200',
+                'height': '150',
+              },
+              'fixed_width_small': {
+                'url': 'https://media.giphy.com/media/xUPG/100w.gif',
+              },
+            },
+          },
+        ],
+      };
+
+      final parsedGifs = ChatStickerGifService.parseGiphyGifResponse(
+        sampleGiphyPayload,
+        category: 'Food',
+      );
+      expect(parsedGifs.length, 1);
+      expect(parsedGifs.first.id, 'giphy_xUPGcl3ijl0vAEyIDK');
+      expect(parsedGifs.first.title, 'Pizza Time GIF');
+      expect(
+        parsedGifs.first.url,
+        'https://media.giphy.com/media/xUPG/giphy.gif',
+      );
+      expect(
+        parsedGifs.first.previewUrl,
+        'https://media.giphy.com/media/xUPG/200w.gif',
+      );
+
+      final parsedStickers = ChatStickerGifService.parseGiphyStickerResponse(
+        sampleGiphyPayload,
+      );
+      expect(parsedStickers.length, 1);
+      expect(parsedStickers.first.id, 'giphy_stk_xUPGcl3ijl0vAEyIDK');
+      expect(parsedStickers.first.name, 'Pizza Time GIF');
     });
   });
 }

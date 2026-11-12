@@ -6904,4 +6904,168 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get savedGifs => 'GIF Tersimpan';
+
+  @override
+  String get emojiTab => 'Emoji';
+
+  @override
+  String get emojiCatRecent => 'Terbaru';
+
+  @override
+  String get emojiCatFavorites => 'Favorit';
+
+  @override
+  String get emojiCatSmileys => 'Senyuman & Orang';
+
+  @override
+  String get emojiCatGestures => 'Gerakan & Tubuh';
+
+  @override
+  String get emojiCatFood => 'Makanan & Minuman';
+
+  @override
+  String get emojiCatAnimals => 'Hewan & Alam';
+
+  @override
+  String get emojiCatActivities => 'Aktivitas';
+
+  @override
+  String get emojiCatTravel => 'Perjalanan & Tempat';
+
+  @override
+  String get emojiCatObjects => 'Objek & Simbol';
+
+  @override
+  String get emojiEmptyFavorites => 'Tekan lama emoji untuk menambahkan ke Favorit';
+
+  @override
+  String get emojiEmptyRecent => 'Belum ada emoji yang baru digunakan';
+
+  @override
+  String get emojiNoResults => 'Emoji tidak ditemukan';
+
+  @override
+  String get stickerAllPacks => 'Semua Paket';
+
+  @override
+  String stickerMyStickersCount(int count) {
+    return 'Stiker Saya ($count)';
+  }
+
+  @override
+  String get stickerEmptyFavorites => 'Tekan lama stiker untuk memfavoritkan';
+
+  @override
+  String get stickerEmptyRecent => 'Belum ada stiker terbaru';
+
+  @override
+  String get stickerNoResults => 'Stiker tidak ditemukan';
+
+  @override
+  String get stickerAddedToast => 'Stiker kustom ditambahkan';
+
+  @override
+  String get stickerRemovedFromFavorites => 'Dihapus dari Favorit';
+
+  @override
+  String get stickerAddedToFavorites => 'Ditambahkan ke Favorit';
+
+  @override
+  String get stickerRemoveAction => 'Hapus dari Favorit';
+
+  @override
+  String get stickerAddFavoriteAction => 'Tambah ke Favorit';
+
+  @override
+  String get stickerDeleteCustomAction => 'Hapus Stiker Kustom';
+
+  @override
+  String get stickerSendAction => 'Kirim Stiker';
+
+  @override
+  String get gifTrending => 'Tren';
+
+  @override
+  String get gifCatCooking => 'Memasak';
+
+  @override
+  String get gifCatFood => 'Makanan';
+
+  @override
+  String get gifCatReaction => 'Reaksi';
+
+  @override
+  String get gifCatCelebration => 'Perayaan';
+
+  @override
+  String get gifEmptySaved => 'Tekan lama GIF untuk menyimpannya';
+
+  @override
+  String get gifEmptyRecent => 'Belum ada GIF terbaru';
+
+  @override
+  String get gifNoResults => 'GIF tidak ditemukan';
+
+  @override
+  String get gifRemovedFromSaved => 'Dihapus dari GIF Tersimpan';
+
+  @override
+  String get gifAddedToSaved => 'Disimpan ke GIF';
+
+  @override
+  String get gifUnsaveAction => 'Hapus dari GIF Tersimpan';
+
+  @override
+  String get gifSaveAction => 'Simpan GIF';
+
+  @override
+  String get gifSendAction => 'Kirim GIF';
+
+  @override
+  String get gifBadgeLabel => 'GIF';
+
+  @override
+  String get chatCookingActivity => 'Aktivitas Memasak';
+
+  @override
+  String get chatGroceryTrip => 'Belanja Dapur';
+
+  @override
+  String get chatPollMultipleChoice => 'Pilihan ganda';
+
+  @override
+  String get chatPollSingleChoice => 'Pilihan tunggal';
+
+  @override
+  String get chatOpenInMaps => 'Buka di Peta';
+
+  @override
+  String get chatSharedRecipe => 'Resep Dibagikan';
+
+  @override
+  String get chatViewRecipe => 'Lihat Resep';
+
+  @override
+  String get chatVoiceMessage => 'Pesan Suara';
+
+  @override
+  String chatPantryLocation(String location) {
+    return 'Lokasi: $location';
+  }
+
+  @override
+  String chatExpiresOn(String date) {
+    return 'Kedaluwarsa $date';
+  }
+
+  @override
+  String get chatExpired => 'Kedaluwarsa';
+
+  @override
+  String get chatExpiresInDay => 'Kedaluwarsa dalam 1 hari';
+
+  @override
+  String chatExpiresInDays(int days) {
+    return 'Kedaluwarsa dalam $days hari';
+  }
 }

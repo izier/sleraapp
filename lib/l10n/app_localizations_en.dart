@@ -6940,4 +6940,168 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedGifs => 'Saved GIFs';
+
+  @override
+  String get emojiTab => 'Emoji';
+
+  @override
+  String get emojiCatRecent => 'Recent';
+
+  @override
+  String get emojiCatFavorites => 'Favorites';
+
+  @override
+  String get emojiCatSmileys => 'Smileys & People';
+
+  @override
+  String get emojiCatGestures => 'Gestures & Body';
+
+  @override
+  String get emojiCatFood => 'Food & Drink';
+
+  @override
+  String get emojiCatAnimals => 'Animals & Nature';
+
+  @override
+  String get emojiCatActivities => 'Activities';
+
+  @override
+  String get emojiCatTravel => 'Travel & Places';
+
+  @override
+  String get emojiCatObjects => 'Objects & Symbols';
+
+  @override
+  String get emojiEmptyFavorites => 'Long-press any emoji to add to Favorites';
+
+  @override
+  String get emojiEmptyRecent => 'No recently used emojis';
+
+  @override
+  String get emojiNoResults => 'No emojis found';
+
+  @override
+  String get stickerAllPacks => 'All Packs';
+
+  @override
+  String stickerMyStickersCount(int count) {
+    return 'My Stickers ($count)';
+  }
+
+  @override
+  String get stickerEmptyFavorites => 'Long-press a sticker to favorite it';
+
+  @override
+  String get stickerEmptyRecent => 'No recent stickers';
+
+  @override
+  String get stickerNoResults => 'No stickers found';
+
+  @override
+  String get stickerAddedToast => 'Custom sticker added';
+
+  @override
+  String get stickerRemovedFromFavorites => 'Removed from Favorites';
+
+  @override
+  String get stickerAddedToFavorites => 'Added to Favorites';
+
+  @override
+  String get stickerRemoveAction => 'Remove from Favorites';
+
+  @override
+  String get stickerAddFavoriteAction => 'Add to Favorites';
+
+  @override
+  String get stickerDeleteCustomAction => 'Delete Custom Sticker';
+
+  @override
+  String get stickerSendAction => 'Send Sticker';
+
+  @override
+  String get gifTrending => 'Trending';
+
+  @override
+  String get gifCatCooking => 'Cooking';
+
+  @override
+  String get gifCatFood => 'Food';
+
+  @override
+  String get gifCatReaction => 'Reaction';
+
+  @override
+  String get gifCatCelebration => 'Celebration';
+
+  @override
+  String get gifEmptySaved => 'Long-press a GIF to save it';
+
+  @override
+  String get gifEmptyRecent => 'No recent GIFs';
+
+  @override
+  String get gifNoResults => 'No GIFs found';
+
+  @override
+  String get gifRemovedFromSaved => 'Removed from Saved GIFs';
+
+  @override
+  String get gifAddedToSaved => 'Saved to GIFs';
+
+  @override
+  String get gifUnsaveAction => 'Remove from Saved GIFs';
+
+  @override
+  String get gifSaveAction => 'Save GIF';
+
+  @override
+  String get gifSendAction => 'Send GIF';
+
+  @override
+  String get gifBadgeLabel => 'GIF';
+
+  @override
+  String get chatCookingActivity => 'Cooking Activity';
+
+  @override
+  String get chatGroceryTrip => 'Grocery Trip';
+
+  @override
+  String get chatPollMultipleChoice => 'Multiple choice';
+
+  @override
+  String get chatPollSingleChoice => 'Single choice';
+
+  @override
+  String get chatOpenInMaps => 'Open in Maps';
+
+  @override
+  String get chatSharedRecipe => 'Shared Recipe';
+
+  @override
+  String get chatViewRecipe => 'View Recipe';
+
+  @override
+  String get chatVoiceMessage => 'Voice Message';
+
+  @override
+  String chatPantryLocation(String location) {
+    return 'Location: $location';
+  }
+
+  @override
+  String chatExpiresOn(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String get chatExpired => 'Expired';
+
+  @override
+  String get chatExpiresInDay => 'Expires in 1 day';
+
+  @override
+  String chatExpiresInDays(int days) {
+    return 'Expires in $days days';
+  }
 }

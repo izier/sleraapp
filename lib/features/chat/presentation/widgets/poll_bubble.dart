@@ -1,9 +1,12 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
+import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/chat_message.dart';
@@ -37,26 +40,30 @@ class PollBubble extends ConsumerWidget {
 
     // Calculate total votes across all options
     final allVoterIds = options.expand((o) => o.voterIds).toSet();
-    final totalVotes = options.fold<int>(0, (sum, opt) => sum + opt.voterIds.length);
-    final userHasVoted = currentUserId != null &&
+    final totalVotes = options.fold<int>(
+      0,
+      (sum, opt) => sum + opt.voterIds.length,
+    );
+    final userHasVoted =
+        currentUserId != null &&
         options.any((o) => o.voterIds.contains(currentUserId));
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,60 +74,68 @@ class PollBubble extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
+                  color: AppColors.primary.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  CupertinoIcons.chart_bar_fill,
-                  color: theme.colorScheme.primary,
-                  size: 16,
+                alignment: Alignment.center,
+                child: const AppIcon.svg(
+                  SleraIcons.chart_bar_pollFill,
+                  color: AppColors.primary,
+                  size: AppIconSize.control,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       message.pollQuestion ?? message.text,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.headline.copyWith(
+                        color: textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Row(
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.xs,
                       children: [
                         if (isAnonymous)
                           Text(
                             '${t.pollAnonymous} · ',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            style: AppTypography.caption1.copyWith(
+                              color: textSecondary,
                             ),
                           ),
                         Text(
-                          allowMultiple ? t.chatPollMultipleAnswers : t.chatPoll,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant,
+                          allowMultiple
+                              ? t.chatPollMultipleAnswers
+                              : t.chatPoll,
+                          style: AppTypography.caption1.copyWith(
+                            color: textSecondary,
                           ),
                         ),
-                        if (isClosed) ...[
-                          const SizedBox(width: 4),
+                        if (isClosed)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.15),
+                              color: AppColors.error.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                             child: Text(
                               t.pollClosed,
-                              style: const TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: AppTypography.caption2.copyWith(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ],
@@ -128,35 +143,43 @@ class PollBubble extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
 
           // Options List
           ...options.map((opt) {
-            final isSelected = currentUserId != null && opt.voterIds.contains(currentUserId);
+            final isSelected =
+                currentUserId != null && opt.voterIds.contains(currentUserId);
             final voteCount = opt.voterIds.length;
             final percentage = totalVotes > 0 ? (voteCount / totalVotes) : 0.0;
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: InkWell(
                 borderRadius: AppRadius.buttonRadius,
                 onTap: isClosed
                     ? null
                     : () {
-                        ref.read(chatControllerProvider).votePoll(
+                        ref
+                            .read(chatControllerProvider)
+                            .votePoll(
                               roomId: roomId,
                               messageId: message.id,
                               optionId: opt.id,
                             );
                       },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: AppRadius.buttonRadius,
                     border: Border.all(
                       color: isSelected
-                          ? theme.colorScheme.primary
-                          : (isDark ? AppColors.dividerDark : AppColors.dividerLight),
+                          ? AppColors.primary
+                          : (isDark
+                                ? AppColors.dividerDark
+                                : AppColors.dividerLight),
                       width: isSelected ? 1.5 : 1.0,
                     ),
                   ),
@@ -169,10 +192,10 @@ class PollBubble extends ConsumerWidget {
                           widthFactor: percentage.clamp(0.0, 1.0),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: isDark ? 0.25 : 0.12,
+                              color: AppColors.primary.withValues(
+                                alpha: isDark ? 0.22 : 0.12,
                               ),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                           ),
                         ),
@@ -181,38 +204,40 @@ class PollBubble extends ConsumerWidget {
                       // Option Text & Vote Checkbox
                       Row(
                         children: [
-                          Icon(
+                          AppIcon.svg(
                             allowMultiple
                                 ? (isSelected
-                                    ? CupertinoIcons.checkmark_square_fill
-                                    : CupertinoIcons.square)
+                                      ? SleraIcons.checkmark_squareFill
+                                      : SleraIcons.square)
                                 : (isSelected
-                                    ? CupertinoIcons.largecircle_fill_circle
-                                    : CupertinoIcons.circle),
-                            size: 18,
+                                      ? SleraIcons.radio_buttonFill
+                                      : SleraIcons.circle),
+                            size: AppIconSize.control,
                             color: isSelected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurfaceVariant,
+                                ? AppColors.primary
+                                : textSecondary,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               opt.text,
-                              style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                              style: AppTypography.subheadline.copyWith(
+                                color: textPrimary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
                               ),
                             ),
                           ),
                           if (userHasVoted || isClosed) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
                               '${(percentage * 100).round()}%',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
+                              style: AppTypography.caption1.copyWith(
+                                fontWeight: FontWeight.w600,
                                 color: isSelected
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.onSurfaceVariant,
+                                    ? AppColors.primary
+                                    : textSecondary,
                               ),
                             ),
                           ],
@@ -225,7 +250,7 @@ class PollBubble extends ConsumerWidget {
             );
           }),
 
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
 
           // Footer: Total Votes & Close Poll action
           Row(
@@ -233,25 +258,30 @@ class PollBubble extends ConsumerWidget {
             children: [
               Text(
                 t.chatVotesCount(allVoterIds.length),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: AppTypography.caption1.copyWith(color: textSecondary),
               ),
               if (isCreator && !isClosed)
                 TextButton(
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xs / 2,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   onPressed: () {
-                    ref.read(chatControllerProvider).closePoll(
-                          roomId: roomId,
-                          messageId: message.id,
-                        );
+                    ref
+                        .read(chatControllerProvider)
+                        .closePoll(roomId: roomId, messageId: message.id);
                   },
-                  child: Text(t.closePollAction, style: const TextStyle(fontSize: 11, color: AppColors.error)),
+                  child: Text(
+                    t.closePollAction,
+                    style: AppTypography.caption1.copyWith(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
             ],
           ),

@@ -1,10 +1,12 @@
 import 'dart:math' as math;
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
@@ -22,10 +24,11 @@ class LocationBubble extends StatelessWidget {
   math.Point<int> _latLngToTile(double lat, double lon, int zoom) {
     final x = ((lon + 180.0) / 360.0 * (1 << zoom)).floor();
     final latRad = lat * math.pi / 180.0;
-    final y = ((1.0 - math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) /
-            2.0 *
-            (1 << zoom))
-        .floor();
+    final y =
+        ((1.0 - math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) /
+                2.0 *
+                (1 << zoom))
+            .floor();
     return math.Point(x, y);
   }
 
@@ -34,7 +37,9 @@ class LocationBubble extends StatelessWidget {
     final lng = message.locationLongitude;
     if (lat == null || lng == null) return;
 
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -47,23 +52,25 @@ class LocationBubble extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final lat = message.locationLatitude;
     final lng = message.locationLongitude;
-    final tile = (lat != null && lng != null) ? _latLngToTile(lat, lng, 15) : null;
+    final tile = (lat != null && lng != null)
+        ? _latLngToTile(lat, lng, 15)
+        : null;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
           color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,7 +80,9 @@ class LocationBubble extends StatelessWidget {
           GestureDetector(
             onTap: _openMap,
             child: ClipRRect(
-              borderRadius: AppRadius.sheetRadius,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.card),
+              ),
               child: SizedBox(
                 height: 120,
                 width: double.infinity,
@@ -89,12 +98,14 @@ class LocationBubble extends StatelessWidget {
                             'User-Agent': 'SleraApp/1.0 (flutter)',
                           },
                           errorBuilder: (_, _, _) => Container(
-                            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                            child: Center(
-                              child: Icon(
-                                CupertinoIcons.map_fill,
-                                size: 36,
-                                color: theme.colorScheme.primary,
+                            color: isDark
+                                ? AppColors.surfaceDark
+                                : AppColors.surfaceAlt,
+                            child: const Center(
+                              child: AppIcon.svg(
+                                SleraIcons.mapFill,
+                                size: AppIconSize.hero,
+                                color: AppColors.primary,
                               ),
                             ),
                           ),
@@ -102,27 +113,23 @@ class LocationBubble extends StatelessWidget {
                       )
                     else
                       Container(
-                        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                        color: isDark
+                            ? AppColors.surfaceDark
+                            : AppColors.surfaceAlt,
                       ),
 
-                    // Map Pin with glow
+                    // Map Pin
                     Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: const BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: theme.shadowColor.withValues(alpha: 0.3),
-                            blurRadius: 6,
-                            spreadRadius: 1,
-                          ),
-                        ],
+                        boxShadow: AppShadows.card,
                       ),
-                      child: const Icon(
-                        CupertinoIcons.location_solid,
+                      child: const AppIcon.svg(
+                        SleraIcons.locationFill,
                         color: AppColors.textOnPrimary,
-                        size: 20,
+                        size: AppIconSize.nav,
                       ),
                     ),
                   ],
@@ -132,34 +139,54 @@ class LocationBubble extends StatelessWidget {
           ),
 
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  message.locationName ?? 'Shared Location',
-                  style: AppTypography.headline,
+                  message.locationName ?? t.chatLocation,
+                  style: AppTypography.headline.copyWith(color: textPrimary),
                 ),
                 if (message.locationAddress != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     message.locationAddress!,
                     style: AppTypography.caption1.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: textSecondary,
                     ),
                   ),
                 ],
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.md),
 
                 // Open in Maps Button
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    icon: const Icon(CupertinoIcons.map, size: 16),
-                    label: Text(t.openInMapsAction),
+                    icon: AppIcon.svg(
+                      SleraIcons.map,
+                      size: AppIconSize.control,
+                      color: textPrimary,
+                    ),
+                    label: Text(
+                      t.openInMapsAction,
+                      style: AppTypography.footnote.copyWith(
+                        color: textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
-                      shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      foregroundColor: textPrimary,
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.dividerDark
+                            : AppColors.dividerLight,
+                      ),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.buttonRadius,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                      ),
                     ),
                     onPressed: _openMap,
                   ),

@@ -1,10 +1,12 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
+import '../../../../app/theme/tokens/app_icons.dart';
 import '../../../../app/theme/tokens/app_radius.dart';
+import '../../../../app/theme/tokens/app_shadows.dart';
+import '../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/chat_message.dart';
@@ -24,23 +26,22 @@ class CookingSessionBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
         borderRadius: AppRadius.cardRadius,
         border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.3),
-          width: 1.5,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? AppColors.overlayDark : AppColors.overlayLight).withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +50,9 @@ class CookingSessionBubble extends StatelessWidget {
           // Banner Image or Header
           if (message.cookingRecipeImageUrl != null)
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.card),
+              ),
               child: Image.network(
                 message.cookingRecipeImageUrl!,
                 height: 120,
@@ -59,65 +62,90 @@ class CookingSessionBubble extends StatelessWidget {
             ),
 
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xs / 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.warningSurfaceDark : AppColors.warningSurface,
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.secondary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(CupertinoIcons.flame_fill, size: 12, color: AppColors.secondary),
-                          const SizedBox(width: 4),
+                          const AppIcon.svg(
+                            SleraIcons.flameFill,
+                            size: AppIconSize.inline,
+                            color: AppColors.secondary,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
-                            t.chatCookingSessionLive.toUpperCase(),
+                            t.chatCookingSessionLive,
                             style: AppTypography.caption2.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.secondary,
                             ),
                           ),
                         ],
                       ),
                     ),
                     if (message.cookingStepCount != null) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         t.chatStepsCount(message.cookingStepCount!),
-                        style: AppTypography.caption2.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: AppTypography.caption1.copyWith(
+                          color: textSecondary,
                         ),
                       ),
                     ],
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xs),
 
                 Text(
                   message.cookingRecipeTitle ?? t.chatCookingSessionLive,
-                  style: AppTypography.headline,
+                  style: AppTypography.headline.copyWith(color: textPrimary),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.md),
 
                 // Join Button
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    icon: const Icon(CupertinoIcons.play_circle_fill, size: 18),
-                    label: Text(t.chatJoinCooking),
+                    icon: const AppIcon.svg(
+                      SleraIcons.play_circleFill,
+                      size: AppIconSize.control,
+                      color: AppColors.textOnPrimary,
+                    ),
+                    label: Text(
+                      t.chatJoinCooking,
+                      style: AppTypography.footnote.copyWith(
+                        color: AppColors.textOnPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.textOnPrimary,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.buttonRadius,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                      ),
                     ),
                     onPressed: () {
                       if (message.recipeId != null) {
-                        context.push(RouteNames.recipeDetailPath(message.recipeId!));
+                        context.push(
+                          RouteNames.recipeDetailPath(message.recipeId!),
+                        );
                       }
                     },
                   ),

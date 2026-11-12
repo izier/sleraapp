@@ -1029,8 +1029,8 @@
       }
     }
   },
-  "chatAddToPantry": "Add to My Pantry",
-  "chatAddToShopping": "Add to My Shopping List",
+  "chatAddToPantry": "+ Pantry",
+  "chatAddToShopping": "+ Shopping List",
   "chatVote": "Vote",
   "chatVotesCount": "{count, plural, =1{1 vote} other{{count} votes}}",
   "@chatVotesCount": {
@@ -3415,5 +3415,85 @@
   "searchStickers": "Search stickers",
   "gifs": "GIFs",
   "searchGifs": "Search GIFs",
-  "savedGifs": "Saved GIFs"
+  "savedGifs": "Saved GIFs",
+  "emojiTab": "Emoji",
+  "emojiCatRecent": "Recent",
+  "emojiCatFavorites": "Favorites",
+  "emojiCatSmileys": "Smileys & People",
+  "emojiCatGestures": "Gestures & Body",
+  "emojiCatFood": "Food & Drink",
+  "emojiCatAnimals": "Animals & Nature",
+  "emojiCatActivities": "Activities",
+  "emojiCatTravel": "Travel & Places",
+  "emojiCatObjects": "Objects & Symbols",
+  "emojiEmptyFavorites": "Long-press any emoji to add to Favorites",
+  "emojiEmptyRecent": "No recently used emojis",
+  "emojiNoResults": "No emojis found",
+  "stickerAllPacks": "All Packs",
+  "stickerMyStickersCount": "My Stickers ({count})",
+  "@stickerMyStickersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerEmptyFavorites": "Long-press a sticker to favorite it",
+  "stickerEmptyRecent": "No recent stickers",
+  "stickerNoResults": "No stickers found",
+  "stickerAddedToast": "Custom sticker added",
+  "stickerRemovedFromFavorites": "Removed from Favorites",
+  "stickerAddedToFavorites": "Added to Favorites",
+  "stickerRemoveAction": "Remove from Favorites",
+  "stickerAddFavoriteAction": "Add to Favorites",
+  "stickerDeleteCustomAction": "Delete Custom Sticker",
+  "stickerSendAction": "Send Sticker",
+  "gifTrending": "Trending",
+  "gifCatCooking": "Cooking",
+  "gifCatFood": "Food",
+  "gifCatReaction": "Reaction",
+  "gifCatCelebration": "Celebration",
+  "gifEmptySaved": "Long-press a GIF to save it",
+  "gifEmptyRecent": "No recent GIFs",
+  "gifNoResults": "No GIFs found",
+  "gifRemovedFromSaved": "Removed from Saved GIFs",
+  "gifAddedToSaved": "Saved to GIFs",
+  "gifUnsaveAction": "Remove from Saved GIFs",
+  "gifSaveAction": "Save GIF",
+  "gifSendAction": "Send GIF",
+  "gifBadgeLabel": "GIF",
+  "chatCookingActivity": "Cooking Activity",
+  "chatGroceryTrip": "Grocery Trip",
+  "chatPollMultipleChoice": "Multiple choice",
+  "chatPollSingleChoice": "Single choice",
+  "chatOpenInMaps": "Open in Maps",
+  "chatSharedRecipe": "Shared Recipe",
+  "chatViewRecipe": "View Recipe",
+  "chatVoiceMessage": "Voice Message",
+  "chatPantryLocation": "Location: {location}",
+  "@chatPantryLocation": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExpiresOn": "Expires {date}",
+  "@chatExpiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExpired": "Expired",
+  "chatExpiresInDay": "Expires in 1 day",
+  "chatExpiresInDays": "Expires in {days} days",
+  "@chatExpiresInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  }
 }

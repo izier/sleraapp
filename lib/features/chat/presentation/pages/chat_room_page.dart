@@ -3268,9 +3268,20 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
         widget.message.replyToId == null &&
         !(widget.message.isViewOnce || widget.message.ephemeralSeconds != null);
 
-    // Regular text chat is strictly plain text without rich cards or attachments
+    final emojiOnlyCount =
+        ((widget.message.type == 'text' || widget.message.type.isEmpty) &&
+            widget.message.imageUrl == null &&
+            widget.message.videoUrl == null &&
+            widget.message.mediaUrls.isEmpty &&
+            widget.message.audioUrl == null &&
+            widget.message.replyToId == null)
+        ? _countEmojiOnlyClusters(widget.message.text)
+        : 0;
+
+    // Regular text chat is strictly plain text (not 1-5 standalone emojis) without rich cards or attachments
     final isRegularText =
         (widget.message.type == 'text' || widget.message.type.isEmpty) &&
+        emojiOnlyCount == 0 &&
         widget.message.imageUrl == null &&
         widget.message.videoUrl == null &&
         widget.message.mediaUrls.isEmpty &&
@@ -3322,20 +3333,20 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
             // Slide-in Reply Indicator Icon
             if (_dragOffset > 10)
               Positioned(
-                left: widget.isMe ? null : 8,
-                right: widget.isMe ? 8 : null,
+                left: widget.isMe ? null : AppSpacing.sm,
+                right: widget.isMe ? AppSpacing.sm : null,
                 child: Opacity(
                   opacity: (_dragOffset / 35.0).clamp(0.0, 1.0),
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                      color: AppColors.primary.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      CupertinoIcons.reply,
-                      size: 16,
-                      color: theme.colorScheme.primary,
+                    child: const AppIcon.svg(
+                      SleraIcons.reply,
+                      size: AppIconSize.inline,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),
@@ -3400,44 +3411,47 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                           child: Container(
                             padding: isUnencapsulated
                                 ? EdgeInsets.zero
-                                : const EdgeInsets.all(10),
+                                : const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.base,
+                                    vertical: AppSpacing.sm + 2,
+                                  ),
                             decoration: BoxDecoration(
                               color: isUnencapsulated
                                   ? AppColors.transparent
                                   : (widget.isMe
                                         ? (isDark
-                                              ? theme
-                                                    .colorScheme
-                                                    .primaryContainer
-                                                    .withValues(alpha: 0.8)
-                                              : theme
-                                                    .colorScheme
-                                                    .primaryContainer)
+                                              ? AppColors.primaryDarker
+                                              : AppColors.primarySurface)
                                         : (isDark
-                                              ? theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest
-                                                    .withValues(alpha: 0.8)
-                                              : theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest)),
+                                              ? AppColors.surfaceAltDark
+                                              : AppColors.surfaceAlt)),
                               borderRadius: isUnencapsulated
-                                  ? BorderRadius.circular(16)
+                                  ? BorderRadius.circular(AppRadius.lg)
                                   : BorderRadius.only(
-                                      topLeft: const Radius.circular(16),
-                                      topRight: const Radius.circular(16),
+                                      topLeft: const Radius.circular(
+                                        AppRadius.lg,
+                                      ),
+                                      topRight: const Radius.circular(
+                                        AppRadius.lg,
+                                      ),
                                       bottomLeft: widget.isMe
-                                          ? const Radius.circular(16)
-                                          : const Radius.circular(4),
+                                          ? const Radius.circular(AppRadius.lg)
+                                          : const Radius.circular(AppRadius.xs),
                                       bottomRight: widget.isMe
-                                          ? const Radius.circular(4)
-                                          : const Radius.circular(16),
+                                          ? const Radius.circular(AppRadius.xs)
+                                          : const Radius.circular(AppRadius.lg),
                                     ),
                               border: Border.all(
                                 color: widget.isSelected
-                                    ? theme.colorScheme.primary
-                                    : AppColors.transparent,
-                                width: widget.isSelected ? 1.5 : 0,
+                                    ? AppColors.primary
+                                    : (isUnencapsulated
+                                          ? AppColors.transparent
+                                          : (isDark
+                                                ? AppColors.dividerDark
+                                                : AppColors.dividerLight)),
+                                width: widget.isSelected
+                                    ? 1.5
+                                    : (isUnencapsulated ? 0 : 0.5),
                               ),
                             ),
                             child: Column(
@@ -3484,23 +3498,25 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                 ],
                                 if (widget.message.isPinned)
                                   Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.xs,
+                                    ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
-                                          CupertinoIcons.pin_fill,
+                                        const AppIcon.svg(
+                                          SleraIcons.pinFill,
                                           size: 12,
-                                          color: theme.colorScheme.primary,
+                                          color: AppColors.primary,
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: AppSpacing.xs),
                                         Text(
                                           t.pinnedLabel,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: theme.colorScheme.primary,
-                                          ),
+                                          style: AppTypography.caption2
+                                              .copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primary,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -3526,6 +3542,7 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
                                                 isEdited:
                                                     widget.message.isEdited,
                                                 forceWhiteText: isMediaOnly,
+                                                forceNeutralText: isVoice,
                                               )
                                             : null,
                                       );
@@ -3533,26 +3550,25 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
 
                                     if (!isRegularText) {
                                       return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
+                                        crossAxisAlignment: widget.isMe
+                                            ? CrossAxisAlignment.end
+                                            : CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           _MessageBody(
                                             message: widget.message,
                                             roomId: widget.roomId,
                                           ),
-                                          const SizedBox(height: 3),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: _MessageMeta(
-                                              time: _formatTime(
-                                                widget.message.timestamp,
-                                              ),
-                                              isMe: widget.isMe,
-                                              isRead: widget.message.isRead,
-                                              isSending: isSending,
-                                              isEdited: widget.message.isEdited,
+                                          const SizedBox(height: AppSpacing.xs),
+                                          _MessageMeta(
+                                            time: _formatTime(
+                                              widget.message.timestamp,
                                             ),
+                                            isMe: widget.isMe,
+                                            isRead: widget.message.isRead,
+                                            isSending: isSending,
+                                            isEdited: widget.message.isEdited,
+                                            forceNeutralText: true,
                                           ),
                                         ],
                                       );
@@ -3704,92 +3720,126 @@ class _ChatBubbleState extends ConsumerState<_ChatBubble>
       builder: (ctx) => Center(
         child: Material(
           color: AppColors.transparent,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.cardShadowDark,
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(ctx).width - AppSpacing.xl,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ...['❤️', '👍', '😂', '😮', '😢', '🙏', '🔥'].map((emoji) {
-                  final isSelected = activeReaction == emoji;
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.of(ctx).pop();
-                      ref
-                          .read(chatControllerProvider)
-                          .toggleReaction(
-                            roomId: widget.roomId,
-                            messageId: widget.message.id,
-                            emoji: emoji,
-                          );
-                    },
-                    child: Container(
-                      decoration: isSelected
-                          ? BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.2,
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs + 2,
+              ),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppColors.surfaceAltDark
+                    : AppColors.surfaceLight,
+                borderRadius: AppRadius.pillRadius,
+                border: Border.all(
+                  color: isDark
+                      ? AppColors.dividerDark
+                      : AppColors.dividerLight,
+                  width: 0.5,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppColors.cardShadowDark,
+                    blurRadius: 16,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: ['❤️', '👍', '😂', '😮', '😢', '🙏', '🔥']
+                            .map((emoji) {
+                              final isSelected = activeReaction == emoji;
+                              return GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(ctx).pop();
+                                  ref
+                                      .read(chatControllerProvider)
+                                      .toggleReaction(
+                                        roomId: widget.roomId,
+                                        messageId: widget.message.id,
+                                        emoji: emoji,
+                                      );
+                                },
+                                child: Container(
+                                  decoration: isSelected
+                                      ? BoxDecoration(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.18,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                          border: Border.all(
+                                            color: AppColors.primary,
+                                            width: 1.5,
+                                          ),
+                                        )
+                                      : null,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    emoji,
+                                    style: const TextStyle(fontSize: 25),
+                                  ),
                                 ),
-                                width: 1.5,
-                              ),
-                            )
-                          : null,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                              );
+                            })
+                            .toList(),
                       ),
-                      child: Text(emoji, style: const TextStyle(fontSize: 28)),
-                    ),
-                  );
-                }),
-                GestureDetector(
-                  onTap: () async {
-                    HapticFeedback.lightImpact();
-                    Navigator.of(ctx).pop();
-                    final selectedEmoji = await ChatEmojiPickerSheet.show(
-                      context,
-                      activeEmoji: activeReaction,
-                    );
-                    if (selectedEmoji != null) {
-                      ref
-                          .read(chatControllerProvider)
-                          .toggleReaction(
-                            roomId: widget.roomId,
-                            messageId: widget.message.id,
-                            emoji: selectedEmoji,
-                          );
-                    }
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                    ),
-                    child: AppIcon(
-                      AppIcons.add,
-                      size: 20,
-                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: () async {
+                      HapticFeedback.lightImpact();
+                      Navigator.of(ctx).pop();
+                      final selectedEmoji = await ChatEmojiPickerSheet.show(
+                        context,
+                        activeEmoji: activeReaction,
+                      );
+                      if (selectedEmoji != null) {
+                        ref
+                            .read(chatControllerProvider)
+                            .toggleReaction(
+                              roomId: widget.roomId,
+                              messageId: widget.message.id,
+                              emoji: selectedEmoji,
+                            );
+                      }
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(left: AppSpacing.xs),
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.surfaceDark
+                            : AppColors.surfaceAlt,
+                        shape: BoxShape.circle,
+                      ),
+                      child: AppIcon(
+                        AppIcons.add,
+                        size: AppIconSize.inline + 2,
+                        color: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -4137,6 +4187,7 @@ class _MessageMeta extends StatelessWidget {
     required this.isSending,
     this.isEdited = false,
     this.forceWhiteText = false,
+    this.forceNeutralText = false,
   });
 
   final String time;
@@ -4145,23 +4196,29 @@ class _MessageMeta extends StatelessWidget {
   final bool isSending;
   final bool isEdited;
   final bool forceWhiteText;
+  final bool forceNeutralText;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
-    final muted = forceWhiteText
-        ? AppColors.textOnDark.withValues(alpha: 0.85)
-        : (isMe
-              ? theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.75)
-              : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75));
+
+    final Color muted;
+    if (forceWhiteText) {
+      muted = AppColors.textOnDark.withValues(alpha: 0.85);
+    } else if (forceNeutralText) {
+      muted = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    } else if (isMe) {
+      muted = isDark
+          ? AppColors.textPrimaryDark.withValues(alpha: 0.78)
+          : AppColors.textPrimary.withValues(alpha: 0.72);
+    } else {
+      muted = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    }
 
     final checkColor = isRead
-        ? (forceWhiteText
-              ? AppColors.textOnDark
-              : (isMe
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant))
+        ? (forceWhiteText ? AppColors.textOnDark : AppColors.primary)
         : muted;
 
     return Row(
@@ -4170,7 +4227,7 @@ class _MessageMeta extends StatelessWidget {
         if (isEdited) ...[
           Text(
             '${t.messageEdited} ',
-            style: theme.textTheme.labelSmall?.copyWith(
+            style: AppTypography.caption2.copyWith(
               fontSize: 10,
               fontStyle: FontStyle.italic,
               color: muted,
@@ -4179,19 +4236,16 @@ class _MessageMeta extends StatelessWidget {
         ],
         Text(
           time,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 10,
-            color: muted,
-          ),
+          style: AppTypography.caption2.copyWith(fontSize: 10, color: muted),
         ),
         if (isMe) ...[
-          const SizedBox(width: 4),
-          Icon(
+          const SizedBox(width: AppSpacing.xs),
+          AppIcon.svg(
             isSending
-                ? CupertinoIcons.clock
+                ? SleraIcons.clock_expiry
                 : (isRead
-                      ? CupertinoIcons.check_mark_circled_solid
-                      : CupertinoIcons.check_mark),
+                      ? SleraIcons.checkmark_circleFill
+                      : SleraIcons.checkmark),
             size: 12,
             color: checkColor,
           ),
@@ -4199,6 +4253,57 @@ class _MessageMeta extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Counts standalone Unicode emoji grapheme clusters (1..5) if the message text
+/// contains only emojis and whitespace. Returns 0 if empty, >5 emojis, or contains regular text.
+int _countEmojiOnlyClusters(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return 0;
+
+  var count = 0;
+  for (final cluster in trimmed.characters) {
+    if (cluster.trim().isEmpty) continue;
+    if (!_isEmojiGraphemeCluster(cluster)) {
+      return 0;
+    }
+    count++;
+    if (count > 5) return 0;
+  }
+  return count;
+}
+
+bool _isEmojiGraphemeCluster(String cluster) {
+  final runes = cluster.runes.toList();
+  if (runes.isEmpty) return false;
+
+  // Keycap emoji (e.g. 1️⃣)
+  if (runes.contains(0x20E3)) return true;
+
+  var hasEmojiRune = false;
+  for (final r in runes) {
+    // Reject ASCII letters/digits/punctuation unless part of keycap
+    if (r >= 0x0021 && r <= 0x007E) {
+      return false;
+    }
+    if ((r >= 0x1F000 && r <= 0x1FAFF) ||
+        (r >= 0x2600 && r <= 0x27BF) ||
+        (r >= 0x2300 && r <= 0x23FF) ||
+        (r >= 0x2B50 && r <= 0x2B55) ||
+        r == 0x203C ||
+        r == 0x2049 ||
+        r == 0x2122 ||
+        r == 0x2139 ||
+        (r >= 0x2194 && r <= 0x21AA) ||
+        (r >= 0x25AA && r <= 0x25FE) ||
+        r == 0x3030 ||
+        r == 0x303D ||
+        r == 0x3297 ||
+        r == 0x3299) {
+      hasEmojiRune = true;
+    }
+  }
+  return hasEmojiRune;
 }
 
 void _openRoomMediaViewer(
@@ -4952,9 +5057,26 @@ class _MessageBody extends ConsumerWidget {
       );
     }
 
+    if (message.replyToId == null) {
+      final emojiOnlyCount = _countEmojiOnlyClusters(message.text);
+      if (emojiOnlyCount > 0) {
+        final double emojiSize = emojiOnlyCount == 1
+            ? 52.0
+            : (emojiOnlyCount <= 3 ? 38.0 : 30.0);
+        return Text(
+          message.text.trim(),
+          style: TextStyle(fontSize: emojiSize, height: 1.15),
+        );
+      }
+    }
+
     return Text(
       message.text,
-      style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
+      style: AppTypography.subheadline.copyWith(
+        color: theme.brightness == Brightness.dark
+            ? AppColors.textPrimaryDark
+            : AppColors.textPrimary,
+      ),
     );
   }
 }
@@ -5452,6 +5574,7 @@ class _SharedRecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final t = AppLocalizations.of(context)!;
 
     final imageUrl =
@@ -5460,17 +5583,26 @@ class _SharedRecipeCard extends StatelessWidget {
         (recipe.imageUrls.isNotEmpty ? recipe.imageUrls.first : '');
     final hasImage = imageUrl.isNotEmpty;
 
+    final cardBg = isDark ? AppColors.surfaceAltDark : AppColors.surfaceLight;
+    final borderColor = isDark ? AppColors.dividerDark : AppColors.dividerLight;
+    final textPrimary = isDark
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimary;
+    final textSecondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondary;
+
     return GestureDetector(
       onTap: () => context.push(RouteNames.recipeDetailPath(recipe.id)),
       child: Container(
-        width: 220,
+        width: 240,
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
+          color: cardBg,
+          borderRadius: AppRadius.cardRadius,
+          border: Border.all(color: borderColor, width: 1),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: AppRadius.cardRadius,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -5478,33 +5610,62 @@ class _SharedRecipeCard extends StatelessWidget {
               if (hasImage)
                 CachedNetworkImage(
                   imageUrl: imageUrl,
-                  width: 220,
-                  height: 110,
+                  width: 240,
+                  height: 120,
                   fit: BoxFit.cover,
                   placeholder: (context, url) => const SizedBox(
-                    width: 220,
-                    height: 110,
-                    child: Center(child: AppleLoadingIndicator(size: 16)),
+                    width: 240,
+                    height: 120,
+                    child: Center(
+                      child: AppleLoadingIndicator(size: AppIconSize.inline),
+                    ),
                   ),
                   errorWidget: (context, url, error) => Container(
-                    width: 220,
-                    height: 110,
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    child: Icon(
-                      CupertinoIcons.photo,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    width: 240,
+                    height: 120,
+                    color: isDark
+                        ? AppColors.surfaceDark
+                        : AppColors.surfaceAlt,
+                    child: Center(
+                      child: AppIcon.svg(
+                        SleraIcons.photo,
+                        size: AppIconSize.nav,
+                        color: textSecondary,
+                      ),
                     ),
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
+                padding: const EdgeInsets.all(AppSpacing.base),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        const AppIcon.svg(
+                          SleraIcons.book,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            t.chatSharedRecipe,
+                            style: AppTypography.caption2.copyWith(
+                              color: textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       recipe.title,
                       style: AppTypography.subheadlineEmphasized.copyWith(
-                        color: theme.colorScheme.onSurface,
+                        color: textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -5514,7 +5675,7 @@ class _SharedRecipeCard extends StatelessWidget {
                       Text(
                         recipe.description,
                         style: AppTypography.footnote.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: textSecondary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -5529,7 +5690,7 @@ class _SharedRecipeCard extends StatelessWidget {
                               ? t.servingCountOne
                               : t.servingCountOther(recipe.servings),
                           style: AppTypography.footnote.copyWith(
-                            color: AppColors.secondary,
+                            color: textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -5540,13 +5701,13 @@ class _SharedRecipeCard extends StatelessWidget {
                               t.openRecipe,
                               style: AppTypography.footnote.copyWith(
                                 color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(width: 2),
-                            const Icon(
-                              CupertinoIcons.chevron_right,
-                              size: 10,
+                            const AppIcon.svg(
+                              SleraIcons.chevron_forward,
+                              size: 12,
                               color: AppColors.primary,
                             ),
                           ],
