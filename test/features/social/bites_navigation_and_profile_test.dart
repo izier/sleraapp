@@ -1,11 +1,13 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:slera/app/router/route_names.dart';
 import 'package:slera/features/auth/domain/entities/app_user.dart';
 import 'package:slera/features/auth/presentation/providers/auth_provider.dart';
@@ -80,7 +82,7 @@ class _MockHttpClientResponse implements HttpClientResponse {
   HttpClientResponseCompressionState get compressionState =>
       HttpClientResponseCompressionState.notCompressed;
   @override
-  dynamic noSuchMethod(Invocation invocation) => Stream<List<int>>.empty();
+  dynamic noSuchMethod(Invocation invocation) => const Stream<List<int>>.empty();
 }
 
 class _MockHttpOverrides extends HttpOverrides {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 //  2. TYPOGRAPHY (Apple HIG Dynamic Type — Plus Jakarta Sans)
 // ─────────────────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/core/legal/legal_documents.dart';
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/services/media/voice_recording_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Chat Image Editor, Ephemeral Media & Legal Tests', () {

@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/layout/slera_breakpoints.dart';
 import '../../theme/tokens/app_radius.dart';

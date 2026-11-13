@@ -4,8 +4,8 @@ import 'package:slera/shared/widgets/layout/adaptive_navigation_scaffold.dart';
 import 'package:slera/shared/widgets/layout/adaptive_recipe_grid.dart';
 import 'package:slera/shared/widgets/layout/adaptive_two_pane_layout.dart';
 import 'package:slera/shared/widgets/navigation/slera_back_button.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

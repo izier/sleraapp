@@ -1,8 +1,8 @@
 import 'package:slera/app/theme/app_theme_extension.dart';
 import 'package:slera/features/meal_planning/presentation/widgets/meal_plan_scheduling_sheet.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

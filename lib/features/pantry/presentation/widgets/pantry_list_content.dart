@@ -4,8 +4,8 @@ import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/app_bottom_sheet.dart';
 import 'package:slera/app/theme/app_theme.dart';
 import 'package:slera/app/shell/widgets/floating_nav_bar.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/route_names.dart';

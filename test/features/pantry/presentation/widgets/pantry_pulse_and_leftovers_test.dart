@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:slera/features/pantry/domain/entities/pantry_line.dart';
 import 'package:slera/features/pantry/domain/entities/unit_family.dart';
 import 'package:slera/features/pantry/domain/services/pantry_projection_service.dart';

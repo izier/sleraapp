@@ -1,8 +1,9 @@
 import 'package:slera/features/chat/domain/entities/chat_message.dart';
 import 'package:slera/features/chat/presentation/pages/chat_room_page.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

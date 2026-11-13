@@ -3,8 +3,8 @@ import 'package:slera/features/profile/presentation/pages/settings_detail_pages.
 import 'package:slera/features/activity/presentation/providers/notification_provider.dart';
 import 'package:slera/shared/providers/app_settings_provider.dart';
 import 'package:slera/l10n/app_localizations.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/nutrition/domain/entities/nutrition_info.dart';
 import 'package:slera/features/nutrition/presentation/widgets/nutrition_facts_card.dart';
@@ -20,10 +20,10 @@ void main() {
 
     testWidgets('renders calories and macro metrics properly', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
+          home: const Scaffold(
             body: SingleChildScrollView(
               child: NutritionFactsCard(
                 nutrition: testNutrition,

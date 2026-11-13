@@ -1,12 +1,12 @@
 import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme_extension.dart';
 import '../../utils/string_utils.dart';
 import '../../../app/theme/tokens/app_radius.dart';
 import '../../../app/theme/tokens/app_spacing.dart';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 class IngredientStatusCard extends StatelessWidget {
   const IngredientStatusCard({

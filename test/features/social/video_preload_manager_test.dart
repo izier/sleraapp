@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/features/social/domain/services/video_preload_manager.dart';
 import 'package:video_player/video_player.dart';

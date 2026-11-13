@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slera/shared/widgets/modals/adaptive_dialog.dart';
 import 'package:slera/shared/widgets/modals/slera_text_input_dialog.dart';
@@ -10,7 +10,6 @@ void main() {
     return MediaQuery(
       data: const MediaQueryData(size: Size(320, 640)),
       child: MaterialApp(
-        useInheritedMediaQuery: true,
         home: Scaffold(
           body: Builder(
             builder: (context) => ElevatedButton(

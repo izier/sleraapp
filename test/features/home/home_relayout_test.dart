@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:slera/features/home/presentation/providers/home_filter_provider.dart';
 import 'package:slera/features/home/presentation/widgets/home_daily_focus_card.dart';
 import 'package:slera/features/home/presentation/widgets/home_kitchen_pulse_strip.dart';

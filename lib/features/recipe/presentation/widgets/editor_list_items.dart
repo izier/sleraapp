@@ -1,6 +1,6 @@
 import 'package:slera/app/theme/tokens/app_typography.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' hide Step;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Step;
 
 import '../../../../../app/theme/tokens/app_spacing.dart';
 import '../../../../../l10n/app_localizations.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../l10n/app_localizations.dart';

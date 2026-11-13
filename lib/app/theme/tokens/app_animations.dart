@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 //  7. ANIMATIONS
 //     Centralized durations, curves, and reusable animated widgets.
