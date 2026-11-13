@@ -25,6 +25,7 @@ import '../../../nutrition/presentation/widgets/open_food_facts_search_sheet.dar
 import '../../../pantry/domain/entities/confidence_level.dart';
 import '../../../pantry/presentation/pages/pantry_page.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
+import '../../../pantry/presentation/widgets/pantry_chef_sheet.dart';
 import '../../../pantry/presentation/widgets/pantry_list_content.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../../shopping/presentation/widgets/shopping_list_tab_content.dart';
@@ -443,6 +444,14 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           ),
           onPressed: () => _showActionHub(context),
         ),
+      IconButton(
+        tooltip: t.cookWithAiChefTooltip,
+        icon: const AppIcon(
+          AppIcons.aiSparkles,
+          size: AppIconSize.nav,
+        ),
+        onPressed: () => PantryChefSheet.show(context),
+      ),
       IconButton(
         tooltip: t.kitchenToolsTitle,
         icon: const Icon(

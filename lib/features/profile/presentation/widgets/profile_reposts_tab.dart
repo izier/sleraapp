@@ -241,7 +241,10 @@ class _RepostCard extends ConsumerWidget {
               if (repost.isRecipe) {
                 context.push(RouteNames.recipeDetailPath(repost.targetId));
               } else {
-                context.push(RouteNames.videoFeed);
+                context.push(
+                  RouteNames.videoFeed,
+                  extra: {'biteId': repost.targetId},
+                );
               }
             },
             child: Row(

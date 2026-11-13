@@ -1,5 +1,8 @@
 package app.slera
 
+import android.content.Context
+import android.media.AudioManager
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -50,6 +53,38 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
                 "disableSecureScreen" -> {
                     window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "slera/audio_device"
+        ).setMethodCallHandler { call, result ->
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            when (call.method) {
+                "canPlaySoundEffects" -> {
+                    if (audioManager == null) {
+                        result.success(true)
+                        return@setMethodCallHandler
+                    }
+                    val ringerNormal = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL
+                    val systemSfxEnabled = Settings.System.getInt(
+                        contentResolver,
+                        Settings.System.SOUND_EFFECTS_ENABLED,
+                        1
+                    ) != 0
+                    val systemVolume = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM)
+                    result.success(ringerNormal && systemSfxEnabled && systemVolume > 0)
+                }
+                "canPlayAlarm" -> {
+                    if (audioManager == null) {
+                        result.success(true)
+                        return@setMethodCallHandler
+                    }
+                    val alarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+                    result.success(alarmVolume > 0)
                 }
                 else -> result.notImplemented()
             }

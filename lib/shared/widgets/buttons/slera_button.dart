@@ -282,7 +282,10 @@ class _SleraButtonState extends State<SleraButton> {
         ),
       ),
       child: Center(
-        child: content,
+        child: DefaultTextStyle.merge(
+          style: metrics.textStyle.copyWith(color: colors.foreground),
+          child: content,
+        ),
       ),
     );
 

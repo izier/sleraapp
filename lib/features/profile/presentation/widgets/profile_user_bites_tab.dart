@@ -145,7 +145,13 @@ class _UserBitesListTabState extends ConsumerState<UserBitesListTab> {
                           bite: bite,
                           showModerationStatus: isMe,
                           onTap: () {
-                            context.push(RouteNames.videoFeed);
+                            context.push(
+                              RouteNames.videoFeed,
+                              extra: {
+                                'biteId': bite.id,
+                                'creatorId': widget.userId,
+                              },
+                            );
                           },
                         );
                       },

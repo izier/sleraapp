@@ -620,7 +620,10 @@ class _ListItemCard extends ConsumerWidget {
       padding: EdgeInsets.zero,
       onTap: () {
         if (isBite) {
-          context.push(RouteNames.videoFeed);
+          context.push(
+            RouteNames.videoFeed,
+            extra: {'biteId': item.refId},
+          );
         } else {
           context.push(RouteNames.recipeDetailPath(item.refId));
         }

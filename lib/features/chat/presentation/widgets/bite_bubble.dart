@@ -44,7 +44,14 @@ class BiteBubble extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        context.push(RouteNames.videoFeed);
+        context.push(
+          RouteNames.videoFeed,
+          extra: {
+            if (message.videoPostId != null &&
+                message.videoPostId!.isNotEmpty)
+              'biteId': message.videoPostId!,
+          },
+        );
       },
       child: Container(
         constraints: const BoxConstraints(maxWidth: 260),

@@ -143,15 +143,8 @@ final webRecipeExtractorProvider = Provider<WebRecipeExtractor>((ref) {
   return WebRecipeExtractor(ref.watch(recipeWebDioProvider));
 });
 
-final pantryChefModelProvider = Provider<TemplateGenerativeModel>((ref) {
-  final ai = ref.watch(firebaseAIProvider);
-  return ai.templateGenerativeModel();
-});
-
 final pantryChefServiceProvider = Provider<PantryChefService>((ref) {
-  final model = ref.watch(pantryChefModelProvider);
-  final remoteConfig = ref.watch(remoteConfigServiceProvider);
-  return PantryChefService(model, remoteConfig.recipeParserTemplateId);
+  return PantryChefService(ref.watch(firebaseAIProvider));
 });
 
 final tasteRescueAiServiceProvider = Provider<TasteRescueAiService>((ref) {

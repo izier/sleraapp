@@ -536,8 +536,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.videoFeed,
         builder: (context, state) {
           final extra = mapRouteExtra(state.extra);
-          final initialIndex = extra['initialIndex'] as int? ?? 0;
-          return VideoFeedPage(initialIndex: initialIndex);
+          final rawIndex = extra['initialIndex'];
+          final initialIndex = rawIndex is int ? rawIndex : 0;
+          final biteId = extra['biteId']?.toString();
+          final creatorId = extra['creatorId']?.toString();
+          return VideoFeedPage(
+            initialIndex: initialIndex,
+            biteId: biteId,
+            creatorId: creatorId,
+          );
         },
       ),
       GoRoute(

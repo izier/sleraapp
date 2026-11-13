@@ -287,12 +287,24 @@ class SocialActionsNotifier extends Notifier<void> {
 
   Future<void> reportContent({
     required String contentId,
-    required String contentType, // 'comment', 'rating', 'recipe'
+    required String contentType, // 'comment', 'rating', 'recipe', 'bite'
     required String reason,
     String? details,
   }) async {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
+
+    if (contentType == 'bite') {
+      await FirebaseFirestore.instance.collection('video_reports').add({
+        'postId': contentId,
+        'reporterUserId': user.id,
+        'reason': reason,
+        'details': details,
+        'status': 'pending_staff_review',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return;
+    }
 
     await FirebaseFirestore.instance.collection('reports').add({
       'reporterId': user.id,

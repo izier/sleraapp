@@ -944,7 +944,10 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                     onTap: () {
                       context.push(
                         RouteNames.videoFeed,
-                        extra: {'initialIndex': index},
+                        extra: {
+                          'biteId': reel.id,
+                          'initialIndex': index,
+                        },
                       );
                     },
                     child: Container(
@@ -953,65 +956,72 @@ class FoodReelsCarouselWidget extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: appTheme.cardColor,
                         borderRadius: AppRadius.cardRadius,
-                        image: DecorationImage(
-                          image: NetworkImage(reel.thumbnail),
-                          fit: BoxFit.cover,
-                        ),
                       ),
-                      child: Stack(
-                        children: [
-                          Container(
-                            decoration: const BoxDecoration(
-                              borderRadius: AppRadius.cardRadius,
-                              gradient: LinearGradient(
-                                colors: [
-                                  AppColors.transparent,
-                                  AppColors.overlayDark,
-                                ],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
+                      child: ClipRRect(
+                        borderRadius: AppRadius.cardRadius,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (reel.thumbnail.trim().isNotEmpty)
+                              Image.network(
+                                reel.thumbnail.trim(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: appTheme.cardColor,
+                                ),
+                              ),
+                            Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppColors.transparent,
+                                    AppColors.overlayDark,
+                                  ],
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                ),
                               ),
                             ),
-                          ),
-                          const Center(
-                            child: Icon(
-                              CupertinoIcons.play_fill,
-                              color: AppColors.textSecondaryDark,
-                              size: 32,
+                            const Center(
+                              child: Icon(
+                                CupertinoIcons.play_fill,
+                                color: AppColors.textSecondaryDark,
+                                size: 32,
+                              ),
                             ),
-                          ),
-                          Positioned(
-                            left: AppSpacing.sm,
-                            bottom: AppSpacing.sm,
-                            right: AppSpacing.sm,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '@${reel.creatorName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.caption1Emphasized
-                                      .copyWith(
-                                        color: AppColors.textOnDark,
-                                        fontSize: 9,
-                                      ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  reel.caption,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.caption1.copyWith(
-                                    color: AppColors.textSecondaryDark,
-                                    fontSize: 8,
+                            Positioned(
+                              left: AppSpacing.sm,
+                              bottom: AppSpacing.sm,
+                              right: AppSpacing.sm,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '@${reel.creatorName}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption1Emphasized
+                                        .copyWith(
+                                          color: AppColors.textOnDark,
+                                          fontSize: 9,
+                                        ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    reel.caption,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption1.copyWith(
+                                      color: AppColors.textSecondaryDark,
+                                      fontSize: 8,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   );

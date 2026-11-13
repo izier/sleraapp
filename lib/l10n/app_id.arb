@@ -3481,5 +3481,65 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pantryChefNewChat": "Obrolan Baru",
+  "pantryChefSelectAll": "Semua ({count})",
+  "@pantryChefSelectAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefSelectedCount": "{selected} dari {total} dipilih",
+  "@pantryChefSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefPersonalizationOn": "Profil aktif",
+  "pantryChefPersonalizationOff": "Mode tamu",
+  "pantryChefPersonalizationSummary": "Mengikuti {summary}",
+  "@pantryChefPersonalizationSummary": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryChefPersonalizationServings": "{count} porsi",
+  "@pantryChefPersonalizationServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefQuickQuickLabel": "Cepat < 15m",
+  "pantryChefQuickQuickPrompt": "Sarankan resep cepat di bawah 15 menit menggunakan bahan saya.",
+  "pantryChefQuickComfortLabel": "Masakan Hangat",
+  "pantryChefQuickComfortPrompt": "Buatkan resep masakan rumahan yang hangat dan nyaman dari bahan saya.",
+  "pantryChefQuickProteinLabel": "Tinggi Protein",
+  "pantryChefQuickProteinPrompt": "Buatkan resep tinggi protein yang mengutamakan bahan saya.",
+  "pantryChefQuickBreakfastLabel": "Sarapan",
+  "pantryChefQuickBreakfastPrompt": "Sarankan resep sarapan praktis dan lezat dari bahan saya.",
+  "pantryChefTweakFaster": "Lebih Cepat",
+  "pantryChefTweakFasterPrompt": "Ubah resep ini agar waktu memasak lebih singkat dan langkah lebih ringkas.",
+  "pantryChefTweakHealthier": "Lebih Sehat",
+  "pantryChefTweakHealthierPrompt": "Ubah resep ini agar lebih sehat dan ringan tanpa mengurangi rasa.",
+  "pantryChefTweakSpicier": "Lebih Pedas",
+  "pantryChefTweakSpicierPrompt": "Ubah resep ini agar cita rasanya lebih pedas dan seimbang.",
+  "pantryChefTweakSimpler": "Lebih Simpel",
+  "pantryChefTweakSimplerPrompt": "Sederhanakan resep ini dengan lebih sedikit bahan dan alat masak minimal.",
+  "pantryChefConfirmAndSave": "Konfirmasi & Simpan Resep",
+  "pantryChefSavedPersonalBadge": "Resep Pribadi Tersimpan",
+  "pantryChefSavedPersonalHint": "Disimpan pribadi di resep Anda. Bisa diedit kapan saja atau langsung dimasak.",
+  "pantryChefReplyToTweakHint": "Balas untuk ubah resep (mis. ganti bahan, atur porsi)...",
+  "pantryChefEmptyPantryStrictHint": "Stok dapur kosong. Tambah bahan atau pindah ke mode Fleksibel.",
+  "pantryChefExpiringTag": "Segera Habis"
 }

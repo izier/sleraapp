@@ -76,16 +76,23 @@ class RecipeSocialStateHydrator {
     final result = <String>{};
     final snapshots = await Future.wait(
       ids.map(
-        (id) => db
-            .collection('recipes')
-            .doc(id)
-            .collection('likes')
-            .doc(userId)
-            .get(),
+        (id) async {
+          try {
+            return await db
+                .collection('recipes')
+                .doc(id)
+                .collection('likes')
+                .doc(userId)
+                .get();
+          } on FirebaseException {
+            return null;
+          }
+        },
       ),
     );
     for (var i = 0; i < snapshots.length; i++) {
-      if (snapshots[i].exists) result.add(ids[i]);
+      final snap = snapshots[i];
+      if (snap != null && snap.exists) result.add(ids[i]);
     }
 
     return result;
@@ -102,7 +109,7 @@ class RecipeSocialStateHydrator {
 
     // Firestore supports up to 30 elements in a whereIn filter
     const chunkSize = 30;
-    final futures = <Future<QuerySnapshot<Map<String, dynamic>>>>[];
+    final futures = <Future<QuerySnapshot<Map<String, dynamic>>?>>[];
 
     for (var i = 0; i < ids.length; i += chunkSize) {
       final end = i + chunkSize > ids.length ? ids.length : i + chunkSize;
@@ -113,13 +120,18 @@ class RecipeSocialStateHydrator {
             .doc(userId)
             .collection(collection)
             .where(FieldPath.documentId, whereIn: chunk)
-            .get(),
+            .get()
+            .then<QuerySnapshot<Map<String, dynamic>>?>(
+              (snap) => snap,
+              onError: (_) => null,
+            ),
       );
     }
 
     final snapshots = await Future.wait(futures);
     final result = <String>{};
     for (final snapshot in snapshots) {
+      if (snapshot == null) continue;
       result.addAll(snapshot.docs.map((doc) => doc.id));
     }
     return result;

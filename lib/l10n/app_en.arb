@@ -3495,5 +3495,65 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pantryChefNewChat": "New Chat",
+  "pantryChefSelectAll": "All ({count})",
+  "@pantryChefSelectAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefSelectedCount": "{selected} of {total} selected",
+  "@pantryChefSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefPersonalizationOn": "Profile active",
+  "pantryChefPersonalizationOff": "Guest mode",
+  "pantryChefPersonalizationSummary": "Respects {summary}",
+  "@pantryChefPersonalizationSummary": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "pantryChefPersonalizationServings": "{count} servings",
+  "@pantryChefPersonalizationServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pantryChefQuickQuickLabel": "Quick < 15m",
+  "pantryChefQuickQuickPrompt": "Suggest a fast recipe under 15 minutes using my ingredients.",
+  "pantryChefQuickComfortLabel": "Comfort Food",
+  "pantryChefQuickComfortPrompt": "Create a cozy, comforting home-cooked recipe using my ingredients.",
+  "pantryChefQuickProteinLabel": "High Protein",
+  "pantryChefQuickProteinPrompt": "Create a high-protein recipe prioritized for my ingredients.",
+  "pantryChefQuickBreakfastLabel": "Breakfast",
+  "pantryChefQuickBreakfastPrompt": "Suggest a simple, tasty breakfast recipe using my ingredients.",
+  "pantryChefTweakFaster": "Faster",
+  "pantryChefTweakFasterPrompt": "Tweak the current recipe to take less time and fewer steps.",
+  "pantryChefTweakHealthier": "Healthier",
+  "pantryChefTweakHealthierPrompt": "Tweak the current recipe to be lighter and healthier while keeping the flavor.",
+  "pantryChefTweakSpicier": "Spicier",
+  "pantryChefTweakSpicierPrompt": "Tweak the current recipe to add a balanced spicy kick.",
+  "pantryChefTweakSimpler": "Simpler",
+  "pantryChefTweakSimplerPrompt": "Simplify the current recipe using fewer ingredients and minimal cookware.",
+  "pantryChefConfirmAndSave": "Confirm & Save Recipe",
+  "pantryChefSavedPersonalBadge": "Personal Recipe Saved",
+  "pantryChefSavedPersonalHint": "Saved privately to your recipes. Edit anytime or start cooking.",
+  "pantryChefReplyToTweakHint": "Reply to tweak this recipe (e.g. swap ingredient, servings)...",
+  "pantryChefEmptyPantryStrictHint": "Your pantry is empty. Add items or switch to Flexible mode for ideas.",
+  "pantryChefExpiringTag": "Expiring"
 }

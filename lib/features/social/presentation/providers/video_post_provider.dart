@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../services/firebase/storage_service.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../pantry/presentation/providers/pantry_providers.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../../recipe/presentation/providers/recipe_provider.dart';
@@ -110,41 +110,111 @@ class VideoPost {
   }
 }
 
+void _sortPostsNewestFirst(List<VideoPost> list) {
+  list.sort((a, b) {
+    final aTime = a.createdAt ?? DateTime(2000);
+    final bTime = b.createdAt ?? DateTime(2000);
+    return bTime.compareTo(aTime);
+  });
+}
+
 /// Global stream of video posts for discovery and feed.
+/// Combines public approved bites with the signed-in creator's own pending
+/// bites so newly uploaded videos are immediately visible to their author.
 final videoPostsProvider = StreamProvider<List<VideoPost>>((ref) {
   final collection = FirebaseFirestore.instance.collection('video_posts');
   final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
-  final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+  final currentUserId = ref.watch(authStateProvider).value?.id;
 
-  return collection
-      .where('status', isEqualTo: 'approved')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((snapshot) {
-    return snapshot.docs
-        .map((doc) => VideoPost.fromMap(doc.id, doc.data()))
-        .where((post) {
-          if (blockedUsers.contains(post.creatorId)) return false;
-          // Approved posts or user's own pending posts are visible
-          return post.status == 'approved' || (currentUserId != null && post.creatorId == currentUserId);
-        })
+  final controller = StreamController<List<VideoPost>>();
+  final approvedMap = <String, VideoPost>{};
+  final ownMap = <String, VideoPost>{};
+  var hasApprovedSnapshot = false;
+
+  void emitMerged() {
+    if (!hasApprovedSnapshot || controller.isClosed) return;
+    final merged = <String, VideoPost>{
+      ...ownMap,
+      ...approvedMap,
+    };
+    final list = merged.values
+        .where((post) => !blockedUsers.contains(post.creatorId))
         .toList();
+    _sortPostsNewestFirst(list);
+    controller.add(list);
+  }
+
+  final approvedSub = collection
+      .where('status', isEqualTo: 'approved')
+      .snapshots()
+      .listen(
+    (snapshot) {
+      approvedMap
+        ..clear()
+        ..addEntries(
+          snapshot.docs.map(
+            (doc) => MapEntry(doc.id, VideoPost.fromMap(doc.id, doc.data())),
+          ),
+        );
+      hasApprovedSnapshot = true;
+      emitMerged();
+    },
+    onError: (Object error, StackTrace stackTrace) {
+      if (!controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    },
+  );
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? ownSub;
+  if (currentUserId != null && currentUserId.isNotEmpty) {
+    ownSub = collection
+        .where('creatorId', isEqualTo: currentUserId)
+        .snapshots()
+        .listen(
+      (snapshot) {
+        ownMap.clear();
+        for (final doc in snapshot.docs) {
+          final post = VideoPost.fromMap(doc.id, doc.data());
+          if (post.status == 'approved' || post.status == 'pending_review') {
+            ownMap[doc.id] = post;
+          }
+        }
+        emitMerged();
+      },
+      onError: (_) {
+        // Non-fatal: approved stream still serves the public feed.
+      },
+    );
+  }
+
+  ref.onDispose(() async {
+    await approvedSub.cancel();
+    await ownSub?.cancel();
+    await controller.close();
   });
+
+  return controller.stream;
 });
 
 /// Stream of bites authored by a specific user.
 final userBitesProvider =
     StreamProvider.family<List<VideoPost>, String>((ref, userId) {
   if (userId.isEmpty) return Stream.value([]);
-  final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+  final currentUserId = ref.watch(authStateProvider).value?.id;
   final isOwner = currentUserId == userId;
   final blockedUsers = ref.watch(blockedUsersProvider).value ?? const {};
 
-  return FirebaseFirestore.instance
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance
       .collection('video_posts')
-      .where('creatorId', isEqualTo: userId)
-      .snapshots()
-      .map((snapshot) {
+      .where('creatorId', isEqualTo: userId);
+
+  // Non-owners may only read approved posts per Firestore security rules.
+  if (!isOwner) {
+    query = query.where('status', isEqualTo: 'approved');
+  }
+
+  return query.snapshots().map((snapshot) {
     final list = snapshot.docs
         .map((doc) => VideoPost.fromMap(doc.id, doc.data()))
         .where((post) {
@@ -153,13 +223,25 @@ final userBitesProvider =
         })
         .toList();
 
-    list.sort((a, b) {
-      final aTime = a.createdAt ?? DateTime(2000);
-      final bTime = b.createdAt ?? DateTime(2000);
-      return bTime.compareTo(aTime);
-    });
-
+    _sortPostsNewestFirst(list);
     return list;
+  });
+});
+
+/// Fetches a single Bite document by ID (used when deep-linking into the feed).
+final biteByIdProvider =
+    StreamProvider.family<VideoPost?, String>((ref, biteId) {
+  final cleanId = biteId.trim();
+  if (cleanId.isEmpty) return Stream.value(null);
+
+  return FirebaseFirestore.instance
+      .collection('video_posts')
+      .doc(cleanId)
+      .snapshots()
+      .map((doc) {
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return VideoPost.fromMap(doc.id, data);
   });
 });
 

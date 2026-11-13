@@ -1211,7 +1211,10 @@ class _GroupInfoPageState extends ConsumerState<GroupInfoPage>
                                   RouteNames.recipeDetailPath(m.recipeId!),
                                 );
                               } else if (m.videoPostId != null) {
-                                context.push(RouteNames.videoFeed);
+                                context.push(
+                                  RouteNames.videoFeed,
+                                  extra: {'biteId': m.videoPostId!},
+                                );
                               }
                             },
                           );

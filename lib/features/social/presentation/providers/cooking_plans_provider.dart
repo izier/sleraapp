@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/firestore/resilient_firestore_stream.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../meal_planning/data/models/meal_plan_entry_model.dart';
 import '../../../meal_planning/domain/entities/meal_plan_entry.dart';
 import '../../../recipe/domain/entities/recipe.dart';
@@ -20,77 +21,114 @@ class PlannedRecipe {
   int get leftoverServings => plan.leftoverServings;
 }
 
+/// Safely fetches and hydrates a recipe referenced by a plan or bookmark.
+///
+/// Exposed for unit testing stream resilience when individual recipe documents
+/// are deleted or transition to restricted visibility.
+Future<Recipe?> safeFetchHydratedRecipe(
+  FirebaseFirestore firestore, {
+  required String recipeId,
+  required String userId,
+}) async {
+  if (recipeId.isEmpty) return null;
+  try {
+    final recipeDoc = await firestore.collection('recipes').doc(recipeId).get();
+    final data = recipeDoc.data();
+    if (!recipeDoc.exists || data == null) return null;
+    final parsed = RecipeModel.fromMap(
+      recipeDoc.id,
+      data,
+      currentUserId: userId,
+    );
+    try {
+      return await RecipeSocialStateHydrator.hydrate(
+        recipe: parsed,
+        userId: userId,
+        firestore: firestore,
+      );
+    } on FirebaseException catch (e, st) {
+      Logger.warn(
+        'Recipe social state hydration failed ($recipeId): ${e.code}',
+        e,
+        st,
+      );
+      return parsed;
+    }
+  } on FirebaseException catch (e, st) {
+    Logger.warn(
+      'Skipping inaccessible referenced recipe ($recipeId): ${e.code}',
+      e,
+      st,
+    );
+    return null;
+  }
+}
+
 final cookingPlansProvider = StreamProvider<List<PlannedRecipe>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
+  final uid = verifiedAuthenticatedUid(ref);
+  if (uid == null) return Stream.value(const <PlannedRecipe>[]);
 
-  return FirebaseFirestore.instance
-      .collection('users')
-      .doc(user.id)
-      .collection('cooking_plans')
-      .orderBy('plannedAt', descending: true)
-      .snapshots()
-      .asyncMap((snapshot) async {
-        final plans = <PlannedRecipe>[];
-        for (final doc in snapshot.docs) {
-          final data = doc.data();
-          final plan = MealPlanEntryModel.fromMap(doc.id, data);
-
-          final recipeDoc = await FirebaseFirestore.instance
-              .collection('recipes')
-              .doc(plan.recipeId)
-              .get();
-          if (recipeDoc.exists) {
-            final recipe = await RecipeSocialStateHydrator.hydrate(
-              recipe: RecipeModel.fromMap(
-                recipeDoc.id,
-                recipeDoc.data()!,
-                currentUserId: user.id,
-              ),
-              userId: user.id,
+  final firestore = FirebaseFirestore.instance;
+  return resilientFirestoreStream(
+    firestore
+        .collection('users')
+        .doc(uid)
+        .collection('cooking_plans')
+        .orderBy('plannedAt', descending: true)
+        .snapshots()
+        .asyncMap((snapshot) async {
+          final plans = <PlannedRecipe>[];
+          for (final doc in snapshot.docs) {
+            final plan = MealPlanEntryModel.fromMap(doc.id, doc.data());
+            final recipe = await safeFetchHydratedRecipe(
+              firestore,
+              recipeId: plan.recipeId,
+              userId: uid,
             );
-            plans.add(
-              PlannedRecipe(
-                recipe: recipe.copyWith(isPlanned: true),
-                plan: plan,
-              ),
-            );
+            if (recipe != null) {
+              plans.add(
+                PlannedRecipe(
+                  recipe: recipe.copyWith(isPlanned: true),
+                  plan: plan,
+                ),
+              );
+            }
           }
-        }
-        return plans;
-      });
+          return plans;
+        }),
+    fallback: const <PlannedRecipe>[],
+    contextLabel: 'users/$uid/cooking_plans',
+  );
 });
 
 final savedRecipesProvider = StreamProvider<List<Recipe>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
+  final uid = verifiedAuthenticatedUid(ref);
+  if (uid == null) return Stream.value(const <Recipe>[]);
 
-  return FirebaseFirestore.instance
-      .collection('users')
-      .doc(user.id)
-      .collection('saved_recipes')
-      .orderBy('savedAt', descending: true)
-      .snapshots()
-      .asyncMap((snapshot) async {
-        final recipes = <Recipe>[];
-        for (final doc in snapshot.docs) {
-          final recipeId = doc.data()['recipeId'] as String;
-          final recipeDoc = await FirebaseFirestore.instance
-              .collection('recipes')
-              .doc(recipeId)
-              .get();
-          if (recipeDoc.exists) {
-            final recipe = await RecipeSocialStateHydrator.hydrate(
-              recipe: RecipeModel.fromMap(
-                recipeDoc.id,
-                recipeDoc.data()!,
-                currentUserId: user.id,
-              ),
-              userId: user.id,
+  final firestore = FirebaseFirestore.instance;
+  return resilientFirestoreStream(
+    firestore
+        .collection('users')
+        .doc(uid)
+        .collection('saved_recipes')
+        .orderBy('savedAt', descending: true)
+        .snapshots()
+        .asyncMap((snapshot) async {
+          final recipes = <Recipe>[];
+          for (final doc in snapshot.docs) {
+            final recipeId = doc.data()['recipeId'] as String? ?? doc.id;
+            final recipe = await safeFetchHydratedRecipe(
+              firestore,
+              recipeId: recipeId,
+              userId: uid,
             );
-            recipes.add(recipe.copyWith(isSavedByMe: true));
+            if (recipe != null) {
+              recipes.add(recipe.copyWith(isSavedByMe: true));
+            }
           }
-        }
-        return recipes;
-      });
+          return recipes;
+        }),
+    fallback: const <Recipe>[],
+    contextLabel: 'users/$uid/saved_recipes',
+  );
 });

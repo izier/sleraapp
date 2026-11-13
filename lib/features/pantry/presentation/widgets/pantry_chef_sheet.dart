@@ -1,42 +1,81 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/tokens/app_colors.dart';
-import '../../../../app/theme/tokens/app_radius.dart';
-import '../../../../app/theme/tokens/app_spacing.dart';
-import '../../../../app/theme/tokens/app_typography.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feature_flags/app_features.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../services/audio/sound_service.dart';
+import '../../../../shared/widgets/buttons/slera_button.dart';
+import '../../../../shared/widgets/buttons/slera_filter_chip.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/gates/feature_gate.dart';
 import '../../../../shared/widgets/inputs/app_text_field.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/modals/app_bottom_sheet.dart';
+import '../../../personalization/presentation/providers/personalization_provider.dart';
 import '../../../recipe/domain/entities/recipe.dart';
 import '../../../recipe/domain/services/recipe_pantry_matcher.dart';
 import '../../domain/entities/pantry_line.dart';
 import '../providers/pantry_chef_provider.dart';
 import '../providers/pantry_providers.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../../services/audio/sound_service.dart';
 
 class PantryChefSheet extends ConsumerStatefulWidget {
-  const PantryChefSheet({super.key});
+  const PantryChefSheet({super.key, this.initialPrompt});
 
-  static Future<void> show(BuildContext context) async {
+  final String? initialPrompt;
+
+  static Future<void> show(BuildContext context, {String? initialPrompt}) async {
     if (!FeatureGate.checkContextOrPrompt(
       context,
       AppFeature.aiMealSuggestions,
     )) {
       return;
     }
-    final t = AppLocalizations.of(context);
+    final t = AppLocalizations.of(context)!;
     await AppBottomSheet.show<void>(
       context: context,
-      title: t?.pantryChefCreatorTitle ?? 'Chef Slera — Pantry Recipe Creator',
-      child: const PantryChefSheet(),
+      title: t.pantryChefCreatorTitle,
+      scrollable: false,
+      maxHeightFactor: 0.9,
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenPadding,
+        0,
+        AppSpacing.screenPadding,
+        AppSpacing.sm,
+      ),
+      actions: [
+        Consumer(
+          builder: (context, ref, _) {
+            final isGenerating = ref.watch(
+              pantryChefNotifierProvider.select((s) => s.isGenerating),
+            );
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+            return IconButton(
+              tooltip: t.pantryChefNewChat,
+              onPressed: isGenerating
+                  ? null
+                  : () {
+                      ref
+                          .read(pantryChefNotifierProvider.notifier)
+                          .resetChat(
+                            localizedGreeting: t.pantryChefWelcomeGreeting,
+                          );
+                    },
+              icon: AppIcon.svg(
+                SleraIcons.arrow_counterclockwise,
+                size: AppIconSize.control,
+                color: isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondary,
+              ),
+            );
+          },
+        ),
+      ],
+      child: PantryChefSheet(initialPrompt: initialPrompt),
     );
   }
 
@@ -48,6 +87,26 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   bool _showIngredientsDrawer = false;
+  bool _didSendInitialPrompt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      if (t != null) {
+        ref
+            .read(pantryChefNotifierProvider.notifier)
+            .ensureGreeting(t.pantryChefWelcomeGreeting);
+      }
+      final initial = widget.initialPrompt?.trim();
+      if (!_didSendInitialPrompt && initial != null && initial.isNotEmpty) {
+        _didSendInitialPrompt = true;
+        _sendMessage(initial);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -57,32 +116,88 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
   }
 
   void _sendMessage([String? text]) {
-    final prompt = text ?? _inputController.text.trim();
+    final prompt = (text ?? _inputController.text).trim();
     if (prompt.isEmpty) return;
 
-    _inputController.clear();
+    if (text == null) {
+      _inputController.clear();
+    }
+
+    final t = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).languageCode;
+
     ref.read(soundServiceProvider).play(
           SleraSound.actionPop,
           haptic: SleraHaptic.light,
         );
-    ref.read(pantryChefNotifierProvider.notifier).sendMessage(prompt);
+    ref.read(pantryChefNotifierProvider.notifier).sendMessage(
+          prompt,
+          locale: locale,
+          errorFallbackText: t.pantryChefErrorMessage,
+        );
 
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent + 120,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+          _scrollController.position.maxScrollExtent + AppSpacing.huge,
+          duration: AppAnimations.medium,
+          curve: AppAnimations.decelerate,
         );
       }
     });
+  }
+
+  List<PantryLine> _sortInStock(List<PantryLine> lines) {
+    final now = DateTime.now();
+    final copy = List<PantryLine>.from(lines);
+    copy.sort((a, b) {
+      final aExp = a.expirationExpected;
+      final bExp = b.expirationExpected;
+      final aSoon = aExp != null && aExp.difference(now).inDays <= 3;
+      final bSoon = bExp != null && bExp.difference(now).inDays <= 3;
+      if (aSoon != bSoon) return aSoon ? -1 : 1;
+      if (aExp != null && bExp != null) return aExp.compareTo(bExp);
+      if (aExp != null) return -1;
+      if (bExp != null) return 1;
+      return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+    });
+    return copy;
+  }
+
+  String _personalizationSummary(
+    AppLocalizations t,
+    UserPersonalization? p,
+  ) {
+    if (p == null) return '';
+    final parts = <String>[];
+    if (p.allergies.isNotEmpty) {
+      parts.add(p.allergies.take(2).join(', '));
+    }
+    if (p.dietaryPreferences.isNotEmpty) {
+      parts.add(p.dietaryPreferences.take(2).join(', '));
+    }
+    if (p.householdSize > 0) {
+      parts.add(t.pantryChefPersonalizationServings(p.householdSize));
+    }
+    if (p.appliances.isNotEmpty) {
+      parts.add(p.appliances.take(2).join(', '));
+    }
+    return parts.join(' • ');
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final chefState = ref.watch(pantryChefNotifierProvider);
+    final personalization = ref.watch(personalizationProvider).asData?.value;
 
     ref.listen(pantryChefNotifierProvider, (previous, next) {
       if (next.messages.length > (previous?.messages.length ?? 0)) {
@@ -93,302 +208,579 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
                 haptic: SleraHaptic.medium,
               );
         }
+        _scrollToBottom();
       }
     });
 
-    final pantryLinesAsync = ref.watch(pantryLinesProvider);
-    final pantryLines = pantryLinesAsync.value ?? [];
-    final inStockLines = pantryLines
-        .where((line) => line.effectiveConfidence >= 0.5)
-        .toList();
+    final pantryLines = ref.watch(pantryLinesProvider).value ?? const [];
+    final inStockLines = _sortInStock(
+      pantryLines.where((line) => line.effectiveConfidence >= 0.5).toList(),
+    );
+    final activeLines = chefState.resolveActiveIngredients(inStockLines);
+    final activeCount = activeLines.length;
+    final profileSummary = _personalizationSummary(t, personalization);
+    final now = DateTime.now();
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
-      child: Column(
-        children: [
-          // Mode Toggle Header (Strict vs Flexible)
+    return Column(
+      mainAxisSize: MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── Mode Switcher (Strict Pantry-Only vs Flexible Extras) ──────────
+        _ModeSegmentedControl(
+          isStrict: chefState.isStrict,
+          strictLabel: t.pantryFilterStrict,
+          flexibleLabel: t.pantryFilterFlexible,
+          onChanged: (strict) =>
+              ref.read(pantryChefNotifierProvider.notifier).toggleMode(strict),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        // ── Context Controls: Pantry Count & Personalization Pill ──────────
+        Row(
+          children: [
+            Expanded(
+              child: _ContextPillButton(
+                onTap: () {
+                  setState(() {
+                    _showIngredientsDrawer = !_showIngredientsDrawer;
+                  });
+                },
+                leading: const AppIcon(
+                  AppIcons.pantry,
+                  selected: true,
+                  size: AppIconSize.inline,
+                  color: AppColors.primary,
+                ),
+                label: t.pantryContextCount(activeCount),
+                trailing: AppIcon.svg(
+                  _showIngredientsDrawer
+                      ? SleraIcons.chevron_up
+                      : SleraIcons.chevron_down,
+                  size: AppIconSize.inline,
+                  color: isDark
+                      ? AppColors.textSecondaryDark
+                      : AppColors.textSecondary,
+                ),
+                isHighlighted: _showIngredientsDrawer,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            _ContextPillButton(
+              onTap: () {
+                ref
+                    .read(pantryChefNotifierProvider.notifier)
+                    .togglePersonalization(!chefState.usePersonalization);
+              },
+              leading: AppIcon(
+                AppIcons.profile,
+                selected: chefState.usePersonalization,
+                size: AppIconSize.inline,
+                color: chefState.usePersonalization
+                    ? (isDark ? AppColors.primaryLight : AppColors.primaryText)
+                    : (isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondary),
+              ),
+              label: chefState.usePersonalization
+                  ? t.pantryChefPersonalizationOn
+                  : t.pantryChefPersonalizationOff,
+              isHighlighted: chefState.usePersonalization,
+            ),
+          ],
+        ),
+
+        // ── Active Personalization Summary Strip ───────────────────────────
+        if (chefState.usePersonalization && profileSummary.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
           Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
+              horizontal: AppSpacing.sm,
               vertical: AppSpacing.xs,
             ),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              color: isDark
+                  ? AppColors.warningSurfaceDark
+                  : AppColors.warningSurface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Row(
               children: [
+                AppIcon.svg(
+                  SleraIcons.chef_tip,
+                  size: AppIconSize.inline,
+                  color: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: true,
-                        icon: const Icon(CupertinoIcons.lock_shield_fill, size: 14),
-                        label: Text(t.pantryFilterStrict, style: const TextStyle(fontSize: 12)),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        icon: const Icon(CupertinoIcons.sparkles, size: 14),
-                        label: Text(t.pantryFilterFlexible, style: const TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                    selected: {chefState.isStrict},
-                    onSelectionChanged: (selected) {
-                      ref
-                          .read(pantryChefNotifierProvider.notifier)
-                          .toggleMode(selected.first);
-                    },
-                    style: const ButtonStyle(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
+                  child: Text(
+                    t.pantryChefPersonalizationSummary(profileSummary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption2.copyWith(
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimary,
                     ),
                   ),
                 ),
               ],
             ),
           ),
+        ],
 
-          // Pantry Ingredients Filter Header Toggle
-          InkWell(
-            onTap: () {
-              setState(() {
-                _showIngredientsDrawer = !_showIngredientsDrawer;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    CupertinoIcons.square_stack_3d_up_fill,
-                    size: 16,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    t.pantryContextCount(chefState.selectedPantryItemIds.isEmpty ? inStockLines.length : chefState.selectedPantryItemIds.length),
-                    style: AppTypography.caption1.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _showIngredientsDrawer
-                        ? CupertinoIcons.chevron_up
-                        : CupertinoIcons.chevron_down,
-                    size: 14,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
+        // ── Expandable Ingredient Scope Drawer ─────────────────────────────
+        if (_showIngredientsDrawer) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 168),
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: appTheme.surfaceAltColor,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.dividerLight,
               ),
             ),
-          ),
-
-          // Expandable Ingredients Drawer
-          if (_showIngredientsDrawer)
-            Container(
-              constraints: const BoxConstraints(maxHeight: 140),
-              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: inStockLines.isEmpty
-                  ? Center(
-                      child: Text(
-                        t.noPantryItemsInStock,
-                        style: AppTypography.caption2,
-                      ),
-                    )
-                  : SingleChildScrollView(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: inStockLines.map((line) {
-                          final isSelected = chefState.selectedPantryItemIds.isEmpty ||
-                              chefState.selectedPantryItemIds.contains(line.id);
-
-                          return FilterChip(
-                            label: Text(
-                              '${line.displayName} (${line.quantityValue} ${line.quantityUnit})',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isSelected
-                                    ? theme.colorScheme.onPrimaryContainer
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            selected: isSelected,
-                            onSelected: (_) {
-                              ref
-                                  .read(pantryChefNotifierProvider.notifier)
-                                  .togglePantryItem(line.id);
-                            },
-                            visualDensity: VisualDensity.compact,
-                          );
-                        }).toList(),
+            child: inStockLines.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    child: Text(
+                      chefState.isStrict
+                          ? t.pantryChefEmptyPantryStrictHint
+                          : t.noPantryItemsInStock,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.caption1.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary,
                       ),
                     ),
-            ),
-
-          const Divider(height: 1),
-
-          // Chat Message History
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(AppSpacing.md),
-              itemCount: chefState.messages.length + (chefState.isGenerating ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == chefState.messages.length) {
-                  return Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const CircleAvatar(
-                          radius: 16,
-                          child: Icon(CupertinoIcons.sparkles, size: 16),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        const AppleLoadingIndicator(size: 16),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(t.pantryChefCrafting, style: const TextStyle(fontSize: 12)),
-                      ],
-                    ),
-                  );
-                }
-
-                final msg = chefState.messages[index];
-                final isChef = msg.sender == 'chef';
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: Row(
-                    mainAxisAlignment:
-                        isChef ? MainAxisAlignment.start : MainAxisAlignment.end,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (isChef) ...[
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          child: Icon(
-                            CupertinoIcons.sparkles,
-                            size: 16,
-                            color: theme.colorScheme.onPrimaryContainer,
+                      Row(
+                        children: [
+                          Text(
+                            t.pantryChefSelectedCount(
+                              activeCount,
+                              inStockLines.length,
+                            ),
+                            style: AppTypography.caption1Emphasized.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                          const Spacer(),
+                          _MiniTextAction(
+                            label: t.pantryChefSelectAll(inStockLines.length),
+                            onTap: () => ref
+                                .read(pantryChefNotifierProvider.notifier)
+                                .selectAllPantryItems(),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _MiniTextAction(
+                            label: t.clearAll,
+                            onTap: () => ref
+                                .read(pantryChefNotifierProvider.notifier)
+                                .clearPantrySelection(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: inStockLines.map((line) {
+                              final isSelected = chefState.isLineSelected(line.id);
+                              final isExpiring = line.expirationExpected != null &&
+                                  line.expirationExpected!
+                                          .difference(now)
+                                          .inDays <=
+                                      3;
+                              final qtyLabel = _formatQuantity(line.quantityValue);
+                              final unitLabel = line.quantityUnit.trim();
+                              final qtySuffix = unitLabel.isEmpty
+                                  ? qtyLabel
+                                  : '$qtyLabel $unitLabel';
+
+                              return SleraFilterChip(
+                                label: '${line.displayName} ($qtySuffix)',
+                                selected: isSelected,
+                                badge: isExpiring
+                                    ? Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.warning,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      )
+                                    : null,
+                                onSelected: () {
+                                  ref
+                                      .read(pantryChefNotifierProvider.notifier)
+                                      .togglePantryItem(line.id, inStockLines);
+                                },
+                              );
+                            }).toList(),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                      ],
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: isChef
-                              ? CrossAxisAlignment.start
-                              : CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.sm),
-                              decoration: BoxDecoration(
-                                color: isChef
-                                    ? theme.colorScheme.surfaceContainerHighest
-                                    : theme.colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(AppRadius.md),
-                              ),
-                              child: Text(
-                                msg.text,
-                                style: AppTypography.body.copyWith(
-                                  fontSize: 14,
-                                  color: isChef
-                                      ? theme.colorScheme.onSurface
-                                      : theme.colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
 
-                            // Embedded Generated Recipe Card
-                            if (msg.recipeCandidate != null) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              _RecipeCandidateCard(
-                                recipe: msg.recipeCandidate!,
-                                inStockPantry: inStockLines,
-                              ),
-                            ],
-                          ],
+        const SizedBox(height: AppSpacing.sm),
+        Divider(
+          height: 1,
+          color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
+        ),
+
+        // ── Conversation Stream ────────────────────────────────────────────
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            itemCount:
+                chefState.messages.length + (chefState.isGenerating ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == chefState.messages.length) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Row(
+                    children: [
+                      const _ChefAvatar(),
+                      const SizedBox(width: AppSpacing.xs),
+                      const AppleLoadingIndicator(size: AppIconSize.inline),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        t.pantryChefCrafting,
+                        style: AppTypography.caption1.copyWith(
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 );
-              },
+              }
+
+              final msg = chefState.messages[index];
+              final isChef = msg.sender == 'chef';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Row(
+                  mainAxisAlignment:
+                      isChef ? MainAxisAlignment.start : MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isChef) ...[
+                      const _ChefAvatar(),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: isChef
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.end,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.base,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: msg.isError
+                                  ? (isDark
+                                      ? AppColors.errorSurfaceDark
+                                      : AppColors.errorSurface)
+                                  : isChef
+                                      ? appTheme.surfaceAltColor
+                                      : AppColors.primary,
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: msg.isError
+                                  ? Border.all(
+                                      color: AppColors.error
+                                          .withValues(alpha: 0.4),
+                                    )
+                                  : null,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  msg.text,
+                                  style: AppTypography.subheadline.copyWith(
+                                    color: msg.isError
+                                        ? AppColors.error
+                                        : isChef
+                                            ? (isDark
+                                                ? AppColors.textPrimaryDark
+                                                : AppColors.textPrimary)
+                                            : AppColors.textOnPrimary,
+                                  ),
+                                ),
+                                if (msg.isError && msg.retryPrompt != null) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  SleraButton.tonal(
+                                    size: SleraButtonSize.small,
+                                    label: t.retry,
+                                    icon: const AppIcon(
+                                      AppIcons.refresh,
+                                      size: AppIconSize.inline,
+                                      color: AppColors.primary,
+                                    ),
+                                    onPressed: chefState.isGenerating
+                                        ? null
+                                        : () => _sendMessage(msg.retryPrompt),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (msg.recipeCandidate != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _RecipeCandidateCard(
+                              recipe: msg.recipeCandidate!,
+                              inStockPantry: inStockLines,
+                              savedRecipe: chefState.savedRecipesByCandidateId[
+                                  msg.recipeCandidate!.id],
+                              isSaving: chefState.savingCandidateIds
+                                  .contains(msg.recipeCandidate!.id),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+
+        // ── Quick Inspiration or Tweak Chips ───────────────────────────────
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Row(
+            children: chefState.activeDraftRecipe == null
+                ? [
+                    _QuickChip(
+                      svgIcon: SleraIcons.lightning_bolt,
+                      label: t.pantryChefQuickQuickLabel,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefQuickQuickPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.meal_dinner,
+                      label: t.pantryChefQuickComfortLabel,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefQuickComfortPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.goal_build_muscle,
+                      label: t.pantryChefQuickProteinLabel,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefQuickProteinPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.meal_breakfast,
+                      label: t.pantryChefQuickBreakfastLabel,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefQuickBreakfastPrompt),
+                    ),
+                  ]
+                : [
+                    _QuickChip(
+                      svgIcon: SleraIcons.goal_save_time,
+                      label: t.pantryChefTweakFaster,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefTweakFasterPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.goal_healthy_living,
+                      label: t.pantryChefTweakHealthier,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefTweakHealthierPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.flame,
+                      label: t.pantryChefTweakSpicier,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefTweakSpicierPrompt),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _QuickChip(
+                      svgIcon: SleraIcons.magic_wand,
+                      label: t.pantryChefTweakSimpler,
+                      onTap: chefState.isGenerating
+                          ? null
+                          : () => _sendMessage(t.pantryChefTweakSimplerPrompt),
+                    ),
+                  ],
+          ),
+        ),
+
+        // ── Composer Bar ───────────────────────────────────────────────────
+        Container(
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: isDark ? AppColors.dividerDark : AppColors.dividerLight,
+              ),
             ),
           ),
-
-          // Suggestion Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
-            child: Row(
-              children: [
-                _SuggestionChip(
-                  label: '⚡ Quick < 15 mins',
-                  onTap: () => _sendMessage('Suggest a fast dinner under 15 minutes.'),
+          child: Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _inputController,
+                  hintText: chefState.activeDraftRecipe != null
+                      ? t.pantryChefReplyToTweakHint
+                      : chefState.isStrict
+                          ? t.pantryChefIdeasPantryOnly
+                          : t.pantryChefIdeasExtras,
+                  onSubmitted: (_) => _sendMessage(),
                 ),
-                const SizedBox(width: 6),
-                _SuggestionChip(
-                  label: '🍲 Comfort Food',
-                  onTap: () => _sendMessage('Make a cozy, satisfying comfort meal.'),
-                ),
-                const SizedBox(width: 6),
-                _SuggestionChip(
-                  label: '💪 High Protein',
-                  onTap: () => _sendMessage('Create a high-protein recipe.'),
-                ),
-                const SizedBox(width: 6),
-                _SuggestionChip(
-                  label: '🍳 Simple Breakfast',
-                  onTap: () => _sendMessage('Suggest a simple breakfast using my pantry.'),
-                ),
-              ],
-            ),
-          ),
-
-          // Prompt Input Bar
-          Container(
-            padding: EdgeInsets.only(
-              left: AppSpacing.md,
-              right: AppSpacing.md,
-              top: AppSpacing.xs,
-              bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    controller: _inputController,
-                    hintText: chefState.isStrict
-                        ? t.pantryChefIdeasPantryOnly
-                        : t.pantryChefIdeasExtras,
-                    onSubmitted: (_) => _sendMessage(),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Semantics(
+                button: true,
+                label: t.askAiChef,
+                child: Material(
+                  color: chefState.isGenerating
+                      ? appTheme.surfaceAltColor
+                      : AppColors.primary,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: chefState.isGenerating ? null : () => _sendMessage(),
+                    child: SizedBox(
+                      width: AppSpacing.hitTarget,
+                      height: AppSpacing.hitTarget,
+                      child: Center(
+                        child: AppIcon(
+                          AppIcons.send,
+                          selected: true,
+                          size: AppIconSize.control,
+                          color: chefState.isGenerating
+                              ? (isDark
+                                  ? AppColors.textTertiaryDark
+                                  : AppColors.textTertiary)
+                              : AppColors.textOnPrimary,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                IconButton.filled(
-                  icon: const Icon(CupertinoIcons.arrow_up),
-                  onPressed: chefState.isGenerating ? null : () => _sendMessage(),
-                ),
-              ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _formatQuantity(double value) {
+    if (value == value.roundToDouble()) return value.toInt().toString();
+    return value.toStringAsFixed(1);
+  }
+}
+
+class _ChefAvatar extends StatelessWidget {
+  const _ChefAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: AppSpacing.xl,
+      height: AppSpacing.xl,
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.primary.withValues(alpha: 0.18)
+            : AppColors.primarySurface,
+        shape: BoxShape.circle,
+      ),
+      child: const Center(
+        child: AppIcon(
+          AppIcons.aiSparkles,
+          selected: true,
+          size: AppIconSize.inline,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeSegmentedControl extends StatelessWidget {
+  const _ModeSegmentedControl({
+    required this.isStrict,
+    required this.strictLabel,
+    required this.flexibleLabel,
+    required this.onChanged,
+  });
+
+  final bool isStrict;
+  final String strictLabel;
+  final String flexibleLabel;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: appTheme.surfaceAltColor,
+        borderRadius: AppRadius.pillRadius,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SegmentItem(
+              selected: isStrict,
+              label: strictLabel,
+              svgIcon: SleraIcons.lock_shieldFill,
+              onTap: () => onChanged(true),
+              isDark: isDark,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _SegmentItem(
+              selected: !isStrict,
+              label: flexibleLabel,
+              svgIcon: SleraIcons.sparklesFill,
+              onTap: () => onChanged(false),
+              isDark: isDark,
             ),
           ),
         ],
@@ -397,21 +789,233 @@ class _PantryChefSheetState extends ConsumerState<PantryChefSheet> {
   }
 }
 
-class _SuggestionChip extends StatelessWidget {
-  const _SuggestionChip({required this.label, required this.onTap});
+class _SegmentItem extends StatelessWidget {
+  const _SegmentItem({
+    required this.selected,
+    required this.label,
+    required this.svgIcon,
+    required this.onTap,
+    required this.isDark,
+  });
+
+  final bool selected;
+  final String label;
+  final String svgIcon;
+  final VoidCallback onTap;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected
+        ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary)
+        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary);
+
+    return Material(
+      color: AppColors.transparent,
+      child: InkWell(
+        borderRadius: AppRadius.pillRadius,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppAnimations.fast,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? (isDark ? AppColors.cardDark : AppColors.cardLight)
+                : AppColors.transparent,
+            borderRadius: AppRadius.pillRadius,
+            boxShadow: selected ? AppShadows.card : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon.svg(
+                svgIcon,
+                size: AppIconSize.inline,
+                color: selected ? AppColors.primary : fg,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: (selected
+                          ? AppTypography.caption1Emphasized
+                          : AppTypography.caption1)
+                      .copyWith(color: fg),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContextPillButton extends StatelessWidget {
+  const _ContextPillButton({
+    required this.onTap,
+    required this.leading,
+    required this.label,
+    required this.isHighlighted,
+    this.trailing,
+  });
+
+  final VoidCallback onTap;
+  final Widget leading;
+  final String label;
+  final bool isHighlighted;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+
+    final bg = isHighlighted
+        ? (isDark
+            ? AppColors.primary.withValues(alpha: 0.16)
+            : AppColors.primarySurface)
+        : appTheme.surfaceAltColor;
+    final border = isHighlighted
+        ? AppColors.primary.withValues(alpha: 0.35)
+        : (isDark ? AppColors.borderDark : AppColors.dividerLight);
+    final textColor = isHighlighted
+        ? (isDark ? AppColors.primaryLight : AppColors.primaryText)
+        : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary);
+
+    return Material(
+      color: bg,
+      borderRadius: AppRadius.chipRadius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.chipRadius,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.base,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.chipRadius,
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              leading,
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption1Emphasized.copyWith(
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                trailing!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniTextAction extends StatelessWidget {
+  const _MiniTextAction({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.chipRadius,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Text(
+          label,
+          style: AppTypography.caption1Emphasized.copyWith(
+            color: isDark ? AppColors.primaryLight : AppColors.primaryText,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickChip extends StatelessWidget {
+  const _QuickChip({
+    required this.svgIcon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String svgIcon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ActionChip(
-      label: Text(label, style: AppTypography.labelSmall),
-      onPressed: onTap,
-      visualDensity: VisualDensity.compact,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
-      backgroundColor: theme.colorScheme.surfaceContainerHigh,
+    final isDark = theme.brightness == Brightness.dark;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+
+    return Material(
+      color: appTheme.surfaceAltColor,
+      borderRadius: AppRadius.chipRadius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.chipRadius,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.base,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.chipRadius,
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : AppColors.dividerLight,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon.svg(
+                svgIcon,
+                size: AppIconSize.inline,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                label,
+                style: AppTypography.caption1Emphasized.copyWith(
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -420,167 +1024,264 @@ class _RecipeCandidateCard extends ConsumerWidget {
   const _RecipeCandidateCard({
     required this.recipe,
     required this.inStockPantry,
+    required this.savedRecipe,
+    required this.isSaving,
   });
 
   final Recipe recipe;
   final List<PantryLine> inStockPantry;
+  final Recipe? savedRecipe;
+  final bool isSaving;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final appTheme =
+        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
     final t = AppLocalizations.of(context)!;
     const matcher = RecipePantryMatcher();
 
-    return Container(
-      width: 280,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Title & Header
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  recipe.title,
-                  style: AppTypography.subheadline.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  t.recipeServingsAndIngredients(
-                    recipe.servings,
-                    recipe.ingredients.length,
-                  ),
-                  style: AppTypography.caption2.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final isSaved = savedRecipe != null;
 
-          // Ingredients Breakdown
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ...recipe.ingredients.take(4).map((ing) {
-                  final isOwned = matcher.countMissing(
-                        recipe.copyWith(ingredients: [ing]),
-                        inStockPantry,
-                      ) ==
-                      0;
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: Container(
+        decoration: BoxDecoration(
+          color: appTheme.cardColor,
+          borderRadius: AppRadius.cardRadius,
+          border: Border.all(
+            color: isDark ? AppColors.borderDark : AppColors.dividerLight,
+          ),
+          boxShadow: AppShadows.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Card Header
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.base),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppColors.primary.withValues(alpha: 0.14)
+                    : AppColors.primarySurface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.card),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isSaved) ...[
+                    Row(
                       children: [
-                        Icon(
-                          isOwned
-                              ? CupertinoIcons.checkmark_circle_fill
-                              : CupertinoIcons.cart_fill,
-                          size: 12,
-                          color: isOwned
-                              ? AppColors.success
-                              : theme.colorScheme.tertiary,
+                        const AppIcon(
+                          AppIcons.check,
+                          selected: true,
+                          size: AppIconSize.inline,
+                          color: AppColors.success,
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            ing.displayName.isNotEmpty ? ing.displayName : ing.name,
-                            style: AppTypography.caption1,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          t.pantryChefSavedPersonalBadge,
+                          style: AppTypography.caption2Emphasized.copyWith(
+                            color: AppColors.success,
                           ),
                         ),
                       ],
                     ),
-                  );
-                }),
-                if (recipe.ingredients.length > 4)
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
                   Text(
-                    t.recipeMoreItemsCount(recipe.ingredients.length - 4),
-                    style: AppTypography.caption2.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    recipe.title,
+                    style: AppTypography.subheadlineEmphasized.copyWith(
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimary,
                     ),
                   ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // CTA Action Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(CupertinoIcons.bookmark, size: 12),
-                        label: Text(t.save, style: AppTypography.labelSmall),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () async {
-                          final success = await ref
-                              .read(pantryChefNotifierProvider.notifier)
-                              .saveRecipeToLibrary(recipe);
-
-                          if (context.mounted) {
-                            if (success) {
-                              SleraToast.success(
-                                context,
-                                t.recipeSaved,
-                                actionLabel: t.tapToView,
-                                openRoute: RouteNames.saved,
-                              );
-                            } else {
-                              SleraToast.error(
-                                context,
-                                t.errorSomethingWentWrong,
-                              );
-                            }
-                          }
-                        },
-                      ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    t.recipeServingsAndIngredients(
+                      recipe.servings,
+                      recipe.ingredients.length,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: FilledButton.icon(
-                        icon: const Icon(CupertinoIcons.flame_fill, size: 12),
-                        label: Text(t.cookAction, style: AppTypography.labelSmall),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          context.push(RouteNames.recipeDetailPath(recipe.id));
-                        },
+                    style: AppTypography.caption2.copyWith(
+                      color: isDark
+                          ? AppColors.textSecondaryDark
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  if (recipe.hardware.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      recipe.hardware.take(3).join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption2Emphasized.copyWith(
+                        color: isDark
+                            ? AppColors.primaryLight
+                            : AppColors.primaryText,
                       ),
                     ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+
+            // Ingredients Preview & Actions
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.base),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...recipe.ingredients.take(4).map((ing) {
+                    final isOwned = matcher.countMissing(
+                          recipe.copyWith(ingredients: [ing]),
+                          inStockPantry,
+                        ) ==
+                        0;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs / 2,
+                      ),
+                      child: Row(
+                        children: [
+                          AppIcon(
+                            isOwned ? AppIcons.check : AppIcons.shopping,
+                            selected: true,
+                            size: AppIconSize.inline,
+                            color: isOwned
+                                ? AppColors.success
+                                : AppColors.secondary,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              ing.displayName.isNotEmpty
+                                  ? ing.displayName
+                                  : ing.name,
+                              style: AppTypography.caption1.copyWith(
+                                color: isDark
+                                    ? AppColors.textPrimaryDark
+                                    : AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  if (recipe.ingredients.length > 4) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      t.recipeMoreItemsCount(recipe.ingredients.length - 4),
+                      style: AppTypography.caption2.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.base),
+
+                  if (!isSaved)
+                    SleraButton.filled(
+                      width: double.infinity,
+                      size: SleraButtonSize.small,
+                      isLoading: isSaving,
+                      icon: const AppIcon(
+                        AppIcons.bookmark,
+                        selected: true,
+                        size: AppIconSize.inline,
+                        color: AppColors.textOnPrimary,
+                      ),
+                      label: t.pantryChefConfirmAndSave,
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              final locale =
+                                  Localizations.localeOf(context).languageCode;
+                              final confirmed = await ref
+                                  .read(pantryChefNotifierProvider.notifier)
+                                  .confirmAndSaveRecipe(
+                                    recipe,
+                                    locale: locale,
+                                  );
+
+                              if (!context.mounted) return;
+                              if (confirmed != null) {
+                                SleraToast.success(context, t.recipeSaved);
+                              } else {
+                                SleraToast.error(
+                                  context,
+                                  t.errorSomethingWentWrong,
+                                );
+                              }
+                            },
+                    )
+                  else ...[
+                    Text(
+                      t.pantryChefSavedPersonalHint,
+                      style: AppTypography.caption2.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SleraButton.outlined(
+                            size: SleraButtonSize.small,
+                            icon: AppIcon(
+                              AppIcons.edit,
+                              size: AppIconSize.inline,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : AppColors.textPrimary,
+                            ),
+                            label: t.editRecipe,
+                            onPressed: () {
+                              Navigator.pop(context);
+                              context.push(
+                                RouteNames.recipeEditor,
+                                extra: savedRecipe,
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: SleraButton.filled(
+                            size: SleraButtonSize.small,
+                            icon: const AppIcon(
+                              AppIcons.cook,
+                              selected: true,
+                              size: AppIconSize.inline,
+                              color: AppColors.textOnPrimary,
+                            ),
+                            label: t.cookAction,
+                            onPressed: () {
+                              Navigator.pop(context);
+                              context.push(
+                                RouteNames.recipeDetailPath(savedRecipe!.id),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

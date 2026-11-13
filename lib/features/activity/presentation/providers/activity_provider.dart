@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../../../core/utils/logger.dart';
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 enum ActivityType { cooking, shopping, social }
@@ -24,83 +24,77 @@ class UserActivity {
 }
 
 final activityProvider = StreamProvider<List<UserActivity>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
+  final uid = verifiedAuthenticatedUid(ref);
+  if (uid == null) return Stream.value(const <UserActivity>[]);
 
-  return FirebaseFirestore.instance
-      .collection('activities')
-      .where('userId', isEqualTo: user.id)
-      .orderBy('timestamp', descending: true)
-      .limit(50)
-      .snapshots()
-      .handleError((e) {
-        Logger.error('Firestore stream failed', e, null, {
-          'collection': 'activities',
-        });
-      })
-      .map((snapshot) {
-        return snapshot.docs.map((doc) {
-          final data = doc.data();
-          return UserActivity(
-            id: doc.id,
-            type: ActivityType.values.firstWhere(
-              (e) => e.name == data['type'],
-              orElse: () => ActivityType.social,
-            ),
-            title: data['title'] ?? '',
-            subtitle: data['subtitle'] ?? '',
-            timestamp:
-                (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-            metadata: data['metadata'] as Map<String, dynamic>? ?? {},
-          );
-        }).toList();
-      });
+  return resilientFirestoreStream(
+    FirebaseFirestore.instance
+        .collection('activities')
+        .where('userId', isEqualTo: uid)
+        .orderBy('timestamp', descending: true)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = doc.data();
+            return UserActivity(
+              id: doc.id,
+              type: ActivityType.values.firstWhere(
+                (e) => e.name == data['type'],
+                orElse: () => ActivityType.social,
+              ),
+              title: data['title'] ?? '',
+              subtitle: data['subtitle'] ?? '',
+              timestamp:
+                  (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+              metadata: data['metadata'] as Map<String, dynamic>? ?? {},
+            );
+          }).toList();
+        }),
+    fallback: const <UserActivity>[],
+    contextLabel: 'activities',
+  );
 });
+
+Stream<List<Map<String, dynamic>>> _historyStreamForUser({
+  required Ref ref,
+  required String collection,
+}) {
+  final uid = verifiedAuthenticatedUid(ref);
+  final user = ref.watch(authStateProvider).value;
+  if (uid == null || user == null) {
+    return Stream.value(const <Map<String, dynamic>>[]);
+  }
+
+  final householdId = user.currentHouseholdId;
+  final baseQuery = FirebaseFirestore.instance.collection(collection);
+  final filteredQuery = (householdId != null && householdId.isNotEmpty)
+      ? baseQuery.where('householdId', isEqualTo: householdId)
+      : baseQuery.where('userId', isEqualTo: uid);
+
+  return resilientFirestoreStream(
+    filteredQuery
+        .orderBy('completedAt', descending: true)
+        .limit(30)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => {...doc.data(), 'id': doc.id})
+              .toList(),
+        ),
+    fallback: const <Map<String, dynamic>>[],
+    contextLabel: collection,
+  );
+}
 
 final shoppingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
   ref,
 ) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
-  final householdId = user.currentHouseholdId ?? 'private_${user.id}';
-
-  return FirebaseFirestore.instance
-      .collection('shopping_history')
-      .where('householdId', isEqualTo: householdId)
-      .orderBy('completedAt', descending: true)
-      .limit(30)
-      .snapshots()
-      .handleError((e) {
-        Logger.error('Firestore stream failed', e, null, {
-          'collection': 'shopping_history',
-        });
-      })
-      .map(
-        (snapshot) =>
-            snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList(),
-      );
+  return _historyStreamForUser(ref: ref, collection: 'shopping_history');
 });
 
 final cookingHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((
   ref,
 ) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value([]);
-  final householdId = user.currentHouseholdId ?? 'private_${user.id}';
-
-  return FirebaseFirestore.instance
-      .collection('cooking_history')
-      .where('householdId', isEqualTo: householdId)
-      .orderBy('completedAt', descending: true)
-      .limit(30)
-      .snapshots()
-      .handleError((e) {
-        Logger.error('Firestore stream failed', e, null, {
-          'collection': 'cooking_history',
-        });
-      })
-      .map(
-        (snapshot) =>
-            snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList(),
-      );
+  return _historyStreamForUser(ref: ref, collection: 'cooking_history');
 });

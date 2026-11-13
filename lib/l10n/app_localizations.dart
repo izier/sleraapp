@@ -5432,13 +5432,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatAddToPantry.
   ///
   /// In en, this message translates to:
-  /// **'Add to My Pantry'**
+  /// **'+ Pantry'**
   String get chatAddToPantry;
 
   /// No description provided for @chatAddToShopping.
   ///
   /// In en, this message translates to:
-  /// **'Add to My Shopping List'**
+  /// **'+ Shopping List'**
   String get chatAddToShopping;
 
   /// No description provided for @chatVote.
@@ -12744,160 +12744,490 @@ abstract class AppLocalizations {
   String get savedGifs;
 
   /// No description provided for @emojiTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji'**
   String get emojiTab;
 
   /// No description provided for @emojiCatRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
   String get emojiCatRecent;
 
   /// No description provided for @emojiCatFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
   String get emojiCatFavorites;
 
   /// No description provided for @emojiCatSmileys.
+  ///
+  /// In en, this message translates to:
+  /// **'Smileys & People'**
   String get emojiCatSmileys;
 
   /// No description provided for @emojiCatGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Gestures & Body'**
   String get emojiCatGestures;
 
   /// No description provided for @emojiCatFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & Drink'**
   String get emojiCatFood;
 
   /// No description provided for @emojiCatAnimals.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals & Nature'**
   String get emojiCatAnimals;
 
   /// No description provided for @emojiCatActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities'**
   String get emojiCatActivities;
 
   /// No description provided for @emojiCatTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel & Places'**
   String get emojiCatTravel;
 
   /// No description provided for @emojiCatObjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Objects & Symbols'**
   String get emojiCatObjects;
 
   /// No description provided for @emojiEmptyFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press any emoji to add to Favorites'**
   String get emojiEmptyFavorites;
 
   /// No description provided for @emojiEmptyRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No recently used emojis'**
   String get emojiEmptyRecent;
 
   /// No description provided for @emojiNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No emojis found'**
   String get emojiNoResults;
 
   /// No description provided for @stickerAllPacks.
+  ///
+  /// In en, this message translates to:
+  /// **'All Packs'**
   String get stickerAllPacks;
 
   /// No description provided for @stickerMyStickersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'My Stickers ({count})'**
   String stickerMyStickersCount(int count);
 
   /// No description provided for @stickerEmptyFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press a sticker to favorite it'**
   String get stickerEmptyFavorites;
 
   /// No description provided for @stickerEmptyRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent stickers'**
   String get stickerEmptyRecent;
 
   /// No description provided for @stickerNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No stickers found'**
   String get stickerNoResults;
 
   /// No description provided for @stickerAddedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom sticker added'**
   String get stickerAddedToast;
 
   /// No description provided for @stickerRemovedFromFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Favorites'**
   String get stickerRemovedFromFavorites;
 
   /// No description provided for @stickerAddedToFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Favorites'**
   String get stickerAddedToFavorites;
 
   /// No description provided for @stickerRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Favorites'**
   String get stickerRemoveAction;
 
   /// No description provided for @stickerAddFavoriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites'**
   String get stickerAddFavoriteAction;
 
   /// No description provided for @stickerDeleteCustomAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Custom Sticker'**
   String get stickerDeleteCustomAction;
 
   /// No description provided for @stickerSendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Sticker'**
   String get stickerSendAction;
 
   /// No description provided for @gifTrending.
+  ///
+  /// In en, this message translates to:
+  /// **'Trending'**
   String get gifTrending;
 
   /// No description provided for @gifCatCooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking'**
   String get gifCatCooking;
 
   /// No description provided for @gifCatFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
   String get gifCatFood;
 
   /// No description provided for @gifCatReaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaction'**
   String get gifCatReaction;
 
   /// No description provided for @gifCatCelebration.
+  ///
+  /// In en, this message translates to:
+  /// **'Celebration'**
   String get gifCatCelebration;
 
   /// No description provided for @gifEmptySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press a GIF to save it'**
   String get gifEmptySaved;
 
   /// No description provided for @gifEmptyRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent GIFs'**
   String get gifEmptyRecent;
 
   /// No description provided for @gifNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No GIFs found'**
   String get gifNoResults;
 
   /// No description provided for @gifRemovedFromSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Saved GIFs'**
   String get gifRemovedFromSaved;
 
   /// No description provided for @gifAddedToSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to GIFs'**
   String get gifAddedToSaved;
 
   /// No description provided for @gifUnsaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Saved GIFs'**
   String get gifUnsaveAction;
 
   /// No description provided for @gifSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save GIF'**
   String get gifSaveAction;
 
   /// No description provided for @gifSendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send GIF'**
   String get gifSendAction;
 
   /// No description provided for @gifBadgeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GIF'**
   String get gifBadgeLabel;
 
   /// No description provided for @chatCookingActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking Activity'**
   String get chatCookingActivity;
 
   /// No description provided for @chatGroceryTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Grocery Trip'**
   String get chatGroceryTrip;
 
   /// No description provided for @chatPollMultipleChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice'**
   String get chatPollMultipleChoice;
 
   /// No description provided for @chatPollSingleChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Single choice'**
   String get chatPollSingleChoice;
 
   /// No description provided for @chatOpenInMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Maps'**
   String get chatOpenInMaps;
 
   /// No description provided for @chatSharedRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Recipe'**
   String get chatSharedRecipe;
 
   /// No description provided for @chatViewRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'View Recipe'**
   String get chatViewRecipe;
 
   /// No description provided for @chatVoiceMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Message'**
   String get chatVoiceMessage;
 
   /// No description provided for @chatPantryLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location: {location}'**
   String chatPantryLocation(String location);
 
   /// No description provided for @chatExpiresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
   String chatExpiresOn(String date);
 
   /// No description provided for @chatExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
   String get chatExpired;
 
   /// No description provided for @chatExpiresInDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in 1 day'**
   String get chatExpiresInDay;
 
   /// No description provided for @chatExpiresInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {days} days'**
   String chatExpiresInDays(int days);
+
+  /// No description provided for @pantryChefNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New Chat'**
+  String get pantryChefNewChat;
+
+  /// No description provided for @pantryChefSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String pantryChefSelectAll(int count);
+
+  /// No description provided for @pantryChefSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{selected} of {total} selected'**
+  String pantryChefSelectedCount(int selected, int total);
+
+  /// No description provided for @pantryChefPersonalizationOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile active'**
+  String get pantryChefPersonalizationOn;
+
+  /// No description provided for @pantryChefPersonalizationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest mode'**
+  String get pantryChefPersonalizationOff;
+
+  /// No description provided for @pantryChefPersonalizationSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Respects {summary}'**
+  String pantryChefPersonalizationSummary(String summary);
+
+  /// No description provided for @pantryChefPersonalizationServings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} servings'**
+  String pantryChefPersonalizationServings(int count);
+
+  /// No description provided for @pantryChefQuickQuickLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick < 15m'**
+  String get pantryChefQuickQuickLabel;
+
+  /// No description provided for @pantryChefQuickQuickPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a fast recipe under 15 minutes using my ingredients.'**
+  String get pantryChefQuickQuickPrompt;
+
+  /// No description provided for @pantryChefQuickComfortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfort Food'**
+  String get pantryChefQuickComfortLabel;
+
+  /// No description provided for @pantryChefQuickComfortPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a cozy, comforting home-cooked recipe using my ingredients.'**
+  String get pantryChefQuickComfortPrompt;
+
+  /// No description provided for @pantryChefQuickProteinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'High Protein'**
+  String get pantryChefQuickProteinLabel;
+
+  /// No description provided for @pantryChefQuickProteinPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a high-protein recipe prioritized for my ingredients.'**
+  String get pantryChefQuickProteinPrompt;
+
+  /// No description provided for @pantryChefQuickBreakfastLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakfast'**
+  String get pantryChefQuickBreakfastLabel;
+
+  /// No description provided for @pantryChefQuickBreakfastPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a simple, tasty breakfast recipe using my ingredients.'**
+  String get pantryChefQuickBreakfastPrompt;
+
+  /// No description provided for @pantryChefTweakFaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster'**
+  String get pantryChefTweakFaster;
+
+  /// No description provided for @pantryChefTweakFasterPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tweak the current recipe to take less time and fewer steps.'**
+  String get pantryChefTweakFasterPrompt;
+
+  /// No description provided for @pantryChefTweakHealthier.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthier'**
+  String get pantryChefTweakHealthier;
+
+  /// No description provided for @pantryChefTweakHealthierPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tweak the current recipe to be lighter and healthier while keeping the flavor.'**
+  String get pantryChefTweakHealthierPrompt;
+
+  /// No description provided for @pantryChefTweakSpicier.
+  ///
+  /// In en, this message translates to:
+  /// **'Spicier'**
+  String get pantryChefTweakSpicier;
+
+  /// No description provided for @pantryChefTweakSpicierPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tweak the current recipe to add a balanced spicy kick.'**
+  String get pantryChefTweakSpicierPrompt;
+
+  /// No description provided for @pantryChefTweakSimpler.
+  ///
+  /// In en, this message translates to:
+  /// **'Simpler'**
+  String get pantryChefTweakSimpler;
+
+  /// No description provided for @pantryChefTweakSimplerPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Simplify the current recipe using fewer ingredients and minimal cookware.'**
+  String get pantryChefTweakSimplerPrompt;
+
+  /// No description provided for @pantryChefConfirmAndSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm & Save Recipe'**
+  String get pantryChefConfirmAndSave;
+
+  /// No description provided for @pantryChefSavedPersonalBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Recipe Saved'**
+  String get pantryChefSavedPersonalBadge;
+
+  /// No description provided for @pantryChefSavedPersonalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved privately to your recipes. Edit anytime or start cooking.'**
+  String get pantryChefSavedPersonalHint;
+
+  /// No description provided for @pantryChefReplyToTweakHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply to tweak this recipe (e.g. swap ingredient, servings)...'**
+  String get pantryChefReplyToTweakHint;
+
+  /// No description provided for @pantryChefEmptyPantryStrictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your pantry is empty. Add items or switch to Flexible mode for ideas.'**
+  String get pantryChefEmptyPantryStrictHint;
+
+  /// No description provided for @pantryChefExpiringTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring'**
+  String get pantryChefExpiringTag;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

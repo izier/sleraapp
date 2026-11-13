@@ -333,13 +333,16 @@ class _SavedBitesList extends ConsumerWidget {
               crossAxisSpacing: AppSpacing.md,
               childAspectRatio: 0.65,
             ),
-            itemCount: bites.length,
+            itemCount: filtered.length,
             itemBuilder: (context, index) {
-              final bite = bites[index];
+              final bite = filtered[index];
               return SleraCard.elevated(
                 borderRadius: AppRadius.card,
                 padding: EdgeInsets.zero,
-                onTap: () => context.push(RouteNames.videoFeed),
+                onTap: () => context.push(
+                  RouteNames.videoFeed,
+                  extra: {'biteId': bite.id},
+                ),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [

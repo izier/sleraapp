@@ -1,13 +1,21 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+typedef VideoControllerBuilder = VideoPlayerController Function(String url);
+
 class VideoPreloadManager {
-  VideoPreloadManager({this.maxCacheSize = 4});
+  VideoPreloadManager({
+    this.maxCacheSize = 4,
+    @visibleForTesting VideoControllerBuilder? controllerBuilder,
+  }) : _controllerBuilder = controllerBuilder;
 
   final int maxCacheSize;
+  final VideoControllerBuilder? _controllerBuilder;
   final Map<String, VideoPlayerController> _cache = {};
-  final Set<String> _loadingUrls = {};
+  final Map<String, Future<VideoPlayerController?>> _inFlight = {};
+  int _generation = 0;
 
   int get cachedCount => _cache.length;
 
@@ -15,11 +23,18 @@ class VideoPreloadManager {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return null;
 
-    if (_cache.containsKey(cleanUrl)) {
-      final controller = _cache[cleanUrl]!;
-      if (controller.value.isInitialized) {
-        return controller;
+    final existing = _cache[cleanUrl];
+    if (existing != null) {
+      if (existing.value.isInitialized) {
+        return existing;
       }
+      _cache.remove(cleanUrl);
+      existing.dispose();
+    }
+
+    final pending = _inFlight[cleanUrl];
+    if (pending != null) {
+      return pending;
     }
 
     return _initializeAndCache(cleanUrl);
@@ -29,46 +44,69 @@ class VideoPreloadManager {
     for (final url in urls) {
       final cleanUrl = url.trim();
       if (cleanUrl.isEmpty) continue;
-      if (_cache.containsKey(cleanUrl) || _loadingUrls.contains(cleanUrl)) {
+      if (_cache.containsKey(cleanUrl) || _inFlight.containsKey(cleanUrl)) {
         continue;
       }
-      if (_cache.length >= maxCacheSize) {
+      if (_cache.length + _inFlight.length >= maxCacheSize) {
         break;
       }
+      // Fire-and-forget; _inFlight lets callers await the same Future.
       _initializeAndCache(cleanUrl);
     }
   }
 
-  Future<VideoPlayerController?> _initializeAndCache(String url) async {
-    if (_loadingUrls.contains(url)) return null;
-    _loadingUrls.add(url);
+  Future<VideoPlayerController?> _initializeAndCache(String url) {
+    final existingFuture = _inFlight[url];
+    if (existingFuture != null) return existingFuture;
 
-    try {
-      final uri = Uri.tryParse(url);
-      final isNetwork = url.startsWith('http://') || url.startsWith('https://');
+    final generation = _generation;
+    late final Future<VideoPlayerController?> future;
+    future = () async {
+      VideoPlayerController? controller;
+      try {
+        if (_controllerBuilder != null) {
+          controller = _controllerBuilder(url);
+        } else {
+          final uri = Uri.tryParse(url);
+          final isNetwork =
+              url.startsWith('http://') || url.startsWith('https://');
 
-      VideoPlayerController controller;
-      if (isNetwork && uri != null) {
-        controller = VideoPlayerController.networkUrl(uri);
-      } else {
-        controller = VideoPlayerController.file(File(url));
+          if (isNetwork && uri != null) {
+            controller = VideoPlayerController.networkUrl(uri);
+          } else {
+            controller = VideoPlayerController.file(File(url));
+          }
+        }
+
+        await controller.initialize();
+        await controller.setLooping(true);
+
+        if (generation != _generation) {
+          await controller.dispose();
+          return null;
+        }
+
+        _cache[url] = controller;
+        _trimCacheIfNeeded();
+        return controller;
+      } catch (_) {
+        try {
+          await controller?.dispose();
+        } catch (_) {}
+        return null;
+      } finally {
+        if (_inFlight[url] == future) {
+          _inFlight.remove(url);
+        }
       }
+    }();
 
-      await controller.initialize();
-      controller.setLooping(true);
-
-      _cache[url] = controller;
-      _loadingUrls.remove(url);
-      _trimCacheIfNeeded();
-      return controller;
-    } catch (_) {
-      _loadingUrls.remove(url);
-      return null;
-    }
+    _inFlight[url] = future;
+    return future;
   }
 
   void _trimCacheIfNeeded() {
-    if (_cache.length > maxCacheSize) {
+    while (_cache.length > maxCacheSize) {
       final oldestKey = _cache.keys.first;
       final controller = _cache.remove(oldestKey);
       controller?.pause();
@@ -89,12 +127,13 @@ class VideoPreloadManager {
   }
 
   void disposeAll() {
+    _generation++;
     for (final controller in _cache.values) {
       controller.pause();
       controller.dispose();
     }
     _cache.clear();
-    _loadingUrls.clear();
+    _inFlight.clear();
   }
 }
 

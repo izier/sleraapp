@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,15 +34,17 @@ class KitchenToolsSheet extends StatelessWidget {
         Text(
           t.kitchenToolsSubtitle,
           style: AppTypography.subheadline.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: isDark
+                ? AppColors.textSecondaryDark
+                : AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
         _ToolTile(
-          icon: CupertinoIcons.sparkles,
-          iconColor: theme.colorScheme.primary,
+          svgIcon: SleraIcons.sparklesFill,
+          iconColor: AppColors.primary,
           iconBg: isDark
-              ? theme.colorScheme.primary.withValues(alpha: 0.18)
+              ? AppColors.primary.withValues(alpha: 0.18)
               : AppColors.primarySurface,
           title: t.pantryChefBannerTitle,
           subtitle: t.pantryChefBannerSubtitle,
@@ -54,7 +55,7 @@ class KitchenToolsSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ToolTile(
-          icon: CupertinoIcons.chart_bar_alt_fill,
+          svgIcon: SleraIcons.chart_pieFill,
           iconColor: AppColors.success,
           iconBg: isDark
               ? AppColors.successSurfaceDark
@@ -68,11 +69,9 @@ class KitchenToolsSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ToolTile(
-          icon: CupertinoIcons.chat_bubble_2_fill,
-          iconColor: theme.colorScheme.tertiary,
-          iconBg: isDark
-              ? theme.colorScheme.tertiary.withValues(alpha: 0.18)
-              : theme.colorScheme.tertiaryContainer,
+          svgIcon: SleraIcons.chat_bubble_2Fill,
+          iconColor: AppColors.info,
+          iconBg: isDark ? AppColors.infoSurfaceDark : AppColors.infoSurface,
           title: t.receiptForwarderTitle,
           subtitle: t.receiptForwarderSubtitle,
           onTap: () {
@@ -82,11 +81,11 @@ class KitchenToolsSheet extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ToolTile(
-          icon: CupertinoIcons.person_2_fill,
-          iconColor: theme.colorScheme.secondary,
+          svgIcon: SleraIcons.person_2Fill,
+          iconColor: isDark ? AppColors.secondaryLight : AppColors.secondaryDark,
           iconBg: isDark
-              ? theme.colorScheme.secondary.withValues(alpha: 0.18)
-              : theme.colorScheme.secondaryContainer,
+              ? AppColors.warningSurfaceDark
+              : AppColors.warningSurface,
           title: t.householdSettings,
           subtitle: t.settingsHouseholdBoundary,
           onTap: () {
@@ -101,7 +100,7 @@ class KitchenToolsSheet extends StatelessWidget {
 
 class _ToolTile extends StatelessWidget {
   const _ToolTile({
-    required this.icon,
+    required this.svgIcon,
     required this.iconColor,
     required this.iconBg,
     required this.title,
@@ -109,7 +108,7 @@ class _ToolTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final String svgIcon;
   final Color iconColor;
   final Color iconBg;
   final String title;
@@ -118,9 +117,9 @@ class _ToolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final appTheme =
-        theme.extension<AppThemeExtension>() ?? AppThemeExtension.light;
+        Theme.of(context).extension<AppThemeExtension>() ?? AppThemeExtension.light;
 
     return Material(
       color: appTheme.surfaceAltColor,
@@ -133,13 +132,19 @@ class _ToolTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: AppSpacing.xxl,
+                height: AppSpacing.xxl,
                 decoration: BoxDecoration(
                   color: iconBg,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(icon, color: iconColor, size: 22),
+                child: Center(
+                  child: AppIcon.svg(
+                    svgIcon,
+                    size: AppIconSize.control,
+                    color: iconColor,
+                  ),
+                ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -149,25 +154,29 @@ class _ToolTile extends StatelessWidget {
                     Text(
                       title,
                       style: AppTypography.headline.copyWith(
-                        color: theme.colorScheme.onSurface,
+                        color: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs / 2),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption1.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                CupertinoIcons.chevron_forward,
-                color: theme.colorScheme.outlineVariant,
-                size: 16,
+              AppIcon.svg(
+                SleraIcons.chevron_forward,
+                color: isDark ? AppColors.borderDark : AppColors.textTertiary,
+                size: AppIconSize.inline,
               ),
             ],
           ),

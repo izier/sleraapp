@@ -19,6 +19,8 @@ import '../../../../shared/widgets/layout/adaptive_content_width.dart';
 import '../../../../shared/widgets/layout/app_empty_state.dart';
 import '../../../../shared/widgets/loading/loading_widgets.dart';
 import '../../../../shared/widgets/media/user_avatar.dart';
+import '../../../../shared/widgets/modals/adaptive_dialog.dart';
+import '../../../../shared/widgets/modals/slera_text_input_dialog.dart';
 import '../../../../services/sharing/share_card_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../kitchen/presentation/widgets/kitchen_switcher_sheet.dart';
@@ -457,105 +459,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     String currentName,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: currentName);
-    final formKey = GlobalKey<FormState>();
-    final theme = Theme.of(context);
-
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        backgroundColor: theme.colorScheme.surface,
-        title: Text(
-          t.renameHousehold,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  hintText: t.renameHouseholdHint,
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.md,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.dividerColor.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.dividerColor.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.colorScheme.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return t.renameHouseholdHint;
-                  }
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.onSurfaceVariant,
-            ),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: theme.colorScheme.onPrimary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.button),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-            ),
-            onPressed: () {
-              if (formKey.currentState?.validate() == true) {
-                Navigator.pop(dialogCtx, controller.text.trim());
-              }
-            },
-            child: Text(t.save),
-          ),
-        ],
-      ),
+    final newName = await showSleraTextInputDialog(
+      context,
+      title: t.renameHousehold,
+      hintText: t.renameHouseholdHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.save,
+      initialValue: currentName,
+      textCapitalization: TextCapitalization.words,
     );
 
     if (newName != null && newName.isNotEmpty && newName != currentName) {
@@ -583,25 +494,13 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     String userId,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final confirmed = await showAdaptiveDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (dialogCtx) => AlertDialog.adaptive(
-        title: Text(t.leaveHouseholdConfirmTitle),
-        content: Text(t.leaveHouseholdConfirmMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: Text(t.leaveHousehold),
-          ),
-        ],
-      ),
+      title: t.leaveHouseholdConfirmTitle,
+      message: t.leaveHouseholdConfirmMessage,
+      cancelText: t.cancel,
+      confirmText: t.leaveHousehold,
+      isDestructive: true,
     );
 
     if (confirmed == true) {
@@ -620,25 +519,13 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     String householdName,
   ) async {
     final t = AppLocalizations.of(context)!;
-    final confirmed = await showAdaptiveDialog<bool>(
+    final confirmed = await AdaptiveDialog.showConfirmation(
       context: context,
-      builder: (dialogCtx) => AlertDialog.adaptive(
-        title: Text(t.deleteKitchenConfirmTitle),
-        content: Text(t.deleteKitchenConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: Text(t.deleteKitchen),
-          ),
-        ],
-      ),
+      title: t.deleteKitchenConfirmTitle,
+      message: t.deleteKitchenConfirmBody,
+      cancelText: t.cancel,
+      confirmText: t.deleteKitchen,
+      isDestructive: true,
     );
 
     if (confirmed == true && mounted) {
@@ -712,104 +599,14 @@ class _HouseholdSettingsPageState extends ConsumerState<HouseholdSettingsPage> {
     String? initialCode,
   }) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: initialCode ?? '');
-    final formKey = GlobalKey<FormState>();
-    final theme = Theme.of(context);
-
-    final code = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        backgroundColor: theme.colorScheme.surface,
-        title: Text(
-          t.joinHousehold,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: t.joinHouseholdCodeHint,
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.md,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.dividerColor.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.dividerColor.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: theme.colorScheme.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return t.joinHouseholdCodeHint;
-                  }
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.onSurfaceVariant,
-            ),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: theme.colorScheme.onPrimary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.button),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-            ),
-            onPressed: () {
-              if (formKey.currentState?.validate() == true) {
-                Navigator.pop(dialogCtx, controller.text.trim());
-              }
-            },
-            child: Text(t.joinHousehold),
-          ),
-        ],
-      ),
+    final code = await showSleraTextInputDialog(
+      context,
+      title: t.joinHousehold,
+      hintText: t.joinHouseholdCodeHint,
+      cancelLabel: t.cancel,
+      confirmLabel: t.joinHousehold,
+      initialValue: initialCode ?? '',
+      textCapitalization: TextCapitalization.none,
     );
 
     if (code != null && code.isNotEmpty) {

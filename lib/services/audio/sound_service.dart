@@ -6,71 +6,98 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/providers/app_settings_provider.dart';
+import 'slera_sound.dart';
+import 'web_sfx_player.dart';
 
-/// Available sounds across Slera with their asset paths.
-enum SleraSound {
-  // Inventory & Shopping (Category A)
-  actionPop('sfx_action_pop.wav'),
-  leftoverCleared('sfx_leftover_cleared.wav'),
-  inventoryTransfer('sfx_inventory_transfer.wav'),
-
-  // Cooking Mode & Alarms (Category B)
-  timerAlarm('sfx_timer_alarm.wav', isLoopable: true),
-  timerPreAlert('sfx_timer_pre_alert.wav'),
-  cookingCompleted('sfx_cooking_completed.wav'),
-
-  // AI & Intelligence (Category C)
-  aiMagicRecipe('sfx_ai_magic_recipe.wav'),
-  voiceMicStart('sfx_voice_mic_start.wav'),
-  voiceMicStop('sfx_voice_mic_stop.wav'),
-  marketRadarDeal('sfx_market_radar_deal.wav'),
-
-  // Calling & Video (Category D)
-  callIncoming('sfx_call_ringtone_incoming.wav', isLoopable: true),
-  callOutgoing('sfx_call_ringback_outgoing.wav', isLoopable: true),
-  callConnected('sfx_call_connected.wav'),
-  callEnded('sfx_call_ended.wav'),
-
-  // Chat & Social (Category E)
-  messageSent('sfx_message_sent.wav'),
-  messageReceived('sfx_message_received.wav'),
-  socialLikeBookmark('sfx_social_like_bookmark.wav'),
-
-  // Brand Sonic Identity (Category F)
-  brandSonicLogo('sfx_brand_sonic_logo.wav');
-
-  const SleraSound(this.fileName, {this.isLoopable = false});
-
-  final String fileName;
-  final bool isLoopable;
-
-  String get assetPath => 'sounds/$fileName';
-}
-
-/// Types of haptic vibration paired with audio cues.
-enum SleraHaptic { selection, light, medium, heavy, none }
+export 'slera_sound.dart';
 
 /// Core audio feedback service for Slera.
 ///
-/// Handles single-shot micro SFX, sequential step ladders, and loopable alarms / ringtones.
+/// Handles single-shot micro SFX, sequential step ladders, and loopable alarms / ringtones
+/// while honoring OS/device mute & sound-effect settings.
 class SoundService {
-  SoundService(this._ref);
+  SoundService(
+    this._ref, {
+    @visibleForTesting Future<bool> Function({bool isAlarm})?
+    deviceSoundAllowedChecker,
+    @visibleForTesting Future<void> Function(String assetPath, double volume)?
+    assetPlayerOverride,
+  }) : _deviceSoundAllowedChecker = deviceSoundAllowedChecker,
+       _assetPlayerOverride = assetPlayerOverride;
+
+  static const double defaultSfxVolume = 0.45;
+  static const MethodChannel _audioDeviceChannel = MethodChannel(
+    'slera/audio_device',
+  );
+
+  static final AudioContext _sfxAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.assistanceSonification,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.ambient,
+    ),
+  );
+
+  static final AudioContext _alarmAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.alarm,
+      audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+  );
 
   final Ref _ref;
+  final Future<bool> Function({bool isAlarm})? _deviceSoundAllowedChecker;
+  final Future<void> Function(String assetPath, double volume)?
+  _assetPlayerOverride;
+
   AudioPlayer? _sfxPlayer;
   AudioPlayer? _loopPlayer;
+  WebSfxPlayer? _webPlayer;
   SleraSound? _currentLoopingSound;
 
   AudioPlayer get _getSfxPlayer =>
       _sfxPlayer ??= AudioPlayer()..setPlayerMode(PlayerMode.lowLatency);
   AudioPlayer get _getLoopPlayer =>
       _loopPlayer ??= AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+  WebSfxPlayer get _getWebPlayer => _webPlayer ??= WebSfxPlayer();
 
-  /// Triggers a one-shot sound effect, respecting user settings and triggering paired haptics.
+  Future<bool> _isDeviceSoundAllowed({bool isAlarm = false}) async {
+    final override = _deviceSoundAllowedChecker;
+    if (override != null) {
+      return override(isAlarm: isAlarm);
+    }
+
+    if (kIsWeb) return true;
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final method = isAlarm ? 'canPlayAlarm' : 'canPlaySoundEffects';
+        final allowed = await _audioDeviceChannel.invokeMethod<bool>(method);
+        return allowed ?? true;
+      } catch (_) {
+        // Channel unavailable in unit tests or unsupported embedders.
+        return true;
+      }
+    }
+
+    // On iOS, AVAudioSessionCategory.ambient automatically obeys the physical Mute switch.
+    return true;
+  }
+
+  /// Triggers a one-shot sound effect, respecting user settings, device mute/SFX settings,
+  /// and triggering paired haptics.
   Future<void> play(
     SleraSound sound, {
     SleraHaptic haptic = SleraHaptic.light,
-    double volume = 1.0,
+    double volume = defaultSfxVolume,
   }) async {
     _triggerHaptic(haptic);
 
@@ -78,20 +105,26 @@ class SoundService {
       final soundEnabled = _ref.read(soundEffectsEnabledProvider);
       if (!soundEnabled) return;
 
-      final player = _getSfxPlayer;
-      await player.setVolume(volume.clamp(0.0, 1.0));
-      await player.stop();
-      final playFuture = player.play(AssetSource(sound.assetPath));
-      if (kIsWeb) {
-        await playFuture.timeout(const Duration(seconds: 2));
-      } else {
-        await playFuture;
-      }
-    } catch (e) {
-      if (kIsWeb && (e is TimeoutException || e.toString().contains('NotAllowedError'))) {
-        // Expected when browser autoplay policy blocks sound before user interaction
+      final deviceAllowed = await _isDeviceSoundAllowed();
+      if (!deviceAllowed) return;
+
+      final safeVolume = volume.clamp(0.0, 1.0);
+      if (kIsWeb && _assetPlayerOverride == null) {
+        await _getWebPlayer.play(sound, volume: safeVolume);
         return;
       }
+
+      if (_assetPlayerOverride != null) {
+        await _assetPlayerOverride(sound.assetPath, safeVolume);
+        return;
+      }
+
+      final player = _getSfxPlayer;
+      await player.setAudioContext(_sfxAudioContext);
+      await player.setVolume(safeVolume);
+      await player.stop();
+      await player.play(AssetSource(sound.assetPath));
+    } catch (e) {
       debugPrint('[SoundService] play error for ${sound.fileName}: $e');
     }
   }
@@ -101,6 +134,7 @@ class SoundService {
     int stepNumber, {
     int maxSteps = 5,
     SleraHaptic haptic = SleraHaptic.selection,
+    double volume = defaultSfxVolume,
   }) async {
     _triggerHaptic(haptic);
 
@@ -108,30 +142,64 @@ class SoundService {
       final soundEnabled = _ref.read(soundEffectsEnabledProvider);
       if (!soundEnabled) return;
 
+      final deviceAllowed = await _isDeviceSoundAllowed();
+      if (!deviceAllowed) return;
+
       final clampedStep = stepNumber.clamp(1, maxSteps);
+      final safeVolume = volume.clamp(0.0, 1.0);
+      if (kIsWeb && _assetPlayerOverride == null) {
+        await _getWebPlayer.playStep(clampedStep, volume: safeVolume);
+        return;
+      }
+
       final assetPath = 'sounds/sfx_action_pop_step$clampedStep.wav';
+      if (_assetPlayerOverride != null) {
+        await _assetPlayerOverride(assetPath, safeVolume);
+        return;
+      }
+
       final player = _getSfxPlayer;
+      await player.setAudioContext(_sfxAudioContext);
+      await player.setVolume(safeVolume);
       await player.stop();
       await player.play(AssetSource(assetPath));
     } catch (e) {
       // Fallback to primary action pop if step file is unavailable
       debugPrint('[SoundService] playStep fallback for step $stepNumber: $e');
-      await play(SleraSound.actionPop, haptic: SleraHaptic.none);
+      await play(SleraSound.actionPop, haptic: SleraHaptic.none, volume: volume);
     }
   }
 
   /// Starts playing a loopable sound (e.g. [SleraSound.timerAlarm], [SleraSound.callIncoming], [SleraSound.callOutgoing]).
-  Future<void> startLoop(SleraSound sound, {double volume = 1.0}) async {
+  Future<void> startLoop(SleraSound sound, {double volume = 0.85}) async {
     try {
       final soundEnabled = _ref.read(soundEffectsEnabledProvider);
       if (!soundEnabled) return;
 
+      final isAlarm = sound == SleraSound.timerAlarm;
+      final deviceAllowed = await _isDeviceSoundAllowed(isAlarm: isAlarm);
+      if (!deviceAllowed) return;
+
       if (_currentLoopingSound == sound) return;
 
       _currentLoopingSound = sound;
+      final safeVolume = volume.clamp(0.0, 1.0);
+      if (kIsWeb && _assetPlayerOverride == null) {
+        await _getWebPlayer.startLoop(sound, volume: safeVolume);
+        return;
+      }
+
+      if (_assetPlayerOverride != null) {
+        await _assetPlayerOverride(sound.assetPath, safeVolume);
+        return;
+      }
+
       final player = _getLoopPlayer;
+      await player.setAudioContext(
+        isAlarm ? _alarmAudioContext : _sfxAudioContext,
+      );
       await player.stop();
-      await player.setVolume(volume.clamp(0.0, 1.0));
+      await player.setVolume(safeVolume);
       await player.play(AssetSource(sound.assetPath));
     } catch (e) {
       debugPrint('[SoundService] startLoop error for ${sound.fileName}: $e');
@@ -142,6 +210,9 @@ class SoundService {
   Future<void> stopLoop() async {
     _currentLoopingSound = null;
     try {
+      if (kIsWeb) {
+        await _webPlayer?.stopLoop();
+      }
       await _loopPlayer?.stop();
     } catch (e) {
       debugPrint('[SoundService] stopLoop error: $e');
@@ -204,6 +275,7 @@ class SoundService {
   void dispose() {
     _sfxPlayer?.dispose();
     _loopPlayer?.dispose();
+    _webPlayer?.dispose();
   }
 }
 

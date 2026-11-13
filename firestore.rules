@@ -1929,7 +1929,8 @@ service cloud.firestore {
     match /household_invitations/{inviteId} {
       allow read: if signedIn() && (
         resource.data.invitedUserId == request.auth.uid ||
-        resource.data.inviterId == request.auth.uid
+        resource.data.inviterId == request.auth.uid ||
+        isHouseholdOwner(resource.data.householdId)
       );
       allow write: if false;
     }

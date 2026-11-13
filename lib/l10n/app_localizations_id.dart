@@ -2837,10 +2837,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get chatAddToPantry => 'Tambah ke Dapur Saya';
+  String get chatAddToPantry => '+ Dapur';
 
   @override
-  String get chatAddToShopping => 'Tambah ke Daftar Belanja';
+  String get chatAddToShopping => '+ Daftar Belanja';
 
   @override
   String get chatVote => 'Pilih';
@@ -7068,4 +7068,99 @@ class AppLocalizationsId extends AppLocalizations {
   String chatExpiresInDays(int days) {
     return 'Kedaluwarsa dalam $days hari';
   }
+
+  @override
+  String get pantryChefNewChat => 'Obrolan Baru';
+
+  @override
+  String pantryChefSelectAll(int count) {
+    return 'Semua ($count)';
+  }
+
+  @override
+  String pantryChefSelectedCount(int selected, int total) {
+    return '$selected dari $total dipilih';
+  }
+
+  @override
+  String get pantryChefPersonalizationOn => 'Profil aktif';
+
+  @override
+  String get pantryChefPersonalizationOff => 'Mode tamu';
+
+  @override
+  String pantryChefPersonalizationSummary(String summary) {
+    return 'Mengikuti $summary';
+  }
+
+  @override
+  String pantryChefPersonalizationServings(int count) {
+    return '$count porsi';
+  }
+
+  @override
+  String get pantryChefQuickQuickLabel => 'Cepat < 15m';
+
+  @override
+  String get pantryChefQuickQuickPrompt => 'Sarankan resep cepat di bawah 15 menit menggunakan bahan saya.';
+
+  @override
+  String get pantryChefQuickComfortLabel => 'Masakan Hangat';
+
+  @override
+  String get pantryChefQuickComfortPrompt => 'Buatkan resep masakan rumahan yang hangat dan nyaman dari bahan saya.';
+
+  @override
+  String get pantryChefQuickProteinLabel => 'Tinggi Protein';
+
+  @override
+  String get pantryChefQuickProteinPrompt => 'Buatkan resep tinggi protein yang mengutamakan bahan saya.';
+
+  @override
+  String get pantryChefQuickBreakfastLabel => 'Sarapan';
+
+  @override
+  String get pantryChefQuickBreakfastPrompt => 'Sarankan resep sarapan praktis dan lezat dari bahan saya.';
+
+  @override
+  String get pantryChefTweakFaster => 'Lebih Cepat';
+
+  @override
+  String get pantryChefTweakFasterPrompt => 'Ubah resep ini agar waktu memasak lebih singkat dan langkah lebih ringkas.';
+
+  @override
+  String get pantryChefTweakHealthier => 'Lebih Sehat';
+
+  @override
+  String get pantryChefTweakHealthierPrompt => 'Ubah resep ini agar lebih sehat dan ringan tanpa mengurangi rasa.';
+
+  @override
+  String get pantryChefTweakSpicier => 'Lebih Pedas';
+
+  @override
+  String get pantryChefTweakSpicierPrompt => 'Ubah resep ini agar cita rasanya lebih pedas dan seimbang.';
+
+  @override
+  String get pantryChefTweakSimpler => 'Lebih Simpel';
+
+  @override
+  String get pantryChefTweakSimplerPrompt => 'Sederhanakan resep ini dengan lebih sedikit bahan dan alat masak minimal.';
+
+  @override
+  String get pantryChefConfirmAndSave => 'Konfirmasi & Simpan Resep';
+
+  @override
+  String get pantryChefSavedPersonalBadge => 'Resep Pribadi Tersimpan';
+
+  @override
+  String get pantryChefSavedPersonalHint => 'Disimpan pribadi di resep Anda. Bisa diedit kapan saja atau langsung dimasak.';
+
+  @override
+  String get pantryChefReplyToTweakHint => 'Balas untuk ubah resep (mis. ganti bahan, atur porsi)...';
+
+  @override
+  String get pantryChefEmptyPantryStrictHint => 'Stok dapur kosong. Tambah bahan atau pindah ke mode Fleksibel.';
+
+  @override
+  String get pantryChefExpiringTag => 'Segera Habis';
 }

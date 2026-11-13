@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/tokens/app_radius.dart';
+import '../../../app/theme/tokens/app_spacing.dart';
+import '../buttons/slera_button.dart';
 
 class AdaptiveDialog extends StatelessWidget {
   const AdaptiveDialog({
@@ -135,14 +137,102 @@ class AdaptiveDialog extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
-    return AlertDialog(
-      title: Text(title),
-      content: body,
-      actions: actions,
+    return Dialog(
       shape:
           theme.dialogTheme.shape ??
           const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
-      backgroundColor: theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface,
+      backgroundColor:
+          theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.lg,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: DefaultTextStyle.merge(
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    child: body,
+                  ),
+                ),
+              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                SleraDialogActionBar(actions: actions),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays out 1–2 modal actions in a balanced horizontal capsule row instead of
+/// wrapping into Material's right-aligned vertical `OverflowBar`, and stacks
+/// 3+ actions evenly across full width.
+class SleraDialogActionBar extends StatelessWidget {
+  const SleraDialogActionBar({
+    super.key,
+    required this.actions,
+  });
+
+  final List<AdaptiveDialogAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (actions.isEmpty) return const SizedBox.shrink();
+
+    if (actions.length == 1) {
+      return SizedBox(
+        width: double.infinity,
+        child: _MaterialDialogActionButton(action: actions.first),
+      );
+    }
+
+    if (actions.length == 2) {
+      final first = actions[0];
+      final second = actions[1];
+      return Row(
+        children: [
+          Expanded(
+            flex: first.flexWeight(peer: second),
+            child: _MaterialDialogActionButton(action: first),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: second.flexWeight(peer: first),
+            child: _MaterialDialogActionButton(action: second),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          _MaterialDialogActionButton(action: actions[i]),
+        ],
+      ],
     );
   }
 }
@@ -163,12 +253,35 @@ class AdaptiveDialogAction extends StatelessWidget {
   final bool isDestructive;
   final bool isDefault;
 
+  VoidCallback resolveOnPressed(BuildContext context) {
+    if (onAction != null) return () => onAction!(context);
+    return onPressed ?? () => Navigator.of(context, rootNavigator: true).pop();
+  }
+
+  /// Gives longer primary labels (`Create New Kitchen`) slightly more width
+  /// than short secondary labels (`Cancel`) so text fits cleanly on one line.
+  int flexWeight({required AdaptiveDialogAction peer}) {
+    final myLen = _extractTextLength(child);
+    final peerLen = _extractTextLength(peer.child);
+    if (myLen > 12 && peerLen > 0 && myLen > peerLen + 4) {
+      return 3;
+    }
+    if (peerLen > 12 && myLen > 0 && peerLen > myLen + 4) {
+      return 2;
+    }
+    return 1;
+  }
+
+  static int _extractTextLength(Widget widget) {
+    if (widget is Text) {
+      return widget.data?.length ?? widget.textSpan?.toPlainText().length ?? 0;
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final effectiveOnPressed = onAction != null
-        ? () => onAction!(context)
-        : (onPressed ?? () => Navigator.of(context, rootNavigator: true).pop());
-
+    final effectiveOnPressed = resolveOnPressed(context);
     final isIOS = !kIsWeb && Platform.isIOS;
 
     if (isIOS) {
@@ -180,23 +293,39 @@ class AdaptiveDialogAction extends StatelessWidget {
       );
     }
 
-    final theme = Theme.of(context);
-    final errorColor = theme.colorScheme.error;
+    return _MaterialDialogActionButton(action: this);
+  }
+}
 
-    final neutralColor = theme.colorScheme.onSurfaceVariant;
-    final primaryColor = theme.colorScheme.primary;
+class _MaterialDialogActionButton extends StatelessWidget {
+  const _MaterialDialogActionButton({required this.action});
 
-    return TextButton(
-      onPressed: effectiveOnPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: isDestructive
-            ? errorColor
-            : (isDefault ? primaryColor : neutralColor),
-        textStyle: TextStyle(
-          fontWeight: isDefault ? FontWeight.bold : FontWeight.normal,
-        ),
+  final AdaptiveDialogAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = action.resolveOnPressed(context);
+    final variant = action.isDestructive
+        ? SleraButtonVariant.destructive
+        : (action.isDefault
+              ? SleraButtonVariant.filled
+              : SleraButtonVariant.outlined);
+    final labelText = action.child is Text
+        ? ((action.child as Text).data ??
+            (action.child as Text).textSpan?.toPlainText())
+        : null;
+
+    return SleraButton(
+      onPressed: onPressed,
+      variant: variant,
+      size: SleraButtonSize.regular,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      semanticLabel: labelText,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: action.child,
       ),
-      child: child,
     );
   }
 }

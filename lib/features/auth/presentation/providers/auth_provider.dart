@@ -394,14 +394,22 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
       // 2. Delete User's Video Posts (Bites) & Storage Files
       try {
-        final bitesSnapshot = await _firestore
+        final creatorSnap = await _firestore
+            .collection('video_posts')
+            .where('creatorId', isEqualTo: uid)
+            .get();
+        final legacySnap = await _firestore
             .collection('video_posts')
             .where('userId', isEqualTo: uid)
             .get();
+        final postIds = <String>{
+          for (final doc in creatorSnap.docs) doc.id,
+          for (final doc in legacySnap.docs) doc.id,
+        };
         final deleteBite = _ref.read(deleteVideoPostProvider);
-        for (final doc in bitesSnapshot.docs) {
+        for (final postId in postIds) {
           try {
-            await deleteBite(doc.id);
+            await deleteBite(postId);
           } catch (_) {}
         }
       } catch (e, st) {

@@ -1474,9 +1474,11 @@ class _BitesTabBody extends ConsumerWidget {
         final q = query.trim().toLowerCase();
         final filtered = bites.where((b) {
           return q.isEmpty ||
+              b.title.toLowerCase().contains(q) ||
               b.caption.toLowerCase().contains(q) ||
               b.creatorName.toLowerCase().contains(q) ||
-              b.category.toLowerCase().contains(q);
+              b.category.toLowerCase().contains(q) ||
+              (b.recipeTitle?.toLowerCase().contains(q) ?? false);
         }).toList();
 
         if (filtered.isEmpty) {
@@ -1526,22 +1528,27 @@ class _BitesTabBody extends ConsumerWidget {
               onTap: () {
                 context.push(
                   RouteNames.videoFeed,
-                  extra: {'initialIndex': originalIndex},
+                  extra: {
+                    'biteId': bite.id,
+                    'initialIndex': originalIndex,
+                  },
                 );
               },
               child: ClipRRect(
                 borderRadius: AppRadius.cardRadius,
                 child: Container(
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    image: DecorationImage(
-                      image: NetworkImage(bite.thumbnail),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  color: theme.cardColor,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
+                      if (bite.thumbnail.trim().isNotEmpty)
+                        Image.network(
+                          bite.thumbnail.trim(),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: theme.cardColor,
+                          ),
+                        ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(

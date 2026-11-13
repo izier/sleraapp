@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,12 +152,18 @@ class StorageService {
       throw Exception('Cannot upload bites video: filePath is empty');
     }
 
-    final xFile = XFile(filePath);
-    final bytes = await xFile.readAsBytes();
-
     String ext = 'mp4';
     if (filePath.contains('.')) {
-      ext = filePath.split('.').last.split('?').first.toLowerCase();
+      final candidate = filePath
+          .split('.')
+          .last
+          .split('?')
+          .first
+          .trim()
+          .toLowerCase();
+      if (candidate.isNotEmpty && candidate.length <= 5) {
+        ext = candidate;
+      }
     }
 
     final fileName = '${const Uuid().v4()}.$ext';
@@ -166,10 +174,24 @@ class StorageService {
       mimeType = 'video/quicktime';
     } else if (ext == 'webm') {
       mimeType = 'video/webm';
+    } else if (ext == 'm4v') {
+      mimeType = 'video/x-m4v';
+    } else if (ext == '3gp') {
+      mimeType = 'video/3gpp';
     }
 
     final metadata = SettableMetadata(contentType: mimeType);
-    await ref.putData(bytes, metadata);
+    if (!kIsWeb) {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        throw Exception('Cannot upload bites video: file not found at $filePath');
+      }
+      await ref.putFile(file, metadata);
+    } else {
+      final xFile = XFile(filePath);
+      final bytes = await xFile.readAsBytes();
+      await ref.putData(bytes, metadata);
+    }
 
     return await ref.getDownloadURL();
   }

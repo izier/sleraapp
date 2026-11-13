@@ -147,6 +147,21 @@ module.exports = {
   get onReplyLikeDeleted() {
     return require("./src/social_triggers").onReplyLikeDeleted;
   },
+  get onVideoPostCreated() {
+    return require("./src/social_triggers").onVideoPostCreated;
+  },
+  get onVideoLikeCreated() {
+    return require("./src/social_triggers").onVideoLikeCreated;
+  },
+  get onVideoLikeDeleted() {
+    return require("./src/social_triggers").onVideoLikeDeleted;
+  },
+  get onVideoSaveCreated() {
+    return require("./src/social_triggers").onVideoSaveCreated;
+  },
+  get onVideoSaveDeleted() {
+    return require("./src/social_triggers").onVideoSaveDeleted;
+  },
   get onVideoReportCreated() {
     return require("./src/social_triggers").onVideoReportCreated;
   },

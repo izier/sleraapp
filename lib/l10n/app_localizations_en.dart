@@ -2849,10 +2849,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatAddToPantry => 'Add to My Pantry';
+  String get chatAddToPantry => '+ Pantry';
 
   @override
-  String get chatAddToShopping => 'Add to My Shopping List';
+  String get chatAddToShopping => '+ Shopping List';
 
   @override
   String get chatVote => 'Vote';
@@ -7104,4 +7104,99 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatExpiresInDays(int days) {
     return 'Expires in $days days';
   }
+
+  @override
+  String get pantryChefNewChat => 'New Chat';
+
+  @override
+  String pantryChefSelectAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String pantryChefSelectedCount(int selected, int total) {
+    return '$selected of $total selected';
+  }
+
+  @override
+  String get pantryChefPersonalizationOn => 'Profile active';
+
+  @override
+  String get pantryChefPersonalizationOff => 'Guest mode';
+
+  @override
+  String pantryChefPersonalizationSummary(String summary) {
+    return 'Respects $summary';
+  }
+
+  @override
+  String pantryChefPersonalizationServings(int count) {
+    return '$count servings';
+  }
+
+  @override
+  String get pantryChefQuickQuickLabel => 'Quick < 15m';
+
+  @override
+  String get pantryChefQuickQuickPrompt => 'Suggest a fast recipe under 15 minutes using my ingredients.';
+
+  @override
+  String get pantryChefQuickComfortLabel => 'Comfort Food';
+
+  @override
+  String get pantryChefQuickComfortPrompt => 'Create a cozy, comforting home-cooked recipe using my ingredients.';
+
+  @override
+  String get pantryChefQuickProteinLabel => 'High Protein';
+
+  @override
+  String get pantryChefQuickProteinPrompt => 'Create a high-protein recipe prioritized for my ingredients.';
+
+  @override
+  String get pantryChefQuickBreakfastLabel => 'Breakfast';
+
+  @override
+  String get pantryChefQuickBreakfastPrompt => 'Suggest a simple, tasty breakfast recipe using my ingredients.';
+
+  @override
+  String get pantryChefTweakFaster => 'Faster';
+
+  @override
+  String get pantryChefTweakFasterPrompt => 'Tweak the current recipe to take less time and fewer steps.';
+
+  @override
+  String get pantryChefTweakHealthier => 'Healthier';
+
+  @override
+  String get pantryChefTweakHealthierPrompt => 'Tweak the current recipe to be lighter and healthier while keeping the flavor.';
+
+  @override
+  String get pantryChefTweakSpicier => 'Spicier';
+
+  @override
+  String get pantryChefTweakSpicierPrompt => 'Tweak the current recipe to add a balanced spicy kick.';
+
+  @override
+  String get pantryChefTweakSimpler => 'Simpler';
+
+  @override
+  String get pantryChefTweakSimplerPrompt => 'Simplify the current recipe using fewer ingredients and minimal cookware.';
+
+  @override
+  String get pantryChefConfirmAndSave => 'Confirm & Save Recipe';
+
+  @override
+  String get pantryChefSavedPersonalBadge => 'Personal Recipe Saved';
+
+  @override
+  String get pantryChefSavedPersonalHint => 'Saved privately to your recipes. Edit anytime or start cooking.';
+
+  @override
+  String get pantryChefReplyToTweakHint => 'Reply to tweak this recipe (e.g. swap ingredient, servings)...';
+
+  @override
+  String get pantryChefEmptyPantryStrictHint => 'Your pantry is empty. Add items or switch to Flexible mode for ideas.';
+
+  @override
+  String get pantryChefExpiringTag => 'Expiring';
 }

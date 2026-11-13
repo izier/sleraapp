@@ -195,119 +195,118 @@ class _ActivityCalendarState extends ConsumerState<_ActivityCalendar> {
     final cookingState = ref.watch(cookingProvider);
     final t = AppLocalizations.of(context)!;
 
-    return shoppingAsync.when(
-      data: (shopping) => cookingAsync.when(
-        data: (cooking) => plansAsync.when(
-          data: (plans) {
-            final items = _calendarItems(
-              t: t,
-              shopping: shopping,
-              cooking: cooking,
-              plans: plans,
-              activeSessions: cookingState.sessions,
-            );
-            final days = ActivityCalendarBuilder.monthDays(
-              month: _visibleMonth,
-              items: items,
-            );
-            final selectedItems =
-                items
-                    .where(
-                      (item) =>
-                          ActivityCalendarBuilder.dayKey(item.date) ==
-                          _selectedDay,
-                    )
-                    .toList()
-                  ..sort((a, b) => a.date.compareTo(b.date));
-            final yearRange = _calendarYearRange(items);
+    final isInitialLoading = shoppingAsync.isLoading &&
+        cookingAsync.isLoading &&
+        plansAsync.isLoading &&
+        !shoppingAsync.hasValue &&
+        !cookingAsync.hasValue &&
+        !plansAsync.hasValue;
+    if (isInitialLoading) {
+      return const Center(child: AppleLoadingIndicator());
+    }
 
-            return ListView(
-              primary: widget.primary,
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                _activityBottomPadding(context),
-              ),
-              children: [
-                _CalendarMonthHeader(
-                  month: _visibleMonth,
-                  minYear: yearRange.$1,
-                  maxYear: yearRange.$2,
-                  onToday: () => setState(() {
-                    final now = DateTime.now();
-                    _visibleMonth = DateTime(now.year, now.month);
-                    _selectedDay = ActivityCalendarBuilder.dayKey(now);
-                  }),
-                  onPrevious: () => setState(() {
-                    _visibleMonth = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month - 1,
-                    );
-                    _selectedDay = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month,
-                      1,
-                    );
-                  }),
-                  onNext: () => setState(() {
-                    _visibleMonth = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month + 1,
-                    );
-                    _selectedDay = DateTime(
-                      _visibleMonth.year,
-                      _visibleMonth.month,
-                      1,
-                    );
-                  }),
-                  onMonthChanged: (month) => setState(() {
-                    _visibleMonth = DateTime(_visibleMonth.year, month);
-                    _selectedDay = DateTime(_visibleMonth.year, month, 1);
-                  }),
-                  onYearChanged: (year) => setState(() {
-                    _visibleMonth = DateTime(year, _visibleMonth.month);
-                    _selectedDay = DateTime(year, _visibleMonth.month, 1);
-                  }),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _CalendarGrid(
-                  days: days,
-                  selectedDay: _selectedDay,
-                  onDaySelected: (day) => setState(() => _selectedDay = day),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _DayTimelineHeader(
-                  day: _selectedDay,
-                  itemCount: selectedItems.length,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                if (selectedItems.isEmpty)
-                  _CalendarEmptyDay(t: t)
-                else
-                  ...selectedItems.map(
-                    (item) => _CalendarEntryTile(item: item),
-                  ),
-                if (!activityUsesSplitWorkspaceForWidth(
-                  MediaQuery.sizeOf(context).width,
-                )) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  const _UnscheduledPlanShelf(
-                    showHeader: true,
-                    scrollable: false,
-                  ),
-                ],
-              ],
-            );
-          },
-          loading: () => const Center(child: AppleLoadingIndicator()),
-          error: (e, _) => Center(child: Text(e.toString())),
-        ),
-        loading: () => const Center(child: AppleLoadingIndicator()),
-        error: (e, _) => Center(child: Text(e.toString())),
+    final shopping = shoppingAsync.value ?? const <Map<String, dynamic>>[];
+    final cooking = cookingAsync.value ?? const <Map<String, dynamic>>[];
+    final plans = plansAsync.value ?? const <PlannedRecipe>[];
+
+    final items = _calendarItems(
+      t: t,
+      shopping: shopping,
+      cooking: cooking,
+      plans: plans,
+      activeSessions: cookingState.sessions,
+    );
+    final days = ActivityCalendarBuilder.monthDays(
+      month: _visibleMonth,
+      items: items,
+    );
+    final selectedItems =
+        items
+            .where(
+              (item) =>
+                  ActivityCalendarBuilder.dayKey(item.date) == _selectedDay,
+            )
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+    final yearRange = _calendarYearRange(items);
+
+    return ListView(
+      primary: widget.primary,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        _activityBottomPadding(context),
       ),
-      loading: () => const Center(child: AppleLoadingIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      children: [
+        _CalendarMonthHeader(
+          month: _visibleMonth,
+          minYear: yearRange.$1,
+          maxYear: yearRange.$2,
+          onToday: () => setState(() {
+            final now = DateTime.now();
+            _visibleMonth = DateTime(now.year, now.month);
+            _selectedDay = ActivityCalendarBuilder.dayKey(now);
+          }),
+          onPrevious: () => setState(() {
+            _visibleMonth = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month - 1,
+            );
+            _selectedDay = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month,
+              1,
+            );
+          }),
+          onNext: () => setState(() {
+            _visibleMonth = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month + 1,
+            );
+            _selectedDay = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month,
+              1,
+            );
+          }),
+          onMonthChanged: (month) => setState(() {
+            _visibleMonth = DateTime(_visibleMonth.year, month);
+            _selectedDay = DateTime(_visibleMonth.year, month, 1);
+          }),
+          onYearChanged: (year) => setState(() {
+            _visibleMonth = DateTime(year, _visibleMonth.month);
+            _selectedDay = DateTime(year, _visibleMonth.month, 1);
+          }),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _CalendarGrid(
+          days: days,
+          selectedDay: _selectedDay,
+          onDaySelected: (day) => setState(() => _selectedDay = day),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _DayTimelineHeader(
+          day: _selectedDay,
+          itemCount: selectedItems.length,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (selectedItems.isEmpty)
+          _CalendarEmptyDay(t: t)
+        else
+          ...selectedItems.map(
+            (item) => _CalendarEntryTile(item: item),
+          ),
+        if (!activityUsesSplitWorkspaceForWidth(
+          MediaQuery.sizeOf(context).width,
+        )) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const _UnscheduledPlanShelf(
+            showHeader: true,
+            scrollable: false,
+          ),
+        ],
+      ],
     );
   }
 

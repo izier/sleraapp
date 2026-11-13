@@ -273,6 +273,133 @@ const onReplyLikeDeleted = onDocumentDeleted("recipes/{recipeId}/comments/{comme
   });
 });
 
+// VIDEO POSTS MODERATION & SOCIAL COUNTERS
+const BLOCKED_BITE_TERMS = [
+  "porn",
+  "xxx",
+  "nsfw",
+  "nude",
+  "violence",
+  "gore",
+  "hate speech",
+  "scam",
+  "phishing",
+];
+
+const onVideoPostCreated = onDocumentCreated(
+    "video_posts/{postId}",
+    async (event) => {
+      if (!event.data) return;
+      const {postId} = event.params;
+      const data = event.data.data() || {};
+      const currentStatus = safeString(data.status, 60) || "pending_review";
+      if (currentStatus !== "pending_review") return;
+
+      const creatorId = safeString(data.creatorId || data.userId, 128);
+      const videoUrl = safeString(data.videoUrl, 2000);
+      const recipeId = safeString(data.recipeId, 180);
+      const combinedText = `${data.title || ""} ${data.caption || ""}`
+          .toLowerCase();
+
+      const hasValidVideo = videoUrl.startsWith("https://");
+      const hasProhibitedTerm = BLOCKED_BITE_TERMS.some(
+          (term) => combinedText.includes(term),
+      );
+      const isValid = Boolean(creatorId) &&
+        Boolean(recipeId) &&
+        hasValidVideo &&
+        !hasProhibitedTerm;
+
+      const nextStatus = isValid ? "approved" : "flagged_moderation";
+      const updatePayload = {
+        status: nextStatus,
+        moderatedAt: FieldValue.serverTimestamp(),
+      };
+      if (!isValid) {
+        updatePayload.flagReason = hasProhibitedTerm ?
+          "automated_text_policy_violation" :
+          "invalid_video_post_metadata";
+      }
+
+      await event.data.ref.update(updatePayload);
+      await db.collection("audit_logs").add({
+        action: isValid ? "video_post_auto_approved" : "video_post_auto_flagged",
+        postId,
+        creatorId: creatorId || "unknown",
+        timestamp: FieldValue.serverTimestamp(),
+      });
+    },
+);
+
+const onVideoLikeCreated = onDocumentCreated(
+    "video_posts/{postId}/likes/{userId}",
+    async (event) => {
+      const {postId, userId} = event.params;
+      const postRef = db.collection("video_posts").doc(postId);
+
+      await postRef.set({
+        likesCount: FieldValue.increment(1),
+      }, {merge: true});
+
+      const postDoc = await postRef.get();
+      const post = postDoc.data() || {};
+      const creatorId = safeString(post.creatorId || post.userId, 128);
+      const title = safeString(post.title || post.caption, 80) || "your Bite";
+
+      if (creatorId && creatorId !== userId) {
+        const userDoc = await db.collection("users_public").doc(userId).get();
+        const user = userDoc.data() || {};
+        const userName = user.displayName || user.username || "Someone";
+        const avatarUrl = safeString(user.avatarUrl, 1000);
+
+        await createNotification({
+          userId: creatorId,
+          title: "New Bite Like!",
+          body: `${userName} liked ${title}`,
+          type: NOTIFICATION_TYPE.SYSTEM,
+          metadata: {
+            postId,
+            biteId: postId,
+            userId,
+            likerId: userId,
+            actorName: userName,
+            avatarUrl,
+          },
+        });
+      }
+    },
+);
+
+const onVideoLikeDeleted = onDocumentDeleted(
+    "video_posts/{postId}/likes/{userId}",
+    async (event) => {
+      const {postId} = event.params;
+      await db.collection("video_posts").doc(postId).set({
+        likesCount: FieldValue.increment(-1),
+      }, {merge: true});
+    },
+);
+
+const onVideoSaveCreated = onDocumentCreated(
+    "users/{userId}/saved_bites/{postId}",
+    async (event) => {
+      const {postId} = event.params;
+      await db.collection("video_posts").doc(postId).set({
+        savesCount: FieldValue.increment(1),
+      }, {merge: true});
+    },
+);
+
+const onVideoSaveDeleted = onDocumentDeleted(
+    "users/{userId}/saved_bites/{postId}",
+    async (event) => {
+      const {postId} = event.params;
+      await db.collection("video_posts").doc(postId).set({
+        savesCount: FieldValue.increment(-1),
+      }, {merge: true});
+    },
+);
+
 // VIDEO REPORTS MODERATION TRIGGER
 const onVideoReportCreated = onDocumentCreated("video_reports/{reportId}", async (event) => {
   if (!event.data) return;
@@ -330,5 +457,10 @@ module.exports = {
   onCommentLikeDeleted,
   onReplyLikeCreated,
   onReplyLikeDeleted,
+  onVideoPostCreated,
+  onVideoLikeCreated,
+  onVideoLikeDeleted,
+  onVideoSaveCreated,
+  onVideoSaveDeleted,
   onVideoReportCreated,
 };
