@@ -140,37 +140,15 @@ class RecipeTranslationController
       final service = ref.read(recipeTranslationServiceProvider);
       final translated = await service.translateRecipe(recipe, targetLanguage);
 
-      // 4. Save to Firestore using dot notation to avoid overwriting other languages
-      final cacheData = _mapToCache(translated);
-      if (isAuthor) {
-        await FirebaseFirestore.instance
-            .collection('recipes')
-            .doc(parentRecipeId)
-            .update({
-              'translations.$targetLanguage': cacheData,
-              'visibility': recipe.visibility,
-            });
-      } else {
-        await _userTranslationRef(
-          userId: user.id,
-          recipeId: parentRecipeId,
-          targetLanguage: targetLanguage,
-        ).set({
-          'recipeId': recipe.id,
-          'parentRecipeId': parentRecipeId,
-          'targetLanguage': targetLanguage,
-          'translation': cacheData,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-
       state = state.copyWith(
         translatedRecipe: translated,
         isTranslating: false,
+        error: null,
       );
 
-      // Update local recipe controller state to reflect the new translation
+      // 4. Cache translation asynchronously; never fail a completed translation
+      // if cache persistence hits a transient network/permission error.
+      final cacheData = _mapToCache(translated);
       if (isAuthor) {
         final updatedTranslations = Map<String, dynamic>.from(
           recipe.translations,
@@ -179,9 +157,37 @@ class RecipeTranslationController
         ref
             .read(recipeControllerProvider.notifier)
             .updateRecipe(recipe.copyWith(translations: updatedTranslations));
+
+        try {
+          await FirebaseFirestore.instance
+              .collection('recipes')
+              .doc(parentRecipeId)
+              .update({
+                'translations.$targetLanguage': cacheData,
+                'visibility': recipe.visibility,
+              });
+        } catch (_) {}
+      } else {
+        try {
+          await _userTranslationRef(
+            userId: user.id,
+            recipeId: parentRecipeId,
+            targetLanguage: targetLanguage,
+          ).set({
+            'recipeId': recipe.id,
+            'parentRecipeId': parentRecipeId,
+            'targetLanguage': targetLanguage,
+            'translation': cacheData,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } catch (_) {}
       }
     } catch (e) {
-      state = state.copyWith(isTranslating: false, error: e.toString());
+      state = state.copyWith(
+        isTranslating: false,
+        error: formatRecipeTranslationError(e),
+      );
     }
   }
 
@@ -324,4 +330,20 @@ class RecipeTranslationController
   void reset() {
     state = const RecipeTranslationState();
   }
+}
+
+/// Maps raw translation/Gemini errors into clear, non-misleading messages.
+String formatRecipeTranslationError(Object error) {
+  final raw = error.toString().trim();
+  final lower = raw.toLowerCase();
+  if (lower.contains('prepayment') ||
+      lower.contains('credits are depleted') ||
+      lower.contains('ai studio') ||
+      lower.contains('resource_exhausted') ||
+      lower.contains('quota') ||
+      lower.contains('billing') ||
+      lower.contains('429')) {
+    return 'AI translation service is temporarily unavailable. Please try again later.';
+  }
+  return raw;
 }

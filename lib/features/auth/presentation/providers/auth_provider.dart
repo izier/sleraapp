@@ -695,9 +695,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       emailVerified: user.emailVerified,
       currentHouseholdId: map['currentHouseholdId']?.toString(),
       points: _intFromAny(map['points']),
-      subscriptionTier: SubscriptionTier.fromId(
-        map['subscriptionTier']?.toString() ?? map['tier']?.toString(),
-      ),
+      subscriptionTier: SubscriptionTier.fromUserMap(map),
     );
   }
 

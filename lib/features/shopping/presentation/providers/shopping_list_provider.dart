@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/firestore/firestore_permission_logger.dart';
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../../../core/monetization/ai_credit_policy.dart';
 import '../../../../core/monetization/ai_credit_service.dart';
 import '../../../../core/utils/logger.dart';
@@ -963,34 +964,34 @@ String _localizedRecommendationReason(String key, String languageCode) {
 
 final shoppingListProvider = StreamProvider<List<ShoppingListItem>>((ref) {
   final auth = ref.watch(authStateProvider);
-  return auth.when(
-    data: (user) {
-      if (user == null) {
-        return Stream.value(const <ShoppingListItem>[]);
-      }
-      return ref
-          .watch(pantryHouseholdIdProvider(user).future)
-          .asStream()
-          .asyncExpand((householdId) {
-            return FirebaseFirestore.instance
-                .collection('shopping_lists')
-                .doc(householdId)
-                .collection('items')
-                .snapshots()
-                .map((snapshot) {
-                  final items = snapshot.docs
-                      .map((doc) => ShoppingListItem.fromMap(doc.data()))
-                      .where(
-                        (item) => item.id.isNotEmpty && item.name.isNotEmpty,
-                      )
-                      .toList();
-                  items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-                  return items;
-                });
+  if (auth.isLoading) {
+    return const Stream.empty();
+  }
+  final uid = verifiedAuthenticatedUid(ref);
+  final user = auth.value;
+  if (uid == null || user == null) {
+    return Stream.value(const <ShoppingListItem>[]);
+  }
+  return resilientFirestoreStream(
+    ref.watch(pantryHouseholdIdProvider(user).future).asStream().asyncExpand((
+      householdId,
+    ) {
+      return FirebaseFirestore.instance
+          .collection('shopping_lists')
+          .doc(householdId)
+          .collection('items')
+          .snapshots()
+          .map((snapshot) {
+            final items = snapshot.docs
+                .map((doc) => ShoppingListItem.fromMap(doc.data()))
+                .where((item) => item.id.isNotEmpty && item.name.isNotEmpty)
+                .toList();
+            items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+            return items;
           });
-    },
-    loading: () => const Stream.empty(),
-    error: (e, st) => Stream.error(e, st),
+    }),
+    fallback: const <ShoppingListItem>[],
+    contextLabel: 'shopping_lists($uid)',
   );
 });
 

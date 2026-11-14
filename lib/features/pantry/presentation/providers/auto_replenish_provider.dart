@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../data/repositories/auto_replenish_repository.dart';
@@ -17,20 +18,25 @@ final autoReplenishRepositoryProvider = Provider<AutoReplenishRepository>((ref) 
 final autoReplenishRulesProvider =
     StreamProvider<List<AutoReplenishRule>>((ref) {
   final auth = ref.watch(authStateProvider);
-  return auth.when(
-    data: (user) {
-      if (user == null) return Stream.value(const <AutoReplenishRule>[]);
-      return ref
-          .watch(pantryHouseholdIdProvider(user).future)
-          .asStream()
-          .asyncExpand(
-            (householdId) => ref
-                .watch(autoReplenishRepositoryProvider)
-                .streamRules(householdId),
-          );
-    },
-    loading: () => const Stream.empty(),
-    error: (e, st) => Stream.error(e, st),
+  if (auth.isLoading) {
+    return const Stream.empty();
+  }
+  final uid = verifiedAuthenticatedUid(ref);
+  final user = auth.value;
+  if (uid == null || user == null) {
+    return Stream.value(const <AutoReplenishRule>[]);
+  }
+  return resilientFirestoreStream(
+    ref
+        .watch(pantryHouseholdIdProvider(user).future)
+        .asStream()
+        .asyncExpand(
+          (householdId) => ref
+              .watch(autoReplenishRepositoryProvider)
+              .streamRules(householdId),
+        ),
+    fallback: const <AutoReplenishRule>[],
+    contextLabel: 'auto_replenish_rules($uid)',
   );
 });
 

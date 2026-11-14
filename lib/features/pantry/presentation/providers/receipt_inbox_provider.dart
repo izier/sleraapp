@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../shopping/presentation/providers/shopping_list_provider.dart';
 import '../../domain/entities/receipt_intake_item.dart';
@@ -9,30 +10,32 @@ import 'pantry_providers.dart';
 
 final receiptInboxProvider = StreamProvider<List<ReceiptIntakeBatch>>((ref) {
   final auth = ref.watch(authStateProvider);
-  return auth.when(
-    data: (user) {
-      if (user == null) {
-        return Stream.value(const <ReceiptIntakeBatch>[]);
-      }
-      return ref
-          .watch(pantryHouseholdIdProvider(user).future)
-          .asStream()
-          .asyncExpand((householdId) {
-            return FirebaseFirestore.instance
-                .collection('households')
-                .doc(householdId)
-                .collection('receipt_inbox')
-                .where('status', isEqualTo: 'pending_review')
-                .snapshots()
-                .map((snapshot) {
-                  return snapshot.docs
-                      .map((doc) => ReceiptIntakeBatch.fromJson(doc.data()))
-                      .toList();
-                });
+  if (auth.isLoading) {
+    return const Stream.empty();
+  }
+  final uid = verifiedAuthenticatedUid(ref);
+  final user = auth.value;
+  if (uid == null || user == null) {
+    return Stream.value(const <ReceiptIntakeBatch>[]);
+  }
+  return resilientFirestoreStream(
+    ref.watch(pantryHouseholdIdProvider(user).future).asStream().asyncExpand((
+      householdId,
+    ) {
+      return FirebaseFirestore.instance
+          .collection('households')
+          .doc(householdId)
+          .collection('receipt_inbox')
+          .where('status', isEqualTo: 'pending_review')
+          .snapshots()
+          .map((snapshot) {
+            return snapshot.docs
+                .map((doc) => ReceiptIntakeBatch.fromJson(doc.data()))
+                .toList();
           });
-    },
-    loading: () => const Stream.empty(),
-    error: (e, st) => Stream.error(e, st),
+    }),
+    fallback: const <ReceiptIntakeBatch>[],
+    contextLabel: 'receipt_inbox($uid)',
   );
 });
 

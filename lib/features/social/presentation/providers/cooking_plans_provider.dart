@@ -55,11 +55,15 @@ Future<Recipe?> safeFetchHydratedRecipe(
       return parsed;
     }
   } on FirebaseException catch (e, st) {
-    Logger.warn(
-      'Skipping inaccessible referenced recipe ($recipeId): ${e.code}',
-      e,
-      st,
-    );
+    if (e.code == 'permission-denied' || e.code == 'not-found') {
+      Logger.log('Skipped inaccessible referenced recipe ($recipeId): ${e.code}');
+    } else {
+      Logger.warn(
+        'Skipping inaccessible referenced recipe ($recipeId): ${e.code}',
+        e,
+        st,
+      );
+    }
     return null;
   }
 }

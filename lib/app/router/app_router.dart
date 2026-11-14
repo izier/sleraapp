@@ -194,6 +194,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         personalizationKnown:
             user == null ||
             isLocallyComplete ||
+            personalizationAsync.hasError ||
             (personalizationAsync.hasValue && personalizationBelongsToUser),
         personalizationComplete:
             (personalization?.isComplete ?? false) || isLocallyComplete,
@@ -201,7 +202,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         personalizationSeen:
             (personalization?.wasSeen ?? false) || isLocallyComplete,
         personalizationDismissedForUser:
-            (user != null && dismissedUserId == user.id) || isLocallyComplete,
+            (user != null && dismissedUserId == user.id) ||
+            isLocallyComplete ||
+            (user != null && personalizationAsync.hasError),
         isFromSettings: isFromSettings,
       );
     },

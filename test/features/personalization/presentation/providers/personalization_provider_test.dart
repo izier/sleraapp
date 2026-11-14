@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:slera/features/personalization/presentation/providers/personalization_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -79,6 +82,90 @@ void main() {
         userId: 'u3',
       ).copyWith(region: 'Indonesia');
       expect(p3.displayLocation, 'Indonesia');
+    });
+
+    test('toMap clamps bounds to satisfy Firestore security rules', () {
+      final overLimit = UserPersonalization.empty(userId: 'u-bounds').copyWith(
+        region: 'R' * 120,
+        address: 'A' * 350,
+        unitSystem: 'InvalidUnit',
+        currency: 'USD_EXTRA_LONG',
+        householdSize: 99,
+        latitude: 120,
+        longitude: -220,
+        householdAudience: List.generate(30, (i) => 'member_$i'),
+        shoppingHabits: List.generate(40, (i) => 'habit_$i'),
+      );
+
+      final mapped = overLimit.toMap(complete: true, skipped: false);
+      expect((mapped['region'] as String).length, 80);
+      expect((mapped['address'] as String).length, 300);
+      expect(mapped['unitSystem'], '');
+      expect((mapped['currency'] as String).length, 10);
+      expect(mapped['householdSize'], 30);
+      expect(mapped['latitude'], isNull);
+      expect(mapped['longitude'], isNull);
+      expect((mapped['householdAudience'] as List).length, 20);
+      expect((mapped['shoppingHabits'] as List).length, 30);
+      expect(mapped['wasSeen'], isTrue);
+    });
+
+    test('isPersonalizationMapDone recognizes complete, skipped, and seen', () {
+      expect(isPersonalizationMapDone(null), isFalse);
+      expect(isPersonalizationMapDone({}), isFalse);
+      expect(isPersonalizationMapDone({'isComplete': true}), isTrue);
+      expect(isPersonalizationMapDone({'wasSkipped': true}), isTrue);
+      expect(isPersonalizationMapDone({'wasSeen': true}), isTrue);
+    });
+  });
+
+  group('Personalization local Hive persistence', () {
+    late Directory tempDir;
+    late Box<dynamic> settingsBox;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('slera_pref_test_');
+      Hive.init(tempDir.path);
+      settingsBox = await Hive.openBox('settings_test');
+    });
+
+    tearDown(() async {
+      await settingsBox.close();
+      await Hive.close();
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('preserves stored fields and completion across partial merges', () {
+      mergeAndSavePersonalizationToBox(settingsBox, 'user-a', {
+        'region': 'Indonesia',
+        'dietaryPreferences': ['Halal'],
+        'isComplete': true,
+        'wasSkipped': false,
+        'wasSeen': true,
+      });
+
+      // Simulate partial markAsSeen update
+      mergeAndSavePersonalizationToBox(settingsBox, 'user-a', {'wasSeen': true});
+
+      expect(settingsBox.get('personalization_completed_user-a'), isTrue);
+      final cached = readCachedPersonalizationFromBox(settingsBox, 'user-a');
+      expect(cached, isNotNull);
+      expect(cached!.region, 'Indonesia');
+      expect(cached.dietaryPreferences, ['Halal']);
+      expect(cached.isComplete, isTrue);
+      expect(cached.needsOnboarding, isFalse);
+    });
+
+    test('synthesizes seen state when only completion flag exists', () {
+      settingsBox.put('personalization_completed_user-b', true);
+
+      final cached = readCachedPersonalizationFromBox(settingsBox, 'user-b');
+      expect(cached, isNotNull);
+      expect(cached!.userId, 'user-b');
+      expect(cached.wasSeen, isTrue);
+      expect(cached.needsOnboarding, isFalse);
     });
   });
 }

@@ -242,34 +242,64 @@ class UserPersonalization {
 
   Map<String, dynamic> toMap({required bool complete, required bool skipped}) {
     return {
-      'region': region,
-      'city': city,
-      'district': district,
-      'subdistrict': subdistrict,
-      'preferredVenueId': preferredVenueId,
-      'latitude': latitude,
-      'longitude': longitude,
-      'address': address,
-      'unitSystem': unitSystem,
+      'region': _capText(region, 80),
+      'city': _capOptionalText(city, 80),
+      'district': _capOptionalText(district, 80),
+      'subdistrict': _capOptionalText(subdistrict, 80),
+      'preferredVenueId': _capOptionalText(preferredVenueId, 120),
+      'latitude': latitude != null && latitude! >= -90 && latitude! <= 90
+          ? latitude
+          : null,
+      'longitude': longitude != null && longitude! >= -180 && longitude! <= 180
+          ? longitude
+          : null,
+      'address': _capOptionalText(address, 300),
+      'unitSystem': _normalizedUnitSystem(unitSystem),
       'quantityDisplayStyle': quantityDisplayStyle.name,
-      'currency': currency,
-      'householdSize': householdSize,
-      'householdAudience': householdAudience,
-      'appliances': appliances,
-      'shoppingHabits': shoppingHabits,
-      'preferredStores': preferredStores,
-      'dietaryPreferences': dietaryPreferences,
-      'foodProhibitions': foodProhibitions,
-      'allergies': allergies,
-      'cuisinePreferences': cuisinePreferences,
-      'primaryGoals': primaryGoals,
-      'mealFocus': mealFocus,
-      'customTags': customTags,
+      'currency': _capText(currency, 10),
+      'householdSize': householdSize.clamp(1, 30),
+      'householdAudience': _capList(householdAudience, 20),
+      'appliances': _capList(appliances, 40),
+      'shoppingHabits': _capList(shoppingHabits, 30),
+      'preferredStores': _capList(preferredStores, 40),
+      'dietaryPreferences': _capList(dietaryPreferences, 40),
+      'foodProhibitions': _capList(foodProhibitions, 40),
+      'allergies': _capList(allergies, 60),
+      'cuisinePreferences': _capList(cuisinePreferences, 60),
+      'primaryGoals': _capList(primaryGoals, 40),
+      'mealFocus': _capList(mealFocus, 40),
+      'customTags': _capList(customTags, 80),
       'isComplete': complete,
       'wasSkipped': skipped,
       'wasSeen': true,
       'updatedAt': FieldValue.serverTimestamp(),
     };
+  }
+
+  static String _capText(String value, int maxLength) {
+    final trimmed = value.trim();
+    if (trimmed.length <= maxLength) return trimmed;
+    return trimmed.substring(0, maxLength);
+  }
+
+  static String? _capOptionalText(String? value, int maxLength) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.length <= maxLength) return trimmed;
+    return trimmed.substring(0, maxLength);
+  }
+
+  static String _normalizedUnitSystem(String value) {
+    return switch (value.trim()) {
+      'Metric' => 'Metric',
+      'Imperial' => 'Imperial',
+      _ => '',
+    };
+  }
+
+  static List<String> _capList(List<String> items, int maxItems) {
+    if (items.length <= maxItems) return items;
+    return items.take(maxItems).toList(growable: false);
   }
 
   static List<String> _stringList(Object? value) {
@@ -348,57 +378,65 @@ final personalizationProvider =
 class PersonalizationNotifier extends AsyncNotifier<UserPersonalization> {
   @override
   Future<UserPersonalization> build() async {
-    final authState = ref.watch(authStateProvider);
+    final authSelection = ref.watch(
+      authStateProvider.select(
+        (state) => (isLoading: state.isLoading, uid: state.value?.id),
+      ),
+    );
 
-    if (authState.isLoading) {
+    if (authSelection.isLoading) {
       return Completer<UserPersonalization>().future;
     }
 
-    final user = authState.value;
-    if (user == null) return UserPersonalization.empty();
+    final uid = authSelection.uid;
+    if (uid == null) return UserPersonalization.empty();
 
     UserPersonalization? cachedPersonalization;
     try {
       if (Hive.isBoxOpen('settings')) {
-        final box = Hive.box('settings');
-        final raw = box.get('user_personalization_${user.id}');
-        if (raw is Map) {
-          final mapped = Map<String, dynamic>.from(raw);
-          cachedPersonalization = UserPersonalization.fromMap(
-            mapped,
-            userId: user.id,
-          );
-        }
+        cachedPersonalization = readCachedPersonalizationFromBox(
+          Hive.box('settings'),
+          uid,
+        );
       }
     } catch (_) {}
 
+    final docRef = FirebaseFirestore.instance.collection('preferences').doc(uid);
+
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('preferences')
-          .doc(user.id)
+      final doc = await docRef
           .get(const GetOptions(source: Source.serverAndCache))
-          .timeout(const Duration(milliseconds: 3500));
+          .timeout(const Duration(seconds: 6));
 
       if (doc.exists && doc.data() != null) {
-        final fresh = UserPersonalization.fromMap(doc.data(), userId: user.id);
-        _saveToLocalBox(user.id, doc.data()!);
+        final fresh = UserPersonalization.fromMap(doc.data(), userId: uid);
+        _saveToLocalBox(uid, doc.data()!);
         return fresh;
       }
       if (cachedPersonalization != null) {
         return cachedPersonalization;
       }
-      return UserPersonalization.empty(userId: user.id);
+      return UserPersonalization.empty(userId: uid);
     } catch (e) {
       FirestorePermissionLogger.logIfPermissionDenied(
         feature: 'Personalization',
         operation: 'get',
-        path: 'preferences/${user.id}',
+        path: 'preferences/$uid',
         error: e,
       );
       if (cachedPersonalization != null) {
         return cachedPersonalization;
       }
-      return UserPersonalization.empty(userId: user.id);
+      try {
+        final cachedDoc = await docRef.get(const GetOptions(source: Source.cache));
+        if (cachedDoc.exists && cachedDoc.data() != null) {
+          final fresh = UserPersonalization.fromMap(cachedDoc.data(), userId: uid);
+          _saveToLocalBox(uid, cachedDoc.data()!);
+          return fresh;
+        }
+      } catch (_) {}
+      // Do not masquerade a failed fetch as a brand-new user needing onboarding.
+      rethrow;
     }
   }
 
@@ -463,11 +501,17 @@ class PersonalizationController {
     _dismissForCurrentUser();
     final user = _ref.read(authStateProvider).value;
     final uid = user?.id ?? FirebaseAuth.instance.currentUser?.uid;
-    final skipped = UserPersonalization.empty(
+    final current =
+        _ref.read(personalizationProvider).asData?.value ??
+        UserPersonalization.empty(userId: uid);
+    final skipped = current.copyWith(
       userId: uid,
-    ).copyWith(isComplete: false, wasSkipped: true, wasSeen: true);
+      isComplete: current.isComplete,
+      wasSkipped: true,
+      wasSeen: true,
+    );
     await _write(
-      UserPersonalization.empty().toMap(complete: false, skipped: true),
+      skipped.toMap(complete: current.isComplete, skipped: true),
       skipped,
     );
   }
@@ -480,10 +524,11 @@ class PersonalizationController {
     final current =
         _ref.read(personalizationProvider).asData?.value ??
         UserPersonalization.empty(userId: uid);
-    await _write({
-      'wasSeen': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, current.copyWith(wasSeen: true));
+    final seen = current.copyWith(userId: uid, wasSeen: true);
+    await _write(
+      seen.toMap(complete: current.isComplete, skipped: current.wasSkipped),
+      seen,
+    );
   }
 
   Future<void> _write(
@@ -499,11 +544,20 @@ class PersonalizationController {
       return;
     }
 
+    final docRef = FirebaseFirestore.instance.collection('preferences').doc(uid);
+
     try {
-      await FirebaseFirestore.instance
-          .collection('preferences')
-          .doc(uid)
-          .set(data, SetOptions(merge: true));
+      try {
+        await docRef.set(data, SetOptions(merge: true));
+      } on FirebaseException catch (e) {
+        // Legacy docs with extra unknown keys fail `keys().hasOnly(...)` on merge;
+        // a full sanitized set replaces stale keys cleanly.
+        if (e.code == 'permission-denied') {
+          await docRef.set(data);
+        } else {
+          rethrow;
+        }
+      }
 
       _ref
           .read(personalizationProvider.notifier)
@@ -530,6 +584,53 @@ class PersonalizationController {
   }
 }
 
+bool isPersonalizationMapDone(Map<dynamic, dynamic>? data) {
+  if (data == null) return false;
+  return data['isComplete'] == true ||
+      data['wasSkipped'] == true ||
+      data['wasSeen'] == true;
+}
+
+UserPersonalization? readCachedPersonalizationFromBox(
+  Box<dynamic> box,
+  String uid,
+) {
+  if (uid.isEmpty) return null;
+  final locallyCompleted = box.get('personalization_completed_$uid') == true;
+  final raw = box.get('user_personalization_$uid');
+  if (raw is Map) {
+    final mapped = Map<String, dynamic>.from(raw);
+    final parsed = UserPersonalization.fromMap(mapped, userId: uid);
+    if (locallyCompleted && parsed.needsOnboarding) {
+      return parsed.copyWith(wasSeen: true);
+    }
+    return parsed;
+  }
+  if (locallyCompleted) {
+    return UserPersonalization.empty(userId: uid).copyWith(wasSeen: true);
+  }
+  return null;
+}
+
+Map<String, dynamic> mergeAndSavePersonalizationToBox(
+  Box<dynamic> box,
+  String uid,
+  Map<String, dynamic> data,
+) {
+  final existingRaw = box.get('user_personalization_$uid');
+  final merged = <String, dynamic>{
+    if (existingRaw is Map) ...Map<String, dynamic>.from(existingRaw),
+  };
+  final serializable = _sanitizeForHive(data) as Map<String, dynamic>? ?? {};
+  merged.addAll(serializable);
+
+  box.put('user_personalization_$uid', merged);
+  final wasDoneBefore = box.get('personalization_completed_$uid') == true;
+  final isDone = wasDoneBefore || isPersonalizationMapDone(merged);
+  box.put('personalization_completed_$uid', isDone);
+  return merged;
+}
+
 dynamic _sanitizeForHive(dynamic value) {
   if (value is FieldValue) return null;
   if (value is Timestamp) return value.millisecondsSinceEpoch;
@@ -552,11 +653,7 @@ void _saveToLocalBox(String? uid, Map<String, dynamic> data) {
   if (uid == null || uid.isEmpty) return;
   try {
     if (Hive.isBoxOpen('settings')) {
-      final box = Hive.box('settings');
-      final serializable = _sanitizeForHive(data) as Map<String, dynamic>? ?? {};
-      box.put('user_personalization_$uid', serializable);
-      final isDone = data['isComplete'] == true || data['wasSkipped'] == true;
-      box.put('personalization_completed_$uid', isDone);
+      mergeAndSavePersonalizationToBox(Hive.box('settings'), uid, data);
     }
   } catch (_) {}
 }

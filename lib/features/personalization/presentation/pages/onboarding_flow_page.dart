@@ -9,6 +9,7 @@ import '../../../../app/theme/tokens/app_radius.dart';
 import '../../../../app/theme/tokens/app_colors.dart';
 import '../../../../app/theme/tokens/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../shared/utils/culinary_quantity_formatter.dart';
 import '../../../../shared/widgets/feedback/slera_toast.dart';
 import '../../../../shared/widgets/layout/adaptive_content_width.dart';
@@ -104,7 +105,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       if (mounted) {
         context.go(RouteNames.home);
       }
-    } catch (e) {
+    } catch (e, st) {
+      Logger.warn('Failed to sync personalization skip remotely', e, st);
       if (mounted) {
         // Even if remote sync fails, skip navigates forward using local state
         context.go(RouteNames.home);

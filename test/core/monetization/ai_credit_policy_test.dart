@@ -48,5 +48,25 @@ void main() {
       expect(AiCreditPolicy.periodId(localLateNight), '2026-06');
       expect(AiCreditPolicy.dayId(localLateNight), '2026-06-01');
     });
+
+    test('resolves subscription tiers across field casings', () {
+      expect(
+        SubscriptionTier.fromUserMap({'subscriptionTier': 'pro'}),
+        SubscriptionTier.pro,
+      );
+      expect(
+        SubscriptionTier.fromUserMap({'subscriptiontier': 'pro'}),
+        SubscriptionTier.pro,
+      );
+      expect(
+        SubscriptionTier.fromUserMap({'tier': 'PLUS'}),
+        SubscriptionTier.plus,
+      );
+      expect(
+        SubscriptionTier.fromUserMap({'other': 'pro'}),
+        SubscriptionTier.free,
+      );
+      expect(SubscriptionTier.fromUserMap(null), SubscriptionTier.free);
+    });
   });
 }

@@ -12,6 +12,14 @@ enum SubscriptionTier {
       orElse: () => SubscriptionTier.free,
     );
   }
+
+  /// Resolves tier from a Firestore user document, accepting common field casings.
+  static SubscriptionTier fromUserMap(Map<String, dynamic>? map) {
+    if (map == null) return SubscriptionTier.free;
+    final raw =
+        map['subscriptionTier'] ?? map['subscriptiontier'] ?? map['tier'];
+    return fromId(raw?.toString());
+  }
 }
 
 enum AiCreditAction {

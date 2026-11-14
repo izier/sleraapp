@@ -346,7 +346,9 @@ function normalizedSubscriptionTier(tier) {
  * @return {Object}
  */
 function entitlementForUserData(userData = {}) {
-  const tier = normalizedSubscriptionTier(userData.subscriptionTier || userData.tier);
+  const tier = normalizedSubscriptionTier(
+      userData.subscriptionTier || userData.subscriptiontier || userData.tier,
+  );
   return AI_TIERS[tier] || AI_TIERS.free;
 }
 
@@ -420,7 +422,9 @@ async function verifyServerAuth(req, requireAppCheck = false) {
 async function resolveAiCreditAccount(uid) {
   const userDoc = await db.collection("users").doc(uid).get();
   const userData = userDoc.data() || {};
-  const tier = normalizedSubscriptionTier(userData.subscriptionTier || userData.tier);
+  const tier = normalizedSubscriptionTier(
+      userData.subscriptionTier || userData.subscriptiontier || userData.tier,
+  );
   const entitlement = AI_TIERS[tier];
 
   if (entitlement.isPooled) {

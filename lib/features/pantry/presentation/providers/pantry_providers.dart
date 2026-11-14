@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/firestore/resilient_firestore_stream.dart';
 import '../../data/datasources/cache_ds.dart';
 import '../../data/datasources/pantry_local_ds.dart';
 import '../../data/datasources/pantry_remote_ds.dart';
@@ -24,21 +25,23 @@ final pantryRepositoryProvider = Provider<PantryRepository>((ref) {
 /// Live pantry projection for the signed-in user (empty stream when logged out).
 final pantryLinesProvider = StreamProvider<List<PantryLine>>((ref) {
   final auth = ref.watch(authStateProvider);
-  return auth.when(
-    data: (user) {
-      if (user == null) {
-        return Stream.value(const <PantryLine>[]);
-      }
-      final repository = ref.watch(pantryRepositoryProvider);
-      return ref
-          .watch(pantryHouseholdIdProvider(user).future)
-          .asStream()
-          .asyncExpand(repository.watchLines);
-    },
-    // Keep the stream pending while auth is loading so the UI shows a spinner
-    loading: () => const Stream.empty(),
-    // Propagate auth errors to the pantry UI
-    error: (e, st) => Stream.error(e, st),
+  if (auth.isLoading) {
+    return const Stream.empty();
+  }
+  final uid = verifiedAuthenticatedUid(ref);
+  final user = auth.value;
+  if (uid == null || user == null) {
+    clearPantryHouseholdIdCache();
+    return Stream.value(const <PantryLine>[]);
+  }
+  final repository = ref.watch(pantryRepositoryProvider);
+  return resilientFirestoreStream(
+    ref
+        .watch(pantryHouseholdIdProvider(user).future)
+        .asStream()
+        .asyncExpand(repository.watchLines),
+    fallback: const <PantryLine>[],
+    contextLabel: 'pantry_lines($uid)',
   );
 });
 
@@ -59,29 +62,63 @@ void clearPantryHouseholdIdCache([String? userId]) {
   }
 }
 
-Future<String> resolvePantryHouseholdId(AppUser user) async {
-  var householdId = user.currentHouseholdId;
-  if (householdId != null && householdId.isNotEmpty) {
-    _pantryHouseholdIdCache[user.id] = householdId;
-    return householdId;
-  }
-
-  final cached = _pantryHouseholdIdCache[user.id];
-  if (cached != null && cached.isNotEmpty) {
-    return cached;
-  }
-
-  final doc = await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user.id)
-      .get();
-  householdId = doc.data()?['currentHouseholdId']?.toString();
-  if (householdId != null && householdId.isNotEmpty) {
-    _pantryHouseholdIdCache[user.id] = householdId;
-    return householdId;
-  }
-
+Future<String> resolvePantryHouseholdId(
+  AppUser user, {
+  FirebaseFirestore? firestore,
+}) async {
+  final db = firestore ?? FirebaseFirestore.instance;
   final fallback = 'private_${user.id}';
-  _pantryHouseholdIdCache[user.id] = fallback;
+
+  var candidate = user.currentHouseholdId?.trim();
+  if (candidate == null || candidate.isEmpty) {
+    final cached = _pantryHouseholdIdCache[user.id];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+    try {
+      final doc = await db.collection('users').doc(user.id).get();
+      candidate = doc.data()?['currentHouseholdId']?.toString().trim();
+    } on FirebaseException {
+      return fallback;
+    }
+  }
+
+  final verified = await verifyAccessibleHouseholdId(
+    db,
+    userId: user.id,
+    candidateHouseholdId: candidate,
+  );
+  _pantryHouseholdIdCache[user.id] = verified;
+  return verified;
+}
+
+/// Ensures [candidateHouseholdId] is either the user's own private household
+/// or an existing shared household whose `memberIds` includes [userId].
+Future<String> verifyAccessibleHouseholdId(
+  FirebaseFirestore firestore, {
+  required String userId,
+  required String? candidateHouseholdId,
+}) async {
+  final fallback = 'private_$userId';
+  final candidate = candidateHouseholdId?.trim() ?? '';
+  if (candidate.isEmpty) return fallback;
+  if (candidate.startsWith('private_')) {
+    return candidate == fallback ? candidate : fallback;
+  }
+
+  try {
+    final householdDoc = await firestore
+        .collection('households')
+        .doc(candidate)
+        .get();
+    final memberIds = householdDoc.data()?['memberIds'];
+    if (householdDoc.exists &&
+        memberIds is List &&
+        memberIds.map((e) => e.toString()).contains(userId)) {
+      return candidate;
+    }
+  } on FirebaseException {
+    return fallback;
+  }
   return fallback;
 }
